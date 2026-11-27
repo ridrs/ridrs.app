@@ -37,6 +37,10 @@ video2gpx-runs/
 └── _cache/                    shared road-graph cache
 ```
 
+Every reviewed run also becomes a project of the Video2GPX app (step 1b), so the user can check the analysis visually there:
+`~/Library/Application Support/org.video2gpx.app/projects/<slug>-<ms>/` with `app.json`, `import/<video>` and `out/` (clones of the
+run, no extra space), marked in `app.json` with `review.run` = the run folder.
+
 Paths used below:
 - `S` is this skill's `scripts/` folder, in the checkout the skill was loaded from (normally `Ridrs/ridrs_app`). `scenic.mjs`
   imports the payload builder and the Scenic validator from that same checkout.
@@ -94,6 +98,24 @@ automatically, because they are small.
 The search area comes from the POV atlas: its route plus 3 km, with the atlas route as a hint. Without an atlas entry, ask the user for
 the area: a place name or a bbox. Pass it as `--bbox S,W,N,E`. If the pipeline exits non-zero, read `run/logs/*.err.log` and
 `progress.jsonl`. Report the failure as a finding: area, map extract and memory are the usual reasons.
+
+### 1b. Project in the Video2GPX app (every processed video)
+
+As soon as a run has finished (also a reused one, a fix run of W4b and the regular run before W5), put it into the app:
+
+```bash
+$PY $S/app_project.py <id|run folder>     # prints the project id and folder
+```
+
+It clones the video into `import/` and `run/` into `out/` (APFS clones: seconds, no extra space; the app never writes into
+`video2gpx-runs`), and writes `app.json` with name, probe, poster, search frame, start/end frame, intro end, the run's parameters as
+`last_run`, the verdict, and in wishlist mode the Scenic link with the job. When `review/scenic-qc.json` exists, the Atlas checklist is
+pre-filled for exactly this result. A second call for the same run folder updates that project instead of adding one (`--new` forces a
+new one); so call it again after W3, once `scenic-qc.json` is written. A run under `video2gpx-runs/_dev/...` (a fix) gets its own project,
+named with `--name "<title> (<branch>)"` so the two can be told apart.
+
+The app reads the list when it starts or when the project list is opened; tell the user the project name. Never delete or overwrite
+projects the user made in the app (they have no `review` mark); `app_project.py` only touches its own.
 
 ### 2. Analyse the outputs
 
@@ -219,6 +241,7 @@ Write `review/REPORT.md` following `references/report-template.md`:
 - a list of what was not checked.
 
 Finish by giving the user, in the chat:
+- the name of the Video2GPX app project (step 1b), where the analysis can be checked visually;
 - the verdict after checking (how much of the route is right);
 - the top recommendations;
 - the new tests and their total runtime;
@@ -262,7 +285,8 @@ The options are what the app would set from the same job (`jobPlan`): `--bbox`, 
 `--hint` with 300 m (route level 4) or 1 km (level 5) corridor, `--vehicle`, `--country`. Use them instead of the POV-atlas defaults of
 the run script. First run it with `--dry-run`: if it stops with `map download needs confirmation`, do not download in this mode. Record
 `state <id> skipped "map download needed: <region>, <size>"`, go back to W1 for the next pick, and list the needed map in the final
-report. Otherwise start the real run in the background (step 1 rules) and `state <id> running`.
+report. Otherwise start the real run in the background (step 1 rules) and `state <id> running`. When it has finished, create the app
+project (step 1b); the Scenic job comes along from `scenic/job.json`.
 
 If the run fails, record `state <id> failed "<short reason>"`, report it as in step 1, and stop (or go on with the next pick when the
 user asked for several).
@@ -286,6 +310,8 @@ Write `review/scenic-qc.json`:
 An entry in `viewed` is what the frames showed, never a placeholder; leave it out (empty) when that part could not be confirmed.
 `cuts_checked` lists the start of each piece after a scene cut that was checked in the frames (needed when the video has cuts).
 Optional `t_start` / `t_end` replace the first and last driving second when the default is wrong (an outro that is not driving).
+
+Then call `app_project.py <id>` again: the app project's Atlas checklist now shows these ticks for this result.
 
 ### W4. Gate: is the localisation good enough?
 
@@ -331,7 +357,8 @@ Do this for every gate problem whose cause lies in the pipeline. Causes outside 
    - the whole suite against the fix: no REGRESSION;
    - the pytest suite of the research package (`.venv/bin/python -m pytest -q tests`) in the fix worktree;
    - a full run of the video with the fix (`video2gpx-yt.sh <id> <options> --runner v2g-<short> --out-root video2gpx-runs/_dev/v2g-<short>`,
-     in the background), then steps 2–3 and W3 on that run (the spot ids differ: judge them anew), then `scenic.mjs payload` on it.
+     in the background), then the app project of that run (step 1b, `--name "<title> (fix/video2gpx-<short>)"`), steps 2–3 and W3 on it
+     (the spot ids differ: judge them anew), then `scenic.mjs payload` on it.
    If the fix does not get the video through the gate, measure the next cause and repeat from 1, at most three rounds; then stop and
    report what is left.
 6. **Never pass the gate by loosening it.** The fix goes into the pipeline (motion, rotation, map, search, refine, confidence), never into
@@ -363,6 +390,7 @@ offers "Route aus video2gpx übernehmen"; mention it in the report with the medi
 
 In the chat:
 - which server, which video (title, link `<base>/#v=<id>`), its queue position and votes;
+- the Video2GPX app project of the run (step 1b; for a fix also the project of the fixed run);
 - the outcome: published (points, km, coverage, mean confidence, level 2) or rejected / skipped / failed with the reason;
 - what the frame check showed (start, turn, end, number of spots and their verdicts);
 - for a rejection: the top causes and the new tests, with the path to `REPORT.md`, and the fix from W4b (branch, before/after, gate
