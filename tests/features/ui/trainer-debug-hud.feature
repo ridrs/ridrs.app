@@ -4,14 +4,15 @@ Feature: A debug HUD of the trainer's control during a ride
   controls it and in which mode, the last command it sent (the ERG target, or the simulation
   parameters: gradient, rolling resistance, wind resistance, wind speed), the virtual gear, and
   the gradient of the road next to the gradient the trainer simulates with the virtual gear. It
-  only reads events; it never takes the focus, so it changes no ride control. The key D hides
-  and shows it.
+  only reads events; it never takes the focus, so it changes no ride control. It is hidden at
+  first; the key D shows and hides it.
 
   Background:
     Given the ridrs plugins "activity-session, ui-main-screen, ui-tile-ride-start, ui-activity-screen, ui-hud, ui-debug-trainer, control-virtual-gears" together with a test device plugin "test-device"
     And the host has started
     And the ridrs UI is shown
     And I press "Start ride"
+    And I press the key "d"
 
   Scenario: The debug HUD sits at the bottom right, right above the ride's buttons
     Then the trainer debug HUD sits at the bottom right, right above the ride's buttons

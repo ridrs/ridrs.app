@@ -93,7 +93,7 @@ function isTextEntry(target: EventTarget | null): boolean {
  */
 function TrainerDebugHudView({ ctx }: { readonly ctx: UiContext }) {
   const text = useMessages(ctx, messages);
-  const [visible, setVisible] = useState(true);
+  const [visible, setVisible] = useState(false);
   const [control, setControl] = useState<TrainerControlChangedPayload>();
   const [command, setCommand] = useState<ModeCommand>();
   const [gear, setGear] = useState<DrivetrainGearChangedPayload>();
