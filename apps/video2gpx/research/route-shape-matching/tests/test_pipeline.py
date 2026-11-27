@@ -636,6 +636,23 @@ def test_a_user_intro_end_reruns_the_rotation_step_but_not_motion(tmp_path):
     assert run.hashes(dict(base, intro_end=None)) == h0 and run.hashes(dict(base, intro_end=50.0))["rotation"] != h1["rotation"]
 
 
+
+def test_the_uturn_rules_rerun_route_search_and_later_steps(tmp_path, monkeypatch):
+    """C.UTURN / C.UTURN_PAR (DECISIONS A31/A32) are part of the route_search hash: a change reruns route_search and every later step, not map
+    (before 2026-11-27 a --resume after A32 reused the old route search)"""
+    from rsm.pipeline import config as C
+    from rsm.pipeline.cli import Run, parse_args
+    vid, pbf = tmp_path / "v.mp4", tmp_path / "p.pbf"
+    vid.write_bytes(b"x"); pbf.write_bytes(b"y")
+    run = Run(parse_args(["run", "--video", str(vid), "--bbox", "1,2,3,4", "--pbf", str(pbf), "--out", str(tmp_path / "o")]))
+    base = dict(video=str(vid), bbox=dict(south=1, west=2, north=3, east=4), pbf=str(pbf), vehicle="auto", offset_m=None, start_time=None, traffic_side="auto", decoys=0, start_tol_m=150.0, hint_buffer_m=300.0, hint_fallback="auto")
+    h0 = run.hashes(base)
+    monkeypatch.setattr(C, "UTURN", dict(C.UTURN, ut_span=60.0))
+    h1 = run.hashes(base)
+    assert h1["map"] == h0["map"] and h1["route_search"] != h0["route_search"] and h1["refine"] != h0["refine"] and h1["gpx"] != h0["gpx"]
+    monkeypatch.setattr(C, "UTURN_PAR", dict(C.UTURN_PAR, ut_extra=25.0))
+    assert run.hashes(base)["route_search"] != h1["route_search"]
+
 # ------------------------------------------------------------------ adaptive calibration grid
 def _synth_scorer(f_star, k_star, calls=None):
     """a smooth best-path score surface (per km 1, km = 1) with its peak at (f_star, k_star) in log-log"""
