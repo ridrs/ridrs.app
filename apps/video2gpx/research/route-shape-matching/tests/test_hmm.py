@@ -198,3 +198,23 @@ def test_uturn_flag_and_cost_without_video_reversal():
     dth[30] = np.nan                                             # no heading: unknown, no extra cost
     assert cdp.ut_cost(par, straight.copy(dth=dth))[30] == 0.0
     assert np.all(cdp.ut_cost(cdp.Par(), straight) == 0.0)       # off by default
+
+
+def test_fork_that_bends_back_is_flagged_over_the_longer_span():
+    """a side road that leaves the node sideways and bends back within a few dozen metres (Doren, Bregenzerwald TSI28rKLfec: 91.5 deg over 12 m, 134 deg over
+    50 m) is FLAGGED as a U-turn for the no-video cost with ut_span, but does not pay pen_uturn (that stays with the 12 m rule)"""
+    # way 0: east to the node (100, 0); way 1: leaves north-east, bends back west; way 2: straight on east
+    g = make_graph([[(0.0, 0.0), (100.0, 0.0)], [(100.0, 0.0), (104.0, 10.0), (100.0, 20.0), (85.0, 28.0), (0.0, 30.0)], [(100.0, 0.0), (200.0, 0.0)]])
+
+    def entry(G, a, b):
+        k1 = G.groups[1]
+        m = (k1.src == G.estart[a + 1] - 1) & (k1.dst == G.estart[b])
+        assert m.sum() == 1
+        return float(k1.w[m][0]), bool(k1.ut[m][0])
+
+    short = grid.build(g, None, h=10.0, pen_uturn=7.0, uturn_deg=120.0, uturn_span=12.0)
+    assert entry(short, 0, 2) == (0.0, False)          # 12 m only: the fork looks like a sharp left turn
+    both = grid.build(g, None, h=10.0, pen_uturn=7.0, uturn_deg=120.0, uturn_span=12.0, ut_span=50.0)
+    assert entry(both, 0, 2) == (0.0, True)            # flagged for the no-video cost, no pen_uturn
+    assert entry(both, 0, 4) == (0.0, False)           # straight on: nothing
+    assert entry(both, 0, 1) == (-7.0, True)           # the twin keeps penalty and flag
