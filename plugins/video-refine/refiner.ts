@@ -23,6 +23,11 @@ export interface RefinerDeps {
   readonly publish: (key: string, state: VideoRefinement | undefined) => void;
   /** Asks the route's source to offer its files anew (`route.refresh`). */
   readonly refresh: (key: string) => Promise<void>;
+  /**
+   * The refiner computes the stretch `done` + 1 of `of` of a route: it works on it, not merely
+   * finds it refined before (ADR 0114: the job of a refinement).
+   */
+  readonly computing?: (key: string, step: { readonly done: number; readonly of: number }) => void;
   readonly warn: (message: string, error: unknown) => void;
 }
 
@@ -206,12 +211,13 @@ export class Refiner {
     progress(0);
     /** Why the stretches that could not be computed failed; they are left out, the video plays there. */
     const failures: unknown[] = [];
-    for (const stretch of plan.stretches) {
+    for (const [index, stretch] of plan.stretches.entries()) {
       const file = stretchFile(stretch);
       const kept = before.find((segment) => segment.file === file && paths.includes(`${REFINE_FOLDER}/${file}`));
       if (kept) {
         done.push(kept);
       } else {
+        this.deps.computing?.(key, { done: index, of: plan.stretches.length });
         const target = `${folder}/${REFINE_FOLDER}/${file}`;
         const part = `${target}.part`;
         let made: { from: number; to: number } | undefined;

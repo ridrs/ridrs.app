@@ -14,7 +14,8 @@
   "entry": "index.ts",
   "state": {
     "owns": [
-      "video.refinement"
+      "video.refinement",
+      "job.entry"
     ],
     "watches": [
       "route.offer"
@@ -22,7 +23,9 @@
   },
   "services": {
     "provides": [
-      "video.refine"
+      "video.refine",
+      "job.cancel",
+      "job.dismiss"
     ],
     "calls": [
       "route.refresh"

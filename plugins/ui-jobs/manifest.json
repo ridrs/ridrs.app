@@ -1,0 +1,35 @@
+{
+  "id": "ui-jobs",
+  "name": "Background Jobs",
+  "version": "0.1.0",
+  "types": [
+    "ui"
+  ],
+  "provides": [],
+  "requires": [],
+  "entry": "index.ts",
+  "ui": {
+    "client": "client/index.tsx",
+    "screens": [
+      {
+        "id": "jobs",
+        "export": "JobsPage"
+      }
+    ],
+    "contributions": [
+      {
+        "id": "jobs",
+        "extensionPoint": "menu/footer",
+        "export": "JobsEntry"
+      }
+    ],
+    "state": [
+      "app.language",
+      "job.entry"
+    ],
+    "calls": [
+      "job.cancel",
+      "job.dismiss"
+    ]
+  }
+}

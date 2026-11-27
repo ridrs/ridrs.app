@@ -288,6 +288,14 @@ export type {
   PluginHostAccess,
 } from './host.ts';
 export {
+  type Job,
+  jobCancelService,
+  jobDismissService,
+  jobIsOver,
+  jobSchema,
+  jobState,
+} from './job.ts';
+export {
   APP_LANGUAGE_KEY,
   appLanguageSetService,
   appLanguageState,

@@ -1,0 +1,28 @@
+{
+  "id": "route-download-jobs",
+  "name": "Downloads of routes as background jobs",
+  "version": "0.1.0",
+  "types": [
+    "storage"
+  ],
+  "provides": [],
+  "requires": [],
+  "entry": "index.ts",
+  "state": {
+    "owns": [
+      "job.entry"
+    ],
+    "watches": [
+      "route.offer"
+    ]
+  },
+  "services": {
+    "provides": [
+      "job.cancel",
+      "job.dismiss"
+    ],
+    "calls": [
+      "route.cancel"
+    ]
+  }
+}
