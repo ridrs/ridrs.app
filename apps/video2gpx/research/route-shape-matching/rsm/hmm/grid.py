@@ -175,10 +175,13 @@ def end_bearings(g: NetGraph, edges: np.ndarray, span: float):
 
 
 def build(g: NetGraph, edges: np.ndarray | None = None, h: float = 30.0, sm: float = 10.0, K: int = 3, pen_uturn: float = 7.0, uturns: bool = True, zero: bool = True, dmax: float | None = None,
-          edge_cost: np.ndarray | None = None, uturn_deg: float | None = None, uturn_span: float = 12.0) -> Grid:
+          edge_cost: np.ndarray | None = None, uturn_deg: float | None = None, uturn_span: float = 12.0, ut_span: float | None = None) -> Grid:
     """edge_cost (optional, one value per entry of `edges`): log cost in nats per metre of entering / moving along a cell of that edge (a road-class prior).
     CELL_COST_HOOK (when set): a cost per cell in nats per metre on top of it (the distance to the route hint).
-    uturn_deg (optional): node transitions that reverse the bearing by more than this are U-turns (pen_uturn, or dropped with uturns=False); None = twin only"""
+    uturn_deg (optional): node transitions that reverse the bearing by more than this are U-turns (pen_uturn, or dropped with uturns=False); None = twin only
+    ut_span (optional, with uturn_deg): the bearings are measured once more over this longer span; a transition that reverses by more than uturn_deg there is
+    FLAGGED as a U-turn (`ut`, the no-video cost of rsm.hmm_cal.dp) without paying pen_uturn. A fork whose side road leaves the node sideways and bends back
+    within a few dozen metres reverses only over that longer span"""
     edges = np.arange(g.n_edges) if edges is None else np.asarray(edges, np.int64)
     Ee = len(edges)
     L = np.asarray(g.edge_len)[edges]
@@ -211,6 +214,8 @@ def build(g: NetGraph, edges: np.ndarray | None = None, h: float = 30.0, sm: flo
     if uturn_deg is not None:
         b0, b1 = end_bearings(g, edges, uturn_span)
         rev_cos = np.cos(np.deg2rad(uturn_deg))
+        if ut_span is not None:
+            b0l, b1l = end_bearings(g, edges, ut_span)
     for j in range(Ee):
         lo, hi = np.searchsorted(nodes_sorted, [ev[j], ev[j] + 1])
         for jj in order[lo:hi]:
@@ -219,7 +224,8 @@ def build(g: NetGraph, edges: np.ndarray | None = None, h: float = 30.0, sm: flo
                 twin = np.cos(b0[jj] - b1[j]) < rev_cos  # bearing reverses through the node
             if twin and not uturns:
                 continue
-            ss.append(last[j]); dd.append(first_cell[jj]); ww.append(-pen_uturn if twin else 0.0); uu.append(bool(twin))
+            flag = twin or (uturn_deg is not None and ut_span is not None and np.cos(b0l[jj] - b1l[j]) < rev_cos)   # reverses over the longer span
+            ss.append(last[j]); dd.append(first_cell[jj]); ww.append(-pen_uturn if twin else 0.0); uu.append(bool(flag))
     ss = np.array(ss, np.int64); dd = np.array(dd, np.int64)
     s_l.append(ss); d_l.append(dd)
     D_l.append(0.5 * (ell[ss] + ell[dd])); dp_l.append(wrap(phi[dd] - phi[ss])); w_l.append(np.array(ww, float)); u_l.append(np.array(uu, bool))

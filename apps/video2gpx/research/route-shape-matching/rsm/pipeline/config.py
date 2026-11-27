@@ -41,7 +41,13 @@ D0 = 30.0
 # loop at 48:17; UTURN_NOVIDEO_PEN below removes that loop (DECISIONS A31).
 UTURN_NODE_DEG = 120.0
 UTURN_SPAN_M = 12.0
-UTURN = dict(uturn_deg=UTURN_NODE_DEG, uturn_span=UTURN_SPAN_M)   # keyword arguments of every grid.build in the pipeline
+# The no-video cost below also needs the reversal measured over UTURN_FLAG_SPAN_M (2026-11-27): at a fork whose side road leaves the node sideways and bends
+# back (Doren, Bregenzerwald TSI28rKLfec, Gasthof Adler: 2162 -> 3048) the bearing changes 91.5 deg over 12 m, 125 over 40 m, 134 over 50 m, 142 over 60 m and
+# the path turns 164 deg; unflagged, the decode took that fork twice as a fake hairpin (49:22, 51:26; video yaw < 10 deg/s) for 10 nats each and ran 1.4 km off.
+# The longer span only FLAGS (the no-video extra, UTURN_NOVIDEO_PEN); pen_uturn stays with the 12 m rule, so a real hairpin with a node at its apex, where the
+# video turns, costs nothing more.
+UTURN_FLAG_SPAN_M = 50.0
+UTURN = dict(uturn_deg=UTURN_NODE_DEG, uturn_span=UTURN_SPAN_M, ut_span=UTURN_FLAG_SPAN_M)   # keyword arguments of every grid.build in the pipeline
 # U-turn without a video reversal (2026-11-19, fix R1 round 2): with the node rule alone the decode moved the surplus into a twin-edge U-turn loop on the
 # straight Basse Corniche (48:17, 2 x 7 nats; video yaw there ~0, frame-checked). Every false loop had a video turn <= 100 deg, every real U-turn ~180 deg.
 # So a U-turn (twin edge or node reversal) costs UTURN_NOVIDEO_PEN nats MORE wherever the video heading range within +-UTURN_VIDEO_WIN_M nominal metres of the
