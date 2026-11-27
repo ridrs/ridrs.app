@@ -334,6 +334,14 @@ Then(
 );
 
 Then(
+  'the virtual speed at {string} is greater than {float} km\\/h',
+  function (this: RidrsWorld, time: string, speed: number) {
+    const actual = stateAt(this, time).speed * 3.6;
+    assert.ok(actual > speed, `speed (km/h): ${actual} is not greater than ${speed}`);
+  },
+);
+
+Then(
   "the ride's time at {string} is {float} s",
   function (this: RidrsWorld, time: string, seconds: number) {
     const { step, timeFromStep } = stateAt(this, time);
