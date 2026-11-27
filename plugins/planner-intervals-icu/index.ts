@@ -44,13 +44,30 @@ import {
   type TrainingUpload,
   trainingUploadService,
   trainingUploadState,
+  uploadKey,
 } from '@ridrs/contracts';
-import { createGateway, type Gateway, type Purpose, RateLimited } from './gateway.ts';
+import {
+  codeChallenge,
+  createGateway,
+  createMailbox,
+  createMailboxSocket,
+  type Gateway,
+  holds,
+  isSpanFresh,
+  localDate,
+  mailboxConfig,
+  mergeDays,
+  type Purpose,
+  RateLimited,
+  type ReadSpan,
+  randomUnreserved,
+  spanDays,
+  withSpan,
+} from '@ridrs/remote-provider';
 import {
   ftpField,
   heartRateTop,
   libraryDocs,
-  localDate,
   toActivities,
   toAthlete,
   toLibrary,
@@ -58,11 +75,7 @@ import {
   zoneSettings,
 } from './intervals.ts';
 import { contentSync, eventContent, eventHash, type Link, sourceHash, workoutOf } from './sync.ts';
-import { createMailbox, mailboxConfig } from './mailbox.ts';
-import { createMailboxSocket } from './mailbox-socket.ts';
 import { type Applied, interpret, newApplied } from './mailbox-events.ts';
-import { codeChallenge, randomUnreserved } from './pkce.ts';
-import { holds, isSpanFresh, mergeDays, type ReadSpan, spanDays, withSpan } from './range.ts';
 
 /** The public OAuth client "Ridrs.APP" (ADR 0048): configuration, not a secret. */
 const CLIENT_ID = '1697';
@@ -212,7 +225,7 @@ export default definePlugin({
     // The sources are there from the start, so the rider can choose them while they load.
     setSources(ctx, 'loading');
     const account = (state: TrainingAccount['state'], extra: Partial<TrainingAccount> = {}) =>
-      ctx.state.set(trainingAccountState, SERVICE, { service: SERVICE, state, ...extra });
+      ctx.state.set(trainingAccountState, SERVICE, { service: SERVICE, label: LABEL, state, ...extra });
 
     /** Runs one piece of asynchronous work at a time; requests during it are dropped. */
     const run = (work: () => Promise<void>) => {
@@ -480,7 +493,11 @@ export default definePlugin({
     });
 
     ctx.services.provide(trainingUploadService, ({ sessionId, file }) => {
-      ctx.state.set(trainingUploadState, sessionId, { service: SERVICE, sessionId, state: 'uploading' });
+      ctx.state.set(trainingUploadState, uploadKey(SERVICE, sessionId), {
+        service: SERVICE,
+        sessionId,
+        state: 'uploading',
+      });
       // Not queued behind a load by `busy`: the rider waits for this one (the gateway orders the requests).
       sentExternalIds.add(linkIdOf(sessionId));
       void uploadActivity(env, sessionId, file);
@@ -572,7 +589,7 @@ async function startUp(
     ctx.logger.warn({ error }, 'intervals.icu: the secret store could not be read');
   }
   if (!token) {
-    ctx.state.set(trainingAccountState, SERVICE, { service: SERVICE, state: 'disconnected' });
+    ctx.state.set(trainingAccountState, SERVICE, { service: SERVICE, label: LABEL, state: 'disconnected' });
     setSources(ctx, 'unavailable');
     return;
   }
@@ -587,6 +604,7 @@ async function startUp(
     }
     ctx.state.set(trainingAccountState, SERVICE, {
       service: SERVICE,
+      label: LABEL,
       state: 'connected',
       ...(cached.athlete.name ? { athleteName: cached.athlete.name } : {}),
     });
@@ -648,6 +666,7 @@ async function rejectToken(env: Env): Promise<void> {
   await env.secrets.remove(TOKEN_KEY);
   env.ctx.state.set(trainingAccountState, SERVICE, {
     service: SERVICE,
+    label: LABEL,
     state: 'failed',
     reason: 'token-rejected',
   });
@@ -658,6 +677,7 @@ function rateLimited(env: Env): void {
   const { ctx, held } = env;
   ctx.state.set(trainingAccountState, SERVICE, {
     service: SERVICE,
+    label: LABEL,
     state: 'failed',
     reason: 'rate-limited',
     ...(held.cache?.athlete.name ? { athleteName: held.cache.athlete.name } : {}),
@@ -676,7 +696,7 @@ function rateLimited(env: Env): void {
 async function uploadActivity(env: Env, sessionId: string, file: string): Promise<void> {
   const { ctx, gateway, secrets, files } = env;
   const upload = (state: TrainingUpload['state'], reason?: TrainingUpload['reason']) =>
-    ctx.state.set(trainingUploadState, sessionId, {
+    ctx.state.set(trainingUploadState, uploadKey(SERVICE, sessionId), {
       service: SERVICE,
       sessionId,
       state,
@@ -1053,7 +1073,7 @@ async function loadResources(
 ): Promise<void> {
   const { ctx, gateway, secrets, files, held } = env;
   const account = (state: TrainingAccount['state'], extra: Partial<TrainingAccount> = {}) =>
-    ctx.state.set(trainingAccountState, SERVICE, { service: SERVICE, state, ...extra });
+    ctx.state.set(trainingAccountState, SERVICE, { service: SERVICE, label: LABEL, state, ...extra });
 
   let token: string | undefined;
   try {

@@ -36,6 +36,11 @@ export interface DataSource<D> {
   /** False for a read-only provider, or one whose token lacks the scope. */
   readonly writable: boolean;
   /**
+   * When `writable` is true and only specific fields can be written (e.g. Strava writes `weight`
+   * only; ADR 0116), names those fields. Absent means every field is writable.
+   */
+  readonly writableFields?: readonly string[];
+  /**
    * True for a provider whose data lives behind an external API (ADR 0078): a change
    * to it costs requests, so a page collects changes in a draft and saves them once. Absent or
    * false for a provider on this device, whose changes are kept at once.
@@ -87,6 +92,7 @@ export function defineDataType<D, W extends Record<string, z.ZodObject>>(
       label: z.string().min(1),
       status: dataSourceStatusSchema,
       writable: z.boolean(),
+      writableFields: z.array(z.string().min(1)).optional(),
       remote: z.boolean().optional(),
       fetchedAt: z.number().nonnegative().optional(),
       data: data.optional(),
@@ -126,4 +132,28 @@ export const dataSelectService = defineService('data.select', {
   request: z.object({ key: z.string().min(1), provider: providerIdSchema }).strict(),
   response: z.object({}).strict(),
   keyedBy: dataSourceState,
+});
+
+/** Single key of `data.upload-targets`. */
+export const UPLOAD_TARGETS_KEY = 'targets';
+
+export const dataUploadTargetsSchema = z
+  .object({
+    /** Upload providers the rider explicitly switched off; every other account uploads by default. */
+    disabled: z.array(providerIdSchema),
+  })
+  .strict();
+
+export type DataUploadTargets = z.infer<typeof dataUploadTargetsSchema>;
+
+/**
+ * Which upload services are switched off (ADR 0116), owned by the host side of `ui-settings` and
+ * persisted in `data-sources`.
+ */
+export const dataUploadTargetsState = defineState('data.upload-targets', dataUploadTargetsSchema);
+
+/** Switches automatic ride upload on or off for `provider` in `training.account`. */
+export const dataToggleUploadService = defineService('data.toggle-upload', {
+  request: z.object({ provider: providerIdSchema, enabled: z.boolean() }).strict(),
+  response: z.object({}).strict(),
 });

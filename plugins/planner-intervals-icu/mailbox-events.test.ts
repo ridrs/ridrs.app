@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import type { MailboxEvent } from '@ridrs/remote-provider';
 import { describe, expect, it } from 'vitest';
-import type { MailboxEvent } from './mailbox.ts';
 import { interpret, newApplied, type Own } from './mailbox-events.ts';
 
 const own: Own = { clientId: '1697', externalIds: new Set(['session-1']) };

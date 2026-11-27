@@ -115,3 +115,30 @@ Feature: The Me area shows and changes the chosen source's athlete profile
     And I press "Profile"
     Then the FTP reads "–"
     And the button "Raise FTP" is disabled
+
+  Scenario: A remote source that only writes weight enables only the weight stepper and saves a draft
+    Given the test data source writes only the weight
+    And ridrs restarted
+    And I reload the UI
+    When I press "Settings"
+    And I press "Fixture cloud"
+    And I press "Close"
+    And I press "Profile"
+    Then the FTP reads "250 W"
+    And the weight reads "90.0 kg"
+    And the button "Raise FTP" is disabled
+    And the button "Raise Max HR" is disabled
+    And the button "Add Power zone" is disabled
+    And the button "Raise Weight" is enabled
+    And the button "Lower Weight" is enabled
+    And the page says "Only weight can be changed on Fixture cloud."
+    When I press "Raise Weight"
+    And I press "Save"
+    Then the weight reads "90.5 kg"
+    And the latest athlete handed to the next ride is from "fixture-cloud" with an FTP of 250 W and a weight of 90.5 kg
+    When I press Back
+    And I press "Settings"
+    And I press "Deutsch"
+    And I press Back
+    And I press "Profil"
+    Then the page says "Auf Fixture cloud kann nur das Gewicht geändert werden."

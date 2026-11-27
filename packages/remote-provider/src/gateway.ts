@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type { HttpClient, HttpRequest, HttpResponse, PluginLogger } from '@ridrs/contracts';
-import { localDate } from './intervals.ts';
+import { localDate } from './dates.ts';
 
 /**
- * The one way out to intervals.icu (ADR 0076): every request, read, write or upload, goes through
- * `request`. It paces them (at most 5 a second, writes a little wider), puts writes in the same
- * queue as loads, counts them by purpose, and on 429 stops: nothing is sent until the time of
- * `Retry-After` has passed, and nothing is ever retried by itself.
+ * The one way out to an external provider API (ADR 0078, ADR 0116): every request, read, write or
+ * upload, goes through `request`. It paces them (at most 5 a second, writes a little wider), puts
+ * writes in the same queue as loads, counts them by purpose, and on 429 stops: nothing is sent
+ * until the time of `Retry-After` has passed, and nothing is ever retried by itself.
  */
 
 /** Why a request is made; the counter groups by it. */
@@ -34,8 +34,11 @@ export const pacing: Pacing = { minIntervalMs: 200, writeSpacingMs: 250 };
 
 /** The service said 429: nothing is sent before `retryAfterMs` has passed. */
 export class RateLimited extends Error {
-  constructor(readonly retryAfterMs: number) {
-    super(`intervals.icu asks for ${Math.round(retryAfterMs / 1000)} s of rest`);
+  constructor(
+    readonly retryAfterMs: number,
+    service = 'intervals.icu',
+  ) {
+    super(`${service} asks for ${Math.round(retryAfterMs / 1000)} s of rest`);
   }
 }
 
@@ -50,6 +53,8 @@ export interface GatewayOptions {
   readonly sleep?: (ms: number) => Promise<void>;
   readonly logger: Pick<PluginLogger, 'info'>;
   readonly pacing?: Pacing;
+  /** Shown in request logs and RateLimited messages. */
+  readonly service?: string;
 }
 
 export interface Gateway {
@@ -76,7 +81,9 @@ function retryAfter(headers: HttpResponse['headers'], now: number): number {
 
 export function createGateway(options: GatewayOptions): Gateway {
   const { http, now, logger } = options;
-  const sleep = options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  const service = options.service ?? 'intervals.icu';
+  const sleep =
+    options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   const pace = options.pacing ?? pacing;
   let tail: Promise<unknown> = Promise.resolve();
   let nextAt = 0;
@@ -101,16 +108,13 @@ export function createGateway(options: GatewayOptions): Gateway {
     byPurpose.set(purpose, (byPurpose.get(purpose) ?? 0) + 1);
     const key = `${window}|${purpose}`;
     windows.set(key, (windows.get(key) ?? 0) + 1);
-    // The counter is the log: one line per request, with how many of its purpose this window.
-    logger.info({ purpose, window, count: windows.get(key), dayTotal }, 'intervals.icu: request');
+    logger.info({ purpose, window, count: windows.get(key), dayTotal }, `${service}: request`);
   };
 
   const send = async (purpose: Purpose, request: HttpRequest): Promise<HttpResponse> => {
     if (now() < blockedUntil) {
-      throw new RateLimited(blockedUntil - now());
+      throw new RateLimited(blockedUntil - now(), service);
     }
-    // The spacing is measured on `now`, so the wait ends on `now` too: a timer may wake before the
-    // clock has moved as far (a slewed or coarse clock), and then it waits for the rest.
     for (let wait = nextAt - now(); wait > 0; wait = nextAt - now()) {
       await sleep(wait);
     }
@@ -122,7 +126,7 @@ export function createGateway(options: GatewayOptions): Gateway {
     if (response.status === 429) {
       const rest = retryAfter(response.headers, now());
       blockedUntil = now() + rest;
-      throw new RateLimited(rest);
+      throw new RateLimited(rest, service);
     }
     return response;
   };
@@ -130,7 +134,6 @@ export function createGateway(options: GatewayOptions): Gateway {
   return {
     request(purpose, request) {
       const result = tail.then(() => send(purpose, request));
-      // The next one waits for this one, whether it worked or not.
       tail = result.catch(() => undefined);
       return result;
     },

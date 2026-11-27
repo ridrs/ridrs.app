@@ -1,8 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import type { TrainingUpload } from '@ridrs/contracts';
 import type { Messages } from './en.ts';
 
-/** The activity menu and debriefing texts in German (ADR 0072, ADR 0108). */
+const joinList = (names: readonly string[], conjunction: string): string => {
+  if (names.length <= 1) return names[0] ?? '';
+  return `${names.slice(0, -1).join(', ')} ${conjunction} ${names.at(-1) ?? ''}`;
+};
+
+/** The activity menu and debriefing texts in German (ADR 0072, ADR 0108, ADR 0116). */
 export const de: Messages = {
   menuTitle: 'Aktivitätsmenü',
   continueRide: 'Weiterfahren',
@@ -29,27 +35,32 @@ export const de: Messages = {
   time: 'Zeit',
   km: (km: string) => `${km} km`,
   notRecorded: 'Die Fahrt konnte nicht aufgezeichnet werden.',
-  uploading: 'Wird zu intervals.icu hochgeladen…',
+  and: (names: readonly string[]) => joinList(names, 'und'),
+  or: (names: readonly string[]) => joinList(names, 'oder'),
+  uploading: (targets: string) => `Wird zu ${targets} hochgeladen…`,
   kept: 'Die Fahrt bleibt auf diesem Gerät.',
-  failures: {
-    'not-connected': 'intervals.icu ist nicht verbunden.',
-    'token-rejected': 'intervals.icu bittet dich, die Verbindung zu erneuern.',
-    unreachable: 'intervals.icu war nicht erreichbar.',
-    rejected: 'intervals.icu hat die Fahrt nicht angenommen.',
-  },
+  failure: (service: string, reason: NonNullable<TrainingUpload['reason']>): string =>
+    ({
+      'not-connected': `${service} ist nicht verbunden.`,
+      'token-rejected': `${service} bittet dich, die Verbindung zu erneuern.`,
+      unreachable: `${service} war nicht erreichbar.`,
+      rejected: `${service} hat die Fahrt nicht angenommen.`,
+    })[reason],
   uploadFailed: 'Das Hochladen ist fehlgeschlagen.',
-  saveUploads: (athlete?: string) =>
-    `Speichern lädt die Fahrt zu intervals.icu hoch${athlete ? ` als ${athlete}` : ''}.`,
-  saveKeeps:
-    'Speichern behält die Fahrt auf diesem Gerät. Verbinde intervals.icu unter „Ich“, um Fahrten hochzuladen.',
+  saveUploadsOne: (service: string, athlete?: string) =>
+    `Speichern lädt die Fahrt zu ${service} hoch${athlete ? ` als ${athlete}` : ''}.`,
+  saveUploadsMany: (services: string) => `Speichern lädt die Fahrt zu ${services} hoch.`,
+  saveKeepsAlone: 'Speichern behält die Fahrt auf diesem Gerät.',
+  saveKeepsConnect: (services: string) =>
+    `Speichern behält die Fahrt auf diesem Gerät. Verbinde ${services} unter „Ich“, um Fahrten hochzuladen.`,
   deleteQuestion: 'Bist du sicher?',
   deleteWarning: 'Diese Fahrt wird unwiderruflich gelöscht.',
   yes: 'Ja',
   no: 'Nein',
   tryAgain: 'Erneut versuchen',
   save: 'Speichern',
-  reconnect: 'intervals.icu neu verbinden',
-  connect: 'intervals.icu verbinden',
+  reconnect: (service: string) => `${service} neu verbinden`,
+  connect: (service: string) => `${service} verbinden`,
   withoutUpload: 'Ohne Hochladen speichern',
   delete: 'Löschen',
   devices: 'Geräte',

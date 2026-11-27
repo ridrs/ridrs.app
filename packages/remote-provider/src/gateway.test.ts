@@ -36,12 +36,21 @@ const get = (path: string): HttpRequest => ({ method: 'GET', url: `https://inter
 describe('the intervals.icu gateway', () => {
   it('sends at most 5 requests per second, also when they are asked for at once', async () => {
     const { gateway, sent } = harness();
-    await Promise.all(['a', 'b', 'c', 'd', 'e', 'f'].map((p) => gateway.request('athlete', get(`/${p}`))));
+    await Promise.all(
+      ['a', 'b', 'c', 'd', 'e', 'f'].map((p) => gateway.request('athlete', get(`/${p}`))),
+    );
     const times = sent.map((entry) => entry.at);
     for (let i = 1; i < times.length; i++) {
-      expect(times[i]! - times[i - 1]!).toBeGreaterThanOrEqual(200);
+      expect((times[i] ?? 0) - (times[i - 1] ?? 0)).toBeGreaterThanOrEqual(200);
     }
-    expect(sent.map((entry) => entry.request.url.slice(-1))).toEqual(['a', 'b', 'c', 'd', 'e', 'f']);
+    expect(sent.map((entry) => entry.request.url.slice(-1))).toEqual([
+      'a',
+      'b',
+      'c',
+      'd',
+      'e',
+      'f',
+    ]);
   });
 
   it('keeps writes 250 ms from the next request, and queues them with the reads', async () => {
@@ -52,8 +61,8 @@ describe('the intervals.icu gateway', () => {
       gateway.request('calendar-write', { method: 'DELETE', url: 'https://intervals.icu/w2' }),
     ]);
     expect(sent.map((entry) => entry.request.method)).toEqual(['POST', 'GET', 'DELETE']);
-    expect(sent[1]!.at - sent[0]!.at).toBeGreaterThanOrEqual(250);
-    expect(sent[2]!.at - sent[1]!.at).toBeGreaterThanOrEqual(200);
+    expect((sent[1]?.at ?? 0) - (sent[0]?.at ?? 0)).toBeGreaterThanOrEqual(250);
+    expect((sent[2]?.at ?? 0) - (sent[1]?.at ?? 0)).toBeGreaterThanOrEqual(200);
   });
 
   it('keeps the spacing on its clock when the timer wakes before the clock has moved as far', async () => {
@@ -80,8 +89,8 @@ describe('the intervals.icu gateway', () => {
       gateway.request('calendar-write', { method: 'PUT', url: 'https://intervals.icu/w3' }),
     ]);
     expect(sent).toHaveLength(3);
-    expect(sent[1]! - sent[0]!).toBeGreaterThanOrEqual(250);
-    expect(sent[2]! - sent[1]!).toBeGreaterThanOrEqual(250);
+    expect((sent[1] ?? 0) - (sent[0] ?? 0)).toBeGreaterThanOrEqual(250);
+    expect((sent[2] ?? 0) - (sent[1] ?? 0)).toBeGreaterThanOrEqual(250);
   });
 
   it('honours Retry-After on 429, stops sending, and does not retry', async () => {
@@ -91,7 +100,9 @@ describe('the intervals.icu gateway', () => {
       return { status: 429, headers: { 'Retry-After': '30' }, body: '' };
     });
     await expect(gateway.request('events', get('/a'))).rejects.toBeInstanceOf(RateLimited);
-    await expect(gateway.request('events', get('/b'))).rejects.toMatchObject({ retryAfterMs: expect.any(Number) });
+    await expect(gateway.request('events', get('/b'))).rejects.toMatchObject({
+      retryAfterMs: expect.any(Number),
+    });
     expect(calls).toBe(1);
     expect(sent).toHaveLength(1);
     advance(31_000);
@@ -101,7 +112,9 @@ describe('the intervals.icu gateway', () => {
 
   it('assumes a minute when 429 comes without a usable Retry-After', async () => {
     const { gateway } = harness(() => ({ status: 429, headers: {}, body: '' }));
-    await expect(gateway.request('events', get('/a'))).rejects.toMatchObject({ retryAfterMs: 60_000 });
+    await expect(gateway.request('events', get('/a'))).rejects.toMatchObject({
+      retryAfterMs: 60_000,
+    });
   });
 
   it('counts requests per day and 15 minutes by purpose, and logs the count', async () => {
@@ -112,7 +125,12 @@ describe('the intervals.icu gateway', () => {
     const counts: RequestCounts = gateway.counts();
     expect(counts.byPurpose).toMatchObject({ athlete: 1, events: 2 });
     expect(counts.total).toBe(3);
-    expect(logs.at(-1)).toMatchObject({ purpose: 'events', window: expect.stringMatching(/^2026-11-0\d \d\d:(00|15|30|45)$/), count: 2, dayTotal: 3 });
+    expect(logs.at(-1)).toMatchObject({
+      purpose: 'events',
+      window: expect.stringMatching(/^2026-11-0\d \d\d:(00|15|30|45)$/),
+      count: 2,
+      dayTotal: 3,
+    });
     advance(16 * 60_000);
     await gateway.request('events', get('/d'));
     expect(logs.at(-1)).toMatchObject({ count: 1, dayTotal: 4 });

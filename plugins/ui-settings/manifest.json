@@ -15,6 +15,7 @@
     "owns": [
       "app.language",
       "data.source",
+      "data.upload-targets",
       "controller.bindings"
     ],
     "watches": [
@@ -27,6 +28,7 @@
     "provides": [
       "app.set-language",
       "data.select",
+      "data.toggle-upload",
       "controller.set-bindings"
     ]
   },
@@ -57,6 +59,8 @@
       "controller.bindings",
       "athlete.profile",
       "data.source",
+      "data.upload-targets",
+      "training.account",
       "training.calendar",
       "training.library",
       "plugins.list"
@@ -64,6 +68,7 @@
     "calls": [
       "app.set-language",
       "data.select",
+      "data.toggle-upload",
       "controller.set-bindings",
       "plugins.set-enabled",
       "plugins.remove"

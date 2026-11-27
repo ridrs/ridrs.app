@@ -255,7 +255,10 @@ export class SimulatedMailbox {
     if (request.method === 'POST' && url.pathname === '/devices') {
       return this.register(body);
     }
-    if (request.method === 'POST' && url.pathname === '/intervals/oauth/result') {
+    if (
+      request.method === 'POST' &&
+      (url.pathname === '/intervals/oauth/result' || url.pathname === '/strava/oauth/result')
+    ) {
       // Not signed: the secret is the state. The first report of a state wins.
       const fields = JSON.parse(body) as { state?: string; ok?: boolean };
       if (this.signInResultStatus === 204) {

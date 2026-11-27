@@ -19,6 +19,7 @@ export const en = {
   wattsPerKg: (ratio: string) => `${ratio} W/kg.`,
   fromSource: (source: string) => `From ${source}.`,
   readOnly: (source: string) => `${source} cannot be changed here.`,
+  weightOnlyWritable: (source: string) => `Only weight can be changed on ${source}.`,
   refused: (source: string, reason: 'read-only' | 'unreachable') =>
     reason === 'read-only'
       ? `${source} cannot be changed here.`

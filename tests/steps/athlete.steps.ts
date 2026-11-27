@@ -34,7 +34,11 @@ async function keepAthlete(world: RidrsWorld, values: Omit<AthleteDocument, 'cha
 }
 
 /** What the second provider is like when the host starts (the fixture reads it then). */
-function configureFixture(config: { status?: string; weight?: number }) {
+function configureFixture(config: {
+  status?: string;
+  weight?: number;
+  writableFields?: readonly string[];
+}) {
   const globals = globalThis as Record<symbol, unknown>;
   globals[FIXTURE_SYMBOL] = { ...(globals[FIXTURE_SYMBOL] as object | undefined), ...config };
 }
@@ -56,6 +60,10 @@ Given('the test data source is unavailable', function (this: RidrsWorld) {
 
 Given('the test data source is offline', function (this: RidrsWorld) {
   configureFixture({ status: 'offline' });
+});
+
+Given('the test data source writes only the weight', function (this: RidrsWorld) {
+  configureFixture({ writableFields: ['weight'] });
 });
 
 Then(

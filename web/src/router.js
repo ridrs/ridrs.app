@@ -1,11 +1,20 @@
 // Routes the relay and mailbox endpoints; returns null for everything else so
 // the existing site handling in index.js stays untouched.
 import { verifySigned } from "./signing.js";
-import { handleActivity, handleOAuthCallback, handleOAuthResult, handleOAuthStatus, methodNotAllowed } from "./relay.js";
+import {
+  handleActivity,
+  handleOAuthCallback,
+  handleOAuthResult,
+  handleOAuthStatus,
+  handleStravaOAuthExchange,
+  methodNotAllowed,
+} from "./relay.js";
 import {
   handleAck,
   handleDeleteDevice,
   handleRegister,
+  handleStravaWebhookChallenge,
+  handleStravaWebhookEvent,
   handleUpdates,
   handleWebhook,
   json,
@@ -63,9 +72,14 @@ export async function route(request, rawEnv) {
   }
   const env = withHub(rawEnv);
   try {
-    if (pathname === "/intervals/oauth/callback") return await handleOAuthCallback(request);
+    if (pathname === "/intervals/oauth/callback") return await handleOAuthCallback(request, "intervals");
     if (pathname === "/intervals/oauth/result") return await handleOAuthResult(request, env);
     if (pathname === "/intervals/oauth/status") return await handleOAuthStatus(request, env);
+    if (pathname === "/strava/oauth/callback") return await handleOAuthCallback(request, "strava");
+    if (pathname === "/strava/oauth/result") return await handleOAuthResult(request, env);
+    if (pathname === "/strava/oauth/status") return await handleOAuthStatus(request, env);
+    if (pathname === "/strava/oauth/token") return await handleStravaOAuthExchange(request, env, "authorization_code");
+    if (pathname === "/strava/oauth/refresh") return await handleStravaOAuthExchange(request, env, "refresh_token");
     if (pathname.startsWith("/activities/")) {
       let id = pathname.slice("/activities/".length);
       try {
@@ -76,6 +90,11 @@ export async function route(request, rawEnv) {
       return await handleActivity(request, id);
     }
     if (pathname === "/intervals/webhook") return await allow(request, "POST", () => handleWebhook(request, env));
+    if (pathname === "/strava/webhook") {
+      if (request.method === "GET") return await handleStravaWebhookChallenge(request, env);
+      if (request.method === "POST") return await handleStravaWebhookEvent(request, env);
+      return methodNotAllowed("GET, POST");
+    }
     if (pathname === "/devices") return await allow(request, "POST", () => handleRegister(request, env));
     if (pathname === "/updates/ws") return await handleSocket(request, env);
     if (pathname === "/updates") return await allow(request, "GET", () => handleUpdates(request, env));

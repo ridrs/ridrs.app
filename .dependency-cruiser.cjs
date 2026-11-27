@@ -32,7 +32,7 @@ module.exports = {
         'packages/core and packages/contracts run in Node and in a WebView: no node:* builtins and no Node-only libraries. Only packages/core/src/node/ (the Node-only entry) may use them.',
       severity: 'error',
       from: {
-        path: '^packages/(core|contracts|ble-bridge|ble-simulator|temporal|spatial|metric-source|ble-peripheral|recording|fit|workout)/',
+        path: '^packages/(core|contracts|ble-bridge|ble-simulator|temporal|spatial|metric-source|ble-peripheral|remote-provider|recording|fit|workout)/',
         pathNot: '(^packages/core/src/node/|\\.test\\.ts$)',
       },
       to: {
@@ -177,6 +177,16 @@ module.exports = {
       from: { path: '^packages/(ble-peripheral|metric-source)/', pathNot: '\\.test\\.ts$' },
       to: {
         path: '^(packages/(?!contracts/|ble-peripheral/|metric-source/)|plugins/|apps/|tests/)|node_modules/(?!\\.pnpm/p-retry@|p-retry/)',
+      },
+    },
+    {
+      name: 'remote-provider-imports-contracts-and-crypto-only',
+      comment:
+        'packages/remote-provider is shared runtime-neutral remote-provider infrastructure: contracts, zod and @noble/* only - never the core or a plugin.',
+      severity: 'error',
+      from: { path: '^packages/remote-provider/', pathNot: '\\.test\\.ts$' },
+      to: {
+        path: '^(packages/(?!contracts/|remote-provider/)|plugins/|apps/|tests/)|node_modules/(?!\\.pnpm/(zod|@noble\\+(curves|ciphers|hashes))@|zod/|@noble/)',
       },
     },
     {

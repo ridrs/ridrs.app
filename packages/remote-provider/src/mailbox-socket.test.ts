@@ -5,7 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMailboxSocket, socketConfig } from './mailbox-socket.ts';
 
 function harness(gone = true) {
-  const opened: Array<{ url: string; listener: WebSocketListener; sent: string[]; closed: boolean }> = [];
+  const opened: Array<{
+    url: string;
+    listener: WebSocketListener;
+    sent: string[];
+    closed: boolean;
+  }> = [];
   const events: unknown[] = [];
   let catchUps = 0;
   let invalid = 0;
@@ -45,7 +50,12 @@ function harness(gone = true) {
 describe('the mailbox socket', () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    Object.assign(socketConfig, { reconnectBaseMs: 1000, reconnectMaxMs: 60_000, pingMs: 30_000, stableMs: 60_000 });
+    Object.assign(socketConfig, {
+      reconnectBaseMs: 1000,
+      reconnectMaxMs: 60_000,
+      pingMs: 30_000,
+      stableMs: 60_000,
+    });
   });
   afterEach(() => vi.useRealTimers());
 

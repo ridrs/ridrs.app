@@ -64,6 +64,7 @@ npm run deploy                                   # also creates the MailboxHub D
 - Cron `17 3 * * *` (in `wrangler.toml`) deletes rows older than 30 days, devices idle for 180 days and sign-in results older than 10 minutes. Migration `0002_oauth_results.sql` (table `oauth_results`) must be applied (`migrations apply ... --remote`) before the deploy.
 - Durable Objects with SQLite storage (`new_sqlite_classes`) are, as far as I know, available on the Workers Free plan; if the deploy refuses the migration, the paid plan is needed. D1 is available on Free too.
 - Intervals.icu settings: OAuth redirect URI `https://ridrs.app/intervals/oauth/callback`, webhook URL `https://ridrs.app/intervals/webhook`, activity link template `https://ridrs.app/activities/{id}` (check the exact placeholder in the intervals.icu app settings).
+- Strava settings (`https://www.strava.com/settings/api`): Authorization Callback Domain `ridrs.app`; set `STRAVA_CLIENT_ID` in `wrangler.toml`, and configure Wrangler secrets `STRAVA_CLIENT_SECRET`, `STRAVA_WEBHOOK_VERIFY_TOKEN`, and `STRAVA_WEBHOOK_SUBSCRIPTION_ID` (the `id` returned when creating the webhook subscription to `https://ridrs.app/strava/webhook`).
 
 ### Tests
 ```bash

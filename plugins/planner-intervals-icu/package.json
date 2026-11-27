@@ -5,11 +5,9 @@
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "dependencies": {
-    "@noble/ciphers": "2.2.0",
-    "@noble/curves": "2.2.0",
-    "@noble/hashes": "2.2.0",
     "@ridrs/contracts": "workspace:*",
-    "zod": "4.6.7",
-    "@ridrs/workout": "workspace:*"
+    "@ridrs/remote-provider": "workspace:*",
+    "@ridrs/workout": "workspace:*",
+    "zod": "4.6.7"
   }
 }

@@ -10,7 +10,12 @@ import type { PluginLogger, WebSocketClient, WebSocketConnection } from '@ridrs/
  */
 
 /** Delays in ms; scenarios and tests shorten them. */
-export const socketConfig = { reconnectBaseMs: 1000, reconnectMaxMs: 60_000, pingMs: 30_000, stableMs: 60_000 };
+export const socketConfig = {
+  reconnectBaseMs: 1000,
+  reconnectMaxMs: 60_000,
+  pingMs: 30_000,
+  stableMs: 60_000,
+};
 
 /** The peer replaced this connection with a newer one of the same device: do not reconnect. */
 const REPLACED = 4000;
@@ -62,8 +67,10 @@ export function createMailboxSocket(deps: SocketDeps): MailboxSocket {
     if (!running) {
       return;
     }
-    // 1 s, 2 s, 4 s … up to a minute, with jitter; a connection that held for a minute starts again at 1 s.
-    const delay = Math.min(socketConfig.reconnectMaxMs, socketConfig.reconnectBaseMs * 2 ** attempts);
+    const delay = Math.min(
+      socketConfig.reconnectMaxMs,
+      socketConfig.reconnectBaseMs * 2 ** attempts,
+    );
     attempts += 1;
     reconnect = setTimeout(() => void connect(), delay * (0.8 + random() * 0.4));
   };
@@ -86,20 +93,19 @@ export function createMailboxSocket(deps: SocketDeps): MailboxSocket {
           }
         },
         close: (code) => {
-          if (mine !== generation) {
-            return;
-          }
-          connection = undefined;
-          clear();
-          if (code === REPLACED) {
-            running = false;
-          } else if (code === INVALID) {
-            void refused(mine);
-          } else {
-            if (Date.now() - openedAt >= socketConfig.stableMs) {
-              attempts = 0;
+          if (mine === generation) {
+            connection = undefined;
+            clear();
+            if (code === REPLACED) {
+              running = false;
+            } else if (code === INVALID) {
+              void refused(mine);
+            } else {
+              if (Date.now() - openedAt >= socketConfig.stableMs) {
+                attempts = 0;
+              }
+              retry();
             }
-            retry();
           }
         },
       });
@@ -109,9 +115,13 @@ export function createMailboxSocket(deps: SocketDeps): MailboxSocket {
       }
       connection = opened;
       openedAt = Date.now();
-      ping = setInterval(() => void opened.send('ping').catch(() => undefined), socketConfig.pingMs);
-      // The socket is open: what happened before it is fetched now.
-      await deps.catchUp().catch((error: unknown) => deps.logger.warn({ error }, 'mailbox: catch-up failed'));
+      ping = setInterval(
+        () => void opened.send('ping').catch(() => undefined),
+        socketConfig.pingMs,
+      );
+      await deps
+        .catchUp()
+        .catch((error: unknown) => deps.logger.warn({ error }, 'mailbox: catch-up failed'));
     } catch (error) {
       if (mine !== generation) {
         return;
@@ -124,7 +134,6 @@ export function createMailboxSocket(deps: SocketDeps): MailboxSocket {
     }
   };
 
-  /** A 401 says nothing of why: only a relay that does not know the device ends the socket; else back off. */
   const refused = async (mine: number): Promise<void> => {
     const gone = await deps.onInvalid().catch(() => false);
     if (mine !== generation) {

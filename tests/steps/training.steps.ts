@@ -11,11 +11,10 @@ import {
   trainingCalendarMoveService,
   trainingCalendarRemoveService,
 } from '@ridrs/contracts';
+import { pacing, socketConfig } from '@ridrs/remote-provider';
 import FakeTimers from '@sinonjs/fake-timers';
 import { fireEvent, waitFor, within } from '@testing-library/dom';
 import { parseDeepLink, sessionForLink } from '../../plugins/auth-sign-in-tauri/deep-link.ts';
-import { pacing } from '../../plugins/planner-intervals-icu/gateway.ts';
-import { socketConfig } from '../../plugins/planner-intervals-icu/mailbox-socket.ts';
 import {
   type PlannedEvent,
   parseDuration,
@@ -684,13 +683,12 @@ Then(
 
 // ---- The account in the Me area ---------------------------------------------------------------
 
+/** The accounts in the Me area: every service's connection panel (intervals.icu, Strava; ADR 0116). */
 async function meConnection(world: RidrsWorld): Promise<HTMLElement> {
   return await waitFor(() => {
-    const panel = ui(world).querySelector<HTMLElement>(
-      '[data-testid="slot-me-connection"] [data-testid="intervals-connection"]',
-    );
-    assert.ok(panel, 'No intervals.icu account in the Me area');
-    return panel;
+    const slot = ui(world).querySelector<HTMLElement>('[data-testid="slot-me-connection"]');
+    assert.ok(slot?.querySelector('[data-testid$="-connection"]'), 'No account in the Me area');
+    return slot as HTMLElement;
   });
 }
 
@@ -778,7 +776,7 @@ async function debriefing(world: RidrsWorld): Promise<HTMLElement> {
 }
 
 /** The ride's files once written; compression and the FIT export run on real I/O turns. */
-async function rideFiles(
+export async function rideFiles(
   world: RidrsWorld,
 ): Promise<{ readonly recording: string; readonly fit: string }> {
   let files: { recording: string; fit: string } | undefined;

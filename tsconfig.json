@@ -15,6 +15,7 @@
       "@ridrs/replay": ["./packages/replay/src/index.ts"],
       "@ridrs/ride": ["./packages/ride/src/index.ts"],
       "@ridrs/recording": ["./packages/recording/src/index.ts"],
+      "@ridrs/remote-provider": ["./packages/remote-provider/src/index.ts"],
       "@ridrs/temporal": ["./packages/temporal/src/index.ts"],
       "@ridrs/testing": ["./packages/testing/src/index.ts"],
       "@ridrs/ui-bridge": ["./packages/ui-bridge/src/index.ts"],

@@ -18,6 +18,10 @@ export default defineConfig({
       '@ridrs/metric-source': resolve(import.meta.dirname, 'packages/metric-source/src/index.ts'),
       '@ridrs/presentation': resolve(import.meta.dirname, 'packages/presentation/src/index.ts'),
       '@ridrs/recording': resolve(import.meta.dirname, 'packages/recording/src/index.ts'),
+      '@ridrs/remote-provider': resolve(
+        import.meta.dirname,
+        'packages/remote-provider/src/index.ts',
+      ),
       '@ridrs/replay': resolve(import.meta.dirname, 'packages/replay/src/index.ts'),
       '@ridrs/ride': resolve(import.meta.dirname, 'packages/ride/src/index.ts'),
       '@ridrs/temporal': resolve(import.meta.dirname, 'packages/temporal/src/index.ts'),

@@ -42,6 +42,7 @@ export const en = {
   athleteProfile: 'Athlete profile',
   plannedWorkouts: 'Planned workouts',
   workoutLibrary: 'Workout library',
+  rideUploads: 'Ride uploads',
   allReadOnly: 'all providers, read only',
   thisDevice: 'ridrs (this device)',
   status: (status: DataSourceStatus, loadedAt?: string) =>

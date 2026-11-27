@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import type { MailboxEvent } from '@ridrs/remote-provider';
 import { z } from 'zod';
-import type { MailboxEvent } from './mailbox.ts';
 
 /**
  * What the events of the mailbox mean for the plan (ADR 0079). The payloads are the webhook bodies

@@ -1,0 +1,34 @@
+{
+  "id": "ui-strava",
+  "name": "Strava Connection",
+  "version": "0.1.0",
+  "types": [
+    "ui"
+  ],
+  "provides": [],
+  "requires": [],
+  "entry": "index.ts",
+  "ui": {
+    "client": "client/index.tsx",
+    "screens": [],
+    "contributions": [
+      {
+        "id": "strava-connection",
+        "extensionPoint": "me/connection",
+        "export": "StravaConnection"
+      }
+    ],
+    "events": {
+      "subscribe": [],
+      "publish": []
+    },
+    "state": [
+      "app.language",
+      "training.account"
+    ],
+    "calls": [
+      "training.connect",
+      "training.disconnect"
+    ]
+  }
+}

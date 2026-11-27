@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 /**
- * The days the plugin holds (ADR 0088): the default window a start reads (the planned workouts of
- * the next two weeks, the rides of the last two) and the spans the large calendar asked for. Each
- * span has the time it was read; what lies outside every span held is dropped, so the cache stays
- * small however far the rider pages.
+ * The days a remote provider holds (ADR 0088, ADR 0116): the default window a start reads and the
+ * spans the large calendar asked for. Each span has the time it was read; what lies outside every
+ * span held is dropped, so the cache stays small however far the rider pages.
  */
 
 /** A span of the rider's local dates, both ends included, and when it was read. */
@@ -29,13 +28,17 @@ export function isSpanFresh(
   validMs: number,
 ): boolean {
   return spans.some(
-    (span) => span.oldest <= oldest && span.newest >= newest && now >= span.at && now - span.at < validMs,
+    (span) =>
+      span.oldest <= oldest && span.newest >= newest && now >= span.at && now - span.at < validMs,
   );
 }
 
 /** The spans after `read` was read: it replaces the spans it covers, the oldest beyond `KEPT_SPANS` go. */
 export function withSpan(spans: readonly ReadSpan[], read: ReadSpan): ReadSpan[] {
-  return [...spans.filter((span) => !(span.oldest >= read.oldest && span.newest <= read.newest)), read]
+  return [
+    ...spans.filter((span) => !(span.oldest >= read.oldest && span.newest <= read.newest)),
+    read,
+  ]
     .sort((a, b) => a.at - b.at)
     .slice(-KEPT_SPANS);
 }
@@ -63,6 +66,7 @@ export const holds =
 
 /** The days from `oldest` to `newest`, both included; 0 when `newest` is before `oldest`. */
 export function spanDays(oldest: string, newest: string): number {
-  const day = (date: string) => Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10)));
+  const day = (date: string) =>
+    Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10)));
   return Math.max(0, Math.round((day(newest) - day(oldest)) / 86_400_000) + 1);
 }

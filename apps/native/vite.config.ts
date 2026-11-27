@@ -28,6 +28,7 @@ export default defineConfig({
       '@ridrs/ride': workspace('packages/ride/src/index.ts'),
       '@ridrs/presentation': workspace('packages/presentation/src/index.ts'),
       '@ridrs/recording': workspace('packages/recording/src/index.ts'),
+      '@ridrs/remote-provider': workspace('packages/remote-provider/src/index.ts'),
       '@ridrs/ui-bridge': workspace('packages/ui-bridge/src/index.ts'),
       '@ridrs/ui-preview': workspace('packages/ui-preview/src/index.ts'),
       // Before the package itself: an alias also matches the package's subpaths.

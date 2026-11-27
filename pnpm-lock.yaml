@@ -42,6 +42,9 @@ importers:
       '@ridrs/recording':
         specifier: workspace:*
         version: link:packages/recording
+      '@ridrs/remote-provider':
+        specifier: workspace:*
+        version: link:packages/remote-provider
       '@ridrs/replay':
         specifier: workspace:*
         version: link:packages/replay
@@ -323,6 +326,24 @@ importers:
       '@ridrs/contracts':
         specifier: workspace:*
         version: link:../contracts
+
+  packages/remote-provider:
+    dependencies:
+      '@noble/ciphers':
+        specifier: 2.2.0
+        version: 2.2.0
+      '@noble/curves':
+        specifier: 2.2.0
+        version: 2.2.0
+      '@noble/hashes':
+        specifier: 2.2.0
+        version: 2.2.0
+      '@ridrs/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
 
   packages/replay:
     dependencies:
@@ -786,24 +807,27 @@ importers:
 
   plugins/planner-intervals-icu:
     dependencies:
-      '@noble/ciphers':
-        specifier: 2.2.0
-        version: 2.2.0
-      '@noble/curves':
-        specifier: 2.2.0
-        version: 2.2.0
-      '@noble/hashes':
-        specifier: 2.2.0
-        version: 2.2.0
       '@ridrs/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@ridrs/remote-provider':
+        specifier: workspace:*
+        version: link:../../packages/remote-provider
       '@ridrs/workout':
         specifier: workspace:*
         version: link:../../packages/workout
       zod:
         specifier: 4.6.7
         version: 4.6.7
+
+  plugins/planner-strava:
+    dependencies:
+      '@ridrs/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@ridrs/remote-provider':
+        specifier: workspace:*
+        version: link:../../packages/remote-provider
 
   plugins/plugins-manager:
     dependencies:
@@ -1438,6 +1462,21 @@ importers:
       zod:
         specifier: 4.6.7
         version: 4.6.7
+
+  plugins/ui-strava:
+    dependencies:
+      '@ridrs/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@ridrs/ui-sdk':
+        specifier: workspace:*
+        version: link:../../packages/ui-sdk
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
 
   plugins/ui-tile-ride-start:
     dependencies:

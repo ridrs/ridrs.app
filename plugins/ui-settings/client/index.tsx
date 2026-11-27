@@ -8,11 +8,15 @@ import {
   DEFAULT_PROVIDER,
   dataSelectService,
   dataSourceState,
+  dataToggleUploadService,
+  dataUploadTargetsState,
   type Language,
   type StateDefinition,
+  trainingAccountState,
   trainingCalendarState,
   trainingLibraryState,
   pluginsState,
+  UPLOAD_TARGETS_KEY,
 } from '@ridrs/contracts';
 import { ActionButton, AreaPage, reactComponent, Toggle, useBack, userDocument } from '@ridrs/ui-preview';
 import type { UiContext } from '@ridrs/ui-sdk';
@@ -213,6 +217,41 @@ function LibraryRow({ ctx, name }: { readonly ctx: UiContext; readonly name: str
   );
 }
 
+/**
+ * Which connected services receive finished rides on Save (ADR 0116): one toggleable chip per
+ * upload provider, all enabled unless the rider switched one off.
+ */
+function UploadTargetsRow({ ctx, name }: { readonly ctx: UiContext; readonly name: string }) {
+  const accounts = useStateEntries(ctx, trainingAccountState);
+  const targets = useStateEntries(ctx, dataUploadTargetsState).get(UPLOAD_TARGETS_KEY);
+  const disabled = new Set(targets?.disabled ?? []);
+  if (accounts.size === 0) return null;
+  const sorted = [...accounts.values()].sort((a, b) => a.service.localeCompare(b.service));
+  const toggle = (provider: string, enabled: boolean) =>
+    ctx
+      .call(dataToggleUploadService, { provider, enabled })
+      .catch((error: unknown) => ctx.logger.warn(`Could not toggle upload target: ${String(error)}`));
+  return (
+    <div className="pv-row" role="group" aria-label={name}>
+      <span style={{ minWidth: 140 }}>{name}</span>
+      {sorted.map((account) => {
+        const enabled = !disabled.has(account.service);
+        return (
+          <button
+            key={account.service}
+            type="button"
+            className="pv-chip"
+            aria-pressed={enabled}
+            onClick={() => toggle(account.service, !enabled)}
+          >
+            {account.label ?? account.service}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 /** The tabs of the settings, in this order. */
 const TABS = ['general', 'controller', 'plugins'] as const;
 
@@ -321,6 +360,7 @@ function SettingsView({ ctx }: { readonly ctx: UiContext }) {
                 <SourceRow ctx={ctx} type="athlete.profile" topic={athleteProfileState} name={text.athleteProfile} />
                 <SourceRow ctx={ctx} type="training.calendar" topic={trainingCalendarState} name={text.plannedWorkouts} />
                 <LibraryRow ctx={ctx} name={text.workoutLibrary} />
+                <UploadTargetsRow ctx={ctx} name={text.rideUploads} />
                 {riding ? <p className="pv-muted">{text.riding}</p> : null}
               </section>
               <section className="pv-section">

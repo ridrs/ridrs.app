@@ -21,7 +21,7 @@ import {
   toWorkouts,
   zoneSettings,
 } from './intervals.ts';
-import { codeChallenge, randomUnreserved } from './pkce.ts';
+import { codeChallenge, randomUnreserved } from '@ridrs/remote-provider';
 
 describe('toAthlete', () => {
   it('takes the name, the weight and the cycling settings, the indoor FTP first', () => {

@@ -269,8 +269,15 @@ function MeAreaView({ ctx }: { readonly ctx: UiContext }) {
   const ftp = current('ftp');
   const weight = current('weight');
   const maxHeartRate = current('maxHeartRate');
-  // Only a source known to be read only holds the buttons back: before it is known, they work.
-  const readOnly = source !== undefined && !source.writable;
+  // Only a source known to refuse a field holds its controls back: before it is known, they work.
+  const canWrite = (field: Stepped | ZoneField): boolean =>
+    source === undefined ||
+    (source.writable && (source.writableFields === undefined || source.writableFields.includes(field)));
+  const weightOnly =
+    source !== undefined &&
+    source.writable &&
+    source.writableFields?.length === 1 &&
+    source.writableFields[0] === 'weight';
   const sourceName = source?.provider === DEFAULT_PROVIDER ? text.thisDevice : source?.label;
   const wattsPerKg =
     ftp !== undefined && weight !== undefined
@@ -286,7 +293,7 @@ function MeAreaView({ ctx }: { readonly ctx: UiContext }) {
           name={text.ftp}
           testId="ftp"
           value={ftp === undefined ? NOT_SET : `${ftp} W`}
-          disabled={readOnly}
+          disabled={!canWrite('ftp')}
           onStep={(d) => update({ ftp: clamp((current('ftp') ?? FIRST_FTP) + 5 * d, 50, 600) })}
         />
         <Stepper
@@ -294,7 +301,7 @@ function MeAreaView({ ctx }: { readonly ctx: UiContext }) {
           name={text.weight}
           testId="weight"
           value={weight === undefined ? NOT_SET : `${localizeNumber(weight.toFixed(1), language)} kg`}
-          disabled={readOnly}
+          disabled={!canWrite('weight')}
           onStep={(d) => update({ weight: clamp((current('weight') ?? FIRST_WEIGHT) + 0.5 * d, 30, 200) })}
         />
         <Stepper
@@ -302,7 +309,7 @@ function MeAreaView({ ctx }: { readonly ctx: UiContext }) {
           name={text.maxHeartRate}
           testId="max-heart-rate"
           value={maxHeartRate === undefined ? NOT_SET : `${maxHeartRate} bpm`}
-          disabled={readOnly}
+          disabled={!canWrite('maxHeartRate')}
           onStep={(d) =>
             update({ maxHeartRate: clamp((current('maxHeartRate') ?? FIRST_MAX_HEART_RATE) + d, 100, 230) })
           }
@@ -329,7 +336,11 @@ function MeAreaView({ ctx }: { readonly ctx: UiContext }) {
           <p className="pv-muted">
             {wattsPerKg ? `${text.wattsPerKg(wattsPerKg)} ` : ''}
             {text.fromSource(sourceName ?? '')}
-            {source.writable ? '' : ` ${text.readOnly(sourceName ?? '')}`}
+            {!source.writable
+              ? ` ${text.readOnly(sourceName ?? '')}`
+              : weightOnly
+                ? ` ${text.weightOnlyWritable(sourceName ?? '')}`
+                : ''}
           </p>
         ) : null}
         {refusal ? (
@@ -349,7 +360,7 @@ function MeAreaView({ ctx }: { readonly ctx: UiContext }) {
               kind="power"
               zones={zones('powerZones') as Zones}
               ftp={ftp}
-              readOnly={readOnly}
+              readOnly={!canWrite('powerZones')}
               defaults={defaultPowerZones()}
               onChange={(next) => setZones('powerZones', next)}
             />
@@ -367,7 +378,7 @@ function MeAreaView({ ctx }: { readonly ctx: UiContext }) {
               ctx={ctx}
               kind="heartRate"
               zones={zones('heartRateZones') as Zones}
-              readOnly={readOnly}
+              readOnly={!canWrite('heartRateZones')}
               defaults={source?.data?.lthr ? defaultHeartRateZones(source.data.lthr) : undefined}
               onChange={(next) => setZones('heartRateZones', next)}
             />

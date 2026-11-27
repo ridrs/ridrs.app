@@ -22,6 +22,13 @@ export const EVENT_TYPES = new Set([
   "APP_SCOPE_CHANGED",
 ]);
 const ATHLETE_RE = /^[A-Za-z0-9_.-]{1,64}$/;
+const STRAVA_ID_RE = /^\d{1,32}$/;
+const CHALLENGE_RE = /^[A-Za-z0-9._~-]{1,256}$/;
+const STRAVA_ASPECT_TYPES = {
+  create: "STRAVA_ACTIVITY_CREATED",
+  update: "STRAVA_ACTIVITY_UPDATED",
+  delete: "STRAVA_ACTIVITY_DELETED",
+};
 
 const now = () => Math.floor(Date.now() / 1000);
 
@@ -121,6 +128,97 @@ export async function handleWebhook(request, env) {
   return json({});
 }
 
+// ---- GET & POST /strava/webhook (ADR 0116) ---------------------------------
+
+export async function handleStravaWebhookChallenge(request, env) {
+  const params = new URL(request.url).searchParams;
+  const mode = params.get("hub.mode");
+  const provided = params.get("hub.verify_token");
+  const challenge = params.get("hub.challenge");
+  const expected = env.STRAVA_WEBHOOK_VERIFY_TOKEN;
+  const ok = await timingSafeEqualStr(provided ?? "", expected ?? "");
+  if (!expected || provided === null || !ok) return unauthorized();
+  if (mode !== "subscribe" || !challenge || !CHALLENGE_RE.test(challenge)) return fail("bad_request", 400);
+  return json({ "hub.challenge": challenge });
+}
+
+export async function handleStravaWebhookEvent(request, env) {
+  const body = await readBody(request, MAX_WEBHOOK_BODY);
+  if (!body) return fail("too_large", 413);
+  const data = parseJson(body);
+  const provided =
+    typeof data?.subscription_id === "number" || typeof data?.subscription_id === "string"
+      ? String(data.subscription_id)
+      : null;
+  const expected =
+    typeof env.STRAVA_WEBHOOK_SUBSCRIPTION_ID === "number" || typeof env.STRAVA_WEBHOOK_SUBSCRIPTION_ID === "string"
+      ? String(env.STRAVA_WEBHOOK_SUBSCRIPTION_ID)
+      : undefined;
+  const ok = await timingSafeEqualStr(provided ?? "", expected ?? "");
+  if (!expected || provided === null || !ok) return unauthorized();
+  if (!data) return json({});
+
+  const owner = typeof data.owner_id === "number" || typeof data.owner_id === "string" ? String(data.owner_id) : "";
+  const eventTime = typeof data.event_time === "number" && Number.isSafeInteger(data.event_time) && data.event_time > 0 ? String(data.event_time) : "";
+  if (!STRAVA_ID_RE.test(owner) || !eventTime) return json({});
+  const athlete = `strava.${owner}`;
+  const devices = (await env.DB.prepare("SELECT device_id, enc_pub FROM devices WHERE athlete_id = ?").bind(athlete).all()).results ?? [];
+  if (devices.length === 0) return json({});
+
+  const created = now();
+  const deliver = async (type, idKey, payload) => {
+    const plaintext = JSON.stringify(payload);
+    for (const device of devices) {
+      try {
+        const encPub = b64uDecode(device.enc_pub);
+        const id = await sha256Hex(`${athlete}|${type}|${idKey}|${eventTime}|${device.device_id}`);
+        const exists = await env.DB.prepare("SELECT 1 AS x FROM events WHERE id = ?").bind(id).first();
+        if (exists) continue;
+        const { ephPub, ciphertext } = await encryptForDevice({
+          encPub,
+          deviceId: device.device_id,
+          type,
+          timestamp: eventTime,
+          plaintext,
+        });
+        const row = await env.DB.prepare(
+          "INSERT OR IGNORE INTO events (id, device_id, athlete_id, type, timestamp, eph_pub, ciphertext, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING cursor",
+        )
+          .bind(id, device.device_id, athlete, type, eventTime, ephPub, ciphertext, created)
+          .first();
+        if (row && env.notifyDevice) {
+          await env.notifyDevice(device.device_id, {
+            cursor: row.cursor,
+            id,
+            type,
+            timestamp: eventTime,
+            eph_pub: ephPub,
+            ciphertext,
+          });
+        }
+      } catch {
+        // one broken device or event never fails the webhook
+      }
+    }
+  };
+
+  if (data.object_type === "athlete" && data.updates?.authorized === "false") {
+    // Strava API Agreement: immediately purge stored activity events for the deauthorizing athlete.
+    await env.DB.prepare("DELETE FROM events WHERE athlete_id = ?").bind(athlete).run();
+    await deliver("STRAVA_DEAUTHORIZED", "deauth", { type: "STRAVA_DEAUTHORIZED", timestamp: eventTime });
+    return json({});
+  }
+
+  if (data.object_type === "activity") {
+    const type = typeof data.aspect_type === "string" ? STRAVA_ASPECT_TYPES[data.aspect_type] : undefined;
+    const objectId = typeof data.object_id === "number" && Number.isSafeInteger(data.object_id) && data.object_id > 0 ? data.object_id : null;
+    if (type && objectId !== null) {
+      await deliver(type, String(objectId), { type, object_id: objectId, owner_id: Number(owner), timestamp: eventTime });
+    }
+  }
+  return json({});
+}
+
 // ---- POST /devices ----------------------------------------------------------
 
 async function rateLimited(env, request) {
@@ -152,6 +250,8 @@ export async function handleRegister(request, env) {
   if (!body) return fail("too_large", 413);
   const data = parseJson(body);
   if (!data || typeof data.token !== "string" || data.token.length < 1 || data.token.length > 512) return fail("bad_request", 400);
+  const provider = data.provider === undefined ? "intervals" : data.provider;
+  if (provider !== "intervals" && provider !== "strava") return fail("bad_request", 400);
   if (data.name !== undefined && (typeof data.name !== "string" || data.name.length > 64)) return fail("bad_request", 400);
   const signPub = await validPublicKey(data.sign_pub, { name: "Ed25519" }, ["verify"]);
   const encPub = await validPublicKey(data.enc_pub, { name: "X25519" }, []);
@@ -159,12 +259,26 @@ export async function handleRegister(request, env) {
 
   let athlete;
   try {
-    const res = await fetch("https://intervals.icu/api/v1/athlete/0", {
+    const url =
+      provider === "strava"
+        ? "https://www.strava.com/api/v3/athlete"
+        : "https://intervals.icu/api/v1/athlete/0";
+    const res = await fetch(url, {
       headers: { authorization: `Bearer ${data.token}`, accept: "application/json" },
     });
     if (res.status !== 200) return unauthorized();
     const profile = await res.json();
-    athlete = typeof profile?.id === "string" ? profile.id : null;
+    if (provider === "strava") {
+      const stravaId =
+        typeof profile?.id === "number" && Number.isSafeInteger(profile.id) && profile.id > 0
+          ? String(profile.id)
+          : typeof profile?.id === "string" && STRAVA_ID_RE.test(profile.id)
+            ? profile.id
+            : null;
+      athlete = stravaId ? `strava.${stravaId}` : null;
+    } else {
+      athlete = typeof profile?.id === "string" ? profile.id : null;
+    }
   } catch {
     return fail("upstream_error", 502);
   }

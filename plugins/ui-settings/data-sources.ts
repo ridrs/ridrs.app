@@ -3,9 +3,15 @@
 import { providerIdSchema, type SettingsDocument } from '@ridrs/contracts';
 import { z } from 'zod';
 
-/** The provider the rider chose for each data type that has a choice (ADR 0075), by data type. */
+/**
+ * The provider the rider chose for each data type that has a choice (ADR 0075), and any upload
+ * targets the rider switched off (ADR 0116).
+ */
 export const dataSourcesDocumentSchema = z
-  .object({ sources: z.record(z.string().min(1), providerIdSchema) })
+  .object({
+    sources: z.record(z.string().min(1), providerIdSchema),
+    disabledUploads: z.array(providerIdSchema).optional(),
+  })
   .strict();
 
 export type DataSourcesDocument = z.infer<typeof dataSourcesDocumentSchema>;

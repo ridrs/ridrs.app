@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Main window: core IPC (channels); app files below $APPDATA/recordings and $APPDATA/training, settings below $APPDATA/config, read only: replacing and flushing go through the app_file_* commands (storage-files-tauri, ADR 0054); the save dialog of exported workouts (files-save-tauri, ADR 0085), whose chosen file the dialog adds to the fs scope, so no folder is allowed for it here; HTTP to the intervals.icu API, the relay (ADR 0079; the sign-in result at its exact URL), its sign-in page in the system browser and the loopback redirect server (ADR 0049). The app-local ble_*, keep_awake, ride_screenshot (ADR 0102), app_file_* and secret_* commands need no plugin permission.",
+  "description": "Main window: core IPC (channels); app files below $APPDATA/recordings and $APPDATA/training, settings below $APPDATA/config, read only: replacing and flushing go through the app_file_* commands (storage-files-tauri, ADR 0054); the save dialog of exported workouts (files-save-tauri, ADR 0085), whose chosen file the dialog adds to the fs scope, so no folder is allowed for it here; HTTP to the intervals.icu and Strava APIs, the relay (ADR 0079; the sign-in result and Strava's token proxy at their exact URLs, ADR 0116), their sign-in pages in the system browser and the loopback redirect server (ADR 0049). The app-local ble_*, keep_awake, ride_screenshot (ADR 0102), app_file_* and secret_* commands need no plugin permission.",
   "windows": ["main"],
   "permissions": [
     "core:default",
@@ -138,6 +138,21 @@
           "url": "https://ridrs.app/intervals/oauth/result"
         },
         {
+          "url": "https://www.strava.com/api/v3/*"
+        },
+        {
+          "url": "https://www.strava.com/oauth/deauthorize"
+        },
+        {
+          "url": "https://ridrs.app/strava/oauth/token"
+        },
+        {
+          "url": "https://ridrs.app/strava/oauth/refresh"
+        },
+        {
+          "url": "https://ridrs.app/strava/oauth/result"
+        },
+        {
           "url": "https://ridrs.app/scenic/api/ride/*"
         },
         {
@@ -165,6 +180,9 @@
       "allow": [
         {
           "url": "https://intervals.icu/oauth/authorize*"
+        },
+        {
+          "url": "https://www.strava.com/oauth/authorize*"
         },
         {
           "url": "https://github.com/ridrs/ridrs.app*"

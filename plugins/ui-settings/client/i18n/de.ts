@@ -42,6 +42,7 @@ export const de: Messages = {
   athleteProfile: 'Athletenprofil',
   plannedWorkouts: 'Geplante Trainings',
   workoutLibrary: 'Trainingsbibliothek',
+  rideUploads: 'Fahrten-Uploads',
   allReadOnly: 'alle Anbieter, nur lesbar',
   thisDevice: 'ridrs (dieses Gerät)',
   status: (status: DataSourceStatus, loadedAt?: string) =>

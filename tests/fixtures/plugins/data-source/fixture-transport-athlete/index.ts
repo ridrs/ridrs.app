@@ -6,34 +6,63 @@ import { athleteProfileState, athleteProfileUpdateService, definePlugin } from '
 interface FixtureConfig {
   readonly status?: 'ready' | 'offline' | 'unavailable';
   readonly weight?: number;
+  readonly writableFields?: readonly string[];
 }
 
 const CONFIG = Symbol.for('ridrs.fixture.data-source');
 
 /**
  * A second provider of the athlete profile (ADR 0075), so scenarios can show two choices. It owns
- * the key `fixture-cloud`, cannot be written, and is ready with an athlete of 250 W and 90 kg
- * unless a scenario made it offline or unavailable (nothing to read) or changed its weight.
+ * the key `fixture-cloud`, cannot be written unless `writableFields` is configured, and is ready
+ * with an athlete of 250 W and 90 kg unless a scenario made it offline or unavailable.
  */
 export default definePlugin({
   start(ctx) {
     const config = ((globalThis as Record<symbol, unknown>)[CONFIG] ?? {}) as FixtureConfig;
     const status = config.status ?? 'ready';
-    ctx.state.set(athleteProfileState, 'fixture-cloud', {
-      provider: 'fixture-cloud',
-      label: 'Fixture cloud',
-      status,
-      writable: false,
-      ...(status === 'unavailable'
-        ? {}
-        : {
-            fetchedAt: ctx.clock.now(),
-            data: { name: 'Alex Rider', ftp: 250, weight: config.weight ?? 90 },
-          }),
+    const writableFields = config.writableFields;
+    const writable =
+      writableFields !== undefined && writableFields.length > 0 && status === 'ready';
+    let currentWeight = config.weight ?? 90;
+
+    const publish = () => {
+      ctx.state.set(athleteProfileState, 'fixture-cloud', {
+        provider: 'fixture-cloud',
+        label: 'Fixture cloud',
+        status,
+        writable,
+        ...(writableFields ? { writableFields, remote: true } : {}),
+        ...(status === 'unavailable'
+          ? {}
+          : {
+              fetchedAt: ctx.clock.now(),
+              data: {
+                name: 'Alex Rider',
+                ftp: 250,
+                weight: currentWeight,
+                ...(writableFields ? { powerZones: [{ upTo: 75 }, {}] } : {}),
+              },
+            }),
+      });
+    };
+
+    publish();
+
+    ctx.services.provide(athleteProfileUpdateService, ({ key: _key, ...change }) => {
+      if (!writable || !writableFields) {
+        return { ok: false as const, reason: 'read-only' as const };
+      }
+      const keys = Object.keys(change).filter(
+        (k) => change[k as keyof typeof change] !== undefined,
+      );
+      if (keys.some((k) => !writableFields.includes(k))) {
+        return { ok: false as const, reason: 'read-only' as const };
+      }
+      if (change.weight !== undefined) {
+        currentWeight = change.weight;
+        publish();
+      }
+      return { ok: true as const };
     });
-    ctx.services.provide(athleteProfileUpdateService, () => ({
-      ok: false as const,
-      reason: 'read-only' as const,
-    }));
   },
 });

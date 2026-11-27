@@ -169,16 +169,21 @@ export {
   type DataSourceChoice,
   type DataSourceStatus,
   type DataType,
+  type DataUploadTargets,
   type DataWriteResult,
   DEFAULT_PROVIDER,
   dataSelectService,
   dataSourceChoiceSchema,
   dataSourceState,
   dataSourceStatusSchema,
+  dataToggleUploadService,
+  dataUploadTargetsSchema,
+  dataUploadTargetsState,
   dataWriteResultSchema,
   defineDataType,
   type ProviderId,
   providerIdSchema,
+  UPLOAD_TARGETS_KEY,
 } from './data-sources.ts';
 export {
   deviceConnectService,
@@ -632,6 +637,7 @@ export {
   trainingUploadSchema,
   trainingUploadService,
   trainingUploadState,
+  uploadKey,
 } from './training.ts';
 export {
   type BinnedItem,

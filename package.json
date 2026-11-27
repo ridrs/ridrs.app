@@ -34,6 +34,7 @@
     "@ridrs/ble-simulator": "workspace:*",
     "@ridrs/fit": "workspace:*",
     "@ridrs/recording": "workspace:*",
+    "@ridrs/remote-provider": "workspace:*",
     "@ridrs/replay": "workspace:*",
     "@ridrs/ride": "workspace:*",
     "@ridrs/testing": "workspace:*",

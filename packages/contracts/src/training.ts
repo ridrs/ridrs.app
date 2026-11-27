@@ -38,8 +38,11 @@ export const trainingUploadSchema = z
   .strict();
 export type TrainingUpload = z.infer<typeof trainingUploadSchema>;
 
-/** How the upload of a ride goes, by its session id (ADR 0068). */
+/** How the upload of a ride goes, by `uploadKey(service, sessionId)` (ADR 0068, ADR 0116). */
 export const trainingUploadState = defineState('training.upload', trainingUploadSchema);
+
+/** Key of a ride's upload in `training.upload`, scoped per service so multiple upload plugins coexist. */
+export const uploadKey = (service: string, sessionId: string): string => `${service}:${sessionId}`;
 
 export const TRAINING_ACCOUNT_STATES = [
   'disconnected',
@@ -60,6 +63,8 @@ export const TRAINING_ACCOUNT_REASONS = [
 export const trainingAccountSchema = z
   .object({
     service: trainingServiceSchema,
+    /** Human-readable provider name (e.g. "intervals.icu", "Strava"); defaults to `service`. */
+    label: z.string().min(1).optional(),
     state: z.enum(TRAINING_ACCOUNT_STATES),
     athleteName: z.string().optional(),
     reason: z.enum(TRAINING_ACCOUNT_REASONS).optional(),

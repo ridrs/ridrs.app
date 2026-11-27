@@ -10,6 +10,10 @@ describe('parseDeepLink', () => {
       kind: 'oauth',
       url: 'ridrs://oauth/intervals?code=c&state=s',
     });
+    expect(parseDeepLink('ridrs://oauth/strava?code=c&state=s&scope=read')).toEqual({
+      kind: 'oauth',
+      url: 'ridrs://oauth/strava?code=c&state=s&scope=read',
+    });
     expect(parseDeepLink('ridrs://activity/session-1.a_b')).toEqual({ kind: 'activity', sessionId: 'session-1.a_b' });
   });
 
@@ -17,6 +21,7 @@ describe('parseDeepLink', () => {
     for (const link of [
       'https://ridrs.app/activities/x',
       'ridrs://oauth/other',
+      'ridrs://oauth/strava/x',
       'ridrs://activity/',
       'ridrs://activity/a%2Fb',
       `ridrs://activity/${'a'.repeat(129)}`,

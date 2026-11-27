@@ -9,6 +9,7 @@ import {
   appLinkState,
   athleteProfileState,
   dataSourceState,
+  dataUploadTargetsState,
   exportFitState,
   type RecordingRide,
   type RideWorkout,
@@ -25,6 +26,8 @@ import {
   trainingUploadService,
   trainingUploadState,
   trashItemState,
+  UPLOAD_TARGETS_KEY,
+  uploadKey,
   withoutBinned,
 } from '@ridrs/contracts';
 import { localizeNumber, type UiComponent, type UiContext } from '@ridrs/ui-sdk';
@@ -41,9 +44,6 @@ import {
   sameRideWorkout,
   sameWorld,
 } from './menu-choice.ts';
-
-/** The planning service the rides go to: its key in the app state (ADR 0068). */
-const SERVICE = 'intervals.icu';
 
 /** The screens this plugin moves between. */
 const MAIN = 'main';
@@ -222,7 +222,8 @@ function useDebriefing(ctx: UiContext) {
   const [recordings, setRecordings] = useState<Readonly<Record<string, Recording>>>({});
   const [fits, setFits] = useState<Readonly<Record<string, string>>>({});
   const [uploads, setUploads] = useState<Readonly<Record<string, TrainingUpload>>>({});
-  const [account, setAccount] = useState<TrainingAccount>();
+  const [accounts, setAccounts] = useState<ReadonlyMap<string, TrainingAccount>>(new Map());
+  const [disabledUploads, setDisabledUploads] = useState<ReadonlySet<string>>(new Set());
   useLayoutEffect(() => {
     const subscriptions = [
       ctx.events.subscribe(activityStateChangedEvent, ({ payload }) => {
@@ -264,7 +265,10 @@ function useDebriefing(ctx: UiContext) {
         if (link) setSessionId(link.sessionId);
       }),
       ctx.state.watch(trainingUploadState, ({ entries }) => setUploads(Object.fromEntries(entries))),
-      ctx.state.watch(trainingAccountState, ({ entries }) => setAccount(entries.get(SERVICE))),
+      ctx.state.watch(trainingAccountState, ({ entries }) => setAccounts(new Map(entries))),
+      ctx.state.watch(dataUploadTargetsState, ({ entries }) =>
+        setDisabledUploads(new Set(entries.get(UPLOAD_TARGETS_KEY)?.disabled ?? [])),
+      ),
     ];
     return () => {
       for (const unsubscribe of subscriptions) unsubscribe();
@@ -278,8 +282,9 @@ function useDebriefing(ctx: UiContext) {
     rideFtp: sessionId && rideFtp?.sessionId === sessionId ? rideFtp.ftp : undefined,
     recording: (sessionId && recordings[sessionId]) || ({ state: 'pending' } as const),
     fit: sessionId ? fits[sessionId] : undefined,
-    upload: sessionId ? uploads[sessionId] : undefined,
-    account,
+    uploads,
+    accounts,
+    disabledUploads,
   };
 }
 
@@ -532,19 +537,37 @@ function ActivityMenuBody({
 function DebriefingView({ ctx }: { readonly ctx: UiContext }) {
   const text = useMessages(ctx, messages);
   const language = useLanguage(ctx);
-  const { sessionId, open, world, workout, rideFtp, recording, fit, upload, account } = useDebriefing(ctx);
+  const { sessionId, open, world, workout, rideFtp, recording, fit, uploads, accounts, disabledUploads } =
+    useDebriefing(ctx);
 
   const save = useRef<HTMLButtonElement>(null);
   const noButton = useRef<HTMLButtonElement>(null);
 
-  // How often Save (or Try again) was pressed: each attempt uploads once connected and FIT is written.
+  // How often Save (or Try again) was pressed: each attempt uploads to every un-uploaded enabled target.
   const [attempt, setAttempt] = useState(0);
-  const requested = useRef(0);
+  const requested = useRef(new Map<string, number>());
   const saving = attempt > 0;
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [refused, setRefused] = useState<string>();
-  const connected = account?.state === 'connected';
-  const connecting = account?.state === 'connecting';
+
+  const enabledAccounts = useMemo(
+    () =>
+      [...accounts.values()]
+        .filter((account) => !disabledUploads.has(account.service))
+        .sort((a, b) => a.service.localeCompare(b.service)),
+    [accounts, disabledUploads],
+  );
+  const uploadFor = (service: string): TrainingUpload | undefined =>
+    sessionId ? (uploads[uploadKey(service, sessionId)] ?? (uploads[sessionId]?.service === service ? uploads[sessionId] : undefined)) : undefined;
+
+  // Targets for this ride: enabled accounts that are connected/connecting, or already part of this session's upload.
+  const targets = enabledAccounts.filter(
+    (account) =>
+      account.state === 'connected' ||
+      account.state === 'connecting' ||
+      uploadFor(account.service) !== undefined,
+  );
+  const labelOf = (account: TrainingAccount): string => account.label ?? account.service;
 
   // Ends the ride once, when Finish ride in the activity menu transitions to Ride finished (ADR 0108).
   const [ended, setEnded] = useState(false);
@@ -569,28 +592,48 @@ function DebriefingView({ ctx }: { readonly ctx: UiContext }) {
   useEffect(() => (going ? undefined : ctx.onBack(() => back.current())), [ctx, going]);
 
   useEffect(() => {
-    if (connected && attempt > requested.current && fit && sessionId) {
-      requested.current = attempt;
-      ctx
-        .call(trainingUploadService, { key: SERVICE, sessionId, file: fit })
-        .catch((error: unknown) => setRefused(error instanceof Error ? error.message : String(error)));
+    if (attempt <= 0 || !fit || !sessionId) return;
+    for (const target of targets) {
+      const status = uploadFor(target.service);
+      if (status?.state === 'uploaded') continue;
+      if (target.state === 'connected' && (requested.current.get(target.service) ?? 0) < attempt) {
+        requested.current.set(target.service, attempt);
+        ctx
+          .call(trainingUploadService, { key: target.service, sessionId, file: fit })
+          .catch((error: unknown) => setRefused(error instanceof Error ? error.message : String(error)));
+      }
     }
-  }, [ctx, connected, attempt, fit, sessionId]);
+  });
+
+  const allUploaded =
+    saving && targets.length > 0 && targets.every((target) => uploadFor(target.service)?.state === 'uploaded');
 
   useEffect(() => {
-    if (saving && upload?.state === 'uploaded') {
+    if (allUploaded) {
       ctx.navigate(MAIN);
     }
-  }, [ctx, saving, upload?.state]);
+  }, [ctx, allUploaded]);
 
   const decided = recording.state !== 'pending';
-  const waitingForAccount = saving && connecting;
-  const uploading =
-    (saving && refused === undefined && upload?.state !== 'failed' && connected) || waitingForAccount;
-  const failed = !waitingForAccount && saving && upload?.state === 'failed' ? upload : undefined;
-  const tryAgain = failed !== undefined || refused !== undefined;
-  const reconnect = failed !== undefined && !connected && !connecting;
-  const saveDisabled = uploading || reconnect;
+  const pendingTargets = saving
+    ? targets.filter((target) => {
+        const status = uploadFor(target.service);
+        if (status?.state === 'uploaded' || status?.state === 'failed') return false;
+        return target.state === 'connected' || target.state === 'connecting';
+      })
+    : [];
+  const failedTargets = saving
+    ? targets.flatMap((target) => {
+        const status = uploadFor(target.service);
+        return status?.state === 'failed' && target.state !== 'connecting' ? [{ target, status }] : [];
+      })
+    : [];
+  const uploading = saving && refused === undefined && pendingTargets.length > 0;
+  const tryAgain = !uploading && (failedTargets.length > 0 || refused !== undefined);
+  const reconnectTargets = failedTargets.filter(
+    ({ target }) => target.state !== 'connected' && target.state !== 'connecting',
+  );
+  const saveDisabled = uploading || reconnectTargets.length > 0;
 
   // Focus in Ride finished: No when confirming Delete, else Save once it can be pressed.
   useEffect(() => {
@@ -604,7 +647,7 @@ function DebriefingView({ ctx }: { readonly ctx: UiContext }) {
 
   const onSave = () => {
     endRide();
-    if ((!connected && !connecting) || recording.state === 'failed') {
+    if (targets.length === 0 || recording.state === 'failed') {
       ctx.navigate(MAIN);
       return;
     }
@@ -641,6 +684,8 @@ function DebriefingView({ ctx }: { readonly ctx: UiContext }) {
     );
   }
 
+  const singleTarget = targets.length === 1 ? targets[0] : undefined;
+
   return (
     <main className="db-screen" data-testid="debriefing">
       <style>{CSS}</style>
@@ -667,20 +712,29 @@ function DebriefingView({ ctx }: { readonly ctx: UiContext }) {
         ) : uploading ? (
           <p className="db-note">
             <span className="db-spin" aria-hidden="true" />
-            {text.uploading}
+            {text.uploading(text.and(pendingTargets.map(labelOf)))}
           </p>
         ) : refused !== undefined ? (
           <p className="db-note db-warn">
             {refused} {text.kept}
           </p>
-        ) : failed ? (
+        ) : failedTargets.length > 0 ? (
           <p className="db-note db-warn">
-            {failed.reason ? text.failures[failed.reason] : text.uploadFailed} {text.kept}
+            {failedTargets
+              .map(({ target, status }) =>
+                status.reason ? text.failure(labelOf(target), status.reason) : text.uploadFailed,
+              )
+              .join(' ')}{' '}
+            {text.kept}
           </p>
-        ) : connected ? (
-          <p className="db-note">{text.saveUploads(account?.athleteName)}</p>
+        ) : singleTarget ? (
+          <p className="db-note">{text.saveUploadsOne(labelOf(singleTarget), singleTarget.athleteName)}</p>
+        ) : targets.length > 1 ? (
+          <p className="db-note">{text.saveUploadsMany(text.and(targets.map(labelOf)))}</p>
+        ) : enabledAccounts.length > 0 ? (
+          <p className="db-note">{text.saveKeepsConnect(text.or(enabledAccounts.map(labelOf)))}</p>
         ) : (
-          <p className="db-note">{text.saveKeeps}</p>
+          <p className="db-note">{text.saveKeepsAlone}</p>
         )}
       </div>
       {confirmDelete ? (
@@ -713,20 +767,25 @@ function DebriefingView({ ctx }: { readonly ctx: UiContext }) {
             >
               {tryAgain ? text.tryAgain : text.save}
             </button>
-            {reconnect ? (
+            {reconnectTargets.map(({ target, status }) => (
               <button
+                key={target.service}
                 type="button"
                 className="db-button"
-                disabled={account?.state === 'connecting'}
+                disabled={target.state === 'connecting'}
                 onClick={() =>
                   ctx
-                    .call(trainingConnectService, { key: SERVICE })
-                    .catch((error: unknown) => ctx.logger.warn('intervals.icu: connecting was refused', error))
+                    .call(trainingConnectService, { key: target.service })
+                    .catch((error: unknown) =>
+                      ctx.logger.warn(`${target.service}: connecting was refused`, error),
+                    )
                 }
               >
-                {failed?.reason === 'token-rejected' ? text.reconnect : text.connect}
+                {status.reason === 'token-rejected'
+                  ? text.reconnect(labelOf(target))
+                  : text.connect(labelOf(target))}
               </button>
-            ) : null}
+            ))}
             {tryAgain ? (
               <button type="button" className="db-button" onClick={() => ctx.navigate(MAIN)}>
                 {text.withoutUpload}

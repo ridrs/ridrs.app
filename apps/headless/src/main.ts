@@ -33,6 +33,8 @@ import {
   dataPictureCapability,
   dataSelectService,
   dataSourceState,
+  dataToggleUploadService,
+  dataUploadTargetsState,
   deviceConnectionChangedEvent,
   deviceConnectService,
   deviceDiscoverService,
@@ -174,6 +176,8 @@ const PLUGINS_FOR_OTHER_RUNTIMES = [
   'files-save-tauri',
   // intervals.icu needs HTTP, the browser sign-in and the secret store: native-only providers.
   'planner-intervals-icu',
+  // Strava needs the same (ADR 0116).
+  'planner-strava',
   // Media, downloads and archives in Rust (crates/ridrs-media); headless has the Node providers.
   'storage-media-tauri',
   'data-fetch-tauri',
@@ -229,6 +233,7 @@ const STATES: readonly StateDefinition[] = [
   appLanguageState,
   controllerBindingsState,
   dataSourceState,
+  dataUploadTargetsState,
   athleteProfileState,
   musicSongState,
   routeOfferState,
@@ -258,6 +263,7 @@ const SERVICES: readonly ServiceDefinition[] = [
   appLanguageSetService,
   controllerBindingsSetService,
   dataSelectService,
+  dataToggleUploadService,
   athleteProfileUpdateService,
   musicSongTimingService,
   musicSongFetchService,

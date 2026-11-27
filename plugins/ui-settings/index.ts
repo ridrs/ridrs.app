@@ -18,12 +18,15 @@ import {
   type AthleteProfile,
   dataSelectService,
   dataSourceState,
+  dataToggleUploadService,
+  dataUploadTargetsState,
   definePlugin,
   hostStartedEvent,
   languageSchema,
   type RideAthlete,
   trainingAccountState,
   trainingCalendarState,
+  UPLOAD_TARGETS_KEY,
 } from '@ridrs/contracts';
 import { z } from 'zod';
 import { DATA_SOURCES_DOCUMENT } from './data-sources.ts';
@@ -95,14 +98,26 @@ export default definePlugin({
     // The rider's choice per data type. It stays in the document when its provider is gone, so
     // the provider comes back with the choice; the state holds the provider in use.
     const sources = ctx.settings.user(DATA_SOURCES_DOCUMENT);
-    const chosen = new Map(Object.entries((await sources.read())?.sources ?? {}));
+    const storedSources = await sources.read();
+    const chosen = new Map(Object.entries(storedSources?.sources ?? {}));
+    const disabledUploads = new Set<string>(storedSources?.disabledUploads ?? []);
     let started = false;
     const inUse = new Map<string, string>();
     let handedOver: string | undefined;
 
+    const publishUploadTargets = () =>
+      ctx.state.set(dataUploadTargetsState, UPLOAD_TARGETS_KEY, {
+        disabled: [...disabledUploads].sort(),
+      });
+
+    publishUploadTargets();
+
     const keepChoices = () =>
       sources
-        .write({ sources: Object.fromEntries(chosen) })
+        .write({
+          sources: Object.fromEntries(chosen),
+          ...(disabledUploads.size > 0 ? { disabledUploads: [...disabledUploads].sort() } : {}),
+        })
         .catch((error: unknown) => ctx.logger.warn(`Could not keep the data sources: ${String(error)}`));
 
     /** The providers of each data type with a choice. */
@@ -180,6 +195,20 @@ export default definePlugin({
       }
       chosen.set(key, provider);
       evaluate();
+      await keepChoices();
+      return {};
+    });
+
+    ctx.services.provide(dataToggleUploadService, async ({ provider, enabled }) => {
+      if (!ctx.state.entries(trainingAccountState).has(provider)) {
+        throw new Error(`"${provider}" is no upload service`);
+      }
+      if (enabled) {
+        disabledUploads.delete(provider);
+      } else {
+        disabledUploads.add(provider);
+      }
+      publishUploadTargets();
       await keepChoices();
       return {};
     });

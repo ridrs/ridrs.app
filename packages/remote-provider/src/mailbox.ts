@@ -15,20 +15,18 @@ import {
 } from './mailbox-crypto.ts';
 
 /**
- * The client of the relay's mailbox (ADR 0079): per device an Ed25519 and an X25519 key pair, made
- * on the first connect; the private keys and the device id live in the secret store and nowhere
- * else. Every request but the registration is signed. An answer is untrusted: its shape is
- * checked with zod before use, and an event that does not open is dropped.
+ * The client of the relay's mailbox (ADR 0079, ADR 0116): per provider binding an Ed25519 and an
+ * X25519 key pair, made on the first connect; the private keys and the device id live in the secret
+ * store and nowhere else. Every request but the registration is signed. An answer is untrusted: its
+ * shape is checked with zod before use, and an event that does not open is dropped.
  */
 
 /** The relay of ridrs; `mailboxConfig.baseUrl` is the override for tests. */
 export const RELAY_URL = 'https://ridrs.app';
 export const mailboxConfig = { baseUrl: RELAY_URL };
 
-const SIGN_KEY = 'ridrs-mailbox.sign-private';
-const ENC_KEY = 'ridrs-mailbox.enc-private';
-const DEVICE_KEY = 'ridrs-mailbox.device-id';
-const STATE_FILE = 'training/mailbox-state.json';
+const DEFAULT_SECRET_PREFIX = 'ridrs-mailbox';
+const DEFAULT_STATE_FILE = 'training/mailbox-state.json';
 const PAGE = 50;
 
 const sealedEventSchema = z
@@ -78,6 +76,12 @@ export interface MailboxDeps {
   readonly logger: Pick<PluginLogger, 'warn'>;
   /** Epoch seconds. */
   readonly nowSeconds: () => number;
+  /** Relay provider binding (`intervals` by default, or `strava`). */
+  readonly provider?: 'intervals' | 'strava';
+  /** Secret key prefix (`ridrs-mailbox` by default, keeping existing intervals.icu keys). */
+  readonly secretPrefix?: string;
+  /** Cursor & timestamp file in app files (`training/mailbox-state.json` by default). */
+  readonly stateFile?: string;
 }
 
 export interface Mailbox {
@@ -112,7 +116,7 @@ export interface Mailbox {
   forget(): Promise<void>;
   /**
    * Tells the relay how the sign-in ended, so that its page in the browser can say it
-   * (`POST /intervals/oauth/result`, unsigned: the secret is the state). Best effort with a short
+   * (`POST /<provider>/oauth/result`, unsigned: the secret is the state). Best effort with a short
    * time-out: never throws and never takes long.
    */
   reportSignIn(state: string, ok: boolean): Promise<void>;
@@ -125,6 +129,12 @@ const encoder = new TextEncoder();
 
 export function createMailbox(deps: MailboxDeps): Mailbox {
   const { http, secrets, files, logger } = deps;
+  const provider = deps.provider ?? 'intervals';
+  const prefix = deps.secretPrefix ?? DEFAULT_SECRET_PREFIX;
+  const signKey = `${prefix}.sign-private`;
+  const encKey = `${prefix}.enc-private`;
+  const deviceKey = `${prefix}.device-id`;
+  const stateFile = deps.stateFile ?? DEFAULT_STATE_FILE;
   /** One request at a time: the timestamps of the signed requests must rise strictly. */
   let tail: Promise<unknown> = Promise.resolve();
   const serial = <T>(work: () => Promise<T>): Promise<T> => {
@@ -137,7 +147,7 @@ export function createMailbox(deps: MailboxDeps): Mailbox {
     try {
       const parsed = z
         .object({ cursor: z.number().int().nonnegative(), lastTimestamp: z.number().nonnegative() })
-        .safeParse(JSON.parse(new TextDecoder().decode(await files.read(STATE_FILE))));
+        .safeParse(JSON.parse(new TextDecoder().decode(await files.read(stateFile))));
       return parsed.success ? parsed.data : { cursor: 0, lastTimestamp: 0 };
     } catch {
       return { cursor: 0, lastTimestamp: 0 };
@@ -145,35 +155,41 @@ export function createMailbox(deps: MailboxDeps): Mailbox {
   };
   const writeState = (state: MailboxState): Promise<void> =>
     files
-      .write(STATE_FILE, encoder.encode(JSON.stringify(state)))
+      .write(stateFile, encoder.encode(JSON.stringify(state)))
       .catch((error: unknown) => logger.warn({ error }, 'mailbox: state not kept'));
 
   const loadKeys = async (): Promise<{ keys: DeviceKeys; deviceId: string } | undefined> => {
     try {
       const [sign, enc, deviceId] = await Promise.all([
-        secrets.get(SIGN_KEY),
-        secrets.get(ENC_KEY),
-        secrets.get(DEVICE_KEY),
+        secrets.get(signKey),
+        secrets.get(encKey),
+        secrets.get(deviceKey),
       ]);
       if (!sign || !enc || !deviceId) {
         return undefined;
       }
-      return { keys: { signPrivate: fromBase64Url(sign), encPrivate: fromBase64Url(enc) }, deviceId };
+      return {
+        keys: { signPrivate: fromBase64Url(sign), encPrivate: fromBase64Url(enc) },
+        deviceId,
+      };
     } catch {
       return undefined;
     }
   };
 
   const forget = async (): Promise<void> => {
-    await Promise.all([secrets.remove(SIGN_KEY), secrets.remove(ENC_KEY), secrets.remove(DEVICE_KEY)]).catch(
-      () => undefined,
-    );
-    await files.remove(STATE_FILE).catch(() => undefined);
+    await Promise.all([
+      secrets.remove(signKey),
+      secrets.remove(encKey),
+      secrets.remove(deviceKey),
+    ]).catch(() => undefined);
+    await files.remove(stateFile).catch(() => undefined);
   };
 
   /** The relay says the device is not registered (it never says it for a clock or an order problem). */
   const unknownDevice = (response: HttpResponse): boolean =>
-    response.status === 401 && z.object({ error: z.literal('unknown_device') }).safeParse(safeJson(response.body)).success;
+    response.status === 401 &&
+    z.object({ error: z.literal('unknown_device') }).safeParse(safeJson(response.body)).success;
 
   /**
    * A signed request. Any 401 but `unknown_device` (clock skew, a timestamp out of order) is tried
@@ -217,7 +233,6 @@ export function createMailbox(deps: MailboxDeps): Mailbox {
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
     } catch {
-      // Unreachable: the app works as without the mailbox, and says nothing.
       return undefined;
     }
   };
@@ -239,7 +254,6 @@ export function createMailbox(deps: MailboxDeps): Mailbox {
         payload: JSON.parse(plain) as unknown,
       };
     } catch {
-      // Not for this device, or altered: dropped, never applied.
       logger.warn('mailbox: an event did not open and was dropped');
       return undefined;
     }
@@ -252,7 +266,7 @@ export function createMailbox(deps: MailboxDeps): Mailbox {
         await Promise.race([
           http.request({
             method: 'POST',
-            url: `${mailboxConfig.baseUrl}/intervals/oauth/result`,
+            url: `${mailboxConfig.baseUrl}/${provider}/oauth/result`,
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({ state, ok }),
           }),
@@ -273,7 +287,6 @@ export function createMailbox(deps: MailboxDeps): Mailbox {
 
     register: (token) =>
       serial(async () => {
-        // Always a new device: a sign-in is a new binding, and a different athlete must not inherit the old one.
         const previous = await loadKeys();
         const keys = generateKeys();
         let response: HttpResponse;
@@ -283,6 +296,7 @@ export function createMailbox(deps: MailboxDeps): Mailbox {
             url: `${mailboxConfig.baseUrl}/devices`,
             headers: { 'content-type': 'application/json', accept: 'application/json' },
             body: JSON.stringify({
+              ...(provider === 'intervals' ? {} : { provider }),
               token,
               sign_pub: toBase64Url(signPublic(keys)),
               enc_pub: toBase64Url(encPublic(keys)),
@@ -292,18 +306,23 @@ export function createMailbox(deps: MailboxDeps): Mailbox {
         } catch {
           return false;
         }
-        const answer = z.object({ device_id: z.string().min(1) }).safeParse(safeJson(response.body));
+        const answer = z
+          .object({ device_id: z.string().min(1) })
+          .safeParse(safeJson(response.body));
         if (response.status !== 200 || !answer.success) {
           logger.warn({ status: response.status }, 'mailbox: the registration was not accepted');
           return false;
         }
-        // The old device goes first, with its own keys, while they are still there: best effort.
         if (previous) {
-          await signed(previous, 'DELETE', `/devices/${encodeURIComponent(previous.deviceId)}`).catch(() => undefined);
+          await signed(
+            previous,
+            'DELETE',
+            `/devices/${encodeURIComponent(previous.deviceId)}`,
+          ).catch(() => undefined);
         }
-        await secrets.set(SIGN_KEY, toBase64Url(keys.signPrivate));
-        await secrets.set(ENC_KEY, toBase64Url(keys.encPrivate));
-        await secrets.set(DEVICE_KEY, answer.data.device_id);
+        await secrets.set(signKey, toBase64Url(keys.signPrivate));
+        await secrets.set(encKey, toBase64Url(keys.encPrivate));
+        await secrets.set(deviceKey, answer.data.device_id);
         await writeState({ cursor: 0, lastTimestamp: 0 });
         return true;
       }),
@@ -323,7 +342,6 @@ export function createMailbox(deps: MailboxDeps): Mailbox {
             return undefined;
           }
           if (unknownDevice(response)) {
-            // The relay does not know the device any more: the next sign-in registers again.
             await forget();
             return undefined;
           }
@@ -388,7 +406,9 @@ export function createMailbox(deps: MailboxDeps): Mailbox {
       serial(async () => {
         const held = await loadKeys();
         if (held) {
-          await signed(held, 'DELETE', `/devices/${encodeURIComponent(held.deviceId)}`).catch(() => undefined);
+          await signed(held, 'DELETE', `/devices/${encodeURIComponent(held.deviceId)}`).catch(
+            () => undefined,
+          );
         }
         await forget();
       }),

@@ -35,7 +35,11 @@ describe('withSpan', () => {
   it(`keeps the ${KEPT_SPANS} latest`, () => {
     let spans = withSpan([], { oldest: '2000-01-01', newest: '2000-01-01', at: 0 });
     for (let at = 1; at <= KEPT_SPANS; at++) {
-      spans = withSpan(spans, { oldest: `2001-01-${String(at).padStart(2, '0')}`, newest: `2001-01-${String(at).padStart(2, '0')}`, at });
+      spans = withSpan(spans, {
+        oldest: `2001-01-${String(at).padStart(2, '0')}`,
+        newest: `2001-01-${String(at).padStart(2, '0')}`,
+        at,
+      });
     }
     expect(spans).toHaveLength(KEPT_SPANS);
     expect(spans[0]?.at).toBe(1);
@@ -57,14 +61,21 @@ describe('mergeDays', () => {
     expect(merged.map((item) => item.id)).toEqual(['a', 'c']);
   });
   it('drops what no span holds any more', () => {
-    const merged = mergeDays([{ date: '2026-01-01', id: 'old' }], { oldest: '2026-11-04', newest: '2026-11-17' }, [], (date) => date >= '2026-11-01');
+    const merged = mergeDays(
+      [{ date: '2026-01-01', id: 'old' }],
+      { oldest: '2026-11-04', newest: '2026-11-17' },
+      [],
+      (date) => date >= '2026-11-01',
+    );
     expect(merged).toEqual([]);
   });
 });
 
 describe('holds and spanDays', () => {
   it('holds the window and the spans', () => {
-    const held = holds({ oldest: '2026-11-04', newest: '2026-11-17' }, [{ oldest: '2026-11-30', newest: '2027-01-03', at: 0 }]);
+    const held = holds({ oldest: '2026-11-04', newest: '2026-11-17' }, [
+      { oldest: '2026-11-30', newest: '2027-01-03', at: 0 },
+    ]);
     expect(held('2026-11-10')).toBe(true);
     expect(held('2026-12-24')).toBe(true);
     expect(held('2026-11-20')).toBe(false);

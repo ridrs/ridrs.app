@@ -21,6 +21,7 @@ export const de: Messages = {
   wattsPerKg: (ratio: string) => `${ratio} W/kg.`,
   fromSource: (source: string) => `Von ${source}.`,
   readOnly: (source: string) => `${source} kann hier nicht geändert werden.`,
+  weightOnlyWritable: (source: string) => `Auf ${source} kann nur das Gewicht geändert werden.`,
   refused: (source: string, reason: 'read-only' | 'unreachable') =>
     reason === 'read-only'
       ? `${source} kann hier nicht geändert werden.`
