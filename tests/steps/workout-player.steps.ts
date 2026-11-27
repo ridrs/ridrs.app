@@ -23,6 +23,7 @@ import {
   trainerErgRequestedEvent,
   trainerTargetPowerEvent,
   trainingHistoryState,
+  uiMusicObservedEvent,
   type Workout,
   type WorkoutDuration,
   type WorkoutEffort,
@@ -36,6 +37,7 @@ import {
   workoutStepChangedEvent,
   worldTerrainPreviewEvent,
 } from '@ridrs/contracts';
+import { tabataStep } from '@ridrs/workout';
 import type { RidrsWorld } from '../support/world.ts';
 import { useRealPlugins } from './devices-and-metrics.steps.ts';
 import { addProbe, usePhysicsPlugins } from './physics.steps.ts';
@@ -132,6 +134,42 @@ Given(
       sport: 'virtual-ride',
       source: { kind: 'user' },
       steps,
+    });
+  },
+);
+
+Given(
+  /^the workout "([^"]+)" of a tabata with a song of (\d+) s lead-in(?:, ([\d.]+) s work and ([\d.]+) s rest)?, for the workout player$/,
+  function (
+    this: RidrsWorld,
+    name: string,
+    lead: string,
+    work: string | undefined,
+    rest: string | undefined,
+  ) {
+    const leadIn = Number(lead);
+    scenarioOf(this).workouts.set(name, {
+      format: 'ridrs-workout',
+      version: 1,
+      id: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+      name,
+      sport: 'virtual-ride',
+      source: { kind: 'user' },
+      steps: [
+        tabataStep('t', {
+          videoId: 'aaaaaaaaaaa',
+          leadInSeconds: leadIn,
+          rounds: 8,
+          workSeconds: work ? Number(work) : 20,
+          restSeconds: rest ? Number(rest) : 10,
+        }),
+        {
+          kind: 'interval',
+          id: 'cool',
+          duration: { kind: 'time', seconds: 300 },
+          effort: effortOf('150 W'),
+        },
+      ],
     });
   },
 );
@@ -453,6 +491,18 @@ Then(
       stepChanges(this).map((e) => (e.payload as WorkoutStepChangedPayload).startedAt - zero),
       rideSeconds(list),
     );
+  },
+);
+
+When(
+  /^the song says its interval at ([\d.]+) s of the song starts at (\+[\d.]+ s)$/,
+  async function (this: RidrsWorld, seconds: string, at: string) {
+    this.ensureHost().publishEvent('ui-bridge', uiMusicObservedEvent, {
+      videoId: 'aaaaaaaaaaa',
+      seconds: Number(seconds),
+      at: sinceStart(this, at),
+    });
+    await this.settle();
   },
 );
 

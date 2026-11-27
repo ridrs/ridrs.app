@@ -126,6 +126,25 @@ export function workoutTimeline(workout: Workout, options: TimelineOptions = {})
       if (step.kind === 'repeat') {
         const count = step.until.kind === 'count' ? step.until.reps : undefined;
         if (count === undefined) estimated = true;
+        // The music leads: a song plays from its start. Where the workout before the repeat is
+        // shorter than the song's lead-in, a lead-in step makes up the rest, at the repeat's rest.
+        const missing = step.music ? step.music.leadInSeconds - at : 0;
+        if (missing > 0) {
+          const rest = [...step.steps].reverse().find((inner) => inner.kind === 'interval');
+          segments.push({
+            index: segments.length,
+            stepId: `${step.id}.lead-in`,
+            repeats,
+            startSeconds: at,
+            durationSeconds: missing,
+            estimated: false,
+            duration: { kind: 'time', seconds: missing },
+            effort: rest?.kind === 'interval' ? rest.effort : { kind: 'free' },
+            intensity: 'warm-up',
+            cues: [],
+          });
+          at += missing;
+        }
         const repeatStart = at;
         for (let iteration = 1; iteration <= (count ?? 1); iteration++) {
           const position = {

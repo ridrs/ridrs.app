@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type { Workout, WorkoutDuration, WorkoutEffort, WorkoutStep } from '@ridrs/contracts';
+import { tabataStep } from '@ridrs/workout';
 import { describe, expect, it } from 'vitest';
 import { ergTarget, type Progress, WorkoutRun } from './player.ts';
 
@@ -175,5 +176,34 @@ describe('WorkoutRun', () => {
     const run = new WorkoutRun(workoutOf([]));
     expect(run.begin(at(0))).toEqual([]);
     expect(run.finished).toBe(true);
+  });
+});
+
+describe('a tabata with a song', () => {
+  const run = () =>
+    new WorkoutRun(
+      workoutOf([
+        step('warm', { kind: 'time', seconds: 300 }, watts(150)),
+        tabataStep('t', { videoId: 'aaaaaaaaaaa', leadInSeconds: 10, rounds: 8, workSeconds: 20, restSeconds: 10 }),
+        step('cool', { kind: 'time', seconds: 300 }, watts(150)),
+      ]),
+    );
+
+  it('plays with the song from the step of its lead-in through the tabata, not after it', () => {
+    const ride = run();
+    ride.begin(at(0));
+    expect(ride.withSong).toBe(true); // the song starts 10 s before the warm-up ends
+    ride.advance(at(305_000));
+    expect(ride.step?.stepId).toBe('t.work');
+    expect(ride.withSong).toBe(true);
+    ride.advance(at(300_000 + 230_000 + 1000));
+    expect(ride.step?.stepId).toBe('cool');
+    expect(ride.withSong).toBe(false);
+  });
+
+  it('is without a song where the workout has none', () => {
+    const ride = new WorkoutRun(workoutOf([step('a', { kind: 'time', seconds: 60 }, watts(150))]));
+    ride.begin(at(0));
+    expect(ride.withSong).toBe(false);
   });
 });

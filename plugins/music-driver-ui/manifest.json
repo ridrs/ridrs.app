@@ -1,0 +1,9 @@
+{
+  "id": "music-driver-ui",
+  "name": "UI Music Driver",
+  "version": "0.1.0",
+  "types": ["transport"],
+  "provides": [],
+  "requires": [],
+  "entry": "index.ts"
+}

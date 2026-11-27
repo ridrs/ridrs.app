@@ -230,6 +230,8 @@ const SAMPLES: Record<string, unknown> = {
     longitude: 5.420908,
     altitude: 498.13,
   },
+  'ui.music-observed': { videoId: 'PU9OVqC38Qc', seconds: 29.47, at: 1_700_000_031_200 },
+  'music.position': { videoId: 'PU9OVqC38Qc', seconds: 29.47, at: 1_700_000_031_200 },
   'world.position': { distance: 12.5, latitude: 44.660217, longitude: 5.420908, altitude: 498.13 },
   'world.terrain-preview': {
     revision: 3,

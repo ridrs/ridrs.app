@@ -57,11 +57,36 @@ export function ergTarget(effort: WorkoutEffort): { start: number; end?: number 
  */
 export class WorkoutRun {
   readonly segments: readonly TimelineSegment[];
+  /** s of the workout during which a song plays: its lead-in and its repeat (ADR 0115). */
+  private readonly songs: readonly {
+    readonly videoId: string;
+    readonly from: number;
+    readonly to: number;
+    readonly offset: number;
+  }[];
   private current: Current | undefined;
   private over = false;
 
   constructor(workout: Workout) {
-    this.segments = workoutTimeline(workout).segments;
+    const timeline = workoutTimeline(workout);
+    this.segments = timeline.segments;
+    this.songs = timeline.music.map((song) => ({
+      videoId: song.music.videoId,
+      from: song.startSeconds,
+      to: song.repeatEndSeconds,
+      offset: song.songOffsetSeconds,
+    }));
+  }
+
+  /**
+   * Whether the current step plays with a song: the song is the clock, so the workout does not
+   * halt then, or the song and the steps would part.
+   */
+  get withSong(): boolean {
+    const segment = this.current?.segment;
+    if (!segment || this.over) return false;
+    const end = segment.startSeconds + segment.durationSeconds;
+    return this.songs.some((song) => segment.startSeconds < song.to && end > song.from);
   }
 
   /** The step the ride is in; undefined before the start and once the workout is over. */
@@ -94,6 +119,42 @@ export class WorkoutRun {
       current = this.current;
     }
     return began;
+  }
+
+  /**
+   * The ridden ms at which the current step ends by time, or undefined for one that does not:
+   * the player looks then too, so that a step of 20.08 s (a song's) changes on its beat.
+   */
+  get timeEnd(): number | undefined {
+    const current = this.current;
+    if (!current || this.over || current.segment.duration.kind !== 'time') return undefined;
+    return Math.ceil(current.ridden + current.segment.duration.seconds * 1000);
+  }
+
+  /**
+   * The music leads (ADR 0115): the interval of the song `videoId` that starts at `seconds` of
+   * the song will start when the ride has ridden `ridden` ms. The step of that interval begins
+   * then: the current timed step moves to end then, or, where that step is the current one, to
+   * have begun then. True where it moved by more than 20 ms.
+   */
+  follow(videoId: string, seconds: number, ridden: number): boolean {
+    const current = this.current;
+    if (!current || this.over || current.segment.duration.kind !== 'time') return false;
+    const song = this.songs.find((each) => each.videoId === videoId);
+    if (!song) return false;
+    // The step the song's interval stands for: the one that starts nearest it, within 3 s.
+    const target = this.segments.find(
+      (segment) =>
+        segment.startSeconds >= song.from &&
+        segment.startSeconds <= song.to &&
+        Math.abs(segment.startSeconds - song.from + song.offset - seconds) < 3,
+    );
+    const index = current.segment.index;
+    if (!target || (target.index !== index && target.index !== index + 1)) return false;
+    const start = target.index === index ? ridden : ridden - current.segment.durationSeconds * 1000;
+    if (Math.abs(start - current.ridden) <= 20) return false;
+    this.current = { ...current, ridden: start };
+    return true;
   }
 
   /** "Next step": the current step ends now, whatever its duration. */

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { describe, expect, it } from 'vitest';
-import { audioArgs, catalogSongs, downloadProgress, songTiming } from './catalog.ts';
+import { audioArgs, catalogSongs, downloadProgress, songCues, songTiming } from './catalog.ts';
 
 describe('the catalog of ridrs Workouts', () => {
   it('lists complete tabatas by their song', () => {
@@ -29,7 +29,7 @@ describe('the catalog of ridrs Workouts', () => {
           { type: 'recovery', startSec: 30.444, endSec: 40.407 },
         ],
       }),
-    ).toEqual({ leadInSeconds: 10.422, rounds: 8, workSeconds: 20.022, restSeconds: 9.963, durationSeconds: 249 });
+    ).toMatchObject({ leadInSeconds: 10.422, rounds: 8, workSeconds: 20.022, restSeconds: 9.963, durationSeconds: 249 });
     expect(songTiming({ durationSec: 249, intervals: [] })).toBeUndefined();
   });
 
@@ -38,5 +38,24 @@ describe('the catalog of ridrs Workouts', () => {
     expect(downloadProgress('[ExtractAudio] Destination: x.mp3')).toBeUndefined();
     expect(audioArgs('-Fp_QascQmM', '/m/x')).toContain('mp3');
     expect(audioArgs('-Fp_QascQmM', '/m/x').at(-1)).toBe('https://www.youtube.com/watch?v=-Fp_QascQmM');
+  });
+});
+
+describe('the texts of a song', () => {
+  const cues = songCues({
+    intervals: [
+      { type: 'warmup', startSec: 0 },
+      { type: 'work', startSec: 9.39 },
+      { type: 'recovery', startSec: 29.47 },
+    ],
+    countdowns: [{ targetSec: 9.39, points: [{ timeSec: 7.514, label: '3' }, { timeSec: 8.139, label: '2' }, { timeSec: 8.764, label: '1' }] }],
+    textEvents: [
+      { timeSec: 1.3, endSec: 3.26, text: 'Welcome to Tabata', kind: 'intro' },
+      { timeSec: 9.4, endSec: 11, text: 'Round 1', kind: 'round' },
+    ],
+  });
+
+  it('counts, says GO and REST where intervals begin, and shouts in between', () => {
+    expect(cues.map((cue) => cue.text)).toEqual(['Welcome to Tabata', '3', '2', '1', 'GO', 'Round 1', 'REST']);
   });
 });

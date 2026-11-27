@@ -18,6 +18,7 @@ import {
   workoutFinishedEvent,
   workoutHaltChangedEvent,
   workoutIntensityChangedEvent,
+  musicPositionEvent,
   workoutNextStepRequestedEvent,
   workoutStepChangedEvent,
 } from '@ridrs/contracts';
@@ -170,6 +171,10 @@ export default definePlugin({
     const stepTarget = (current: Ride, progress: Progress): number | null =>
       current.released ? null : current.run.target(progress, current.intensity);
 
+    /** The halt looks at no target while a song plays: the workout follows the song (ADR 0115). */
+    const haltTarget = (current: Ride, progress: Progress): number | null =>
+      current.run.withSong ? null : stepTarget(current, progress);
+
     /** The target the trainer gets while the workout runs: the step's, under the halt's ceiling. */
     const runningTarget = (current: Ride, progress: Progress): number | null => {
       const erg = stepTarget(current, progress);
@@ -242,7 +247,7 @@ export default definePlugin({
           watts: reported(readers.watts),
           rpm: reported(readers.rpm),
         },
-        stepTarget(current, progress),
+        haltTarget(current, progress),
       );
       if (before === 'running' && view.state !== 'running') {
         freeze(current);
@@ -318,7 +323,10 @@ export default definePlugin({
     /** The next look, at the next whole second of ridden time. */
     const schedule = (current: Ride): void => {
       stop(current);
-      const left = TICK_MS - (riddenNow(current) % TICK_MS);
+      const ridden = riddenNow(current);
+      // At the next whole second, or at the end of a timed step if it comes first.
+      const end = current.run.timeEnd;
+      const left = Math.min(TICK_MS - (ridden % TICK_MS), end !== undefined && end > ridden ? end - ridden : TICK_MS);
       current.task = ctx.clock.scheduleAt(ctx.clock.now() + left, () => {
         current.task = undefined;
         const progress = progressOf(current);
@@ -452,7 +460,7 @@ export default definePlugin({
         // pedal again, the workout waits for that, as after a stop (ADR 0113).
         const known =
           valueOf(readers.watts) !== undefined && valueOf(readers.rpm) !== undefined;
-        if (known && stepTarget(current, progressOf(current)) !== null) {
+        if (known && haltTarget(current, progressOf(current)) !== null) {
           current.halt.resumed(ctx.clock.now());
           freeze(current);
           publishHalt(current, current.halt.peek());
@@ -507,6 +515,18 @@ export default definePlugin({
           setTarget(erg);
         }
       }
+    });
+
+    // The music leads (ADR 0115): the song says ahead when it reaches its next interval; the
+    // step moves to end then, and the next look is planned for that time.
+    ctx.events.subscribe(musicPositionEvent, ({ payload }) => {
+      const current = ride;
+      if (!current || current.since === undefined) return;
+      const riddenThen = riddenNow(current) + (payload.at - ctx.clock.now());
+      if (!current.run.follow(payload.videoId, payload.seconds, riddenThen)) return;
+      const progress = progressOf(current);
+      apply(current, current.run.advance(progress), progress);
+      if (ride === current && current.task !== undefined) schedule(current);
     });
 
     ctx.events.subscribe(workoutNextStepRequestedEvent, () => {

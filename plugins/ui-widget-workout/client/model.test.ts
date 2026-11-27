@@ -3,8 +3,6 @@
 import type { WorkoutEffort } from '@ridrs/contracts';
 import { describe, expect, it } from 'vitest';
 import {
-  songAt,
-  workoutSeconds,
   cadenceOf,
   clock,
   countdownAt,
@@ -179,25 +177,5 @@ describe('the colour of a zone', () => {
     expect(inkOn('#0a3aff')).toBe('#f2f5fa');
     expect(inkOn('#f5ff3d')).toBe('#0b1220');
     expect(inkOn('#0ffae3')).toBe('#0b1220');
-  });
-});
-
-describe('the song of a tabata', () => {
-  const songs = [{ startSeconds: 590, songOffsetSeconds: 0, repeatEndSeconds: 830, music: { durationSeconds: 249 } }];
-
-  it('is made ready before its start and plays from its lead-in', () => {
-    expect(songAt(songs, 560)).toBeUndefined();
-    expect(songAt(songs, 575)).toEqual({ index: 0, position: -15, playing: false });
-    expect(songAt(songs, 600)).toEqual({ index: 0, position: 10, playing: true });
-  });
-
-  it('plays to its own end, past its repeat', () => {
-    expect(songAt(songs, 835)?.playing).toBe(true);
-    expect(songAt(songs, 839)).toBeUndefined();
-  });
-
-  it('counts the workout in seconds with fractions, without its pauses', () => {
-    expect(workoutSeconds({ stepStartSeconds: 600, now: 12_500, stepStartedAt: 10_000, pausedAt: undefined, pausedMs: 1000 })).toBe(601.5);
-    expect(workoutSeconds({ stepStartSeconds: 600, now: 99_000, stepStartedAt: 10_000, pausedAt: 11_000, pausedMs: 0 })).toBe(601);
   });
 });

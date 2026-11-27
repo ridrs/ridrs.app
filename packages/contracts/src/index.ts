@@ -346,12 +346,17 @@ export {
 } from './metrics.ts';
 export {
   type MusicAudio,
+  type MusicCue,
+  type MusicPosition,
   type MusicSong,
   musicAudioSchema,
+  musicCueSchema,
+  musicPositionEvent,
   musicSongFetchService,
   musicSongSchema,
   musicSongState,
   musicSongTimingService,
+  uiMusicObservedEvent,
 } from './music.ts';
 export {
   type HttpClient,

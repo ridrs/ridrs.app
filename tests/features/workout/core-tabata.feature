@@ -4,8 +4,8 @@ Feature: Repeats can skip their last rest, and a tabata is a repeat of its own
   A tabata is such a repeat: 8 rounds of 20 s work with 10 s rest between them, 3:50 in all.
   A tabata may have a song of the public catalog of ridrs Workouts. The song plays its lead-in,
   the time up to its first work interval, before the tabata starts, so the song's intervals and
-  the tabata's run in sync; a tabata at the very start of a workout starts the song that far into
-  it. Formats without a skipped last rest get one round fewer and the last round's steps without
+  the tabata's run in sync. The music leads: a song always plays from its start, so a tabata with
+  less time before it than its lead-in gets a lead-in step that makes up the rest. Formats without a skipped last rest get one round fewer and the last round's steps without
   the rest.
 
   Scenario: A repeat leaves out its last rest
@@ -39,15 +39,16 @@ Feature: Repeats can skip their last rest, and a tabata is a repeat of its own
     When the workout's timeline is made
     Then the song starts at 9:50, 0:00 into it, and the tabata from 10:00 to 13:50
 
-  Scenario: A tabata at the start starts its song into the lead-in
+  Scenario: A tabata at the start gets a lead-in step, and its song plays from its start
     Given a workout "Tabata" of a tabata with a song of 10 s lead-in and a 5 min cool-down
     When the workout's timeline is made
-    Then the song starts at 0:00, 0:10 into it, and the tabata from 0:00 to 3:50
+    Then the song starts at 0:00, 0:00 into it, and the tabata from 0:10 to 4:00
+    And the timeline lasts 9:00, not estimated
 
   Scenario: A song's measured pattern sets the tabata's lengths
     Given a workout "Tabata" of a tabata with a song of 21 s work, 9 s rest and 6 rounds
     When the workout's timeline is made
-    Then the timeline lasts 2:51, not estimated
+    Then the timeline lasts 3:01, not estimated
 
   Scenario: A format without a skipped rest gets one round fewer and the last work
     Given a workout "Tabata" of a 10 min warm-up, a tabata and a 5 min cool-down

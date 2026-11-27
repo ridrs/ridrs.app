@@ -141,6 +141,9 @@
           "url": "https://ridrs.app/scenic/api/ride/*"
         },
         {
+          "url": "https://ridrs.app/workouts/*"
+        },
+        {
           "url": "https://ridrs.app/devices"
         },
         {
