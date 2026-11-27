@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type { Workout, WorkoutInterval, WorkoutRepeat, WorkoutStep } from '@ridrs/contracts';
+import { withSkippedRestsWritten } from '../../core/tabata.ts';
 import { record } from './common.ts';
 import {
   extensionOf,
@@ -374,9 +375,10 @@ const NAMESPACES: Pairs = [
 ];
 
 export function exportTcx(
-  workout: Workout,
+  original: Workout,
   options: WorkoutExportOptions = {},
 ): WorkoutExport<string> {
+  const workout = withSkippedRestsWritten(original);
   const notes = new Notes();
   const context: Context = { notes, power: new PowerConverter(options, notes), next: 1 };
   const steps = stepNodes(stepRamps(workout.steps, notes, 'tcx'), 'Step', context);

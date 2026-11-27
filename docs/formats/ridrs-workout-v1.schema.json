@@ -752,6 +752,45 @@
                 "$ref": "#/$defs/__schema0"
               }
             },
+            "skipLastRest": {
+              "type": "boolean"
+            },
+            "preset": {
+              "type": "string",
+              "enum": [
+                "tabata"
+              ]
+            },
+            "music": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "youtube"
+                },
+                "videoId": {
+                  "type": "string",
+                  "pattern": "^[\\w-]{11}$"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "leadInSeconds": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "durationSeconds": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "required": [
+                "kind",
+                "videoId",
+                "leadInSeconds"
+              ],
+              "additionalProperties": false
+            },
             "extensions": {
               "type": "object",
               "propertyNames": {

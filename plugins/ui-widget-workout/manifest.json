@@ -32,7 +32,8 @@
     "state": [
       "app.language",
       "athlete.profile",
-      "data.source"
+      "data.source",
+      "music.song"
     ]
   }
 }

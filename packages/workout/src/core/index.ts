@@ -47,11 +47,21 @@ export {
   type WorkoutResolution,
 } from './resolve.ts';
 export {
+  musicOf,
+  TABATA,
+  type TabataSong,
+  tabataStep,
+  withSkippedRestsWritten,
+  withSong,
+} from './tabata.ts';
+export {
   durationOf,
   type RepeatPosition,
   type SegmentPosition,
   segmentAt,
+  stepsOfRound,
   TIMELINE_DEFAULTS,
+  type TimelineMusic,
   type TimelineOptions,
   type TimelineSegment,
   type WorkoutTimeline,

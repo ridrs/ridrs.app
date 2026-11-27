@@ -28,6 +28,8 @@ const CSS = `
 .we-numbers dd { margin: 0; font-size: 18px; }
 .we-numbers dt { color: var(--ridrs-text-muted); font-size: 12px; }
 .we-hint { color: var(--ridrs-text-muted); font-size: 13px; margin: 0; }
+.we-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.we-song { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin: 4px 0 4px 32px; }
 .we-add { display: flex; flex-wrap: wrap; gap: 8px; }
 .we-steps { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .we-steps .we-steps { margin-left: 22px; padding-left: 10px; border-left: 2px solid var(--ridrs-line); margin-top: 6px; }

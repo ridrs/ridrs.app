@@ -170,11 +170,40 @@ export interface WorkoutInterval {
   readonly extensions?: WorkoutExtensions;
 }
 
+/**
+ * A song that plays during a repeat (a tabata of the public catalog of ridrs Workouts): a YouTube
+ * video whose intervals the repeat follows. `leadInSeconds` is how long the song plays before its
+ * first work interval; the song starts that long before the repeat, so its intervals and the
+ * repeat's run in sync.
+ */
+export const workoutMusicSchema = z
+  .object({
+    kind: z.literal('youtube'),
+    videoId: z.string().regex(/^[\w-]{11}$/),
+    title: z.string().optional(),
+    leadInSeconds: z.number().nonnegative(),
+    durationSeconds: z.number().positive().optional(),
+  })
+  .strict();
+export type WorkoutMusic = z.infer<typeof workoutMusicSchema>;
+
+/** The special steps the editor builds: a tabata is 8 × (20 s work, 10 s rest) without the last rest. */
+export const WORKOUT_REPEAT_PRESETS = ['tabata'] as const;
+export type WorkoutRepeatPreset = (typeof WORKOUT_REPEAT_PRESETS)[number];
+
 export interface WorkoutRepeat {
   readonly kind: 'repeat';
   readonly id: string;
   readonly until: WorkoutRepeatUntil;
   readonly steps: readonly WorkoutStep[];
+  /**
+   * A counted repeat leaves out its last step in its last round: the rest before what follows.
+   * Ignored for a repeat that ends otherwise, or that has fewer than two steps.
+   */
+  readonly skipLastRest?: boolean;
+  /** The special step this repeat was built as, for the editor and the HUD. */
+  readonly preset?: WorkoutRepeatPreset;
+  readonly music?: WorkoutMusic;
   readonly extensions?: WorkoutExtensions;
 }
 
@@ -205,6 +234,9 @@ export const workoutRepeatSchema: z.ZodType<WorkoutRepeat> = z.lazy(() =>
       id: z.string().min(1),
       until: workoutRepeatUntilSchema,
       steps: z.array(workoutStepSchema),
+      skipLastRest: z.boolean().optional(),
+      preset: z.enum(WORKOUT_REPEAT_PRESETS).optional(),
+      music: workoutMusicSchema.optional(),
       extensions: workoutExtensionsSchema.optional(),
     })
     .strict(),

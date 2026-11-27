@@ -679,6 +679,12 @@ importers:
         specifier: workspace:*
         version: link:../../packages/contracts
 
+  plugins/music-tabata-songs:
+    dependencies:
+      '@ridrs/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+
   plugins/net-http-tauri:
     dependencies:
       '@ridrs/contracts':

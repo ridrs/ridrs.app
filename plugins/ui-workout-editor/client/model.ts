@@ -8,6 +8,7 @@ import type {
   WorkoutTarget,
   WorkoutTargetUnit,
 } from '@ridrs/contracts';
+import { type TabataSong, tabataStep, withSong } from '@ridrs/workout';
 
 /**
  * The editor's workout model: pure functions from a workout to a changed copy (headless first),
@@ -24,6 +25,7 @@ export const NEW_STEP_KINDS = [
   'free-ride',
   'max-effort',
   'interval-block',
+  'tabata',
 ] as const;
 export type NewStepKind = (typeof NEW_STEP_KINDS)[number];
 
@@ -106,6 +108,11 @@ export function createStep(kind: NewStepKind, newId: () => string): WorkoutStep 
         duration: time(30),
         effort: { kind: 'max-effort' },
       };
+    case 'tabata': {
+      // 8 × (20 s work, 10 s rest) without the last rest; the inner steps get editor ids.
+      const tabata = tabataStep(newId());
+      return { ...tabata, steps: tabata.steps.map((inner) => ({ ...inner, id: newId() })) };
+    }
     case 'interval-block': {
       const id = newId();
       return {
@@ -304,6 +311,20 @@ export function setReps(workout: Workout, id: string, typed: number): Workout {
   return mapStep(workout, id, (step) =>
     step.kind === 'repeat' ? { ...step, until: { kind: 'count', reps } } : step,
   );
+}
+
+/** Whether a counted repeat leaves out its last step in its last round. */
+export function setSkipLastRest(workout: Workout, id: string, skip: boolean): Workout {
+  return mapStep(workout, id, (step) => {
+    if (step.kind !== 'repeat') return step;
+    const { skipLastRest: _was, ...rest } = step;
+    return skip ? { ...rest, skipLastRest: true } : rest;
+  });
+}
+
+/** Gives a tabata a song (its pattern sets the lengths), or takes it away. */
+export function setSong(workout: Workout, id: string, song: TabataSong | undefined): Workout {
+  return mapStep(workout, id, (step) => (step.kind === 'repeat' ? withSong(step, song) : step));
 }
 
 /** What a power target looks like in the editor: a value, a ramp from and to, or a range. */

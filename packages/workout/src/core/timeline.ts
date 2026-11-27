@@ -6,6 +6,8 @@ import type {
   WorkoutDuration,
   WorkoutEffort,
   WorkoutIntensity,
+  WorkoutMusic,
+  WorkoutRepeat,
   WorkoutStep,
 } from '@ridrs/contracts';
 
@@ -62,8 +64,31 @@ export interface TimelineSegment {
   readonly cues: readonly WorkoutCue[];
 }
 
+/** A song of a repeat, placed on the workout's clock. */
+export interface TimelineMusic {
+  readonly repeatId: string;
+  readonly music: WorkoutMusic;
+  /** s of the workout at which the song starts: its lead-in before the repeat, from 0 at the earliest. */
+  readonly startSeconds: number;
+  /** s into the song at `startSeconds`: the part of the lead-in that did not fit before the repeat. */
+  readonly songOffsetSeconds: number;
+  /** s of the workout at which the repeat starts and ends. */
+  readonly repeatStartSeconds: number;
+  readonly repeatEndSeconds: number;
+}
+
+/** The steps of a repeat in one round: its last step left out in the last round where it skips it. */
+export function stepsOfRound(repeat: WorkoutRepeat, iteration: number): readonly WorkoutStep[] {
+  const last = repeat.until.kind === 'count' && iteration === repeat.until.reps;
+  return last && repeat.skipLastRest && repeat.steps.length >= 2
+    ? repeat.steps.slice(0, -1)
+    : repeat.steps;
+}
+
 export interface WorkoutTimeline {
   readonly segments: readonly TimelineSegment[];
+  /** The songs of repeats, in order. */
+  readonly music: readonly TimelineMusic[];
   readonly durationSeconds: number;
   /** Some length is estimated, or a repeat that ends otherwise than by a count ran once. */
   readonly estimated: boolean;
@@ -92,6 +117,7 @@ export function durationOf(
 /** Unrolls the steps of a workout into the segments a ride goes through, in order. */
 export function workoutTimeline(workout: Workout, options: TimelineOptions = {}): WorkoutTimeline {
   const segments: TimelineSegment[] = [];
+  const music: TimelineMusic[] = [];
   let at = 0;
   let estimated = false;
 
@@ -100,13 +126,25 @@ export function workoutTimeline(workout: Workout, options: TimelineOptions = {})
       if (step.kind === 'repeat') {
         const count = step.until.kind === 'count' ? step.until.reps : undefined;
         if (count === undefined) estimated = true;
+        const repeatStart = at;
         for (let iteration = 1; iteration <= (count ?? 1); iteration++) {
           const position = {
             repeatId: step.id,
             iteration,
             ...(count === undefined ? {} : { count }),
           };
-          walk(step.steps, [...repeats, position]);
+          walk(stepsOfRound(step, iteration), [...repeats, position]);
+        }
+        if (step.music) {
+          const startSeconds = Math.max(0, repeatStart - step.music.leadInSeconds);
+          music.push({
+            repeatId: step.id,
+            music: step.music,
+            startSeconds,
+            songOffsetSeconds: step.music.leadInSeconds - (repeatStart - startSeconds),
+            repeatStartSeconds: repeatStart,
+            repeatEndSeconds: at,
+          });
         }
         continue;
       }
@@ -130,7 +168,7 @@ export function workoutTimeline(workout: Workout, options: TimelineOptions = {})
   };
 
   walk(workout.steps, []);
-  return { segments, durationSeconds: at, estimated };
+  return { segments, music, durationSeconds: at, estimated };
 }
 
 export interface SegmentPosition {

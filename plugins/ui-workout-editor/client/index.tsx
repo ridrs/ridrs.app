@@ -3,6 +3,10 @@
 import {
   athleteProfileState,
   dataSourceState,
+  type MusicSong,
+  musicSongFetchService,
+  musicSongState,
+  musicSongTimingService,
   trainingCalendarState,
   trainingLibrarySaveService,
   trainingLibraryState,
@@ -10,6 +14,7 @@ import {
   type Workout,
   type WorkoutEditorSubject,
   type WorkoutInterval,
+  type WorkoutRepeat,
   type WorkoutStep,
   workoutChartCapability,
   workoutEditorCapability,
@@ -52,6 +57,8 @@ import {
   setPower,
   setReps,
   setSeconds,
+  setSkipLastRest,
+  setSong,
   setUnit,
   shapeOf,
   uniqueWorkoutId,
@@ -352,6 +359,8 @@ function StepList({
   readonly actions: Actions;
   readonly drag: Drag;
   readonly text: Messages;
+  readonly songs: ReadonlyMap<string, MusicSong>;
+  readonly chooseSong: (repeat: string, videoId: string | undefined) => void;
 }) {
   const { problems, selected, actions, drag, text } = shared;
   const [over, setOver] = useState<string>();
@@ -425,6 +434,15 @@ function StepList({
                         data-field="reps"
                       />
                     </Field>
+                    <label className="we-check">
+                      <input
+                        type="checkbox"
+                        data-field="skip-last-rest"
+                        checked={step.skipLastRest === true}
+                        onChange={(event) => actions.edit((each) => setSkipLastRest(each, step.id, event.target.checked))}
+                      />
+                      {text.skipLastRest}
+                    </label>
                   </>
                 ) : null}
                 <div className="we-tools">
@@ -479,6 +497,9 @@ function StepList({
                 </p>
               ))}
             </div>
+            {step.kind === 'repeat' && step.preset === 'tabata' ? (
+              <SongRow repeat={step} songs={shared.songs} onChoose={(id) => shared.chooseSong(step.id, id)} text={text} />
+            ) : null}
             {step.kind === 'repeat' ? (
               <StepList {...shared} steps={step.steps} parent={step.id} />
             ) : null}
@@ -500,6 +521,60 @@ function StepList({
 }
 
 /** The reason of a diagnostic, in words, with the number it is about. */
+/** A tabata's song from the public catalog of ridrs Workouts, and where its audio is. */
+function SongRow({
+  repeat,
+  songs,
+  onChoose,
+  text,
+}: {
+  readonly repeat: WorkoutRepeat;
+  readonly songs: ReadonlyMap<string, MusicSong>;
+  readonly onChoose: (videoId: string | undefined) => void;
+  readonly text: Messages;
+}) {
+  const current = repeat.music?.videoId;
+  const listed = [...songs.values()].sort((a, b) => a.title.localeCompare(b.title));
+  const song = current === undefined ? undefined : songs.get(current);
+  const audio = song?.audio;
+  const status =
+    current === undefined
+      ? undefined
+      : audio?.state === 'ready'
+        ? text.songReady
+        : audio?.state === 'fetching'
+          ? text.songFetching(audio.progress)
+          : audio?.state === 'failed'
+            ? text.songFailed
+            : text.songOnYouTube;
+  return (
+    <div className="we-song" data-testid="workout-editor-song">
+      <Field label={text.song} wide>
+        <select
+          data-field="song"
+          value={current ?? ''}
+          onChange={(event) => onChoose(event.target.value === '' ? undefined : event.target.value)}
+        >
+          <option value="">{listed.length === 0 && current === undefined ? text.noSongs : text.noSong}</option>
+          {current !== undefined && !songs.has(current) ? <option value={current}>{repeat.music?.title ?? current}</option> : null}
+          {listed.map((each) => (
+            <option key={each.videoId} value={each.videoId}>
+              {each.title}
+              {each.bpm ? ` · ${Math.round(each.bpm)} bpm` : ''}
+              {` · ${each.rounds}× ${Math.round(each.workSeconds)}/${Math.round(each.restSeconds)}`}
+            </option>
+          ))}
+        </select>
+      </Field>
+      {status ? (
+        <p className="we-hint" data-testid="workout-editor-song-status" role="status">
+          {status}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 function reasonOf(diagnostic: WorkoutDiagnostic, workout: Workout, text: Messages): string {
   const step = diagnostic.at === undefined ? undefined : findStep(workout.steps, diagnostic.at);
   let value = 0;
@@ -543,6 +618,7 @@ function Editor({
 }) {
   const libraries = useStateEntries(ctx, trainingLibraryState) as ReadonlyMap<string, Library>;
   const calendars = useStateEntries(ctx, trainingCalendarState);
+  const songs = useStateEntries(ctx, musicSongState);
   const [history, setHistory] = useState<History<Workout>>(() => begin(initial));
   const [selected, setSelected] = useState<string>();
   const [dragged, setDragged] = useState<string>();
@@ -561,6 +637,26 @@ function Editor({
       setHistory((was) => commit(was, change(was.present).workout));
       if (result.select) setSelected(result.select);
     },
+  };
+  // A song's measured timing sets the tabata's lengths; where the device can, its MP3 is fetched
+  // now, so that it plays from the device during the ride.
+  const chooseSong = (repeat: string, videoId: string | undefined) => {
+    if (videoId === undefined) {
+      edit((each) => setSong(each, repeat, undefined));
+      return;
+    }
+    const song = songs.get(videoId);
+    if (!song) return;
+    setFailure(undefined);
+    ctx
+      .call(musicSongTimingService, { key: videoId })
+      .then((timing) => {
+        edit((each) => setSong(each, repeat, { videoId, title: song.title, ...timing }));
+        const audio = songs.get(videoId)?.audio;
+        if ((audio?.state === 'none' || audio?.state === 'failed') && audio.downloadable)
+          ctx.call(musicSongFetchService, { key: videoId }).catch(() => undefined);
+      })
+      .catch((error: unknown) => setFailure(error instanceof Error ? error.message : String(error)));
   };
   const drag: Drag = {
     id: dragged,
@@ -792,6 +888,8 @@ function Editor({
         <h2 id="we-steps-heading">{text.steps}</h2>
         {workout.steps.length === 0 ? <p className="we-hint">{text.noSteps}</p> : null}
         <StepList
+          songs={songs}
+          chooseSong={chooseSong}
           steps={workout.steps}
           parent={undefined}
           workout={workout}

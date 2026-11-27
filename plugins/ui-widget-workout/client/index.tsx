@@ -18,6 +18,7 @@ import type { UiComponent, UiContext } from '@ridrs/ui-sdk';
 import { useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
 import { defaultPowerZones, type TimelineSegment, workoutTimeline, zoneOf } from '@ridrs/workout';
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
+import { WorkoutMusic } from './music.tsx';
 import { createRoot } from 'react-dom/client';
 import type { Messages } from './i18n/en.ts';
 import { messages } from './i18n/index.ts';
@@ -196,6 +197,7 @@ function useWorkoutRide(ctx: UiContext) {
     paused,
     halt: ride ? halt : undefined,
     intensity: percent,
+    track,
   };
 }
 
@@ -461,7 +463,7 @@ const CLOCK_ICON = (
 
 function WorkoutView({ ctx }: { readonly ctx: UiContext }) {
   const text = useMessages(ctx, messages);
-  const { ride, ftp, step, finished, elapsed, paused, halt, intensity } = useWorkoutRide(ctx);
+  const { ride, ftp, step, finished, elapsed, paused, halt, intensity, track } = useWorkoutRide(ctx);
   const powerZones = usePowerZones(ctx);
   const timeline = useMemo(() => {
     if (!ride) return undefined;
@@ -590,6 +592,16 @@ function WorkoutView({ ctx }: { readonly ctx: UiContext }) {
           <span className="wk-int-val">{`${intensity}${NBSP}%`}</span>
         </footer>
       </section>
+      {timeline.music.length > 0 ? (
+        <WorkoutMusic
+          ctx={ctx}
+          music={timeline.music}
+          segments={segments}
+          stepIndex={finished ? undefined : step?.index}
+          clock={track}
+          stopped={paused || (halt !== undefined && halt.state !== 'running')}
+        />
+      ) : null}
       <div className="wk-cue" data-testid="workout-note" role="status" style={zoneStyle(currentZone, zoneCount)}>
         {note ? (
           <span key={note} className="wk-cue-card">

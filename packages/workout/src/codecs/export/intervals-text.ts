@@ -10,6 +10,7 @@ import type {
   WorkoutTarget,
 } from '@ridrs/contracts';
 import type { WorkoutDiagnostic } from '../../codec.ts';
+import { withSkippedRestsWritten } from '../../core/tabata.ts';
 import { ExportNotes, intervalsExtension, num, record } from './common.ts';
 
 /**
@@ -232,7 +233,8 @@ type Line = { readonly kind: 'text'; readonly text: string } | { readonly kind: 
 const containsRepeat = (steps: readonly WorkoutStep[]): boolean =>
   steps.some((step) => step.kind === 'repeat');
 
-export function exportIntervalsText(workout: Workout): IntervalsTextExport {
+export function exportIntervalsText(original: Workout): IntervalsTextExport {
+  const workout = withSkippedRestsWritten(original);
   const notes = new ExportNotes();
   const lines: Line[] = [];
   const text = (value: string) => lines.push({ kind: 'text', text: value });

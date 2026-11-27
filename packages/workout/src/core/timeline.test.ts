@@ -61,6 +61,7 @@ describe('workoutTimeline', () => {
   it('is empty for a workout without steps', () => {
     expect(workoutTimeline(workout([]))).toEqual({
       segments: [],
+      music: [],
       durationSeconds: 0,
       estimated: false,
     });

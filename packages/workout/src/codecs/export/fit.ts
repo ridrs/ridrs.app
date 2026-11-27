@@ -10,7 +10,7 @@ import type {
   WorkoutTarget,
 } from '@ridrs/contracts';
 import { ENUMS, encodeFitMessages, type FitWriteMessage, type FitWriteValue } from '@ridrs/fit';
-import { durationOf } from '../../core/index.ts';
+import { durationOf, withSkippedRestsWritten } from '../../core/index.ts';
 import { record } from './common.ts';
 import {
   extensionOf,
@@ -420,9 +420,10 @@ function subSportValue(name: string | undefined): number | undefined {
 }
 
 export function exportFit(
-  workout: Workout,
+  original: Workout,
   _options: WorkoutExportOptions = {},
 ): WorkoutExport<Uint8Array> {
+  const workout = withSkippedRestsWritten(original);
   const notes = new Notes();
   const context = new Context(notes);
   walk(stepRamps(workout.steps, notes, 'fit'), context);

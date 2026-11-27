@@ -45,6 +45,8 @@ fn content_type(path: &str) -> &'static str {
         Some("mov") => "video/quicktime",
         Some("mkv") => "video/x-matroska",
         Some("webm") => "video/webm",
+        // A tabata's song, downloaded as an MP3 (music-tabata-songs).
+        Some("mp3") => "audio/mpeg",
         Some("json") => "application/json",
         Some("gpx") => "application/gpx+xml",
         Some("jpg" | "jpeg") => "image/jpeg",
@@ -298,5 +300,6 @@ mod tests {
         assert_eq!(content_type("videos/a/Col.WebM"), "video/webm");
         assert_eq!(content_type("videos/a/Col.xml"), "application/octet-stream");
         assert_eq!(content_type("plugins/a/index.js"), "text/javascript");
+        assert_eq!(content_type("music/tabata/x.MP3"), "audio/mpeg");
     }
 }

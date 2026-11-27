@@ -19,12 +19,15 @@ import {
   resolveTarget,
   resolveWorkout,
   segmentAt,
+  type TabataSong,
+  tabataStep,
   validateWorkout,
   type WorkoutAthlete,
   type WorkoutLayout,
   type WorkoutMetrics,
   type WorkoutResolution,
   type WorkoutTimeline,
+  withSkippedRestsWritten,
   workoutMetrics,
   workoutTimeline,
   zoneOf,
@@ -135,7 +138,7 @@ function parseDuration(text: string): WorkoutDuration {
 
 /** "3×" or "for 20 min"; undefined for an interval's duration. */
 function parseRepeat(text: string): WorkoutRepeatUntil | undefined {
-  const count = /^(\d+)×$/.exec(text);
+  const count = /^(\d+)×(?: without the last rest)?$/.exec(text);
   if (count) return { kind: 'count', reps: Number(count[1]) };
   const time = /^for (.+)$/.exec(text);
   if (time) {
@@ -156,7 +159,16 @@ function buildSteps(rows: readonly Record<string, string>[]): WorkoutStep[] {
     const durationText = row.duration ?? '';
     const until = parseRepeat(durationText);
     const draft: Draft = until
-      ? { step: { kind: 'repeat', id, until, steps: [] }, children: [] }
+      ? {
+          step: {
+            kind: 'repeat',
+            id,
+            until,
+            steps: [],
+            ...(durationText.endsWith('without the last rest') ? { skipLastRest: true } : {}),
+          },
+          children: [],
+        }
       : {
           step: {
             kind: 'interval',
@@ -224,6 +236,41 @@ Given(
     scenario(this).workout = workoutOf(name, buildSteps(table.hashes()));
   },
 );
+
+const steady = (id: string, seconds: number, percent: number): WorkoutStep => ({
+  kind: 'interval',
+  id,
+  duration: { kind: 'time', seconds },
+  effort: {
+    kind: 'target',
+    primary: { unit: 'percent-ftp', start: { low: percent, high: percent } },
+  },
+});
+
+/** "a 10 min warm-up, a tabata with a song of 10 s lead-in and a 5 min cool-down". */
+Given(/^a workout "([^"]+)" of (.+)$/, function (this: RidrsWorld, name: string, parts: string) {
+  const steps = parts.split(/,\s+(?=a )|\s+and\s+(?=a )/).map((part, index): WorkoutStep => {
+    const id = String(index + 1);
+    const timed = /^(?:a )?(\d+) min (warm-up|cool-down)$/.exec(part);
+    if (timed) return { ...steady(id, Number(timed[1]) * 60, 50), name: timed[2] } as WorkoutStep;
+    const tabata = /^(?:a )?tabata(?: with a song of (.+))?$/.exec(part);
+    assert.ok(tabata, `Cannot read "${part}"`);
+    if (!tabata[1]) return tabataStep(id);
+    const lead = /(\d+) s lead-in/.exec(tabata[1]);
+    const work = /(\d+) s work/.exec(tabata[1]);
+    const rest = /(\d+) s rest/.exec(tabata[1]);
+    const rounds = /(\d+) rounds/.exec(tabata[1]);
+    const song: TabataSong = {
+      videoId: 'aaaaaaaaaaa',
+      leadInSeconds: lead ? Number(lead[1]) : 10,
+      workSeconds: work ? Number(work[1]) : 20,
+      restSeconds: rest ? Number(rest[1]) : 10,
+      rounds: rounds ? Number(rounds[1]) : 8,
+    };
+    return tabataStep(id, song);
+  });
+  scenario(this).workout = workoutOf(name, steps);
+});
 
 Given('a workout {string} without steps', function (this: RidrsWorld, name: string) {
   scenario(this).workout = workoutOf(name, []);
@@ -315,6 +362,47 @@ Then(
     assert.equal(clock(found.remainingSeconds), left);
   },
 );
+
+Then(
+  /^the tabata has (\d+) work segments of ([\d:]+) and (\d+) rest segments of ([\d:]+)$/,
+  function (this: RidrsWorld, works: string, work: string, rests: string, rest: string) {
+    const inTabata = timeline(this).segments.filter((each) => each.repeats.length > 0);
+    const of = (suffix: string) => inTabata.filter((each) => each.stepId.endsWith(suffix));
+    assert.equal(of('.work').length, Number(works));
+    assert.ok(of('.work').every((each) => clock(each.durationSeconds) === work));
+    assert.equal(of('.rest').length, Number(rests));
+    assert.ok(of('.rest').every((each) => clock(each.durationSeconds) === rest));
+  },
+);
+
+Then(
+  /^the song starts at ([\d:]+), ([\d:]+) into it, and the tabata from ([\d:]+) to ([\d:]+)$/,
+  function (this: RidrsWorld, at: string, into: string, from: string, to: string) {
+    const [song] = timeline(this).music;
+    const found = required(song, 'a song');
+    assert.equal(clock(found.startSeconds), at);
+    assert.equal(clock(found.songOffsetSeconds), into);
+    assert.equal(clock(found.repeatStartSeconds), from);
+    assert.equal(clock(found.repeatEndSeconds), to);
+  },
+);
+
+When('the workout is written for formats without a skipped rest', function (this: RidrsWorld) {
+  scenario(this).workout = withSkippedRestsWritten(workout(this));
+});
+
+Then('its steps are {string}', function (this: RidrsWorld, expected: string) {
+  const name = (step: WorkoutStep): string =>
+    step.kind === 'repeat'
+      ? `${step.until.kind === 'count' ? step.until.reps : 1}× (${step.steps.map(name).join(', ')})`
+      : (step.name ?? step.id.split('.').at(-1) ?? step.id);
+  assert.equal(workout(this).steps.map(name).join(', '), expected);
+  assert.ok(workout(this).steps.every((step) => step.kind !== 'repeat' || !step.skipLastRest));
+});
+
+Then("the workout's timeline still lasts {word}", function (this: RidrsWorld, length: string) {
+  assert.equal(clock(workoutTimeline(workout(this)).durationSeconds), length);
+});
 
 Then('at {word} the timeline has ended', function (this: RidrsWorld, at: string) {
   assert.equal(segmentAt(timeline(this), parseClock(at)), undefined);

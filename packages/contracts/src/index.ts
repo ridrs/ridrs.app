@@ -345,6 +345,15 @@ export {
   powerMetricReadingSchema,
 } from './metrics.ts';
 export {
+  type MusicAudio,
+  type MusicSong,
+  musicAudioSchema,
+  musicSongFetchService,
+  musicSongSchema,
+  musicSongState,
+  musicSongTimingService,
+} from './music.ts';
+export {
   type HttpClient,
   type HttpRequest,
   type HttpResponse,
@@ -674,6 +683,7 @@ export {
   WORKOUT_FORMAT,
   WORKOUT_FORMAT_VERSION,
   WORKOUT_INTENSITIES,
+  WORKOUT_REPEAT_PRESETS,
   WORKOUT_SOURCE_FORMATS,
   WORKOUT_SOURCE_KINDS,
   WORKOUT_TARGET_UNITS,
@@ -686,8 +696,10 @@ export {
   type WorkoutExtensions,
   type WorkoutIntensity,
   type WorkoutInterval,
+  type WorkoutMusic,
   type WorkoutRange,
   type WorkoutRepeat,
+  type WorkoutRepeatPreset,
   type WorkoutRepeatUntil,
   type WorkoutSource,
   type WorkoutSourceFormat,
@@ -704,6 +716,7 @@ export {
   workoutExtensionsSchema,
   workoutIntensitySchema,
   workoutIntervalSchema,
+  workoutMusicSchema,
   workoutRangeSchema,
   workoutRepeatSchema,
   workoutRepeatUntilSchema,

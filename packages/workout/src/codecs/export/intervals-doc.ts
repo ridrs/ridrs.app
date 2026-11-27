@@ -8,6 +8,7 @@ import type {
   WorkoutTarget,
 } from '@ridrs/contracts';
 import type { WorkoutDiagnostic } from '../../codec.ts';
+import { withSkippedRestsWritten } from '../../core/tabata.ts';
 import { ExportNotes, intervalsExtension, record } from './common.ts';
 
 /**
@@ -200,7 +201,8 @@ function docSteps(steps: readonly WorkoutStep[], notes: ExportNotes): Record<str
 }
 
 /** A workout as a `workout_doc`; the fields of a document it was read from are restored. */
-export function exportIntervalsDoc(workout: Workout): IntervalsDocExport {
+export function exportIntervalsDoc(original: Workout): IntervalsDocExport {
+  const workout = withSkippedRestsWritten(original);
   const notes = new ExportNotes();
   const extension = intervalsExtension(workout);
   if (Array.isArray(extension.lines) && extension.lines.length > 0) {

@@ -8,6 +8,7 @@ import type {
   WorkoutStep,
   WorkoutTarget,
 } from '@ridrs/contracts';
+import { withSkippedRestsWritten } from '../../core/tabata.ts';
 import { record } from './common.ts';
 import {
   extensionOf,
@@ -369,9 +370,10 @@ function field(
 }
 
 export function exportZwo(
-  workout: Workout,
+  original: Workout,
   options: WorkoutExportOptions = {},
 ): WorkoutExport<string> {
+  const workout = withSkippedRestsWritten(original);
   const notes = new Notes();
   const extension = extensionOf(workout, 'zwo');
   const distance =

@@ -6,6 +6,7 @@ import type {
   WorkoutSourceFormat,
   WorkoutTarget,
 } from '@ridrs/contracts';
+import { withSkippedRestsWritten } from '../../core/tabata.ts';
 import { pointsOfSteps } from '../text/course.ts';
 import { num, record } from './common.ts';
 import {
@@ -101,9 +102,10 @@ const columnUnit = (line: unknown): 'watts' | 'percent-ftp' | undefined => {
 
 function exportCourse(
   format: Extract<WorkoutSourceFormat, 'erg' | 'mrc'>,
-  workout: Workout,
+  original: Workout,
   options: WorkoutExportOptions,
 ): WorkoutExport<string> {
+  const workout = withSkippedRestsWritten(original);
   const notes = new Notes();
   const power = new PowerConverter(options, notes);
   const extension = extensionOf(workout, format);

@@ -24,10 +24,13 @@
       "athlete.profile",
       "data.source",
       "training.library",
-      "training.calendar"
+      "training.calendar",
+      "music.song"
     ],
     "calls": [
-      "training.library.save"
+      "training.library.save",
+      "music.song-timing",
+      "music.song-fetch"
     ]
   }
 }

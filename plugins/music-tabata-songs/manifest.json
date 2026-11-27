@@ -1,0 +1,16 @@
+{
+  "id": "music-tabata-songs",
+  "name": "Tabata songs from ridrs Workouts",
+  "version": "0.1.0",
+  "types": ["transport"],
+  "provides": [],
+  "requires": [],
+  "optionalRequires": ["net.http", "storage.media", "process.run"],
+  "entry": "index.ts",
+  "state": {
+    "owns": ["music.song"]
+  },
+  "services": {
+    "provides": ["music.song-timing", "music.song-fetch"]
+  }
+}
