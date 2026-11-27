@@ -21,12 +21,12 @@ function splitCsv(value: string): string[] {
 /** Logs only problems; the shell's warnings and errors are part of what scenarios provoke. */
 const quietLogger = { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} };
 
-function showUi(world: RidrsWorld): HTMLElement {
+function showUi(world: RidrsWorld, options: { readonly titleBar?: number } = {}): HTMLElement {
   assert.ok(world.uiBridge, 'The UI bridge exists only in @ui scenarios');
   const root = document.createElement('div');
   root.style.position = 'relative';
   document.body.appendChild(root);
-  const dispose = mountShell(root, world.uiBridge, { logger: quietLogger });
+  const dispose = mountShell(root, world.uiBridge, { logger: quietLogger, ...options });
   world.uiViews.push({ root, dispose });
   return root;
 }
@@ -98,6 +98,13 @@ async function widget(world: RidrsWorld, kind: string): Promise<HTMLElement> {
 Given('the ridrs UI is shown', function (this: RidrsWorld) {
   showUi(this);
 });
+
+Given(
+  'the ridrs UI is shown in a window whose title bar of {int} px lies over the page',
+  function (this: RidrsWorld, height: number) {
+    showUi(this, { titleBar: height });
+  },
+);
 
 When('I reload the UI', function (this: RidrsWorld) {
   for (const view of this.uiViews.splice(0)) {

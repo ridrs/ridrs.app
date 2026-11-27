@@ -527,11 +527,11 @@ function WorkoutView({ ctx }: { readonly ctx: UiContext }) {
         className="wk"
         style={{
           position: 'absolute',
-          // Top left, below the window's own buttons, which the Mac app has over the page.
-          top: 'var(--ridrs-page-top, 40px)',
+          // Top left, below the window's title bar; at the top edge in fullscreen.
+          top: 'var(--ridrs-hud-inset-top)',
           left: 16,
           width: 'clamp(260px, 20vw, 296px)',
-          maxHeight: 'calc(100% - var(--ridrs-page-top, 40px) - 16px)',
+          maxHeight: 'calc(100% - var(--ridrs-hud-inset-top) - 16px)',
           overflow: 'hidden',
           borderRadius: 'var(--ridrs-radius)',
           backgroundColor: 'rgb(8 13 22 / .72)',

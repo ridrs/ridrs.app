@@ -12,9 +12,10 @@ import { createRoot } from 'react-dom/client';
 
 /** Explicit stacking order of this screen's layers, bottom to top. */
 const Z_LANDSCAPE = 0;
-const Z_HUD = 1;
-const Z_CONTROLS = 2;
-const Z_DIALOG = 3;
+const Z_TITLE_BAR = 1;
+const Z_HUD = 2;
+const Z_CONTROLS = 3;
+const Z_DIALOG = 4;
 
 /** Other plugins' screens, there or not: the screen only knows their ids. */
 const DEBRIEFING = 'debriefing';
@@ -49,6 +50,14 @@ const BUTTON_GAP = 16;
 const HUD_INSET_BOTTOM = 16;
 
 /**
+ * How far below the window's title bar a HUD places its upper widgets, as
+ * `--ridrs-hud-inset-top` on the HUD's slot. The shell says how high the title bar over the page
+ * is (`--ridrs-title-bar`): 0 px in fullscreen, so there the widgets stand at the top edge.
+ */
+const HUD_GAP_TOP = 16;
+const HUD_INSET_TOP = `calc(var(--ridrs-title-bar, 0px) + ${HUD_GAP_TOP}px)`;
+
+/**
  * How much of the bottom right corner the ride's buttons take, as `--ridrs-hud-inset-bottom-right`
  * on the HUD's slot: what a HUD shows in that corner stands on it, flush above the buttons.
  */
@@ -59,6 +68,16 @@ const HUD_INSET_BOTTOM_RIGHT = BUTTON_BOTTOM + BUTTON_SIZE + BUTTON_GAP;
  * over a picture: a round glass with a light edge, the icon in the colour of the text.
  */
 const CONTROLS_CSS = `
+/*
+ * The window's title bar over the ride, drawn like the Mac's own: a flat, nearly transparent
+ * material a little darker than the landscape, with a hairline below. In fullscreen it has no
+ * height and so no look at all.
+ */
+.as-title-bar { position: absolute; top: 0; left: 0; right: 0; height: var(--ridrs-title-bar, 0px);
+  pointer-events: none;
+  background: linear-gradient(to bottom, rgb(28 30 36 / .5), rgb(20 22 28 / .42));
+  box-shadow: inset 0 -1px 0 rgb(0 0 0 / .35);
+  backdrop-filter: blur(20px) saturate(160%); -webkit-backdrop-filter: blur(20px) saturate(160%); }
 .as-control { display: grid; place-items: center; padding: 0; border: 0;
   background: var(--ridrs-card-quiet); box-shadow: var(--ridrs-edge), var(--ridrs-shadow);
   color: var(--ridrs-text); cursor: pointer; }
@@ -408,6 +427,12 @@ function ActivityScreenView({ ctx }: { readonly ctx: UiContext }) {
         style={{ position: 'absolute', inset: 0, zIndex: Z_LANDSCAPE }}
       />
       <div
+        data-testid="activity-title-bar"
+        className="as-title-bar"
+        aria-hidden="true"
+        style={{ height: 'var(--ridrs-title-bar, 0px)', pointerEvents: 'none', zIndex: Z_TITLE_BAR }}
+      />
+      <div
         data-testid="slot-activity-hud"
         ref={hud}
         style={
@@ -416,6 +441,7 @@ function ActivityScreenView({ ctx }: { readonly ctx: UiContext }) {
             inset: 0,
             zIndex: Z_HUD,
             pointerEvents: 'none',
+            '--ridrs-hud-inset-top': HUD_INSET_TOP,
             '--ridrs-hud-inset-bottom': `${HUD_INSET_BOTTOM}px`,
             '--ridrs-hud-inset-bottom-right': `${HUD_INSET_BOTTOM_RIGHT}px`,
           } as CSSProperties

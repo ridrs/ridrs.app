@@ -419,7 +419,8 @@ function RideFactsView({ ctx }: { readonly ctx: UiContext }) {
       style={{
         ...HUD_PANEL_GLASS,
         position: 'absolute',
-        top: 16,
+        // Below the window's title bar; at the top edge in fullscreen.
+        top: 'var(--ridrs-hud-inset-top)',
         left: '50%',
         transform: 'translateX(-50%)',
         width: 'clamp(336px, 26vw, 392px)',

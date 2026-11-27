@@ -366,6 +366,8 @@ export interface RidrsAppOptions {
   readonly backButton?: ShellOptions['backButton'];
   /** Host fullscreen & native cursor bridge (desktop Tauri window). */
   readonly fullscreen?: ShellOptions['fullscreen'];
+  /** The height of the window's title bar over the page (the Mac app's overlay title bar). */
+  readonly titleBar?: ShellOptions['titleBar'];
   /** Who runs the host; recordings name it. */
   readonly platform?: HostPlatform;
 }
@@ -455,6 +457,7 @@ export async function startRidrsApp(options: RidrsAppOptions): Promise<RidrsApp>
       frameSource: options.frameSource,
       backButton: options.backButton,
       fullscreen: options.fullscreen,
+      titleBar: options.titleBar,
     });
   };
 

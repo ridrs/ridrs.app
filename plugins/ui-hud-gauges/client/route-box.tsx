@@ -361,7 +361,8 @@ export function RouteBoxView({ ctx }: { readonly ctx: UiContext }) {
       style={{
         ...HUD_PANEL_GLASS,
         position: 'absolute',
-        top: 16,
+        // Below the window's title bar; at the top edge in fullscreen.
+        top: 'var(--ridrs-hud-inset-top)',
         right: 16,
         width: WIDTH,
         boxSizing: 'border-box',

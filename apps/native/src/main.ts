@@ -12,7 +12,7 @@ import {
   createNativeFullscreen,
   ensureBluetoothPermission,
 } from './platform.ts';
-import { enableOverlayTitleBar, hasOverlayTitleBar } from './title-bar.ts';
+import { enableOverlayTitleBar, hasOverlayTitleBar, NATIVE_TITLE_BAR_HEIGHT } from './title-bar.ts';
 
 /**
  * Plugins that are bundled but not started in the app: the console output is for headless use;
@@ -82,6 +82,7 @@ async function main(): Promise<void> {
     keepAwake: createKeepAwake(),
     backButton: androidBackButton,
     fullscreen: createNativeFullscreen(),
+    titleBar: hasOverlayTitleBar() ? NATIVE_TITLE_BAR_HEIGHT : 0,
   });
   window.addEventListener('pagehide', () => {
     void app.close();

@@ -77,7 +77,8 @@ Then(
   async function (this: RidrsWorld) {
     const ride = await within(ui(this)).findByTestId('ride-facts');
     assert.equal(ride.style.position, 'absolute');
-    assert.equal(ride.style.top, '16px');
+    // At the HUD's top inset: below the window's title bar, at the top edge in fullscreen.
+    assert.equal(ride.style.top, 'var(--ridrs-hud-inset-top)');
     assert.equal(ride.style.left, '50%');
     assert.equal(ride.style.transform, 'translateX(-50%)');
   },

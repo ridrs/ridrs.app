@@ -373,7 +373,8 @@ Then(
     const widget = await shown(this);
     assert.equal(widget.style.position, 'absolute');
     assert.equal(widget.style.left, '16px');
-    assert.match(widget.style.top, /var\(--ridrs-page-top/);
+    // At the HUD's top inset: below the window's title bar, at the top edge in fullscreen.
+    assert.equal(widget.style.top, 'var(--ridrs-hud-inset-top)');
     assert.equal(widget.style.right, '');
     assert.equal(widget.style.bottom, '');
   },

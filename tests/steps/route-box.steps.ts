@@ -64,7 +64,8 @@ When(
 Then('the route box sits at the top right', async function (this: RidrsWorld) {
   const element = await box(this);
   assert.equal(element.style.position, 'absolute');
-  assert.equal(element.style.top, '16px');
+  // At the HUD's top inset: below the window's title bar, at the top edge in fullscreen.
+  assert.equal(element.style.top, 'var(--ridrs-hud-inset-top)');
   assert.equal(element.style.right, '16px');
 });
 

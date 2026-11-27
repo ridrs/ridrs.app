@@ -30,6 +30,7 @@ import { type FullscreenPort, fullscreenCursor } from './fullscreen-cursor.ts';
 import { inputModality } from './input-modality.ts';
 import { mountInteractionStyle } from './interaction-style.ts';
 import { keyboardNavigation } from './keyboard.ts';
+import { windowTitleBar } from './title-bar.ts';
 
 export interface ShellOptions {
   readonly logger?: UiLogger;
@@ -43,6 +44,11 @@ export interface ShellOptions {
   readonly fullscreen?: FullscreenPort;
   /** Inactivity timeout before hiding the pointer cursor in fullscreen. */
   readonly cursorHideTimeoutMs?: number;
+  /**
+   * How high the window's title bar over the page is, in px (the Mac app's overlay title bar);
+   * none by default. Screens read it as `--ridrs-title-bar`, 0 px in fullscreen.
+   */
+  readonly titleBar?: number;
 }
 
 /** Frames at the display's refresh rate; the WebView pauses them while it is hidden. */
@@ -811,6 +817,10 @@ export function mountShell(
       ? { timeoutMs: options.cursorHideTimeoutMs }
       : {}),
   });
+  const stopTitleBar = windowTitleBar(root, {
+    height: options.titleBar ?? 0,
+    ...(options.fullscreen ? { port: options.fullscreen } : {}),
+  });
   const stopKeyboard = keyboardNavigation(root, { back });
   const stopBackButton = options.backButton?.(back);
   const stopController = controllerKeys(document, bridge);
@@ -823,6 +833,7 @@ export function mountShell(
     stopBackButton?.();
     stopController();
     stopFullscreenCursor();
+    stopTitleBar();
     modality.stop();
     stopInteractionStyle();
     show(undefined);

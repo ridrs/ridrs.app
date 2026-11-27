@@ -6,9 +6,16 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
  * On macOS the window has no title bar of its own (`titleBarStyle: "Overlay"` in
  * tauri.conf.json): the app runs up to the top edge and the close, minimize and zoom buttons sit
  * over it. The strip above the page head (`--ridrs-page-top`, ui-main-screen) stands in for the
- * title bar: pressing it moves the window.
+ * title bar: pressing it moves the window. The shell tells the screens its height as
+ * `--ridrs-title-bar` (0 px in fullscreen); the ride marks it with a bar of its own.
  */
 export const TITLE_BAR_HEIGHT = 40;
+
+/**
+ * How high the Mac's own title bar is, the one whose buttons the window keeps: the shell tells the
+ * screens this height (`--ridrs-title-bar`), and the ride draws its bar this high.
+ */
+export const NATIVE_TITLE_BAR_HEIGHT = 28;
 
 const CONTROL = 'button, a, input, select, textarea, label, [role="button"], [contenteditable]';
 
