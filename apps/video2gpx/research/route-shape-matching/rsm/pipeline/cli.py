@@ -173,6 +173,8 @@ class Run:
         bridge = [["bridge_rot1", C.ROT_BRIDGE_MIN_VALID]] if C.ROT_BRIDGE_ON else []   # heading across vms speed gaps (odofail.build): all route-side steps
         still = [["still1", C.STILL_WIN_S, C.STILL_GATE_REL, C.STILL_GATE_FAR, C.STILL_BASE_S, C.STILL_NPAIR, C.STILL_THR_PX, C.STILL_GRID, C.STILL_CELL_SHARE, C.STILL_ALL,
                    C.STILL_UP, C.STILL_MIN_S, C.STILL_EDGE_S, C.STILL_SAMPLE_S]] if C.STILL_ON else []   # sure standstill (standstill.py): detected in rotation, held in refine
+        # route_search: the U-turn rules of every grid and decode (C.UTURN, C.UTURN_PAR, DECISIONS A31/A32) are part of its hash: before 2026-11-27 they were not,
+        # and a run with --resume after A32 reused the old route search and refine (Bregenzerwald TSI28rKLfec, Doren still 1.4 km off). Later steps follow by the chain.
         parts = dict(motion=[file_sig(P["video"]), C.VMS, C.F360, "motion2", "pick_rel1", M_ALT.ALT_TRIGGER_REL, "alt_thr_rel1", M_ALT.ALT_NOISE_REF, M_ALT.ALT_THR_SLOPE,
                              ["hz_run1", M_ALT.HZ_EVERY, M_ALT.HZ_WINDOW, M_ALT.HZ_SPAN, M_ALT.HZ_MIN_FOES, M_ALT.HZ_MAX_DEV], ["hz_gate1", M_ALT.HZ_GATE_SPAN],
                              *([["extract1", EX_ALT.VERSION, EX_ALT.params(), VI_ALT.params()]] if C.MOTION_FROM_EXTRACT else []),
@@ -190,7 +192,7 @@ class Run:
                                    C.CUT_DISS_MIN_DIFF, C.CUT_DISS_MAX_EDIP, C.CUT_DISS_MAX_DEVC, C.CUT_DISS_MAX_DEVA, C.CUT_DISS_MIN_CGCOS, C.CUT_DISS_MIN_BOTHP,
                                    C.CUT_DISS_MAX_AIQR, C.CUT_DISS_MAX_PAN_PX, C.CUT_DISS_MIN_BIDIR, C.CUT_DISS_MIN_MEAN]] if (C.CUT_ON and C.CUT_TRANS_ON) else []), *still],
                      map=[P["bbox"], file_sig(P["pbf"]), P["vehicle"], C.CLASSES_BIKE, C.CLASSES_MOTOR, C.HMM_CAP_GB, "map1", *hint_map, *paths_map, *decoy_map],
-                     route_search=[C.F_GRID, C.K_GRID, C.REFINE_K, C.REFINE_F, C.H, "search1", C.CUT_PRIOR_SD_M, *(["free_jump1"] if C.CUT_FREE_JUMP else []), *cons, *bike_cal, *odo, *bridge, *AN.hash_part(P), *HI_COST(P), *HI_FRAMES(P)],
+                     route_search=[C.F_GRID, C.K_GRID, C.REFINE_K, C.REFINE_F, C.H, "search1", C.CUT_PRIOR_SD_M, ["uturn1", C.UTURN, C.UTURN_PAR], *(["free_jump1"] if C.CUT_FREE_JUMP else []), *cons, *bike_cal, *odo, *bridge, *AN.hash_part(P), *HI_COST(P), *HI_FRAMES(P)],
                      plausibility=[C.N_FOREIGN, C.N_SHUFFLE, C.SEED0, C.VERDICT_CONFIDENT_MARGIN, P["decoys"], "plaus1"],
                      refine=["refine4", "bridge1", "bikepath_free1", *HI_COST(P), *(["hold1"] if C.STILL_ON else []), *(["shape1"] if C.FUSE_SHAPE_STEPS else []), *([["align_post1", C.ALIGN_POST_BAND_M, C.ALIGN_POST_FLOOR_M, C.ALIGN_POST_INFL, C.ALIGN_POST_MAX_SD_M, C.ALIGN_POST_GATE_M]] if AL.meas_mode(P) == "posterior" else []), "raster1", C.GPX_HZ, C.LOCAL_MINOR_NATS_PER_KM, C.LOCAL_ON, C.LOCAL_BUF_M, C.LOCAL_D0, C.LOCAL_EXTRA, C.LOCAL_SAME_M, file_sig(P["pbf"]), C.GAP_MEASURED_SHARE, C.ALIGN_ON, C.ALIGN_DS,
                              C.ALIGN_SMOOTH_M, C.ALIGN_REL, C.ALIGN_SIG0_DEG, C.ALIGN_BETA, C.ALIGN_NU, C.ALIGN_VMAX, C.ALIGN_MEAS_SD_M, C.ALIGN_MEAS_EVERY_M, C.ALIGN_MAX_DEV_M, C.ALIGN_TURN_DEG, C.ALIGN_TURN_HALF_M, C.POST_STRAIGHT_EVERY_M, C.POST_STRAIGHT_INFL,
