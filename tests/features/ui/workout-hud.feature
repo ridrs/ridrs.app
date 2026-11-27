@@ -1,21 +1,20 @@
 @ui @training
 Feature: The workout in the HUD
   During a ride with a workout the HUD shows where the rider is in it (structured-workouts.md,
-  section 11a), in a glass panel at the top left, drawn like the gauges: a one-line header with the
-  workout's name and the time left in it; below it the steps as a list, as the workout is written:
-  a repeat shows once, its count ("5×") in the list's left column, and while the ride is in it the
-  round being ridden ("3/5") and that round's steps. Each step is a one-line row, its length and its
-  target (the ride's workout holds watts), with a line in its zone's colour along the row's full
-  height at the panel's left edge: the entry just ridden dimmed; the step being ridden larger, only
-  its time left counting down and its target, its zone's hue behind it and a line filling below it
-  as it goes by; then the entries until five more steps. The workout's cues show for their
-  duration in the middle of the screen, where a pause shows, and not during one; 3-2-1 shows in
-  place of the time left before a step changes. Below the list, a footer shows the step the ride is
-  in ("Step 5/10") and the workout's intensity ("100 %"), which the rider changes with plus and
-  minus; the targets of the steps are shown at that intensity, as the trainer holds them. The
-  widget only reads: `activity.state-changed`, `activity.athlete`, `workout.step-changed`,
-  `workout.finished`, `workout.intensity-changed`, `workout.halt-changed` and the clock of the
-  frames; it takes no focus. Without a workout it does not show.
+  section 11a), in a glass panel at the top left, drawn like the gauges: the workout's name as its
+  header; below it the steps as a list, a repeat's steps once for each round. Each step is a
+  one-line row, its length and its target (the ride's workout holds watts), with a line in its
+  zone's colour along the row's full height at the panel's left edge: the step just ridden dimmed;
+  the step being ridden larger, only its time left counting down, in a repeat the round right after
+  it ("3/5"), and its target, its zone's hue behind it and a line filling below it as it goes by;
+  then the next eight. The workout's cues show for their duration in the middle of the screen,
+  where a pause shows, and not during one; 3-2-1 shows in place of the time left before a step
+  changes. Below the list, a footer shows the step the ride is in ("5/10") at its left, the time
+  left in the workout in its middle and the workout's intensity ("100 %") at its right, which the
+  rider changes with plus and minus; the targets of the steps are shown at that intensity, as the
+  trainer holds them. The widget only reads: `activity.state-changed`, `activity.athlete`,
+  `workout.step-changed`, `workout.finished`, `workout.intensity-changed`, `workout.halt-changed`
+  and the clock of the frames; it takes no focus. Without a workout it does not show.
 
   Here the scenarios publish those events directly, as the workout player does; the workout is
   5 times (4 minutes at 288 W with 95–105 rpm, 4 minutes at 125 W) for an athlete with an FTP of 250 W,
@@ -30,8 +29,10 @@ Feature: The workout in the HUD
     And a ride with the workout "VO2max 5×4" starts for an athlete with an FTP of 250 W
     When the workout player reports step 5 of the workout
     And 133 seconds go by
-    Then the workout HUD shows the name "VO2max 5×4" and the time left in the workout "21:47" as its header
-    And the workout HUD shows the current step "1:47 288 W" on one line
+    Then the workout HUD shows the name "VO2max 5×4" alone as its header
+    And the workout HUD shows "5/10 21:47 100 %" as its footer, below the last step
+    And the workout HUD shows the time left in the workout in the middle of its footer
+    And the workout HUD shows the current step "1:47 3/5 288 W" on one line
     And the workout HUD shows the time left "1:47"
     And the workout HUD reads the time left as "1:47 left"
     And the workout HUD shows the bar at 55 %
@@ -41,47 +42,49 @@ Feature: The workout in the HUD
     And a ride with the workout "VO2max 5×4" starts for an athlete with an FTP of 250 W
     Then the workout HUD sits at the top left, below the window's own buttons
 
-  Scenario: A repeat shows once, with the round being ridden in the left column
+  Scenario: The steps show as a list: the one just ridden, the current one and the next eight
     Given the workout HUD is shown
     And a ride with the workout "VO2max 5×4" starts for an athlete with an FTP of 250 W
     When the workout player reports step 5 of the workout
     Then the workout HUD lists the steps
-      | state   | repeat | length | target |
-      | current | 3/5    | 4:00   | 288 W  |
-      | coming  | 3/5    | 4 min  | 125 W  |
+      | state   | length | target |
+      | done    | 4 min  | 125 W  |
+      | current | 4:00   | 288 W  |
+      | coming  | 4 min  | 125 W  |
+      | coming  | 4 min  | 288 W  |
+      | coming  | 4 min  | 125 W  |
+      | coming  | 4 min  | 288 W  |
+      | coming  | 4 min  | 125 W  |
     And the workout HUD shows no zones
     And the workout HUD offers nothing to focus
 
-  Scenario: The steps show as written: the entry just ridden, the one being ridden and those to come
+  Scenario: The step being ridden in a repeat shows its round after its time left
     Given the workout HUD is shown
     And a ride with the workout "VO2max 5×4" with a warm-up and a cool-down starts for an athlete with an FTP of 250 W
     Then the workout HUD lists the steps
-      | state  | repeat | length | target |
-      | coming |        | 10 min | 150 W  |
-      | coming | 5×     | 4 min  | 288 W  |
-      | coming | 5×     | 4 min  | 125 W  |
-      | coming |        | 10 min | 100 W  |
+      | state  | length | target |
+      | coming | 10 min | 150 W  |
+      | coming | 4 min  | 288 W  |
+      | coming | 4 min  | 125 W  |
+      | coming | 4 min  | 288 W  |
+      | coming | 4 min  | 125 W  |
+      | coming | 4 min  | 288 W  |
+      | coming | 4 min  | 125 W  |
+      | coming | 4 min  | 288 W  |
+    When the workout player reports step 1 of the workout
+    Then the workout HUD shows the current step "10:00 150 W" on one line
     When the workout player reports step 2 of the workout
     Then the workout HUD shows the step "2/12"
-    And the workout HUD lists the steps
-      | state   | repeat | length | target |
-      | done    |        | 10 min | 150 W  |
-      | current | 1/5    | 4:00   | 288 W  |
-      | coming  | 1/5    | 4 min  | 125 W  |
-      | coming  |        | 10 min | 100 W  |
+    And the workout HUD shows the current step "4:00 1/5 288 W" on one line
     When the workout player reports step 11 of the workout
-    Then the workout HUD lists the steps
-      | state   | repeat | length | target |
-      | done    |        | 10 min | 150 W  |
-      | done    | 5/5    | 4 min  | 288 W  |
-      | current | 5/5    | 4:00   | 125 W  |
-      | coming  |        | 10 min | 100 W  |
+    Then the workout HUD shows the current step "4:00 5/5 125 W" on one line
+    And the workout HUD lists the steps
+      | state   | length | target |
+      | done    | 4 min  | 288 W  |
+      | current | 4:00   | 125 W  |
+      | coming  | 10 min | 100 W  |
     When the workout player reports step 12 of the workout
-    Then the workout HUD lists the steps
-      | state   | repeat | length | target |
-      | done    | 5×     | 4 min  | 288 W  |
-      | done    | 5×     | 4 min  | 125 W  |
-      | current |        | 10:00  | 100 W  |
+    Then the workout HUD shows the current step "10:00 100 W" on one line
     And each step of the workout HUD has its zone's line along its full height at the panel's left edge
 
   Scenario: The current step shows in the colour of its zone
@@ -96,7 +99,7 @@ Feature: The workout in the HUD
     Given the workout HUD is shown
     And a ride with the workout "VO2max 5×4" starts for an athlete without an FTP
     When the workout player reports step 5 of the workout
-    Then the workout HUD shows the current step "4:00 288 W" on one line
+    Then the workout HUD shows the current step "4:00 3/5 288 W" on one line
     And the workout HUD shows the current step in no zone
 
   Scenario: A pause holds the step and the ride goes on from there
@@ -148,28 +151,33 @@ Feature: The workout in the HUD
     Then the workout HUD counts down "1"
     When the workout player reports step 6 of the workout
     Then the workout HUD counts nothing down
-    And the workout HUD shows the current step "4:00 125 W" on one line
+    And the workout HUD shows the current step "4:00 3/5 125 W" on one line
 
   Scenario: The step and the workout's intensity show as a footer below the list
     Given the workout HUD is shown
     And a ride with the workout "VO2max 5×4" starts for an athlete with an FTP of 250 W
     When the workout player reports step 5 of the workout
-    Then the workout HUD shows "Step 5/10 100 %" as its footer, below the last step
+    Then the workout HUD shows "5/10 24:00 100 %" as its footer, below the last step
     When the workout's intensity changes to 110 %
-    Then the workout HUD shows "Step 5/10 110 %" as its footer, below the last step
-    And the workout HUD shows the current step "4:00 317 W" on one line
+    Then the workout HUD shows "5/10 24:00 110 %" as its footer, below the last step
+    And the workout HUD shows the current step "4:00 3/5 317 W" on one line
     And the workout HUD shows the current step in zone 6
     And the workout HUD lists the steps
-      | state   | repeat | length | target |
-      | current | 3/5    | 4:00   | 317 W  |
-      | coming  | 3/5    | 4 min  | 138 W  |
+      | state   | length | target |
+      | done    | 4 min  | 138 W  |
+      | current | 4:00   | 317 W  |
+      | coming  | 4 min  | 138 W  |
+      | coming  | 4 min  | 317 W  |
+      | coming  | 4 min  | 138 W  |
+      | coming  | 4 min  | 317 W  |
+      | coming  | 4 min  | 138 W  |
 
   Scenario: The intensity of an earlier ride is not this ride's
     Given the workout HUD is shown
     And the workout's intensity changed to 120 % in an earlier ride
     And a ride with the workout "VO2max 5×4" starts for an athlete with an FTP of 250 W
     When the workout player reports step 5 of the workout
-    Then the workout HUD shows "Step 5/10 100 %" as its footer, below the last step
+    Then the workout HUD shows "5/10 24:00 100 %" as its footer, below the last step
 
   Scenario: Without a workout nothing shows
     Given the workout HUD is shown
@@ -182,9 +190,15 @@ Feature: The workout in the HUD
     When a ride with the workout "VO2max 5×4" starts for an athlete with an FTP of 250 W
     Then the workout HUD shows the step "0/10"
     And the workout HUD lists the steps
-      | state  | repeat | length | target |
-      | coming | 5×     | 4 min  | 288 W  |
-      | coming | 5×     | 4 min  | 125 W  |
+      | state  | length | target |
+      | coming | 4 min  | 288 W  |
+      | coming | 4 min  | 125 W  |
+      | coming | 4 min  | 288 W  |
+      | coming | 4 min  | 125 W  |
+      | coming | 4 min  | 288 W  |
+      | coming | 4 min  | 125 W  |
+      | coming | 4 min  | 288 W  |
+      | coming | 4 min  | 125 W  |
 
   Scenario: After the workout it says so
     Given the workout HUD is shown
@@ -201,10 +215,15 @@ Feature: The workout in the HUD
     When the workout player reports step 5 of the workout
     And 133 seconds go by
     Then the workout HUD lists the steps
-      | state   | repeat | length | target |
-      | current | 3/5    | 1:47   | 288 W  |
-      | coming  | 3/5    | 4 Min. | 125 W  |
-    And the workout HUD shows "Schritt 5/10 100 %" as its footer, below the last step
+      | state   | length | target |
+      | done    | 4 Min. | 125 W  |
+      | current | 1:47   | 288 W  |
+      | coming  | 4 Min. | 125 W  |
+      | coming  | 4 Min. | 288 W  |
+      | coming  | 4 Min. | 125 W  |
+      | coming  | 4 Min. | 288 W  |
+      | coming  | 4 Min. | 125 W  |
+    And the workout HUD shows "5/10 21:47 100 %" as its footer, below the last step
     And the workout HUD reads the time left as "noch 1:47"
     When the workout player reports the workout finished
     Then the workout HUD says "Workout geschafft"

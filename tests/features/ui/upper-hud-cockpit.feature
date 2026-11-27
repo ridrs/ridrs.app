@@ -38,7 +38,7 @@ Feature: The upper HUD forms a flat, lean frosted cockpit without nested boxes o
     And the central HUD metric "segment-workout-time" carries the label "Step"
     And the central HUD metric "segment-workout-power" carries the label "Target"
     And the central HUD metric "segment-workout-cadence" carries the label "Cadence"
-    And the workout HUD footer labels the step position with "Step"
+    And the workout HUD footer shows the step position without a label
     And the active workout HUD row renders a single text layer without split-fill duplication
 
   Scenario: On hilly terrain profiles are frameless, fade to transparent and carry no nested capsules

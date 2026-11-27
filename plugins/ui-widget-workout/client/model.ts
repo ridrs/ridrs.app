@@ -251,84 +251,9 @@ export function inkOn(hex: string): string {
   return (luminance + 0.05) / 0.056 >= 0.96 / (luminance + 0.05) ? '#0b1220' : '#f2f5fa';
 }
 
-/** A step of the list: a segment and whether it is ridden, being ridden or to come. */
-export interface ListRow {
-  readonly segment: TimelineSegment;
-  readonly state: 'done' | 'current' | 'coming';
-}
-
-/**
- * One entry of the list: a step on its own, or a repeat shown once, its steps one round. `count`
- * is the count of a counted repeat, `round` the round being ridden while the ride is in it.
- */
-export interface ListItem {
-  readonly repeat?: { readonly count: number | undefined; readonly round: number | undefined };
-  readonly rows: readonly ListRow[];
-}
-
-/** The steps as written: a repeat's rounds together, a step outside repeats on its own. */
-interface Block {
-  readonly repeatId?: string;
-  readonly count?: number;
-  readonly rounds: TimelineSegment[][];
-}
-
-function blocksOf(segments: readonly TimelineSegment[]): Block[] {
-  const blocks: Block[] = [];
-  for (const segment of segments) {
-    const outer = segment.repeats[0];
-    const last = blocks.at(-1);
-    if (!outer) {
-      blocks.push({ rounds: [[segment]] });
-    } else if (last?.repeatId === outer.repeatId) {
-      if (last.rounds.length < outer.iteration) last.rounds.push([]);
-      last.rounds.at(-1)?.push(segment);
-    } else {
-      blocks.push({ repeatId: outer.repeatId, ...(outer.count === undefined ? {} : { count: outer.count }), rounds: [[segment]] });
-    }
-  }
-  return blocks;
-}
-
-/**
- * The list the HUD shows, repeats not unrolled: the entry just ridden, the one being ridden (of a
- * repeat the round being ridden) and those to come until `coming` steps follow it. Before the
- * first step the first entries until `coming` steps; after the last step nothing.
- */
-export function workoutList(
-  segments: readonly TimelineSegment[],
-  current: number | undefined,
-  coming: number,
-): readonly ListItem[] {
-  const blocks = blocksOf(segments);
-  const at = current === undefined ? -1 : blocks.findIndex((block) => block.rounds.some((round) => round.some((segment) => segment.index === current)));
-  const item = (block: Block, round: readonly TimelineSegment[], riding: number | undefined): ListItem => ({
-    ...(block.repeatId === undefined ? {} : { repeat: { count: block.count, round: riding } }),
-    rows: round.map((segment) => ({
-      segment,
-      state: current === undefined || segment.index > current ? 'coming' : segment.index < current ? 'done' : 'current',
-    })),
-  });
-  const items: ListItem[] = [];
-  if (at >= 0) {
-    const block = blocks[at] as Block;
-    const previous = blocks[at - 1];
-    if (previous) items.push(item(previous, previous.rounds.at(-1) ?? [], undefined));
-    const riding = block.rounds.findIndex((round) => round.some((segment) => segment.index === current));
-    items.push(item(block, block.rounds[riding] ?? [], riding + 1));
-  }
-  let left = coming;
-  for (const block of blocks.slice(at + 1)) {
-    if (left <= 0) break;
-    const round = block.rounds[0] ?? [];
-    items.push(item(block, round, undefined));
-    left -= round.length;
-  }
-  return items;
-}
-
-/** "3/5" while the ride is in a repeat, "5×" before or after it. */
-export function repeatText(repeat: NonNullable<ListItem['repeat']>): string {
-  if (repeat.round !== undefined) return repeat.count === undefined ? `${repeat.round}` : `${repeat.round}/${repeat.count}`;
-  return repeat.count === undefined ? '↻' : `${repeat.count}×`;
+/** "3/5": the round of the innermost repeat a segment lies in; nothing outside repeats. */
+export function roundText(segment: TimelineSegment): string | undefined {
+  const repeat = segment.repeats.at(-1);
+  if (!repeat) return undefined;
+  return repeat.count === undefined ? `${repeat.iteration}` : `${repeat.iteration}/${repeat.count}`;
 }

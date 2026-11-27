@@ -278,27 +278,38 @@ Then('the workout HUD shows the step {string}', async function (this: RidrsWorld
 });
 
 Then(
-  'the workout HUD shows the name {string} and the time left in the workout {string} as its header',
-  async function (this: RidrsWorld, name: string, left: string) {
+  'the workout HUD shows the name {string} alone as its header',
+  async function (this: RidrsWorld, name: string) {
     const widget = await shown(this);
     await waitFor(() => {
       const header = widget.querySelector<HTMLElement>('header');
       assert.ok(header, 'No header');
-      assert.deepEqual(
-        [...header.querySelectorAll('[data-testid]')].map((element) => [
-          element.getAttribute('data-testid'),
-          plain(element.textContent),
-        ]),
-        [
-          ['workout-name', name],
-          ['workout-total-left', left],
-        ],
-      );
+      assert.equal(plain(header.textContent), name);
+      assert.equal(header.querySelector('[data-testid="workout-name"]')?.textContent, name);
     });
   },
 );
 
-/** The step being ridden: its time left and its target, and nothing else. */
+// happy-dom has no layout: the middle is the footer's declared three-column grid.
+Then(
+  'the workout HUD shows the time left in the workout in the middle of its footer',
+  async function (this: RidrsWorld) {
+    const widget = await shown(this);
+    const footer = widget.querySelector<HTMLElement>('footer');
+    assert.ok(footer, 'No footer');
+    assert.deepEqual(
+      [...footer.children].map((child) => child.getAttribute('data-testid')),
+      ['workout-position', 'workout-total-left', 'workout-intensity-value'],
+    );
+    const css = [...ui(this).querySelectorAll('style')]
+      .map((style) => style.textContent ?? '')
+      .join('\n');
+    assert.match(css, /\.wk-foot \{[^}]*display: grid; grid-template-columns: 1fr auto 1fr;/);
+    assert.match(css, /\.wk-int-val \{[^}]*justify-self: end;/);
+  },
+);
+
+/** The step being ridden: its time left, its round in a repeat and its target, and nothing else. */
 Then(
   'the workout HUD shows the current step {string} on one line',
   async function (this: RidrsWorld, expected: string) {
@@ -309,10 +320,10 @@ Then(
       const parts = [...row.querySelectorAll<HTMLElement>('[data-part]')];
       assert.deepEqual(
         parts.map((element) => element.dataset.part),
-        ['time', 'target'],
+        ['time', 'round', 'target'],
       );
       assert.equal(plain(parts.map((element) => element.textContent).join(' ')), expected);
-      assert.equal(row.querySelector('.wk-layer')?.children.length, 2);
+      assert.equal(row.querySelector('.wk-layer')?.children.length, 3);
     });
   },
 );
@@ -427,8 +438,6 @@ Then('the workout HUD lists the steps', async function (this: RidrsWorld, table:
     assert.deepEqual(
       rows(this).map((row) => ({
         state: row.dataset.state ?? '',
-        // The left column of the entry the step is in: a repeat's count or round.
-        repeat: read(row.closest<HTMLElement>('.wk-item'), ':scope > [data-part="repeat"]'),
         // The step being ridden shows its time left in place of its length.
         length: read(row, '[data-part="length"], [data-part="time"]'),
         target: read(row, '[data-part="target"]'),
@@ -453,8 +462,10 @@ Then(
     const css = [...ui(this).querySelectorAll('style')]
       .map((style) => style.textContent ?? '')
       .join('\n');
-    assert.match(css, /\.wk-item \{ position: relative; margin: 0 -14px; \}/);
-    assert.match(css, /\.wk-row \{[^}]*border-left: 3px solid var\(--lit\)/);
+    assert.match(
+      css,
+      /\.wk-row \{[^}]*margin: 0 -14px; padding: 0 14px 0 11px; border-left: 3px solid var\(--lit\)/,
+    );
     assert.doesNotMatch(css, /\.wk-cur \{[^}]*border-left/);
     await waitFor(() => {
       const found = rows(this);

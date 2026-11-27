@@ -24,12 +24,8 @@ export const en = {
   segmentsLabel: 'Segments',
   /** "5/10" read out. */
   positionLabel: (at: number, of: number) => `Segment ${at} of ${of}`,
-  /** "5×" of a repeat, read out. */
-  repeatCount: (count: number | undefined) => (count === undefined ? 'Repeated' : `${count} times`),
-  /** "3/5" of the repeat being ridden, read out. */
-  repeatRound: (round: number, count: number | undefined) => (count === undefined ? `Round ${round}` : `Round ${round} of ${count}`),
-  /** Short HUD footer label before "5/10". */
-  step: 'Step',
+  /** "4/8" after the time left, read out. */
+  round: (round: string) => `Round ${round}`,
   totalLeft: 'Time left in the workout',
   /** The workout's intensity, changed with plus and minus, beside the step in the footer. */
   intensity: 'Intensity',
