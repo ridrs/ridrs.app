@@ -56,6 +56,11 @@ export async function route(request, rawEnv) {
     if (!rawEnv?.SCENIC) return new Response("ridrs Scenic is not available here.", { status: 503, headers: { "content-type": "text/plain; charset=utf-8" } });
     return rawEnv.SCENIC.fetch(request);
   }
+  // ridrs Workouts (web/workouts) is its own Worker too: everything under /workouts goes to it unchanged.
+  if (pathname === "/workouts" || pathname.startsWith("/workouts/")) {
+    if (!rawEnv?.WORKOUTS) return new Response("ridrs Workouts is not available here.", { status: 503, headers: { "content-type": "text/plain; charset=utf-8" } });
+    return rawEnv.WORKOUTS.fetch(request);
+  }
   const env = withHub(rawEnv);
   try {
     if (pathname === "/intervals/oauth/callback") return await handleOAuthCallback(request);

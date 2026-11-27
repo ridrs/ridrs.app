@@ -1,0 +1,17 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+{
+  // ridrs Workouts: static site served under ridrs.app/workouts (README.md). No database yet.
+  "name": "ridrs-workouts",
+  "main": "src/worker.js",
+  // Reached only through ridrs.app (Service Binding WORKOUTS of ridrs-app).
+  "workers_dev": false,
+  "preview_urls": false,
+  "compatibility_date": "2026-10-01",
+  "assets": {
+    // The build writes everything to dist/workouts/, so assets are found at /workouts/….
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/", "/workouts"]
+  },
+  "observability": { "enabled": true }
+}

@@ -19,6 +19,11 @@ custom_domain = true
 binding = "SCENIC"
 service = "ridrs-scenic"
 
+# ridrs Workouts (web/workouts), same pattern: src/router.js hands /workouts/* to it. Deploy ridrs-workouts first.
+[[services]]
+binding = "WORKOUTS"
+service = "ridrs-workouts"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "ridrs-mailbox-intervals"

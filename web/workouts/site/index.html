@@ -1,0 +1,62 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ridrs Workouts</title>
+  <meta name="description" content="YouTube workout videos with interval timelines, power targets and synced cues.">
+  <meta name="theme-color" content="#07090e">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="./" title="ridrs Workouts"><img src="ridrs-logo.svg" alt="ridrs"><span>Workouts</span></a>
+    <label class="ftp">FTP <input id="ftp" type="number" min="80" max="600" step="5" inputmode="numeric" aria-label="FTP in watts"> W</label>
+  </header>
+
+  <main id="list" hidden>
+    <div class="listhead">
+      <div>
+        <p class="eyebrow">Tabata Songs</p>
+        <h1>Tabata videos</h1>
+      </div>
+      <div class="tools">
+        <input id="q" type="search" placeholder="Search song" aria-label="Search song" autocomplete="off">
+        <select id="sort" aria-label="Sort">
+          <option value="song">A–Z</option>
+          <option value="bpm">BPM ↑</option>
+          <option value="-bpm">BPM ↓</option>
+        </select>
+      </div>
+    </div>
+    <p id="count" class="muted"></p>
+    <ul id="cards" class="cards"></ul>
+  </main>
+
+  <main id="video" hidden>
+    <a class="back" href="./">← All videos</a>
+    <h1 id="v-title"></h1>
+    <p id="v-meta" class="muted"></p>
+    <div class="stage">
+      <div class="vid"><div id="slot" class="slot"></div></div>
+      <aside id="overlay" class="overlay" aria-live="off">
+        <div class="ov-top"><span id="ov-phase"></span><span id="ov-round"></span></div>
+        <div id="ov-cue" class="ov-cue"></div>
+        <div class="ov-bottom"><span id="ov-watts"></span><span id="ov-left"></span></div>
+      </aside>
+    </div>
+    <div id="recipes" class="recipes" role="radiogroup" aria-label="Workout"></div>
+    <div id="timeline" class="timeline" role="slider" aria-label="Workout timeline" tabindex="0"></div>
+    <div class="legend"><span class="t-warmup">Warm-up</span><span class="t-work">Work</span><span class="t-recovery">Recovery</span><span class="t-cooldown">Cool-down</span></div>
+    <p id="v-note" class="muted small"></p>
+  </main>
+
+  <footer class="foot">
+    Videos and music: Tabata Songs on YouTube; timings measured by ridrs ·
+    <a href="/scenic/impressum.html">Impressum</a> · <a href="/scenic/datenschutz.html">Privacy</a>
+  </footer>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
