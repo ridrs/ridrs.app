@@ -12,7 +12,7 @@ import type { TrackPosition } from '@ridrs/ride';
 import { formatDecimal, localizeNumber, type UiContext } from '@ridrs/ui-sdk';
 import { useLanguage, useMessages } from '@ridrs/ui-sdk/react';
 import { useEffect, useId, useMemo, useState } from 'react';
-import { HUD_LABEL, HUD_PANEL_GLASS } from './hud-style.ts';
+import { HUD_PANEL_GLASS } from './hud-style.ts';
 import { messages } from './i18n/index.ts';
 import { canDrawMap, LiveMap, MAP_ATTRIBUTION } from './live-map.tsx';
 import { useRideRoute, useTrack, useTrackOffset } from './ride-route.ts';
@@ -27,11 +27,11 @@ import {
   thin,
 } from './route.ts';
 
-const WIDTH = 296;
-const MAP = { width: WIDTH, height: 186, pad: 16 } as const;
+const WIDTH = 344;
+const MAP = { width: WIDTH, height: 252, pad: 18 } as const;
 /** What shows of the map once it leans back: the plane's foot stays, its top recedes. */
-const MAP_VIEW = 116;
-const PROFILE = { width: WIDTH, height: 48 } as const;
+const MAP_VIEW = 164;
+const PROFILE = { width: WIDTH, height: 76 } as const;
 /** Points of the track the map draws at most: enough for its size, cheap to redraw. */
 const MAX_POINTS = 400;
 /** The lines of the map's ground grid. */
@@ -51,10 +51,17 @@ const SINGLE_LINE_TITLE = {
   whiteSpace: 'nowrap',
   overflow: 'hidden',
   textOverflow: 'ellipsis',
+  textShadow: '0 1px 3px rgb(8 13 22 / .9)',
 } as const;
 
-/** A top scrim flush along the full-bleed map: `ROUTE` micro-label + single-line route title. */
-function MapTitleScrim({ label, title }: { readonly label: string; readonly title: string }) {
+/**
+ * A light top scrim along the full-bleed map, the route's single-line title on it: it fades out
+ * over many stops (an eased curve), so no edge shows where it ends.
+ */
+const TITLE_SCRIM =
+  'linear-gradient(180deg, rgb(8 13 22 / .56) 0%, rgb(8 13 22 / .46) 22%, rgb(8 13 22 / .3) 46%, rgb(8 13 22 / .15) 68%, rgb(8 13 22 / .05) 86%, transparent 100%)';
+
+function MapTitleScrim({ title }: { readonly title: string }) {
   return (
     <div
       style={{
@@ -62,16 +69,11 @@ function MapTitleScrim({ label, title }: { readonly label: string; readonly titl
         inset: '0 0 auto 0',
         display: 'flex',
         alignItems: 'center',
-        gap: 7,
-        padding: '8px 12px 18px',
-        background:
-          'linear-gradient(180deg, rgb(8 13 22 / .88) 0%, rgb(8 13 22 / .54) 62%, transparent 100%)',
+        padding: '9px 12px 30px',
+        background: TITLE_SCRIM,
         pointerEvents: 'none',
       }}
     >
-      <span data-testid="label" style={{ ...HUD_LABEL, flexShrink: 0 }}>
-        {label}
-      </span>
       <span data-testid="route-title" style={SINGLE_LINE_TITLE}>
         {title}
       </span>
@@ -85,12 +87,10 @@ function MapTitleScrim({ label, title }: { readonly label: string; readonly titl
  */
 function TrackMap({
   track,
-  label,
   title,
   position,
 }: {
   readonly track: TrackPosition[];
-  readonly label: string;
   readonly title: string;
   readonly position?: WorldPosition;
 }) {
@@ -147,13 +147,13 @@ function TrackMap({
           ) : null}
         </svg>
       </div>
-      <MapTitleScrim label={label} title={title} />
+      <MapTitleScrim title={title} />
     </div>
   );
 }
 
 /** The live map's height in the box: full-bleed to the outer edges. */
-const LIVE_HEIGHT = 140;
+const LIVE_HEIGHT = 196;
 
 /**
  * The map of the route: a real map leaning back where the page can draw one (ADR 0097), else the
@@ -161,18 +161,16 @@ const LIVE_HEIGHT = 140;
  */
 function RouteMap({
   track,
-  label,
   title,
   position,
 }: {
   readonly track: TrackPosition[];
-  readonly label: string;
   readonly title: string;
   readonly position?: WorldPosition;
 }) {
   const [failed, setFailed] = useState(false);
   const live = useMemo(() => canDrawMap(), []);
-  if (!live || failed) return <TrackMap track={track} label={label} title={title} {...(position ? { position } : {})} />;
+  if (!live || failed) return <TrackMap track={track} title={title} {...(position ? { position } : {})} />;
   return (
     <div
       data-testid="route-map"
@@ -189,7 +187,7 @@ function RouteMap({
         height={LIVE_HEIGHT}
         onFail={() => setFailed(true)}
       />
-      <MapTitleScrim label={label} title={title} />
+      <MapTitleScrim title={title} />
       <span
         style={{
           position: 'absolute',
@@ -206,6 +204,37 @@ function RouteMap({
     </div>
   );
 }
+
+/** The distance left, large, and the route's length beside it: "0.9 / 1.2 km". */
+function RemainingDistance({
+  remaining,
+  total,
+  language,
+}: {
+  readonly remaining: number;
+  readonly total: number;
+  readonly language: Language;
+}) {
+  const km = (meters: number) => localizeNumber(formatDecimal(meters / 1000, 1), language);
+  return (
+    <>
+      <span style={{ fontSize: 22, fontWeight: 600, letterSpacing: '-.01em', color: '#ffffff' }}>
+        {km(Math.max(0, remaining))}
+      </span>
+      <span style={{ fontSize: 13, fontWeight: 500, color: 'rgb(241 245 249 / .78)' }}>
+        {` / ${km(total)} km`}
+      </span>
+    </>
+  );
+}
+
+const DISTANCE_TEXT = {
+  fontFamily: 'var(--ridrs-font-mono)',
+  lineHeight: 1,
+  fontVariantNumeric: 'tabular-nums',
+  whiteSpace: 'nowrap',
+  textShadow: '0 1px 4px rgb(8 13 22 / .95), 0 0 10px rgb(8 13 22 / .9)',
+} as const;
 
 /**
  * Full-bleed elevation profile separated from the map by a single 1 px hairline: its grade-coloured
@@ -233,10 +262,6 @@ function RouteProfile({
   const x = at === undefined ? undefined : at * PROFILE.width;
   const riderY = x === undefined ? undefined : (profileYAt(line, x) ?? 4);
   const align = useMemo(() => distanceLabelAlign(line, PROFILE.width, PROFILE.height), [line]);
-  const distanceLabel =
-    offer.distance > 0
-      ? `${localizeNumber(formatDecimal(Math.max(0, offer.distance - (distance ?? 0)) / 1000, 1), language)} / ${localizeNumber(formatDecimal(offer.distance / 1000, 1), language)} km`
-      : undefined;
 
   return (
     <div
@@ -298,24 +323,18 @@ function RouteProfile({
           </g>
         )}
       </svg>
-      {distanceLabel ? (
+      {offer.distance > 0 ? (
         <span
           data-testid="route-distance"
           data-align={align}
           style={{
+            ...DISTANCE_TEXT,
             position: 'absolute',
-            right: 10,
-            ...(align === 'top' ? { top: 5 } : { bottom: 5 }),
-            fontFamily: 'var(--ridrs-font-mono)',
-            fontSize: 'var(--ridrs-size-label)',
-            fontWeight: 500,
-            lineHeight: 1.2,
-            fontVariantNumeric: 'tabular-nums',
-            color: '#f1f5f9',
-            textShadow: '0 1px 4px rgb(8 13 22 / .95), 0 0 8px rgb(8 13 22 / .9)',
+            right: 12,
+            ...(align === 'top' ? { top: 7 } : { bottom: 7 }),
           }}
         >
-          {distanceLabel}
+          <RemainingDistance remaining={offer.distance - (distance ?? 0)} total={offer.distance} language={language} />
         </span>
       ) : null}
     </div>
@@ -349,10 +368,6 @@ export function RouteBoxView({ ctx }: { readonly ctx: UiContext }) {
 
   const hasProfile = (offer.sparkline?.length ?? 0) > 1;
   const trackDistance = state ? state.distance + offset : undefined;
-  const fallbackDistance =
-    !hasProfile && offer.distance > 0
-      ? `${localizeNumber(formatDecimal(Math.max(0, offer.distance - (trackDistance ?? 0)) / 1000, 1), language)} / ${localizeNumber(formatDecimal(offer.distance / 1000, 1), language)} km`
-      : undefined;
 
   return (
     <section
@@ -374,10 +389,9 @@ export function RouteBoxView({ ctx }: { readonly ctx: UiContext }) {
       }}
     >
       {track ? (
-        <RouteMap track={track} label={text.route} title={offer.title} {...(placed ? { position: placed } : {})} />
+        <RouteMap track={track} title={offer.title} {...(placed ? { position: placed } : {})} />
       ) : (
         <div style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '9px 12px' }}>
-          <span style={{ ...HUD_LABEL, flexShrink: 0 }}>{text.route}</span>
           <span data-testid="route-title" style={SINGLE_LINE_TITLE}>
             {offer.title}
           </span>
@@ -385,20 +399,9 @@ export function RouteBoxView({ ctx }: { readonly ctx: UiContext }) {
       )}
       {hasProfile ? (
         <RouteProfile offer={offer} language={language} {...(trackDistance !== undefined ? { distance: trackDistance } : {})} />
-      ) : fallbackDistance ? (
-        <span
-          data-testid="route-distance"
-          style={{
-            alignSelf: 'flex-end',
-            padding: '0 12px 9px',
-            fontFamily: 'var(--ridrs-font-mono)',
-            fontSize: 'var(--ridrs-size-label)',
-            fontWeight: 500,
-            fontVariantNumeric: 'tabular-nums',
-            color: 'var(--ridrs-text-muted)',
-          }}
-        >
-          {fallbackDistance}
+      ) : offer.distance > 0 ? (
+        <span data-testid="route-distance" style={{ ...DISTANCE_TEXT, alignSelf: 'flex-end', padding: '2px 12px 10px' }}>
+          <RemainingDistance remaining={offer.distance - (trackDistance ?? 0)} total={offer.distance} language={language} />
         </span>
       ) : null}
     </section>

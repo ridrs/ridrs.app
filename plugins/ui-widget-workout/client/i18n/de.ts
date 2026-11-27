@@ -13,7 +13,6 @@ export const de: Messages = {
     [hours ? `${hours} Std.` : '', minutes ? `${minutes} Min.` : '', seconds || !(hours || minutes) ? `${seconds} s` : '']
       .filter(Boolean)
       .join(' '),
-  rpm: 'U/min',
   untilNext: 'bis zum nächsten Schritt',
   distance: (meters: number) =>
     meters >= 1000 ? `${String(Math.round(meters / 100) / 10).replace('.', ',')} km` : `${Math.round(meters)} m`,
@@ -26,10 +25,14 @@ export const de: Messages = {
   segmentsLabel: 'Segmente',
   /** "5/10" read out. */
   positionLabel: (at: number, of: number) => `Segment ${at} von ${of}`,
-  /** Short HUD header label before "5/10". */
+  /** "5×" of a repeat, read out. */
+  repeatCount: (count: number | undefined) => (count === undefined ? 'Wiederholt' : `${count}-mal`),
+  /** "3/5" of the repeat being ridden, read out. */
+  repeatRound: (round: number, count: number | undefined) => (count === undefined ? `Runde ${round}` : `Runde ${round} von ${count}`),
+  /** Short HUD footer label before "5/10". */
   step: 'Schritt',
   totalLeft: 'Restzeit im Workout',
-  /** The footer: the workout's intensity, changed with plus and minus. */
+  /** The workout's intensity, changed with plus and minus, beside the step in the footer. */
   intensity: 'Intensität',
   /** The workout halted itself: the rider stopped or could not hold the target (ADR 0113). */
   halted: 'Workout angehalten · antreten zum Fortsetzen',

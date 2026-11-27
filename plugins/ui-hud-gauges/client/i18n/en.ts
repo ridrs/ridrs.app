@@ -10,7 +10,6 @@ export const en = {
   gradient: 'Gradient',
   elevation: 'Elev',
   climb: 'Climb',
-  route: 'Route',
   step: 'Step',
   target: 'Target',
   cadence: 'Cadence',

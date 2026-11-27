@@ -225,11 +225,12 @@ Then(
 );
 
 Then(
-  'the workout HUD header labels the step position with {string}',
+  'the workout HUD footer labels the step position with {string}',
   async function (this: RidrsWorld, expectedLabel: string) {
     const widget = await within(ui(this)).findByTestId('widget-workout');
     await waitFor(() => {
       const label = within(widget).getByTestId('workout-step-label');
+      assert.ok(label.closest('footer'), 'Expected the step position in the footer');
       assert.equal(label.textContent?.trim().toLowerCase(), expectedLabel.toLowerCase());
     });
   },

@@ -103,6 +103,33 @@ Then(
   },
 );
 
+Then('the route map shows the title without a label', async function (this: RidrsWorld) {
+  const map = await within(await box(this)).findByTestId('route-map');
+  await waitFor(() => {
+    const title = within(map).getByTestId('route-title');
+    assert.equal(within(map).queryByTestId('label'), null);
+    assert.equal(title.parentElement?.children.length, 1);
+  });
+});
+
+Then(
+  'the route profile shows the remaining distance {string} larger than the total distance',
+  async function (this: RidrsWorld, expected: string) {
+    const profile = await within(await box(this)).findByTestId('route-profile');
+    await waitFor(() => {
+      const [remaining, total] = [
+        ...within(profile).getByTestId('route-distance').children,
+      ] as HTMLElement[];
+      assert.ok(remaining && total, 'Expected the remaining and the total distance');
+      assert.equal(remaining.textContent, expected);
+      assert.ok(
+        Number.parseFloat(remaining.style.fontSize) > Number.parseFloat(total.style.fontSize),
+        `Expected the remaining distance larger than the total, got ${remaining.style.fontSize} and ${total.style.fontSize}`,
+      );
+    });
+  },
+);
+
 Then(
   'the route profile shows the distance {string}',
   async function (this: RidrsWorld, expected: string) {

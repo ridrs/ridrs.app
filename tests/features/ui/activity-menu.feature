@@ -42,14 +42,14 @@ Feature: Loading and switching workouts and routes in the activity menu
     Then the workout HUD shows the name "Sweet Spot 2x5"
     And the latest target power is 125 W
     When "test-device" delivers only power 200 W every 0.25 s for 65 seconds
-    Then the workout HUD shows the segment "2/2"
+    Then the workout HUD shows the step "2/2"
     And the latest target power is 225 W
     When I press "Menu"
     And I press "Change workout"
     And I press "Tempo Spin"
     And I press "Continue ride"
     Then the workout HUD shows the name "Tempo Spin"
-    And the workout HUD shows the segment "1/1"
+    And the workout HUD shows the step "1/1"
     And the latest target power is 200 W
     When I press "Menu"
     And I press "Change workout"

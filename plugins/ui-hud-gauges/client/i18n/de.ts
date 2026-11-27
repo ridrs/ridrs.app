@@ -12,7 +12,6 @@ export const de: Messages = {
   gradient: 'Steigung',
   elevation: 'Höhe',
   climb: 'Anstieg',
-  route: 'Strecke',
   step: 'Schritt',
   target: 'Ziel',
   cadence: 'Trittfrequenz',

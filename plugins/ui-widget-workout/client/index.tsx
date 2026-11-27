@@ -25,15 +25,18 @@ import {
   clock,
   countdownAt,
   cueAt,
+  type ListItem,
   type EffortLevel,
   effortLevel,
   elapsedSeconds,
   inkOn,
   scaledEffort,
   spanOf,
+  repeatText,
   type StepView,
   stepView,
   vivid,
+  workoutList,
   zoneColour,
 } from './model.ts';
 
@@ -239,13 +242,14 @@ function lengthText(step: StepView, text: Messages): string {
   }
 }
 
-/** How many segments follow the current one in the list. */
+/** How many steps follow the entry being ridden in the list. */
 const COMING = 5;
 
 /**
- * Flat, lean frosted HUD look matching `ui-hud-gauges` (`HUD_PANEL_GLASS`):
- * one outer 11 px / 14 px padding grid, zero nested row cards or inner borders, a slim 2.5 px
- * left zone bar per row, and a full-bleed flat highlight band for the active interval.
+ * Flat, lean frosted HUD look matching `ui-hud-gauges` (`HUD_PANEL_GLASS`): one outer 11 px /
+ * 14 px padding grid, no nested row cards. Every step is a one-line row bleeding to the panel's
+ * left edge with its zone's line along its full height; the left column holds the count of a
+ * repeat ("5×", "3/5" while the ride is in it).
  */
 const WORKOUT_CSS = `
 .wk { box-sizing: border-box; display: flex; flex-direction: column; gap: 7px; padding: 11px 14px;
@@ -254,52 +258,40 @@ const WORKOUT_CSS = `
 .wk-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .wk-kicker { font-family: var(--ridrs-font-mono); font-size: var(--ridrs-size-label, 11px); font-weight: 500;
   letter-spacing: .1em; text-transform: uppercase; color: var(--ridrs-info, #00f0ff); line-height: 1.15; }
-.wk-head { display: flex; flex-direction: column; gap: 3px; padding: 0; }
-.wk-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.wk-step-group { display: inline-flex; align-items: baseline; gap: 6px; }
-.wk-pos { font-family: var(--ridrs-font-display, var(--ridrs-font-text)); font-style: italic; font-size: 14px;
-  font-weight: 600; letter-spacing: .02em; color: #ffffff; line-height: 1; }
-.wk-pos-of { font-size: 12px; font-weight: 500; color: var(--ridrs-text-muted, #b0bdd1); }
-.wk-total { display: inline-flex; align-items: center; gap: 5px; font-family: var(--ridrs-font-mono);
-  font-size: 12px; font-weight: 500; color: var(--ridrs-text-muted, #b0bdd1); }
-.wk-total svg { width: 12px; height: 12px; opacity: .8; }
-.wk-heading { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+.wk-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 0; }
+.wk-heading { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-size: 14px; font-weight: 500; line-height: 1.25; color: #f1f5f9; }
-.wk-list { list-style: none; margin: 0; padding: 3px 0; border-top: 1px solid rgb(255 255 255 / .08);
-  display: flex; flex-direction: column; gap: 2px; }
-.wk-row { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; grid-template-areas: "zone len target";
-  align-items: center; column-gap: 8px; min-height: 25px; background: none; font-size: 13px; font-weight: 500; }
+.wk-total { flex-shrink: 0; display: inline-flex; align-items: center; gap: 5px; font-family: var(--ridrs-font-mono);
+  font-size: 13px; font-weight: 500; color: var(--ridrs-text-muted, #b0bdd1); }
+.wk-total svg { width: 12px; height: 12px; opacity: .8; }
+.wk-list { --count: 0px; list-style: none; margin: 0; padding: 3px 0; border-top: 1px solid rgb(255 255 255 / .08);
+  display: flex; flex-direction: column; gap: 6px; }
+.wk-list[data-repeats] { --count: 38px; }
+.wk-item { position: relative; margin: 0 -14px; }
+.wk-count { position: absolute; top: 0; bottom: 0; left: 14px; width: var(--count); display: flex; align-items: center;
+  font-family: var(--ridrs-font-display, var(--ridrs-font-text)); font-style: italic; font-size: 13px; font-weight: 600;
+  letter-spacing: .02em; color: var(--ridrs-text-muted, #b0bdd1); pointer-events: none; }
+/* A repeat's rows held together by a faint bracket beside its count. */
+.wk-item[data-repeat] .wk-count::after { content: ""; position: absolute; top: 4px; bottom: 4px; right: 8px;
+  width: 4px; border: 1px solid rgb(255 255 255 / .22); border-left: 0; border-radius: 0 3px 3px 0; }
+.wk-item[data-riding] .wk-count { color: #ffffff; }
+.wk-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.wk-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+  column-gap: 8px; min-height: 25px; padding: 0 14px 0 calc(11px + var(--count)); border-left: 3px solid var(--lit);
+  background: none; font-size: 13px; font-weight: 500; }
 .wk-row[data-state="done"] { opacity: .42; }
-.wk-zone { grid-area: zone; display: flex; align-items: center; min-height: 16px; padding-left: 6px;
-  border-left: 2.5px solid var(--lit); background: none;
-  font-family: var(--ridrs-font-display, var(--ridrs-font-text)); font-style: italic; font-size: 11px; font-weight: 600;
-  letter-spacing: .03em; color: color-mix(in oklab, var(--lit) 55%, #ffffff); }
-.wk-zone:empty { border-left-color: rgb(255 255 255 / .24); }
-.wk-len { grid-area: len; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  color: var(--ridrs-text-muted, #b0bdd1); }
-.wk-target { grid-area: target; white-space: nowrap; font-size: 13px; font-weight: 500; color: #e2e8f0; }
-/*
- * The active interval row: a flat full-bleed band across the panel (margin: 2px -14px), no
- * rounded inner box, aligned to the exact outer 14 px grid (3 px border + 11 px pad = 14 px),
- * with a crisp 2 px bottom progress line.
- */
-.wk-row[data-state="current"] { display: block; position: relative; background: none; }
-.wk-cur { position: relative; margin: 2px -14px; padding: 6px 14px 8px 11px; border-radius: 0;
-  border-left: 3px solid var(--lit);
+.wk-len { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ridrs-text-muted, #b0bdd1); }
+.wk-target { white-space: nowrap; font-size: 13px; font-weight: 500; color: #e2e8f0; }
+/* The step being ridden: one line, larger, a band in its zone's hue and a 2 px progress line. */
+.wk-row[data-state="current"] { display: block; padding: 0; }
+.wk-cur { position: relative; padding: 6px 14px 8px calc(11px + var(--count)); border-radius: 0;
   background: linear-gradient(90deg, color-mix(in srgb, var(--hue) 20%, transparent) 0%, transparent 92%); }
 .wk-bar { position: absolute; left: 0; bottom: 0; height: 2px; width: calc(100% * var(--p, 0));
   background: var(--lit); transition: width 1s linear; pointer-events: none; }
-.wk-layer { position: relative; display: grid; grid-template-columns: 32px minmax(0, 1fr) auto;
-  grid-template-areas: "zone clock target" "zone detail target"; align-items: center; column-gap: 8px; row-gap: 2px;
-  color: #ffffff; }
-.wk-layer .wk-zone { border-left: 0; padding-left: 0; font-size: 13px; color: color-mix(in oklab, var(--lit) 65%, #ffffff); }
+.wk-layer { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+  column-gap: 8px; color: #ffffff; }
 .wk-layer .wk-target { font-size: 20px; font-weight: 500; letter-spacing: -.015em; color: #ffffff; }
-.wk-clock { grid-area: clock; align-self: end; position: relative; font-size: 20px; font-weight: 500;
-  letter-spacing: -.015em; line-height: 1.05; color: #ffffff; }
-.wk-detail { grid-area: detail; align-self: start; overflow: hidden; text-overflow: ellipsis;
-  white-space: nowrap; font-size: 12px; font-weight: 500; color: var(--ridrs-text-muted, #b0bdd1); }
-.wk-detail .wk-len { color: inherit; }
-.wk-cad:not(:empty)::before { content: " · "; }
+.wk-clock { position: relative; font-size: 20px; font-weight: 500; letter-spacing: -.015em; line-height: 1.05; color: #ffffff; }
 .wk-countdown { position: absolute; left: 0; bottom: 0; font-family: var(--ridrs-font-display, var(--ridrs-font-text));
   font-style: italic; font-size: 22px; font-weight: 600; color: var(--ridrs-accent, #ccff00); }
 .wk-countdown:empty { display: none; }
@@ -327,9 +319,13 @@ const WORKOUT_CSS = `
 .wk-done { padding: 6px 0; border-top: 1px solid rgb(255 255 255 / .08);
   font-family: var(--ridrs-font-display, var(--ridrs-font-text)); font-style: italic;
   font-size: 18px; font-weight: 600; color: var(--ridrs-accent, #ccff00); }
-/* The workout's intensity, below the last segment: flat text, volt when adjusted. */
+/* The footer: the step the ride is in and the workout's intensity, volt when adjusted. */
 .wk-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0 0;
   border-top: 1px solid rgb(255 255 255 / .08); }
+.wk-step-group { display: inline-flex; align-items: baseline; gap: 6px; }
+.wk-pos { font-family: var(--ridrs-font-display, var(--ridrs-font-text)); font-style: italic; font-size: 14px;
+  font-weight: 600; letter-spacing: .02em; color: #ffffff; line-height: 1; }
+.wk-pos-of { font-size: 12px; font-weight: 500; color: var(--ridrs-text-muted, #b0bdd1); }
 .wk-int-val { font-size: 13px; font-weight: 500; color: var(--ridrs-text-muted, #b0bdd1); }
 .wk-foot[data-changed] .wk-int-val { color: var(--ridrs-accent, #ccff00); }
 `;
@@ -358,7 +354,7 @@ interface Live {
   readonly countdown: number | undefined;
 }
 
-/** One segment: its zone, length and target; the current one also its cadence and bottom progress line. */
+/** One step: its length and target; the one being ridden its time left and target, larger. */
 function Row({
   step,
   state,
@@ -377,9 +373,6 @@ function Row({
   if (!live) {
     return (
       <li className="wk-row" data-state={state} style={zoneStyle(zone, zoneCount)}>
-        <span className="wk-zone" data-part="zone">
-          {zone === undefined ? '' : `Z${zone}`}
-        </span>{' '}
         <span className="wk-len" data-part="length">
           {lengthText(step, text)}
         </span>{' '}
@@ -390,8 +383,6 @@ function Row({
     );
   }
   const { remaining, percent, countdown } = live;
-  const zoneText = zone === undefined ? '' : `Z${zone}`;
-  const cadence = step.cadence ? `${step.cadence}${NBSP}${text.rpm}` : '';
 
   return (
     <li
@@ -418,11 +409,8 @@ function Row({
             })}
       >
         <div className="wk-layer">
-          <span className="wk-zone" data-part="zone">
-            {zoneText}
-          </span>
           <span className="wk-clock">
-            <span className="wk-left" data-testid="workout-time-left" aria-hidden={true}>
+            <span className="wk-left" data-part="time" data-testid="workout-time-left" aria-hidden={true}>
               {remaining === undefined ? lengthText(step, text) : clock(remaining)}
             </span>
             <span
@@ -433,23 +421,20 @@ function Row({
             >
               {countdown}
             </span>
-          </span>
+          </span>{' '}
           <span className="wk-target" data-part="target">
             {targetText(step, text)}
-          </span>
-          <span className="wk-detail">
-            <span className="wk-len" data-part="length">
-              {remaining === undefined ? '' : lengthText(step, text)}
-            </span>
-            <span className="wk-cad" data-testid="workout-cadence">
-              {cadence}
-            </span>
           </span>
         </div>
         <div className="wk-bar" aria-hidden="true" />
       </div>
     </li>
   );
+}
+
+/** "Round 3 of 5", "5 times": the count of a repeat, read out. */
+function repeatLabel(repeat: NonNullable<ListItem['repeat']>, text: Messages): string {
+  return repeat.round === undefined ? text.repeatCount(repeat.count) : text.repeatRound(repeat.round, repeat.count);
 }
 
 const CLOCK_ICON = (
@@ -486,9 +471,9 @@ function WorkoutView({ ctx }: { readonly ctx: UiContext }) {
   const { segments } = timeline;
   const current: TimelineSegment | undefined = finished || !step ? undefined : segments[step.index];
   const at = finished ? segments.length : current ? current.index + 1 : 0;
-  // The segment just ridden, the current one and the next five.
-  const first = current ? Math.max(0, current.index - 1) : at;
-  const shown = finished ? [] : segments.slice(first, at + COMING);
+  // The entry just ridden, the one being ridden and the next five steps, repeats not unrolled.
+  const list = workoutList(segments, current?.index, COMING);
+  const repeats = segments.some((segment) => segment.repeats.length > 0);
 
   const currentZone = current ? zones[current.index] : undefined;
   const timed = current?.duration.kind === 'time';
@@ -542,28 +527,13 @@ function WorkoutView({ ctx }: { readonly ctx: UiContext }) {
         }}
       >
         <header className="wk-head">
-          <div className="wk-meta">
-            <span className="wk-step-group">
-              <span className="wk-kicker" data-testid="workout-step-label">
-                {text.step}
-              </span>
-              <span
-                className="wk-pos"
-                data-testid="workout-position"
-                aria-label={text.positionLabel(at, segments.length)}
-              >
-                {at}
-                <span className="wk-pos-of">{`/${segments.length}`}</span>
-              </span>
-            </span>
-            <span className="wk-total" title={text.totalLeft}>
-              {CLOCK_ICON}
-              <span className="wk-hidden">{text.totalLeft}</span>
-              <span data-testid="workout-total-left">{clock(totalLeft)}</span>
-            </span>
-          </div>
           <span className="wk-heading" data-testid="workout-name">
             {ride.workout.name}
+          </span>
+          <span className="wk-total" title={text.totalLeft}>
+            {CLOCK_ICON}
+            <span className="wk-hidden">{text.totalLeft}</span>
+            <span data-testid="workout-total-left">{clock(totalLeft)}</span>
           </span>
         </header>
 
@@ -572,17 +542,36 @@ function WorkoutView({ ctx }: { readonly ctx: UiContext }) {
             {text.done}
           </div>
         ) : (
-          <ol className="wk-list" data-testid="workout-segments" aria-label={text.segmentsLabel}>
-            {shown.map((segment) => (
-              <Row
-                key={segment.index}
-                step={stepView(segment, ftp)}
-                state={segment === current ? 'current' : segment.index < at ? 'done' : 'coming'}
-                zone={zones[segment.index]}
-                zoneCount={zoneCount}
-                {...(segment === current && live ? { live } : {})}
-                text={text}
-              />
+          <ol
+            className="wk-list"
+            data-testid="workout-segments"
+            aria-label={text.segmentsLabel}
+            {...(repeats ? { 'data-repeats': '' } : {})}
+          >
+            {list.map((item) => (
+              <li
+                key={item.rows[0]?.segment.index}
+                className="wk-item"
+                {...(item.repeat ? { 'data-repeat': '' } : {})}
+                {...(item.repeat?.round === undefined ? {} : { 'data-riding': '' })}
+              >
+                <span className="wk-count" data-part="repeat" {...(item.repeat ? { 'aria-label': repeatLabel(item.repeat, text) } : {})}>
+                  {item.repeat ? repeatText(item.repeat) : ''}
+                </span>
+                <ol className="wk-rows">
+                  {item.rows.map(({ segment, state }) => (
+                    <Row
+                      key={segment.index}
+                      step={stepView(segment, ftp)}
+                      state={state}
+                      zone={zones[segment.index]}
+                      zoneCount={zoneCount}
+                      {...(segment === current && live ? { live } : {})}
+                      text={text}
+                    />
+                  ))}
+                </ol>
+              </li>
             ))}
           </ol>
         )}
@@ -591,8 +580,18 @@ function WorkoutView({ ctx }: { readonly ctx: UiContext }) {
           data-testid="workout-intensity"
           {...(intensity === WORKOUT_INTENSITY.default ? {} : { 'data-changed': '' })}
         >
-          <span className="wk-kicker">{text.intensity}</span>{' '}
-          <span className="wk-int-val">{`${intensity}${NBSP}%`}</span>
+          <span className="wk-step-group">
+            <span className="wk-kicker" data-testid="workout-step-label">
+              {text.step}
+            </span>{' '}
+            <span className="wk-pos" data-testid="workout-position" aria-label={text.positionLabel(at, segments.length)}>
+              {at}
+              <span className="wk-pos-of">{`/${segments.length}`}</span>
+            </span>
+          </span>{' '}
+          <span className="wk-int-val" title={text.intensity} aria-label={`${text.intensity} ${intensity}${NBSP}%`}>
+            {`${intensity}${NBSP}%`}
+          </span>
         </footer>
       </section>
       <div className="wk-cue" data-testid="workout-note" role="status" style={zoneStyle(currentZone, zoneCount)}>

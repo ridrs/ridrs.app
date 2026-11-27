@@ -20,6 +20,22 @@ import { useRealPlugins } from './devices-and-metrics.steps.ts';
 const SESSION = 'ride-1';
 const PLAIN = { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} };
 
+const steady = (id: string, seconds: number, watts: number) =>
+  ({
+    kind: 'interval',
+    id,
+    duration: { kind: 'time', seconds },
+    effort: { kind: 'target', primary: { unit: 'watts', start: { low: watts, high: watts } } },
+  }) as const;
+
+/** The workout with a warm-up of 10 minutes at 150 W before and a cool-down of 10 minutes at 100 W after. */
+function framed(workout: Workout): Workout {
+  return {
+    ...workout,
+    steps: [steady('warm-up', 600, 150), ...workout.steps, steady('cool-down', 600, 100)],
+  };
+}
+
 /** 5 times (4 minutes at 288 W with 95–105 rpm and a cue, 4 minutes at 125 W): the ride's workout, in watts. */
 function vo2max(name: string): Workout {
   return {
@@ -62,11 +78,10 @@ function vo2max(name: string): Workout {
   };
 }
 
-const segments = (name: string) => workoutTimeline(vo2max(name)).segments;
-
 /** What the scenario's ride has seen so far: the clock is the host's, moved by the steps. */
 interface Ride {
   readonly start: number;
+  readonly workout: Workout;
   pausedAt?: number;
 }
 const rides = new WeakMap<RidrsWorld, Ride>();
@@ -127,7 +142,8 @@ Given('the workout HUD is shown', async function (this: RidrsWorld) {
 });
 
 function publishStep(world: RidrsWorld, number: number, at: number): void {
-  const segment = segments('x')[number - 1];
+  const workout = rides.get(world)?.workout ?? vo2max('x');
+  const segment = workoutTimeline(workout).segments[number - 1];
   assert.ok(segment, `The workout has no step ${number}`);
   world.ensureHost().publishEvent('ui-bridge', workoutStepChangedEvent, {
     stepId: segment.stepId,
@@ -139,7 +155,7 @@ function publishStep(world: RidrsWorld, number: number, at: number): void {
 function startRide(world: RidrsWorld, workout: Workout | undefined, ftp: number | undefined) {
   const host = world.ensureHost();
   const start = world.fixedTime;
-  rides.set(world, { start });
+  rides.set(world, { start, workout: workout ?? vo2max('x') });
   if (ftp !== undefined) {
     host.publishEvent('ui-bridge', activityAthleteEvent, {
       sessionId: SESSION,
@@ -158,6 +174,14 @@ Given(
   'a ride with the workout {string} starts for an athlete with an FTP of {int} W',
   async function (this: RidrsWorld, name: string, ftp: number) {
     startRide(this, vo2max(name), ftp);
+    await this.settle();
+  },
+);
+
+Given(
+  'a ride with the workout {string} with a warm-up and a cool-down starts for an athlete with an FTP of {int} W',
+  async function (this: RidrsWorld, name: string, ftp: number) {
+    startRide(this, framed(vo2max(name)), ftp);
     await this.settle();
   },
 );
@@ -225,7 +249,7 @@ When('the workout ride is paused', async function (this: RidrsWorld) {
     startedAt: current.start,
     pausedAt: this.fixedTime,
     reason: 'rider',
-    workout: { workout: vo2max('VO2max 5×4') },
+    workout: { workout: current.workout },
   });
   await this.settle();
 });
@@ -238,7 +262,7 @@ When('the workout ride goes on', async function (this: RidrsWorld) {
     sessionId: SESSION,
     startedAt: current.start,
     resumedAt: this.fixedTime,
-    workout: { workout: vo2max('VO2max 5×4') },
+    workout: { workout: current.workout },
   });
   current.pausedAt = undefined;
   await this.settle();
@@ -248,32 +272,48 @@ Then('the workout HUD shows the name {string}', async function (this: RidrsWorld
   await sees(this, 'workout-name', name);
 });
 
-Then('the workout HUD shows the segment {string}', async function (this: RidrsWorld, at: string) {
+Then('the workout HUD shows the step {string}', async function (this: RidrsWorld, at: string) {
   await sees(this, 'workout-position', at);
+  assert.ok(hud(this)?.querySelector('[data-testid="workout-position"]')?.closest('footer'));
 });
 
-/** The current segment by its parts, whatever the row shows in their place (the time left). */
-async function seesCurrent(world: RidrsWorld, expected: string): Promise<void> {
-  await shown(world);
-  await waitFor(() => {
-    const row = hud(world)?.querySelector<HTMLElement>('[data-testid="workout-step"]');
-    const read = (part: string) => plain(row?.querySelector(`[data-part="${part}"]`)?.textContent);
-    assert.equal(plain(['zone', 'length', 'target'].map(read).join(' ')), expected);
-  });
-}
-
 Then(
-  'the workout HUD shows the current segment {string}',
-  async function (this: RidrsWorld, text: string) {
-    await seesCurrent(this, text);
+  'the workout HUD shows the name {string} and the time left in the workout {string} as its header',
+  async function (this: RidrsWorld, name: string, left: string) {
+    const widget = await shown(this);
+    await waitFor(() => {
+      const header = widget.querySelector<HTMLElement>('header');
+      assert.ok(header, 'No header');
+      assert.deepEqual(
+        [...header.querySelectorAll('[data-testid]')].map((element) => [
+          element.getAttribute('data-testid'),
+          plain(element.textContent),
+        ]),
+        [
+          ['workout-name', name],
+          ['workout-total-left', left],
+        ],
+      );
+    });
   },
 );
 
+/** The step being ridden: its time left and its target, and nothing else. */
 Then(
-  'the workout HUD shows the current segment {string} with {string}',
-  async function (this: RidrsWorld, text: string, cadence: string) {
-    await seesCurrent(this, text);
-    await sees(this, 'workout-cadence', cadence);
+  'the workout HUD shows the current step {string} on one line',
+  async function (this: RidrsWorld, expected: string) {
+    await shown(this);
+    await waitFor(() => {
+      const row = hud(this)?.querySelector<HTMLElement>('[data-testid="workout-step"]');
+      assert.ok(row, 'No current step');
+      const parts = [...row.querySelectorAll<HTMLElement>('[data-part]')];
+      assert.deepEqual(
+        parts.map((element) => element.dataset.part),
+        ['time', 'target'],
+      );
+      assert.equal(plain(parts.map((element) => element.textContent).join(' ')), expected);
+      assert.equal(row.querySelector('.wk-layer')?.children.length, 2);
+    });
   },
 );
 
@@ -359,13 +399,6 @@ Then('the workout HUD is not shown', async function (this: RidrsWorld) {
   assert.equal(hud(this), null);
 });
 
-Then(
-  'the workout HUD shows the time left in the workout {string}',
-  async function (this: RidrsWorld, text: string) {
-    await sees(this, 'workout-total-left', text);
-  },
-);
-
 // happy-dom has no layout: the place is asserted on the declared position.
 Then(
   "the workout HUD sits at the top left, below the window's own buttons",
@@ -381,25 +414,56 @@ Then(
 );
 
 const rows = (world: RidrsWorld) => [
-  ...(hud(world)?.querySelectorAll<HTMLElement>('[data-testid="workout-segments"] > li') ?? []),
+  ...(hud(world)?.querySelectorAll<HTMLElement>(
+    '[data-testid="workout-segments"] li[data-state]',
+  ) ?? []),
 ];
 
-Then('the workout HUD lists the segments', async function (this: RidrsWorld, table: DataTable) {
+Then('the workout HUD lists the steps', async function (this: RidrsWorld, table: DataTable) {
   await shown(this);
-  const read = (row: HTMLElement, part: string) =>
-    plain(row.querySelector(`[data-part="${part}"]`)?.textContent);
+  const read = (row: HTMLElement | null | undefined, selector: string) =>
+    plain(row?.querySelector(selector)?.textContent);
   await waitFor(() =>
     assert.deepEqual(
       rows(this).map((row) => ({
         state: row.dataset.state ?? '',
-        zone: read(row, 'zone'),
-        length: read(row, 'length'),
-        target: read(row, 'target'),
+        // The left column of the entry the step is in: a repeat's count or round.
+        repeat: read(row.closest<HTMLElement>('.wk-item'), ':scope > [data-part="repeat"]'),
+        // The step being ridden shows its time left in place of its length.
+        length: read(row, '[data-part="length"], [data-part="time"]'),
+        target: read(row, '[data-part="target"]'),
       })),
       table.hashes(),
     ),
   );
 });
+
+Then('the workout HUD shows no zones', async function (this: RidrsWorld) {
+  const widget = await shown(this);
+  await waitFor(() => assert.ok(rows(this).length > 0));
+  assert.equal(widget.querySelector('[data-part="zone"]'), null);
+  assert.doesNotMatch(plain(widget.textContent), /\bZ\d/);
+});
+
+// happy-dom has no layout: the line is the rows' declared left border, on rows bleeding to the edge.
+Then(
+  "each step of the workout HUD has its zone's line along its full height at the panel's left edge",
+  async function (this: RidrsWorld) {
+    await shown(this);
+    const css = [...ui(this).querySelectorAll('style')]
+      .map((style) => style.textContent ?? '')
+      .join('\n');
+    assert.match(css, /\.wk-item \{ position: relative; margin: 0 -14px; \}/);
+    assert.match(css, /\.wk-row \{[^}]*border-left: 3px solid var\(--lit\)/);
+    assert.doesNotMatch(css, /\.wk-cur \{[^}]*border-left/);
+    await waitFor(() => {
+      const found = rows(this);
+      assert.ok(found.length > 0);
+      for (const row of found)
+        assert.ok(row.style.getPropertyValue('--lit'), 'A step without its zone line');
+    });
+  },
+);
 
 Then(
   'the workout HUD shows the current step in zone {int}',
@@ -452,7 +516,7 @@ Given(
 );
 
 Then(
-  'the workout HUD shows {string} as its footer, below the last segment',
+  'the workout HUD shows {string} as its footer, below the last step',
   async function (this: RidrsWorld, text: string) {
     const widget = await shown(this);
     await waitFor(() => {

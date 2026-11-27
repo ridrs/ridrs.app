@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type { WorkoutEffort } from '@ridrs/contracts';
+import type { TimelineSegment } from '@ridrs/workout';
 import { describe, expect, it } from 'vitest';
 import {
   cadenceOf,
@@ -8,13 +9,16 @@ import {
   countdownAt,
   cueAt,
   inkOn,
+  type ListItem,
   effortLevel,
   effortOf,
   elapsedSeconds,
   rangeText,
+  repeatText,
   scaledEffort,
   spanOf,
   vivid,
+  workoutList,
   zoneColour,
 } from './model.ts';
 
@@ -177,5 +181,66 @@ describe('the colour of a zone', () => {
     expect(inkOn('#0a3aff')).toBe('#f2f5fa');
     expect(inkOn('#f5ff3d')).toBe('#0b1220');
     expect(inkOn('#0ffae3')).toBe('#0b1220');
+  });
+});
+
+describe('workoutList', () => {
+  const segment = (index: number, repeats: TimelineSegment['repeats'] = []): TimelineSegment => ({
+    index,
+    stepId: `s${index}`,
+    repeats,
+    startSeconds: index * 60,
+    durationSeconds: 60,
+    estimated: false,
+    duration: { kind: 'time', seconds: 60 },
+    effort: { kind: 'free' },
+    cues: [],
+  });
+  const round = (iteration: number) => [{ repeatId: 'sets', iteration, count: 3 }];
+  // Warm-up, 3 × (work, rest), cool-down.
+  const segments = [
+    segment(0),
+    segment(1, round(1)),
+    segment(2, round(1)),
+    segment(3, round(2)),
+    segment(4, round(2)),
+    segment(5, round(3)),
+    segment(6, round(3)),
+    segment(7),
+  ];
+  const read = (items: readonly ListItem[]) =>
+    items.map((item) => ({
+      repeat: item.repeat ? repeatText(item.repeat) : '',
+      rows: item.rows.map((row) => `${row.segment.index}:${row.state}`),
+    }));
+
+  it('shows a repeat once, before the ride is in it with its count', () => {
+    expect(read(workoutList(segments, undefined, 5))).toEqual([
+      { repeat: '', rows: ['0:coming'] },
+      { repeat: '3×', rows: ['1:coming', '2:coming'] },
+      { repeat: '', rows: ['7:coming'] },
+    ]);
+  });
+
+  it('shows the round being ridden, the entry before it and those to come', () => {
+    expect(read(workoutList(segments, 4, 5))).toEqual([
+      { repeat: '', rows: ['0:done'] },
+      { repeat: '2/3', rows: ['3:done', '4:current'] },
+      { repeat: '', rows: ['7:coming'] },
+    ]);
+  });
+
+  it('shows a repeat just ridden with its count', () => {
+    expect(read(workoutList(segments, 7, 5))).toEqual([
+      { repeat: '3×', rows: ['5:done', '6:done'] },
+      { repeat: '', rows: ['7:current'] },
+    ]);
+  });
+
+  it('stops once enough steps follow', () => {
+    expect(read(workoutList(segments, 0, 1))).toEqual([
+      { repeat: '', rows: ['0:current'] },
+      { repeat: '3×', rows: ['1:coming', '2:coming'] },
+    ]);
   });
 });
