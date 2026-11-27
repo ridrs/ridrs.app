@@ -47,6 +47,7 @@ import {
   plannedWorkouts,
   type RideSource,
   rideRemovals,
+  ridrsSessions,
   WEEKDAYS,
   type Weekday,
   weekDate,
@@ -248,8 +249,12 @@ export function useWeek(ctx: UiContext) {
     rides: source.data?.workouts ?? [],
   }));
   /** What deleting a ride done takes, at every provider that has it; none when it cannot be deleted. */
-  const removalsOf = (ride: CompletedWorkout) => rideRemovals(ride, rideSources);
-  const completed = mergeCompleted(rideSources.map((source) => source.rides)).filter(
+  const sessions = ridrsSessions(rideSources);
+  const removalsOf = (ride: CompletedWorkout) => rideRemovals(ride, rideSources, sessions);
+  const completed = mergeCompleted(
+    rideSources.map((source) => source.rides),
+    sessions,
+  ).filter(
     (ride) => !(removalsOf(ride) ?? []).some(({ provider, id }) => isRideBinned(bin, provider, id)),
   );
   /**

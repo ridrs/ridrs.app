@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type {
-  CompletedWorkout,
-  LibraryWorkout,
-  PlannedWorkout,
-  Workout as CanonicalWorkout,
+import {
+  type CompletedWorkout,
+  DEFAULT_PROVIDER,
+  type LibraryWorkout,
+  type PlannedWorkout,
+  type Workout as CanonicalWorkout,
 } from '@ridrs/contracts';
 
 export const WEEKDAYS = [
@@ -172,14 +173,36 @@ export function newWorkoutId(name: string, taken: ReadonlySet<string>): string {
 /** Rides this close in time, of the same sport, are one ride seen by two providers. */
 const SAME_RIDE_MS = 5 * 60_000;
 
-const sameRide = (a: CompletedWorkout, b: CompletedWorkout): boolean =>
-  (a.externalId !== undefined && a.externalId === b.externalId) ||
-  (a.externalId === undefined &&
-    b.externalId === undefined &&
+/** The external ids of the rides recorded by ridrs: the sessions of `training.history` of ridrs. */
+export type RidrsSessions = ReadonlySet<string>;
+
+const NO_SESSIONS: RidrsSessions = new Set();
+
+/** The rides of ridrs among `sources`, by their session ids (ADR 0116). */
+export function ridrsSessions(sources: readonly RideSource[]): RidrsSessions {
+  return new Set(
+    sources
+      .filter((source) => source.provider === DEFAULT_PROVIDER)
+      .flatMap((source) => source.rides.flatMap((ride) => (ride.externalId === undefined ? [] : [ride.externalId]))),
+  );
+}
+
+/**
+ * Whether two providers' rides are one ride (ADR 0116): the same session id, or the same sport
+ * started within five minutes. A ride recorded elsewhere reaches each provider with an external id
+ * of its own, so those ids may differ; two sessions of ridrs are two rides however close they are.
+ */
+const sameRide = (a: CompletedWorkout, b: CompletedWorkout, sessions: RidrsSessions): boolean => {
+  if (a.externalId !== undefined && a.externalId === b.externalId) return true;
+  const session = (ride: CompletedWorkout) => ride.externalId !== undefined && sessions.has(ride.externalId);
+  if (session(a) && session(b)) return false;
+  return (
     a.sport === b.sport &&
     a.startedAt !== undefined &&
     b.startedAt !== undefined &&
-    Math.abs(a.startedAt - b.startedAt) < SAME_RIDE_MS);
+    Math.abs(a.startedAt - b.startedAt) < SAME_RIDE_MS
+  );
+};
 
 /** The rides of one provider of `training.history`, and whether it deletes them. */
 export interface RideSource {
@@ -195,10 +218,11 @@ export interface RideSource {
 export function rideRemovals(
   ride: CompletedWorkout,
   sources: readonly RideSource[],
+  sessions: RidrsSessions = ridrsSessions(sources),
 ): { readonly provider: string; readonly id: string }[] | undefined {
   const removals: { provider: string; id: string }[] = [];
   for (const source of sources) {
-    const known = source.rides.filter((other) => other.id === ride.id || sameRide(other, ride));
+    const known = source.rides.filter((other) => other.id === ride.id || sameRide(other, ride, sessions));
     if (known.length === 0) continue;
     if (!source.writable) return undefined;
     removals.push(...known.map((other) => ({ provider: source.provider, id: other.id })));
@@ -217,12 +241,15 @@ export const onlyIntoBin = (kind: EntryKind, past: boolean): boolean => past && 
 /**
  * The rides of every provider as one list, oldest first (ADR 0076). A ride two providers know
  * is listed once, with what the richer of the two (the one with a training load) has, and the
- * session id of either.
+ * session id of either. `sessions` are the rides of ridrs, which stay apart (ADR 0116).
  */
-export function mergeCompleted(lists: readonly (readonly CompletedWorkout[])[]): CompletedWorkout[] {
+export function mergeCompleted(
+  lists: readonly (readonly CompletedWorkout[])[],
+  sessions: RidrsSessions = NO_SESSIONS,
+): CompletedWorkout[] {
   const merged: CompletedWorkout[] = [];
   for (const ride of lists.flat()) {
-    const at = merged.findIndex((known) => sameRide(known, ride));
+    const at = merged.findIndex((known) => sameRide(known, ride, sessions));
     const known = merged[at];
     if (known === undefined) {
       merged.push(ride);

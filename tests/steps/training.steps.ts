@@ -78,35 +78,48 @@ function textOf(element: Element): string {
 
 // ---- Setup -------------------------------------------------------------------------------
 
+/**
+ * The real plugins `plugins` with the simulated intervals.icu behind `net.http`, the sign-in and
+ * the secret store. A scenario that adds another simulated service routes the capabilities of the
+ * probe plugin `simulated-intervals-icu` to both.
+ */
+export async function useSimulatedIntervalsIcu(
+  world: RidrsWorld,
+  plugins: readonly string[],
+): Promise<SimulatedIntervalsIcu> {
+  await useRealPlugins(world, [...plugins]);
+  // The scenarios do not wait for the pacing of the gateway; its unit test covers it (ADR 0078).
+  pacing.minIntervalMs = 0;
+  pacing.writeSpacingMs = 0;
+  const simulation = new SimulatedIntervalsIcu();
+  simulations.set(world, simulation);
+  const behavior = world.getBehavior('simulated-intervals-icu');
+  behavior.providedImplementations.set('net.http', simulation.http);
+  behavior.providedImplementations.set('auth.browser-sign-in', simulation.signIn);
+  behavior.providedImplementations.set('storage.secrets', simulation.secretStore);
+  await world.writeProbePluginFolder({
+    folder: 'simulated-intervals-icu',
+    id: 'simulated-intervals-icu',
+    types: ['test'],
+    provides: ['net.http', 'auth.browser-sign-in', 'storage.secrets'],
+  });
+  // Without the recorder, a stand-in owns the rides of the app state (ADR 0069).
+  if (!world.realPluginIds.includes('recording-session')) {
+    await world.writeProbePluginFolder({
+      folder: 'test-recorder',
+      id: 'test-recorder',
+      types: ['recording'],
+      state: { owns: [recordingRideState.id] },
+    });
+  }
+  world.useMemoryStorage();
+  return simulation;
+}
+
 Given(
   'the ridrs plugins {string} together with the simulated intervals.icu',
   async function (this: RidrsWorld, pluginsCsv: string) {
-    await useRealPlugins(this, splitCsv(pluginsCsv));
-    // The scenarios do not wait for the pacing of the gateway; its unit test covers it (ADR 0078).
-    pacing.minIntervalMs = 0;
-    pacing.writeSpacingMs = 0;
-    const simulation = new SimulatedIntervalsIcu();
-    simulations.set(this, simulation);
-    const behavior = this.getBehavior('simulated-intervals-icu');
-    behavior.providedImplementations.set('net.http', simulation.http);
-    behavior.providedImplementations.set('auth.browser-sign-in', simulation.signIn);
-    behavior.providedImplementations.set('storage.secrets', simulation.secretStore);
-    await this.writeProbePluginFolder({
-      folder: 'simulated-intervals-icu',
-      id: 'simulated-intervals-icu',
-      types: ['test'],
-      provides: ['net.http', 'auth.browser-sign-in', 'storage.secrets'],
-    });
-    // Without the recorder, a stand-in owns the rides of the app state (ADR 0069).
-    if (!this.realPluginIds.includes('recording-session')) {
-      await this.writeProbePluginFolder({
-        folder: 'test-recorder',
-        id: 'test-recorder',
-        types: ['recording'],
-        state: { owns: [recordingRideState.id] },
-      });
-    }
-    this.useMemoryStorage();
+    await useSimulatedIntervalsIcu(this, splitCsv(pluginsCsv));
   },
 );
 
@@ -220,8 +233,12 @@ let nextActivityId = 70_001;
 Given('intervals.icu has done:', function (this: RidrsWorld, table: DataTable) {
   intervals(this).activities = table.hashes().map((row) => ({
     id: `i${nextActivityId++}`,
-    start_date_local: `${row.date}T${row.time ?? '08:00'}:00`,
-    // No UTC start: the ride is placed by its date, and by the session id where it has one.
+    start_date_local: `${row.date}T${row.start ?? row.time ?? '08:00'}:00`,
+    // No UTC start unless the table has one: the ride is placed by its date, and by the session
+    // id where it has one. A `start` places it in time too, which the merge of providers matches.
+    ...(row.start
+      ? { start_date: new Date(localTime(row.date ?? '', row.start)).toISOString() }
+      : {}),
     type: row.type ?? 'Ride',
     name: row.name ?? '',
     moving_time: parseDuration(row.duration ?? '0s'),

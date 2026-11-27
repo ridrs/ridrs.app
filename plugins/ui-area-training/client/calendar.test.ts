@@ -17,6 +17,7 @@ import {
   plannedWorkouts,
   removeEntry,
   rideRemovals,
+  ridrsSessions,
   UNDO_DEPTH,
   undo,
   weekdayOf,
@@ -154,6 +155,28 @@ describe('the rides that were done', () => {
   it('keeps rides that are apart and lists them oldest first', () => {
     const merged = mergeCompleted([[ride('late', 3_600_000)], [ride('early', 0)]]);
     expect(merged.map((r) => r.id)).toEqual(['early', 'late']);
+  });
+
+  it('lists a ride of another device once though each provider has its own external id', () => {
+    const intervals = ride('i1', 0, { sport: 'ride', externalId: 'garmin-4711', trainingLoad: 75 });
+    const strava = ride('12', 180_000, { sport: 'ride', externalId: 'garmin_push_4711' });
+    expect(mergeCompleted([[intervals], [strava]]).map((r) => r.id)).toEqual(['i1']);
+  });
+
+  it('keeps rides of another sport apart, however close they start', () => {
+    const merged = mergeCompleted([[ride('a', 0, { sport: 'ride' })], [ride('b', 60_000)]]);
+    expect(merged).toHaveLength(2);
+  });
+
+  it('keeps two sessions of ridrs apart, also as other providers have them', () => {
+    const first = ride('s1', 0, { externalId: 'session-1' });
+    const second = ride('s2', 120_000, { externalId: 'session-2' });
+    const sessions = ridrsSessions([{ provider: 'ridrs', writable: true, rides: [first, second] }]);
+    const uploaded = [ride('91', 0, { externalId: 'session-1' }), ride('92', 120_000, { externalId: 'session-2' })];
+    expect(mergeCompleted([[first, second], uploaded], sessions).map((r) => r.externalId)).toEqual([
+      'session-1',
+      'session-2',
+    ]);
   });
 });
 
@@ -330,6 +353,17 @@ describe('rideRemovals', () => {
       rideRemovals(local, [
         { provider: 'ridrs', writable: true, rides: [local] },
         { provider: 'intervals', writable: false, rides: [remote] },
+      ]),
+    ).toBeUndefined();
+  });
+
+  it('deletes nothing when a read-only provider has the ride under an id of its own', () => {
+    const elsewhere = { id: 'i1', date: '2026-11-02', startedAt: 0, name: 'Sweet Spot', sport: 'ride', externalId: 'garmin-1' } as const;
+    const strava = { ...elsewhere, id: '12', startedAt: 120_000, externalId: 'garmin_push_1' } as const;
+    expect(
+      rideRemovals(elsewhere, [
+        { provider: 'intervals', writable: true, rides: [elsewhere] },
+        { provider: 'strava', writable: false, rides: [strava] },
       ]),
     ).toBeUndefined();
   });

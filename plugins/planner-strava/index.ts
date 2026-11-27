@@ -4,6 +4,8 @@ import {
   type AppFiles,
   type AthleteProfile,
   athleteProfileSchema,
+  type CompletedWorkout,
+  completedWorkoutSchema,
   athleteProfileState,
   athleteProfileUpdateService,
   authBrowserSignInCapability,
@@ -20,10 +22,13 @@ import {
   type Secrets,
   storageAppFilesCapability,
   storageSecretsCapability,
+  TRAINING_RANGE_MAX_DAYS,
   type TrainingAccount,
   trainingAccountState,
   trainingConnectService,
   trainingDisconnectService,
+  trainingHistoryState,
+  trainingRangeLoadService,
   type TrainingUpload,
   trainingUploadService,
   trainingUploadState,
@@ -33,15 +38,25 @@ import {
   createGateway,
   createMailbox,
   type Gateway,
+  holds,
+  isSpanFresh,
+  localDate,
+  type Mailbox,
   mailboxConfig,
+  mergeDays,
   type Purpose,
   RateLimited,
+  type ReadSpan,
   randomUnreserved,
+  spanDays,
+  withSpan,
 } from '@ridrs/remote-provider';
 import {
+  interpretEvents,
   parseTokens,
   type StravaTokens,
   scopesOf,
+  toActivities,
   toAthlete,
   tokensOf,
   uploadProgressOf,
@@ -66,6 +81,15 @@ const LABEL = 'Strava';
 const REFRESH_MARGIN_SECONDS = 5 * 60;
 /** How long the athlete read stays valid (ADR 0078): Strava allows 100 requests per 15 minutes. */
 const ATHLETE_VALIDITY_MS = 60 * 60_000;
+/** How long the rides read stay valid (ADR 0078, ADR 0116). */
+const HISTORY_VALIDITY_MS = 15 * 60_000;
+/** How many days of rides a start reads: the last 13 days and today. */
+const HISTORY_DAYS = 14;
+/** Strava's largest page of activities, and how many pages one read follows at most. */
+const PER_PAGE = 100;
+const MAX_PAGES = 10;
+/** The rides a start reads. */
+const historyWindow = (now: number) => ({ oldest: localDate(now, -(HISTORY_DAYS - 1)), newest: localDate(now) });
 /** Strava's own name for the one field of the profile it lets an app write. */
 const WRITABLE_FIELDS = ['weight'] as const;
 
@@ -82,8 +106,21 @@ class NotConnected extends Error {}
 
 /** What is kept for a start without network. */
 interface Cache {
+  /** When the athlete was read. */
   readonly fetchedAt: number;
   readonly athlete: AthleteProfile;
+  /** The cycling activities of the last days and of the spans read; none before the first read. */
+  readonly history?: CompletedWorkout[];
+  /** When the last days were read; none when the mailbox said they changed. */
+  readonly historyAt?: number;
+  /** The spans the large calendar asked for, with when each was read (ADR 0088). */
+  readonly spans?: readonly ReadSpan[];
+}
+
+/** A span of the rider's local dates, both ends included. */
+interface Span {
+  readonly oldest: string;
+  readonly newest: string;
 }
 
 interface Env {
@@ -103,11 +140,13 @@ const wallSeconds = () => Math.floor(Date.now() / 1000);
 
 /**
  * The rider's Strava account (ADR 0116): their athlete profile with the zones, the weight Strava
- * lets an app change, and finished rides uploaded. Strava has no public client: the code and the
- * refresh token go through the relay of ridrs, which adds the client secret and keeps nothing.
- * The tokens live in `storage.secrets` alone; the account, the profile and every upload are app
- * state beside the bus (ADR 0068), under the key `strava`. Every request goes through the
- * gateway (ADR 0078).
+ * lets an app change, the cycling activities done, and finished rides uploaded. Strava has no
+ * public client: the code and the refresh token go through the relay of ridrs, which adds the
+ * client secret and keeps nothing. The tokens live in `storage.secrets` alone; the account, the
+ * profile, the rides and every upload are app state beside the bus (ADR 0068), under the key
+ * `strava`. Strava's webhook reaches the app through the relay's mailbox: a changed activity makes
+ * the rides stale, a deauthorization forgets the account. Every request goes through the gateway
+ * (ADR 0078).
  */
 export default definePlugin({
   start(ctx) {
@@ -119,7 +158,7 @@ export default definePlugin({
     // simulation time; no ride depends on them.
     const gateway = createGateway({ http, now: () => Date.now(), logger: ctx.logger });
     const env: Env = { ctx, gateway, secrets, files };
-    // Only for the report of a sign-in through the relay's page (ADR 0079).
+    // The report of a sign-in through the relay's page, and Strava's webhook events (ADR 0079).
     const mailbox = createMailbox({
       http,
       secrets,
@@ -131,34 +170,45 @@ export default definePlugin({
       stateFile: 'training/strava-mailbox-state.json',
     });
     let busy = false;
+    /** The spans being read or waiting to be: asked for again meanwhile, they are not read twice. */
+    const readingSpans = new Set<string>();
 
     setSource(env, 'loading');
 
-    /** Runs one piece of work at a time; a request during it is dropped, like a second press. */
+    /** The work of the plugin, one piece after the other: a span asked for waits for the start. */
+    let tail: Promise<void> = Promise.resolve();
+    const serial = (work: () => Promise<void>): Promise<void> => {
+      tail = tail
+        .then(work)
+        .catch((error: unknown) => ctx.logger.error({ error }, 'Strava: unexpected failure'));
+      return tail;
+    };
+    /** Runs a start or a connect; one asked for while another runs is dropped, like a second press. */
     const run = (work: () => Promise<void>) => {
       if (busy) {
         return;
       }
       busy = true;
-      work()
-        .catch((error: unknown) => ctx.logger.error({ error }, 'Strava: unexpected failure'))
-        .finally(() => {
-          busy = false;
-        });
+      void serial(work).finally(() => {
+        busy = false;
+      });
     };
+    const pickUp = () => pickUpMailbox(env, mailbox);
 
     ctx.services.provide(trainingConnectService, () => {
       if (busy) {
         return {};
       }
       account(env, 'connecting');
-      run(() => connect(env, signIn, mailbox));
+      run(() => connect(env, signIn, mailbox, pickUp));
       return {};
     });
 
     ctx.services.provide(trainingDisconnectService, () => {
       // Not queued behind a running sign-in or load: the rider wants out now.
-      void disconnect(env).catch((error: unknown) => ctx.logger.error({ error }, 'Strava: disconnecting failed'));
+      void disconnect(env, mailbox).catch((error: unknown) =>
+        ctx.logger.error({ error }, 'Strava: disconnecting failed'),
+      );
       return {};
     });
 
@@ -176,7 +226,22 @@ export default definePlugin({
 
     ctx.services.provide(athleteProfileUpdateService, ({ key: _key, ...change }) => writeProfile(env, change));
 
-    run(() => startUp(env));
+    // The large calendar asks for the weeks of the month it shows (ADR 0088): read unless a span
+    // read in the last 15 minutes holds them, or the same span is already on its way.
+    ctx.services.provide(trainingRangeLoadService, ({ oldest, newest }) => {
+      if (spanDays(oldest, newest) > TRAINING_RANGE_MAX_DAYS) {
+        throw new Error(`At most ${TRAINING_RANGE_MAX_DAYS} days are read at once, not ${oldest} to ${newest}`);
+      }
+      const key = `${oldest}|${newest}`;
+      const fresh = isSpanFresh(env.cache?.spans ?? [], oldest, newest, ctx.clock.now(), HISTORY_VALIDITY_MS);
+      if (!fresh && !readingSpans.has(key)) {
+        readingSpans.add(key);
+        void serial(() => loadHistory(env, { oldest, newest }, true)).finally(() => readingSpans.delete(key));
+      }
+      return {};
+    });
+
+    run(() => startUp(env, pickUp));
   },
 });
 
@@ -272,8 +337,14 @@ async function rejectTokens(env: Env): Promise<void> {
   setSource(env, 'unavailable');
 }
 
-/** At start: the cache is shown at once; the athlete is read again when it is an hour old. */
-async function startUp(env: Env): Promise<void> {
+const isStale = (at: number | undefined, now: number, validMs: number) =>
+  at === undefined || now - at >= validMs || now < at;
+
+/**
+ * At start: the cache is shown at once, and the mailbox is picked up. The athlete is read again
+ * when it is an hour old, the rides when they are 15 minutes old or the mailbox said they changed.
+ */
+async function startUp(env: Env, pickUp: () => Promise<void>): Promise<void> {
   const tokens = await storedTokens(env);
   if (!tokens) {
     account(env, 'disconnected');
@@ -286,10 +357,55 @@ async function startUp(env: Env): Promise<void> {
     account(env, 'connected', cached.athlete.name ? { athleteName: cached.athlete.name } : {});
     setSource(env, 'ready', cached);
   }
+  // A deauthorization in the mailbox forgets the tokens: nothing is read then.
+  await pickUp();
+  if (!(await storedTokens(env))) {
+    return;
+  }
   const now = env.ctx.clock.now();
-  if (!cached || now - cached.fetchedAt >= ATHLETE_VALIDITY_MS || now < cached.fetchedAt) {
+  if (!env.cache || isStale(env.cache.fetchedAt, now, ATHLETE_VALIDITY_MS)) {
     await loadAthlete(env);
   }
+  if (isStale(env.cache?.historyAt, now, HISTORY_VALIDITY_MS)) {
+    await loadHistory(env, historyWindow(now), false);
+  }
+}
+
+/**
+ * Fetches what the relay holds for this device, applies it and acknowledges it (ADR 0079, ADR
+ * 0116). A changed activity makes the rides stale; a deauthorization forgets the account. Silent
+ * when the device is not registered or the relay cannot be reached.
+ */
+async function pickUpMailbox(env: Env, mailbox: Mailbox): Promise<void> {
+  try {
+    const picked = await mailbox.pickup();
+    if (!picked) {
+      return;
+    }
+    const effects = interpretEvents(picked.events);
+    if (effects.historyStale && !effects.deauthorized) {
+      await staleHistory(env);
+    }
+    if (picked.next > (await mailbox.cursor())) {
+      await mailbox.acknowledge(picked.next);
+    }
+    if (effects.deauthorized) {
+      env.ctx.logger.warn('Strava: the athlete took the access back, the account is forgotten');
+      await forgetAccount(env, mailbox);
+    }
+  } catch (error) {
+    env.ctx.logger.warn({ error }, 'Strava: the mailbox pickup failed');
+  }
+}
+
+/** The rides are read again when they are next asked for: at start, or by the large calendar. */
+async function staleHistory(env: Env): Promise<void> {
+  const cache = env.cache;
+  if (!cache) {
+    return;
+  }
+  const { historyAt: _read, ...rest } = cache;
+  await keep(env, { ...rest, ...(cache.spans ? { spans: cache.spans.map((span) => ({ ...span, at: 0 })) } : {}) });
 }
 
 /**
@@ -299,7 +415,8 @@ async function startUp(env: Env): Promise<void> {
 async function connect(
   env: Env,
   signIn: BrowserSignIn,
-  mailbox: { reportSignIn(state: string, ok: boolean): Promise<void> },
+  mailbox: Mailbox,
+  pickUp: () => Promise<void>,
 ): Promise<void> {
   const { ctx, gateway } = env;
   const state = randomUnreserved(32);
@@ -371,20 +488,34 @@ async function connect(
     return;
   }
   await keepTokens(env, tokens);
+  // The relay learns the athlete from the access token, once, over TLS, and keeps the public keys;
+  // whether the registration worked does not decide the connect.
+  await mailbox.register(tokens.accessToken).catch(() => false);
   report(true);
   // A new connection reads what it shows again.
   env.cache = undefined;
   await loadAthlete(env);
+  await loadHistory(env, historyWindow(env.ctx.clock.now()), false);
+  await pickUp();
 }
 
-/** Revokes the token at Strava (best effort) and forgets the tokens and the cache. */
-async function disconnect(env: Env): Promise<void> {
+/** Revokes the token at Strava (best effort) and forgets the account. */
+async function disconnect(env: Env, mailbox: Mailbox): Promise<void> {
   if (await storedTokens(env)) {
     await api(env, 'auth', { method: 'POST', url: `${SITE}/oauth/deauthorize` }).catch(() => undefined);
   }
+  await forgetAccount(env, mailbox);
+}
+
+/**
+ * Forgets the tokens, what was read and the registration at the relay (best effort): after a
+ * disconnect, and when the athlete took the access back on Strava (Strava's API Agreement).
+ */
+async function forgetAccount(env: Env, mailbox: Mailbox): Promise<void> {
   await forgetTokens(env);
-  await env.files.remove(CACHE_FILE).catch(() => undefined);
   env.cache = undefined;
+  await env.files.remove(CACHE_FILE).catch(() => undefined);
+  await mailbox.disconnect().catch(() => undefined);
   account(env, 'disconnected');
   setSource(env, 'unavailable');
 }
@@ -410,7 +541,7 @@ async function loadAthlete(env: Env): Promise<void> {
       }
     }
     const athlete = toAthlete(JSON.parse(athleteResponse.body), zones);
-    await keep(env, { fetchedAt: ctx.clock.now(), athlete });
+    await keep(env, { ...env.cache, fetchedAt: ctx.clock.now(), athlete });
     account(env, 'connected', athlete.name ? { athleteName: athlete.name } : {});
   } catch (error) {
     if (error instanceof NotConnected) {
@@ -437,6 +568,93 @@ async function loadAthlete(env: Env): Promise<void> {
   }
 }
 
+const hasActivityScope = (tokens: StravaTokens | undefined) =>
+  hasScope(tokens, 'activity:read_all') || hasScope(tokens, 'activity:read');
+
+/** Local midnight of `date` plus `addDays`, epoch ms. */
+function midnight(date: string, addDays = 0): number {
+  return new Date(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10)) + addDays).getTime();
+}
+
+/**
+ * The cycling activities of the days `span`, 100 a request; none where the token lacks the scope.
+ * Strava selects by the start in UTC: a day more on each side, then the local dates decide.
+ */
+async function activitiesOf(env: Env, span: Span): Promise<CompletedWorkout[] | undefined> {
+  const rides: CompletedWorkout[] = [];
+  const after = Math.floor(midnight(span.oldest, -1) / 1000);
+  const before = Math.floor(midnight(span.newest, 2) / 1000);
+  for (let page = 1; page <= MAX_PAGES; page += 1) {
+    const query = new URLSearchParams({
+      after: String(after),
+      before: String(before),
+      page: String(page),
+      per_page: String(PER_PAGE),
+    });
+    const response = await api(env, 'history', { method: 'GET', url: `${SITE}/api/v3/athlete/activities?${query}` });
+    if (response.status === 403) {
+      return undefined;
+    }
+    if (response.status !== 200) {
+      throw new Error(`Strava answered ${response.status} for the activities`);
+    }
+    const body: unknown = JSON.parse(response.body);
+    rides.push(...toActivities(body));
+    if (!Array.isArray(body) || body.length < PER_PAGE) {
+      break;
+    }
+  }
+  return rides.filter((ride) => ride.date >= span.oldest && ride.date <= span.newest);
+}
+
+/**
+ * Reads the rides of `span`: the last days at start (`asSpan` false), or a span the large calendar
+ * asked for. The days read are replaced; the rest stays as long as the last days or a span held
+ * holds it (ADR 0088). Offline or rate limited, what is held stands in, marked `offline`.
+ */
+async function loadHistory(env: Env, span: Span, asSpan: boolean): Promise<void> {
+  const { ctx } = env;
+  const tokens = await storedTokens(env);
+  if (!tokens || !env.cache) {
+    return;
+  }
+  if (!hasActivityScope(tokens)) {
+    setHistory(env, 'unavailable');
+    return;
+  }
+  const now = ctx.clock.now();
+  try {
+    const rides = await activitiesOf(env, span);
+    // Disconnected meanwhile: nothing is kept.
+    const cache = env.cache;
+    if (!cache) {
+      return;
+    }
+    if (rides === undefined) {
+      setHistory(env, 'unavailable');
+      return;
+    }
+    const spans = asSpan ? withSpan(cache.spans ?? [], { ...span, at: now }) : (cache.spans ?? []);
+    const history = mergeDays(cache.history ?? [], span, rides, holds(historyWindow(now), spans));
+    await keep(env, {
+      ...cache,
+      history,
+      ...(spans.length > 0 ? { spans } : {}),
+      ...(asSpan ? {} : { historyAt: now }),
+    });
+  } catch (error) {
+    if (error instanceof NotConnected) {
+      return;
+    }
+    if (error instanceof TokenRejected) {
+      await rejectTokens(env);
+      return;
+    }
+    ctx.logger.warn({ error }, 'Strava: the rides could not be loaded');
+    setHistory(env, env.cache?.history ? 'offline' : 'unavailable');
+  }
+}
+
 /** Shows what was read or written, and keeps it for a start without network. */
 async function keep(env: Env, cache: Cache): Promise<void> {
   env.cache = cache;
@@ -451,6 +669,7 @@ async function keep(env: Env, cache: Cache): Promise<void> {
  * weight: Strava has no endpoint for the FTP, the maximum heart rate or the zones.
  */
 function setSource(env: Env, status: DataSourceStatus, loaded?: Cache): void {
+  setHistory(env, status === 'loading' || status === 'unavailable' ? status : loaded?.history ? status : 'loading', loaded);
   const writable =
     (status === 'ready' || status === 'offline') && env.tokens ? hasScope(env.tokens, 'profile:write') : false;
   env.ctx.state.set(athleteProfileState, SERVICE, {
@@ -462,6 +681,25 @@ function setSource(env: Env, status: DataSourceStatus, loaded?: Cache): void {
     // Behind an external API: a page collects changes in a draft (ADR 0078).
     remote: true,
     ...(loaded ? { fetchedAt: loaded.fetchedAt, data: loaded.athlete } : {}),
+  });
+}
+
+/**
+ * The rides done of Strava (`training.history`, ADR 0116): read only, since Strava has no endpoint
+ * to delete an activity, and without a training load. Without the scope of the activities there
+ * are none.
+ */
+function setHistory(env: Env, status: DataSourceStatus, loaded: Cache | undefined = env.cache): void {
+  const shown = status !== 'unavailable' && env.tokens && !hasActivityScope(env.tokens) ? 'unavailable' : status;
+  const rides = shown === 'unavailable' ? undefined : loaded?.history;
+  env.ctx.state.set(trainingHistoryState, SERVICE, {
+    provider: SERVICE,
+    label: LABEL,
+    status: shown,
+    writable: false,
+    remote: true,
+    ...(rides && loaded?.historyAt !== undefined ? { fetchedAt: loaded.historyAt } : {}),
+    ...(rides ? { data: { workouts: rides } } : {}),
   });
 }
 
@@ -614,17 +852,42 @@ async function uploadActivity(env: Env, sessionId: string, file: string): Promis
   upload('failed', 'rejected');
 }
 
-/** The last athlete read, if it can be read. */
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** The spans of a cache file that are well formed. */
+const spansOf = (value: unknown): ReadSpan[] =>
+  Array.isArray(value)
+    ? value.flatMap((span: unknown) => {
+        const { oldest, newest, at } = (typeof span === 'object' && span !== null ? span : {}) as Record<string, unknown>;
+        return typeof oldest === 'string' && DATE.test(oldest) && typeof newest === 'string' && DATE.test(newest) && typeof at === 'number'
+          ? [{ oldest, newest, at }]
+          : [];
+      })
+    : [];
+
+/** The last athlete and rides read, if they can be read. */
 async function readCache(files: AppFiles): Promise<Cache | undefined> {
   try {
     const parsed = JSON.parse(new TextDecoder().decode(await files.read(CACHE_FILE))) as {
       fetchedAt?: unknown;
       athlete?: unknown;
+      history?: unknown;
+      historyAt?: unknown;
+      spans?: unknown;
     };
     const athlete = athleteProfileSchema.safeParse(parsed.athlete);
-    return athlete.success && typeof parsed.fetchedAt === 'number'
-      ? { fetchedAt: parsed.fetchedAt, athlete: athlete.data }
-      : undefined;
+    if (!athlete.success || typeof parsed.fetchedAt !== 'number') {
+      return undefined;
+    }
+    const history = completedWorkoutSchema.array().safeParse(parsed.history);
+    const spans = spansOf(parsed.spans);
+    return {
+      fetchedAt: parsed.fetchedAt,
+      athlete: athlete.data,
+      ...(history.success ? { history: history.data } : {}),
+      ...(history.success && typeof parsed.historyAt === 'number' ? { historyAt: parsed.historyAt } : {}),
+      ...(spans.length > 0 ? { spans } : {}),
+    };
   } catch {
     return undefined;
   }

@@ -17,6 +17,7 @@
     "owns": [
       "training.account",
       "athlete.profile",
+      "training.history",
       "training.upload"
     ]
   },
@@ -25,6 +26,7 @@
       "athlete.profile.update",
       "training.connect",
       "training.disconnect",
+      "training.range.load",
       "training.upload"
     ]
   }

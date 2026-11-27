@@ -378,6 +378,19 @@ When('I drag the ride {string} into the bin', async function (this: RidrsWorld, 
   await dragIntoBin(this, await draggable(this, RIDE, name));
 });
 
+/** A ride a provider cannot delete is listed, but not draggable: the bin would promise too much. */
+Then('the ride {string} cannot be dragged', async function (this: RidrsWorld, name: string) {
+  await waitFor(() => {
+    const rides = [...shownScreen(this).querySelectorAll<HTMLElement>('li[data-done]')].filter(
+      (ride) => ride.textContent?.includes(name),
+    );
+    assert.ok(rides.length > 0, `No ride "${name}" is listed`);
+    for (const ride of rides) {
+      assert.notEqual(ride.getAttribute('draggable'), 'true', `The ride "${name}" can be dragged`);
+    }
+  });
+});
+
 When(
   'I drag the ride {string} onto {string}',
   async function (this: RidrsWorld, name: string, day: string) {

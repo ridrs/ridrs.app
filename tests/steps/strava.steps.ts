@@ -2,14 +2,23 @@
 
 import assert from 'node:assert/strict';
 import { type DataTable, Given, Then, When } from '@cucumber/cucumber';
-import { exportFitState, linkIdOf, recordingRideState } from '@ridrs/contracts';
+import {
+  type CompletedWorkout,
+  type DataSource,
+  DEFAULT_PROVIDER,
+  exportFitState,
+  linkIdOf,
+  recordingRideState,
+  trainingHistoryState,
+} from '@ridrs/contracts';
 import { pacing, socketConfig } from '@ridrs/remote-provider';
 import { waitFor } from '@testing-library/dom';
 import { uploadPolling } from '../../plugins/planner-strava/index.ts';
+import { parseDuration } from '../support/simulated-intervals-icu.ts';
 import { DEFAULT_STRAVA_SCOPES, SimulatedStrava } from '../support/simulated-strava.ts';
 import type { RidrsWorld } from '../support/world.ts';
 import { splitCsv, useRealPlugins } from './devices-and-metrics.steps.ts';
-import { rideFiles } from './training.steps.ts';
+import { rideFiles, useSimulatedIntervalsIcu } from './training.steps.ts';
 
 const STRAVA_TOKENS_KEY = 'strava.tokens';
 const stravaSimulations = new WeakMap<RidrsWorld, SimulatedStrava>();
@@ -369,5 +378,289 @@ Then(
   'Strava was asked {int} times how the upload goes',
   async function (this: RidrsWorld, expected: number) {
     await waitFor(() => assert.equal(simulatedStrava(this).uploadPolls.length, expected));
+  },
+);
+
+// ---- Rides done (training.history) ------------------------------------------------------------
+
+/** Local `date` at `time`: the rider's local time, as the fake clock has it. */
+function localTime(date: string, time = '00:00'): number {
+  const [y, mo, d] = date.split('-').map(Number);
+  const [h, mi] = time.split(':').map(Number);
+  return new Date(y ?? 0, (mo ?? 1) - 1, d ?? 1, h ?? 0, mi ?? 0).getTime();
+}
+
+/** Strava's `start_date_local`: the local time written as if it were UTC. */
+function stravaLocal(at: number): string {
+  const local = new Date(at);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${local.getFullYear()}-${pad(local.getMonth() + 1)}-${pad(local.getDate())}T${pad(local.getHours())}:${pad(local.getMinutes())}:${pad(local.getSeconds())}Z`;
+}
+
+let nextStravaActivityId = 12_000_001;
+
+/** An activity of `GET /api/v3/athlete/activities`, with the fields Strava has. */
+function stravaActivity(fields: {
+  readonly name: string;
+  readonly type: string;
+  readonly at: number;
+  readonly movingTime: number;
+  readonly externalId?: string;
+}): Record<string, unknown> {
+  return {
+    id: nextStravaActivityId++,
+    name: fields.name,
+    type: fields.type,
+    sport_type: fields.type,
+    start_date: new Date(fields.at).toISOString().replace(/\.\d{3}Z$/, 'Z'),
+    start_date_local: stravaLocal(fields.at),
+    moving_time: fields.movingTime,
+    elapsed_time: fields.movingTime,
+    trainer: fields.type === 'VirtualRide',
+    // Relative Effort: not a training load, never shown as one.
+    suffer_score: 42,
+    external_id: fields.externalId ?? null,
+  };
+}
+
+Given('Strava has done:', function (this: RidrsWorld, table: DataTable) {
+  const sim = simulatedStrava(this);
+  for (const row of table.hashes()) {
+    sim.activities.push(
+      stravaActivity({
+        name: row.name ?? '',
+        type: row.type ?? 'Ride',
+        at: localTime(row.date ?? '', row.start ?? '08:00'),
+        movingTime: parseDuration(row.duration ?? '0s'),
+        ...(row['external id'] ? { externalId: row['external id'] } : {}),
+      }),
+    );
+  }
+});
+
+When('Strava has the uploaded rides as activities', async function (this: RidrsWorld) {
+  const sim = simulatedStrava(this);
+  await this.settle();
+  const rides =
+    this.stateValues<DataSource<{ workouts: CompletedWorkout[] }>>(trainingHistoryState.id)
+      .filter((source) => source.provider === DEFAULT_PROVIDER)
+      .at(-1)?.data?.workouts ?? [];
+  assert.ok(sim.uploads.length > 0, 'Nothing was uploaded to Strava');
+  for (const upload of sim.uploads) {
+    const ride = rides.find((each) => each.externalId === upload.externalId);
+    assert.ok(ride?.startedAt !== undefined, `No ride of this device for ${upload.externalId}`);
+    sim.activities.push(
+      stravaActivity({
+        name: 'Ride',
+        type: 'VirtualRide',
+        at: ride.startedAt,
+        movingTime: ride.durationSeconds ?? 60,
+        ...(upload.externalId ? { externalId: upload.externalId } : {}),
+      }),
+    );
+  }
+});
+
+When('Strava no longer has {string}', function (this: RidrsWorld, name: string) {
+  const sim = simulatedStrava(this);
+  sim.activities = sim.activities.filter((activity) => activity.name !== name);
+});
+
+Given('the simulated Strava forgets the requests so far', async function (this: RidrsWorld) {
+  await this.settle();
+  simulatedStrava(this).requests.length = 0;
+  simulatedStrava(this).mailbox.requests.length = 0;
+});
+
+Then(
+  'Strava received {int} requests {string}',
+  async function (this: RidrsWorld, expected: number, call: string) {
+    const sim = simulatedStrava(this);
+    await this.settle();
+    if (expected > 0) {
+      await this.waitForIo(() => sim.countRequests(call) >= expected, `${expected} × ${call}`);
+    }
+    assert.equal(sim.countRequests(call), expected, `Calls: ${sim.requestLines().join(', ')}`);
+  },
+);
+
+Then('Strava was asked for the activities 100 at a time', async function (this: RidrsWorld) {
+  const sim = simulatedStrava(this);
+  await this.waitForIo(
+    () => sim.countRequests('GET /api/v3/athlete/activities') > 0,
+    'a read of the activities',
+  );
+  for (const request of sim.requests) {
+    const url = new URL(request.url);
+    if (url.pathname !== '/api/v3/athlete/activities') continue;
+    assert.equal(url.searchParams.get('per_page'), '100');
+    assert.match(url.searchParams.get('after') ?? '', /^\d+$/);
+    assert.match(url.searchParams.get('before') ?? '', /^\d+$/);
+  }
+});
+
+/** The rides of Strava as its `training.history` has them. */
+function stravaHistory(
+  world: RidrsWorld,
+): DataSource<{ workouts: CompletedWorkout[] }> | undefined {
+  return world
+    .stateValues<DataSource<{ workouts: CompletedWorkout[] }>>(trainingHistoryState.id)
+    .filter((source) => source.provider === 'strava')
+    .at(-1);
+}
+
+Then(
+  'the rides of Strava are read only and have no training load',
+  async function (this: RidrsWorld) {
+    await waitFor(() => {
+      const source = stravaHistory(this);
+      assert.ok(source?.data && source.data.workouts.length > 0, 'Strava lists no rides');
+      assert.equal(source.writable, false);
+      assert.equal(source.remote, true);
+      for (const ride of source.data.workouts) {
+        assert.equal(ride.trainingLoad, undefined, `"${ride.name}" has a training load`);
+      }
+    });
+  },
+);
+
+Then('the rides of Strava hold {int} rides', async function (this: RidrsWorld, expected: number) {
+  await waitFor(() => assert.equal(stravaHistory(this)?.data?.workouts.length, expected));
+});
+
+// ---- The relay's mailbox for Strava (ADR 0116) ------------------------------------------------
+
+const STRAVA_MAILBOX_SECRETS = [
+  'strava-mailbox.sign-private',
+  'strava-mailbox.enc-private',
+  'strava-mailbox.device-id',
+];
+
+Then('the relay registered a device for Strava', async function (this: RidrsWorld) {
+  const mailbox = simulatedStrava(this).mailbox;
+  await this.waitForIo(() => mailbox.device !== undefined, 'the device to be registered');
+  assert.deepEqual(mailbox.providersSeen, ['strava']);
+});
+
+Then(
+  'the relay got the Strava access token once, in the registration',
+  async function (this: RidrsWorld) {
+    const sim = simulatedStrava(this);
+    await this.settle();
+    assert.deepEqual(sim.mailbox.tokensSeen, [sim.token]);
+    assert.equal(sim.mailbox.count('POST /devices'), 1);
+  },
+);
+
+Then(
+  'the secret store holds the keys and the device id of the Strava mailbox',
+  async function (this: RidrsWorld) {
+    const sim = simulatedStrava(this);
+    await this.waitForIo(
+      () => STRAVA_MAILBOX_SECRETS.every((key) => sim.secrets.has(key)),
+      'the Strava mailbox keys in the secret store',
+    );
+  },
+);
+
+Then(
+  'the secret store holds no keys and no device id of the Strava mailbox',
+  async function (this: RidrsWorld) {
+    const sim = simulatedStrava(this);
+    await this.waitForIo(
+      () => STRAVA_MAILBOX_SECRETS.every((key) => !sim.secrets.has(key)),
+      'the Strava mailbox keys to be gone',
+    );
+  },
+);
+
+/** The relay seals what Strava's webhook said (`web/src/mailbox.js`): the type, the activity, the time. */
+When(
+  'Strava sends the webhook {string} for {string}',
+  async function (this: RidrsWorld, type: string, name: string) {
+    const sim = simulatedStrava(this);
+    await this.waitForIo(() => sim.mailbox.device !== undefined, 'the device to be registered');
+    const known = sim.activities.find((activity) => activity.name === name);
+    const objectId = typeof known?.id === 'number' ? known.id : nextStravaActivityId - 1;
+    const eventTime = String(Math.floor(Date.now() / 1000));
+    sim.mailbox.push(
+      type,
+      { type, object_id: objectId, owner_id: sim.athlete.id, timestamp: eventTime },
+      eventTime,
+    );
+  },
+);
+
+When('the athlete deauthorizes ridrs on Strava', async function (this: RidrsWorld) {
+  const sim = simulatedStrava(this);
+  await this.waitForIo(() => sim.mailbox.device !== undefined, 'the device to be registered');
+  // Strava revokes the tokens; the relay drops what it held and seals a payload-free event.
+  sim.validAccessToken = undefined;
+  sim.validRefreshToken = undefined;
+  sim.mailbox.events = [];
+  const eventTime = String(Math.floor(Date.now() / 1000));
+  sim.mailbox.push(
+    'STRAVA_DEAUTHORIZED',
+    { type: 'STRAVA_DEAUTHORIZED', timestamp: eventTime },
+    eventTime,
+  );
+});
+
+Then(
+  'the Strava relay received {int} requests {string}',
+  async function (this: RidrsWorld, expected: number, call: string) {
+    const mailbox = simulatedStrava(this).mailbox;
+    if (expected > 0) {
+      await this.waitForIo(() => mailbox.count(call) >= expected, `${expected} × ${call}`);
+    }
+    await this.settle();
+    assert.equal(mailbox.count(call), expected, `Relay requests: ${mailbox.requests.join(', ')}`);
+  },
+);
+
+Then('the Strava relay holds {int} events', async function (this: RidrsWorld, expected: number) {
+  const mailbox = simulatedStrava(this).mailbox;
+  await this.waitForIo(() => mailbox.events.length === expected, `${expected} events at the relay`);
+});
+
+Then('the relay forgot the Strava device', async function (this: RidrsWorld) {
+  const mailbox = simulatedStrava(this).mailbox;
+  await this.waitForIo(() => mailbox.deleted, 'the device to be deleted at the relay');
+  assert.equal(mailbox.device, undefined);
+});
+
+Then('no app file holds what was read from Strava', async function (this: RidrsWorld) {
+  await this.waitForIo(
+    () => !this.useMemoryStorage().files.has('training/strava-cache.json'),
+    'the Strava cache to be removed',
+  );
+});
+
+// ---- intervals.icu and Strava together --------------------------------------------------------
+
+Given(
+  'the ridrs plugins {string} together with the simulated intervals.icu and Strava',
+  async function (this: RidrsWorld, pluginsCsv: string) {
+    const intervals = await useSimulatedIntervalsIcu(this, splitCsv(pluginsCsv));
+    uploadPolling.intervalMs = 0;
+    const strava = new SimulatedStrava();
+    stravaSimulations.set(this, strava);
+    // One probe provides the capabilities to both planners: each request goes to its service.
+    const isStrava = (url: string) => {
+      const parsed = new URL(url);
+      return parsed.hostname === 'www.strava.com' || parsed.pathname.startsWith('/strava/');
+    };
+    const behavior = this.getBehavior('simulated-intervals-icu');
+    behavior.providedImplementations.set('net.http', {
+      request: (request: Parameters<typeof strava.http.request>[0]) =>
+        isStrava(request.url) ? strava.http.request(request) : intervals.http.request(request),
+    });
+    const store = (key: string) =>
+      key.startsWith('strava') ? strava.secretStore : intervals.secretStore;
+    behavior.providedImplementations.set('storage.secrets', {
+      get: (key: string) => store(key).get(key),
+      set: (key: string, value: string) => store(key).set(key, value),
+      remove: (key: string) => store(key).remove(key),
+    });
   },
 );

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { AthleteProfile, HeartRateZones, PowerZones } from '@ridrs/contracts';
+import type { AthleteProfile, CompletedWorkout, HeartRateZones, PowerZones } from '@ridrs/contracts';
 
 /**
  * What Strava's answers mean for ridrs (ADR 0116): pure functions, no requests. Every answer is
@@ -172,4 +172,78 @@ export function uploadProgressOf(body: string): UploadProgress | undefined {
         ? String(parsed.id)
         : undefined;
   return id ? { state: 'processing', id } : undefined;
+}
+
+/**
+ * Strava's sport types that are cycling, as ridrs lists them. An older activity has only `type`;
+ * every other sport (a run, a swim) is not a ride and is left out.
+ */
+const RIDE_SPORTS: Readonly<Record<string, CompletedWorkout['sport']>> = {
+  Ride: 'ride',
+  MountainBikeRide: 'ride',
+  GravelRide: 'ride',
+  EBikeRide: 'ride',
+  EMountainBikeRide: 'ride',
+  Velomobile: 'ride',
+  VirtualRide: 'virtual-ride',
+};
+
+const text = (value: unknown): string | undefined =>
+  typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
+
+const nonNegative = (value: unknown): number | undefined =>
+  typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined;
+
+/**
+ * The cycling activities of `GET /api/v3/athlete/activities`, oldest first. The date is Strava's
+ * `start_date_local`, the local time written as UTC; the start is `start_date`. Relative Effort
+ * (`suffer_score`) is not a training load and is not taken over (ADR 0116).
+ */
+export function toActivities(body: unknown): CompletedWorkout[] {
+  return (Array.isArray(body) ? body.filter(isRecord) : [])
+    .flatMap((activity): CompletedWorkout[] => {
+      const kind = text(activity.sport_type) ?? text(activity.type);
+      const sport = kind === undefined ? undefined : RIDE_SPORTS[kind];
+      const date = (typeof activity.start_date_local === 'string' ? activity.start_date_local : '').slice(0, 10);
+      const id =
+        typeof activity.id === 'number' && Number.isSafeInteger(activity.id) && activity.id > 0
+          ? String(activity.id)
+          : undefined;
+      if (!sport || !/^\d{4}-\d{2}-\d{2}$/.test(date) || id === undefined) {
+        return [];
+      }
+      const startedAt = typeof activity.start_date === 'string' ? Date.parse(activity.start_date) : Number.NaN;
+      const durationSeconds = nonNegative(activity.moving_time);
+      const externalId = text(activity.external_id);
+      return [
+        {
+          id,
+          date,
+          ...(Number.isFinite(startedAt) ? { startedAt } : {}),
+          name: text(activity.name) ?? 'Ride',
+          sport,
+          ...(durationSeconds !== undefined ? { durationSeconds } : {}),
+          ...(externalId !== undefined ? { externalId } : {}),
+        },
+      ];
+    })
+    .sort((a, b) => (a.startedAt ?? 0) - (b.startedAt ?? 0) || a.date.localeCompare(b.date));
+}
+
+/** What a batch of the relay's events means (`web/src/mailbox.js`): the type says it all. */
+export interface MailboxEffects {
+  /** An activity was created, changed or deleted: the rides are read again. */
+  readonly historyStale: boolean;
+  /** The athlete took the access of ridrs back on Strava: everything is forgotten. */
+  readonly deauthorized: boolean;
+}
+
+const ACTIVITY_EVENTS = new Set(['STRAVA_ACTIVITY_CREATED', 'STRAVA_ACTIVITY_UPDATED', 'STRAVA_ACTIVITY_DELETED']);
+
+/** Interprets the events of a pickup; a type this client has no use for is dropped. */
+export function interpretEvents(events: readonly { readonly type: string }[]): MailboxEffects {
+  return {
+    historyStale: events.some((event) => ACTIVITY_EVENTS.has(event.type)),
+    deauthorized: events.some((event) => event.type === 'STRAVA_DEAUTHORIZED'),
+  };
 }

@@ -71,6 +71,8 @@ export class SimulatedMailbox {
   readonly deletedIds: string[] = [];
   /** The token the registration sent, kept to assert it was sent once and only to /devices. */
   readonly tokensSeen: string[] = [];
+  /** The provider each registration named (`intervals` where it named none). */
+  readonly providersSeen: string[] = [];
   deleted = false;
   /** What the app reported of its sign-in (`POST /intervals/oauth/result`), in order. */
   readonly signInResults: Array<{ readonly state: string; readonly ok: boolean }> = [];
@@ -303,8 +305,14 @@ export class SimulatedMailbox {
   }
 
   private register(body: string): Response {
-    const fields = JSON.parse(body) as { token?: string; sign_pub?: string; enc_pub?: string };
+    const fields = JSON.parse(body) as {
+      provider?: string;
+      token?: string;
+      sign_pub?: string;
+      enc_pub?: string;
+    };
     this.tokensSeen.push(fields.token ?? '');
+    this.providersSeen.push(fields.provider ?? 'intervals');
     if (!fields.token || fields.token !== this.validToken()) {
       return json(401, { error: 'Unknown token' });
     }
