@@ -51,7 +51,7 @@ import {
  * The public id of the Strava API application of ridrs (ADR 0116): configuration, not a secret.
  * The secret lives on the relay alone. It is the `STRAVA_CLIENT_ID` of `web/wrangler.toml`.
  */
-const CLIENT_ID = '0';
+const CLIENT_ID = '301316';
 /** What ridrs asks Strava for; the athlete may uncheck some, and the granted ones are kept. */
 const SCOPES = 'read,profile:read_all,profile:write,activity:read_all,activity:write';
 const SITE = 'https://www.strava.com';

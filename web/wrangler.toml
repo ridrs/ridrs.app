@@ -36,7 +36,7 @@ crons = ["17 3 * * *"]
 # Public Strava OAuth Client ID (STRAVA_CLIENT_SECRET, STRAVA_WEBHOOK_VERIFY_TOKEN and
 # STRAVA_WEBHOOK_SUBSCRIPTION_ID are Wrangler secrets, never stored here).
 [vars]
-STRAVA_CLIENT_ID = "0"
+STRAVA_CLIENT_ID = "301316"
 
 # Push fast path: one Durable Object per device holds its WebSocket.
 [[durable_objects.bindings]]

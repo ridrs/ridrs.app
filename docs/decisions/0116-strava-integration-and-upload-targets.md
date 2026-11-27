@@ -63,4 +63,4 @@ The decision ships in two steps, each with its scenarios first (AGENTS.md rules 
 1. **Account, profile and uploads** (`feat/strava`): the relay's token proxy and webhooks (`web/`), `@ridrs/remote-provider`, `writableFields`, the upload targets in Settings and the debriefing, `planner-strava` (connect, single-flight refresh, disconnect, athlete profile with zones, weight writes, FIT uploads with processing polls) and `ui-strava`. `planner-strava` uses the relay's mailbox only to report a deep-link sign-in.
 2. **History and webhook delivery** (follow-up): `training.history` from Strava with the cross-provider merge in the calendar, the device registration with the relay, and the pickup of `STRAVA_ACTIVITY_*` and `STRAVA_DEAUTHORIZED` events.
 
-Until the Strava API application of ridrs is registered, `CLIENT_ID` in `planner-strava` and `STRAVA_CLIENT_ID` in `web/wrangler.toml` hold the placeholder `0`.
+The Strava API application of ridrs has the client id `301316` (`CLIENT_ID` in `planner-strava`, `STRAVA_CLIENT_ID` in `web/wrangler.toml`).
