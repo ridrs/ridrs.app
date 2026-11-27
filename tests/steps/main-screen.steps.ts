@@ -116,6 +116,13 @@ Then(
   },
 );
 
+/** An entry's name as read aloud: without its styles and what it hides from assistive technology, such as a count badge. */
+function entryName(entry: Element): string {
+  const copy = entry.cloneNode(true) as Element;
+  for (const hidden of copy.querySelectorAll('style, [aria-hidden="true"]')) hidden.remove();
+  return copy.textContent?.trim() ?? '';
+}
+
 Then(
   'the menu entry {string} is the current page',
   async function (this: RidrsWorld, name: string) {
@@ -123,10 +130,7 @@ Then(
     const menu = await within(ui(this)).findByRole('navigation', { name: MAIN_MENU, hidden: true });
     await waitFor(() => {
       const current = menu.querySelectorAll('[aria-current="page"]');
-      assert.deepEqual(
-        [...current].map((entry) => entry.textContent),
-        [name],
-      );
+      assert.deepEqual([...current].map(entryName), [name]);
     });
   },
 );

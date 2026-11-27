@@ -25,6 +25,8 @@ Feature: The list of background jobs
     Then the jobs entry in the menu counts 1 running job
     When I press "Jobs"
     Then the "jobs" screen is shown
+    And the slot "main/menu" contains the contribution "ui-main-menu/menu"
+    And the menu entry "Jobs" is the current page
     And the jobs page lists "In-between frames: Col de Pennes - Climb it twice!" as "Stretch 1 of 1 · 50 %"
     And the jobs page lists "Download: Col de Pennes - Climb it twice!" as "Done"
 
