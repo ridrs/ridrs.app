@@ -5,7 +5,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ridrs Workouts</title>
-  <meta name="description" content="YouTube workout videos with interval timelines, power targets and synced cues.">
+  <!-- Texts in English (fallback) and data-i18n keys: i18n.js switches to the browser language on load. -->
+  <meta name="description" content="Structured indoor cycling workouts you can shorten or lengthen, with .zwo and .fit download." data-i18n-attr="content:meta.description">
   <meta name="theme-color" content="#07090e">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
@@ -13,21 +14,94 @@
 <body>
   <header class="top">
     <a class="brand" href="./" title="ridrs Workouts"><img src="ridrs-logo.svg" alt="ridrs"><span>Workouts</span></a>
-    <label class="ftp">FTP <input id="ftp" type="number" min="80" max="600" step="5" inputmode="numeric" aria-label="FTP in watts"> W</label>
   </header>
 
+  <!-- Overview of the workouts, filterable by focus. The Tabata pages below (#tabata, #v=) are not linked for now. -->
+  <main id="home" hidden>
+    <section class="hero">
+      <h1 data-i18n="home.title">Pick a workout. Set your time.</h1>
+      <p class="lead" data-i18n="home.lead"></p>
+    </section>
+
+    <section id="overview">
+      <div id="filter" class="filter" role="group" aria-label="Filter by focus" data-i18n-attr="aria-label:overview.filter_aria"></div>
+      <p id="overview-count" class="muted small"></p>
+      <ul id="wcards" class="wcards"></ul>
+    </section>
+
+  </main>
+
+  <!-- One workout: duration, chart, numbers, what it trains, sources. -->
+  <main id="workout" hidden>
+    <a id="w-back" class="back" href="#" data-i18n="workout.back">← All workouts</a>
+    <section class="gen">
+      <article class="panel">
+        <div class="whead">
+          <h2 id="w-name"></h2>
+          <p class="tags"><span id="w-class" class="tag"></span> <span id="w-rec" class="tag"></span></p>
+        </div>
+
+        <div class="duration">
+          <button type="button" id="d-minus" class="round" aria-label="5 minutes shorter" data-i18n-attr="aria-label:gen.shorter">−</button>
+          <output id="d-label" class="dlabel" aria-live="polite"></output>
+          <button type="button" id="d-plus" class="round" aria-label="5 minutes longer" data-i18n-attr="aria-label:gen.longer">+</button>
+          <input id="d-slider" type="range" aria-label="Total duration" data-i18n-attr="aria-label:gen.duration_aria">
+          <button type="button" id="d-opt" class="btn" data-i18n="gen.optimal">Optimal</button>
+          <label class="ftp">FTP <input class="ftp-input" type="number" min="80" max="600" step="5" inputmode="numeric" aria-label="FTP in watts" data-i18n-attr="aria-label:ftp.aria"> W</label>
+        </div>
+        <p id="d-range" class="muted small"></p>
+        <div id="status" class="status" hidden></div>
+
+        <div class="chartrow">
+          <svg id="chart" class="chart" viewBox="0 0 1000 260" role="img" aria-label="Power over time" data-i18n-attr="aria-label:gen.chart_aria"></svg>
+          <ul id="zone-legend" class="zstack"></ul>
+          <div id="steptip" class="steptip" role="status" hidden></div>
+        </div>
+        <div id="kpis" class="kpis"></div>
+        <div class="actions">
+          <span class="muted small" data-i18n="gen.download">Download</span>
+          <button type="button" class="btn btn-primary" data-format="zwo" title="Zwift, MyWhoosh, TrainerRoad">.zwo</button>
+          <button type="button" class="btn btn-primary" data-format="fit" title="Garmin, Wahoo, Hammerhead">.fit</button>
+          <span id="dl-note" class="muted small" data-i18n="gen.download_note"></span>
+        </div>
+      </article>
+
+      <article class="panel about">
+        <div id="about" class="prose"></div>
+        <h4 data-i18n="sources.workout">Sources for this workout</h4>
+        <ol id="w-sources" class="sources"></ol>
+      </article>
+    </section>
+
+    <section id="sources-all" class="how">
+      <h2 data-i18n="model.title">How the numbers are computed</h2>
+      <ul id="model" class="prose small"></ul>
+      <h2 data-i18n="sources.title">Sources</h2>
+      <ol id="sources" class="sources"></ol>
+    </section>
+
+  </main>
+
+  <!-- The workout template format: reference, examples that run and an editor (format-page.js). -->
+  <main id="format" hidden>
+    <a class="back" href="#" data-i18n="workout.back">← All workouts</a>
+    <section class="hero"><h1 data-i18n="fmt.title">Workout template format</h1></section>
+    <div id="format-body"></div>
+  </main>
+
   <main id="list" hidden>
+    <a class="back" href="#gen" data-i18n="list.back">← Workouts</a>
     <div class="listhead">
       <div>
-        <p class="eyebrow">Tabata Songs</p>
-        <h1>Tabata videos</h1>
+        <p class="eyebrow" data-i18n="list.eyebrow">Tabata Songs</p>
+        <h1 data-i18n="list.title">Tabata videos</h1>
       </div>
       <div class="tools">
-        <input id="q" type="search" placeholder="Search song" aria-label="Search song" autocomplete="off">
-        <select id="sort" aria-label="Sort">
-          <option value="song">A–Z</option>
-          <option value="bpm">BPM ↑</option>
-          <option value="-bpm">BPM ↓</option>
+        <input id="q" type="search" placeholder="Search song" aria-label="Search song" autocomplete="off" data-i18n-attr="placeholder:list.search;aria-label:list.search">
+        <select id="sort" aria-label="Sort" data-i18n-attr="aria-label:list.sort">
+          <option value="song" data-i18n="list.sort_az">A–Z</option>
+          <option value="bpm" data-i18n="list.sort_bpm_up">BPM ↑</option>
+          <option value="-bpm" data-i18n="list.sort_bpm_down">BPM ↓</option>
         </select>
       </div>
     </div>
@@ -36,7 +110,7 @@
   </main>
 
   <main id="video" hidden>
-    <a class="back" href="./">← All videos</a>
+    <a class="back" href="#tabata" data-i18n="video.back">← All videos</a>
     <h1 id="v-title"></h1>
     <p id="v-meta" class="muted"></p>
     <div class="stage">
@@ -47,15 +121,17 @@
         <div class="ov-bottom"><span id="ov-watts"></span><span id="ov-left"></span></div>
       </aside>
     </div>
-    <div id="recipes" class="recipes" role="radiogroup" aria-label="Workout"></div>
-    <div id="timeline" class="timeline" role="slider" aria-label="Workout timeline" tabindex="0"></div>
-    <div class="legend"><span class="t-warmup">Warm-up</span><span class="t-work">Work</span><span class="t-recovery">Recovery</span><span class="t-cooldown">Cool-down</span></div>
+    <label class="ftp ftp-video">FTP <input class="ftp-input" type="number" min="80" max="600" step="5" inputmode="numeric" aria-label="FTP in watts" data-i18n-attr="aria-label:ftp.aria"> W</label>
+    <div id="recipes" class="recipes" role="radiogroup" aria-label="Workout" data-i18n-attr="aria-label:video.recipes_aria"></div>
+    <div id="timeline" class="timeline" role="slider" aria-label="Workout timeline" tabindex="0" data-i18n-attr="aria-label:video.timeline_aria"></div>
+    <div class="legend"><span class="t-warmup" data-i18n="phase.warmup">Warm-up</span><span class="t-work" data-i18n="phase.work">Work</span><span class="t-recovery" data-i18n="phase.recovery">Recovery</span><span class="t-cooldown" data-i18n="phase.cooldown">Cool-down</span></div>
     <p id="v-note" class="muted small"></p>
   </main>
 
   <footer class="foot">
-    Videos and music: Tabata Songs on YouTube; timings measured by ridrs ·
-    <a href="/scenic/impressum.html">Impressum</a> · <a href="/scenic/datenschutz.html">Privacy</a>
+    <span data-i18n="foot.credits"></span> ·
+    <a href="#format" data-i18n="foot.format">Template format</a> · <a href="/scenic/impressum.html" data-i18n="foot.imprint">Legal notice</a> · <a href="/scenic/datenschutz.html" data-i18n="foot.privacy">Privacy</a> ·
+    <select id="lang" class="lang" aria-label="Language" data-i18n-attr="aria-label:foot.language"></select>
   </footer>
   <script type="module" src="app.js"></script>
 </body>

@@ -1,0 +1,58 @@
+{
+  "format": "ridrs-workout-template",
+  "version": 1,
+  "id": "vo2max-4x4",
+  "name": "VO2max 4×4",
+  "author": "ridrs",
+  "license": "CC-BY-SA-4.0",
+  "category": "VO2max",
+  "recovery": 3,
+  "strategy": {
+    "core": 0.7,
+    "intensity": 1,
+    "prefer": "balanced",
+    "rests": "scaled",
+    "optional": "late"
+  },
+  "blocks": [
+    {
+      "type": "warmup",
+      "time": "10m",
+      "power": "45%..70%",
+      "range": "7m..15m"
+    },
+    {
+      "type": "easy",
+      "time": "4m",
+      "power": "65%",
+      "range": "2m..6m"
+    },
+    {
+      "type": "intervals",
+      "repeat": 4,
+      "repeatRange": "3..6",
+      "steps": [
+        {
+          "time": "4m",
+          "power": "115%"
+        }
+      ],
+      "rest": {
+        "time": "4m",
+        "power": "50%"
+      },
+      "restRange": "2m30s..5m",
+      "stretch": "3m..5m",
+      "stretchStep": "30s",
+      "adjust": {
+        "up": "8%"
+      }
+    },
+    {
+      "type": "cooldown",
+      "time": "7m",
+      "power": "50%..35%",
+      "range": "3m..15m"
+    }
+  ]
+}

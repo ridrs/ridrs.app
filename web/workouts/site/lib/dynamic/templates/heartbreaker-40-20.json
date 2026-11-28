@@ -1,0 +1,97 @@
+{
+  "format": "ridrs-workout-template",
+  "version": 1,
+  "id": "heartbreaker-40-20",
+  "name": "Heartbreaker 40/20",
+  "author": "ridrs",
+  "license": "CC-BY-SA-4.0",
+  "category": "VO2max",
+  "recovery": 3,
+  "strategy": {
+    "core": 0.5,
+    "intensity": 0,
+    "prefer": "balanced",
+    "rests": "fixed",
+    "optional": "early"
+  },
+  "blocks": [
+    {
+      "type": "warmup",
+      "time": "10m",
+      "power": "45%..65%",
+      "range": "7m..15m"
+    },
+    {
+      "type": "fixed",
+      "repeat": 3,
+      "steps": [
+        {
+          "time": "10s",
+          "power": "150%"
+        },
+        {
+          "time": "50s",
+          "power": "50%"
+        }
+      ],
+      "optional": true
+    },
+    {
+      "type": "easy",
+      "time": "3m",
+      "power": "50%",
+      "range": "1m..4m"
+    },
+    {
+      "type": "intervals",
+      "sets": 3,
+      "setsRange": "2..4",
+      "repeat": 14,
+      "repeatRange": "8..16",
+      "steps": [
+        {
+          "time": "40s",
+          "power": "115%"
+        }
+      ],
+      "rest": {
+        "time": "20s",
+        "power": "50%"
+      },
+      "setRest": {
+        "time": "5m",
+        "power": "50%"
+      },
+      "progression": {
+        "per": "set",
+        "power": [
+          "115%",
+          "118%",
+          "120%"
+        ]
+      },
+      "adjust": {
+        "up": "4%"
+      }
+    },
+    {
+      "type": "easy",
+      "time": "2m",
+      "power": "50%",
+      "range": "1m..3m"
+    },
+    {
+      "type": "endurance",
+      "time": "15m",
+      "power": "65%",
+      "range": "5m..30m",
+      "optional": true
+    },
+    {
+      "type": "cooldown",
+      "time": "5m",
+      "power": "50%..35%",
+      "range": "3m..10m"
+    }
+  ]
+}

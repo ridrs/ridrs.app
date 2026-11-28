@@ -12,6 +12,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 import { PIPELINE, RIDRS, VANGESTEL } from './lib/paths.mjs'; // the data pipeline folder (export/) lives outside the repository
 import { loadVanGestel } from './lib/vangestel.mjs';
 import { makeThumbnails } from './lib/thumbnails.mjs';
+import { vendorFonts } from './lib/fonts.mjs';
 import { overlayPicture } from '../src/rides.js';
 const BASE = 'scenic'; // keep in sync with BASE_PATH in wrangler.jsonc
 const distRoot = join(ROOT, 'dist');
@@ -28,21 +29,8 @@ for (const f of readdirSync(join(ml, 'dist'))) {
 }
 cpSync(join(ml, 'LICENSE.txt'), join(dist, 'vendor/maplibre-gl/LICENSE.txt'));
 
-// ridrs typefaces, self-hosted (no Google Fonts request): the weights style.css uses, latin + latin-ext only.
-const FONTS = { 'chakra-petch': ['600-italic', '700-italic'], 'jetbrains-mono': ['500'], 'plus-jakarta-sans': ['400', '500', '600', '700'] };
-const fontCss = [];
-mkdirSync(join(dist, 'vendor/fonts'), { recursive: true });
-for (const [pkg, weights] of Object.entries(FONTS)) {
-  const dir = join(ROOT, 'node_modules/@fontsource', pkg);
-  cpSync(join(dir, 'LICENSE'), join(dist, 'vendor/fonts', `${pkg}.LICENSE`));
-  for (const w of weights) for (const subset of ['latin-ext', 'latin']) {
-    const css = readFileSync(join(dir, `${subset}-${w}.css`), 'utf8')
-      .replace(/, url\([^)]*\.woff\) format\('woff'\)/g, '')
-      .replace(/url\(\.\/files\/([^)]+\.woff2)\)/g, (_, f) => { cpSync(join(dir, 'files', f), join(dist, 'vendor/fonts', f)); return `url(${f})`; });
-    fontCss.push(css);
-  }
-}
-writeFileSync(join(dist, 'vendor/fonts/fonts.css'), fontCss.join('\n'));
+// ridrs typefaces, self-hosted (scripts/lib/fonts.mjs, shared with ridrs Workouts).
+vendorFonts(ROOT, dist);
 
 let gpx = 0, tooBig = 0;
 const gpxSrc = join(PIPELINE, 'export/routes');

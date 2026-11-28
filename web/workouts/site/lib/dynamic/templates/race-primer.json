@@ -1,0 +1,93 @@
+{
+  "format": "ridrs-workout-template",
+  "version": 1,
+  "id": "race-primer",
+  "name": "Race Primer",
+  "author": "ridrs",
+  "license": "CC-BY-SA-4.0",
+  "category": "Openers",
+  "recovery": 1,
+  "strategy": {
+    "core": 0.7,
+    "intensity": 0,
+    "prefer": "length",
+    "rests": "fixed",
+    "optional": "late"
+  },
+  "blocks": [
+    {
+      "type": "warmup",
+      "time": "15m",
+      "power": "50%..75%",
+      "range": "10m..20m"
+    },
+    {
+      "type": "easy",
+      "time": "3m",
+      "power": "50%",
+      "range": "1m..4m"
+    },
+    {
+      "type": "intervals",
+      "repeat": 3,
+      "repeatRange": "2..4",
+      "steps": [
+        {
+          "time": "30s",
+          "power": "115%",
+          "cadence": "110"
+        }
+      ],
+      "rest": {
+        "time": "1m30s",
+        "power": "60%",
+        "cadence": "85"
+      }
+    },
+    {
+      "type": "easy",
+      "time": "3m",
+      "power": "60%",
+      "range": "1m..4m"
+    },
+    {
+      "type": "intervals",
+      "repeat": 2,
+      "repeatRange": "1..3",
+      "steps": [
+        {
+          "time": "4m",
+          "power": "100%"
+        }
+      ],
+      "rest": {
+        "time": "4m",
+        "power": "60%"
+      },
+      "stretch": "3m..5m",
+      "stretchStep": "30s"
+    },
+    {
+      "type": "easy",
+      "time": "2m",
+      "power": "60%",
+      "range": "1m..3m"
+    },
+    {
+      "type": "fixed",
+      "steps": [
+        {
+          "time": "15s",
+          "power": "150%",
+          "cadence": "110"
+        }
+      ]
+    },
+    {
+      "type": "cooldown",
+      "time": "10m",
+      "power": "50%..35%",
+      "range": "5m..15m"
+    }
+  ]
+}

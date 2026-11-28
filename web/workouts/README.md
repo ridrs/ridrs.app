@@ -1,22 +1,30 @@
 <!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
 
-# ridrs Workouts – website (phase 1)
+# ridrs Workouts – website
 
-YouTube workout videos with workout recipes, an interval timeline and synced cues in a panel beside the video. Plan: [PLAN.md](PLAN.md).
+The home page is the **dynamic workout generator**: the 16 built-in ridrs workouts as templates with a chosen total duration, their chart and numbers, and what each one trains, when and how often to ride it and how long recovery takes, with sources. Tabata songs (YouTube workout videos with recipes, an interval timeline and synced cues) are a smaller part: a teaser on the home page, the list under `#tabata`. Plan of the Tabata part: [PLAN.md](PLAN.md); the study behind the generator: [docs/ideas/dynamic-workouts](../../docs/ideas/dynamic-workouts/README.md).
 
 ```bash
+npm install       # once: esbuild for the workout exporters (ADR 0119), the ridrs fonts (@fontsource, as in Scenic)
 npm run preview   # build + http://localhost:8790/workouts/
 npm test
 ```
 
 | Path | What |
 |---|---|
-| `scripts/build.mjs` | `tabata-metadata.json` (found walking up as `music/Tabata Songs/YouTube/`, or `WORKOUTS_TABATA_METADATA`) → `dist/workouts/` with `catalog.json` and `v/<youtubeId>.json`; fonts copied from Scenic's build if present |
+| `scripts/build.mjs` | `tabata-metadata.json` (found walking up as `music/Tabata Songs/YouTube/`, or `WORKOUTS_TABATA_METADATA`) → `dist/workouts/` with `catalog.json` and `v/<youtubeId>.json`; fonts vendored like Scenic (`../scenic/scripts/lib/fonts.mjs`) |
 | `scripts/lib/convert.mjs` | track → catalog entry / timeline; skips tracks below confidence 0.8; never publishes local paths |
 | `site/lib/recipes.js` | recipes in % FTP with their evidence (Classic 140/40, Norwegian 125/105), resolver, overlay events |
-| `site/app.js` | list (`./`) and video page (`#v=<id>&r=<recipe>`): two-click YouTube player, recipe picker, workout panel right of the video, timeline (click / ←→ to seek); FTP in localStorage |
+| `site/app.js` | router: overview (`./`, `#f=<focus>`), workout page (`#w=<workout>&d=<seconds>`), Tabata list (`#tabata`), video page (`#v=<id>&r=<recipe>`): two-click YouTube player, recipe picker, workout panel right of the video, timeline (click / ←→ to seek); FTP in localStorage |
+| `scripts/exporters.mjs` | bundles `exportZwo` and `exportFit` of `@ridrs/workout` into `dist/workouts/lib/exporters.js` (ADR 0119) |
+| `site/generator.js` | the generator on the home page (picker, duration, chart, numbers, what it trains, frequency, recovery, sources, `.zwo`/`.fit` download) |
+| `site/lib/dynamic/templates/*.json` | the 16 built-in workouts as files of the ridrs workout template format (CC-BY-SA-4.0) |
+| `site/lib/dynamic/template-format.js` | the format: units, strategy, validation with paths, compiling a file for the engine; documented on the site under `#format` |
+| `site/format-page.js`, `site/chart.js` | the format page (reference, examples that run, editor with downloads) and the shared power chart |
+| `site/lib/dynamic/` | `engine.js` (resolver, simulator, classifier, evaluation; no texts), `templates.js` and `sources.js` (CC-BY-SA-4.0, with the sources per workout), `format.js`, `results.json` (ranges and chosen strategy, written by `node docs/ideas/dynamic-workouts/study.mjs`) |
+| `site/i18n.js`, `site/locales/` | the ten languages of Scenic; English and German complete, the other eight translate the interface and fall back to English for the workout descriptions |
 | `site/yt.js` | trimmed copy of Scenic's `ytPlayer` |
 
 Deploy: `npm run build && ../scenic/node_modules/.bin/wrangler deploy` (Worker `ridrs-workouts`, `src/worker.js`, `wrangler.jsonc`); ridrs.app hands `/workouts/*` to it through the Service Binding `WORKOUTS` (`../src/router.js`), so deploy this Worker before ridrs-app.
 
-Not yet: i18n, exports (phase 2).
+Not yet: exports for the Tabata videos and the app deep link (phase 2).

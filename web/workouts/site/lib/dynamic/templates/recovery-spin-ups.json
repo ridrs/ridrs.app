@@ -1,0 +1,59 @@
+{
+  "format": "ridrs-workout-template",
+  "version": 1,
+  "id": "recovery-spin-ups",
+  "name": "Recovery Spin-Ups",
+  "author": "ridrs",
+  "license": "CC-BY-SA-4.0",
+  "category": "Recovery",
+  "recovery": 1,
+  "strategy": {
+    "core": 0.7,
+    "intensity": 0,
+    "prefer": "balanced",
+    "rests": "fixed",
+    "optional": "late"
+  },
+  "blocks": [
+    {
+      "type": "warmup",
+      "time": "10m",
+      "power": "40%..55%",
+      "range": "5m..15m"
+    },
+    {
+      "type": "endurance",
+      "time": "20m",
+      "power": "55%",
+      "range": "5m..40m"
+    },
+    {
+      "type": "intervals",
+      "repeat": 4,
+      "repeatRange": "2..6",
+      "steps": [
+        {
+          "time": "1m",
+          "power": "55%",
+          "cadence": "100..110"
+        }
+      ],
+      "rest": {
+        "time": "2m",
+        "power": "55%"
+      }
+    },
+    {
+      "type": "endurance",
+      "time": "8m",
+      "power": "55%",
+      "range": "2m..30m"
+    },
+    {
+      "type": "cooldown",
+      "time": "10m",
+      "power": "55%..40%",
+      "range": "5m..15m"
+    }
+  ]
+}
