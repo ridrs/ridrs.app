@@ -206,7 +206,9 @@ class Run:
 
     def run_worker(self, sid, i) -> tuple[int, dict | None, list]:
         d = self.d
-        cmd = SELF_CMD + ["_memguard", "--max-gb", str(C.MEMGUARD["max_gb"]), "--min-free", str(C.MEMGUARD["min_free"]), "--"] + SELF_CMD + ["_step", sid, "--dir", str(d)]
+        from .resources import guard_limits
+        lim = guard_limits()                     # limits on the maintainer's machine only; elsewhere the guard only forwards cancel and stops orphans
+        cmd = SELF_CMD + ["_memguard", "--max-gb", str(lim["max_gb"]), "--min-free", str(lim["min_free"]), "--"] + SELF_CMD + ["_step", sid, "--dir", str(d)]
         (d / "logs").mkdir(exist_ok=True)
         err = open(d / "logs" / f"{sid}.err.log", "w")
         t0 = time.time()
@@ -240,15 +242,19 @@ class Run:
                 summary = ev["summary"]
         rc = self.proc.wait()
         err.close()
-        peak = None
+        peak, guard_kill = None, False
         try:
             for ln in (d / "logs" / f"{sid}.err.log").read_text().splitlines():
+                guard_kill = guard_kill or ln.startswith("memguard: killing")
                 if "peak group RSS" in ln:
                     peak = float(ln.rsplit("peak group RSS", 1)[1].split("GB")[0])
         except (OSError, ValueError):
             pass
-        if rc == 137:
-            emit({"type": "log", "level": "error", "message": f"step {sid} stopped by the memory guard (limit {C.MEMGUARD['max_gb']} GB group RSS or {C.MEMGUARD['min_free']} % system free); see logs/{sid}.err.log"})
+        if rc == 137 and guard_kill:
+            emit({"type": "log", "level": "error", "message": f"step {sid} stopped by the memory guard (limit {lim['max_gb']} GB group RSS or {lim['min_free']} % system free); see logs/{sid}.err.log"})
+            rc = EXIT["resource"]
+        elif rc in (137, -9):                    # SIGKILL from outside: on Linux the kernel's out-of-memory killer, on macOS the system under memory pressure
+            emit({"type": "log", "level": "error", "message": f"step {sid} was stopped by the operating system (SIGKILL), most likely out of memory; see logs/{sid}.err.log"})
             rc = EXIT["resource"]
         return rc, dict(summary=summary, seconds=time.time() - t0, peak_gb=peak), statuses
 
@@ -272,9 +278,11 @@ class Run:
             emit({"type": "log", "level": "error", "message": str(e)})
             return EXIT["args"]
         from .memguard import free_percent
-        fp = free_percent()
-        if fp is not None and fp < C.MEMGUARD["min_free"] + 5:
-            emit({"type": "log", "level": "error", "message": f"system memory: only {fp:.0f} % free (the guard stops jobs below {C.MEMGUARD['min_free']} %); close other applications and retry"})
+        from .resources import guard_limits
+        mf = guard_limits()["min_free"]          # 0 except on the maintainer's machine: no start check elsewhere
+        fp = free_percent() if mf > 0 else None
+        if fp is not None and fp < mf + 5:
+            emit({"type": "log", "level": "error", "message": f"system memory: only {fp:.0f} % free (the guard stops jobs below {mf} %); close other applications and retry"})
             return EXIT["resource"]
         from . import hints as HI
         osm_ = __import__("rsm.pipeline.osm", fromlist=["x"])

@@ -2,8 +2,10 @@
 """Worker and memory policy of this machine: how many heavy workers, which memory budget (one budget for everything that runs at the same time)."""
 from __future__ import annotations
 
+import hashlib
 import os
 import subprocess
+import sys
 
 from . import config as C
 
@@ -22,6 +24,28 @@ def _sysctl(name: str) -> int | None:
         return int(subprocess.run(["sysctl", "-n", name], capture_output=True, text=True, timeout=5).stdout.strip())
     except (OSError, ValueError, subprocess.SubprocessError):
         return None
+
+
+def machine_id() -> str | None:
+    """sha256 (hex) of this machine's hardware id: IOPlatformUUID on macOS, /etc/machine-id elsewhere; None when there is none"""
+    raw = None
+    if sys.platform == "darwin":
+        try:
+            out = subprocess.run(["ioreg", "-rd1", "-c", "IOPlatformExpertDevice"], capture_output=True, text=True, timeout=5).stdout
+            raw = next((ln.split("=", 1)[1].strip().strip('"') for ln in out.splitlines() if '"IOPlatformUUID"' in ln), None)
+        except (OSError, subprocess.SubprocessError):
+            pass
+    else:
+        try:
+            raw = open("/etc/machine-id").read().strip() or None
+        except OSError:
+            pass
+    return hashlib.sha256(raw.encode()).hexdigest() if raw else None
+
+
+def guard_limits() -> dict:
+    """{max_gb, min_free} of the memory guard: C.MEMGUARD on the maintainer's machine (C.MEMGUARD_MACHINES), no limits anywhere else"""
+    return dict(C.MEMGUARD) if machine_id() in C.MEMGUARD_MACHINES else dict(max_gb=float("inf"), min_free=0.0)
 
 
 def machine() -> tuple[int, float]:
@@ -48,7 +72,8 @@ def policy(perf_cores: int | None = None, ram_gb: float | None = None, env: dict
     except (KeyError, ValueError):
         pass
     workers = max(1, min(workers, C.MAX_WORKERS))
-    return dict(workers=workers, max_gb=round(min(C.MEMGUARD["max_gb"], 0.4 * ram_gb), 1), min_free=C.MEMGUARD["min_free"], perf_cores=int(perf_cores), ram_gb=round(ram_gb, 1))
+    lim = guard_limits()
+    return dict(workers=workers, max_gb=round(min(lim["max_gb"], 0.4 * ram_gb), 1), min_free=lim["min_free"], perf_cores=int(perf_cores), ram_gb=round(ram_gb, 1))
 
 
 def budgets(pol: dict | None = None) -> dict:

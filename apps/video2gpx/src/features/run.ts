@@ -19,7 +19,7 @@ export const toolsReady = (e: EnvCheck | null) => pipelineReady(e) && e!.ffmpeg.
 const EXIT: Record<number, string> = {
   1: "Interner Fehler in der Pipeline (Einzelheiten in logs/ im Projektordner).",
   2: "Ungültige Eingaben oder fehlende Dateien (Video, Karte, Ausschnitt).",
-  3: "Zu wenig Arbeitsspeicher für diesen Ausschnitt (oder zu wenig freier Speicher beim Start). Bitte einen kleineren Ausschnitt wählen oder andere Programme schließen.",
+  3: "Zu wenig Arbeitsspeicher für diesen Ausschnitt. Bitte einen kleineren Ausschnitt oder eine kleinere Kartendatei wählen oder andere Programme schließen.",
   4: "Datenproblem: Der Ausschnitt liegt nicht in der Kartendatei oder enthält keine Straßen.",
   130: "Abgebrochen. Mit „Fortsetzen“ geht es beim letzten fertigen Schritt weiter.",
 };

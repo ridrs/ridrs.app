@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Frozen copy of tools/memguard.py (only change: main(argv), so the packaged sidecar can run it as a subcommand).
+# Frozen copy of tools/memguard.py (changes: main(argv), so the packaged sidecar can run it as a subcommand; a command killed by a signal exits 128 + signal,
+# as in a shell, instead of a negative code; limits of inf / 0 switch the checks off, cli.Run.run_worker passes them off the maintainer's machine).
 """Run a command and kill its whole process group before it can exhaust the Mac's memory.
 
     python tools/memguard.py --max-gb 12 --min-free 20 -- <command> [args...]
@@ -85,7 +86,7 @@ def main(argv=None) -> int:
             _fwd(signal.SIGTERM, None)
         rss = group_rss_gb(pgid)
         peak = max(peak, rss)
-        free = free_percent()
+        free = free_percent() if a.min_free > 0 else None   # off (0): no memory_pressure call every 2 s
         if rss > a.max_gb:
             reason = f"process group RSS {rss:.1f} GB > {a.max_gb} GB"
         elif free is not None and free < a.min_free:
@@ -106,7 +107,7 @@ def main(argv=None) -> int:
             print(f"memguard: peak group RSS {peak:.1f} GB", file=sys.stderr)
             return 137
     print(f"memguard: done, exit {p.returncode}, peak group RSS {peak:.1f} GB", file=sys.stderr)
-    return p.returncode
+    return 128 - p.returncode if p.returncode < 0 else p.returncode
 
 
 if __name__ == "__main__":

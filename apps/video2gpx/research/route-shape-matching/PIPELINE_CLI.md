@@ -59,7 +59,7 @@ The scan grid is f_eff 250-600 x kappa 0.8-3.5. If the best cell lies on an edge
 | 6 | `refine` | posterior mean and spread, curve anchors, quality gate, robust RTS fusion, one position per second | forward / backward passes of the path posterior, then phases |
 | 7 | `gpx` | driving line, GPX, route points, project file | phases |
 
-Each step runs as a subprocess `python -m rsm.pipeline _memguard --max-gb 12 --min-free 25 -- python -m rsm.pipeline _step <id> --dir DIR` (a frozen copy of `tools/memguard.py`: the group is killed above 12 GB resident or below 25 % system-free memory; also when the sidecar dies). Heavy pools use at most 4 workers. One step at a time.
+Each step runs as a subprocess `python -m rsm.pipeline _memguard --max-gb 12 --min-free 25 -- python -m rsm.pipeline _step <id> --dir DIR` (a frozen copy of `tools/memguard.py`: the group is killed above 12 GB resident or below 25 % system-free memory; also when the sidecar dies). **The limits hold on the maintainer's machine only** (maintainer decision 2026-11-20; `config.MEMGUARD_MACHINES`, sha256 of the IOPlatformUUID or `/etc/machine-id`, `resources.guard_limits()`): everywhere else the guard runs with `--max-gb inf --min-free 0` and only forwards cancel and stops orphans, so the pipeline uses memory like any other program. Heavy pools use at most 4 workers. One step at a time.
 
 ## Fixed rules
 
@@ -109,7 +109,7 @@ Each step runs as a subprocess `python -m rsm.pipeline _memguard --max-gb 12 --m
 | 0 | finished (any verdict) |
 | 1 | internal error (traceback in `logs/`) |
 | 2 | bad arguments or missing files (video, pbf, bbox, retime on an unfinished run) |
-| 3 | resource: memory pre-check above 4 GB, memguard kill (12 GB / 25 % free), or too little free memory at start |
+| 3 | resource: memory pre-check above 4 GB, a step killed by the operating system (SIGKILL, out of memory), or on the maintainer's machine only: memguard kill (12 GB / 25 % free) or too little free memory at start |
 | 4 | data problem: bbox not inside the extract, no roads in the area, `FileNotFoundError`/`RuntimeError` in a step |
 | 130 | cancelled (SIGTERM/SIGINT): the running step is stopped, `--resume` continues |
 
@@ -134,7 +134,7 @@ A step is skipped when `steps/<id>.done.json` exists and its input hash (video s
 
 ## Resource behaviour
 
-Peak group RSS per step is in `project.json` (`steps.<id>.peak_gb`) and the result summary. At most 4 worker processes (`fork` pools in steps 1, 2, 4, 5; step 1 takes `resources.policy()["workers"]`, which `RSM_MAX_WORKERS` can lower). Free system memory below 30 % at start aborts with exit 3. Nothing runs after the sidecar exits: memguard and the worker are killed when their parent disappears.
+Peak group RSS per step is in `project.json` (`steps.<id>.peak_gb`) and the result summary. At most 4 worker processes (`fork` pools in steps 1, 2, 4, 5; step 1 takes `resources.policy()["workers"]`, which `RSM_MAX_WORKERS` can lower). On the maintainer's machine only, free system memory below 30 % at start aborts with exit 3. Nothing runs after the sidecar exits: memguard and the worker are killed when their parent disappears.
 
 ## Parallel motion (step 1, 2026-11-16; `vmsx.motion.analyse_parallel`, `MOTION_PARALLEL` in config.py)
 
