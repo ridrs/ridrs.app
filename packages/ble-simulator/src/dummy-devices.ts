@@ -28,10 +28,15 @@ export interface DummyDevice {
   readonly profile: DummyProfile;
   /** Power set by the developer; overrides the profile's power while set. */
   readonly watts?: number;
+  /** Cadence set by the developer; overrides the profile's cadence while set. */
+  readonly rpm?: number;
 }
 
 /** The power a developer can set a dummy to; FTMS Indoor Bike Data carries it as sint16. */
 export const DUMMY_WATTS_RANGE = Object.freeze({ min: 0, max: 2000 });
+
+/** The cadence a developer can set a dummy to; FTMS carries it as uint16 in 0.5 rpm units. */
+export const DUMMY_RPM_RANGE = Object.freeze({ min: 0, max: 250 });
 
 /** FTMS Indoor Bike Data with instantaneous cadence (0.5 rpm units) and power, no speed. */
 function indoorBikeData(watts: number, rpm: number): Uint8Array {
@@ -94,10 +99,12 @@ export class DummyDevices {
         trainer.notifyIndoorBikeData(indoorBikeData(220, 92).subarray(0, 3));
         return;
       }
-      const set = this.running.get(device.peripheralId)?.device.watts;
+      const current = this.running.get(device.peripheralId)?.device;
       const watts =
-        set ?? (profile === 'ramp' ? Math.min(300, 100 + 10 * Math.floor(t / 3000)) : 220);
-      trainer.notifyIndoorBikeData(indoorBikeData(watts, profile === 'ramp' ? 90 : 92));
+        current?.watts ??
+        (profile === 'ramp' ? Math.min(300, 100 + 10 * Math.floor(t / 3000)) : 220);
+      const rpm = current?.rpm ?? (profile === 'ramp' ? 90 : 92);
+      trainer.notifyIndoorBikeData(indoorBikeData(watts, rpm));
     };
     timers.push(setInterval(tick, PACKET_INTERVAL_MS));
     this.changed();
@@ -114,6 +121,17 @@ export class DummyDevices {
       Math.min(DUMMY_WATTS_RANGE.max, Math.max(DUMMY_WATTS_RANGE.min, watts)),
     );
     running.device = { ...running.device, watts: clamped };
+    this.changed();
+  }
+
+  /** Sets the cadence the dummy reports from its next packet on, in place of its profile's. */
+  setRpm(peripheralId: string, rpm: number): void {
+    const running = this.running.get(peripheralId);
+    if (!running) {
+      return;
+    }
+    const clamped = Math.round(Math.min(DUMMY_RPM_RANGE.max, Math.max(DUMMY_RPM_RANGE.min, rpm)));
+    running.device = { ...running.device, rpm: clamped };
     this.changed();
   }
 

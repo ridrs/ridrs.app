@@ -4,6 +4,7 @@
 
 import {
   DUMMY_PROFILES,
+  DUMMY_RPM_RANGE,
   DUMMY_WATTS_RANGE,
   type DummyDevice,
   DummyDevices,
@@ -23,55 +24,101 @@ export function withDummyDevices(real: BleCentral): { central: BleCentral; dummi
   return { central, dummies };
 }
 
-/** Where the controls start before the developer sets a power: the steady profile's 220 W. */
-const DEFAULT_WATTS = 220;
-const WATTS_STEP = 10;
+/** One slider with ± buttons; shows "profile" until the developer sets a value. */
+function ValueControls({
+  device,
+  label,
+  unit,
+  value,
+  fallback,
+  min,
+  max,
+  step,
+  buttonStep,
+  set,
+}: {
+  readonly device: DummyDevice;
+  readonly label: string;
+  readonly unit: string;
+  readonly value: number | undefined;
+  /** Where the slider starts before the developer sets a value: the steady profile's. */
+  readonly fallback: number;
+  readonly min: number;
+  readonly max: number;
+  readonly step: number;
+  readonly buttonStep: number;
+  readonly set: (value: number) => void;
+}) {
+  const current = value ?? fallback;
+  return (
+    <div style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '4px 0 8px' }}>
+      <button
+        type="button"
+        aria-label={`${device.name} −${buttonStep} ${unit}`}
+        onClick={() => set(current - buttonStep)}
+      >
+        −{buttonStep}
+      </button>
+      <input
+        type="range"
+        aria-label={`${device.name} ${label}`}
+        min={min}
+        max={max}
+        step={step}
+        value={current}
+        onChange={(e) => set(Number(e.target.value))}
+        style={{ flex: 1, minWidth: 0 }}
+      />
+      <button
+        type="button"
+        aria-label={`${device.name} +${buttonStep} ${unit}`}
+        onClick={() => set(current + buttonStep)}
+      >
+        +{buttonStep}
+      </button>
+      <span
+        style={{ minWidth: '4.5em', textAlign: 'right', opacity: value === undefined ? 0.7 : 1 }}
+      >
+        {value === undefined ? 'profile' : `${value} ${unit}`}
+      </span>
+    </div>
+  );
+}
 
-function WattControls({
+function DeviceControls({
   dummies,
   device,
 }: {
   readonly dummies: DummyDevices;
   readonly device: DummyDevice;
 }) {
-  const watts = device.watts ?? DEFAULT_WATTS;
-  const set = (value: number) => dummies.setWatts(device.peripheralId, value);
   return (
-    <div style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '4px 0 8px' }}>
-      <button
-        type="button"
-        aria-label={`${device.name} −${WATTS_STEP} W`}
-        onClick={() => set(watts - WATTS_STEP)}
-      >
-        −{WATTS_STEP}
-      </button>
-      <input
-        type="range"
-        aria-label={`${device.name} power`}
+    <>
+      <ValueControls
+        device={device}
+        label="power"
+        unit="W"
+        value={device.watts}
+        fallback={220}
         min={DUMMY_WATTS_RANGE.min}
         max={1000}
         step={5}
-        value={watts}
-        onChange={(e) => set(Number(e.target.value))}
-        style={{ flex: 1, minWidth: 0 }}
+        buttonStep={10}
+        set={(v) => dummies.setWatts(device.peripheralId, v)}
       />
-      <button
-        type="button"
-        aria-label={`${device.name} +${WATTS_STEP} W`}
-        onClick={() => set(watts + WATTS_STEP)}
-      >
-        +{WATTS_STEP}
-      </button>
-      <span
-        style={{
-          minWidth: '4.5em',
-          textAlign: 'right',
-          opacity: device.watts === undefined ? 0.7 : 1,
-        }}
-      >
-        {device.watts === undefined ? 'profile' : `${device.watts} W`}
-      </span>
-    </div>
+      <ValueControls
+        device={device}
+        label="cadence"
+        unit="rpm"
+        value={device.rpm}
+        fallback={92}
+        min={DUMMY_RPM_RANGE.min}
+        max={150}
+        step={1}
+        buttonStep={5}
+        set={(v) => dummies.setRpm(device.peripheralId, v)}
+      />
+    </>
   );
 }
 
@@ -110,7 +157,7 @@ export function DummyPanel({ dummies }: { readonly dummies: DummyDevices }) {
               Remove
             </button>
           </div>
-          <WattControls dummies={dummies} device={d} />
+          <DeviceControls dummies={dummies} device={d} />
         </div>
       ))}
     </div>

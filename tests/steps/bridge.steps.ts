@@ -767,6 +767,18 @@ When(
   },
 );
 
+When(
+  'the developer sets the dummy trainer {string} to {int} rpm',
+  async function (this: RidrsWorld, name: string, rpm: number) {
+    const device = dummies(this)
+      .list()
+      .find((d) => d.name === name);
+    assert.ok(device, `Expected a dummy trainer "${name}"`);
+    dummies(this).setRpm(device.peripheralId, rpm);
+    await this.settle();
+  },
+);
+
 // ---- Pairing by QR code --------------------------------------------------------------------
 
 function latestOfferUri(world: RidrsWorld): string | null | undefined {
