@@ -18,7 +18,6 @@ use ridrs_media::commands as media;
 use ridrs_media::protocol as media_protocol;
 use ridrs_secrets::commands as secrets;
 
-#[cfg(desktop)]
 use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
