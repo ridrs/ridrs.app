@@ -1,38 +1,18 @@
 @devices @ui
-Feature: The devices tile on the main screen
-  The main screen shows a tile with one row per kind of device: trainer, power and heart rate,
-  each with its state. The trainer measures power too and is the only source of power so far, so
-  the power row shows the trainer, the same way as in its own row: searching while the trainer
-  is searched for. A row opens the device setup with that kind's details; All devices opens the
-  setup with one row per kind. Close (or Done, once everything is connected) leads back to the
-  main screen.
+Feature: The device setup, opened from the device status at the top
+  The device status among the global actions opens the device setup: one row per kind of
+  device, with its state. The trainer measures power too and is the only source of power so far,
+  so the power row shows the trainer, the same way as in its own row. Close (or Done, once
+  everything is connected) leads back to the main screen. The main screen has no devices tile.
 
   Background:
     Given the ridrs plugins "activity-session, ui-main-screen, ui-tile-ride-start, ui-activity-screen, ui-devices" together with a test device plugin "test-device"
     And the host has started
     And the ridrs UI is shown
 
-  Scenario: Without devices the tile invites the rider to set them up
-    Then the devices tile says "Set up your devices"
-
-  Scenario: The tile shows one row per kind
-    When "test-device" reports its "trainer" "KICKR CORE 1234" as "connected"
-    And "test-device" reports its "heart-rate" "HRM-Pro 42" as "searching"
-    Then the devices tile shows:
-      | device     | state     |
-      | Trainer    | connected |
-      | Power      | connected |
-      | Heart rate | searching |
-
-  Scenario: All devices opens the device setup
+  Scenario: The device status opens the device setup
     When I open the device setup from the main screen
     Then the "setup" screen is shown
-
-  Scenario: A row opens the details of its kind
-    Given "test-device" reported its "heart-rate" "HRM-Pro 42" as "connected"
-    When I open the "Heart rate" row of the devices tile
-    Then the "setup" screen is shown
-    And the details are headed "Heart Rate Monitor"
 
   Scenario: The device setup shows one row per kind
     Given "test-device" reported its "trainer" "KICKR CORE 1234" as "connected"
@@ -53,14 +33,6 @@ Feature: The devices tile on the main screen
       | Smart Trainer      | KICKR CORE 1234                 | Reconnecting… |
       | Heart Rate Monitor | e.g. Polar, Garmin, Apple Watch | Not set up    |
 
-  Scenario: While the trainer is searched for, power is searched for too
-    When "test-device" reports its "trainer" "KICKR CORE 1234" as "searching"
-    Then the devices tile shows:
-      | device     | state     |
-      | Trainer    | searching |
-      | Power      | searching |
-      | Heart rate | none      |
-
   Scenario: Kinds without a device are not set up
     When I open the device setup from the main screen
     Then the device setup shows:
@@ -80,17 +52,6 @@ Feature: The devices tile on the main screen
     When I press the button at the end of the device setup
     Then the "main" screen is shown
 
-  Scenario: Back on the main screen the tile still knows every device
-    Given "test-device" reported its "trainer" "KICKR CORE 1234" as "connected"
-    And "test-device" reported its "heart-rate" "HRM-Pro 42" as "connected"
-    And I open the device setup from the main screen
-    When I press "Done"
-    Then the devices tile shows:
-      | device     | state     |
-      | Trainer    | connected |
-      | Power      | connected |
-      | Heart rate | connected |
-
-  Scenario: The main screen does not know the tile
-    Then the tile "ui-devices/devices" is shown on the main screen
+  Scenario: The main screen shows no devices tile and does not know the setup
+    Then no contribution "ui-devices/devices" is mounted
     And the manifest and the client of "ui-main-screen" mention none of "ui-devices, setup"

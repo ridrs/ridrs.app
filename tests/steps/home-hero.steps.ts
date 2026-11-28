@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import assert from 'node:assert/strict';
+import { resolve } from 'node:path';
+import { Given, Then, When } from '@cucumber/cucumber';
+import { waitFor, within } from '@testing-library/dom';
+import type { RidrsWorld } from '../support/world.ts';
+
+const FIXTURES = resolve(import.meta.dirname, '../fixtures/plugins/home-hero');
+
+function hero(world: RidrsWorld): HTMLElement {
+  const view = world.uiViews[0];
+  assert.ok(view, 'Expected the ridrs UI to be shown');
+  return within(view.root).getByTestId('main-hero');
+}
+
+/** Sets the next ride as the menu does after a drop: through `ride.next-set`, as a UI client. */
+async function setNextRide(world: RidrsWorld, ride: object): Promise<void> {
+  await world
+    .ensureHost()
+    .callService('ride.next-set', { key: 'next', ride }, { pluginId: 'ui-bridge' });
+  await world.flushState();
+  await world.settle();
+}
+
+Given('the hero fixture routes are installed', function (this: RidrsWorld) {
+  this.extraPluginDirs.push(FIXTURES);
+});
+
+When("the next ride's route is {string}", async function (this: RidrsWorld, title: string) {
+  // The fixture's route ids are their titles in lower case, words joined by dashes.
+  const route = title.toLowerCase().replaceAll(' ', '-');
+  await setNextRide(this, {
+    route: {
+      offer: `fixture-hero/${route}`,
+      world: { landscape: 'fixture-hero/landscape', route },
+      title,
+    },
+  });
+});
+
+When('the next ride holds no route any more', async function (this: RidrsWorld) {
+  await setNextRide(this, {});
+});
+
+Then("the hero shows ridrs' own picture", async function (this: RidrsWorld) {
+  await waitFor(() => {
+    const picture = hero(this).querySelector('img');
+    assert.ok(picture, 'The hero shows no picture');
+    assert.match(picture.getAttribute('src') ?? '', /\/assets\/pictures\/hero\.jpg$/);
+  });
+});
+
+Then(
+  "the hero shows the route's picture {string}",
+  async function (this: RidrsWorld, file: string) {
+    await waitFor(() => {
+      const src = hero(this).querySelector('img')?.getAttribute('src') ?? '';
+      assert.ok(src.endsWith(`/fixture-hero-routes/${file}`), `The hero shows ${src}`);
+    });
+  },
+);
+
+Then("the hero's credits read {string}", async function (this: RidrsWorld, credits: string) {
+  await waitFor(() =>
+    assert.equal(hero(this).querySelector('[data-credits]')?.textContent?.trim(), credits),
+  );
+});
+
+Then('the hero shows no credits', async function (this: RidrsWorld) {
+  await this.settle();
+  assert.equal(hero(this).querySelector('[data-credits]'), null, 'The hero shows credits');
+});
+
+Then('the hero is not shown', async function (this: RidrsWorld) {
+  const view = this.uiViews[0];
+  assert.ok(view, 'Expected the ridrs UI to be shown');
+  // A boolean, not the element: a failure must not print the whole headless DOM.
+  await waitFor(() =>
+    assert.ok(view.root.querySelector('[data-testid="main-hero"]') === null, 'The hero is shown'),
+  );
+});

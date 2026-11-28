@@ -21,11 +21,6 @@
     ],
     "contributions": [
       {
-        "id": "devices",
-        "extensionPoint": "main/tile",
-        "export": "DevicesTile"
-      },
-      {
         "id": "status",
         "extensionPoint": "main/action",
         "export": "DevicesAction"

@@ -368,3 +368,13 @@ export function describeCompanion(bridge: BridgeStatus, text: Messages): Compani
     ...(bridge.reason ? { reason: text.bridgeReasons[bridge.reason] ?? bridge.reason } : {}),
   };
 }
+
+/** The worst tone of the rows: one device that needs the rider colours the device status. */
+export function overall(rows: readonly DeviceRow[]): Tone {
+  for (const tone of ['warn', 'busy', 'ok'] as const) {
+    if (rows.some((row) => row.tone === tone)) {
+      return tone;
+    }
+  }
+  return 'none';
+}

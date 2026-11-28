@@ -17,6 +17,7 @@
         "extensionPoints": [
           "main/menu",
           "main/top-bar",
+          "main/backdrop",
           "main/action",
           "main/overlay",
           "main/tile"

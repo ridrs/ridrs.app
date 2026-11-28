@@ -11,11 +11,10 @@ import type { UiComponent, UiContext } from '@ridrs/ui-sdk';
 import { useMessages } from '@ridrs/ui-sdk/react';
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { type BridgeStatus, describeDevices, type Readings } from './devices.ts';
+import { type BridgeStatus, describeDevices, overall, type Readings } from './devices.ts';
 import { messages } from './i18n/index.ts';
 import { useDevices } from './links.ts';
 import { DeviceSetupView } from './setup.tsx';
-import { DevicesTileView, overall } from './tile.tsx';
 
 
 /**
@@ -60,10 +59,6 @@ function useBridge(ctx: UiContext): BridgeStatus | undefined {
     [ctx],
   );
   return bridge;
-}
-
-function Tile({ ctx }: { readonly ctx: UiContext }) {
-  return <DevicesTileView ctx={ctx} devices={useDevices(ctx)} />;
 }
 
 /** From Lucide (ISC, see the folder's LICENSE), painted as a mask in the text colour. */
@@ -114,12 +109,6 @@ function Setup({ ctx }: { readonly ctx: UiContext }) {
     />
   );
 }
-
-export const DevicesTile: UiComponent = (container, ctx) => {
-  const root = createRoot(container);
-  root.render(<Tile ctx={ctx} />);
-  return () => root.unmount();
-};
 
 export const DevicesAction: UiComponent = (container, ctx) => {
   const root = createRoot(container);

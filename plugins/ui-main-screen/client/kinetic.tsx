@@ -73,7 +73,7 @@ const CSS = `
 /* A selected chip is filled light, never cyan: cyan is the focus ring, and selected is not focused. */
 :root .pv-chip[aria-pressed="true"] {
   background: var(--ridrs-text) !important; color: var(--ridrs-accent-text) !important; }
-:root :is(.pv-teaser-title, .dt-title, [data-tile] :is(h2, h3, [class$="-title"]):not(.rs-title)) {
+:root :is(.pv-teaser-title, [data-tile] :is(h2, h3, [class$="-title"]):not(.rs-title)) {
   font-weight: 400 !important; font-size: var(--ridrs-size-title); line-height: 1.05; letter-spacing: -.02em; }
 :root ${LABEL} { font-family: var(--ridrs-font-mono) !important; color: var(--ridrs-info) !important;
   font-size: var(--ridrs-size-label); font-style: normal; font-weight: 500; letter-spacing: .12em;

@@ -9,7 +9,7 @@ const contributionKey = z.string().regex(/^[^/\s]+\/[^/\s]+$/, 'Expected "<plugi
 const span = z.number().int().min(1).max(12);
 
 /**
- * Which contribution fills the menu, the top bar, which global actions sit beside the top bar and
+ * Which contribution fills the menu, the top bar and the backdrop behind it, which global actions sit beside the top bar and
  * which tiles, in which order and how wide, which screens the content area shows instead of the
  * tiles, beside the menu and the actions (ADR 0058), and which screens a dialog shows over the
  * page, leaving it as it is (ADR 0071). The layout is configuration: the screen's code never names
@@ -20,6 +20,8 @@ export const layoutSchema = z
     version: z.literal(1),
     menu: contributionKey.optional(),
     topBar: contributionKey.optional(),
+    /** A picture behind the top bar and the first row of tiles, on the tiles' page only. */
+    backdrop: contributionKey.optional(),
     actions: z.array(contributionKey).default([]),
     tiles: z.array(
       z.strictObject({

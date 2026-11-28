@@ -8,6 +8,8 @@ export const en = {
     evening: 'Good evening',
   },
   question: 'Ready for your next ride?',
+  /** The credits of the next route's picture, as its provider gives them. */
+  routeCredits: (author: string, source: string, license: string) => `Photo: ${author}, ${source}, ${license}`,
 };
 
 export type Messages = typeof en;

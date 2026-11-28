@@ -16,7 +16,7 @@ Feature: The main screen's layout
   layout observes and read the spans the layout declares.
 
   Background:
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-devices, ui-ride-recovery" together with a test device plugin "test-device"
+    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-devices, ui-ride-recovery, ui-area-ride, ui-route-profile, ui-landscape-demo" together with a test device plugin "test-device"
     And the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown
@@ -29,8 +29,9 @@ Feature: The main screen's layout
     Then the main screen's breakpoint is "wide"
     And the main screen shows the tiles:
       | tile                          | columns |
-      | ui-tile-ride-start/ride-start | 8       |
-      | ui-devices/devices            | 4       |
+      | ui-tile-ride-start/ride-start | 12      |
+      | ui-area-ride/ride-again       | 4       |
+      | ui-area-ride/routes           | 12      |
 
   Scenario: A tile with nothing to show takes no space
     Then the tile "ui-ride-recovery/interrupted-ride" is mounted but hidden
@@ -39,20 +40,23 @@ Feature: The main screen's layout
     Given the plugin directory "tests/fixtures/plugins/extra-tile" is added and its plugin "fixture-ui-extra-tile" is started
     Then the main screen shows the tiles:
       | tile                          | columns |
-      | ui-tile-ride-start/ride-start | 8       |
-      | ui-devices/devices            | 4       |
+      | ui-tile-ride-start/ride-start | 12      |
+      | ui-area-ride/ride-again       | 4       |
+      | ui-area-ride/routes           | 12      |
     And no contribution "fixture-ui-extra-tile/extra" is mounted
 
   Scenario: A named tile of a stopped plugin leaves no gap and comes back in its place
     When the plugin "ui-tile-ride-start" is stopped
     Then the main screen shows the tiles:
-      | tile               | columns |
-      | ui-devices/devices | 4       |
+      | tile                    | columns |
+      | ui-area-ride/ride-again | 4       |
+      | ui-area-ride/routes     | 12      |
     When the plugin "ui-tile-ride-start" is started
     Then the main screen shows the tiles:
       | tile                          | columns |
-      | ui-tile-ride-start/ride-start | 8       |
-      | ui-devices/devices            | 4       |
+      | ui-tile-ride-start/ride-start | 12      |
+      | ui-area-ride/ride-again       | 4       |
+      | ui-area-ride/routes           | 12      |
 
   Scenario: A medium width keeps the top bar and uses the medium spans
     Given the main screen is 1000 px wide
@@ -61,7 +65,8 @@ Feature: The main screen's layout
     And the main screen shows the tiles:
       | tile                          | columns |
       | ui-tile-ride-start/ride-start | 12      |
-      | ui-devices/devices            | 6       |
+      | ui-area-ride/ride-again       | 6       |
+      | ui-area-ride/routes           | 12      |
 
   Scenario: A compact width drops the top bar and stacks the tiles
     Given the main screen is 400 px wide
@@ -70,15 +75,16 @@ Feature: The main screen's layout
     And the main screen shows the tiles:
       | tile                          | columns |
       | ui-tile-ride-start/ride-start | 12      |
-      | ui-devices/devices            | 12      |
+      | ui-area-ride/ride-again       | 12      |
+      | ui-area-ride/routes           | 12      |
 
   Scenario: The arrows walk through the menu first, then the global actions, then the tiles
+    When I press the arrow key "Down"
+    Then the focus is on "Ride"
     When I press the arrow key "Down"
     Then the focus is on "Devices"
     When I press the arrow key "Down"
     Then the focus is on "Start ride"
-    When I press the arrow key "Down"
-    Then the focus is on "Set up your devices"
 
   Scenario: A dialog screen the layout names opens over the tiles, and the menu stays
     When I press "Devices"
@@ -91,4 +97,4 @@ Feature: The main screen's layout
     Then the top bar greets the rider for the time of day
 
   Scenario: The main screen does not know what fills it
-    Then the manifest and the client of "ui-main-screen" mention none of "ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-devices, ui-ride-recovery, ui-training-plan, setup"
+    Then the manifest and the client of "ui-main-screen" mention none of "ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-devices, ui-ride-recovery, ui-area-ride, ui-training-plan, setup"

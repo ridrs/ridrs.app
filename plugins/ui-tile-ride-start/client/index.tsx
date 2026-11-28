@@ -22,9 +22,15 @@ const PLAY = new URL('./assets/icons/play.svg', import.meta.url).href;
 /** Drawn with the main screen's tokens (ADR 0058); the fallbacks keep it readable without them. */
 const CSS = `
 .rs-tile { display: flex; flex-direction: column; justify-content: flex-end; gap: 20px; height: 100%;
-  min-height: 240px; padding: 28px 32px; border: 0;
+  min-height: 240px; max-width: 760px; padding: 28px 32px; border: 0;
   border-radius: var(--ridrs-radius-lg); box-shadow: var(--ridrs-edge); color: var(--ridrs-text);
   background: var(--ridrs-card); }
+/* Over the picture behind the greeting the tile is glass: the navy card, letting the picture through.
+   It keeps to the left of its row, so the picture shows beside it. */
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .rs-tile { background: linear-gradient(160deg, rgb(27 45 77 / .42), rgb(13 22 38 / .62));
+    backdrop-filter: blur(14px) saturate(1.15); -webkit-backdrop-filter: blur(14px) saturate(1.15); }
+}
 .rs-eyebrow { margin: 0; color: var(--ridrs-text-muted); font-size: 14px; font-weight: 500;
   letter-spacing: .08em; text-transform: uppercase; }
 .rs-title { margin: 4px 0 0; font-size: 32px; font-weight: 500; line-height: 1.15; }

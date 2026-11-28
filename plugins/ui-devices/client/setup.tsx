@@ -14,7 +14,6 @@ import {
 import type { UiContext } from '@ridrs/ui-sdk';
 import { useMessages } from '@ridrs/ui-sdk/react';
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
-import { takeRequestedDetails } from './details-request.ts';
 import { useDeviceRequests, useDiscovery } from './links.ts';
 import {
   BUTTON_FACES,
@@ -1132,8 +1131,7 @@ export function DeviceSetupView({
   readonly bridge?: BridgeStatus;
 }) {
   const text = useMessages(ctx, messages);
-  // The devices tile may have asked for the details of a kind.
-  const [open, setOpen] = useState<Open | undefined>(takeRequestedDetails);
+  const [open, setOpen] = useState<Open | undefined>();
   // The row whose details were open last gets the focus back when they close.
   const opened = useRef<Open | undefined>(open);
   // A thought on the heart, another each time the details open; the UI only, never the ride.

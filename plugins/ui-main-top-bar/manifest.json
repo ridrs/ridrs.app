@@ -15,10 +15,17 @@
         "id": "top-bar",
         "extensionPoint": "main/top-bar",
         "export": "TopBar"
+      },
+      {
+        "id": "hero",
+        "extensionPoint": "main/backdrop",
+        "export": "Hero"
       }
     ],
     "state": [
-      "app.language"
+      "app.language",
+      "ride.next",
+      "route.offer"
     ]
   }
 }

@@ -39,9 +39,7 @@ Feature: Using the UI with arrow keys, Enter and Back
 
   Scenario: Enter activates the focused control
     When I press the arrow key "Down"
-    And I press the arrow key "Down"
-    And I press the arrow key "Down"
-    Then the focus is on "Set up your devices"
+    Then the focus is on "Devices"
     When I press Enter
     Then the "setup" screen is shown
 
@@ -65,7 +63,7 @@ Feature: Using the UI with arrow keys, Enter and Back
 
   Scenario: The device setup is used with the keyboard alone
     Given "test-device" reported its "heart-rate" "HRM-Pro 42" as "connected"
-    And I move the focus to "All devices"
+    And I move the focus to "Devices"
     And I press Enter
     Then the focus is on the "Power Meter" row
     When I press the arrow key "Down"

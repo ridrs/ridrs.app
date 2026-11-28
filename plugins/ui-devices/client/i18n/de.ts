@@ -112,8 +112,6 @@ export const de: Messages = {
     error: 'Verbindung fehlgeschlagen',
   },
   devices: 'Geräte',
-  setUp: 'Geräte einrichten',
-  allDevices: 'Alle Geräte',
   titleStart: 'Verbinde deine',
   titleEnd: 'Geräte',
   back: 'Zurück',

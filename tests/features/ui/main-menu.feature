@@ -29,7 +29,6 @@ Feature: The main menu
     Then the main screen shows the tiles:
       | tile                          | columns |
       | ui-tile-ride-start/ride-start | 12      |
-      | ui-devices/devices            | 6       |
       | ui-area-ride/ride-again       | 6       |
       | ui-area-ride/routes           | 12      |
 

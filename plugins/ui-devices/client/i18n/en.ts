@@ -119,8 +119,6 @@ export const en = {
     error: 'connection failed',
   } as Readonly<Record<string, string>>,
   devices: 'Devices',
-  setUp: 'Set up your devices',
-  allDevices: 'All devices',
   titleStart: 'Connect Your',
   titleEnd: 'Devices',
   back: 'Back',

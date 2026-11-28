@@ -47,7 +47,13 @@ const CSS = `
 .ms-column { grid-area: main; position: relative; display: flex; flex-direction: column; min-width: 0;
   min-height: 0; overflow: auto; }
 .ms-actions { flex: none; display: flex; gap: 10px; }
-.ms-head { padding: var(--ridrs-page-top) 40px 0; }
+.ms-head { position: relative; z-index: 1; padding: var(--ridrs-page-top) 40px 0; }
+/* The backdrop lies behind the top bar and the first row of tiles and scrolls with them; what fills
+   it fades into the page itself. */
+.ms-backdrop { position: absolute; top: 0; left: 0; right: 0; z-index: 0; height: clamp(460px, 70vh, 720px);
+  overflow: hidden; }
+.ms-backdrop > [data-contribution] { height: 100%; }
+.ms-root[data-breakpoint="compact"] .ms-backdrop { height: clamp(300px, 52vh, 420px); }
 .ms-root[data-breakpoint="compact"] .ms-head { padding: 12px 16px 0; }
 .ms-actions [data-contribution] { display: contents; }
 .ms-actions [data-action] { position: relative; display: grid; place-items: center; width: 44px;
@@ -62,7 +68,7 @@ const CSS = `
 .ms-actions [data-action-tone="ok"] { background: var(--ridrs-ok); }
 .ms-actions [data-action-tone="busy"] { background: var(--ridrs-info); }
 .ms-actions [data-action-tone="warn"] { background: var(--ridrs-warn); }
-.ms-main { display: flex; flex-direction: column; gap: 24px; padding: 24px 40px 32px; }
+.ms-main { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 24px; padding: 24px 40px 32px; }
 .ms-root[data-breakpoint="compact"] .ms-main { padding: 16px; }
 .ms-outlet { flex: 1 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
 .ms-outlet[hidden] { display: none; }
@@ -153,6 +159,12 @@ function Cell({ ctx, tile, columns }: { readonly ctx: UiContext; readonly tile: 
 function TopBar({ ctx, contribution, hidden }: { readonly ctx: UiContext; readonly contribution: string; readonly hidden: boolean }) {
   const topBar = useSlot(ctx, 'main/top-bar', contribution);
   return <header data-testid="slot-main-top-bar" ref={topBar} hidden={hidden} />;
+}
+
+/** The configured backdrop: behind the top bar and the first tiles, on the tiles' page only. */
+function Backdrop({ ctx, contribution }: { readonly ctx: UiContext; readonly contribution: string }) {
+  const backdrop = useSlot(ctx, 'main/backdrop', contribution);
+  return <div className="ms-backdrop" data-testid="slot-main-backdrop" ref={backdrop} />;
 }
 
 /** One global action of the layout: a `button[data-action]` that the actions row styles. */
@@ -292,7 +304,8 @@ function MainScreenView({ ctx, layout, view }: { readonly ctx: UiContext; readon
   );
 
   // Reading order is the keyboard's order (ADR 0045): the bar across the top with the menu and
-  // the global actions (ADR 0120; the top bar holds nothing to focus), the top bar, then the tiles
+  // the global actions (ADR 0120; the top bar holds nothing to focus), the backdrop (a picture and
+  // its credits, nothing to focus), the top bar, then the tiles
   // or the screen in the content area, then the dialog. The top bar and the tiles are unmounted
   // while another screen is there; the bar stays.
   // Beneath a dialog the page is inert and hidden from assistive technology.
@@ -311,6 +324,7 @@ function MainScreenView({ ctx, layout, view }: { readonly ctx: UiContext; readon
         ) : null}
       </div>
       <div className="ms-column" inert={open} aria-hidden={open || undefined}>
+        {layout.backdrop && !framing ? <Backdrop ctx={ctx} contribution={layout.backdrop} /> : null}
         {layout.topBar && !framing ? (
           <div className="ms-head">
             <TopBar ctx={ctx} contribution={layout.topBar} hidden={breakpoint === 'compact'} />

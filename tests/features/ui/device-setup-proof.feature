@@ -44,15 +44,6 @@ Feature: The device setup shows the controller once found, and proof of every de
     When I open the device setup from the main screen
     Then the device setup says "Everything is connected."
 
-  Scenario: The devices tile keeps its three rows
-    When "test-device" reports its "controller" "Zwift Ride" as "connected"
-    And "test-device" reports its "trainer" "KICKR CORE 1234" as "connected"
-    Then the devices tile shows:
-      | device     | state     |
-      | Trainer    | connected |
-      | Power      | connected |
-      | Heart rate | none      |
-
   Scenario: Connected devices prove that they work in their status
     Given "test-device" reported its "trainer" "KICKR CORE 1234" as "connected"
     And "test-device" reported its "heart-rate" "HRM-Pro 42" as "connected"

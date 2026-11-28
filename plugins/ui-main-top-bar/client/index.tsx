@@ -40,3 +40,5 @@ export const TopBar: UiComponent = (container, ctx) => {
   root.render(<TopBarView ctx={ctx} />);
   return () => root.unmount();
 };
+
+export { Hero } from './hero.tsx';
