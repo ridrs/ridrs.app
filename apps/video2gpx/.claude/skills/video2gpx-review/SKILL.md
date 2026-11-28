@@ -56,9 +56,12 @@ Paths used below:
   twice from runaway jobs.
 - **Long runs go in the background.** Start them with `run_in_background` and wait for the notification. A full run takes about 10–20 min
   per hour of video (motion is the bulk), and it waits for any other heavy job first.
-- **Read only on code:** do not edit the runner worktree (`ridrs_app-worktrees/video2gpx-runner`). It is the frozen reference that makes
-  results comparable. Fixes belong in a separate dev worktree. In a plain review this skill only recommends them (implement one only if
-  the user asks); after a **failed Scenic gate** (wishlist mode, W4) it implements the fix itself, as described in *W4b*.
+- **Read only on code:** there are two runner worktrees, both made and moved only by `video2gpx-yt.sh`; never edit either.
+  `ridrs_app-worktrees/video2gpx-runner` (default) is the frozen reference that makes review and test results comparable.
+  `ridrs_app-worktrees/video2gpx-app` (`--runner video2gpx-app --update --ref main`) runs the app's pipeline, the code of `main`
+  that the app is built from; every Scenic upload is made with it (wishlist mode). Fixes belong in a separate dev worktree. In a plain
+  review this skill only recommends them (implement one only if the user asks); after a **failed Scenic gate** (wishlist mode, W4) it
+  implements the fix itself, as described in *W4b*.
 - **Fixes never land on their own.** A fix is a branch in its own worktree, validated by the snippet suite. Committing on that branch is
   part of the work; merging into `main`, pushing, re-freezing the runner and uploading a result made with unmerged code wait for the user's
   yes.
@@ -263,6 +266,19 @@ then votes, then oldest wish). This mode works that queue off by itself. The Sce
 builds the payload with the app's own `qcChecks`/`buildPayload` (`apps/video2gpx/src/atlas.ts`) and checks it with the Scenic's own
 `validateResult` (`web/scenic/src/video2gpx.js`), so it follows the contract of `pov-atlas/VIDEO2GPX-INTEGRATION.md` section 8 exactly.
 
+**Same result as the manual round trip** (user decision, 2026-11-24). An upload from this mode must be the file the app would write
+when a person downloads the job, runs it in the app, does the check list and saves "Für ridrs Scenic", and then uploads it with
+"video2gpx-Ergebnis hochladen" in the admin. So:
+- the job options are the app's `jobPlan` of the same job file (`prepare`);
+- the run uses the app's pipeline (`video2gpx-app` on `main`), and `payload` refuses a run whose `pipeline_hash` is not the
+  `code_hash` of `main`'s `rsm/pipeline/frozen.json`; `app_version` is the app's version (`src-tauri/tauri.conf.json`);
+- the payload is built by the app's `qcChecks`/`buildPayload`, with the app's elevation input (`eleAt` from the run's elevation
+  profile, as the app's playback view uses it);
+- the upload goes to the same admin endpoint (`POST /api/admin/videos/<id>/video2gpx`) with the file unchanged; it ends at level 2
+  like the manual upload. The Prüfmodus (level 1) is a separate person's check in the admin and not part of this mode.
+The only differences are who checked (the frame review of this skill instead of a person in the app, written in the QC note) and
+the identity in the `edit_log` (the service token).
+
 **Server.** Always the online Scenic `https://ridrs.app/scenic` with its live database; never the local dev server (its database
 has no wishes) and there is no override. It sits behind Cloudflare Access. `scenic.mjs` signs in with the service token
 `video2gpx-review` (Zero Trust → Service Auth; the /api/admin application has a *Service Auth* policy for it). It reads the token
@@ -324,17 +340,17 @@ Then call `app_project.py <id>` again: the app project's Atlas checklist now sho
 
 ### W4. Gate: is the localisation good enough?
 
-Before it, make the elevation profile of the run (after `--fine-dem`; light, seconds): from the runner's
-`route-shape-matching` folder, `$PY -m rsm.pipeline profile --out <run> --dest <run>/elevation_profile.json --dem-dir <app dem dir>`
-with the same `RSM_DEM_SOURCES`. `payload` puts its heights into the track (`e`, the app's `eleAt`), which gives the Scenic its
-elevation profile and the Incyclist package its heights; without a current profile it refuses.
+The run script writes the elevation profile `run/elevation_profile.json` after `--fine-dem` (`rsm.pipeline profile`). `payload`
+puts its heights into the track (`e`, the app's `eleAt`), which gives the Scenic its elevation profile and the Incyclist package its
+heights; without a current profile it refuses (make it with `$PY -m rsm.pipeline profile --out <run> --dest
+<run>/elevation_profile.json --dem-dir <app dem dir>` from the app runner's `route-shape-matching` folder).
 
 ```bash
 node $S/scenic.mjs payload <id>        # exit 0: scenic/<id>.scenic.json written; exit 2: not good enough, problems listed
 ```
 
 It writes the payload only when all of these hold:
-- the pipeline verdict is `confident` (no override of an `uncertain`);
+- the run was made by the app's pipeline (`main`), and the pipeline verdict is `confident` (no override of an `uncertain`);
 - no spot is `wrong`, every spot is judged, and at least one control spot is `correct`;
 - every blocking check of the app's list is green: coverage ≥ 90 % with no gap > 60 s, start/end inside the route, every cut piece
   checked, start/turn/end viewed;

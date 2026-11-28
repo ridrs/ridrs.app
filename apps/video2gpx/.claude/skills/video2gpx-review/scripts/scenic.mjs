@@ -31,7 +31,18 @@ const RIDRS = process.env.V2G_RIDRS ? resolve(process.env.V2G_RIDRS) : (() => {
   console.error(`error: no Ridrs folder with video2gpx-runs/ above ${APP}; set V2G_RIDRS`); process.exit(1);
 })();
 const RUNS = join(RIDRS, 'video2gpx-runs');
-const RUNNER = join(RIDRS, 'ridrs_app-worktrees/video2gpx-runner');
+// Scenic uploads are made exactly like the app's manual round trip (job file → app → result file → admin upload), so the run uses
+// the app's pipeline: the runner worktree video2gpx-app on the main branch of the ridrs_app checkout (the frozen video2gpx-runner
+// stays the reference of the snippet tests). REPO is the main checkout; APP_REF the branch the app is built from.
+const REPO = join(RIDRS, 'ridrs_app'), APP_REF = 'main', APP_RUNNER = 'video2gpx-app';
+const RUNNER = join(RIDRS, 'ridrs_app-worktrees', APP_RUNNER);
+const gitShow = (path) => execFileSync('git', ['-C', REPO, 'show', `${APP_REF}:${path}`], { encoding: 'utf8' });
+/** the pipeline hash and version of the app as built from APP_REF (rsm/pipeline/frozen.json, src-tauri/tauri.conf.json) */
+function appBuild() {
+  const frozen = JSON.parse(gitShow('apps/video2gpx/research/route-shape-matching/rsm/pipeline/frozen.json'));
+  const conf = JSON.parse(gitShow('apps/video2gpx/src-tauri/tauri.conf.json'));
+  return { code_hash: frozen.code_hash, version: conf.version };
+}
 const BASE = 'https://ridrs.app/scenic';
 const STATE = join(RUNS, '_wishlist/state.json');
 const MAX_DURATION_S = 4 * 3600; // the Scenic takes at most 14,400 points
@@ -142,6 +153,12 @@ async function prepare(id) {
   } else opts.push('--no-hint');
   opts.push('--vehicle', plan.vehicle);
   if (job.country) opts.push('--country', job.country);
+  opts.push('--runner', APP_RUNNER, '--update', '--ref', APP_REF); // the app's pipeline, see RUNNER
+  const pjPath = join(RUNS, id, 'run', 'project.json');
+  if (existsSync(pjPath)) {
+    const pj = readJ(pjPath), h = String(pj.pipeline_hash ?? pj.code_hash ?? '');
+    if (h && h !== appBuild().code_hash) opts.push('--fresh'); // an earlier run of other pipeline code: its steps are not reused
+  }
   opts.push('--fine-dem'); // always load the finer elevation models along the route (user decision 2026-11-24)
   out({ id, url: job.url, title: job.title, duration_s: job.duration_s, route_level: job.route_level, job: join(d, 'job.json'), options: opts,
     command: ['./video2gpx-yt.sh', id, ...opts].map((x) => (/[\s,]/.test(x) && !/^[\d.,-]+$/.test(x) ? `"${x}"` : x)).join(' ') });
@@ -194,6 +211,9 @@ async function payload(id) {
   const items = atlas.qcChecks({ verdict: rp.verdict, points, standstills, cutTimes, hintLines, hasRoute: !!job.route_gpx, state });
   const table = items.map((i) => ({ id: i.id, ok: i.ok, blocking: i.blocking, detail: i.detail }));
   for (const i of items) if (i.blocking && !i.ok) problems.push(`QC ${i.id}: ${i.detail}`);
+  // the same pipeline as the app: a run made by other pipeline code (e.g. the frozen test runner) is not uploaded
+  const build = appBuild(), runHash = String(pj.pipeline_hash ?? pj.code_hash ?? '');
+  if (runHash !== build.code_hash) problems.push(`run made by pipeline ${runHash}, the app (${APP_REF}) has ${build.code_hash}: run it again with the options of "prepare" (--runner ${APP_RUNNER} --update --ref ${APP_REF} --fresh)`);
   // elevation (user decision 2026-11-24): the track always carries heights, from run/elevation_profile.json (`rsm.pipeline profile`,
   // made after --fine-dem), the same profile the app passes as eleAt; a profile older than the result is stale
   const profPath = join(run, 'elevation_profile.json');
@@ -203,11 +223,9 @@ async function payload(id) {
   else prof = readJ(profPath);
   if (problems.length) { out({ id, ready: false, problems, qc: table }); process.exit(2); }
 
-  let commit = 'unknown';
-  try { commit = execFileSync('git', ['-C', RUNNER, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim(); } catch {}
   const p = atlas.buildPayload({ job, verdict: rp.verdict, verdict_basis: rp.verdict_basis, points, standstills, cutTimes,
     pipeline_hash: String(pj.pipeline_hash ?? pj.code_hash ?? ''), vehicle: String(pj.effective?.vehicle ?? 'auto'),
-    offset_m: typeof pj.effective?.offset_m === 'number' ? pj.effective.offset_m : null, app_version: `video2gpx-yt.sh@${commit}`,
+    offset_m: typeof pj.effective?.offset_m === 'number' ? pj.effective.offset_m : null, app_version: build.version,
     state, items, eleAt: (a) => zAt(prof, a) });
   if (!p.e) die('the elevation profile does not cover every point of the track (arc_m outside the profile)');
   // the server's own check (bbox, speeds, cuts, size); a point outside the job's frame is never overridden here
