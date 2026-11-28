@@ -142,6 +142,7 @@ async function prepare(id) {
   } else opts.push('--no-hint');
   opts.push('--vehicle', plan.vehicle);
   if (job.country) opts.push('--country', job.country);
+  opts.push('--fine-dem'); // always load the finer elevation models along the route (user decision 2026-11-24)
   out({ id, url: job.url, title: job.title, duration_s: job.duration_s, route_level: job.route_level, job: join(d, 'job.json'), options: opts,
     command: ['./video2gpx-yt.sh', id, ...opts].map((x) => (/[\s,]/.test(x) && !/^[\d.,-]+$/.test(x) ? `"${x}"` : x)).join(' ') });
 }

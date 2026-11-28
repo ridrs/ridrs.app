@@ -86,14 +86,23 @@ If `video2gpx-runs/<id>/run/project.json` and `run/refine/result.npz` already ex
 user wants a fresh run. Otherwise, from `Ridrs/`:
 
 ```bash
-./video2gpx-yt.sh "<url|id|file>" [options]          # in the background; output in video2gpx-runs/<id>/
+./video2gpx-yt.sh "<url|id|file>" --fine-dem [options]   # in the background; output in video2gpx-runs/<id>/
 ```
+
+**Elevation data: always load it.** Every run passes `--fine-dem` (user decision, 2026-11-24). Besides the Copernicus GLO-30 tiles
+(fetched automatically) it fetches, along the route only, the finer national and regional models that cover it (`rsm.pipeline
+dem-fetch`, sources in `rsm/pipeline/demsrc.py`: e.g. South Tyrol LiDAR 2.5 m, TINITALY, IGN RGE ALTI, swissALTI3D, BEV ALS, DGM1) plus
+the Copernicus fill mask. These are tens of MB and need no confirmation. Before the run, check the plan offline (`demsrc.plan` on the
+route or the hint) and restrict to the sources that really cover the area with `RSM_DEM_SOURCES=<names>`: a source whose coverage box
+only touches the area otherwise sends hundreds of requests that come back empty. A run that was made without it (or a finished run
+taken up again) gets the same command with `--fine-dem`: the script resumes the finished steps and only fetches and re-exports. If
+`dem-fetch` fails, the export goes on with Copernicus only: report it and which source failed, do not stop the review.
 
 **Map data:** the script uses the smallest extract in the app's `osm/` folder that covers the area. If none does, it stops with
 `map download needs confirmation: rerun with --download-map (about N MB, <region>)`. Ask the user in the chat before you rerun with
 `--download-map`. Give the region and the size: extracts are hundreds of MB to several GB, and they are kept in the app's folder for
-reuse. A declined download ends the review, unless the user gives a `--pbf FILE`. The Copernicus elevation tiles are fetched
-automatically, because they are small.
+reuse. A declined download ends the review, unless the user gives a `--pbf FILE`. Elevation data are not part of this question:
+they are always loaded (see above).
 
 The search area comes from the POV atlas: its route plus 3 km, with the atlas route as a hint. Without an atlas entry, ask the user for
 the area: a place name or a bbox. Pass it as `--bbox S,W,N,E`. If the pipeline exits non-zero, read `run/logs/*.err.log` and
@@ -282,7 +291,7 @@ node $S/scenic.mjs prepare <id>        # scenic/job.json + scenic/route.gpx; pri
 ```
 
 The options are what the app would set from the same job (`jobPlan`): `--bbox`, `--start-bbox`/`--end-bbox` (confirmed route only),
-`--hint` with 300 m (route level 4) or 1 km (level 5) corridor, `--vehicle`, `--country`. Use them instead of the POV-atlas defaults of
+`--hint` with 300 m (route level 4) or 1 km (level 5) corridor, `--vehicle`, `--country`, and always `--fine-dem`. Use them instead of the POV-atlas defaults of
 the run script. First run it with `--dry-run`: if it stops with `map download needs confirmation`, do not download in this mode. Record
 `state <id> skipped "map download needed: <region>, <size>"`, go back to W1 for the next pick, and list the needed map in the final
 report. Otherwise start the real run in the background (step 1 rules) and `state <id> running`. When it has finished, create the app
