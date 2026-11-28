@@ -183,6 +183,20 @@ At junctions and stops, check the line **second by second**, not just the road. 
 of the path with one dot per second. A route can have the right streets and still overshoot the junction, U-turn and come back. Compare
 the path's turn with the video's turn (`series.json` → `yaw`, left positive) over the same seconds.
 
+**Skipped spans** (`refine/summary.json` → `skipped`; pipelines from `feat/video2gpx-skip-detours` on). They are held at 0 km/h, so
+playback passes over them:
+- `detour`: the path left a junction and came back to it, and the video turned round. Its arc is cut out of the route.
+- `insert`: a shot between two scene cuts.
+
+Check every skipped span as a spot of its own (`evidence.py <id> frames` at its start, middle and end):
+- a detour must leave and rejoin at the same junction in the frames;
+- an insert must not be riding on the route.
+
+A skipped span that is part of the route is `wrong` (cause `skip.detour_false` or `skip.insert_false`). A real excursion that was not
+skipped is only noted, never an error:
+- a parallel bypass through a car park that rejoins further on, like Corvara 1:17 in UWSxwOHNApI, cannot be a detour by design;
+- an insert after which the drive resumes with seconds missing is not found.
+
 Spot ids are stable: a re-analysis keeps the ids of spots in `analysis.json` / `verdicts.json`, and new spots get the next free number.
 
 For more detail, use:
