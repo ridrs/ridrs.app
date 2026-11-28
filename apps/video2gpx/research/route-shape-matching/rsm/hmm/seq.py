@@ -48,10 +48,11 @@ class Steps:
 
 
 def make_steps(tracks: list[dict], d0: float = 30.0, smooth_m: float = 8.0, gap_rel: float = 0.3, grid_ds: float = 4.0, gap_nom: list | None = None,
-               gap_dth=None) -> Steps:
+               gap_dth=None, gap_profiles: list | None = None) -> Steps:
     """gap_nom (optional, one entry per track): MEASURED nominal metres of the gap before that track (e.g. a standstill whose pairs were flagged), None = estimate
     the gap from the speeds before and after it (the default for every gap). gap_dth (optional): (t0, t1) -> heading increment (track units) of a gap sub-step
-    over that time span, NaN = no emission; None = gap sub-steps never emit (as before)"""
+    over that time span, NaN = no emission; None = gap sub-steps never emit (as before). gap_profiles (optional, one entry per track): (t_grid, cum_nom) profile
+    across the gap before that track so equal-distance sub-steps follow its measured cruising/braking timing instead of uniform time."""
     T_, DT, MU, REL, V, GAP, SEG = [], [], [], [], [], [], []
     prev = None  # (t_end, speed, leftover metres)
     for si, tr in enumerate(tracks):
@@ -68,10 +69,24 @@ def make_steps(tracks: list[dict], d0: float = 30.0, smooth_m: float = 8.0, gap_
             t_prev, v_prev, left = prev
             gap_t = max(tg[0] - t_prev, 0.0)
             meas = gap_nom[si] if gap_nom is not None and si < len(gap_nom) else None
+            prof = gap_profiles[si] if gap_profiles is not None and si < len(gap_profiles) else None
             gnom = left + (0.5 * (v_prev + v[0]) * gap_t if meas is None else float(meas))
             ng = max(1, int(round(gnom / d0)))
+            if prof is not None and len(prof[0]) >= 2 and prof[1][-1] > 1e-9:
+                pt, pc = np.asarray(prof[0], float), np.asarray(prof[1], float)
+                # Ensure strictly increasing cumulative distance for clean inverse interpolation; anchor to [t_prev, tg[0]]
+                pt = np.clip(pt, t_prev, tg[0])
+                if pt[0] > t_prev:
+                    pt = np.concatenate([[t_prev], pt]); pc = np.concatenate([[0.0], pc + max(left, 0.0)])
+                if pt[-1] < tg[0]:
+                    pt = np.concatenate([pt, [tg[0]]]); pc = np.concatenate([pc, [pc[-1]]])
+                pce = pc + 1e-9 * np.arange(len(pc))
+                edges = np.interp(np.linspace(0.0, pce[-1], ng + 1), pce, pt)
+                edges[0], edges[-1] = t_prev, float(tg[0])
+            else:
+                edges = np.linspace(t_prev, float(tg[0]), ng + 1)
             for q in range(1, ng + 1):
-                ta_, tb_ = t_prev + gap_t * (q - 1) / ng, t_prev + gap_t * q / ng
+                ta_, tb_ = float(edges[q - 1]), float(edges[q])
                 T_.append(tb_); DT.append(np.nan if gap_dth is None else float(gap_dth(ta_, tb_))); MU.append(gnom / ng)
                 REL.append(min(1.0, gap_rel * np.sqrt(ng))); V.append(0.5 * (v_prev + v[0])); GAP.append(True); SEG.append(si - 1)
         else:

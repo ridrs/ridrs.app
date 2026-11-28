@@ -160,8 +160,17 @@ def shape_steps(st, spans, d0: float, low_usable=None, gap_dth=None):
             ng = max(n, int(round(C.ODO_GAP_UPPER * gnom / d0)), 1)
             rel = C.ODO_GAP_REL * np.sqrt(ng)
             v = gnom / max(te - tp, 1e-3)
+            # Preserve within-gap speed timing from make_steps (equal-distance sub-steps if a binned profile was used; uniform in time otherwise)
+            ot = np.concatenate([[tp], np.asarray(st.t[a:b], float)])
+            oc = np.concatenate([[0.0], np.cumsum(mu)])
+            if gnom > 1e-9 and ot[-1] > ot[0]:
+                oce = oc + 1e-9 * np.arange(len(oc))
+                edges = np.interp(np.linspace(0.0, oce[-1], ng + 1), oce, ot)
+                edges[0], edges[-1] = tp, te
+            else:
+                edges = np.linspace(tp, te, ng + 1)
             for q in range(1, ng + 1):
-                ta_, tb_ = tp + (te - tp) * (q - 1) / ng, tp + (te - tp) * q / ng
+                ta_, tb_ = float(edges[q - 1]), float(edges[q])
                 T_.append(tb_); DT.append(np.nan if gap_dth is None else float(gap_dth(ta_, tb_))); MU.append(gnom / ng); REL.append(rel); V.append(v); GAP.append(True); SEG.append(int(st.seg[a]))
                 if JMP is not None:
                     JMP.append(False)
@@ -255,13 +264,14 @@ def build(tracks: list[dict], csv: str | None, d0: float | None = None, measure_
     spans = fail_spans(q)
     tr = split_tracks(tracks, spans)
     fg = fail_gap_nominal(q, tr, spans)
-    gn = T.gap_nominal(csv, tr) if measure_gaps else [None] * len(tr)
+    gn, profs = T.gap_nominal_from_pairs(p, fl, tr, return_profiles=True) if measure_gaps else ([None] * len(tr), [None] * len(tr))
     sg = still_gap_nominal(csv, tr, still)
-    gn = [s if s is not None else (f if f is not None else m) for s, f, m in zip(sg, fg, gn)]   # a sure standstill wins over a failure estimate
-    st = T.steps_of(tr, d0=d0, gap_nom=gn, **({} if gap_dth is None else dict(gap_dth=gap_dth)))
+    gn = [s if s is not None else (m if m is not None else f) for s, f, m in zip(sg, fg, gn)]   # sure standstill > measured/binned gap > side-speed failure estimate
+    profs = [None if s is not None else pr for s, pr in zip(sg, profs)]
+    st = T.steps_of(tr, d0=d0, gap_nom=gn, gap_profiles=profs, **({} if gap_dth is None else dict(gap_dth=gap_dth)))
     st = shape_steps(st, spans, d0, q["usable"], gap_dth=gap_dth)
     info = dict(on=True, spans=[[round(a, 1), round(b, 1)] for a, b in spans], fail_s=float(sum(b - a for a, b in spans)),
-                gaps_measured=int(sum(x is not None and f is None for x, f in zip(gn[1:], fg[1:]))), low_usable_steps=int(np.sum((st.rel == C.ODO_LOW_REL) & ~st.gap)),
+                gaps_measured=int(sum(x is not None and (f is None or x != f) for x, f in zip(gn[1:], fg[1:]))), low_usable_steps=int(np.sum((st.rel == C.ODO_LOW_REL) & ~st.gap)),
                 gap_steps=int(st.gap.sum()), gap_steps_heading=int(np.sum(st.gap & np.isfinite(st.dth))),
                 still=[[round(a, 2), round(b, 2)] for a, b in still], still_s=float(sum(b - a for a, b in still)))
     return st, info

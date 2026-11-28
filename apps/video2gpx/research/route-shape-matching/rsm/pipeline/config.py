@@ -181,6 +181,15 @@ GAP_SYS_REL = 0.3            # total relative sd of every other gap, independent
 ODO_LOW_USABLE = 0.6         # emitting steps with a usable share in +-ODO_LOW_WIN_S below this ...
 ODO_LOW_WIN_S = 10.0
 ODO_LOW_REL = 1.0            # ... get this relative distance sd (the HMM default is 0.2)
+# binned partial-gap measurement (tracks.gap_nominal_from_pairs / odofail.build): when a gap has < GAP_MEASURED_SHARE good pairs (e.g. smooth asphalt
+# between crosswalks) yet >= GAP_BIN_MIN_FRAC of its GAP_BIN_S bins hold clean pairs consistent with the neighbouring speeds (above GAP_BIN_MIN_V_FRAC x
+# min(v_before, v_after), guarding against Gotthard-style near-zero glare collapse), integrate the binned speed profile instead of 0.5 x (v_before + v_after).
+GAP_BIN_S = 2.0              # bin width (s) for partially-valid gaps
+GAP_BIN_MIN_PAIRS = 10       # minimum clean (fl == 0) pairs for a bin to count ...
+GAP_BIN_MIN_SHARE = 0.20     # ... and minimum clean share in that bin
+GAP_BIN_MIN_FRAC = 0.50      # minimum fraction of valid bins to measure the gap
+GAP_BIN_MIN_V_FRAC = 0.45    # glare guard: bin median speed must be at least this x min(v_before, v_after)
+GAP_BIN_NB_S = 15.0          # boundary window (s) on each side of the gap for v_before / v_after
 
 # --- dense heading alignment (refine step): monotone 1-D Viterbi of the 4 m video heading samples against the heading of the FIXED decoded path (smoothed
 # across junction nodes), 2 m grid along the path. Its positions in turns (incl. junction kinks) are added as measurements to the smoother.
@@ -205,6 +214,8 @@ ALIGN_POST_FLOOR_M = 3.0     # posterior mode: measurement sd = sqrt(sd_post^2 +
 ALIGN_POST_INFL = 1.5        # ... (neighbouring samples share the same heading evidence, so each is inflated)
 ALIGN_POST_MAX_SD_M = 5.0    # ... and dropped if the posterior sd itself is larger: a straight, no heading information (Roanne valley 8-12 m and 7 m late;
                              #     the gentle curves of Madone 4-6 m)
+ALIGN_POST_BEND_MAX_SD_M = 15.0  # ... except on gentle bends (path heading change >= ALIGN_POST_BEND_DEG over +-ALIGN_TURN_HALF_M), where alignment pins
+ALIGN_POST_BEND_DEG = 8.0        #     mid-straight timing (e.g. Amalfi Maiori +14 deg bend: 8.7 deg smoothed, sd ~11 m) while keeping Roanne/Gotthard straights out
 ALIGN_POST_GATE_M = 60.0     # ... and dropped if the alignment is this far from the HMM route
 
 # --- posterior on straights (refine step, Fable fix 3): on a straight the cell posterior carries no heading information; thinned and inflated there so the

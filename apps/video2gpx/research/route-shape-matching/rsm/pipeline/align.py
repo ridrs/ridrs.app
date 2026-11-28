@@ -38,6 +38,37 @@ def path_heading(xy: np.ndarray, smooth_m: float) -> np.ndarray:
     return gaussian_filter1d(phi, smooth_m, mode="nearest")
 
 
+def select_measurements(al: dict, xy: np.ndarray, s_prior_t=None, s_prior_s=None, mode: str | None = None) -> list[tuple[float, float, float]]:
+    """Select (t, s, sd_m) position measurements from an alignment dict for RTS fusion.
+    In `posterior` mode: admits samples with posterior sd <= ALIGN_POST_MAX_SD_M (sharp curves) OR gentle bends with sd <= ALIGN_POST_BEND_MAX_SD_M
+    where the smoothed path turns by at least ALIGN_POST_BEND_DEG over +-ALIGN_TURN_HALF_M (keeping straight valleys out), gated against s_prior if given.
+    In `turns` mode: admits samples where the smoothed path turns by >= ALIGN_TURN_DEG."""
+    mode = C.ALIGN_MEAS_MODE if mode is None else mode
+    phs = path_heading(xy, C.ALIGN_SMOOTH_M)
+    hw = int(C.ALIGN_TURN_HALF_M)
+    sgi = np.clip(np.rint(al["s"]).astype(int), 0, len(phs) - 1)
+    turn = np.degrees(np.abs(phs[np.minimum(sgi + hw, len(phs) - 1)] - phs[np.maximum(sgi - hw, 0)]))
+    keep: list[tuple[float, float, float]] = []
+    last = -1e9
+    if mode == "posterior" and "s_sd" in al:
+        sdm = np.sqrt(al["s_sd"] ** 2 + C.ALIGN_POST_FLOOR_M ** 2) * C.ALIGN_POST_INFL
+        if s_prior_t is not None and s_prior_s is not None:
+            far = np.abs(al["s"] - np.interp(al["t"], s_prior_t, s_prior_s)) > C.ALIGN_POST_GATE_M
+        else:
+            far = np.zeros(len(al["t"]), bool)
+        for t_, s_, sd_, raw, tu, f_ in zip(al["t"], al["s"], sdm, al["s_sd"], turn, far):
+            ok_sd = (raw <= C.ALIGN_POST_MAX_SD_M) or (raw <= C.ALIGN_POST_BEND_MAX_SD_M and tu >= C.ALIGN_POST_BEND_DEG)
+            if not f_ and ok_sd and s_ - last >= C.ALIGN_MEAS_EVERY_M:
+                keep.append((float(t_), float(s_), float(sd_)))
+                last = float(s_)
+    else:
+        for t_, s_, tu in zip(al["t"], al["s"], turn):
+            if tu >= C.ALIGN_TURN_DEG and s_ - last >= C.ALIGN_MEAS_EVERY_M:
+                keep.append((float(t_), float(s_), float(C.ALIGN_MEAS_SD_M)))
+                last = float(s_)
+    return keep
+
+
 def _tlog(r, s, nu):
     return -(nu + 1) / 2 * np.log1p((r / s) ** 2 / nu) - np.log(s)
 

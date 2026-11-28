@@ -514,26 +514,8 @@ def refine(d: Path, P: dict, W: Worker):
             align_info = dict(n_obs=al["n_obs"], n_gaps=al["n_gaps"], n_gaps_measured=al["n_gaps_measured"], dev_vs_hmm_p50=float(np.median(dev)), dev_vs_hmm_max=float(dev.max()),
                               seconds=time.time() - t1)
             if dev.max() <= C.ALIGN_MAX_DEV_M:
-                # only where the path turns (heading change over +-ALIGN_TURN_HALF_M): there the alignment pins the time; on straights it carries no heading
-                # information and the cell posterior + curve anchors stay in charge
-                phs = AL.path_heading(ctx.path.xy, C.ALIGN_SMOOTH_M)
-                hw = int(C.ALIGN_TURN_HALF_M)
-                sgi = np.clip(np.rint(al["s"]).astype(int), 0, len(phs) - 1)
-                turn = np.degrees(np.abs(phs[np.minimum(sgi + hw, len(phs) - 1)] - phs[np.maximum(sgi - hw, 0)]))
-                keep, last = [], -1e9
-                if AL.meas_mode(P) == "posterior" and "s_sd" in al:
-                    # every sample, weighted by how sure the heading alignment is there (align.band_posterior): curves of any size pin the time, straights drop out
-                    # position = the Viterbi path (the posterior mean trails it by ~10 m on long climbs), weight = the posterior spread; samples far from the
-                    # HMM route are dropped (a wrong alignment start is confidently wrong, e.g. Grimone 0-70 s)
-                    sdm = np.sqrt(al["s_sd"] ** 2 + C.ALIGN_POST_FLOOR_M ** 2) * C.ALIGN_POST_INFL
-                    far = np.abs(al["s"] - np.interp(al["t"], ctx.t_step, ctx.s_vit)) > C.ALIGN_POST_GATE_M
-                    for t_, s_, sd_, raw, f_ in zip(al["t"], al["s"], sdm, al["s_sd"], far):
-                        if not f_ and raw <= C.ALIGN_POST_MAX_SD_M and s_ - last >= C.ALIGN_MEAS_EVERY_M:
-                            keep.append((t_, s_, float(sd_))); last = s_
-                else:
-                    for t_, s_, tu in zip(al["t"], al["s"], turn):
-                        if tu >= C.ALIGN_TURN_DEG and s_ - last >= C.ALIGN_MEAS_EVERY_M:
-                            keep.append((t_, s_, C.ALIGN_MEAS_SD_M)); last = s_
+                # curves of any size (narrow posterior, or gentle bends with turn >= ALIGN_POST_BEND_DEG) pin the time; straights drop out
+                keep = AL.select_measurements(al, ctx.path.xy, ctx.t_step, ctx.s_vit, mode=AL.meas_mode(P))
                 extra = keep
                 align_info["used"] = True
                 W.log("info", f"dense heading alignment: {al['n_obs']} samples on the path, {len(keep)} position measurements; differs from the HMM route by "

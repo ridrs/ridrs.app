@@ -103,7 +103,8 @@ def load_far_heading(path) -> FarHeading | None:
     return FarHeading(z["ta"], z["tb"], z["dth"])
 
 
-def steps_of(tracks, d0: float | None = None, gap_nom: list | None = None, prior_sd: float | None = None, gap_dth=None) -> seq.Steps:
+def steps_of(tracks, d0: float | None = None, gap_nom: list | None = None, prior_sd: float | None = None, gap_dth=None,
+             gap_profiles: list | None = None) -> seq.Steps:
     """HMM steps of the tracks. A gap before a track with `cut_before` (a scene cut, rsm.pipeline.cuts) is a JUMP, not riding: jump_substeps(d0) sub-steps
     with a distance prior of sd `prior_sd` (default CUT_PRIOR_SD_M): each sub-step advances Normal(0, sd / sqrt(n)) (forward only), so the walk through the
     jump is half-normal with that sd and a start d m further along costs about d^2 / 2 sd^2 nats, up to about CUT_JUMP_M. The default (1e5) makes the jump FLAT
@@ -114,11 +115,12 @@ def steps_of(tracks, d0: float | None = None, gap_nom: list | None = None, prior
     d0 = C.D0 if d0 is None else d0
     sd = C.CUT_PRIOR_SD_M if prior_sd is None else prior_sd
     if not any(tr.get("cut_before") is not None for tr in tracks):
-        return seq.make_steps(tracks, d0=d0, gap_nom=gap_nom, gap_dth=gap_dth)
+        return seq.make_steps(tracks, d0=d0, gap_nom=gap_nom, gap_dth=gap_dth, gap_profiles=gap_profiles)
     # make_steps skips tracks shorter than 2 d0 (no step); drop them here so a cut before a skipped track moves to the next one
     gn = list(gap_nom) if gap_nom is not None else [None] * len(tracks)
-    kept, kgn, pend = [], [], None
-    for tr, g in zip(tracks, gn):
+    gp = list(gap_profiles) if gap_profiles is not None else [None] * len(tracks)
+    kept, kgn, kgp, pend = [], [], [], None
+    for tr, g, pr in zip(tracks, gn, gp):
         if int(np.asarray(tr["s"])[-1] // d0) < 2:
             if tr.get("cut_before") is not None:
                 pend = tr["cut_before"]
@@ -128,10 +130,12 @@ def steps_of(tracks, d0: float | None = None, gap_nom: list | None = None, prior
         pend = None
         kept.append(tr)
         kgn.append(g)
+        kgp.append(pr)
     free_jump = bool(C.CUT_FREE_JUMP and prior_sd is None)
     n = 1 if free_jump else jump_substeps(d0)
     kgn = [(0.0 if free_jump else n * d0) if (i > 0 and tr.get("cut_before") is not None) else g for i, (tr, g) in enumerate(zip(kept, kgn))]
-    st = seq.make_steps(kept, d0=d0, gap_nom=kgn, gap_dth=gap_dth)
+    kgp = [None if (i > 0 and tr.get("cut_before") is not None) else pr for i, (tr, pr) in enumerate(zip(kept, kgp))]
+    st = seq.make_steps(kept, d0=d0, gap_nom=kgn, gap_dth=gap_dth, gap_profiles=kgp)
     rel, mu, dth = st.rel.copy(), st.mu.copy(), st.dth.copy()
     jump = np.zeros(st.T, bool) if free_jump else None
     for tr in kept[1:]:
@@ -156,31 +160,100 @@ def jump_substeps(d0: float) -> int:
     return max(1, int(np.ceil(C.CUT_JUMP_M / (2.0 * d0))))
 
 
-def gap_nominal(csv: str, tracks: list[dict], min_share: float = C.GAP_MEASURED_SHARE) -> list:
-    """Measured nominal distance of every gap between two tracks (None = not measurable, the gap is then estimated from the speeds around it).
-    A standstill (traffic light, junction) is split off the tracks because its near-zero speeds are flagged as spikes / negative, and the steps would fill it with
-    the mean speed before and after: up to 130 m of distance never driven (Madone, Menton seafront). If at least min_share of the gap's pairs have a good fit
-    (enough inliers, low rms, no scene cut), the gap gets the vms distance of those pairs (negative speeds as 0, unfitted pairs as the median of the fitted)."""
-    p = load_pairs(csv)
-    fl = gating.pair_flags(p)
+def _side_speed(p, fl: np.ndarray, t0: float, t1: float, k: float) -> float | None:
+    """median nominal m/s of clean (fl == 0) pairs in [t0, t1], None if fewer than 10"""
+    m = (p.time >= t0) & (p.time <= t1) & (fl == 0)
+    if int(m.sum()) < 10:
+        return None
+    return float(np.median(np.maximum(np.nan_to_num(p.s[m]), 0.0)) * k / p.dt)
+
+
+def binned_gap_profile(p, fl: np.ndarray, t0: float, t1: float, v_bef: float | None = None, v_aft: float | None = None):
+    """Estimate nominal distance and cumulative distance profile of a partially-valid gap [t0, t1] from GAP_BIN_S bins of clean (fl == 0) pairs.
+    Guards against Gotthard-style glare collapse (where usable pairs read 0.0-0.1 x true speed) by rejecting bins below GAP_BIN_MIN_V_FRAC x min(v_bef, v_aft).
+    -> (dist_nom, t_grid, cum_nom) or None."""
+    dur = t1 - t0
+    if dur < C.GAP_BIN_S:
+        return None
+    m = (p.time > t0) & (p.time < t1)
+    if not m.any() or ((fl[m] & gating.CUT) != 0).any():
+        return None
+    k = C.F360 * CAMERA_HEIGHT_M
+    nb = max(1, int(round(dur / C.GAP_BIN_S)))
+    edges = np.linspace(t0, t1, nb + 1)
+    sides = [v for v in (v_bef, v_aft) if v is not None and np.isfinite(v) and v > 0]
+    v_floor = C.GAP_BIN_MIN_V_FRAC * min(sides) if sides else 0.0
+    t_ok, v_ok = [], []
+    for b in range(nb):
+        mb = (p.time >= edges[b]) & (p.time < edges[b + 1])
+        n = int(mb.sum())
+        if n == 0:
+            continue
+        ok = fl[mb] == 0
+        nok = int(ok.sum())
+        if nok < C.GAP_BIN_MIN_PAIRS or nok / n < C.GAP_BIN_MIN_SHARE:
+            continue
+        vb = float(np.median(np.maximum(np.nan_to_num(p.s[mb][ok]), 0.0)) * k / p.dt)
+        if vb < v_floor:
+            continue
+        t_ok.append(0.5 * (edges[b] + edges[b + 1]))
+        v_ok.append(vb)
+    if not t_ok or len(t_ok) / nb < C.GAP_BIN_MIN_FRAC:
+        return None
+    pts_t = ([t0] if v_bef is not None else []) + t_ok + ([t1] if v_aft is not None else [])
+    pts_v = ([v_bef] if v_bef is not None else []) + v_ok + ([v_aft] if v_aft is not None else [])
+    tg = np.linspace(t0, t1, max(nb * 4 + 1, 17))
+    vg = np.interp(tg, pts_t, pts_v)
+    cum = np.concatenate([[0.0], np.cumsum(0.5 * (vg[:-1] + vg[1:]) * np.diff(tg))])
+    return float(cum[-1]), tg, cum
+
+
+def gap_nominal_from_pairs(p, fl: np.ndarray, tracks: list[dict], min_share: float = C.GAP_MEASURED_SHARE, return_profiles: bool = False):
+    """Measured nominal distance of every gap between two tracks from loaded pairs and gating flags (None = not measurable, estimated from speeds around it).
+    1) High-usable gaps (>= min_share fitted low-rms pairs, e.g. standstills / slowdowns): sum of pair distances (negative as 0, unfitted as median).
+    2) Partially-valid gaps (< min_share, e.g. smooth asphalt between crosswalks): binned clean-pair speed integration with glare guard (`binned_gap_profile`).
+    When return_profiles=True -> (gap_nom, gap_profiles) where gap_profiles[i] is (t_grid, cum_nom) or None."""
     good = (fl & (gating.NO_FIT | gating.HIGH_RMS | gating.CUT | gating.EXCLUDED)) == 0
     cut = (fl & gating.CUT) != 0
     k = C.F360 * CAMERA_HEIGHT_M
-    out = [None]
+    out: list = [None]
+    profs: list = [None]
     for a, b in zip(tracks[:-1], tracks[1:]):
         t0, t1 = float(a["t"][-1]), float(b["t"][0])
         m = (p.time > t0) & (p.time < t1)
         n = int(m.sum())
         if n == 0:
             out.append(0.0 if t1 - t0 < 2 * p.dt else None)
+            profs.append(None)
             continue
-        if cut[m].any() or good[m].mean() < min_share:
+        if cut[m].any():
             out.append(None)
+            profs.append(None)
             continue
-        sp = np.maximum(np.nan_to_num(p.s[m]), 0.0)
-        med = float(np.median(sp[good[m]]))
-        out.append(float(k * np.where(good[m], sp, med).sum()))
-    return out
+        if good[m].mean() >= min_share:
+            sp = np.maximum(np.nan_to_num(p.s[m]), 0.0)
+            med = float(np.median(sp[good[m]]))
+            out.append(float(k * np.where(good[m], sp, med).sum()))
+            profs.append(None)
+            continue
+        v_bef = _side_speed(p, fl, t0 - C.GAP_BIN_NB_S, t0, k)
+        v_aft = _side_speed(p, fl, t1, t1 + C.GAP_BIN_NB_S, k)
+        bp = binned_gap_profile(p, fl, t0, t1, v_bef, v_aft)
+        if bp is not None:
+            out.append(bp[0])
+            profs.append((bp[1], bp[2]))
+        else:
+            out.append(None)
+            profs.append(None)
+    return (out, profs) if return_profiles else out
+
+
+def gap_nominal(csv: str, tracks: list[dict], min_share: float = C.GAP_MEASURED_SHARE, return_profiles: bool = False):
+    """Measured nominal distance of every gap between two tracks (None = not measurable, the gap is then estimated from the speeds around it).
+    See gap_nominal_from_pairs."""
+    p = load_pairs(csv)
+    fl = gating.pair_flags(p)
+    return gap_nominal_from_pairs(p, fl, tracks, min_share=min_share, return_profiles=return_profiles)
 
 
 def yaw_noise(tracks) -> float:
