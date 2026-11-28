@@ -199,6 +199,33 @@ export const rememberedDeviceSchema = z.discriminatedUnion('state', [
 
 export type RememberedDevice = z.infer<typeof rememberedDeviceSchema>;
 
+/** How many devices a link remembers (ADR 0117). */
+export const REMEMBERED_DEVICES_MAX = 10;
+
+/**
+ * What a device plugin's link remembers on this machine since ADR 0117 (version 2 of its
+ * document): the devices that connected last, the one used last first, each by its link and its
+ * id on that link; and whether the rider forgot the device, so that none connects on its own.
+ */
+export const rememberedDevicesSchema = z
+  .object({
+    forgotten: z.boolean(),
+    devices: z
+      .array(
+        z
+          .object({
+            route: bleRouteSchema,
+            peripheralId: z.string().min(1),
+            name: z.string(),
+          })
+          .strict(),
+      )
+      .max(REMEMBERED_DEVICES_MAX),
+  })
+  .strict();
+
+export type RememberedDevices = z.infer<typeof rememberedDevicesSchema>;
+
 export interface BleCentral {
   /** The link this central stands for; `local` when absent. */
   readonly route?: BleRoute;

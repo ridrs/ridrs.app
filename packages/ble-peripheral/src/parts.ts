@@ -13,6 +13,7 @@ import {
   hexToBytes,
   normalizeBleUuid,
   type RememberedDevice,
+  type RememberedDevices,
 } from '@ridrs/contracts';
 import {
   type BlePeripheralLinkOptions,
@@ -152,21 +153,33 @@ export function startBlePartsLink(options: BlePartsLinkOptions): BlePartsLink {
     }
   };
 
-  /** The memory a part's link reads and writes: its part of the device's entry. */
-  const memoryOf = (i: number): DeviceMemory => ({
-    remembered: forgotten ? { state: 'forgotten' } : halves[i] && toLink(halves[i]),
-    save: (remembered) => {
-      if (remembered.state === 'forgotten') {
-        forgotten = true;
-        halves.fill(undefined);
-        write({ state: 'forgotten' });
-        return;
-      }
-      forgotten = false;
-      halves[i] = { ...remembered, part: labels()[i] };
-      remember();
-    },
-  });
+  /**
+   * The memory a part's link reads and writes: its part of the device's entry, the one device it
+   * connected last; only it connects on its own (`onlyRemembered`).
+   */
+  const memoryOf = (i: number): DeviceMemory => {
+    const half = halves[i];
+    return {
+      remembered: forgotten
+        ? { forgotten: true, devices: [] }
+        : { forgotten: false, devices: half ? [toEntry(half)] : [] },
+      save: (remembered) => {
+        if (remembered.forgotten) {
+          forgotten = true;
+          halves.fill(undefined);
+          write({ state: 'forgotten' });
+          return;
+        }
+        const [last] = remembered.devices;
+        if (!last) {
+          return;
+        }
+        forgotten = false;
+        halves[i] = { state: 'chosen', ...last, part: labels()[i] };
+        remember();
+      },
+    };
+  };
 
   // ---- What each part's link reports --------------------------------------------------------
 
@@ -496,6 +509,7 @@ export function startBlePartsLink(options: BlePartsLinkOptions): BlePartsLink {
         ...options,
         label: `${options.label} (part ${i + 1})`,
         memory: memoryOf(i),
+        onlyRemembered: true,
         accept: accept(i),
         // The device decodes the raw inputs of all its parts once (below).
         decode: false,
@@ -575,6 +589,6 @@ export function startBlePartsLink(options: BlePartsLinkOptions): BlePartsLink {
   };
 }
 
-function toLink(half: Remembered): RememberedDevice {
-  return { state: 'chosen', route: half.route, peripheralId: half.peripheralId, name: half.name };
+function toEntry(half: Remembered): RememberedDevices['devices'][number] {
+  return { route: half.route, peripheralId: half.peripheralId, name: half.name };
 }

@@ -164,6 +164,17 @@ export const deviceBatterySchema = z.object({
 
 export type DeviceBattery = z.infer<typeof deviceBatterySchema>;
 
+/** A device of the kind used before, by its name and its link; `deviceId` while it is found. */
+export const deviceUsedBeforeSchema = z
+  .object({
+    deviceName: z.string(),
+    route: bleRouteSchema,
+    deviceId: z.string().min(1).optional(),
+  })
+  .strict();
+
+export type DeviceUsedBefore = z.infer<typeof deviceUsedBeforeSchema>;
+
 export const deviceStatusSchema = z.object({
   kind: deviceKindSchema,
   /** Empty while searching: no device is known yet. */
@@ -174,6 +185,11 @@ export const deviceStatusSchema = z.object({
   route: bleRouteSchema.optional(),
   /** While no device is known: the device of the kind connected last in this run, if any. */
   lastDeviceName: z.string().optional(),
+  /**
+   * The devices of the kind used last besides the current one, the one used last first (at most
+   * three, ADR 0117): with the id of the device found while it is in reach.
+   */
+  usedBefore: z.array(deviceUsedBeforeSchema).max(3).optional(),
   /** Every device of the kind found in this run; absent in early recordings. */
   candidates: z.array(deviceCandidateSchema).optional(),
   /** The links over which device plugins look for devices of the kind now; absent in early recordings. */

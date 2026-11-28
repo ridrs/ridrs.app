@@ -7,6 +7,7 @@ import {
   type ControllerButton,
   type DeviceCandidate,
   type DeviceStatus,
+  type DeviceUsedBefore,
   type TrainerControlChangedPayload,
   trainerControlChangedEvent,
 } from '@ridrs/contracts';
@@ -627,12 +628,15 @@ function FoundButton({
   kind,
   found,
   onConnect,
+  usedBefore = false,
   className = 'rd-row',
   style = ROW,
 }: {
   readonly kind: RowKind;
   readonly found: DeviceCandidate;
   readonly onConnect: () => void;
+  /** A device of the kind used before: its row says so. */
+  readonly usedBefore?: boolean;
   readonly className?: string;
   readonly style?: CSSProperties;
 }) {
@@ -655,6 +659,12 @@ function FoundButton({
           {name}
         </b>
         <small style={{ display: 'block', color: COLORS.muted, fontSize: 13 }}>
+          {usedBefore && (
+            <>
+              <span data-testid="found-note">{text.usedBefore}</span>
+              {' · '}
+            </>
+          )}
           {text.connectHow(how)}
         </small>
       </span>
@@ -664,19 +674,56 @@ function FoundButton({
   );
 }
 
+/**
+ * A device of the kind used before that no link sees now: a row like the others, quieter, that
+ * offers nothing; it connects on its own once it is found.
+ */
+function UsedBeforeRow({
+  kind,
+  device,
+}: {
+  readonly kind: RowKind;
+  readonly device: DeviceUsedBefore;
+}) {
+  const text = useText();
+  return (
+    <li>
+      <div style={{ ...ROW, cursor: 'default', color: COLORS.muted }}>
+        <span style={{ display: 'flex', justifyContent: 'center' }}>
+          <KindIcon kind={kind} />
+        </span>
+        <span style={{ minWidth: 0 }}>
+          <b data-testid="found-name" style={{ ...ROW_TITLE, display: 'block' }}>
+            {device.deviceName}
+          </b>
+          <small data-testid="found-note" style={{ display: 'block', fontSize: 13 }}>
+            {text.notInReach}
+          </small>
+        </span>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          <LinkIcon route={device.route} label={text.links[device.route]} />
+        </span>
+        <span aria-hidden />
+      </div>
+    </li>
+  );
+}
+
 /** Another device of the kind found, over one link: a row like those of the setup. */
 function FoundRow({
   kind,
   found,
   onConnect,
+  usedBefore,
 }: {
   readonly kind: RowKind;
   readonly found: DeviceCandidate;
   readonly onConnect: () => void;
+  readonly usedBefore: boolean;
 }) {
   return (
     <li>
-      <FoundButton kind={kind} found={found} onConnect={onConnect} />
+      <FoundButton kind={kind} found={found} onConnect={onConnect} usedBefore={usedBefore} />
     </li>
   );
 }
@@ -711,10 +758,12 @@ function FoundGroup({
   kind,
   links,
   onConnect,
+  usedBefore,
 }: {
   readonly kind: RowKind;
   readonly links: readonly DeviceCandidate[];
   readonly onConnect: (deviceId: string) => void;
+  readonly usedBefore: boolean;
 }) {
   const [main, ...others] = [...links].sort((a, b) => routeRank(a) - routeRank(b));
   const text = useText();
@@ -726,6 +775,7 @@ function FoundGroup({
         kind={kind}
         found={main}
         onConnect={() => onConnect(main.deviceId)}
+        usedBefore={usedBefore}
         className="rd-row rd-line"
         style={MAIN_LINE}
       />
@@ -849,6 +899,13 @@ function DeviceDetails({
   const itself = (c: DeviceCandidate) => known && c.sameDeviceAs === row.deviceId;
   const links = others.filter(itself);
   const groups = byDevice(others.filter((c) => !itself(c)));
+  // The devices used before: those found say so, the others follow the devices found.
+  const found = new Set(row.candidates.map((c) => c.deviceId));
+  const usedIds = new Set(
+    row.usedBefore.flatMap((u) => (u.deviceId && found.has(u.deviceId) ? [u.deviceId] : [])),
+  );
+  const away = row.usedBefore.filter((u) => !u.deviceId || !found.has(u.deviceId));
+  const used = (group: readonly DeviceCandidate[]) => group.some((c) => usedIds.has(c.deviceId));
   // The device the rider asked to connect: the details show how it goes and close once it is.
   const [awaited, setAwaited] = useState<string>();
   useEffect(() => {
@@ -929,7 +986,7 @@ function DeviceDetails({
           )}
         </DetailsCard>
       )}
-      {groups.length > 0 && (
+      {(groups.length > 0 || away.length > 0) && (
         <ul
           aria-label={text.devicesFound}
           style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 10 }}
@@ -941,6 +998,7 @@ function DeviceDetails({
                 kind={row.kind}
                 found={group[0]}
                 onConnect={() => connect(group[0]?.deviceId ?? '')}
+                usedBefore={used(group)}
               />
             ) : (
               <FoundGroup
@@ -948,9 +1006,17 @@ function DeviceDetails({
                 kind={row.kind}
                 links={group}
                 onConnect={connect}
+                usedBefore={used(group)}
               />
             ),
           )}
+          {away.map((device) => (
+            <UsedBeforeRow
+              key={`${device.route}|${device.deviceName}`}
+              kind={row.kind}
+              device={device}
+            />
+          ))}
         </ul>
       )}
     </div>
@@ -1050,7 +1116,7 @@ type Open = RowKind | 'companion';
  * works. A click on a row shows its details instead of the rows; Back closes them. While the
  * setup is open, the device plugins keep looking for devices, so others of a kind show up as
  * "+1", and a kind that searches counts the devices found.
- * Continue (Done once everything is connected) leads back to the main screen; a ride never needs
+ * Close (Done once everything is connected) leads back to the main screen; a ride never needs
  * a device, so nothing here blocks it.
  */
 export function DeviceSetupView({
@@ -1261,6 +1327,7 @@ export function DeviceSetupView({
           <button
             type="button"
             className="rd-continue"
+            data-testid="setup-leave"
             onClick={() => ctx.leave()}
             style={{
               marginTop: 22,
@@ -1273,7 +1340,7 @@ export function DeviceSetupView({
               borderRadius: 'var(--ridrs-radius)',
             }}
           >
-            {summary.settled ? text.done : text.continue}{' '}
+            {summary.settled ? text.done : text.close}{' '}
             <span aria-hidden>»</span>
           </button>
         )}

@@ -8,7 +8,7 @@ Feature: Device details in the device setup
   top right (the weakest of a device made of parts, whose details list the battery of each part); below the name its status with the check and its reading, as its row has them. Below that, a tip while something needs the rider (not while it
   reconnects: the status says it all, unless a device made of parts waits for one of them: the
   tip names it), and the actions. Without a current device there is no
-  card, and the devices found follow the heading. Back (or Escape) returns to the rows; Continue
+  card, and the devices found follow the heading. Back (or Escape) returns to the rows; Close
   (or Done) is only offered there. Details have Remove (with a bin icon) while a device is
   connected or tried, which returns to the rows at once, and Connect once it is disconnected.
   After any Connect (or Switch to) the details stay open and show how it goes; they return to the
@@ -27,7 +27,10 @@ Feature: Device details in the device setup
   its card, next to Remove, with the link's icon and no signal. Devices
   of one name that are not the same device stay apart. Without a device, a kind names the device connected
   last in this run. While a kind searches, its row counts the devices of the kind found, a
-  forgotten one too. Both counts count a device seen over both links once. The companion phone has a row of its own; its details have no Disconnect,
+  forgotten one too. Both counts count a device seen over both links once. The devices found
+  also name the three devices of the kind used last besides the current one, as the device plugin
+  tells: one in reach says "Used before" and connects as any device found; one out of reach
+  follows the devices found, says "Not in reach" and offers nothing. Neither count counts it. The companion phone has a row of its own; its details have no Disconnect,
   only Remove (with a bin icon, as a device has it). While the companion is not connected, its
   status shows no warning icon, in its row and in its card.
 
@@ -411,6 +414,42 @@ Feature: Device details in the device setup
     And the device details stay open
     When "test-device" reports its "heart-rate" "HRM-Pro 42" with the id "heart-rate-2" as "connected"
     Then the device details are closed
+
+  Scenario: The devices found mark the devices used before, and list those out of reach
+    Given "test-device" reported its "heart-rate" "HRM-Pro 42" as "connected"
+    And "test-device" found the "heart-rate" devices with signals:
+      | device         | signal |
+      | HRM-Pro 42     | -50    |
+      | Wahoo TICKR    | -60    |
+      | Polar H10 A1B2 | -70    |
+    And "test-device" used the "heart-rate" devices before:
+      | device          | id           |
+      | Polar H10 A1B2  | heart-rate-3 |
+      | Garmin HRM-Dual |              |
+    When I open the device setup from the main screen
+    Then the "Heart Rate Monitor" shows that 2 more devices were found
+    When I open the "Heart Rate Monitor" in the device setup
+    Then the devices found are listed with their notes:
+      | device          | note         |
+      | Wahoo TICKR     |              |
+      | Polar H10 A1B2  | Used before  |
+      | Garmin HRM-Dual | Not in reach |
+    And the page offers a "Connect Polar H10 A1B2 with Bluetooth" button
+    And the page offers no "Connect Garmin HRM-Dual with Bluetooth" button
+    When I press "Connect Polar H10 A1B2 with Bluetooth"
+    Then the rider asked to connect the "heart-rate" "heart-rate-3"
+
+  Scenario: A kind without a device names the devices used before
+    Given "test-device" searches for a "heart-rate"
+    And "test-device" used the "heart-rate" devices before:
+      | device          | id |
+      | Garmin HRM-Dual |    |
+    And I open the device setup from the main screen
+    When I open the "Heart Rate Monitor" in the device setup
+    Then the details show no card
+    And the devices found are listed with their notes:
+      | device          | note         |
+      | Garmin HRM-Dual | Not in reach |
 
   Scenario: Back returns to the rows
     Given "test-device" reported its "trainer" "KICKR CORE 1234" as "connected"

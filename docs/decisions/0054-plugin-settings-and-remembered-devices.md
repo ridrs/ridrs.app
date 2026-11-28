@@ -2,7 +2,7 @@
 
 # ADR 0054: Plugin Settings Documents; the Remembered Device per Kind
 
-Status: accepted on 2026-11-05 (JSON documents first, chosen by the maintainer) and implemented the same day, for [ADR 0052](0052-persistence-domains-and-plan.md). Amends [ADR 0046](0046-one-link-per-device-and-signal-strength.md): device choices outlast the run.
+Status: accepted on 2026-11-05 (JSON documents first, chosen by the maintainer) and implemented the same day, for [ADR 0052](0052-persistence-domains-and-plan.md). Amends [ADR 0046](0046-one-link-per-device-and-signal-strength.md): device choices outlast the run. Amended by [ADR 0117](0117-the-devices-used-last-per-kind.md): a link remembers the ten devices used last.
 
 ## Context
 

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { Given, Then, When } from '@cucumber/cucumber';
+import { type DataTable, Given, Then, When } from '@cucumber/cucumber';
 import { RidrsError } from '@ridrs/contracts';
 import type { RidrsWorld } from '../support/world.ts';
 
@@ -107,3 +107,63 @@ When('ridrs restarted', async function (this: RidrsWorld) {
   await this.ensureHost().start();
   await this.settle();
 });
+
+/** The path of a device plugin's settings document. */
+function devicePath(pluginId: string): string {
+  const document = DEVICE_DOCUMENTS[pluginId];
+  assert.ok(document, `No settings document known for "${pluginId}"`);
+  return `config/machine/${pluginId}/${document}.json`;
+}
+
+/** The id a device has on this device's Bluetooth: the simulated one's, else one never seen. */
+function peripheralIdOf(world: RidrsWorld, name: string): string {
+  return (
+    world.bleSimulator?.getPeripheralByName(name)?.peripheralId ??
+    `gone-${name.toLowerCase().replaceAll(' ', '-')}`
+  );
+}
+
+Given(
+  'the machine settings of {string} remember the devices:',
+  async function (this: RidrsWorld, pluginId: string, table: DataTable) {
+    const devices = table.hashes().map(({ device }) => ({
+      route: 'local',
+      peripheralId: peripheralIdOf(this, device ?? ''),
+      name: device ?? '',
+    }));
+    const text = JSON.stringify({ version: 2, value: { forgotten: false, devices } });
+    await this.settingsFiles.write(devicePath(pluginId), new TextEncoder().encode(text));
+  },
+);
+
+Given(
+  'the machine settings of {string} hold the device {string} of version 1',
+  async function (this: RidrsWorld, pluginId: string, name: string) {
+    const value = {
+      state: 'chosen',
+      route: 'local',
+      peripheralId: peripheralIdOf(this, name),
+      name,
+    };
+    const text = JSON.stringify({ version: 1, value });
+    await this.settingsFiles.write(devicePath(pluginId), new TextEncoder().encode(text));
+  },
+);
+
+Then(
+  'the machine settings of {string} now remember the devices:',
+  async function (this: RidrsWorld, pluginId: string, table: DataTable) {
+    await this.settle();
+    const bytes = this.settingsFiles.files.get(devicePath(pluginId));
+    assert.ok(bytes, `No settings of "${pluginId}"`);
+    const document = JSON.parse(new TextDecoder().decode(bytes)) as {
+      version: number;
+      value: { devices?: { name: string }[] };
+    };
+    assert.equal(document.version, 2);
+    assert.deepEqual(
+      (document.value.devices ?? []).map((d) => d.name),
+      table.hashes().map(({ device }) => device),
+    );
+  },
+);

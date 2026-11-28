@@ -9,6 +9,7 @@ import type {
   DeviceConnectionState,
   DeviceKind,
   DeviceStatus,
+  DeviceUsedBefore,
 } from '@ridrs/contracts';
 import type { Messages } from './i18n/index.ts';
 
@@ -29,6 +30,11 @@ export interface DeviceRow {
   readonly route?: BleRoute;
   /** Every device of the kind found; the one shown is among them. */
   readonly candidates: readonly DeviceCandidate[];
+  /**
+   * The devices of the kind used last besides the current one (at most three): one found carries
+   * the id of the device found.
+   */
+  readonly usedBefore: readonly DeviceUsedBefore[];
   /** The links over which ridrs looks for devices of the kind now; empty: it looks for none. */
   readonly scanning: readonly BleRoute[];
   /**
@@ -175,6 +181,7 @@ function row(
     ...(device?.batteries ? { battery: Math.min(...device.batteries.map((b) => b.level)) } : {}),
     batteries: device?.batteries ?? [],
     candidates,
+    usedBefore: device?.usedBefore ?? [],
     scanning: device?.scanning ?? [],
     // A device seen over both links counts once.
     more:

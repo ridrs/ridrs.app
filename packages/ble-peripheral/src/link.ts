@@ -14,6 +14,7 @@ import {
   type DeviceConnectionChangedPayload,
   type DeviceConnectionState,
   type DeviceKind,
+  type DeviceUsedBefore,
   deviceConnectionChangedEvent,
   deviceRawNotificationEvent,
   deviceRawReadEvent,
@@ -22,6 +23,8 @@ import {
   hexToBytes,
   normalizeBleUuid,
   type PluginContext,
+  REMEMBERED_DEVICES_MAX,
+  type RememberedDevices,
 } from '@ridrs/contracts';
 import pRetry from 'p-retry';
 import {
@@ -46,6 +49,15 @@ const RECONNECT_BACKOFF = {
  * before it connects through the companion: the direct link is always preferred.
  */
 const DIRECT_LINK_WAIT_MS = 2000;
+
+/**
+ * How long a device found waits for a device used later to show up, while the link remembers
+ * devices (ADR 0117): the device used last connects at once, any other only after this.
+ */
+const USED_BEFORE_WAIT_MS = 5000;
+
+/** How many devices used before the status names besides the current one. */
+const USED_BEFORE_SHOWN = 3;
 
 /**
  * A device a scan has not reported for this long has fallen silent and leaves the list. Scans
@@ -100,8 +112,9 @@ export interface BlePeripheralLinkOptions {
     characteristicUuid: string,
   ) => void;
   /**
-   * What the link remembers across runs (ADR 0054); without it, the choices last for this run.
-   * A remembered device is the only one that connects on its own; a forgotten one stays forgotten.
+   * What the link remembers across runs (ADR 0054, ADR 0117); without it, the choices last for
+   * this run. The device used last that is in reach connects on its own, else the best device
+   * found; a forgotten device stays forgotten.
    */
   readonly memory?: DeviceMemory;
 }
@@ -139,6 +152,8 @@ export interface LinkPort {
   found(devices: readonly FoundDevice[]): void;
   scans(routes: readonly BleRoute[]): void;
   battery(deviceId: string, level: number): void;
+  /** The devices used before besides the current one; a link without memory names none. */
+  usedBefore?(devices: readonly DeviceUsedBefore[]): void;
 }
 
 /** What a device made of several parts asks of the link of one part. */
@@ -156,6 +171,11 @@ export interface LinkCoreOptions extends BlePeripheralLinkOptions {
   readonly accept?: (device: FoundDevice) => boolean;
   /** Whether the link decodes its raw inputs itself (default); else its owner does. */
   readonly decode?: boolean;
+  /**
+   * While the link remembers a device, only a remembered device connects on its own, never the
+   * best one found: a part of a device made of several parts waits for its own.
+   */
+  readonly onlyRemembered?: boolean;
 }
 
 /**
@@ -242,6 +262,7 @@ export function startBlePeripheralLink(options: BlePeripheralLinkOptions): BlePe
       found: (devices) => board.found(devices.map(candidateOf)),
       scans: (routes) => board.scans(routes),
       battery: (deviceId, level) => board.batteries(deviceId, [{ level }]),
+      usedBefore: (devices) => board.usedBefore(devices),
     },
     // Without a device, the rider's Remove does nothing.
     { forgetsOnlyAHeldDevice: true },
@@ -281,11 +302,14 @@ export function createLink(
   const sightings: Sighting[] = [];
   const scans = new Map<BleRoute, AbortController>();
   const memory = options.memory;
-  let want: Want = memory?.remembered?.state === 'forgotten' ? 'none' : 'first';
-  /** The device remembered from an earlier run: while set, only it connects on its own. */
-  let target = memory?.remembered?.state === 'chosen' ? memory.remembered : undefined;
-  const isTarget = (s: Sighting): boolean =>
-    target !== undefined && s.route === target.route && s.peripheralId === target.peripheralId;
+  let want: Want = memory?.remembered?.forgotten ? 'none' : 'first';
+  /** The devices used last, the one used last first: they connect on their own in that order. */
+  let used: RememberedDevices['devices'] = memory?.remembered?.devices ?? [];
+  /** Where a device stands among the devices used last; -1 for one never used. */
+  const rankOf = (s: { readonly route: BleRoute; readonly peripheralId: string }): number =>
+    used.findIndex((u) => u.route === s.route && u.peripheralId === s.peripheralId);
+  /** A part of a device made of several parts remembers only its own device. */
+  const keeps = options.onlyRemembered ? 1 : REMEMBERED_DEVICES_MAX;
   let chosen: Sighting | undefined;
   let connected: Connected | undefined;
   let attempt: Attempt | undefined;
@@ -295,8 +319,11 @@ export function createLink(
   let lastState: DeviceConnectionState = 'searching';
   /** Open device setups; while there is one, every link keeps looking for devices. */
   let discovery = 0;
-  /** Running while a device only the companion saw waits for the direct link. */
-  let directLinkWait: ReturnType<typeof setTimeout> | undefined;
+  /**
+   * Running while the best device found waits for a better one: for the direct link, when only
+   * the companion saw it, or for a device used later.
+   */
+  let choiceWait: ReturnType<typeof setTimeout> | undefined;
   /** Running while any link scans: drops the devices that fell silent. */
   let silenceCheck: ReturnType<typeof setInterval> | undefined;
 
@@ -322,6 +349,7 @@ export function createLink(
       ...(characteristics ? { characteristics: [...characteristics] } : {}),
     };
     port.state(connection);
+    publishUsedBefore();
   };
 
   /** The same device over the other link: same name, nothing in their data tells them apart. */
@@ -357,9 +385,41 @@ export function createLink(
     },
   });
 
+  /** The devices used before named last; published again only when they change. */
+  let usedShown = '';
+
+  /** The devices used last besides the current one, with their id while they are found. */
+  const publishUsedBefore = (): void => {
+    if (!port.usedBefore) {
+      return;
+    }
+    const devices: DeviceUsedBefore[] = used
+      .filter(
+        (u) => !(chosen && u.route === chosen.route && u.peripheralId === chosen.peripheralId),
+      )
+      .slice(0, USED_BEFORE_SHOWN)
+      .map((u) => {
+        const found = sightings.find(
+          (s) => s.route === u.route && s.peripheralId === u.peripheralId,
+        );
+        return {
+          deviceName: found?.name || u.name,
+          route: u.route,
+          ...(found ? { deviceId: found.deviceId } : {}),
+        };
+      });
+    const json = JSON.stringify(devices);
+    if (json !== usedShown) {
+      usedShown = json;
+      // The devices used before are app state (ADR 0069): the ride does not need them.
+      port.usedBefore(devices);
+    }
+  };
+
   // Devices found are app state (ADR 0069): the ride does not need them.
   const publishCandidates = (): void => {
     port.found(sightings.map((s) => foundOf(s, twinOf(s))));
+    publishUsedBefore();
   };
 
   /** The links named as scanning last; published again only when they change. */
@@ -514,17 +574,6 @@ export function createLink(
       heardAt: ctx.clock.now(),
     });
     publishCandidates();
-    if (want !== 'first' || chosen) {
-      return;
-    }
-    if (route === 'companion' && centrals.has('local') && !target) {
-      // The direct link is preferred: it gets a moment to see the device too.
-      directLinkWait ??= setTimeout(() => {
-        directLinkWait = undefined;
-        chooseFirst();
-      }, DIRECT_LINK_WAIT_MS);
-      return;
-    }
     chooseFirst();
   };
 
@@ -537,29 +586,55 @@ export function createLink(
     }
   };
 
+  /** Where a device found stands among the devices used last; a device never used comes after. */
+  const usedRank = (s: Sighting): number => {
+    const rank = rankOf(s);
+    return rank === -1 ? Number.POSITIVE_INFINITY : rank;
+  };
+
   /**
-   * Connects the best device found that the plugin takes: the ones seen directly first, then the
-   * strongest signal, then the first found.
+   * Whether the best device found connects at once: the device used last always; with none
+   * remembered, one seen directly, or any when there is no direct link to wait for.
    */
-  const chooseFirst = (): void => {
+  const settled = (best: Sighting): boolean =>
+    used.length > 0 ? rankOf(best) === 0 : best.route === 'local' || !centrals.has('local');
+
+  /**
+   * Connects the best device found that the plugin takes: the one used last first (ADR 0117),
+   * then the ones seen directly, then the strongest signal, then the first found. Unless it is
+   * settled, it waits a moment for a better one (`final` once the wait is over).
+   */
+  const chooseFirst = (final = false): void => {
     if (ctx.signal.aborted || want !== 'first' || chosen) {
       return;
     }
-    const waiting = directLinkWait !== undefined;
-    const order = sightings
-      .filter((s) => (target ? isTarget(s) : !waiting || s.route === 'local'))
+    const strict = options.onlyRemembered === true && used.length > 0;
+    // Asked in this order, and only until one is taken: taking a device may hold it for the link.
+    const best = sightings
+      .filter((s) => !strict || rankOf(s) !== -1)
       .toSorted(
         (a, b) =>
+          usedRank(a) - usedRank(b) ||
           Number(b.route === 'local') - Number(a.route === 'local') ||
           (b.rssi ?? Number.NEGATIVE_INFINITY) - (a.rssi ?? Number.NEGATIVE_INFINITY),
-      );
-    const first = order.find(takes);
-    if (!first) {
+      )
+      .find(takes);
+    if (!best) {
       return;
     }
-    clearTimeout(directLinkWait);
-    directLinkWait = undefined;
-    chosen = first;
+    if (!final && !settled(best)) {
+      choiceWait ??= setTimeout(
+        () => {
+          choiceWait = undefined;
+          chooseFirst(true);
+        },
+        used.length > 0 ? USED_BEFORE_WAIT_MS : DIRECT_LINK_WAIT_MS,
+      );
+      return;
+    }
+    clearTimeout(choiceWait);
+    choiceWait = undefined;
+    chosen = best;
     connect('first');
   };
 
@@ -727,18 +802,19 @@ export function createLink(
       });
   };
 
-  /** The device that connected is the one to connect again after a restart. */
+  /** The device that connected leads the devices used last: it connects first after a restart. */
   const remember = (sighting: Sighting): void => {
-    if (isTarget(sighting) && target?.name === sighting.name) {
+    const rank = rankOf(sighting);
+    const name = sighting.name || used[rank]?.name || '';
+    if (rank === 0 && used[0]?.name === name) {
       return;
     }
-    target = {
-      state: 'chosen',
-      route: sighting.route,
-      peripheralId: sighting.peripheralId,
-      name: sighting.name,
-    };
-    memory?.save(target);
+    used = [
+      { route: sighting.route, peripheralId: sighting.peripheralId, name },
+      ...used.filter((_, i) => i !== rank),
+    ].slice(0, keeps);
+    memory?.save({ forgotten: false, devices: used });
+    publishUsedBefore();
   };
 
   /** Ends the connection the link holds and the attempt in flight. */
@@ -778,19 +854,23 @@ export function createLink(
       if (!behaviour.forgetsOnlyAHeldDevice && want !== 'none') {
         // Nothing held yet: the link only stops taking a device on its own.
         want = 'none';
-        target = undefined;
-        clearTimeout(directLinkWait);
-        directLinkWait = undefined;
-        memory?.save({ state: 'forgotten' });
+        if (options.onlyRemembered) {
+          used = [];
+        }
+        clearTimeout(choiceWait);
+        choiceWait = undefined;
+        memory?.save({ forgotten: true, devices: used });
         publishState(discovery > 0 ? 'searching' : 'disconnected');
         reconcileScans();
       }
       return;
     }
     want = 'none';
+    // The device forgotten leaves the devices used last: it no longer connects first.
+    const rank = rankOf(chosen);
+    used = options.onlyRemembered ? [] : used.filter((_, i) => i !== rank);
     chosen = undefined;
-    target = undefined;
-    memory?.save({ state: 'forgotten' });
+    memory?.save({ forgotten: true, devices: used });
     void release().then(() => {
       // The rider may have connected a device meanwhile.
       if (ctx.signal.aborted || chosen) {
@@ -824,7 +904,7 @@ export function createLink(
   /** Lets the device go and takes the best device found, as with nothing remembered. */
   const seekRequested = (): void => {
     want = 'first';
-    target = undefined;
+    used = [];
     if (!chosen) {
       chooseFirst();
       return;
@@ -928,8 +1008,8 @@ export function createLink(
   const link: BlePeripheralLink = {
     write,
     async stop(): Promise<void> {
-      clearTimeout(directLinkWait);
-      directLinkWait = undefined;
+      clearTimeout(choiceWait);
+      choiceWait = undefined;
       clearInterval(silenceCheck);
       silenceCheck = undefined;
       for (const scan of scans.values()) {

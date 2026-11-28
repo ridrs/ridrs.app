@@ -4,7 +4,7 @@ Feature: The devices tile on the main screen
   each with its state. The trainer measures power too and is the only source of power so far, so
   the power row shows the trainer, the same way as in its own row: searching while the trainer
   is searched for. A row opens the device setup with that kind's details; All devices opens the
-  setup with one row per kind. Continue (or Done, once everything is connected) leads back to the
+  setup with one row per kind. Close (or Done, once everything is connected) leads back to the
   main screen.
 
   Background:
@@ -74,9 +74,10 @@ Feature: The devices tile on the main screen
     When "test-device" reports its "trainer" "KICKR CORE 1234" as "connected"
     Then the device setup shows the "Smart Trainer" as "Connected"
 
-  Scenario: Continue leads back to the main screen
+  Scenario: Close leads back to the main screen
     Given I open the device setup from the main screen
-    When I press "Continue"
+    Then the device setup ends with the button "Close"
+    When I press the button at the end of the device setup
     Then the "main" screen is shown
 
   Scenario: Back on the main screen the tile still knows every device

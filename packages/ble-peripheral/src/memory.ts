@@ -3,23 +3,44 @@
 import {
   type PluginContext,
   type RememberedDevice,
+  type RememberedDevices,
   type RememberedParts,
   rememberedDeviceSchema,
+  rememberedDevicesSchema,
   rememberedPartsSchema,
 } from '@ridrs/contracts';
 
 /** A link's memory: read once before it scans, saved whenever it changes. */
 export interface DeviceMemory {
-  readonly remembered: RememberedDevice | undefined;
-  save(remembered: RememberedDevice): void;
+  readonly remembered: RememberedDevices | undefined;
+  save(remembered: RememberedDevices): void;
+}
+
+/** A link's entry of version 1 as one of version 2: its one device, or that it was forgotten. */
+function asDevices(value: RememberedDevice): RememberedDevices {
+  if (value.state === 'forgotten') {
+    return { forgotten: true, devices: [] };
+  }
+  const { route, peripheralId, name } = value;
+  return { forgotten: false, devices: [{ route, peripheralId, name }] };
 }
 
 /**
  * Reads the link's settings document `name` (`device-<kind>`, with a number for each further
- * link of the kind). Needs `"persistence": ["machine"]` in the plugin's manifest.
+ * link of the kind): version 2 keeps the devices used last (ADR 0117); one of version 1, the one
+ * device used last, becomes the first of them. Needs `"persistence": ["machine"]` in the plugin's
+ * manifest.
  */
 export async function loadDeviceMemory(ctx: PluginContext, name: string): Promise<DeviceMemory> {
-  const settings = ctx.settings.machine({ name, version: 1, schema: rememberedDeviceSchema });
+  const settings = ctx.settings.machine<RememberedDevices>({
+    name,
+    version: 2,
+    schema: rememberedDevicesSchema,
+    migrate: (fromVersion, value) => {
+      const old = rememberedDeviceSchema.safeParse(value);
+      return fromVersion === 1 && old.success ? asDevices(old.data) : value;
+    },
+  });
   const remembered = await settings.read();
   return {
     remembered,

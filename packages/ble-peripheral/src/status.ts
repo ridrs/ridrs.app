@@ -8,6 +8,7 @@ import {
   type DeviceKind,
   type DevicePart,
   type DeviceStatus,
+  type DeviceUsedBefore,
   deviceConnectService,
   deviceDiscoverService,
   deviceForgetService,
@@ -37,6 +38,8 @@ export class DeviceStatusBoard {
     | undefined;
   /** The parts a device made of several waits for, while others are connected. */
   private missing: readonly DevicePart[] = [];
+  /** The devices of the kind used before besides the current one (ADR 0117). */
+  private used: readonly DeviceUsedBefore[] = [];
   /** The name of the device connected last in this run. */
   private lastName: string | undefined;
 
@@ -79,6 +82,12 @@ export class DeviceStatusBoard {
     this.publish();
   }
 
+  /** The devices of the kind used before besides the current one, the one used last first. */
+  usedBefore(devices: readonly DeviceUsedBefore[]): void {
+    this.used = devices;
+    this.publish();
+  }
+
   /** The battery levels device `deviceId` told: one per part that told it, or one without part. */
   batteries(deviceId: string, levels: readonly DeviceBattery[]): void {
     this.battery = { deviceId, levels };
@@ -98,6 +107,7 @@ export class DeviceStatusBoard {
       ...status,
       ...(last ? { lastDeviceName: last } : {}),
       ...(this.candidates ? { candidates: [...this.candidates] } : {}),
+      ...(this.used.length > 0 ? { usedBefore: this.used.map((d) => ({ ...d })) } : {}),
       ...(this.scanning ? { scanning: [...this.scanning] } : {}),
       ...(levels.length > 0 ? { batteries: levels.map((b) => ({ ...b })) } : {}),
       ...(this.missing.length > 0 ? { missingParts: [...this.missing] } : {}),

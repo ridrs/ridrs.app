@@ -119,6 +119,20 @@ Then(
 );
 
 Then(
+  'the device status names the {string} devices used before:',
+  async function (this: RidrsWorld, kind: string, table: DataTable) {
+    await this.settle();
+    assert.deepEqual(
+      (statusOf(this, kind).usedBefore ?? []).map((d) => ({
+        device: d.deviceName,
+        'in reach': d.deviceId === undefined ? 'no' : 'yes',
+      })),
+      table.hashes(),
+    );
+  },
+);
+
+Then(
   'the device status lists the {string} devices with their links:',
   async function (this: RidrsWorld, kind: string, table: DataTable) {
     await this.settle();
@@ -233,6 +247,20 @@ Given(
         deviceId: `${kind}-${i + 1}`,
         deviceName,
         routes: ['local'],
+      })),
+    );
+    await this.flushState();
+  },
+);
+
+Given(
+  '{string} used the {string} devices before:',
+  async function (this: RidrsWorld, pluginId: string, kind: string, table: DataTable) {
+    testDeviceLink(this, pluginId, deviceKindSchema.parse(kind)).usedBefore(
+      table.hashes().map(({ device, id }) => ({
+        deviceName: device ?? '',
+        route: 'local',
+        ...(id ? { deviceId: id } : {}),
       })),
     );
     await this.flushState();
@@ -675,6 +703,24 @@ Then('the devices found are listed as:', async function (this: RidrsWorld, table
   );
 });
 
+Then(
+  'the devices found are listed with their notes:',
+  async function (this: RidrsWorld, table: DataTable) {
+    const found = await within(ui(this)).findByRole('list', { name: 'Devices found' });
+    await waitFor(() =>
+      assert.deepEqual(
+        within(found)
+          .getAllByRole('listitem')
+          .map((item) => ({
+            device: within(item).getByTestId('found-name').textContent ?? '',
+            note: within(item).queryByTestId('found-note')?.textContent ?? '',
+          })),
+        table.hashes(),
+      ),
+    );
+  },
+);
+
 Then('the devices found show their links:', async function (this: RidrsWorld, table: DataTable) {
   const found = await within(ui(this)).findByRole('list', { name: 'Devices found' });
   await waitFor(() =>
@@ -847,4 +893,25 @@ Then(
 
 Then('the device status gives the {string} no battery level', function (this: RidrsWorld, kind) {
   assert.equal(statusOf(this, kind).batteries, undefined);
+});
+
+// ---- The end of the device setup ------------------------------------------------------------
+
+/** The button below the rows that leaves the setup: Close, or Done once everything is connected. */
+async function setupEnd(world: RidrsWorld): Promise<HTMLElement> {
+  return within(ui(world)).findByTestId('setup-leave');
+}
+
+Then(
+  'the device setup ends with the button {string}',
+  async function (this: RidrsWorld, label: string) {
+    const button = await setupEnd(this);
+    // The arrow after the word is drawn: it is no part of the name.
+    assert.equal(button.textContent?.replace('»', '').trim(), label);
+  },
+);
+
+When('I press the button at the end of the device setup', async function (this: RidrsWorld) {
+  fireEvent.click(await setupEnd(this));
+  await this.settle();
 });
