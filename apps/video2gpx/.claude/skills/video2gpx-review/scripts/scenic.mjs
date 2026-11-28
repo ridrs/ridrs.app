@@ -17,7 +17,7 @@
 // The payload is built by the app's own code (apps/video2gpx/src/atlas.ts: qcChecks, buildPayload) and checked by the Scenic's own
 // validateResult (web/scenic/src/video2gpx.js), both imported from the ridrs_app checkout, so the contract (VIDEO2GPX-INTEGRATION.md
 // section 8) has one implementation. Node ≥ 23.6 strips the TypeScript types.
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
@@ -159,6 +159,12 @@ function gpxLines(text) {
   return lines;
 }
 
+/** height of an elevation profile {s0, ds, z} at arc length s, linear (the app's ridePanel.zAt) */
+function zAt(pr, s) {
+  const x = (s - pr.s0) / pr.ds, i = Math.max(0, Math.min(pr.z.length - 2, Math.floor(x))), f = Math.max(0, Math.min(1, x - i));
+  return pr.z[i] * (1 - f) + pr.z[i + 1] * f;
+}
+
 async function payload(id) {
   const d = dir(id), run = join(RUNS, id, 'run'), rev = join(RUNS, id, 'review');
   for (const f of [join(d, 'job.json'), join(run, 'route_points.json'), join(run, 'project.json'), join(rev, 'verdicts.json'), join(rev, 'scenic-qc.json')])
@@ -188,6 +194,13 @@ async function payload(id) {
   const items = atlas.qcChecks({ verdict: rp.verdict, points, standstills, cutTimes, hintLines, hasRoute: !!job.route_gpx, state });
   const table = items.map((i) => ({ id: i.id, ok: i.ok, blocking: i.blocking, detail: i.detail }));
   for (const i of items) if (i.blocking && !i.ok) problems.push(`QC ${i.id}: ${i.detail}`);
+  // elevation (user decision 2026-11-24): the track always carries heights, from run/elevation_profile.json (`rsm.pipeline profile`,
+  // made after --fine-dem), the same profile the app passes as eleAt; a profile older than the result is stale
+  const profPath = join(run, 'elevation_profile.json');
+  let prof = null;
+  if (!existsSync(profPath)) problems.push('no elevation profile: run `python -m rsm.pipeline profile --out <run> --dest <run>/elevation_profile.json --dem-dir <dem>` after --fine-dem');
+  else if (statSync(profPath).mtimeMs < statSync(join(run, 'refine', 'result.npz')).mtimeMs) problems.push('elevation profile is older than the result: make it again');
+  else prof = readJ(profPath);
   if (problems.length) { out({ id, ready: false, problems, qc: table }); process.exit(2); }
 
   let commit = 'unknown';
@@ -195,7 +208,8 @@ async function payload(id) {
   const p = atlas.buildPayload({ job, verdict: rp.verdict, verdict_basis: rp.verdict_basis, points, standstills, cutTimes,
     pipeline_hash: String(pj.pipeline_hash ?? pj.code_hash ?? ''), vehicle: String(pj.effective?.vehicle ?? 'auto'),
     offset_m: typeof pj.effective?.offset_m === 'number' ? pj.effective.offset_m : null, app_version: `video2gpx-yt.sh@${commit}`,
-    state, items, eleAt: null });
+    state, items, eleAt: (a) => zAt(prof, a) });
+  if (!p.e) die('the elevation profile does not cover every point of the track (arc_m outside the profile)');
   // the server's own check (bbox, speeds, cuts, size); a point outside the job's frame is never overridden here
   let checked;
   try { checked = scenic.validateResult(p, rawJob, { durationS: rawJob.duration_s }); }
@@ -207,7 +221,7 @@ async function payload(id) {
   const agree = items.find((i) => i.id === 'route_agreement')?.value ?? null;
   out({ id, ready: true, file, points: p.t.length, t_start: p.t_start, t_end: p.t_end, route_km: p.route_km, coverage: p.coverage,
     confidence_mean: p.confidence_mean, route_agreement: agree, route_offer: !agree || agree.median_m > scenic.ROUTE_OFFER_M, qc: table,
-    outside_bbox: checked.outside });
+    outside_bbox: checked.outside, elevation: { source: prof.source, ascent_m: prof.ascent_m, min_m: Math.min(...p.e), max_m: Math.max(...p.e) } });
 }
 
 // ------------------------------------------------------------------ upload / publish

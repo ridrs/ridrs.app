@@ -324,6 +324,11 @@ Then call `app_project.py <id>` again: the app project's Atlas checklist now sho
 
 ### W4. Gate: is the localisation good enough?
 
+Before it, make the elevation profile of the run (after `--fine-dem`; light, seconds): from the runner's
+`route-shape-matching` folder, `$PY -m rsm.pipeline profile --out <run> --dest <run>/elevation_profile.json --dem-dir <app dem dir>`
+with the same `RSM_DEM_SOURCES`. `payload` puts its heights into the track (`e`, the app's `eleAt`), which gives the Scenic its
+elevation profile and the Incyclist package its heights; without a current profile it refuses.
+
 ```bash
 node $S/scenic.mjs payload <id>        # exit 0: scenic/<id>.scenic.json written; exit 2: not good enough, problems listed
 ```
