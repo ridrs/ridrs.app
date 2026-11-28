@@ -27,7 +27,7 @@ Feature: Changes in the app's areas take effect at once and are kept
     And I press "Go"
     Then the "activity" screen is shown
 
-  Scenario: Today shows the card of an area, with nothing to hide it
+  Scenario: Ride shows the card of an area, with nothing to hide it
     Then the tile "ui-area-ride/ride-again" names "Ride again"
     And the page offers no "Hide Ride again" button
 
@@ -147,4 +147,4 @@ Feature: Changes in the app's areas take effect at once and are kept
     When I type "alp" into "Search"
     Then the search finds "Alpine Loop"
     When I press "Alpine Loop"
-    Then the "ride" screen is shown
+    Then the "main" screen is shown

@@ -1,9 +1,10 @@
 @ui
 Feature: The app's areas as a clickable preview
-  The main menu has three areas by the rider's intent: Today (the main screen), Ride and Training
-  (docs/ideas/main-menu-structure.md). Search, the device status, Settings, the garage and
-  the profile (Me) are global actions in the top bar. Every area and every global screen is a
-  plugin of its own: an area is shown beside the menu in the main screen's content area, a global
+  The main menu across the top has two areas by the rider's intent: Ride (the main screen, with
+  the tiles and the routes) and Training (docs/ideas/main-menu-structure.md, ADR 0120). Search, the
+  device status, Settings, the garage and the profile (Me) are global actions at the right of the
+  menu. Every area and every global screen is a plugin of its own: an area is shown under the menu
+  in the main screen's content area, a global
   screen in a dialog over the page that is shown, so it leaves the navigation as it is (ADR 0058,
   ADR 0071). In this early alpha most of their content is a placeholder, marked "Preview" so that
   nobody takes it for a working feature (ADR 0059).
@@ -14,23 +15,19 @@ Feature: The app's areas as a clickable preview
     And the main screen is 1400 px wide
     And the ridrs UI is shown
 
-  Scenario: The menu offers the three areas
-    Then the menu offers "Today, Ride, Training" in this order
-    And the menu entry "Today" is the current page
+  Scenario: The menu offers the two areas
+    Then the menu offers "Ride, Training" in this order
+    And the menu entry "Ride" is the current page
 
-  Scenario Outline: An area opens beside the menu
-    When I press "<entry>"
-    Then the "<screen>" screen is shown
+  Scenario: An area opens under the menu
+    When I press "Training"
+    Then the "training" screen is shown
     And the slot "main/menu" contains the contribution "ui-main-menu/menu"
-    And the menu entry "<entry>" is the current page
+    And the menu entry "Training" is the current page
     And the screen is marked as a preview
-    When I press "Today"
+    When I press "Ride"
     Then the "main" screen is shown
-
-    Examples:
-      | entry    | screen   |
-      | Ride     | ride     |
-      | Training | training |
+    And the menu entry "Ride" is the current page
 
   Scenario: Training opens under a big picture that credits its photographer
     When I press "Training"
@@ -43,14 +40,14 @@ Feature: The app's areas as a clickable preview
     Then the top bar offers "Search, Devices, Settings, Garage, Profile" in this order
 
   Scenario Outline: A global action opens its screen in a dialog over the page, and Back closes it
-    When I press "Ride"
+    When I press "Training"
     And I press "<action>"
-    Then the "<screen>" screen is shown in a dialog over the "ride" screen
-    And the menu entry "Ride" is the current page
+    Then the "<screen>" screen is shown in a dialog over the "training" screen
+    And the menu entry "Training" is the current page
     When I press Back
-    Then the "ride" screen is shown
+    Then the "training" screen is shown
     And no dialog is shown
-    And the menu entry "Ride" is the current page
+    And the menu entry "Training" is the current page
 
     Examples:
       | action   | screen   |
@@ -67,17 +64,17 @@ Feature: The app's areas as a clickable preview
     Then the "training" screen is shown
     And no dialog is shown
 
-  Scenario: A global action over Today keeps the tiles beneath the dialog
+  Scenario: A global action over Ride keeps the tiles beneath the dialog
     When I press "Profile"
     Then the "me" screen is shown in a dialog over the "main" screen
-    And the menu entry "Today" is the current page
+    And the menu entry "Ride" is the current page
     And the tile "ui-tile-ride-start/ride-start" is shown on the main screen
 
   Scenario: An area chosen in a dialog closes it
     When I press "Search"
     And I type "alp" into "Search"
     And I press "Alpine Loop"
-    Then the "ride" screen is shown
+    Then the "main" screen is shown
     And no dialog is shown
     And the menu entry "Ride" is the current page
 
@@ -95,16 +92,15 @@ Feature: The app's areas as a clickable preview
     Then no dialog is shown
     And the focus is on "Settings"
 
-  Scenario: The global actions stay on a narrow screen without the top bar
+  Scenario: The global actions stay on a narrow screen without the greeting
     Given the main screen is 400 px wide
     Then the top bar is not shown
     And the top bar offers "Search, Devices, Settings, Garage, Profile" in this order
 
   Scenario: The arrows walk through the menu, then the global actions, then the tiles
     When I press the arrow key "Down"
-    Then the focus is on "Today"
+    Then the focus is on "Ride"
     When I press the arrow key "Down"
-    And I press the arrow key "Down"
     Then the focus is on "Training"
     When I press the arrow key "Down"
     Then the focus is on "Search"

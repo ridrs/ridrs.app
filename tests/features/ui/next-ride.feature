@@ -1,6 +1,6 @@
 @ui @training
 Feature: The next ride is prepared in the menu
-  Under the entries of the main menu the rider prepares the next ride (ADR 0096): a workout dragged
+  After the entries of the main menu the rider prepares the next ride (ADR 0096, ADR 0120): a workout dragged
   from the Training area and a route dragged from the Ride page are dropped onto it, and it is kept
   across a restart. A part of it dragged onto the bin is taken out, and the bin keeps nothing of
   it. The whole next ride is one control: pressing it opens the briefing with both fixed. A ride
@@ -17,8 +17,8 @@ Feature: The next ride is prepared in the menu
     And the main screen is 1400 px wide
     And the ridrs UI is shown
 
-  Scenario: The next ride sits at the bottom of the menu, above the trash
-    Then the next ride and the trash are at the bottom of the menu
+  Scenario: The next ride sits at the end of the menu, before the trash
+    Then the next ride and the trash are at the end of the menu
 
   Scenario: The next ride is empty at first and cannot be started
     Then the next ride holds no workout
@@ -83,7 +83,7 @@ Feature: The next ride is prepared in the menu
   Scenario: A ride with another workout leaves the next ride
     When I press "Training"
     And I drag the workout "Sweet Spot 3×12" onto the next ride
-    And I press "Today"
+    And I press "Ride"
     And I press "Start ride"
     And I move the focus to "Short loop"
     And I press Enter

@@ -3,8 +3,8 @@ Feature: The garage
   The garage is a global action of the top bar, next to the profile (Me), and opens in a dialog over
   the page that is shown (ADR 0071); Me keeps only the achievements.
   In the garage the rider sets the name, the weight, the shifting mode of the Di2 and the start gear; every
-  change is kept at once, without a Save, and handed to the next ride (ADR 0060). Today's start
-  card names the bicycle. The garage works, so it carries no "Preview" label. In a ride the gear
+  change is kept at once, without a Save, and handed to the next ride (ADR 0060). The start card
+  names the bicycle. The garage works, so it carries no "Preview" label. In a ride the gear
   widget shows the gear large as its positions, front × rear, from 1×1 to 2×12, with the chainring
   and the sprocket below it, and the arrows shift the one that has the focus.
 
@@ -16,16 +16,15 @@ Feature: The garage
 
   Scenario: The top bar offers the garage next to the profile, and the menu offers neither
     Then the top bar offers "Garage, Profile" in this order
-    And the menu offers "Today" in this order
+    And the menu offers no entries
 
   Scenario: Me keeps the achievements, apart from the garage
     When I press "Profile"
     Then the page shows the section "Achievements" and no section "Garage"
 
-  Scenario: The garage opens in a dialog over Today and Back closes it
+  Scenario: The garage opens in a dialog over the main screen and Back closes it
     When I press "Garage"
     Then the "garage" screen is shown in a dialog over the "main" screen
-    And the menu entry "Today" is the current page
     And the page offers no "Save" button
     And the screen is not marked as a preview
     When I press Back
@@ -46,7 +45,7 @@ Feature: The garage
     Then the garage shows the weight "11.0 kg"
     And the button "Semi-synchro" is on
 
-  Scenario: Today's start card names the bicycle
+  Scenario: The start card names the bicycle
     Then the start card says "Riding My bike · 10.0 kg"
 
   Scenario: The garage is used with the keyboard alone

@@ -1,6 +1,6 @@
 @ui @training
-Feature: The recycle bin at the bottom of the menu
-  The bin is the last entry of the main menu (ADR 0096). A planned workout or a ride done dragged
+Feature: The recycle bin at the end of the menu
+  The bin is the last entry of the main menu (ADR 0096, ADR 0120). A planned workout or a ride done dragged
   onto it is not deleted: it goes into the bin and is hidden everywhere, and the bin counts it. The
   bin's page lists what it holds: Restore gives an item back, Delete permanently deletes it at
   every provider that has it, after asking, and Empty trash does so for all. The bin is kept across a
@@ -28,7 +28,7 @@ Feature: The recycle bin at the bottom of the menu
 
   Scenario: The bin is the last entry of the menu and is empty at first
     Then the last entry of the menu is "Trash"
-    And the bin is at the bottom of the menu
+    And the bin is at the end of the menu
     And the bin in the menu counts 0 items
     When I press "Trash"
     Then the "trash" screen is shown

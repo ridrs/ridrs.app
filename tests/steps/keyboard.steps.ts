@@ -79,6 +79,9 @@ When('I move the focus to {string}', async function (this: RidrsWorld, name: str
     { timeout: 15_000, interval: 100 },
   );
   for (let step = 0; step < 50 && document.activeElement !== target; step += 1) {
+    // The page it was found on may have just given way to another with a control of that name
+    // (the routes on the main screen, then the briefing's): the one shown now is meant.
+    if (!target?.isConnected) target = focusableNamed(name) ?? target;
     const focused = document.activeElement;
     const before =
       focused &&

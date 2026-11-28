@@ -1,12 +1,13 @@
 @ui
 Feature: The main screen's layout
-  The main screen draws nothing of its own: it places a menu, a top bar and tiles, and each of
-  them is a contribution of another plugin. Which contribution fills the menu and the top bar,
+  The main screen draws nothing of its own: it places a menu and the global actions in one bar
+  across the top (ADR 0120), a top bar (the greeting) and tiles, and each of them is a
+  contribution of another plugin. Which contribution fills the menu and the top bar,
   which tiles are shown, in which order and how many of the 12 columns each spans, is configured
   in the layout of ui-main-screen (ADR 0058). A tile the layout does not name is not shown; a
   named tile of a plugin that is not running, or one with nothing to show, takes no space. The
   layout also names the screens that the content area shows instead of the top bar and the
-  tiles, beside the menu, and the screens shown in a dialog over the page (ADR 0071); the screens
+  tiles, under the menu, and the screens shown in a dialog over the page (ADR 0071); the screens
   themselves do not know the main screen.
 
   The width decides the breakpoint: wide from 1200 px, medium from 768 px, compact below. Medium
@@ -72,8 +73,6 @@ Feature: The main screen's layout
       | ui-devices/devices            | 12      |
 
   Scenario: The arrows walk through the menu first, then the global actions, then the tiles
-    When I press the arrow key "Down"
-    Then the focus is on "Today"
     When I press the arrow key "Down"
     Then the focus is on "Devices"
     When I press the arrow key "Down"

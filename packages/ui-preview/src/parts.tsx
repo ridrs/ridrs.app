@@ -177,25 +177,32 @@ export function DetailPage({
   );
 }
 
-/** An area's entry of the main menu, in the menu's contract (ADR 0058). */
+/**
+ * An area's entry of the main menu, in the menu's contract (ADR 0058). It opens `screen`, and it
+ * is the current page there and on the area's other screens (`pages`), such as a route's details
+ * (ADR 0120).
+ */
 export function MenuEntry({
   ctx,
   screen,
+  pages = [],
   label,
   icon,
 }: {
   readonly ctx: UiContext;
   readonly screen: string;
+  readonly pages?: readonly string[];
   readonly label: string;
   readonly icon: string;
 }) {
   // An area stays marked while a dialog is open over it.
   const page = usePage(ctx);
+  const current = page !== undefined && (page === screen || pages.includes(page));
   return (
     <button
       type="button"
       data-menu-item
-      aria-current={page === screen ? 'page' : undefined}
+      aria-current={current ? 'page' : undefined}
       onClick={() => ctx.navigate(screen)}
     >
       <span data-menu-icon aria-hidden="true" style={iconStyle(icon)} />

@@ -12,7 +12,7 @@ Feature: The app speaks English or German
     And the ridrs UI is shown
 
   Scenario: English is the default
-    Then the menu offers "Today, Ride, Training" in this order
+    Then the menu offers "Ride, Training" in this order
     And the top bar offers "Search, Devices, Settings, Garage, Profile" in this order
     When I press "Settings"
     Then the button "English" is on
@@ -23,18 +23,18 @@ Feature: The app speaks English or German
     Then the button "Deutsch" is on
     And the screen shows the heading "Einstellungen"
     When I press "Schließen"
-    Then the menu offers "Heute, Fahren, Training" in this order
+    Then the menu offers "Fahren, Training" in this order
     And the top bar offers "Suche, Geräte, Einstellungen, Garage, Profil" in this order
     When I press "Fahren"
-    Then the "ride" screen is shown
-    And the screen shows the heading "Fahren"
+    Then the "main" screen is shown
+    And the page shows the section "Welten und Routen"
 
   Scenario: The language is kept when ridrs restarts
     When I press "Settings"
     And I press "Deutsch"
     And ridrs restarted
     And I reload the UI
-    Then the menu offers "Heute, Fahren, Training" in this order
+    Then the menu offers "Fahren, Training" in this order
     And the user settings hold the file "config/user/ui-settings/language.json"
 
   Scenario: Back to English
@@ -43,4 +43,4 @@ Feature: The app speaks English or German
     And I press "English"
     Then the screen shows the heading "Settings"
     When I press "Close"
-    Then the menu offers "Today, Ride, Training" in this order
+    Then the menu offers "Ride, Training" in this order

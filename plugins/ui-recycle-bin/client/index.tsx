@@ -29,28 +29,24 @@ const PAGE = 'trash';
 
 /**
  * The bin follows the menu's item contract (ADR 0058) and adds a count and, while something it
- * takes is dragged, a hint beside it. It is the drop target itself: the menu is beside every page.
+ * takes is dragged, a hint under it. It is the drop target itself: the menu across the top is
+ * over every page (ADR 0120), where its footer's entries are round buttons.
  */
 const ENTRY_CSS = `
-/* An entry like the others: icon and label in a row, the count a pill at its end. */
-.mm-nav [data-recycle-bin] { position: relative; }
-.mm-nav [data-recycle-bin] [data-menu-label] { flex: 1; }
-[data-recycle-bin] [data-bin-count] { min-width: 22px; padding: 1px 7px; border-radius: var(--ridrs-radius-pill);
-  background: var(--ridrs-surface-raised); box-shadow: var(--ridrs-edge); color: var(--ridrs-text);
-  font: 500 var(--ridrs-size-label) var(--ridrs-font-mono); font-variant-numeric: tabular-nums; text-align: center; }
-[data-breakpoint="medium"] [data-recycle-bin] [data-bin-count] { position: absolute; top: 2px; right: 2px; }
-[data-breakpoint="compact"] .mm-nav [data-recycle-bin] { flex-direction: column; gap: 4px; padding: 8px 12px; font-size: 11px; text-align: center; }
-[data-breakpoint="compact"] [data-recycle-bin] [data-bin-count] { position: absolute; top: 2px; right: 6px; }
+/* The count sits at the top right of the round entry, while the bin holds something. */
+[data-recycle-bin] [data-bin-count] { position: absolute; top: -4px; right: -6px; min-width: 20px; padding: 1px 6px;
+  border-radius: var(--ridrs-radius-pill); background: var(--ridrs-surface-raised); box-shadow: var(--ridrs-edge);
+  color: var(--ridrs-text); font: 500 var(--ridrs-size-label) var(--ridrs-font-mono); font-variant-numeric: tabular-nums;
+  text-align: center; }
+[data-recycle-bin][data-count="0"] [data-bin-count] { display: none; }
 /* A removable item is dragged: the entry gets the danger edge; over it, a danger tint. */
 [data-recycle-bin][data-armed] { box-shadow: inset 0 0 0 1px var(--ridrs-danger); color: var(--ridrs-text); }
 [data-recycle-bin][data-over] { background: rgb(255 90 110 / .16); box-shadow: inset 0 0 0 2px var(--ridrs-danger); color: var(--ridrs-text); }
-[data-recycle-bin] [data-bin-hint] { position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); z-index: 1000;
+[data-recycle-bin] [data-bin-hint] { position: absolute; right: 0; top: calc(100% + 10px); z-index: 1000;
+  width: max-content; max-width: min(320px, calc(100vw - 24px));
   padding: 8px 12px; border-radius: var(--ridrs-radius); background: var(--ridrs-card-quiet);
   box-shadow: inset 0 0 0 1px var(--ridrs-danger), var(--ridrs-shadow); color: var(--ridrs-text);
   font: 500 var(--ridrs-size-small)/1.3 var(--ridrs-font-text); text-align: center; text-transform: none; font-style: normal; pointer-events: none; }
-[data-breakpoint="medium"] [data-recycle-bin] [data-bin-hint] { left: calc(100% + 12px); right: auto; bottom: auto; top: 50%;
-  transform: translateY(-50%); width: max-content; }
-[data-breakpoint="compact"] [data-recycle-bin] [data-bin-hint] { left: auto; right: 0; width: max-content; max-width: calc(100vw - 24px); }
 `;
 
 /** What a drag carries for the bin, read on its start: the data store can be read then. */

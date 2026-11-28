@@ -1,7 +1,7 @@
 @ui @training
 Feature: A planned workout or a ride done is removed by dragging it into the bin
   A planned workout is moved by dragging it onto another day. While one is dragged, the bin at the
-  bottom of the menu takes it (ADR 0096): a workout dropped there is hidden from the calendar, also
+  end of the menu takes it (ADR 0096): a workout dropped there is hidden from the calendar, also
   one of a day that has passed, and removed from the calendar once it is deleted in the bin. A
   ride done keeps its day: the bin is the only place it can be dropped, and deleting it in the bin
   deletes it from every provider that has it. A deletion the calendar refuses stays in the bin

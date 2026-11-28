@@ -116,6 +116,17 @@ Then(
   },
 );
 
+Then('the menu offers no entries', async function (this: RidrsWorld) {
+  const menu = await within(ui(this)).findByRole('navigation', { name: MAIN_MENU });
+  await this.settle();
+  assert.deepEqual(
+    within(menu)
+      .queryAllByRole('button')
+      .map((entry) => entry.textContent),
+    [],
+  );
+});
+
 /** An entry's name as read aloud: without its styles and what it hides from assistive technology, such as a count badge. */
 function entryName(entry: Element): string {
   const copy = entry.cloneNode(true) as Element;
@@ -132,6 +143,55 @@ Then(
       const current = menu.querySelectorAll('[aria-current="page"]');
       assert.deepEqual([...current].map(entryName), [name]);
     });
+  },
+);
+
+/** The rules of every style sheet of the page with `selector`, as one text each. */
+const rulesOf = (selector: RegExp): string[] =>
+  [...document.querySelectorAll('style')]
+    .map((sheet) => sheet.textContent ?? '')
+    .flatMap((css) =>
+      [...css.matchAll(new RegExp(`${selector.source}\\s*\\{([^}]*)\\}`, 'g'))].map(
+        (rule) => rule[1] ?? '',
+      ),
+    );
+
+Then(
+  'the menu and the global actions are in one bar across the top of the main screen',
+  async function (this: RidrsWorld) {
+    const root = await layout(this);
+    const [menu, actions, column] = await waitFor(() => {
+      const found = [
+        root.querySelector('[data-testid="slot-main-menu"]'),
+        root.querySelector('[data-testid="slot-main-action"]'),
+        root.querySelector('.ms-column'),
+      ];
+      assert.ok(found.every(Boolean), 'The menu, the actions or the page is missing');
+      return found as [Element, Element, Element];
+    });
+    const bar = menu.closest('[data-testid="main-header"]');
+    assert.ok(bar, 'The menu is not in the bar across the top');
+    assert.equal(
+      actions.closest('[data-testid="main-header"]'),
+      bar,
+      'The actions are not in the bar of the menu',
+    );
+    assert.ok(
+      bar.compareDocumentPosition(column) & Node.DOCUMENT_POSITION_FOLLOWING,
+      'The bar is not above the page',
+    );
+    // The headless DOM has no layout: the rules say where the window shows the bar, at every breakpoint.
+    const areas = rulesOf(/\.ms-root(?:\[data-breakpoint="\w+"\])?/)
+      .map((rule) => /grid-template-areas:\s*([^;]+)/.exec(rule)?.[1]?.trim())
+      .filter((value): value is string => value !== undefined);
+    assert.ok(areas.length > 0, 'The main screen places nothing');
+    for (const value of areas) {
+      assert.match(value, /^"header"\s+"main"$/, `The main screen places ${value}`);
+    }
+    assert.ok(
+      rulesOf(/\.ms-header/).some((rule) => /grid-area:\s*header/.test(rule)),
+      'The bar is not in the row across the top',
+    );
   },
 );
 

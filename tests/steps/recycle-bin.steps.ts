@@ -42,70 +42,58 @@ const rulesOf = (selector: RegExp): string[] =>
       ),
     );
 
-Then('the bin is at the bottom of the menu', async function (this: RidrsWorld) {
+Then('the bin is at the end of the menu', async function (this: RidrsWorld) {
   const entry = await waitFor(() => {
     const element = ui(this).querySelector<HTMLElement>('[data-recycle-bin]');
     assert.ok(element, 'The menu has no bin');
     return element;
   });
   assert.ok(entry.closest('.mm-footer'), "The bin is not in the menu's footer");
-  assertMenuFillsTheWindow();
-  // Without a next ride above it, the footer takes the space left above it.
-  assert.ok(
-    rulesOf(/\.mm-section:empty \+ \.mm-footer/).some((rule) => /margin-top:\s*auto/.test(rule)),
-    'The footer is not pushed to the bottom',
-  );
+  assertMenuEndIsAtTheRight();
 });
 
 /**
- * The headless DOM has no layout: the rules say where the window shows the menu. The main
- * screen's grid gives anything beside the menu and the page no row of its own (an empty overlay
- * slot took the height left on a short page), and the menu fills its place.
+ * The headless DOM has no layout: the rules say where the window shows the menu's end (ADR 0120).
+ * The next ride and the footer sit together after the entries, pushed to the right of the bar
+ * across the top, next to the global actions.
  */
-export function assertMenuFillsTheWindow(): void {
+function assertMenuEndIsAtTheRight(): void {
   assert.ok(
-    rulesOf(/\.ms-root/).some((rule) => /grid-auto-rows:\s*0/.test(rule)),
-    'Something beside the menu and the page can take a row of the window',
+    rulesOf(/\.mm-nav/).some((rule) => /flex-direction:\s*row/.test(rule)),
+    'The menu does not run across',
   );
   assert.ok(
-    rulesOf(/\.ms-menu > \[data-contribution\]/).some((rule) => /height:\s*100%/.test(rule)),
-    'The menu does not fill the height of its place',
-  );
-  assert.ok(
-    rulesOf(/\.mm-nav/).some((rule) => /height:\s*100%/.test(rule)),
-    'The menu does not fill its contribution',
+    rulesOf(/\.mm-end/).some((rule) => /margin-left:\s*auto/.test(rule)),
+    'The end of the menu is not pushed to the right',
   );
 }
 
-Then(
-  'the next ride and the trash are at the bottom of the menu',
-  async function (this: RidrsWorld) {
-    const [nextRide, trash] = await waitFor(() => {
-      const found = [
-        ui(this).querySelector('[data-next-ride]'),
-        ui(this).querySelector('[data-recycle-bin]'),
-      ];
-      assert.ok(found[0] && found[1], 'The menu lacks the next ride or the trash');
-      return found as [Element, Element];
-    });
-    const entries = [...ui(this).querySelectorAll('.mm-list [data-menu-item]')];
-    assert.ok(
-      entries.every(
-        (entry) => entry.compareDocumentPosition(nextRide) & Node.DOCUMENT_POSITION_FOLLOWING,
-      ),
-      'The next ride is not below the entries',
-    );
-    assert.ok(
-      nextRide.compareDocumentPosition(trash) & Node.DOCUMENT_POSITION_FOLLOWING,
-      'The trash is not below the next ride',
-    );
-    assertMenuFillsTheWindow();
-    assert.ok(
-      rulesOf(/\.mm-section/).some((rule) => /margin-top:\s*auto/.test(rule)),
-      'The next ride is not pushed to the bottom',
-    );
-  },
-);
+Then('the next ride and the trash are at the end of the menu', async function (this: RidrsWorld) {
+  const [nextRide, trash] = await waitFor(() => {
+    const found = [
+      ui(this).querySelector('[data-next-ride]'),
+      ui(this).querySelector('[data-recycle-bin]'),
+    ];
+    assert.ok(found[0] && found[1], 'The menu lacks the next ride or the trash');
+    return found as [Element, Element];
+  });
+  const entries = [...ui(this).querySelectorAll('.mm-list [data-menu-item]')];
+  assert.ok(
+    entries.every(
+      (entry) => entry.compareDocumentPosition(nextRide) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ),
+    'The next ride is not after the entries',
+  );
+  assert.ok(
+    nextRide.compareDocumentPosition(trash) & Node.DOCUMENT_POSITION_FOLLOWING,
+    'The trash is not after the next ride',
+  );
+  assert.ok(
+    nextRide.closest('.mm-end') && trash.closest('.mm-end'),
+    'They are not together at the end of the menu',
+  );
+  assertMenuEndIsAtTheRight();
+});
 
 Then('the bin in the menu counts {int} item(s)', async function (this: RidrsWorld, count: number) {
   await waitFor(() => {

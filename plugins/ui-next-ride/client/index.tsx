@@ -32,20 +32,22 @@ const ROUTE = new URL('./assets/icons/route.svg', import.meta.url).href;
 const PLAY = new URL('./assets/icons/play.svg', import.meta.url).href;
 
 /**
- * Under the menu's entries (ADR 0096), without a frame of its own: a head with the play arrow and
- * two places to drop a workout and a route onto, each a large icon with its text under it. The
- * whole of it is one control that starts the
- * ride through the briefing. A filled place is dragged onto the bin to take it out. Narrow
- * (medium) the places are icons; on the bottom bar (compact) the next ride is not shown.
+ * At the end of the menu across the top (ADR 0096, ADR 0120), next to the global actions: one
+ * pill with a head (its title and the play arrow) and two places to drop a workout and a route
+ * onto, each an icon with its text beside it. The whole of it is one control that starts the ride
+ * through the briefing. A filled place is dragged onto the bin to take it out. Medium, the places
+ * are icons; compact, the next ride is not shown.
  */
 const CSS = `
-.nr { display: flex; flex-direction: column; gap: 8px; padding: 10px 8px; border-radius: var(--ridrs-radius-lg); cursor: pointer;
+.nr { display: flex; flex-direction: row; align-items: center; gap: 6px; min-width: 0; height: 48px;
+  padding: 4px 6px 4px 14px; border-radius: var(--ridrs-radius-pill); cursor: pointer;
+  background: var(--ridrs-card-quiet); box-shadow: var(--ridrs-edge);
   color: var(--ridrs-text); font: var(--ridrs-size-small) var(--ridrs-font-text);
   transition: background var(--ridrs-ease); }
 .nr[aria-disabled="true"] { cursor: default; }
-.nr-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px; }
+.nr-head { flex: none; display: flex; align-items: center; gap: 8px; margin-right: 4px; }
 .nr-title { margin: 0; color: var(--ridrs-text-muted); font: 500 var(--ridrs-size-label) var(--ridrs-font-mono);
-  letter-spacing: .12em; text-transform: uppercase; }
+  letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; }
 .nr-play { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
   background: var(--ridrs-accent); color: var(--ridrs-accent-text); }
 .nr[aria-disabled="true"] .nr-play { background: var(--ridrs-surface-raised); color: var(--ridrs-text-muted); }
@@ -53,36 +55,32 @@ const CSS = `
   mask: var(--icon) center / contain no-repeat; -webkit-mask: var(--icon) center / contain no-repeat; }
 .nr-play .nr-glyph { width: 14px; height: 14px; margin-left: 2px; }
 
-.nr-slot { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 6px; min-height: 92px; padding: 12px 10px; text-align: center;
-  border-radius: var(--ridrs-radius); overflow: hidden; }
-.nr-badge { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--ridrs-radius-sm); }
-.nr-badge .nr-glyph { width: 24px; height: 24px; }
-.nr-text { display: flex; flex-direction: column; align-items: center; max-width: 100%; min-width: 0; line-height: 1.25; }
-.nr-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
-.nr-fact { color: var(--ridrs-text); opacity: .78; font-size: var(--ridrs-size-label); }
+.nr-slot { position: relative; display: flex; flex-direction: row; align-items: center; gap: 8px;
+  min-width: 0; max-width: 200px; height: 40px; padding: 0 12px 0 6px; border-radius: var(--ridrs-radius-pill); }
+.nr-badge { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; }
+.nr-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.nr-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.nr-fact { color: var(--ridrs-text); opacity: .78; font-size: var(--ridrs-size-label); white-space: nowrap; }
 .nr-fact[data-gone] { color: var(--ridrs-warn); }
 
 /* An empty place is the one dashed shape of the app: a place to drop onto. */
 .nr-slot[data-empty] { color: var(--ridrs-text-muted); font-size: var(--ridrs-size-label);
-  border: 1px dashed var(--ridrs-line); }
+  border: 1px dashed var(--ridrs-line); white-space: nowrap; }
 .nr-slot[data-empty] .nr-badge { opacity: .7; }
 
 /* A filled place is a card like the route cards: the navy gradient and its light edge. */
 .nr-slot:not([data-empty]) { background: var(--ridrs-card); box-shadow: var(--ridrs-edge); cursor: grab; }
 .nr-slot:not([data-empty]) .nr-badge { background: rgb(204 255 0 / .14); color: var(--ridrs-accent); }
 
-/* While a workout or a route is dragged, the places show their edge in cyan; over one, in volt. */
+/* While a workout or a route is dragged, the places show their edge in volt; over one, solid. */
 .nr[data-armed] .nr-slot { border: 1px dashed var(--ridrs-accent); }
 .nr[data-over] .nr-slot { border: 2px solid var(--ridrs-accent); }
 @media (prefers-reduced-motion: reduce) { .nr { transition: none; } }
 
-[data-breakpoint="medium"] .nr { align-items: center; padding: 8px 4px; }
-[data-breakpoint="medium"] .nr-head { justify-content: center; }
+[data-breakpoint="medium"] .nr { padding-left: 6px; }
 [data-breakpoint="medium"] .nr-title, [data-breakpoint="medium"] .nr-text { position: absolute; width: 1px; height: 1px;
   overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-[data-breakpoint="medium"] .nr-slot { width: 52px; min-height: 52px; padding: 4px 0; }
-[data-breakpoint="medium"] .nr-badge { width: 40px; height: 40px; }
+[data-breakpoint="medium"] .nr-slot { padding: 0 5px; }
 [data-breakpoint="compact"] [data-next-ride] { display: none; }
 `;
 

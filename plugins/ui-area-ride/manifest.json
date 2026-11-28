@@ -32,6 +32,11 @@
         "export": "RideAgainTile"
       },
       {
+        "id": "routes",
+        "extensionPoint": "main/tile",
+        "export": "RoutesTile"
+      },
+      {
         "id": "refinement",
         "extensionPoint": "main/action",
         "export": "RefinementAction"

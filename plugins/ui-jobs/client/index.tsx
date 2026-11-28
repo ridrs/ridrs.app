@@ -14,15 +14,12 @@ const ACTIVITY = new URL('./assets/icons/activity.svg', import.meta.url).href;
 /** The list's page in the content area. */
 const PAGE = 'jobs';
 
+/** The count of running jobs at the top right of the round entry in the menu's footer (ADR 0120). */
 const ENTRY_CSS = `
-.mm-nav [data-jobs-entry] { position: relative; }
-.mm-nav [data-jobs-entry] [data-menu-label] { flex: 1; }
-[data-jobs-entry] [data-jobs-count] { min-width: 22px; padding: 1px 7px; border-radius: var(--ridrs-radius-pill);
-  background: var(--ridrs-accent, var(--ridrs-surface-raised)); box-shadow: var(--ridrs-edge); color: var(--ridrs-text);
+[data-jobs-entry] [data-jobs-count] { position: absolute; top: -4px; right: -6px; min-width: 20px; padding: 1px 6px;
+  border-radius: var(--ridrs-radius-pill); background: var(--ridrs-accent, var(--ridrs-surface-raised));
+  box-shadow: var(--ridrs-edge); color: var(--ridrs-accent-text, var(--ridrs-text));
   font: 500 var(--ridrs-size-label) var(--ridrs-font-mono); font-variant-numeric: tabular-nums; text-align: center; }
-[data-breakpoint="medium"] [data-jobs-entry] [data-jobs-count] { position: absolute; top: 2px; right: 2px; }
-[data-breakpoint="compact"] .mm-nav [data-jobs-entry] { flex-direction: column; gap: 4px; padding: 8px 12px; font-size: 11px; text-align: center; }
-[data-breakpoint="compact"] [data-jobs-entry] [data-jobs-count] { position: absolute; top: 2px; right: 6px; }
 `;
 
 const PAGE_CSS = `

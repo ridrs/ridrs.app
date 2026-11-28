@@ -15,10 +15,10 @@ export interface Result {
  * to other plugins yet, so the names repeat theirs.
  */
 export const CATALOGUE: readonly Result[] = [
-  { name: 'Alpine Loop', kind: 'route', screen: 'ride', detail: '32 km · 840 m' },
-  { name: 'Coastal Flats', kind: 'route', screen: 'ride', detail: '24 km · 60 m' },
-  { name: 'Volcano Climb', kind: 'route', screen: 'ride', detail: '18 km · 1120 m' },
-  { name: 'City Criterium', kind: 'route', screen: 'ride', detail: '12 km · 40 m' },
+  { name: 'Alpine Loop', kind: 'route', screen: 'main', detail: '32 km · 840 m' },
+  { name: 'Coastal Flats', kind: 'route', screen: 'main', detail: '24 km · 60 m' },
+  { name: 'Volcano Climb', kind: 'route', screen: 'main', detail: '18 km · 1120 m' },
+  { name: 'City Criterium', kind: 'route', screen: 'main', detail: '12 km · 40 m' },
   { name: 'Sweet Spot 3×12', kind: 'workout', screen: 'training', detail: '60 min · TSS 75' },
   { name: 'VO2 Max 5×4', kind: 'workout', screen: 'training', detail: '55 min · TSS 70' },
   { name: 'Endurance 90', kind: 'workout', screen: 'training', detail: '90 min · TSS 65' },

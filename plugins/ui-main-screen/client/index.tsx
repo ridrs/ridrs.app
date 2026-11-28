@@ -15,11 +15,11 @@ import { BREAKPOINTS, type Breakpoint, breakpointAt, columnsAt, type Layout, lay
  * carries `data-breakpoint`, so contributions can follow the breakpoint in their own style sheets.
  */
 const CSS = `
-.ms-root { ${TOKENS} --ridrs-page-top: 40px;
-  box-sizing: border-box; display: grid; height: 100%; min-height: 100vh;
-  grid-template-columns: 200px minmax(0, 1fr); grid-template-areas: "menu main";
-  /* One row, the window's: a slot beside the menu and the page (an empty overlay) takes none. */
-  grid-template-rows: minmax(0, 1fr); grid-auto-rows: 0;
+.ms-root { ${TOKENS} --ridrs-page-top: 32px;
+  box-sizing: border-box; display: grid; height: 100%; min-height: 100vh; max-height: 100vh;
+  grid-template-columns: minmax(0, 1fr); grid-template-areas: "header" "main";
+  /* The bar across the top and the page: a slot beside them (an empty overlay) takes no row. */
+  grid-template-rows: auto minmax(0, 1fr); grid-auto-rows: 0;
   background: var(--ridrs-bg); color: var(--ridrs-text); font: var(--ridrs-size-body)/1.4 var(--ridrs-font-text); }
 .ms-root *, .ms-root *::before, .ms-root *::after { box-sizing: inherit; }
 /* Scroll bars: a slim rounded thumb on no track, instead of the grey bar of the system. */
@@ -32,46 +32,23 @@ const CSS = `
 @supports not selector(::-webkit-scrollbar) {
   .ms-root, .ms-root * { scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / .2) transparent; }
 }
-.ms-root[data-breakpoint="medium"] { grid-template-columns: 76px minmax(0, 1fr); }
-.ms-root[data-breakpoint="compact"] { grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: "main" "menu"; }
-.ms-menu { grid-area: menu; border-right: 1px solid var(--ridrs-line); }
-/* The menu fills its place, so what it keeps at its bottom (the bin, ADR 0096) is at the window's. */
-.ms-menu > [data-contribution] { height: 100%; }
-.ms-root[data-breakpoint="compact"] .ms-menu { border-right: 0; border-top: 1px solid var(--ridrs-line); }
-.ms-column { grid-area: main; display: flex; flex-direction: column; min-width: 0; min-height: 0;
-  overflow: auto; }
-.ms-column { position: relative; }
-/* The actions stay at the top right while the page scrolls: a bar of no height over the column.
-   They keep as much room to the top as to the right (the column's scroll bar aside); their top is
-   level with the top of the page title (the title trims its line to the letters). */
-.ms-bar { grid-area: main; align-self: start; position: relative; z-index: 3; display: flex;
-  justify-content: flex-end; height: 0; padding: 0 calc(40px + var(--ms-scrollbar, 0px)) 0 40px;
-  pointer-events: none; }
-.ms-actions { display: flex; gap: 10px; margin-top: var(--ridrs-page-top); pointer-events: auto; }
-.ms-head { padding: var(--ridrs-page-top) calc(46px + var(--ms-actions, 0) * 54px) 0 40px; }
-.ms-root[data-breakpoint="compact"] .ms-bar { padding: 12px calc(16px + var(--ms-scrollbar, 0px)) 0 16px; }
-.ms-root[data-breakpoint="compact"] .ms-actions { margin-top: 0; }
+/* One bar across the top (ADR 0120): the menu, then the global actions at its right. On the Mac the
+   window's own buttons sit over its top left (\`--ridrs-title-bar\`), so the bar starts after them. */
+.ms-header { grid-area: header; position: relative; z-index: 3; display: flex; align-items: center; gap: 16px;
+  min-height: 72px; padding: 12px 40px 12px max(40px, calc(var(--ridrs-title-bar, 0px) * 3));
+  border-bottom: 1px solid var(--ridrs-line);
+  background: linear-gradient(90deg, rgb(14 21 35 / .7), rgb(7 9 14 / .2) 60%, rgb(0 240 255 / .04)); }
+.ms-menu { flex: 1 1 auto; min-width: 0; align-self: stretch; display: flex; }
+.ms-menu > [data-contribution] { flex: 1; min-width: 0; display: flex; }
+.ms-root[data-breakpoint="compact"] .ms-header { flex-wrap: wrap; gap: 8px; min-height: 0;
+  padding: 8px 12px 8px max(12px, calc(var(--ridrs-title-bar, 0px) * 3)); }
+.ms-root[data-breakpoint="compact"] .ms-menu { flex-basis: 100%; }
+.ms-root[data-breakpoint="compact"] .ms-actions { margin-left: auto; }
+.ms-column { grid-area: main; position: relative; display: flex; flex-direction: column; min-width: 0;
+  min-height: 0; overflow: auto; }
+.ms-actions { flex: none; display: flex; gap: 10px; }
+.ms-head { padding: var(--ridrs-page-top) 40px 0; }
 .ms-root[data-breakpoint="compact"] .ms-head { padding: 12px 16px 0; }
-/* A screen without the page head keeps the actions' row free above it, unless it starts with a
-   picture across its towp (\`[data-hero]\`): that runs under the actions, which stand over it on a
-   glass of their own. */
-.ms-column:not(:has(> .ms-head)):not(:has(> .ms-outlet:not([hidden]) :is([data-hero], [data-page-head])))::before {
-  content: ""; flex: none; height: calc(var(--ridrs-page-top) + 44px); }
-.ms-root[data-breakpoint="compact"] .ms-column:not(:has(> .ms-outlet:not([hidden]) :is([data-hero], [data-page-head])))::before {
-  content: ""; flex: none; height: 56px; }
-.ms-root:has(> .ms-column > .ms-outlet:not([hidden]) [data-hero]) .ms-actions [data-action] {
-  border-color: rgb(255 255 255 / .14); background: rgb(11 18 32 / .55); backdrop-filter: blur(8px); }
-/* Once it scrolls, the page fades out under the actions instead of showing behind them; a picture
-   across its top stays until its end (\`--ms-hero-end\`). The scroll bar stays whole. Set by
-   useScrollFade. */
-.ms-column { --ms-fade: calc(var(--ridrs-page-top) + 44px);
-  --ms-fade-mask: linear-gradient(#000 var(--ms-hero-end, 0px),
-    rgb(0 0 0 / calc(1 - var(--ms-scrolled, 0))) var(--ms-hero-end, 0px) var(--ms-fade),
-    #000 calc(var(--ms-fade) + 24px)) left top / calc(100% - var(--ms-scrollbar, 0px)) 100% no-repeat,
-    linear-gradient(#000, #000) right top / var(--ms-scrollbar, 0px) 100% no-repeat;
-  -webkit-mask: var(--ms-fade-mask); mask: var(--ms-fade-mask); }
-.ms-root[data-breakpoint="compact"] .ms-column { --ms-fade: 56px; }
 .ms-actions [data-contribution] { display: contents; }
 .ms-actions [data-action] { position: relative; display: grid; place-items: center; width: 44px;
   height: 44px; padding: 0; border: 0; border-radius: 50%;
@@ -263,47 +240,6 @@ function Dialog({
   );
 }
 
-/**
- * Tells the style sheet how far the column has scrolled (`--ms-scrolled`, 0 to 1 over the first
- * 40 px), where a picture across the page's top ends (`--ms-hero-end`) and how wide the scroll bar
- * is (`--ms-scrollbar`), so the page fades out under the actions. Rendering only.
- */
-function useScrollFade(view: Window, column: RefObject<HTMLDivElement | null>): void {
-  useEffect(() => {
-    const scroller = column.current;
-    const root = scroller?.parentElement;
-    if (!scroller || !root) {
-      return;
-    }
-    let frame = 0;
-    const update = () => {
-      frame = 0;
-      const top = scroller.getBoundingClientRect().top;
-      const hero = scroller.querySelector('.ms-outlet:not([hidden]) [data-hero]');
-      const heroEnd = hero ? Math.max(0, hero.getBoundingClientRect().bottom - top) : 0;
-      root.style.setProperty('--ms-scrolled', String(Math.min(scroller.scrollTop / 40, 1)));
-      root.style.setProperty('--ms-hero-end', `${heroEnd}px`);
-      root.style.setProperty('--ms-scrollbar', `${scroller.offsetWidth - scroller.clientWidth}px`);
-    };
-    const schedule = () => {
-      frame ||= view.requestAnimationFrame(update);
-    };
-    update();
-    scroller.addEventListener('scroll', schedule, { passive: true });
-    // The page changes (another screen, a picture loads) without a scroll.
-    const changes = new MutationObserver(schedule);
-    changes.observe(scroller, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
-    const sizes = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(schedule);
-    sizes?.observe(scroller);
-    return () => {
-      scroller.removeEventListener('scroll', schedule);
-      changes.disconnect();
-      sizes?.disconnect();
-      view.cancelAnimationFrame(frame);
-    };
-  }, [view, column]);
-}
-
 function MainScreenView({ ctx, layout, view }: { readonly ctx: UiContext; readonly layout: Layout; readonly view: Window }) {
   const breakpoint = useBreakpoint(view);
   const menu = useSlot(ctx, 'main/menu', layout.menu);
@@ -311,8 +247,6 @@ function MainScreenView({ ctx, layout, view }: { readonly ctx: UiContext; readon
   // Its dialog screens open over the page, which stays as it is (ADR 0071).
   const outlet = useRef<HTMLDivElement>(null);
   const dialog = useRef<HTMLDivElement>(null);
-  const column = useRef<HTMLDivElement>(null);
-  useScrollFade(view, column);
   const [shown, setShown] = useState<{ readonly screen: string; readonly page: string }>();
   useEffect(() => ctx.onNavigated((screen, page) => setShown({ screen, page })), [ctx]);
   useEffect(
@@ -357,28 +291,28 @@ function MainScreenView({ ctx, layout, view }: { readonly ctx: UiContext; readon
     [ctx],
   );
 
-  // Reading order is the keyboard's order (ADR 0045): the menu, the global actions (outside the
-  // scrolling column, so they stay; the top bar holds nothing to focus), the top bar, then the
-  // tiles or the screen in the content area, then the dialog. The top bar and the tiles
-  // are unmounted while another screen is there; the menu and the actions stay.
+  // Reading order is the keyboard's order (ADR 0045): the bar across the top with the menu and
+  // the global actions (ADR 0120; the top bar holds nothing to focus), the top bar, then the tiles
+  // or the screen in the content area, then the dialog. The top bar and the tiles are unmounted
+  // while another screen is there; the bar stays.
   // Beneath a dialog the page is inert and hidden from assistive technology.
   return (
     <div className="ms-root" data-testid="main-layout" data-breakpoint={breakpoint}>
       <style>{CSS}</style>
       <KineticStyle doc={view.document} />
-      {layout.menu ? <div className="ms-menu" data-testid="slot-main-menu" ref={menu} inert={open} aria-hidden={open || undefined} /> : null}
-      {layout.actions.length > 0 ? (
-        <div className="ms-bar" inert={open} aria-hidden={open || undefined}>
+      <div className="ms-header" data-testid="main-header" inert={open} aria-hidden={open || undefined}>
+        {layout.menu ? <div className="ms-menu" data-testid="slot-main-menu" ref={menu} /> : null}
+        {layout.actions.length > 0 ? (
           <div className="ms-actions" data-testid="slot-main-action">
             {layout.actions.map((action) => (
               <Action key={action} ctx={ctx} contribution={action} />
             ))}
           </div>
-        </div>
-      ) : null}
-      <div className="ms-column" ref={column} inert={open} aria-hidden={open || undefined}>
+        ) : null}
+      </div>
+      <div className="ms-column" inert={open} aria-hidden={open || undefined}>
         {layout.topBar && !framing ? (
-          <div className="ms-head" style={{ '--ms-actions': layout.actions.length } as object}>
+          <div className="ms-head">
             <TopBar ctx={ctx} contribution={layout.topBar} hidden={breakpoint === 'compact'} />
           </div>
         ) : null}

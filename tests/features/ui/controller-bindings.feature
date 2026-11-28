@@ -17,11 +17,11 @@ Feature: The buttons of the controller, and where to change them
 
   Scenario: The d-pad moves the focus, A activates and B goes back
     When the controller presses "down"
-    Then the focus is on "Today"
-    When the controller presses "down"
     Then the focus is on "Ride"
+    When the controller presses "down"
+    Then the focus is on "Training"
     When the controller presses "up"
-    Then the focus is on "Today"
+    Then the focus is on "Ride"
     When I move the focus to "Settings"
     When the controller presses "a"
     Then the screen shows the heading "Settings"

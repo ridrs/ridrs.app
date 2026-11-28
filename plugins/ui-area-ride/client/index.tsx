@@ -27,6 +27,7 @@ import {
   DetailPage,
   iconStyle,
   MenuEntry,
+  PREVIEW_CSS,
   reactComponent,
   TodayCard,
   Toggle,
@@ -35,7 +36,7 @@ import {
 } from '@ridrs/ui-preview';
 import type { UiCapabilityHandle, UiContext } from '@ridrs/ui-sdk';
 import { useLanguage, useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
-import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { z } from 'zod';
 import { openBriefing } from './briefing.ts';
 import { estimateEnd, type RefinementSample } from './refinement-status.ts';
@@ -604,8 +605,14 @@ function RouteDetails({
   const fetchable = availability.state === 'fetchable' || availability.state === 'failed';
   // Why the last Download, Cancel or Remove was refused, until the offer's state changes.
   const [refusal, setRefusal] = useState<string>();
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new state replaces the refusal.
-  useEffect(() => setRefusal(undefined), [availability.state]);
+  // Only a change of the state replaces the refusal, not the details' first commit: a refusal of
+  // a Download pressed at once on a freshly opened screen stays.
+  const shownState = useRef(availability.state);
+  useEffect(() => {
+    if (shownState.current === availability.state) return;
+    shownState.current = availability.state;
+    setRefusal(undefined);
+  }, [availability.state]);
   const call = (run: () => Promise<unknown>) => {
     setRefusal(undefined);
     run().catch((error: unknown) => setRefusal(reasonOf(error)));
@@ -739,29 +746,47 @@ function RouteDetails({
   );
 }
 
-function RideAreaView({ ctx }: { readonly ctx: UiContext }) {
-  const text = useMessages(ctx, messages);
-  const [state, change] = useRide(ctx);
-  const offers = useOffers(ctx);
-  const importers = useImporters(ctx);
-  const [openId, setOpenId] = useState<string>();
-  const open = offers.find((offer) => offer.id === openId);
-  // The quality dialog of a route's download, over its details (ADR 0105).
-  const [choice, setChoice] = useState<Choice>();
+/** The screen of a route's details (ADR 0120): the routes themselves are a tile of the main screen. */
+const DETAILS = 'ride';
+
+/** The main screen, where the Ride entry leads: the tiles, then the routes (ADR 0120). */
+const MAIN = 'main';
+
+/**
+ * The route whose details are open and the quality dialog over them: shared by the routes on the
+ * main screen, which open a route, and the details screen, which shows it. Rendering state of this
+ * client only, nothing of a ride.
+ */
+interface Opened {
+  readonly id?: string;
+  readonly choice?: Choice;
+}
+
+let opened: Opened = {};
+const openedListeners = new Set<() => void>();
+
+function setOpened(next: Opened): void {
+  opened = next;
+  for (const listener of openedListeners) listener();
+}
+
+function useOpened(): Opened {
+  return useSyncExternalStore(
+    (listener) => {
+      openedListeners.add(listener);
+      return () => openedListeners.delete(listener);
+    },
+    () => opened,
+  );
+}
+
+/**
+ * The download of a route, with the choice of its quality in the dialog over its details. From the
+ * routes on the main screen (`toDetails`), the dialog opens the route's details first.
+ */
+function useDownload(ctx: UiContext, toDetails: boolean) {
   /** The download whose qualities are read now: an older one's answer comes too late. */
   const reading = useRef(0);
-  /** Back leaves the choice of a quality first, then the details. */
-  const close = () => {
-    if (choice) {
-      reading.current += 1;
-      setChoice(undefined);
-    } else setOpenId(undefined);
-  };
-  useBack(ctx, () => {
-    if (!open) return false;
-    close();
-    return true;
-  });
   /**
    * Downloads a route: in its one quality at once, or, where its source offers several, in the one
    * the rider chooses in the dialog over its details. While the qualities take their time, the
@@ -770,9 +795,9 @@ function RideAreaView({ ctx }: { readonly ctx: UiContext }) {
   const download: Download = async (offer) => {
     reading.current += 1;
     const mine = reading.current;
-    const show = (next: Choice) => {
-      setOpenId(offer.id);
-      setChoice(next);
+    const show = (choice: Choice) => {
+      setOpened({ id: offer.id, choice });
+      if (toDetails) ctx.navigate(DETAILS);
     };
     const timer = setTimeout(() => show({ id: offer.id, phase: 'reading' }), READING_SHOWN_AFTER);
     let options: readonly RouteDownloadOption[];
@@ -789,15 +814,31 @@ function RideAreaView({ ctx }: { readonly ctx: UiContext }) {
       show({ id: offer.id, phase: 'choosing', options });
       return;
     }
-    setChoice(undefined);
+    if (opened.choice) setOpened({ ...opened, choice: undefined });
     const [only] = options;
     await ctx.call(routeFetchService, { key: offer.id, ...(only ? { option: only.id } : {}) });
   };
-  const choose = async (option: string) => {
-    if (!choice) return;
-    await ctx.call(routeFetchService, { key: choice.id, option });
-    setChoice(undefined);
+  const cancelChoice = () => {
+    reading.current += 1;
+    setOpened({ ...opened, choice: undefined });
   };
+  return { download, cancelChoice };
+}
+
+/** The filters and the routes of the worlds and of the video sources, in their sections. */
+function RouteSections({
+  ctx,
+  onOpen,
+  onDownload,
+}: {
+  readonly ctx: UiContext;
+  readonly onOpen: (offer: RouteOffer) => void;
+  readonly onDownload: Download;
+}) {
+  const text = useMessages(ctx, messages);
+  const [state, change] = useRide(ctx);
+  const offers = useOffers(ctx);
+  const importers = useImporters(ctx);
   const shown = filterRoutes(offers, state.filters, state.favourites);
   const toggleFilter = (filter: Filter, on: boolean) =>
     change((s) => ({ ...s, filters: on ? [...s.filters, filter] : s.filters.filter((f) => f !== filter) }));
@@ -822,8 +863,8 @@ function RideAreaView({ ctx }: { readonly ctx: UiContext }) {
                 key={offer.id}
                 ctx={ctx}
                 offer={offer}
-                onOpen={() => setOpenId(offer.id)}
-                onDownload={download}
+                onOpen={() => onOpen(offer)}
+                onDownload={onDownload}
               />
             ))}
           </div>
@@ -831,13 +872,93 @@ function RideAreaView({ ctx }: { readonly ctx: UiContext }) {
       </section>
     );
   };
+  return (
+    <>
+      <section className="pv-section" aria-label={text.filters}>
+        <div className="pv-row">
+          {FILTERS.map((filter) => (
+            <Toggle
+              key={filter}
+              label={text.filter[filter]}
+              on={state.filters.includes(filter)}
+              onChange={(on) => toggleFilter(filter, on)}
+            />
+          ))}
+        </div>
+      </section>
+      {section(text.worlds, 'world', text.noWorld)}
+      {section(text.videos, 'video', text.noVideo)}
+      <section className="pv-section">
+        <h2>{text.later}</h2>
+        <div className="pv-card">
+          <div className="pv-row">
+            <span className="pv-glyph" aria-hidden="true" style={iconStyle(MOUNTAIN)} />
+            <span className="pv-muted">{text.laterAbout}</span>
+          </div>
+        </div>
+      </section>
+    </>
+  );
+}
+
+/** Opens a route's details on their own screen; Back there leads back to the routes. */
+const openRoute = (ctx: UiContext) => (offer: RouteOffer) => {
+  setOpened({ id: offer.id });
+  ctx.navigate(DETAILS);
+};
+
+/** The routes on the main screen, after the tiles (ADR 0120): Ride is one page. */
+function RoutesTileView({ ctx }: { readonly ctx: UiContext }) {
+  const { download } = useDownload(ctx, true);
+  return (
+    <div className="pv-page pv-routes" data-routes>
+      <style>{PREVIEW_CSS}</style>
+      <style>{ROUTES_TILE_CSS}</style>
+      <RouteSections ctx={ctx} onOpen={openRoute(ctx)} onDownload={download} />
+    </div>
+  );
+}
+
+/** The routes sit in the tile grid's column: no padding of a page of their own. */
+const ROUTES_TILE_CSS = `
+.pv-page.pv-routes { padding: 8px 0 0; }
+`;
+
+/**
+ * A route's details, with the quality dialog over them while Download asks for one. Back leaves
+ * the dialog first, then the details, back to the routes on the main screen. Without an open
+ * route (after a reload, say) the screen shows the routes.
+ */
+function RideAreaView({ ctx }: { readonly ctx: UiContext }) {
+  const text = useMessages(ctx, messages);
+  const offers = useOffers(ctx);
+  const { id, choice } = useOpened();
+  const { download, cancelChoice } = useDownload(ctx, false);
+  const open = offers.find((offer) => offer.id === id);
+  const close = () => {
+    setOpened({});
+    ctx.navigate(MAIN);
+  };
+  useBack(ctx, () => {
+    if (choice) {
+      cancelChoice();
+      return true;
+    }
+    if (id !== undefined) setOpened({});
+    return false;
+  });
+  const choose = async (option: string) => {
+    if (!choice) return;
+    await ctx.call(routeFetchService, { key: choice.id, option });
+    setOpened({ ...opened, choice: undefined });
+  };
 
   if (open) {
     return (
       <RouteDetails
         ctx={ctx}
         offer={open}
-        onClose={close}
+        onClose={() => (choice ? cancelChoice() : close())}
         onDownload={download}
         choosing={
           choice?.id === open.id ? (
@@ -846,9 +967,11 @@ function RideAreaView({ ctx }: { readonly ctx: UiContext }) {
               choice={choice}
               onChoose={choose}
               onRetry={() => {
-                download(open).catch((error: unknown) => setChoice({ id: open.id, phase: 'failed', reason: reasonOf(error) }));
+                download(open).catch((error: unknown) =>
+                  setOpened({ id: open.id, choice: { id: open.id, phase: 'failed', reason: reasonOf(error) } }),
+                );
               }}
-              onCancel={close}
+              onCancel={cancelChoice}
             />
           ) : undefined
         }
@@ -857,29 +980,7 @@ function RideAreaView({ ctx }: { readonly ctx: UiContext }) {
   }
   return (
     <AreaPage title={text.title} intro={text.intro}>
-          <section className="pv-section" aria-label={text.filters}>
-            <div className="pv-row">
-              {FILTERS.map((filter) => (
-                <Toggle
-                  key={filter}
-                  label={text.filter[filter]}
-                  on={state.filters.includes(filter)}
-                  onChange={(on) => toggleFilter(filter, on)}
-                />
-              ))}
-            </div>
-          </section>
-          {section(text.worlds, 'world', text.noWorld)}
-          {section(text.videos, 'video', text.noVideo)}
-          <section className="pv-section">
-            <h2>{text.later}</h2>
-            <div className="pv-card">
-              <div className="pv-row">
-                <span className="pv-glyph" aria-hidden="true" style={iconStyle(MOUNTAIN)} />
-                <span className="pv-muted">{text.laterAbout}</span>
-              </div>
-            </div>
-          </section>
+      <RouteSections ctx={ctx} onOpen={openRoute(ctx)} onDownload={download} />
     </AreaPage>
   );
 }
@@ -958,8 +1059,6 @@ function RefinementActionView({ ctx }: { readonly ctx: UiContext }) {
   const refinements = useStateEntries(ctx, videoRefinementState);
   const offers = useStateEntries(ctx, routeOfferState);
   const firstSeen = useRef(new Map<string, RefinementSample>());
-  const [shown, setShown] = useState<string>();
-  useEffect(() => ctx.onNavigated(setShown), [ctx]);
 
   for (const [id, refinement] of refinements) {
     if (refinement.status !== 'refining') firstSeen.current.delete(id);
@@ -1004,10 +1103,9 @@ function RefinementActionView({ ctx }: { readonly ctx: UiContext }) {
   return (
     <div
       data-action
-      aria-current={shown === 'ride' ? 'page' : undefined}
       style={{ width: 'auto', display: 'flex', alignItems: 'center', gap: 12, padding: '0 6px 0 12px', borderRadius: 22 }}
     >
-      <button type="button" aria-label={label} title={label} onClick={() => ctx.navigate('ride')} style={PILL_BUTTON}>
+      <button type="button" aria-label={label} title={label} onClick={() => ctx.navigate(MAIN)} style={PILL_BUTTON}>
         <RefinementRing share={ring} />
         <span data-refinement style={{ fontSize: 14, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
           {short}
@@ -1038,8 +1136,9 @@ function RefinementActionView({ ctx }: { readonly ctx: UiContext }) {
 export const RefinementAction = reactComponent((ctx) => <RefinementActionView ctx={ctx} />);
 export const RideArea = reactComponent((ctx) => <RideAreaView ctx={ctx} />);
 export const RideAgainTile = reactComponent((ctx) => <RideAgainView ctx={ctx} />);
+export const RoutesTile = reactComponent((ctx) => <RoutesTileView ctx={ctx} />);
 function RideMenuEntryView({ ctx }: { readonly ctx: UiContext }) {
-  return <MenuEntry ctx={ctx} screen="ride" label={useMessages(ctx, messages).title} icon={BIKE} />;
+  return <MenuEntry ctx={ctx} screen={MAIN} pages={[DETAILS]} label={useMessages(ctx, messages).title} icon={BIKE} />;
 }
 
 export const RideMenuEntry = reactComponent((ctx) => <RideMenuEntryView ctx={ctx} />);
