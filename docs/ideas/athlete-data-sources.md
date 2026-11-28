@@ -19,7 +19,7 @@
 
 | Piece | Where | State |
 |---|---|---|
-| User settings documents | `ctx.settings.user(document)`, scope `user`, [settings.ts](../../packages/contracts/src/settings.ts), `userDocument` in `@ridrs/ui-preview` | Built. Used by `ui-settings`, `ui-garage`, `ui-area-me`, `ui-area-training`, `ui-area-ride`, `ui-area-events`, `ui-search`. |
+| User settings documents | `ctx.settings.user(document)`, scope `user`, [settings.ts](../../packages/contracts/src/settings.ts), `userDocument` in `@ridrs/ui-preview` | Built. Used by `ui-settings`, `ui-garage`, `ui-area-me`, `ui-area-training`, `ui-area-ride`, `ui-search`. |
 | App state and services | `defineState`, `defineService` (keyed routing to the owner of a key), [ADR 0068](../decisions/0068-app-state-and-services-beside-the-bus.md) | Built; the natural home for data sources. |
 | intervals.icu | `plugins/planner-intervals-icu` (OAuth with PKCE, token in `storage.secrets`, cache `training/intervals-icu-plan.json`) | Reads the athlete (`GET /athlete/0`) and 14 days of planned rides (`GET /athlete/0/events`); uploads rides. Scopes `SETTINGS:READ,CALENDAR:READ,ACTIVITY:WRITE`. |
 | Training contracts | [training.ts](../../packages/contracts/src/training.ts) | `training.plan` mixes the athlete and the workouts in one value; `trainingServiceSchema` is the closed enum `['intervals.icu']`. |

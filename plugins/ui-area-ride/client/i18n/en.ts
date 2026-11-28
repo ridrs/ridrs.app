@@ -13,8 +13,6 @@ export const en = {
   noMatch: 'No route matches the filters.',
   later: 'Map, pacers and groups',
   laterAbout: 'A map of every world, pacer bots and group rides come later.',
-  onToday: 'On Today',
-  showOnToday: 'Show Ride again on Today',
   rideAgain: 'Ride again',
   rideAgainButton: (title: string) => `Ride ${title} again`,
   video: 'Video',

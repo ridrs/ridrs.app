@@ -6,5 +6,4 @@ import type { Messages } from './en.ts';
 export const de: Messages = {
   preview: 'Vorschau',
   back: 'Zurück',
-  hide: (name: string) => `${name} ausblenden`,
 };

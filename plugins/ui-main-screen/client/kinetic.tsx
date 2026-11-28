@@ -14,7 +14,7 @@
 import { useEffect } from 'react';
 
 /**
- * Small uppercase labels ("FREE RIDE", "NEXT EVENT", the briefing's section heads, a figure's name):
+ * Small uppercase labels ("FREE RIDE", "RIDE AGAIN", the briefing's section heads, a figure's name):
  * one style everywhere. New code asks for it with \`data-label\` or \`.ridrs-label\`; the rest are
  * the old class names that were labels already.
  */

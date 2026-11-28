@@ -1,7 +1,7 @@
 @ui
 Feature: The app's areas as a clickable preview
-  The main menu has four areas by the rider's intent: Today (the main screen), Ride, Training and
-  Events (docs/ideas/main-menu-structure.md). Search, the device status, Settings, the garage and
+  The main menu has three areas by the rider's intent: Today (the main screen), Ride and Training
+  (docs/ideas/main-menu-structure.md). Search, the device status, Settings, the garage and
   the profile (Me) are global actions in the top bar. Every area and every global screen is a
   plugin of its own: an area is shown beside the menu in the main screen's content area, a global
   screen in a dialog over the page that is shown, so it leaves the navigation as it is (ADR 0058,
@@ -9,13 +9,13 @@ Feature: The app's areas as a clickable preview
   nobody takes it for a working feature (ADR 0059).
 
   Background:
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-devices, ui-area-ride, ui-route-profile, ui-area-training, ui-area-events, ui-area-me, ui-garage, ui-search, ui-settings" together with a test device plugin "test-device"
+    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-devices, ui-area-ride, ui-route-profile, ui-area-training, ui-area-me, ui-garage, ui-search, ui-settings" together with a test device plugin "test-device"
     And the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown
 
-  Scenario: The menu offers the four areas
-    Then the menu offers "Today, Ride, Training, Events" in this order
+  Scenario: The menu offers the three areas
+    Then the menu offers "Today, Ride, Training" in this order
     And the menu entry "Today" is the current page
 
   Scenario Outline: An area opens beside the menu
@@ -31,7 +31,6 @@ Feature: The app's areas as a clickable preview
       | entry    | screen   |
       | Ride     | ride     |
       | Training | training |
-      | Events   | events   |
 
   Scenario: Training opens under a big picture that credits its photographer
     When I press "Training"
@@ -106,8 +105,7 @@ Feature: The app's areas as a clickable preview
     Then the focus is on "Today"
     When I press the arrow key "Down"
     And I press the arrow key "Down"
-    And I press the arrow key "Down"
-    Then the focus is on "Events"
+    Then the focus is on "Training"
     When I press the arrow key "Down"
     Then the focus is on "Search"
     When I press the arrow key "Down"
@@ -124,8 +122,6 @@ Feature: The app's areas as a clickable preview
     Then the page offers no "Save" button
     When I press "Training"
     Then the page offers no "Save" button
-    When I press "Events"
-    Then the page offers no "Save" button
     When I press "Profile"
     Then the page offers no "Save" button
     When I press Back
@@ -133,5 +129,5 @@ Feature: The app's areas as a clickable preview
     Then the page offers no "Save" button
 
   Scenario: The areas do not know each other or the main screen
-    Then the manifest and the client of "ui-area-ride" mention none of "ui-main-screen, ui-area-training, ui-area-events, ui-area-me, ui-search"
-    And the manifest and the client of "ui-search" mention none of "ui-main-screen, ui-area-ride, ui-area-training, ui-area-events, ui-area-me"
+    Then the manifest and the client of "ui-area-ride" mention none of "ui-main-screen, ui-area-training, ui-area-me, ui-search"
+    And the manifest and the client of "ui-search" mention none of "ui-main-screen, ui-area-ride, ui-area-training, ui-area-me"

@@ -8,11 +8,10 @@
     { "contribution": "ui-tile-ride-start/ride-start", "columns": { "wide": 8, "medium": 12 } },
     { "contribution": "ui-devices/devices", "columns": { "wide": 4, "medium": 6 } },
     { "contribution": "ui-area-ride/ride-again", "columns": { "wide": 4, "medium": 6 } },
-    { "contribution": "ui-area-events/next-event", "columns": { "wide": 4, "medium": 6 } },
     { "contribution": "ui-area-me/weekly-goal", "columns": { "wide": 4, "medium": 6 } },
     { "contribution": "ui-training-plan/next-workout", "columns": { "wide": 6, "medium": 6 } }
   ],
-  "screens": ["ride", "training", "events", "briefing", "trash", "jobs"],
+  "screens": ["ride", "training", "briefing", "trash", "jobs"],
   "dialogs": ["search", "setup", "settings", "garage", "me", "workout-import"],
   "overlays": ["ui-file-drop/drop-layer"]
 }

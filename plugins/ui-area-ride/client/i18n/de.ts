@@ -16,8 +16,6 @@ export const de: Messages = {
   noMatch: 'Keine Route passt zu den Filtern.',
   later: 'Karte, Pacer und Gruppen',
   laterAbout: 'Eine Karte jeder Welt, Pacer-Bots und Gruppenfahrten folgen später.',
-  onToday: 'Auf Heute',
-  showOnToday: 'Nochmal fahren auf Heute zeigen',
   rideAgain: 'Nochmal fahren',
   rideAgainButton: (title: string) => `${title} nochmal fahren`,
   video: 'Video',

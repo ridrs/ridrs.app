@@ -13,7 +13,6 @@ import {
   AreaPage,
   reactComponent,
   TodayCard,
-  Toggle,
   useBack,
   userDocument,
 } from '@ridrs/ui-preview';
@@ -49,7 +48,7 @@ const RIDDEN_HOURS = 2.5;
 /**
  * What the rider changed in this area, kept at once (ADR 0059). Not strict: documents kept before
  * the athlete profile (ADR 0075) still hold the FTP and weight, which the host side hands to the
- * profile on this device.
+ * profile on this device; documents kept before ADR 0118 also hold `showOnToday`, which is dropped.
  */
 const useMe = userDocument(
   {
@@ -57,10 +56,9 @@ const useMe = userDocument(
     version: 1,
     schema: z.object({
       weeklyHours: z.number().min(0.5).max(30),
-      showOnToday: z.boolean(),
     }),
   },
-  { weeklyHours: 5, showOnToday: true },
+  { weeklyHours: 5 },
 );
 
 type Zones = NonNullable<AthleteProfile['powerZones']>;
@@ -418,16 +416,6 @@ function MeAreaView({ ctx }: { readonly ctx: UiContext }) {
         <h2>{text.connected}</h2>
         <div ref={connections} data-testid="slot-me-connection" />
       </section>
-      <section className="pv-section">
-        <h2>{text.onToday}</h2>
-        <div className="pv-row">
-          <Toggle
-            label={text.showOnToday}
-            on={state.showOnToday}
-            onChange={(on) => change((s) => ({ ...s, showOnToday: on }))}
-          />
-        </div>
-      </section>
     </AreaPage>
   );
 }
@@ -436,8 +424,7 @@ function MeAreaView({ ctx }: { readonly ctx: UiContext }) {
 function WeeklyGoalView({ ctx }: { readonly ctx: UiContext }) {
   const text = useMessages(ctx, messages);
   const language = useLanguage(ctx);
-  const [state, change] = useMe(ctx);
-  if (!state.showOnToday) return null;
+  const [state] = useMe(ctx);
   const share = Math.min(1, RIDDEN_HOURS / state.weeklyHours);
   return (
     <TodayCard
@@ -448,7 +435,6 @@ function WeeklyGoalView({ ctx }: { readonly ctx: UiContext }) {
         localizeNumber(String(state.weeklyHours), language),
       )}
       details={[text.shareOfGoal(Math.round(share * 100))]}
-      onHide={() => change((s) => ({ ...s, showOnToday: false }))}
     >
       <div role="progressbar" aria-label={text.weeklyGoal} aria-valuenow={Math.round(share * 100)} style={BAR}>
         <i style={{ ...FILL, width: `${share * 100}%` }} />

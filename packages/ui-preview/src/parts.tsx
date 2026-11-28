@@ -19,7 +19,6 @@ import { messages } from './i18n/index.ts';
 import { PREVIEW_CSS } from './style.ts';
 
 /** From Lucide (ISC, see the folder's LICENSE), painted as a mask in the text colour. */
-const HIDE = new URL('./assets/icons/eye-off.svg', import.meta.url).href;
 const BACK = new URL('./assets/icons/arrow-left.svg', import.meta.url).href;
 
 /** The app's language for the kit's own texts (ADR 0072), set by `reactComponent`. */
@@ -241,7 +240,7 @@ export interface CardFact {
 }
 
 export interface CardProps {
-  /** What the card is, above the title: e.g. `Video`, `Next event`. Also the card's name if `label` is not given. */
+  /** What the card is, above the title: e.g. `Video`, `Ride again`. Also the card's name if `label` is not given. */
   readonly classifier: string;
   /** An icon URL painted in front of the classifier. */
   readonly icon?: string;
@@ -371,13 +370,8 @@ export function Badge({
   );
 }
 
-/** A card on Today that the rider can hide; its area shows it again. The classifier names it. */
-export function TodayCard({
-  onHide,
-  tools,
-  ...card
-}: Omit<CardProps, 'label'> & { readonly onHide: () => void }) {
-  const text = useKitMessages();
+/** A card of an area on Today, marked as a preview. The classifier names it. */
+export function TodayCard({ tools, ...card }: Omit<CardProps, 'label'>) {
   return (
     <Card
       {...card}
@@ -385,14 +379,6 @@ export function TodayCard({
         <>
           {tools}
           <PreviewLabel />
-          <button
-            type="button"
-            className="pv-icon"
-            aria-label={text.hide(card.classifier)}
-            onClick={onHide}
-          >
-            <span className="pv-glyph" aria-hidden="true" style={iconStyle(HIDE)} />
-          </button>
         </>
       }
     />

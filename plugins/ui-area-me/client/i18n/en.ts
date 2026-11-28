@@ -35,8 +35,6 @@ export const en = {
   account: 'Account and subscription',
   accountSoon: 'Sign-in, profile and subscription come with the athlete profile.',
   connected: 'Connected services',
-  onToday: 'On Today',
-  showOnToday: 'Show Weekly goal on Today',
   hoursOf: (ridden: string, goal: string) => `${ridden} of ${goal} h`,
   shareOfGoal: (percent: number) => `${percent} % of this week's goal`,
   zones: 'Training zones',

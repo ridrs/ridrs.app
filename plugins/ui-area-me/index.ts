@@ -21,7 +21,6 @@ const previewDocument = {
     ftp: z.number().int().min(50).max(600).optional(),
     weight: z.number().min(30).max(200).optional(),
     weeklyHours: z.number().min(0.5).max(30),
-    showOnToday: z.boolean(),
   }),
 };
 

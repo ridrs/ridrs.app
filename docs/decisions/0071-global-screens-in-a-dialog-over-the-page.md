@@ -2,7 +2,7 @@
 
 # ADR 0071: Global Screens in a Dialog over the Page
 
-Status: accepted on 2026-11-08 by the maintainer ("remove Me and Garage from the left and put a garage icon next to me on the top bar; all pages from the top should not change the general navigation, but open a dialog on top of the current page") and implemented the same day. Amends [ADR 0058](0058-main-screen-layout-by-configuration.md) (the layout names dialog screens), [ADR 0059](0059-app-areas-as-a-clickable-preview.md) (Me leaves the menu) and [ADR 0060](0060-equipment-garage-and-the-frozen-bicycle.md) (the garage is a global action, not a menu entry).
+Status: accepted on 2026-11-08 by the maintainer ("remove Me and Garage from the left and put a garage icon next to me on the top bar; all pages from the top should not change the general navigation, but open a dialog on top of the current page") and implemented the same day. Amends [ADR 0058](0058-main-screen-layout-by-configuration.md) (the layout names dialog screens), [ADR 0059](0059-app-areas-as-a-clickable-preview.md) (Me leaves the menu) and [ADR 0060](0060-equipment-garage-and-the-frozen-bicycle.md) (the garage is a global action, not a menu entry). Amended by [ADR 0118](0118-removing-events-hidden-cards-and-plan-placeholders.md): the menu no longer has Events.
 
 ## Context
 

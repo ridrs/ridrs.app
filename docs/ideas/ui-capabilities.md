@@ -95,7 +95,6 @@ As in [structured-workouts.md](structured-workouts.md). Used by Today, cards, ca
 | Search (`ui-search`) | the text "32 km · 840 m" of a placeholder list | a small profile in the result |
 | Briefing | does not exist yet | the profile of the chosen route above the workout chart |
 | Debriefing (`ui-debriefing`) | no profile | the profile with the ridden distance |
-| Events (`ui-area-events`) | no profile | the profile of the event's route |
 | HUD | a gradient widget only | a profile widget with the position and the next climb (`progressMeters`) |
 
 ```ts
@@ -123,7 +122,7 @@ It can reuse the chart geometry of `@ridrs/workout`, but stays its own capabilit
 ### 3.4 `ui.route-card` – possible, medium priority
 
 **Today:** the route card (the picture fills the card, the profile behind it, title, numbers, download badge, Download and Cancel) exists only in `ui-area-ride`; the Today tile "Ride again" has its own variant in the same plugin.
-**Who would need it:** the search, events ("the route of this event"), suggestions on Today, the briefing.
+**Who would need it:** the search and the briefing.
 **Trade-off:** a card has **actions** (download, ride), so it needs the output events of the capability (`emit('go')`, `emit('download')`) to leave the host in charge of what follows. The accepted design allows that. Whether the profile (3.2) is enough and each host builds its own plain card is decided once the search gets real routes.
 
 ### 3.5 `ui.workout-card` – not needed

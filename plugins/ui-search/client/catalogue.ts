@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-export type ResultKind = 'route' | 'workout' | 'event';
+export type ResultKind = 'route' | 'workout';
 
 /** One thing to find, and the screen that shows it. */
 export interface Result {
   readonly name: string;
   readonly kind: ResultKind;
   readonly screen: string;
-  /** In English; the details that are words come from the language files instead. */
   readonly detail: string;
 }
 
@@ -24,9 +23,6 @@ export const CATALOGUE: readonly Result[] = [
   { name: 'VO2 Max 5×4', kind: 'workout', screen: 'training', detail: '55 min · TSS 70' },
   { name: 'Endurance 90', kind: 'workout', screen: 'training', detail: '90 min · TSS 65' },
   { name: 'Recovery Spin', kind: 'workout', screen: 'training', detail: '40 min · TSS 20' },
-  { name: 'Tuesday Tempo Ride', kind: 'event', screen: 'events', detail: 'Group ride · Tue 18:30' },
-  { name: 'Sunday Club Race', kind: 'event', screen: 'events', detail: 'Race · Sun 10:00' },
-  { name: 'Everest Challenge', kind: 'event', screen: 'events', detail: 'Challenge · this month' },
 ];
 
 /** The entries whose name contains the query (ignoring case and the space around it). */

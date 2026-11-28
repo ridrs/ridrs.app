@@ -4,7 +4,6 @@
 export const en = {
   preview: 'Preview',
   back: 'Back',
-  hide: (name: string) => `Hide ${name}`,
 };
 
 export type Messages = typeof en;

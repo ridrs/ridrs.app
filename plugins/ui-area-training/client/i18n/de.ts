@@ -63,10 +63,4 @@ export const de: Messages = {
   keepFailed: (name: string) => `„${name}“ konnte nicht zu deinen Workouts hinzugefügt werden.`,
   libraryEmpty: 'Deine Quellen haben noch keine Workouts.',
   thisDevice: 'ridrs (dieses Gerät)',
-  plans: 'Trainingspläne',
-  baseBuilder: '8 Wochen · 6 h pro Woche · baut Grundlagenausdauer auf',
-  ftpBuilder: '6 Wochen · 5 h pro Woche · hebt die Schwelle',
-  suggestion: 'Vorschlag',
-  suggestionLater:
-    'Ein Vorschlag für heute aus deiner Woche und deiner Form folgt später. Bis dahin passt Endurance 90 zu einem Tag ohne anderes Training.',
 };

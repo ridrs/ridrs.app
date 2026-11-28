@@ -462,27 +462,6 @@ function TrainingAreaView({ ctx }: { readonly ctx: UiContext }) {
       ) : null}
 
       <Library ctx={ctx} week={week} providers={others} filter={filter} athlete={athlete} />
-
-      <section className="pv-section">
-        <h2>{text.plans}</h2>
-        <div className="pv-cards">
-          <article className="pv-card">
-            <h3>Base Builder</h3>
-            <span className="pv-muted">{text.baseBuilder}</span>
-          </article>
-          <article className="pv-card">
-            <h3>FTP Builder</h3>
-            <span className="pv-muted">{text.ftpBuilder}</span>
-          </article>
-        </div>
-      </section>
-
-      <section className="pv-section">
-        <h2>{text.suggestion}</h2>
-        <article className="pv-card">
-          <span className="pv-muted">{text.suggestionLater}</span>
-        </article>
-      </section>
     </AreaPage>
     </OpenDetails.Provider>
 </CreateWorkout.Provider>

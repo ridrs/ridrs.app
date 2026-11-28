@@ -64,12 +64,6 @@ export const en = {
   keepFailed: (name: string) => `“${name}” could not be added to your workouts.`,
   libraryEmpty: 'Your sources have no workouts yet.',
   thisDevice: 'ridrs (this device)',
-  plans: 'Training plans',
-  baseBuilder: '8 weeks · 6 h a week · builds endurance',
-  ftpBuilder: '6 weeks · 5 h a week · raises the threshold',
-  suggestion: 'Suggestion',
-  suggestionLater:
-    'A suggestion for today from your week and your form comes later. Until then: Endurance 90 suits a day without other training.',
 };
 
 export type Messages = typeof en;

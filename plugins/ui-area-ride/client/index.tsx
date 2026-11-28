@@ -69,7 +69,10 @@ const ON_DEVICE = new URL('./assets/icons/check.svg', import.meta.url).href;
 const DURATION = new URL('./assets/icons/clock.svg', import.meta.url).href;
 const IMPORT = new URL('./assets/icons/upload.svg', import.meta.url).href;
 
-/** What the rider changed in this area, kept at once (ADR 0059). */
+/**
+ * What the rider changed in this area, kept at once (ADR 0059). Not strict: documents kept before
+ * ADR 0118 still hold `showOnToday`, which is dropped on reading.
+ */
 const useRide = userDocument(
   {
     name: 'preview',
@@ -78,12 +81,10 @@ const useRide = userDocument(
       .object({
         favourites: z.array(z.string()),
         filters: z.array(z.enum(['flat', 'hilly', 'short', 'favourites'])),
-        showOnToday: z.boolean(),
         lastRoute: z.string(),
       })
-      .strict(),
   },
-  { favourites: [], filters: [], showOnToday: true, lastRoute: FIRST_ROUTE },
+  { favourites: [], filters: [], lastRoute: FIRST_ROUTE },
 );
 
 /** Every route the plugins offer: the app state `route.offer` (ADR 0068), in the page's order. */
@@ -879,16 +880,6 @@ function RideAreaView({ ctx }: { readonly ctx: UiContext }) {
               </div>
             </div>
           </section>
-          <section className="pv-section">
-            <h2>{text.onToday}</h2>
-            <div className="pv-row">
-              <Toggle
-                label={text.showOnToday}
-                on={state.showOnToday}
-                onChange={(on) => change((s) => ({ ...s, showOnToday: on }))}
-              />
-            </div>
-          </section>
     </AreaPage>
   );
 }
@@ -896,10 +887,9 @@ function RideAreaView({ ctx }: { readonly ctx: UiContext }) {
 /** The card on Today: the route ridden last, one click to ride it again while it is on the device. */
 function RideAgainView({ ctx }: { readonly ctx: UiContext }) {
   const text = useMessages(ctx, messages);
-  const [state, change] = useRide(ctx);
+  const [state] = useRide(ctx);
   const offers = useOffers(ctx);
   const go = useGo(ctx);
-  if (!state.showOnToday) return null;
   const offer = offers.find((o) => o.id === state.lastRoute) ?? offers.find((o) => o.id === FIRST_ROUTE);
   if (!offer || offer.availability.state !== 'ready') return null;
   return (
@@ -910,7 +900,6 @@ function RideAgainView({ ctx }: { readonly ctx: UiContext }) {
       details={facts(offer, text)}
       image={offer.tile ?? offer.thumbnail}
       backdrop={offer.thumbnail ? undefined : <RouteProfileSlot ctx={ctx} offer={offer} variant="card" />}
-      onHide={() => change((s) => ({ ...s, showOnToday: false }))}
     >
       <div className="pv-row">
         <button type="button" className="pv-button pv-primary" onClick={() => go(offer)}>

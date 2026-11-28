@@ -37,8 +37,6 @@ export const de: Messages = {
   account: 'Konto und Abo',
   accountSoon: 'Anmeldung, Profil und Abo kommen mit dem Athletenprofil.',
   connected: 'Verbundene Dienste',
-  onToday: 'Auf Heute',
-  showOnToday: 'Wochenziel auf Heute zeigen',
   hoursOf: (ridden: string, goal: string) => `${ridden} von ${goal} h`,
   shareOfGoal: (percent: number) => `${percent} % des Wochenziels`,
   zones: 'Trainingszonen',

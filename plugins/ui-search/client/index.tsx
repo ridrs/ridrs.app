@@ -20,7 +20,7 @@ const CSS = `
   background: var(--ridrs-card-quiet); }
 `;
 
-const KINDS: readonly ResultKind[] = ['route', 'workout', 'event'];
+const KINDS: readonly ResultKind[] = ['route', 'workout'];
 
 /** The chosen kinds and the last searches that led somewhere, kept at once (ADR 0059). */
 const useSearch = userDocument(
@@ -28,7 +28,7 @@ const useSearch = userDocument(
     name: 'preview',
     version: 1,
     schema: z
-      .object({ kinds: z.array(z.enum(['route', 'workout', 'event'])), recent: z.array(z.string()).max(5) })
+      .object({ kinds: z.array(z.enum(['route', 'workout'])), recent: z.array(z.string()).max(5) })
       .strict(),
   },
   { kinds: [] as ResultKind[], recent: [] as string[] },
@@ -84,7 +84,7 @@ function SearchView({ ctx }: { readonly ctx: UiContext }) {
           >
             <strong>{result.name}</strong>
             <span className="pv-muted">
-              {text.kindSingular[result.kind]} · {text.details[result.name] ?? result.detail}
+              {text.kindSingular[result.kind]} · {result.detail}
             </span>
           </button>
         ))}

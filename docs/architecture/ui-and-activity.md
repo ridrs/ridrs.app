@@ -14,17 +14,17 @@ apps/native  (one process: the Tauri WebView)
                                                     last-value replay       synced slots
    ├─ screen "main"      ui-main-screen          the layout: places what layout.json names (ADR 0058)
    │     ├─ main/menu     ◄─ ui-main-menu         declares: menu/item, menu/section, menu/footer   [Today]
-   │     │     ├─ menu/item ◄─ ui-area-ride, ui-area-training, ui-area-events, ui-area-me (ADR 0059), ui-garage (ADR 0060)
+   │     │     ├─ menu/item ◄─ ui-area-ride, ui-area-training (ADR 0059)
    │     │     ├─ menu/section ◄─ ui-next-ride   the next ride: a workout and a route dropped onto it (ADR 0096)
    │     │     └─ menu/footer ◄─ ui-recycle-bin  the bin, and its page "trash" in the content area (ADR 0096)
    │     ├─ main/top-bar  ◄─ ui-main-top-bar      "Good evening"
-   │     ├─ main/action   ◄─ ui-search, ui-devices (status), ui-settings, ui-area-me (profile)
+   │     ├─ main/action   ◄─ ui-search, ui-devices (status), ui-settings, ui-garage, ui-area-me (profile)
    │     ├─ main/tile     ◄─ ui-ride-recovery     [Continue ride] [Finish ride] for an interrupted ride (ADR 0057)
    │                      ◄─ ui-tile-ride-start   [Start ride], ride saved
    │                      ◄─ ui-devices           one row per kind, [All devices]
-   │                      ◄─ ui-area-ride, ui-area-events, ui-area-me   cards on Today (preview)
+   │                      ◄─ ui-area-ride, ui-area-me   cards on Today (preview)
    │                      ◄─ ui-training-plan     the next workout
-   │     └─ content area  screens ride, training, events, me, search, settings, setup (layout.json)
+   │     └─ content area  screens ride, training, me, search, settings, setup (layout.json)
    └─ screen "activity"  ui-activity-screen      declares: activity/landscape, activity/hud, activity/control
          │                                         round, bottom right: [Pause|Resume] [activity/control …] [Finish ride]
          ├─ activity/control    ◄─ ui-widget-target-power   the ERG toggle
@@ -125,7 +125,7 @@ The layout sets the design tokens (`--ridrs-bg`, `--ridrs-surface`, `--ridrs-sur
 
 ## The app's areas (clickable preview)
 
-The menu offers five areas by the rider's intent ([ADR 0059](../decisions/0059-app-areas-as-a-clickable-preview.md), from [main-menu-structure.md](../ideas/main-menu-structure.md)): Today (the main screen) and the plugins `ui-area-ride`, `ui-area-training`, `ui-area-events` and `ui-area-me`, each with a screen and a `menu/item`, followed by the garage (`ui-garage`, [ADR 0060](../decisions/0060-equipment-garage-and-the-frozen-bicycle.md)), which is real, not a preview; the main screen's layout shows their screens in its content area. The global actions sit in the head row beside the top bar, from `main/action` in the order of `layout.json`: Search (`ui-search`), the device status (`ui-devices`, with a dot in the tone of its devices), Settings (`ui-settings`) and Profile (`ui-area-me`); they stay while an area is shown and at the compact width. An action is a `button[data-action]` with an `aria-label`, `[data-action-icon]` and optionally `[data-action-tone]`. The areas put cards on Today (`ride-again`, `next-event`, `weekly-goal`) that can be hidden there and shown again in the area.
+The menu offers three areas by the rider's intent ([ADR 0059](../decisions/0059-app-areas-as-a-clickable-preview.md), from [main-menu-structure.md](../ideas/main-menu-structure.md)): Today (the main screen) and the plugins `ui-area-ride` and `ui-area-training`, each with a screen and a `menu/item`; the main screen's layout shows their screens in its content area. The global actions sit in the head row beside the top bar, from `main/action` in the order of `layout.json`: Search (`ui-search`), the device status (`ui-devices`, with a dot in the tone of its devices), Settings (`ui-settings`), the garage (`ui-garage`, [ADR 0060](../decisions/0060-equipment-garage-and-the-frozen-bicycle.md), real, not a preview) and Profile (`ui-area-me`); their screens open in a dialog over the page ([ADR 0071](../decisions/0071-global-screens-in-a-dialog-over-the-page.md)); they stay while an area is shown and at the compact width. An action is a `button[data-action]` with an `aria-label`, `[data-action-icon]` and optionally `[data-action-tone]`. The areas put cards on Today (`ride-again`, `weekly-goal`); the rider cannot hide them ([ADR 0118](../decisions/0118-removing-events-hidden-cards-and-plan-placeholders.md)).
 
 **Data sources and the athlete profile ([ADR 0075](../decisions/0075-data-sources-for-the-athlete-profile-and-the-training-plan.md)).** The settings page has a section "Data sources" with a row "Athlete profile": one chip (`pv-chip`, `aria-pressed`) per provider of `athlete.profile`, ridrs on this device first, the chosen one pressed, and the chosen source's status beside it (Ready, Offline · last loaded …, Not available, Loading); a chip calls `data.select`. While a ride is under way the section says that a new source applies from the next ride. The Me area's FTP and weight are the chosen source's: they are shown from `athlete.profile` and changed with `athlete.profile.update` (a refused change says why and leaves the old value; a read-only source disables the buttons; an unset value shows "–" and its first step starts from 200 W or 75 kg). Values the area kept in its own `preview` document before are handed to the profile on this device once by the host side of `ui-area-me`. Today's start card says that the next ride uses default values when the chosen profile is unavailable and has no data. Text of the section and the card is in English and German like all UI text; only the name of a provider other than ridrs comes from the provider.
 

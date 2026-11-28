@@ -7,14 +7,14 @@ const names = (query: string, kinds: Parameters<typeof search>[2] = []) =>
   search(CATALOGUE, query, kinds).map((result) => result.name);
 
 describe('search', () => {
-  it('finds routes, workouts and events by part of their name, ignoring case', () => {
-    expect(names('SUN')).toEqual(['Sunday Club Race']);
+  it('finds routes and workouts by part of their name, ignoring case', () => {
     expect(names(' sweet ')).toEqual(['Sweet Spot 3×12']);
     expect(names('alp')).toEqual(['Alpine Loop']);
   });
 
   it('finds nothing without a query and keeps only the chosen kinds', () => {
     expect(names('  ')).toEqual([]);
-    expect(names('r', ['event'])).toEqual(['Tuesday Tempo Ride', 'Sunday Club Race', 'Everest Challenge']);
+    expect(names('o', ['workout'])).toEqual(['Sweet Spot 3×12', 'VO2 Max 5×4', 'Recovery Spin']);
+    expect(names('o', ['route'])).toEqual(['Alpine Loop', 'Coastal Flats', 'Volcano Climb']);
   });
 });

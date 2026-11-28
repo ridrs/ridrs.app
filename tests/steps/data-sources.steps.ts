@@ -218,6 +218,7 @@ Then('the button {string} is enabled', async function (this: RidrsWorld, name: s
 Given(
   'the Me area kept an FTP of {int} W and a weight of {float} kg before the athlete profile existed',
   async function (this: RidrsWorld, ftp: number, weight: number) {
+    // As written then: `showOnToday` was dropped with ADR 0118.
     const value = { ftp, weight, weeklyHours: 5, showOnToday: true };
     const text = `${JSON.stringify({ version: 1, value })}\n`;
     await this.settingsFiles.write(ME_PREVIEW_PATH, new TextEncoder().encode(text));
@@ -233,7 +234,7 @@ Then(
       const { value } = JSON.parse(new TextDecoder().decode(file)) as {
         value: Record<string, unknown>;
       };
-      assert.deepEqual(Object.keys(value).sort(), ['showOnToday', 'weeklyHours']);
+      assert.deepEqual(Object.keys(value).sort(), ['weeklyHours']);
     });
   },
 );
