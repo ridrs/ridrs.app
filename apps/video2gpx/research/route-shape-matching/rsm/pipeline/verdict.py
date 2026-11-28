@@ -15,18 +15,27 @@ def verdict_nodecoy(d: Path) -> dict:
     rs = pickle.load(open(Path(d) / "route_search" / "route.pkl", "rb"))
     ms = jload(Path(d) / "motion" / "summary.json")
     rot = jload(Path(d) / "rotation" / "summary.json")["features"]
-    return verdict_from(rs, ms, rot)
+    v = verdict_from(rs, ms, rot)
+    if "conf_mean_road" in rs:                    # R2: recorded only; the verdict judges the edge mass (config ROAD_CONF_*)
+        v["signals"].update(conf_mean_road=rs["conf_mean_road"], conf_below_half_road=rs["conf_below_half_road"])
+    return v
 
 
 RANK = {"confident": 2, "uncertain": 1, "no_route": 0}
 
 
-def verdict_from(rs: dict, ms: dict, rot: dict) -> dict:
-    """the decoy-free verdict from the route search result, the motion summary and the rotation features (also used inside route_search to judge a corridor result)"""
+def verdict_from(rs: dict, ms: dict, rot: dict, road: bool = False) -> dict:
+    """the decoy-free verdict from the route search result, the motion summary and the rotation features (also used inside route_search to judge a corridor result).
+    road (R2, OFF everywhere since the review of 2026-11-19): judge the posterior with the road confidence (conf_mean_road / conf_below_half_road) instead of the
+    Viterbi edge mass. Kept for experiments; the road confidence was high in known wrong loops, so no verdict uses it."""
     sf = rs["surface"]
     inter = bool(sf["interior_f"] and sf["interior_kappa"])
+    use_road = bool(road and "conf_mean_road" in rs)
+    rs = dict(rs, conf_mean=rs["conf_mean_road"], conf_below_half=rs["conf_below_half_road"], conf_mean_edge=rs["conf_mean"], conf_below_half_edge=rs["conf_below_half"]) if use_road else rs
     sig = dict(peak_interior=inter, peak_above_median_nats_per_km=sf["best_minus_median"], conf_mean=rs["conf_mean"], conf_below_half=rs["conf_below_half"], usable_share=ms["usable_share"],
-               yaw_ratio=rot["yaw_ratio"])
+               yaw_ratio=rot["yaw_ratio"], posterior="road" if use_road else "edge")
+    if use_road:
+        sig.update(conf_mean_edge=rs["conf_mean_edge"], conf_below_half_edge=rs["conf_below_half_edge"])
     if rs.get("candidates"):
         sig["n_candidates"] = len(rs["candidates"])
     hard = []

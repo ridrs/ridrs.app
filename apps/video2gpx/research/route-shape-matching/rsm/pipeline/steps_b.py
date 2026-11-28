@@ -537,7 +537,7 @@ def _decode_at(P: dict, W: Worker, g, E, st, cons, f_eff: float, kappa: float):
     if r["cell_path"] is None or not np.isfinite(r["score"]):
         return None
     W.progress(93.0, "posterior", force=True)
-    fb = dp.forward_backward(pre, st, r["cell_path"], start_ok=sm, end_ok=em)
+    fb = dp.forward_backward(pre, st, r["cell_path"], start_ok=sm, end_ok=em, road_m=C.ROAD_CONF_M, road_cells=C.ROAD_CONF_CELLS, road_deg=C.ROAD_CONF_DEG)
     t, cells = decode_route(G, st, r["cell_path"])
     xy = G.xy[cells]
     ll = g.to_wgs84(xy)
@@ -547,8 +547,15 @@ def _decode_at(P: dict, W: Worker, g, E, st, cons, f_eff: float, kappa: float):
     edge_share = float((dmin < 300).mean())
     return dict(step_t=t, step_cell=cells, f_eff=f_eff, kappa=kappa, a_ang=par.a_ang, score=float(r["score"]), score_per_km=float(r["score"] / st.km), km=float(st.km),
                 cells=int(G.N), steps=int(st.T),
-                post=dict(t=st.t, p_vit=fb["p_vit"], p_max=fb["p_max"]), conf_mean=float(np.nanmean(fb["p_vit"])), conf_below_half=float(np.nanmean(fb["p_vit"] < 0.5)),
-                edge_share=edge_share, _ll=ll, _xy=xy)
+                post=dict(t=st.t, p_vit=fb["p_vit"], p_max=fb["p_max"], p_road=fb["p_road"]), conf_mean=float(np.nanmean(fb["p_vit"])), conf_below_half=float(np.nanmean(fb["p_vit"] < 0.5)),
+                **road_conf(fb["p_road"]), edge_share=edge_share, _ll=ll, _xy=xy)
+
+
+def road_conf(p_road) -> dict:
+    """R2: conf_mean / conf_below_half of the road posterior (dp.forward_backward p_road); the verdict of the result (verdict.verdict_nodecoy) reads these"""
+    p = np.asarray(p_road, float)
+    ok = np.isfinite(p)
+    return dict(conf_mean_road=float(p[ok].mean()) if ok.any() else 0.0, conf_below_half_road=float((p[ok] < 0.5).mean()) if ok.any() else 1.0)
 
 
 def vehicle_from_calibration(kappa: float, v90_nominal: float, estimate: str) -> str:
@@ -584,7 +591,8 @@ def motor_posterior(d, P, W, g, E, st, res, xy, cons_used):
         return None
     from scipy.spatial import cKDTree
     same = float((cKDTree(np.asarray(xy)).query(dec["_xy"])[0] <= C.LOCAL_SAME_M).mean())
-    out = dict(same_share=same, conf_mean=dec["conf_mean"], conf_below_half=dec["conf_below_half"], used=bool(same >= C.VERDICT_MOTOR_SAME))
+    out = dict(same_share=same, conf_mean=dec["conf_mean"], conf_below_half=dec["conf_below_half"], conf_mean_road=dec["conf_mean_road"],
+               conf_below_half_road=dec["conf_below_half_road"], used=bool(same >= C.VERDICT_MOTOR_SAME))
     if out["used"]:
         out["post"] = dec["post"]
     return out
@@ -595,6 +603,7 @@ def _result(dec: dict, S, fg, kg, ext_notes, sf, st, t0: float) -> dict:
     head = {k: dec[k] for k in ("step_t", "step_cell", "f_eff", "kappa", "a_ang", "score", "score_per_km", "km")}
     return dict(**head, scan=S, f_grid=tuple(fg), k_grid=tuple(kg), grid_extended=bool(ext_notes), ext_notes=ext_notes, surface=sf, coarse_best_per_km=float(np.nanmax(S) / st.km),
                 cells=dec["cells"], steps=dec["steps"], post=dec["post"], conf_mean=dec["conf_mean"], conf_below_half=dec["conf_below_half"],
+                conf_mean_road=dec["conf_mean_road"], conf_below_half_road=dec["conf_below_half_road"],
                 edge_share=dec["edge_share"], seconds=time.time() - t0, peak_rss_gb=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 2 ** 30,
                 _ll=dec["_ll"], _xy=dec["_xy"])
 
@@ -821,8 +830,8 @@ def route_search(d: Path, P: dict, W: Worker):
         if mpost is not None:
             res["motor_post"] = {k_: v_ for k_, v_ in mpost.items() if k_ != "post"}
             if mpost["used"]:
-                res["conf_bikemap"] = dict(conf_mean=res["conf_mean"], conf_below_half=res["conf_below_half"])
-                res.update(conf_mean=mpost["conf_mean"], conf_below_half=mpost["conf_below_half"], post=mpost["post"])
+                res["conf_bikemap"] = {k_: res[k_] for k_ in ("conf_mean", "conf_below_half", "conf_mean_road", "conf_below_half_road")}
+                res.update({k_: mpost[k_] for k_ in ("conf_mean", "conf_below_half", "conf_mean_road", "conf_below_half_road", "post")})
             W.log("info", f"vehicle by calibration: motor vehicle (distance scale {res['kappa']:.2f}) on a bike map: posterior on the motor roads {mpost['conf_mean']:.2f} "
                           f"(bike map {res.get('conf_bikemap', {}).get('conf_mean', res['conf_mean']):.2f}), same route {100 * mpost['same_share']:.0f} %: "
                           + ("used for the verdict" if mpost["used"] else "not used"))

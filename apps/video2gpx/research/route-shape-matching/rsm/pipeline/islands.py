@@ -299,7 +299,7 @@ def refine_islands(d: Path, P: dict, W, g, E, route: dict, vehicle: str, st, tra
     rf = dp.viterbi(pref, st, backptr=True, start_ok=sm, end_ok=fem, step_ok=step_ok)
     if rf["cell_path"] is None or not np.isfinite(rf["score"]):
         return None, dict(info, skipped="final decode infeasible")
-    fbf = dp.forward_backward(pref, st, rf["cell_path"], start_ok=sm, end_ok=fem, step_ok=step_ok)
+    fbf = dp.forward_backward(pref, st, rf["cell_path"], start_ok=sm, end_ok=fem, step_ok=step_ok, road_m=C.ROAD_CONF_M, road_cells=C.ROAD_CONF_CELLS, road_deg=C.ROAD_CONF_DEG)
     return dict(gl=gx, Ec=Ef, G=Gf, pre=pref, r=rf, fb=fbf, step_ok=step_ok, sm=sm, em=fem, cost=cost, lxy=sxy, uncertain=uncertain), info
 
 

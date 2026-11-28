@@ -23,7 +23,7 @@ from rsm.refine import pathctx
 
 from . import config as C, hints as HI, odofail as OF, osm, tracks as T
 from .common import Worker, data_dir, file_sig, sha
-from .steps_b import decode_route, frame_masks
+from .steps_b import decode_route, frame_masks, road_conf
 
 
 def search_path(g, E, route):
@@ -160,7 +160,7 @@ def local_pass(d: Path, P: dict, W: Worker, g, E, tracks, route: dict, vehicle: 
                 W.log("warn", "local pass: the search route could not be followed in the corridor; the local route is kept")
                 step_ok, info["kept_search"] = None, []
     progress(0.8, "posterior")
-    fb = dp.forward_backward(pre, st, r["cell_path"], start_ok=sm, end_ok=em, step_ok=step_ok)
+    fb = dp.forward_backward(pre, st, r["cell_path"], start_ok=sm, end_ok=em, step_ok=step_ok, road_m=C.ROAD_CONF_M, road_cells=C.ROAD_CONF_CELLS, road_deg=C.ROAD_CONF_DEG)
     if C.LOCAL_ISL_ON:
         from . import islands as I
         progress(0.85, "islands")
@@ -178,7 +178,8 @@ def local_pass(d: Path, P: dict, W: Worker, g, E, tracks, route: dict, vehicle: 
     changed = float((dist > C.LOCAL_SAME_M).mean())
     loc = dict(route)
     loc.update(step_t=t, step_cell=cells, score=float(r["score"]), score_per_km=float(r["score"] / st.km), km=float(st.km), cells=int(G.N), steps=int(st.T),
-               post=dict(t=st.t, p_vit=fb["p_vit"], p_max=fb["p_max"]), conf_mean=float(np.nanmean(fb["p_vit"])), conf_below_half=float(np.nanmean(fb["p_vit"] < 0.5)),
+               post=dict(t=st.t, p_vit=fb["p_vit"], p_max=fb["p_max"], p_road=fb["p_road"]), conf_mean=float(np.nanmean(fb["p_vit"])), conf_below_half=float(np.nanmean(fb["p_vit"] < 0.5)),
+               **road_conf(fb["p_road"]),
                d0=C.LOCAL_D0, h=h, local=True)
     info.update(changed_share=changed, changed_max_m=float(dist.max()), cells=int(G.N), steps=int(st.T), conf_mean=loc["conf_mean"])
     # A3: the same decode without the road-class prior. Where the two routes differ, only the prior decided (two parallel streets of the same direction).

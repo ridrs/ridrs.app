@@ -103,7 +103,7 @@ def _route_info(d: Path) -> dict:
     try:
         r = pickle.load(open(d / "route_search" / "route.pkl", "rb"))
         post = r.get("post") or {}
-        return dict(kappa=float(r["kappa"]), f_eff=float(r["f_eff"]), ok=True, pt=np.asarray(post.get("t", []), float), p_vit=np.asarray(post.get("p_vit", []), float),
+        return dict(kappa=float(r["kappa"]), f_eff=float(r["f_eff"]), ok=True, pt=np.asarray(post.get("t", []), float), p_vit=np.asarray(post["p_road"] if post.get("p_road") is not None else post.get("p_vit", []), float),
                     p_max=np.asarray(post.get("p_max", []), float))
     except Exception:
         return dict(kappa=1.0, f_eff=float(C.F_FAR), ok=False, pt=np.zeros(0), p_vit=np.zeros(0), p_max=np.zeros(0))

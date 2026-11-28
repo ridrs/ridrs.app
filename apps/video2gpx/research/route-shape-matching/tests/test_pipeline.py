@@ -1198,6 +1198,67 @@ def test_verdict_names_a_confident_rival_and_an_implausible_calibration():
     assert V.verdict_from(dict(rs, calibration_implausible=True), ms, rot)["verdict"] == "uncertain"
 
 
+
+# ------------------------------------------------------------------ R2 road confidence (2026-11-19)
+def test_road_confidence_has_no_dip_at_nodes_the_route_passes_straight():
+    """p_vit (Viterbi edge mass) drops before every node the path crosses straight (the mass moves onto the next edge of the same road); p_road (mass near the
+    decoded position along the decoded path) does not, is never below p_vit and equals it without road_m"""
+    from rsm.hmm import grid, seq
+    from rsm.hmm_cal import dp
+    from tests.test_hmm import city, heading_series
+    g = city()
+    edge = lambda a, b: next(e for e in range(g.n_edges) if np.allclose(g.geom(e)[0], a) and np.allclose(g.geom(e)[-1], b))
+    pts = [(0, 720), (0, 480), (0, 240), (0, 0), (240, 0), (480, 0), (720, 0), (720, 240), (720, 480)]
+    st = seq.make_steps(heading_series(g, [edge(a, b) for a, b in zip(pts[:-1], pts[1:])]), 30.0)
+    G = grid.build(g, None, h=30.0)
+    pre = dp.prepare(G, dp.Par())
+    sm = np.hypot(*(G.xy - np.array([0.0, 705.0])).T) < 40
+    r = dp.viterbi(pre, st, backptr=True, start_ok=sm)
+    fb = dp.forward_backward(pre, st, r["cell_path"], start_ok=sm, road_m=50.0, road_cells=2.0, road_deg=30.0)
+    pv, pr = fb["p_vit"], fb["p_road"]
+    assert np.all(pr >= pv - 1e-9) and np.all(pr <= 1.0)
+    turn = np.min([np.hypot(*(G.xy[r["cell_path"]] - q).T) for q in ((0.0, 0.0), (720.0, 0.0))], axis=0) < 70   # the two 90 deg turns stay doubt
+    straight = ~turn & (np.arange(st.T) < st.T - 1)                              # the last step has no look-ahead
+    assert pv[straight].min() < 0.85 and pr[straight].min() > 0.95              # the saw-tooth at the straight-through nodes is gone
+    fb0 = dp.forward_backward(pre, st, r["cell_path"], start_ok=sm)
+    assert np.array_equal(fb0["p_road"], fb0["p_vit"]) and np.allclose(fb0["p_vit"], pv)   # p_vit itself is unchanged
+
+
+def test_road_window_goes_straight_on_only():
+    """the window stops at a turn and at a U-turn onto the twin edge: mass there stays doubt"""
+    from rsm.hmm import grid
+    from rsm.hmm_cal import dp
+    from tests.test_track2 import make_graph
+    g = make_graph([[(0.0, 0.0), (300.0, 0.0)], [(300.0, 0.0), (600.0, 0.0)], [(300.0, 0.0), (300.0, 300.0)]])
+    G = grid.build(g, None, h=30.0)
+    e = lambda a, b: next(k for k in range(g.n_edges) if np.allclose(g.geom(k)[0], a) and np.allclose(g.geom(k)[-1], b))
+    cells = lambda k: np.flatnonzero(G.cell_edge == k)
+    a, straight, left, back = e((0, 0), (300, 0)), e((300, 0), (600, 0)), e((300, 0), (300, 300)), e((300, 0), (0, 0))
+    for nxt, expect in ((straight, True), (left, False)):
+        cp = np.concatenate([cells(a)[-3:], cells(nxt)[:3]])
+        w = dp.road_windows(G, cp, 50.0, 30.0)[2]                  # 15 m before the node
+        assert (len(np.intersect1d(w, cells(nxt))) > 0) == expect
+        assert len(np.intersect1d(dp.road_windows(G, cp, 50.0)[2], cells(nxt))) > 0   # without the heading rule the turn is counted
+    u = g.edge_u[a]
+    cp = np.concatenate([cells(a)[-3:], cells(back)[:3]])            # U-turn at the node onto the twin
+    assert len(np.intersect1d(dp.road_windows(G, cp, 50.0, 30.0)[2], cells(back))) == 0
+
+
+def test_conf_and_verdict_use_the_road_posterior():
+    from rsm.pipeline import verdict as V
+    from rsm.pipeline.steps_c import grid_flags
+    t = np.arange(0.0, 11.0)
+    post_ = dict(t=t, p_vit=np.full(11, 0.3), p_road=np.full(11, 0.95))
+    conf = grid_flags(t, 0.0, 10.0, post_, [], [], [], [], [])[0]
+    assert np.allclose(conf, 0.95)
+    assert np.allclose(grid_flags(t, 0.0, 10.0, dict(t=t, p_vit=np.full(11, 0.3)), [], [], [], [], [])[0], 0.3)   # results before R2: p_vit
+    rs = dict(surface=dict(interior_f=True, interior_kappa=True, best_minus_median=9.0), conf_mean=0.8, conf_below_half=0.15, conf_mean_road=0.97, conf_below_half_road=0.02)
+    ms, rot = dict(usable_share=0.99), dict(yaw_ratio=1.0)
+    assert V.verdict_from(rs, ms, rot)["verdict"] == "uncertain"                 # every verdict: edge mass
+    v = V.verdict_from(rs, ms, rot, road=True)
+    assert v["verdict"] == "confident" and v["signals"]["posterior"] == "road" and v["signals"]["conf_mean_edge"] == 0.8
+
+
 # ------------------------------------------------------------------ accuracy work 2026-11-12: prior-decided stretches (A3), local start anchoring
 def _two_streets():
     """Main (tertiary) and Side (residential): two parallel streets 45 m apart over 500 m between the junctions B and C"""

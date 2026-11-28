@@ -221,14 +221,21 @@ def _span_mask(t: np.ndarray, spans) -> np.ndarray:
     return m
 
 
+def road_post(post_: dict) -> np.ndarray:
+    """the confidence posterior per step: p_road (R2, dp.forward_backward) where the result has it, else p_vit (results written before R2)"""
+    p = post_.get("p_road")
+    return np.asarray(post_["p_vit"] if p is None else p, float)
+
+
 def grid_flags(t, lo, hi, post_, prior_dec, kept, gap_spans, cut_spans, still):
     """the per-time flags of a result grid (the 1 s grid and the GPX raster use the same rules) -> (conf, extrap, in_gap, in_still, in_prior).
-    lo, hi: decoded span; post_: route posterior (t, p_vit); prior_dec / kept: stretches of the local pass ({t0, t1}); gap_spans: (t_prev, t) of every vms gap step;
+    lo, hi: decoded span; post_: route posterior (t, p_vit[, p_road]); conf is p_road (R2: mass near the decoded position along the decoded road) when present, else p_vit; prior_dec / kept: stretches of the local pass ({t0, t1}); gap_spans: (t_prev, t) of every vms gap step;
     cut_spans: scene cuts (ta, tb, ...); still: sure standstills (t0, t1)."""
     t = np.asarray(t, float)
-    okp = np.isfinite(post_["p_vit"])
+    pc = road_post(post_)
+    okp = np.isfinite(pc)
     extrap = (t < lo) | (t > hi)
-    conf = np.where(extrap, 0.0, np.interp(t, post_["t"][okp], post_["p_vit"][okp]))
+    conf = np.where(extrap, 0.0, np.interp(t, post_["t"][okp], pc[okp]))
     # A3: where only the road-class prior of the local pass decided between two parallel streets, the position is not known from the video: confidence <= 0.5
     in_prior = _span_mask(t, prior_dec) & ~extrap
     conf = np.where(in_prior, np.minimum(conf, C.PRIOR_DECIDED_CONF), conf)
@@ -536,7 +543,7 @@ def refine(d: Path, P: dict, W: Worker):
     fd = dict(fd, s=fd["s"][ix], s_sd=fd["s_sd"][ix])
     lo, hi = float(ctx.t_step[0]), float(ctx.t_step[-1])
     post_ = route["post"]
-    okp = np.isfinite(post_["p_vit"])
+    okp = np.isfinite(road_post(post_))
     prior_dec = (local_info or {}).get("prior_decided") or []
     gap_spans = [(float(st.t[j - 1]), float(st.t[j])) for j in np.flatnonzero(st.gap) if j > 0]
     flags = lambda t: grid_flags(t, lo, hi, post_, prior_dec, (local_info or {}).get("kept_search") or [], gap_spans, spans, still)
@@ -605,7 +612,7 @@ def refine(d: Path, P: dict, W: Worker):
         W.status("parallel_street", "difficult", prior_share, "the video cannot tell two parallel streets apart; the main road was assumed: "
                  + "; ".join(f"{mmss(x['t0'])}-{mmss(x['t1'])} {x['name_with'] or 'unnamed road'} (alternative: {x['name_without'] or 'unnamed road'})" for x in prior_dec[:5])
                  + (f" and {len(prior_dec) - 5} more" if len(prior_dec) > 5 else ""))
-    e_conf = np.where(np.isfinite(edges), np.interp(edges, post_["t"][okp], post_["p_vit"][okp]), 0.0) if len(edges) else np.zeros(0)
+    e_conf = np.where(np.isfinite(edges), np.interp(edges, post_["t"][okp], road_post(post_)[okp]), 0.0) if len(edges) else np.zeros(0)
     e_c = dict(zip(edges.tolist(), e_conf.tolist()))
     lane = {k_: per_m[k_] for k_ in ("highway", "width", "lanes", "lanes_fwd", "roundabout", "marked", "cycle")}
     still_out = dict(still_t0=lo_s, still_t1=hi_s, still_s0=np.array([e_s.get(a, np.nan) for a in lo_s]), still_s1=np.array([e_s.get(b, np.nan) for b in hi_s]),

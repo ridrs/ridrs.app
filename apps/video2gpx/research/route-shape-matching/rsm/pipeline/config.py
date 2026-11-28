@@ -109,6 +109,15 @@ AREA_RATIO = (1.5, 3.0)            # L_nom x K_HI / bbox diagonal: good <= 1.5, 
 # surface median, mean posterior >= .9 with <= 5 % of the time below .5, usable motion >= COVERAGE[0], heading noise < YAW_RATIO[1]. no_route if ANY of: peak at the scan edge and flat
 # (< PEAK_FLAT[1]), mean posterior < .5, usable motion < COVERAGE[1]. Everything else: uncertain.
 NODECOY = dict(conf_mean=0.9, below_half=0.05, conf_mean_min=0.5)
+# R2 road confidence (dp.forward_backward p_road): the posterior used for the displayed confidence (refine conf, GPX conf, insight) is the mass of the
+# decoded path within +-max(ROAD_CONF_M, ROAD_CONF_CELLS x cell size) along the path, on top of the Viterbi edge. p_vit (the Viterbi edge alone) dropped to ~0 some 30-100 m
+# before every node the route passes straight through (Nice Promenade: mass on the next edge of the same road counted as doubt). The route search's own decisions
+# (calibration candidates, hint / bike-path fallback) and the islands keep p_vit, so the route does not change. Same scale as s_sd (~40 m on the Promenade).
+ROAD_CONF_M = 50.0
+ROAD_CONF_CELLS = 2.0
+ROAD_CONF_DEG = 30.0       # straight on only: the window ends where the path heading leaves +-30 deg of the decoded cell (turns, U-turns stay doubt)
+# The decoy-free verdict does NOT use it (R2 review 2026-11-19): with +-50 m, p_road was 1.00 in the wrong loop 3398-3414 s and 0.82 in 2840-2870 s of
+# Nice-Monaco (base route), where p_vit was 0.34 / 0.69. verdict_nodecoy judges the edge mass and records the road values in its signals.
 DECOY_ORDER = ("foreign", "mirror", "foreign+shuffle", "shuffle")   # used when fewer than 19 decoys are requested
 
 # --- area hints (start / end frame, route hint corridor)

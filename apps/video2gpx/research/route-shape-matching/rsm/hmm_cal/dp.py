@@ -341,10 +341,65 @@ def _fb_bwd_step(pre: Prepared, fb_c, grid: Grid, st: Steps, beta: np.ndarray, j
     return nb - nb.max()
 
 
-def forward_backward(pre: Prepared, st: Steps, cell_path: np.ndarray, cap_gb: float = 4.0, start_ok=None, end_ok=None, step_ok: dict | None = None, block: int | None = None):
+def road_windows(grid: Grid, cell_path: np.ndarray, d_m: float, max_deg: float = 180.0) -> list:
+    """R2 road confidence: for every step with a decoded cell, the cells of the decoded path within +-d_m of the decoded cell, measured ALONG the decoded path
+    (so also on the edges before / after the Viterbi edge where the path passes a node), without the cells of the Viterbi edge itself (their mass is p_vit).
+    STRAIGHT ON only: walking from the decoded cell forwards and backwards along the path, the window ends at the first cell whose heading differs by more than
+    max_deg from the decoded cell's (a turn, or a U-turn onto the twin edge: there the posterior mass is real doubt about the route, as in p_vit).
+    The path between two decoded cells on different edges is completed as in rsm.refine.pathctx.build_path. -> list (len T) of int arrays, None where no cell."""
+    from rsm.refine.pathctx import _connect
+    cp = np.asarray(cell_path)
+    out = [None] * len(cp)
+    js = np.flatnonzero(cp >= 0)
+    if len(js) == 0 or grid.g is None:
+        return out
+    g = grid.g
+    loc = {int(e): i for i, e in enumerate(grid.edges)}
+    el = np.asarray(g.edge_len, float)
+    outs = g.out_edges()
+    occ = [int(grid.cell_edge[cp[js[0]]])]
+    occ_of = np.zeros(len(js), np.int64)
+    for k in range(1, len(js)):
+        e = int(grid.cell_edge[cp[js[k]]])
+        if e != occ[-1]:
+            occ.extend(_connect(g, outs, occ[-1], e) or [])
+            occ.append(e)
+        occ_of[k] = len(occ) - 1
+    start = np.concatenate([[0.0], np.cumsum(el[occ])])
+    cells, arcs = [], []
+    for o, e in enumerate(occ):
+        li = loc.get(int(e))
+        if li is None:
+            continue                                  # a connecting edge outside the grid carries no mass
+        cs = np.arange(grid.estart[li], grid.estart[li + 1])
+        cells.append(cs); arcs.append(start[o] + grid.off[cs])
+    cells, arcs = np.concatenate(cells), np.concatenate(arcs)
+    o = np.argsort(arcs, kind="stable")
+    cells, arcs = cells[o], arcs[o]
+    s = start[occ_of] + grid.off[cp[js]]
+    lo, hi = np.searchsorted(arcs, s - d_m, "left"), np.searchsorted(arcs, s + d_m, "right")
+    ei = grid.cell_ei
+    cmax = np.cos(np.radians(max_deg))
+    mid = np.searchsorted(arcs, s, "left")
+    for k, j in enumerate(js):
+        a, b, m = int(lo[k]), int(hi[k]), int(mid[k])
+        bad = np.cos(grid.phi[cells[a:b]] - grid.phi[cp[j]]) < cmax - 1e-9
+        r = m - a                                      # cells[a:m] lie behind the decoded position, cells[m:b] ahead of it
+        ahead, behind = np.flatnonzero(bad[r:]), np.flatnonzero(bad[:r])
+        a2 = a + (int(behind[-1]) + 1 if len(behind) else 0)
+        b2 = m + (int(ahead[0]) if len(ahead) else b - m)
+        w = cells[a2:b2]
+        out[j] = np.unique(w[ei[w] != ei[cp[j]]])
+    return out
+
+
+def forward_backward(pre: Prepared, st: Steps, cell_path: np.ndarray, cap_gb: float = 4.0, start_ok=None, end_ok=None, step_ok: dict | None = None, block: int | None = None,
+                     road_m: float | None = None, road_cells: float = 0.0, road_deg: float = 180.0):
     """posterior per step (sqrt(T) block-checkpointed, O(N sqrt(T)) memory, bit-identical to full alpha storage).
     Returns dict(logev = log evidence (no prior constant), p_vit (mass of the Viterbi cell's directed edge), p_max (largest edge mass),
-    e_max (edge with the largest mass, graph edge id), p_twin (mass on the Viterbi edge or its direction-reversed edges is NOT computed here), ent (edge entropy, nats))."""
+    e_max (edge with the largest mass, graph edge id), p_twin (mass on the Viterbi edge or its direction-reversed edges is NOT computed here), ent (edge entropy, nats),
+    p_road (R2: p_vit plus the mass of the decoded path's cells within +-max(road_m, road_cells x h) along the path, straight on (heading within road_deg of
+    the decoded cell), see road_windows; >= p_vit. The mass on the next edge of the same road is no doubt about the road. Equal to p_vit when road_m is None))."""
     grid = pre.grid
     if STEP_OK_HOOK is not None:
         step_ok = STEP_OK_HOOK(grid, st, step_ok)
@@ -381,6 +436,8 @@ def forward_backward(pre: Prepared, st: Steps, cell_path: np.ndarray, cap_gb: fl
     logev += float(np.count_nonzero(~np.isnan(st.dth[1:])) * np.log(pre.par.a_ang))
     es = grid.estart[:-1]
     p_vit = np.full(T, np.nan); p_max = np.zeros(T); e_max = np.zeros(T, np.int64); ent = np.zeros(T)
+    win = road_windows(grid, cell_path, max(float(road_m), float(road_cells) * grid.h), float(road_deg)) if (road_m is not None and cell_path is not None) else None
+    p_road = np.full(T, np.nan)
     beta = np.zeros(N, np.float32) if end_ok is None else np.where(end_ok, np.float32(0), NEG).astype(np.float32)
     e_lp = end_prior(grid)
     if e_lp is not None:
@@ -399,6 +456,8 @@ def forward_backward(pre: Prepared, st: Steps, cell_path: np.ndarray, cap_gb: fl
         ent[j] = float(-(nz * np.log(nz)).sum())
         if cell_path is not None and cell_path[j] >= 0:
             p_vit[j] = float(em[grid.cell_ei[cell_path[j]]])
+            if win is not None and win[j] is not None:
+                p_road[j] = min(1.0, p_vit[j] + float(p[win[j]].sum()))
         return b_vec
 
     if use_ckpt:
@@ -422,7 +481,7 @@ def forward_backward(pre: Prepared, st: Steps, cell_path: np.ndarray, cap_gb: fl
             if j == 0:
                 break
             beta = _fb_bwd_step(pre, fb_c, grid, st, beta, j, is_jump)
-    return dict(logev=logev, p_vit=p_vit, p_max=p_max, e_max=e_max, ent=ent)
+    return dict(logev=logev, p_vit=p_vit, p_max=p_max, e_max=e_max, ent=ent, p_road=p_road if win is not None else p_vit.copy())
 
 
 def start_prior(grid, a: np.ndarray) -> np.ndarray:
