@@ -14,8 +14,6 @@ export const de: Messages = {
   videos: 'Scenic',
   noVideo: 'Keine Videoquelle bietet eine Route an.',
   noMatch: 'Keine Route passt zu den Filtern.',
-  later: 'Karte, Pacer und Gruppen',
-  laterAbout: 'Eine Karte jeder Welt, Pacer-Bots und Gruppenfahrten folgen später.',
   rideAgain: 'Nochmal fahren',
   rideAgainButton: (title: string) => `${title} nochmal fahren`,
   video: 'Video',

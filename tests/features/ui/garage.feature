@@ -1,7 +1,7 @@
 @ui
 Feature: The garage
   The garage is a global action of the top bar, next to the profile (Me), and opens in a dialog over
-  the page that is shown (ADR 0071); Me keeps only the achievements.
+  the page that is shown (ADR 0071); Me keeps the athlete profile apart from it.
   In the garage the rider sets the name, the weight, the shifting mode of the Di2 and the start gear; every
   change is kept at once, without a Save, and handed to the next ride (ADR 0060). The start card
   names the bicycle. The garage works, so it carries no "Preview" label. In a ride the gear
@@ -18,9 +18,9 @@ Feature: The garage
     Then the top bar offers "Garage, Profile" in this order
     And the menu offers no entries
 
-  Scenario: Me keeps the achievements, apart from the garage
+  Scenario: Me keeps the athlete profile, apart from the garage
     When I press "Profile"
-    Then the page shows the section "Achievements" and no section "Garage"
+    Then the page shows the section "Training zones" and no section "Garage"
 
   Scenario: The garage opens in a dialog over the main screen and Back closes it
     When I press "Garage"

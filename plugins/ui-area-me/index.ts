@@ -12,7 +12,8 @@ import { z } from 'zod';
 
 /**
  * The area's own document as it was before the athlete profile existed (ADR 0075): FTP and
- * weight lived in it as a preview. The rest of the document is read by the client module.
+ * weight lived in it as a preview. Not strict: documents of that time also hold the weekly goal
+ * (removed with ADR 0121) and `showOnToday` (ADR 0118), which are dropped when it is read.
  */
 const previewDocument = {
   name: 'preview',
@@ -20,7 +21,6 @@ const previewDocument = {
   schema: z.object({
     ftp: z.number().int().min(50).max(600).optional(),
     weight: z.number().min(30).max(200).optional(),
-    weeklyHours: z.number().min(0.5).max(30),
   }),
 };
 
@@ -58,7 +58,7 @@ async function handOverPreviewProfile(ctx: PluginContext): Promise<void> {
       return;
     }
   }
-  await document.write(rest as z.infer<typeof previewDocument.schema>);
+  await document.write(rest);
 }
 
 // Most of this plugin lives in its client module (see `ui` in the manifest); the host side hands

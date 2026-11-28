@@ -888,15 +888,6 @@ function RouteSections({
       </section>
       {section(text.worlds, 'world', text.noWorld)}
       {section(text.videos, 'video', text.noVideo)}
-      <section className="pv-section">
-        <h2>{text.later}</h2>
-        <div className="pv-card">
-          <div className="pv-row">
-            <span className="pv-glyph" aria-hidden="true" style={iconStyle(MOUNTAIN)} />
-            <span className="pv-muted">{text.laterAbout}</span>
-          </div>
-        </div>
-      </section>
     </>
   );
 }

@@ -11,8 +11,6 @@ export const en = {
   videos: 'Scenic',
   noVideo: 'No video source offers a route.',
   noMatch: 'No route matches the filters.',
-  later: 'Map, pacers and groups',
-  laterAbout: 'A map of every world, pacer bots and group rides come later.',
   rideAgain: 'Ride again',
   rideAgainButton: (title: string) => `Ride ${title} again`,
   video: 'Video',

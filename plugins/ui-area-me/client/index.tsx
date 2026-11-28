@@ -12,14 +12,11 @@ import {
   ActionButton,
   AreaPage,
   reactComponent,
-  TodayCard,
   useBack,
-  userDocument,
 } from '@ridrs/ui-preview';
 import { localizeNumber, type UiContext } from '@ridrs/ui-sdk';
 import { useLanguage, useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
 import { useEffect, useRef, useState } from 'react';
-import { z } from 'zod';
 import { defaultHeartRateZones, defaultPowerZones } from '@ridrs/workout';
 import { messages } from './i18n/index.ts';
 import { ZONES_CSS, ZonesEditor, zonesProblem } from './zones.tsx';
@@ -32,34 +29,6 @@ const CSS = `${ZONES_CSS}
   max-width: 420px; }
 .me-stepper output { min-width: 80px; font-size: 20px; font-weight: 500; text-align: center; }
 `;
-
-// The tile is drawn without the area's style sheet, so its bar carries its own style.
-const BAR = {
-  height: 10,
-  overflow: 'hidden',
-  borderRadius: 'var(--ridrs-radius-pill)',
-  background: 'var(--ridrs-surface-raised)',
-} as const;
-const FILL = { display: 'block', height: '100%', background: 'var(--ridrs-accent)' } as const;
-
-/** Hours ridden this week: a placeholder until rides are summed up. */
-const RIDDEN_HOURS = 2.5;
-
-/**
- * What the rider changed in this area, kept at once (ADR 0059). Not strict: documents kept before
- * the athlete profile (ADR 0075) still hold the FTP and weight, which the host side hands to the
- * profile on this device; documents kept before ADR 0118 also hold `showOnToday`, which is dropped.
- */
-const useMe = userDocument(
-  {
-    name: 'preview',
-    version: 1,
-    schema: z.object({
-      weeklyHours: z.number().min(0.5).max(30),
-    }),
-  },
-  { weeklyHours: 5 },
-);
 
 type Zones = NonNullable<AthleteProfile['powerZones']>;
 type ZoneField = 'powerZones' | 'heartRateZones';
@@ -240,7 +209,6 @@ const CONNECTION_SLOT = 'me/connection';
 function MeAreaView({ ctx }: { readonly ctx: UiContext }) {
   const text = useMessages(ctx, messages);
   const language = useLanguage(ctx);
-  const [state, change] = useMe(ctx);
   const connections = useRef<HTMLDivElement>(null);
   const save = useRef<HTMLButtonElement>(null);
   useEffect(() => (connections.current ? ctx.slot(CONNECTION_SLOT, connections.current) : undefined), [ctx]);
@@ -311,13 +279,6 @@ function MeAreaView({ ctx }: { readonly ctx: UiContext }) {
           onStep={(d) =>
             update({ maxHeartRate: clamp((current('maxHeartRate') ?? FIRST_MAX_HEART_RATE) + d, 100, 230) })
           }
-        />
-        <Stepper
-          ctx={ctx}
-          name={text.weeklyGoal}
-          testId="weekly-goal"
-          value={`${localizeNumber(String(state.weeklyHours), language)} h`}
-          onStep={(d) => change((s) => ({ ...s, weeklyHours: clamp(s.weeklyHours + 0.5 * d, 0.5, 30) }))}
         />
         {(remote && source?.writable) || dirty ? (
           <div className="pv-row" data-testid="profile-draft">
@@ -394,25 +355,6 @@ function MeAreaView({ ctx }: { readonly ctx: UiContext }) {
         </div>
       </section>
       <section className="pv-section">
-        <h2>{text.achievements}</h2>
-        <div className="pv-cards">
-          <article className="pv-card">
-            <h3>{text.first100}</h3>
-            <span className="pv-muted">{text.first100About}</span>
-          </article>
-          <article className="pv-card">
-            <h3>{text.climber}</h3>
-            <span className="pv-muted">{text.climberAbout}</span>
-          </article>
-        </div>
-      </section>
-      <section className="pv-section">
-        <h2>{text.account}</h2>
-        <div className="pv-card">
-          <span className="pv-muted">{text.accountSoon}</span>
-        </div>
-      </section>
-      <section className="pv-section">
         <h2>{text.connected}</h2>
         <div ref={connections} data-testid="slot-me-connection" />
       </section>
@@ -420,36 +362,7 @@ function MeAreaView({ ctx }: { readonly ctx: UiContext }) {
   );
 }
 
-/** The card on Today: this week's hours against the goal. */
-function WeeklyGoalView({ ctx }: { readonly ctx: UiContext }) {
-  const text = useMessages(ctx, messages);
-  const language = useLanguage(ctx);
-  const [state] = useMe(ctx);
-  const share = Math.min(1, RIDDEN_HOURS / state.weeklyHours);
-  return (
-    <TodayCard
-      classifier={text.weeklyGoal}
-      icon={USER}
-      title={text.hoursOf(
-        localizeNumber(String(RIDDEN_HOURS), language),
-        localizeNumber(String(state.weeklyHours), language),
-      )}
-      details={[text.shareOfGoal(Math.round(share * 100))]}
-    >
-      <div role="progressbar" aria-label={text.weeklyGoal} aria-valuenow={Math.round(share * 100)} style={BAR}>
-        <i style={{ ...FILL, width: `${share * 100}%` }} />
-      </div>
-      <div className="pv-row">
-        <button type="button" className="pv-button" onClick={() => ctx.navigate('me')}>
-          {text.changeGoal}
-        </button>
-      </div>
-    </TodayCard>
-  );
-}
-
 export const MeArea = reactComponent((ctx) => <MeAreaView ctx={ctx} />);
-export const WeeklyGoalTile = reactComponent((ctx) => <WeeklyGoalView ctx={ctx} />);
 function ProfileActionView({ ctx }: { readonly ctx: UiContext }) {
   return <ActionButton ctx={ctx} screen="me" label={useMessages(ctx, messages).profile} icon={USER} />;
 }

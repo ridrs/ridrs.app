@@ -124,6 +124,21 @@ Feature: The app's areas as a clickable preview
     And I press "Settings"
     Then the page offers no "Save" button
 
+  Scenario: Ride offers no map, pacers or groups
+    Then the tile "ui-area-ride/routes" is shown on the main screen
+    And the page shows the section "Worlds and routes"
+    And the page shows no "Map, pacers and groups"
+
+  Scenario: Today shows no weekly goal
+    Then the tile "ui-tile-ride-start/ride-start" is shown on the main screen
+    And the page shows no "Weekly goal"
+
+  Scenario: Me offers no weekly goal, achievements, account or subscription
+    When I press "Profile"
+    Then the page shows the section "Training zones" and no section "Achievements"
+    And the page shows no "Weekly goal"
+    And the page shows no "Account and subscription"
+
   Scenario: The areas do not know each other or the main screen
     Then the manifest and the client of "ui-area-ride" mention none of "ui-main-screen, ui-area-training, ui-area-me, ui-search"
     And the manifest and the client of "ui-search" mention none of "ui-main-screen, ui-area-ride, ui-area-training, ui-area-me"

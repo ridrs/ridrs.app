@@ -3,7 +3,7 @@
 /** The Me area's texts in English (ADR 0072): the shape of every language. */
 export const en = {
   title: 'Me',
-  intro: 'Your rides, your progress and your account.',
+  intro: 'Your profile, your zones and your rides.',
   profile: 'Profile',
   lower: (name: string) => `Lower ${name}`,
   raise: (name: string) => `Raise ${name}`,
@@ -14,7 +14,6 @@ export const en = {
   unsaved: 'Not saved yet.',
   weight: 'Weight',
   maxHeartRate: 'Max HR',
-  weeklyGoal: 'Weekly goal',
   thisDevice: 'ridrs (this device)',
   wattsPerKg: (ratio: string) => `${ratio} W/kg.`,
   fromSource: (source: string) => `From ${source}.`,
@@ -27,16 +26,7 @@ export const en = {
   rideUses: 'The next ride uses your weight; FTP is not used yet.',
   activities: 'Activities',
   activitiesSoon: 'Your recorded rides with their FIT files will be listed here.',
-  achievements: 'Achievements',
-  first100: 'First 100 km',
-  first100About: 'Ride 100 km in total',
-  climber: 'Climber',
-  climberAbout: 'Climb 1,000 m in one ride',
-  account: 'Account and subscription',
-  accountSoon: 'Sign-in, profile and subscription come with the athlete profile.',
   connected: 'Connected services',
-  hoursOf: (ridden: string, goal: string) => `${ridden} of ${goal} h`,
-  shareOfGoal: (percent: number) => `${percent} % of this week's goal`,
   zones: 'Training zones',
   powerZones: 'Power zones',
   heartRateZones: 'Heart rate zones',
@@ -58,7 +48,6 @@ export const en = {
     'Upper bounds must rise': 'the upper bounds must rise.',
   } as Record<string, string>,
   zoneReasonFallback: 'the zones are not valid.',
-  changeGoal: 'Change the goal',
 };
 
 export type Messages = typeof en;
