@@ -70,6 +70,11 @@ Paths used below:
   is the track payload `<id>.scenic.json` (video seconds, coordinates, QC results, no image), and only to ridrs Scenic in wishlist mode.
 - **No silent overrides.** The skill never overrides a blocking QC check, never uploads with `outside_bbox=1`, and never replaces the
   Scenic route with the video2gpx line. Those are editor decisions: report them instead.
+- **Questions to the user come with exactly one video link** (user decision, 2026-11-24). Whenever you ask the user something about
+  the video (a spot, a verdict, whether to accept a deviation, a hint), give exactly one YouTube link that opens at the second in
+  question: `https://www.youtube.com/watch?v=<id>&t=<seconds>s` (whole seconds, a little before the event so it can be seen
+  coming). One link per question, not several; if a question covers several places, pick the one that decides it. A local file
+  without a YouTube id gets the file path and the time `m:ss` instead.
 - **Hints:** start, area and route hints are inputs the user might also give in the app. Note in the report which ones the run used. A
   result that needs a hint is a different finding from one that works without.
 
