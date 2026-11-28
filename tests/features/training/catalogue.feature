@@ -9,7 +9,7 @@ Feature: The built-in workout catalogue
     Given the ridrs plugins "library-ridrs" running
 
   Scenario: The built-in workouts are in the library of ridrs, from easy to hard
-    Then the library "ridrs" holds the workouts "Recovery Spin-Ups, Gentle Waves, Long Endurance 2×50, Tractor Diesel, Half Hour Twice, Sweet Spot 3×12, Diesel and Punch, Threshold Foundation 3×15, Hour Power Peak, Lactate Shuttle, VO2max 4×4, Oxygen Thief 7×4, VO2max 30/15, Heartbreaker 40/20, The Aggressor, Race Primer"
+    Then the library "ridrs" holds the workouts "Recovery Spin-Ups, Gentle Waves, Long Endurance 2×50, Tractor Diesel, Half Hour Twice, Sweet Spot 3×12, Diesel and Punch, Threshold Foundation 3×15, Hour Power Peak, Over-Unders 4×12, VO2max 4×4, Oxygen Thief 7×4, VO2max 30/15, Heartbreaker 40/20, The Aggressor, Race Primer"
     And every catalogue workout has the author "ridrs" and the licence "CC-BY-SA-4.0"
     And the library "ridrs" is read only
 
