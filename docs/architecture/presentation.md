@@ -38,9 +38,9 @@ ui-shell FrameClock ── one loop on requestAnimationFrame, frame.time = bridg
 
 ## History and the state at a render time (`@ridrs/presentation`)
 
-`PRESENTATION_DEFAULTS`: render delay **60 ms**, history **2000 ms** relative to the newest sample (a sample exactly 2000 ms older is kept). Samples are kept per session; a new session clears them. A batch that does not continue the newest step is a gap, which is never interpolated across. Repeated samples are ignored.
+`PRESENTATION_DEFAULTS`: render delay **150 ms** (ADR 0124: a batch may come 100 ms late), history **2000 ms** relative to the newest sample (a sample exactly 2000 ms older is kept). Samples are kept per session; a new session clears them. A batch that does not continue the newest step is a gap, which is never interpolated across. Repeated samples are ignored.
 
-`at(frameTime)` evaluates `renderTime = frameTime − 60 ms`. With `a` the newest sample at or before `renderTime` and `b` the one after it:
+`at(frameTime)` evaluates `renderTime = frameTime − 150 ms`. With `a` the newest sample at or before `renderTime` and `b` the one after it:
 
 | Situation | Result |
 |---|---|

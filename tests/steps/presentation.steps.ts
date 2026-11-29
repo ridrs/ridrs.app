@@ -14,6 +14,7 @@ import {
   FrameClock,
   type FrameSource,
   type PhysicsPresentation,
+  PRESENTATION_DEFAULTS,
   type PresentedPhysics,
   timerFrameSource,
 } from '@ridrs/presentation';
@@ -160,7 +161,7 @@ Then('the presented states are read-only', function (this: RidrsWorld) {
   const subject = fedPresentation(this).subject;
   for (const presented of results) {
     assert.deepEqual(
-      subject.at(presented.renderTime + 60),
+      subject.at(presented.renderTime + PRESENTATION_DEFAULTS.renderDelayMs),
       presented,
       `at ${formatOffset(presented.renderTime)}`,
     );

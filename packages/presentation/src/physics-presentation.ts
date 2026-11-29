@@ -8,8 +8,8 @@ import {
 import type { UiContext } from '@ridrs/ui-sdk';
 
 export const PRESENTATION_DEFAULTS = Object.freeze({
-  /** A frame shows the physics this long ago: one batch (50 ms) plus one step (10 ms). */
-  renderDelayMs: 60,
+  /** A frame shows the physics this long ago: three batches (50 ms each), so a batch may come 100 ms late (ADR 0124). */
+  renderDelayMs: 150,
   /** Samples are kept back to this long before the newest one. */
   historyMs: 2000,
 });

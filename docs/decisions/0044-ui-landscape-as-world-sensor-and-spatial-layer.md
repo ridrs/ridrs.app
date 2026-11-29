@@ -53,7 +53,7 @@ UI landscape   ─►  world-driver-ui    ─► world.terrain-preview ─► sp
 
 ### Window numbers on this path
 
-The UI sees the odometer through the presentation, 60 ms in the past, plus up to one frame (≈ 17 ms at 60 Hz). The bridge and the two inputs (raw and contract event) add less than a millisecond in process: about **80 ms** behind the physics. At 25 m/s (90 km/h; the demo maximum is about 58 km/h) that is 2 m. With **20 m windows republished below 10 m left** as seen by the UI, at least 8 m are really left: 320 ms at 25 m/s, four times the lag. Numbers unchanged from ADR 0043.
+*Amended by [ADR 0124](0124-a-render-delay-of-150-ms.md): the presentation is now 150 ms in the past, about 170 ms in all; the numbers below are those of 60 ms.* The UI sees the odometer through the presentation, 60 ms in the past, plus up to one frame (≈ 17 ms at 60 Hz). The bridge and the two inputs (raw and contract event) add less than a millisecond in process: about **80 ms** behind the physics. At 25 m/s (90 km/h; the demo maximum is about 58 km/h) that is 2 m. With **20 m windows republished below 10 m left** as seen by the UI, at least 8 m are really left: 320 ms at 25 m/s, four times the lag. Numbers unchanged from ADR 0043.
 
 Consequence of a UI sensor: when frames stop (window hidden, app in the background, a long UI stall: more than about 0.3 s at 25 m/s, 0.8 s at 34 km/h), no window arrives, the reader holds the last values, and the physics reports one `terrain-preview-missing`. Intended: the terrain then depends on input timing, never on the frame rate otherwise.
 

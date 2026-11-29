@@ -132,7 +132,7 @@ There is no configuration, persistence or settings UI.
 ## What later phases extend
 
 - **Later (plan):** wind with a real wind source (`physics-environment`, `v_rel` in `physics-aerodynamics`), other tyres and more surfaces, drafting, braking and reverse motion, extended powertrain models. Each is one more provider behind the existing capabilities.
-- **Phase 7 (done):** the engine also streams every step in `physics.state-batch` (batches of 5 steps); a UI-side presentation interpolates them per frame, 60 ms in the past. `physics.state` stays unchanged for the HUD and headless consumers. See [presentation.md](presentation.md) and ADR 0028. Whether the physics moves to a worker is decided from the Phase 7 manual check.
+- **Phase 7 (done):** the engine also streams every step in `physics.state-batch` (batches of 5 steps); a UI-side presentation interpolates them per frame, 150 ms in the past (ADR 0124; 60 ms before). `physics.state` stays unchanged for the HUD and headless consumers. See [presentation.md](presentation.md) and ADR 0028. Whether the physics moves to a worker is decided from the Phase 7 manual check.
 - **Phase 8:** trainer control from the virtual state (resistance, ERG), e.g. the gradient of `physics.state.road`.
 - **Phase 10 (done):** the landscape moved to the UI as the world's sensor, with `world-driver-ui`, `@ridrs/spatial` and `spatial-terrain`; surfaces scale the rolling resistance. Route geometry later is another sensor and driver feeding the same `world.terrain-preview`.
 

@@ -212,7 +212,7 @@ When(
     reportedSteps.set(this, step);
     const sample: PhysicsSample = {
       step,
-      // Without fake timers the World's clock stands still: a frame shows the physics 60 ms in
+      // Without fake timers the World's clock stands still: a frame shows the physics 150 ms in
       // the past, so a sample stamped now would never be shown. Stamp it a second earlier then.
       at: this.fakeClock ? ctx.clock.now() : ctx.clock.now() - 1000,
       speed: 0,
