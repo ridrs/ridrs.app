@@ -220,14 +220,20 @@ export {
 } from './drag.ts';
 export {
   type ActivityEquipmentPayload,
+  type AxsShiftMode,
   activityEquipmentEvent,
+  axsShiftModeSchema,
   type Bicycle,
   bicycleSchema,
   type Drivetrain,
   drivetrainSchema,
   type EquipmentBicycleChangedPayload,
   equipmentBicycleChangedEvent,
+  type Shifting,
+  type ShiftingSystem,
   type ShiftMode,
+  shiftingSchema,
+  shiftingSystemOf,
   shiftModeSchema,
 } from './equipment.ts';
 export {

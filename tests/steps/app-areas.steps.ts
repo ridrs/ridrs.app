@@ -809,7 +809,8 @@ Then(
         .at(-1);
       assert.ok(bicycle, 'Expected an "equipment.bicycle-changed" event');
       assert.equal(bicycle.mass, mass);
-      assert.equal(bicycle.drivetrain.shifting.mode, mode);
+      const { shifting } = bicycle.drivetrain;
+      assert.equal('mode' in shifting ? shifting.mode : undefined, mode);
     });
   },
 );

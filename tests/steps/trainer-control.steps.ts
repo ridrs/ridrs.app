@@ -273,6 +273,22 @@ When(
   },
 );
 
+/** Both buttons held at once, as a rider presses two paddles: one first, the other while it is held. */
+When(
+  '{string} presses {string} and {string} together',
+  async function (this: RidrsWorld, id: string, first: string, second: string) {
+    const [a, b] = [first as ControllerButton, second as ControllerButton];
+    await buttons(this, id, [a]);
+    await tick(this, 30);
+    await buttons(this, id, [a, b]);
+    await tick(this, 100);
+    await buttons(this, id, [b]);
+    await tick(this, 20);
+    await buttons(this, id, []);
+    await tick(this, 100);
+  },
+);
+
 When(
   '{string} taps {string} {int} times at once',
   async function (this: RidrsWorld, id: string, button: string, times: number) {

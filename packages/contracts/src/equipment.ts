@@ -14,6 +14,65 @@ const gear = z.number().int().positive();
 /** A switch of the chainring in full synchro: from a rear gear, to a rear gear (gear 1 = largest). */
 const shiftPointSchema = z.object({ fromRear: gear, toRear: gear }).strict();
 
+/** A Di2's shift map: its mode, the semi-synchro compensation and the full-synchro shift points. */
+const di2ShiftMap = {
+  mode: shiftModeSchema,
+  /** Sprockets the rear shifts against a front shift in semi-synchro. */
+  semiSynchroCompensation: z.number().int().min(0).max(4),
+  /** Where full synchro switches the chainring: shifting harder on 1, easier on 2. */
+  fullSynchro: z.object({ toLarge: shiftPointSchema, toSmall: shiftPointSchema }).strict(),
+};
+
+/** How SRAM AXS shifts: each paddle the rear, or with the front helped by the rear (brief 19). */
+export const axsShiftModeSchema = z.enum(['manual', 'compensating', 'sequential']);
+
+export type AxsShiftMode = z.infer<typeof axsShiftModeSchema>;
+
+const position = z.object({ front: gear, rear: gear }).strict();
+
+/**
+ * How a drivetrain shifts, named by its shifting system (brief 19): the values the ride needs,
+ * resolved from the groupset's specification.
+ * - `shimano-di2`: the Di2 shift map (ADR 0060).
+ * - `sram-axs`: `compensation`, the sprockets the rear moves against a front shift in
+ *   compensating mode; `sequence`, the gears sequential mode runs through, easiest first.
+ * - `campagnolo-wireless`, `campagnolo-mechanical`: each control its derailleur.
+ * - `none`: a single-speed.
+ *
+ * A bicycle handed over before drivetrains named their system carries the Di2 shift map without
+ * `system` (ADR 0060); every recording made since then holds it. That shape is read as it is and
+ * never rewritten, so those rides replay identically; `shiftingSystemOf` reads it as Di2.
+ */
+export const shiftingSchema = z.union([
+  z.object({ system: z.literal('shimano-di2'), ...di2ShiftMap }).strict(),
+  z
+    .object({
+      system: z.literal('sram-axs'),
+      mode: axsShiftModeSchema,
+      compensation: z.number().int().min(0).max(4),
+      sequence: z.array(position),
+    })
+    .strict(),
+  z.object({ system: z.literal('campagnolo-wireless'), mode: z.literal('manual') }).strict(),
+  z.object({ system: z.literal('campagnolo-mechanical'), mode: z.literal('manual') }).strict(),
+  z.object({ system: z.literal('none') }).strict(),
+  z.object(di2ShiftMap).strict(),
+]);
+
+export type Shifting = z.infer<typeof shiftingSchema>;
+
+export type ShiftingSystem =
+  | 'shimano-di2'
+  | 'sram-axs'
+  | 'campagnolo-wireless'
+  | 'campagnolo-mechanical'
+  | 'none';
+
+/** The shifting system of a drivetrain; a shift map without one is a Di2's (ADR 0060). */
+export function shiftingSystemOf(shifting: Shifting): ShiftingSystem {
+  return 'system' in shifting ? shifting.system : 'shimano-di2';
+}
+
 /**
  * The drivetrain of a bicycle as a ride uses it, resolved from its specification: the teeth and
  * the shift map themselves, so a later change of the specification never changes a recorded ride.
@@ -21,25 +80,41 @@ const shiftPointSchema = z.object({ fromRear: gear, toRear: gear }).strict();
  */
 export const drivetrainSchema = z
   .object({
-    /** The specification it was resolved from. */
+    /** The groupset it was resolved from (a specification id before brief 19). */
     id: z.string().min(1),
     chainrings: z.array(teeth).min(1).max(2),
     sprockets: z.array(teeth).min(1).max(13),
-    shifting: z
-      .object({
-        mode: shiftModeSchema,
-        /** Sprockets the rear shifts against a front shift in semi-synchro. */
-        semiSynchroCompensation: z.number().int().min(0).max(4),
-        /** Where full synchro switches the chainring: shifting harder on 1, easier on 2. */
-        fullSynchro: z.object({ toLarge: shiftPointSchema, toSmall: shiftPointSchema }).strict(),
-      })
-      .strict(),
+    shifting: shiftingSchema,
     startGear: z.object({ front: gear, rear: gear }).strict(),
   })
   .strict()
   .refine(
     (d) => d.startGear.front <= d.chainrings.length && d.startGear.rear <= d.sprockets.length,
     { message: 'The start gear must be one of the drivetrain', path: ['startGear'] },
+  )
+  .refine(
+    (d) =>
+      shiftingSystemOf(d.shifting) !== 'none' ||
+      (d.chainrings.length === 1 && d.sprockets.length === 1),
+    { message: 'A single-speed has one chainring and one sprocket', path: ['shifting'] },
+  )
+  .refine(
+    (d) =>
+      !('sequence' in d.shifting) ||
+      d.shifting.sequence.every(
+        (at) => at.front <= d.chainrings.length && at.rear <= d.sprockets.length,
+      ),
+    {
+      message: 'The sequence must run through gears of the drivetrain',
+      path: ['shifting', 'sequence'],
+    },
+  )
+  .refine(
+    (d) =>
+      !('sequence' in d.shifting) ||
+      d.shifting.mode !== 'sequential' ||
+      d.shifting.sequence.length > 1,
+    { message: 'Sequential shifting needs a sequence', path: ['shifting', 'sequence'] },
   );
 
 export type Drivetrain = z.infer<typeof drivetrainSchema>;

@@ -119,6 +119,24 @@ Feature: The bicycle from the garage is frozen for a ride
     Then the replay is identical
     And the replay compared all of the "activity.equipment", "drivetrain.gear-changed" and "physics.state" events of the ride
 
+  Scenario: A bicycle kept before the garage offered groupsets keeps its drivetrain
+    Given the garage kept a bicycle of 12 kg in "semi-synchro" mode with the drivetrain "shimano-di2-2x12-50-34-11-34" before it offered groupsets
+    When the host has started
+    Then the bicycle handed to the next ride has the groupset "shimano-di2-2x12", the chainrings 34 to 50 and the cassette 11 to 34 in "semi-synchro" mode
+
+  Scenario: A ride with a bicycle handed over before drivetrains named their shifting system replays identically
+    Given the host has started
+    And a bicycle of 10 kg in "semi-synchro" mode starting in 34 × 17 was handed to the next ride as it was before drivetrains named their shifting system
+    And "test-ui" published "activity.start-requested" through the UI bridge
+    And "test-device" delivered only power 200 W every 0.25 s for 5 seconds
+    When "test-ride" presses "shift-up-left" once
+    Then the latest "drivetrain.gear-changed" event shows 50 × 21
+    When "test-device" delivers only power 200 W every 0.25 s for 5 seconds
+    And "test-ui" publishes "activity.finish-requested" through the UI bridge
+    And the recording is replayed
+    Then the replay is identical
+    And the replay compared all of the "activity.equipment", "drivetrain.gear-changed" and "physics.state" events of the ride
+
   Scenario: A recording without a bicycle replays with the defaults
     Given the plugin "ui-garage" is not installed
     And the host has started

@@ -9,9 +9,9 @@ import {
   BICYCLE_DOCUMENT,
   type BicycleDocument,
   DEFAULT_BICYCLE,
+  drivetrainOf,
   resolveBicycle,
   type Specification,
-  specificationOf,
 } from '../bicycle.ts';
 import { messages } from './i18n/index.ts';
 
@@ -253,9 +253,7 @@ function GarageView({ ctx }: { readonly ctx: UiContext }) {
   const riding = useRiding(ctx);
   const [name, setName] = useState<string>();
   useBack(ctx);
-  const spec = specificationOf(bicycle.drivetrain);
-  const chainrings = spec.drivetrain.chainrings.teeth;
-  const sprockets = spec.drivetrain.cassette.teeth;
+  const { spec, chainrings, sprockets } = drivetrainOf(bicycle);
 
   return (
     <div className="pv-page ga-garage" data-dialog-wide>

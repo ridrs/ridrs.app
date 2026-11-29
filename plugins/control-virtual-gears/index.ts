@@ -16,15 +16,18 @@ import {
   type TemporalSeriesWriter,
 } from '@ridrs/contracts';
 import {
-  type Direction,
+  controlsOf,
   drivetrainRatios,
   type GearPosition,
   ratioAt,
-  type Shifter,
+  type Shift,
+  type Side,
   shiftDrivetrain,
+  shiftOfPaddles,
+  shiftOfPress,
   teethAt,
 } from './drivetrain.ts';
-import { GEAR_DEFAULTS, gearRatios, pressesOf, shifted, shiftOf } from './gears.ts';
+import { GEAR_DEFAULTS, gearRatios, paddlesOf, pressesOf, shifted, shiftOf } from './gears.ts';
 
 const DEFAULT_RATIOS = gearRatios();
 
@@ -80,13 +83,15 @@ function setPosition(
 
 /**
  * Virtual gears, independent of the trainer protocol. With the bicycle frozen for the ride
- * (`activity.equipment`, ADR 0060) they are its drivetrain, shifted like the Di2 in its mode: the
- * left buttons are the left shifter, the right ones the right shifter, and a shift the rider asks
- * for in the activity screen names its derailleur (the rear without one). Without a bicycle they
- * are the 24 virtual gears of ADR 0055: any shift button shifts one gear. A press shifts once,
- * holding shifts nothing more. The ratio is a temporal series that never goes stale; the physics
- * reads it at its steps, the HUD hears `drivetrain.gear-changed`. Every ride starts in its start
- * gear; a resumed one keeps its gear.
+ * (`activity.equipment`, ADR 0060) they are its drivetrain, shifted as its groupset shifts (brief
+ * 19): Di2 and Campagnolo with two chainrings take the left buttons as the front control and the
+ * right ones as the rear; one chainring takes both as the rear; SRAM AXS takes each side as a
+ * paddle and shifts when the paddles are let go (both together switch the chainring); a
+ * single-speed does not shift. A shift the rider asks for in the activity screen names its
+ * derailleur (the rear without one). Without a bicycle they are the 24 virtual gears of ADR 0055:
+ * any shift button shifts one gear. A press shifts once, holding shifts nothing more. The ratio is
+ * a temporal series that never goes stale; the physics reads it at its steps, the HUD hears
+ * `drivetrain.gear-changed`. Every ride starts in its start gear; a resumed one keeps its gear.
  */
 export default definePlugin({
   initialize(ctx) {
@@ -125,16 +130,23 @@ export default definePlugin({
     if (!gears) {
       return;
     }
-    const shift = (shifter: Shifter, direction: Direction): void => {
+    /** A shift of the bicycle's drivetrain; one gear of the 24 virtual ones without a bicycle. */
+    const shift = (asked: Shift | undefined): void => {
       const drivetrain = gears.drivetrain;
+      if (!asked) {
+        return;
+      }
       if (drivetrain) {
-        const next = shiftDrivetrain(drivetrain, gears.position, shifter, direction);
+        const next = shiftDrivetrain(drivetrain, gears.position, asked);
         if (next !== gears.position) {
           setPosition(ctx, gears, drivetrain, next);
         }
         return;
       }
-      const gear = shifted(gears.gear, direction === 'harder' ? 1 : -1, gears.ratios.length);
+      if (asked.direction === 'toggle') {
+        return;
+      }
+      const gear = shifted(gears.gear, asked.direction === 'harder' ? 1 : -1, gears.ratios.length);
       if (gear !== gears.gear) {
         setGear(ctx, gears, gear);
       }
@@ -165,12 +177,22 @@ export default definePlugin({
     });
 
     const held = new Map<string, readonly ControllerButton[]>();
+    const paddles = new Map<string, ReadonlySet<Side>>();
     ctx.events.subscribe(controllerButtonsChangedEvent, ({ payload }) => {
       const before = held.get(payload.deviceId) ?? [];
       held.set(payload.deviceId, payload.buttons);
-      if (gears.drivetrain) {
+      const drivetrain = gears.drivetrain;
+      if (drivetrain && controlsOf(drivetrain) === 'paddles') {
+        const after = paddlesOf(paddles.get(payload.deviceId) ?? new Set(), payload.buttons);
+        paddles.set(payload.deviceId, after.pressed);
+        if (after.letGo) {
+          shift(shiftOfPaddles(drivetrain, after.letGo));
+        }
+        return;
+      }
+      if (drivetrain) {
         for (const press of pressesOf(before, payload.buttons)) {
-          shift(press.side, press.direction);
+          shift(shiftOfPress(drivetrain, press.side, press.direction));
         }
         return;
       }
@@ -183,8 +205,12 @@ export default definePlugin({
       }
     });
 
+    // The activity screen names the derailleur, whatever the groupset's controls (brief 19).
     ctx.events.subscribe(drivetrainShiftRequestedEvent, ({ payload }) => {
-      shift(payload.derailleur === 'front' ? 'left' : 'right', payload.change === 'up' ? 'harder' : 'easier');
+      shift({
+        derailleur: payload.derailleur ?? 'rear',
+        direction: payload.change === 'up' ? 'harder' : 'easier',
+      });
     });
   },
 });

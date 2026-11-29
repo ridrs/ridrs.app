@@ -124,10 +124,11 @@ const SAMPLES: Record<string, unknown> = {
     name: 'My bike',
     mass: 8.4,
     drivetrain: {
-      id: 'shimano-di2-2x12-50-34-11-34',
+      id: 'shimano-di2-2x12',
       chainrings: [34, 50],
       sprockets: [34, 30, 27, 24, 21, 19, 17, 15, 14, 13, 12, 11],
       shifting: {
+        system: 'shimano-di2',
         mode: 'full-synchro',
         semiSynchroCompensation: 2,
         fullSynchro: { toLarge: { fromRear: 7, toRear: 5 }, toSmall: { fromRear: 2, toRear: 4 } },
@@ -141,10 +142,11 @@ const SAMPLES: Record<string, unknown> = {
       name: 'My bike',
       mass: 8.4,
       drivetrain: {
-        id: 'shimano-di2-2x12-50-34-11-34',
+        id: 'shimano-di2-2x12',
         chainrings: [34, 50],
         sprockets: [34, 30, 27, 24, 21, 19, 17, 15, 14, 13, 12, 11],
         shifting: {
+          system: 'shimano-di2',
           mode: 'full-synchro',
           semiSynchroCompensation: 2,
           fullSynchro: { toLarge: { fromRear: 7, toRear: 5 }, toSmall: { fromRear: 2, toRear: 4 } },

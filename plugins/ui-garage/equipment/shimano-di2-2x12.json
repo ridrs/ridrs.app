@@ -1,42 +1,53 @@
 {
-  "id": "shimano-di2-2x12-50-34-11-34",
-  "name": "Shimano Di2 2 × 12, 50-34 / 11-34",
+  "id": "shimano-di2-2x12",
+  "make": "Shimano",
+  "name": "Shimano Di2 2 × 12",
   "examples": [
-    "Ultegra Di2 (FC-R8100 50-34, CS-R8100-12 11-34)",
-    "105 Di2 (FC-R7100 50-34, CS-R7101 11-34)"
+    "Ultegra Di2 (FC-R8100, CS-R8100-12)",
+    "105 Di2 (FC-R7100, CS-R7101)"
   ],
-  "drivetrain": {
-    "speeds": {
-      "front": 2,
-      "rear": 12
-    },
-    "chainrings": {
-      "order": "gear 1 first: the smallest chainring, as Shimano numbers the front gears",
-      "teeth": [
-        34,
-        50
-      ]
-    },
-    "cassette": {
-      "order": "gear 1 first: the largest sprocket, as Shimano numbers the rear gears",
-      "teeth": [
-        34,
-        30,
-        27,
-        24,
-        21,
-        19,
-        17,
-        15,
-        14,
-        13,
-        12,
-        11
-      ]
-    }
+  "speeds": {
+    "front": 2,
+    "rear": 12
+  },
+  "chainringOptions": {
+    "order": "gear 1 first: the smallest chainring, as Shimano numbers the front gears",
+    "default": "50-34",
+    "options": [
+      {
+        "id": "50-34",
+        "teeth": [
+          34,
+          50
+        ]
+      }
+    ]
+  },
+  "cassetteOptions": {
+    "order": "gear 1 first: the largest sprocket, as Shimano numbers the rear gears",
+    "default": "11-34",
+    "options": [
+      {
+        "id": "11-34",
+        "teeth": [
+          34,
+          30,
+          27,
+          24,
+          21,
+          19,
+          17,
+          15,
+          14,
+          13,
+          12,
+          11
+        ]
+      }
+    ]
   },
   "shifting": {
-    "system": "di2",
+    "system": "shimano-di2",
     "shifters": {
       "left": "front derailleur in manual mode; in synchro modes it stays on the front by default (one forum report; can be remapped in E-TUBE)",
       "right": "rear derailleur"
@@ -109,5 +120,9 @@
     "https://bettershifting.com/di2-cant-shift-to-smallest-cogs-in-small-ring-adjust-gpc/",
     "https://ctyeh.com/articles/656?lang=en",
     "https://forum.slowtwitch.com/t/di2-12-speed-ultegra-manual-shift-question/830038"
+  ],
+  "notes": [
+    "Until brief 19 this file was shimano-di2-2x12-50-34-11-34.json, one chainring set and one cassette; the bicycle document of version 1 names that id.",
+    "The full-synchro shift points are counted in gear positions; they are given here for 50-34 / 11-34 (resultFor50-34/11-34)."
   ]
 }

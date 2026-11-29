@@ -1,15 +1,25 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { Drivetrain, ShiftMode } from '@ridrs/contracts';
+import { type Drivetrain, type ShiftMode, shiftingSystemOf } from '@ridrs/contracts';
 import { describe, expect, it } from 'vitest';
-import { drivetrainRatios, type GearPosition, ratioAt, shiftDrivetrain, teethAt } from './drivetrain.ts';
+import {
+  drivetrainRatios,
+  type GearPosition,
+  ratioAt,
+  type Side,
+  shiftDrivetrain,
+  shiftOfPaddles,
+  shiftOfPress,
+  teethAt,
+} from './drivetrain.ts';
 
 /** Shimano Di2 2 × 12, 50-34 / 11-34, with the shift map found for ADR 0060. */
 const di2 = (mode: ShiftMode): Drivetrain => ({
-  id: 'shimano-di2-2x12-50-34-11-34',
+  id: 'shimano-di2-2x12',
   chainrings: [34, 50],
   sprockets: [34, 30, 27, 24, 21, 19, 17, 15, 14, 13, 12, 11],
   shifting: {
+    system: 'shimano-di2',
     mode,
     semiSynchroCompensation: 2,
     fullSynchro: { toLarge: { fromRear: 7, toRear: 5 }, toSmall: { fromRear: 2, toRear: 4 } },
@@ -26,8 +36,14 @@ const teeth = (drivetrain: Drivetrain, at: GearPosition) => {
 function ride(drivetrain: Drivetrain, shifts: readonly string[]): string[] {
   let at: GearPosition = drivetrain.startGear;
   return shifts.map((shift) => {
-    const [shifter, direction] = shift.split(' ') as ['left' | 'right', 'harder' | 'easier'];
-    at = shiftDrivetrain(drivetrain, at, shifter, direction);
+    const [side, direction] = shift.split(' ') as [Side | 'both', 'harder' | 'easier'];
+    const asked =
+      side === 'both'
+        ? shiftOfPaddles(drivetrain, new Set(['left', 'right']))
+        : shiftingSystemOf(drivetrain.shifting) === 'sram-axs'
+          ? shiftOfPaddles(drivetrain, new Set([side]))
+          : shiftOfPress(drivetrain, side, direction);
+    at = asked ? shiftDrivetrain(drivetrain, at, asked) : at;
     return teeth(drivetrain, at);
   });
 }
@@ -104,8 +120,92 @@ describe('ratios', () => {
     expect(ratios).toContain(ratioAt(di2('manual'), { front: 2, rear: 5 }));
   });
 
-  it('a single chainring ignores the left shifter', () => {
-    const single = { ...di2('manual'), chainrings: [40], startGear: { front: 1, rear: 7 } };
-    expect(ride(single, ['left harder'])).toEqual(['40 × 17']);
+});
+
+/** SRAM AXS 2 × 12, 48-35 / 10-33, with a test compensation and sequence. */
+const axs = (mode: 'manual' | 'compensating' | 'sequential'): Drivetrain => ({
+  id: 'test-sram-axs-2x12',
+  chainrings: [35, 48],
+  sprockets: [33, 28, 24, 21, 19, 17, 15, 14, 13, 12, 11, 10],
+  shifting: {
+    system: 'sram-axs',
+    mode,
+    compensation: 1,
+    sequence: [
+      ...[1, 2, 3, 4, 5, 6].map((rear) => ({ front: 1, rear })),
+      ...[4, 5, 6, 7, 8, 9, 10, 11, 12].map((rear) => ({ front: 2, rear })),
+    ],
+  },
+  startGear: { front: 1, rear: 6 },
+});
+
+describe('SRAM AXS', () => {
+  it('shifts the rear with one paddle, whichever button of it, and switches the chainring with both', () => {
+    expect(ride(axs('manual'), ['right harder', 'left harder', 'left easier', 'both harder', 'both easier'])).toEqual([
+      '35 × 15',
+      '35 × 17',
+      '35 × 19',
+      '48 × 19',
+      '35 × 19',
+    ]);
+  });
+
+  it('compensates a front shift in compensating mode', () => {
+    expect(ride(axs('compensating'), ['both harder', 'both harder'])).toEqual(['48 × 19', '35 × 17']);
+  });
+
+  it('runs through the sequence by ratio in sequential mode, and stops at its ends', () => {
+    expect(ride(axs('sequential'), ['right harder', 'right harder', 'left easier', 'left easier'])).toEqual([
+      '48 × 21',
+      '48 × 19',
+      '48 × 21',
+      '35 × 17',
+    ]);
+    expect(ride(axs('sequential'), Array(20).fill('right harder')).at(-1)).toBe('48 × 10');
+    expect(ride(axs('sequential'), Array(20).fill('left easier')).at(-1)).toBe('35 × 33');
+  });
+
+  it('continues the sequence from a gear outside it', () => {
+    const outside = { ...axs('sequential'), startGear: { front: 2, rear: 1 } }; // 48 × 33, 1.45
+    expect(ride(outside, ['right harder'])).toEqual(['35 × 24']); // 1.458, the next ratio above
+  });
+
+  it('does nothing with both paddles on one chainring', () => {
+    const one: Drivetrain = { ...axs('manual'), chainrings: [46] };
+    expect(ride(one, ['both harder', 'right harder'])).toEqual(['46 × 17', '46 × 15']);
+  });
+});
+
+describe('one chainring', () => {
+  it('shifts the rear with both controls', () => {
+    const grx: Drivetrain = { ...di2('manual'), chainrings: [40] };
+    expect(ride(grx, ['left harder', 'right easier', 'right easier'])).toEqual(['40 × 15', '40 × 17', '40 × 19']);
+  });
+});
+
+describe('Campagnolo', () => {
+  it('moves the front with the left control and the rear with the right one', () => {
+    const srw: Drivetrain = {
+      id: 'test-campagnolo-srw',
+      chainrings: [32, 48],
+      sprockets: [29, 26, 23, 20, 18, 16, 15, 14, 13, 12, 11, 10],
+      shifting: { system: 'campagnolo-wireless', mode: 'manual' },
+      startGear: { front: 1, rear: 5 },
+    };
+    expect(ride(srw, ['left harder', 'right harder'])).toEqual(['48 × 18', '48 × 16']);
+  });
+});
+
+describe('a single-speed', () => {
+  it('never shifts', () => {
+    const fixed: Drivetrain = {
+      id: 'test-single-speed',
+      chainrings: [48],
+      sprockets: [17],
+      shifting: { system: 'none' },
+      startGear: { front: 1, rear: 1 },
+    };
+    expect(ride(fixed, ['right harder', 'left easier'])).toEqual(['48 × 17', '48 × 17']);
+    expect(shiftDrivetrain(fixed, fixed.startGear, { derailleur: 'rear', direction: 'harder' })).toBe(fixed.startGear);
   });
 });
