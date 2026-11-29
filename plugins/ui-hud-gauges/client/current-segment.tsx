@@ -260,7 +260,12 @@ export function WorkoutProgressRing({
   );
 }
 
-/** Frameless local elevation profile whose terrain dissolves cleanly into the glass via a vertical mask. */
+/**
+ * Frameless local elevation profile whose terrain dissolves cleanly into the glass via a vertical
+ * mask. The ground is one shape below the line, coloured by each stretch's gradient as hard bands
+ * of a horizontal gradient: one stroked shape per stretch, rebuilt every frame as the window moves,
+ * left thin coloured slivers above the line in WebKit.
+ */
 function LocalElevationProfile({
   profile,
   summitEdge,
@@ -271,6 +276,7 @@ function LocalElevationProfile({
   const id = useId().replace(/[^A-Za-z0-9-]/g, '');
   const fadeId = `seg-fade-${id}`;
   const maskId = `seg-mask-${id}`;
+  const bandsId = `seg-bands-${id}`;
   const riderShare = profile.rider.x / PROFILE.width;
 
   return (
@@ -291,18 +297,18 @@ function LocalElevationProfile({
         <mask id={maskId}>
           <rect x={0} y={0} width={PROFILE.width} height={PROFILE.height} fill={`url(#${fadeId})`} />
         </mask>
+        <linearGradient id={bandsId} gradientUnits="userSpaceOnUse" x1={0} y1={0} x2={PROFILE.width} y2={0}>
+          {profile.stretches.flatMap((stretch) => {
+            const opacity = stretch.to <= riderShare ? 0.96 : 0.62;
+            return [
+              <stop key={`${stretch.from}-from`} offset={stretch.from} stopColor={stretch.colour} stopOpacity={opacity} />,
+              <stop key={`${stretch.from}-to`} offset={stretch.to} stopColor={stretch.colour} stopOpacity={opacity} />,
+            ];
+          })}
+        </linearGradient>
       </defs>
       <g mask={`url(#${maskId})`}>
-        {profile.stretches.map((stretch) => (
-          <polygon
-            key={stretch.from}
-            points={stretch.polygon}
-            fill={stretch.colour}
-            stroke={stretch.colour}
-            strokeWidth={0.6}
-            opacity={stretch.to <= riderShare ? 0.96 : 0.62}
-          />
-        ))}
+        <polygon data-testid="segment-ground" points={profile.ground} fill={`url(#${bandsId})`} />
       </g>
       <polyline
         points={polyline(profile.line)}

@@ -10,6 +10,7 @@ import {
   perimeterRing,
   WORKOUT_RING_SEGMENTS,
 } from './segment.ts';
+import { polyline } from './route.ts';
 
 describe('elevationPointsOf and elevationAt', () => {
   it('interpolates elevation linearly between track points and clamps outside', () => {
@@ -55,6 +56,20 @@ describe('localProfileOf and isFlatTerrain', () => {
       expect(ys[i]).toBeLessThanOrEqual(ys[i - 1] ?? Number.POSITIVE_INFINITY);
     }
     expect(profile?.line.at(-1)?.x).toBeCloseTo(266, 1);
+  });
+
+  it('outlines the ground as the line closed along the bottom edge, so no colour lies above it', () => {
+    const points = [
+      { distance: 0, elevation: 100 },
+      { distance: 10, elevation: 101 },
+      { distance: 10.05, elevation: 101.2 },
+      { distance: 600, elevation: 120 },
+    ];
+    const profile = localProfileOf(points, 100, 0, 600, 320, 36);
+    expect(profile).toBeDefined();
+    const corners = profile?.ground.split(' ') ?? [];
+    expect(corners.slice(0, -2).join(' ')).toBe(polyline(profile?.line ?? []));
+    expect(corners.slice(-2)).toEqual(['320.0,36.0', '0.0,36.0']);
   });
 
   it('marks a flat window with flat live gradient as flat, and hilly terrain as non-flat', () => {

@@ -270,7 +270,14 @@ Then(
         segment,
         'Expected segment-profile SVG to sit directly in current-segment without a wrapper div box',
       );
-      const stops = [...profile.querySelectorAll('defs linearGradient stop')];
+      // The fade is the gradient the mask paints with; the ground's colour bands are another one.
+      const fill = profile.querySelector('mask rect')?.getAttribute('fill') ?? '';
+      const fadeId = /^url\(#(.+)\)$/.exec(fill)?.[1];
+      assert.ok(fadeId, 'Expected the profile mask to paint with a gradient');
+      const fade = [...profile.querySelectorAll('defs linearGradient')].find(
+        (gradient) => gradient.id === fadeId,
+      );
+      const stops = [...(fade?.querySelectorAll('stop') ?? [])];
       assert.ok(stops.length >= 2, 'Expected gradient stops in segment-profile');
       assert.equal(stops.at(-1)?.getAttribute('stop-opacity'), '0');
     });

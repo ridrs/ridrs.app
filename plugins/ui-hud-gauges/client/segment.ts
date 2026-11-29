@@ -27,6 +27,11 @@ export const WORKOUT_RING_SEGMENTS = 36;
 export interface LocalProfile {
   readonly stretches: readonly ProfileStretch[];
   readonly line: readonly Point[];
+  /**
+   * The ground below the line as one shape: the line, then down to the bottom edge. The stretches
+   * colour it as bands, so no colour reaches above the line, however narrow a stretch is.
+   */
+  readonly ground: string;
   readonly rider: Point;
   readonly elevationSpan: number;
   readonly maxAbsGrade: number;
@@ -170,7 +175,11 @@ export function localProfileOf(
   const riderEle = elevationAt(sliced, clampedRiderDist) ?? startEle;
   const rider = project(clampedRiderDist, riderEle);
 
-  return { stretches, line, rider, elevationSpan, maxAbsGrade };
+  const first = line[0] as Point;
+  const last = line.at(-1) as Point;
+  const ground = polyline([...line, { x: last.x, y: height }, { x: first.x, y: height }]);
+
+  return { stretches, line, ground, rider, elevationSpan, maxAbsGrade };
 }
 
 /** True when the local road has no meaningful relief and the live gradient is flat. */

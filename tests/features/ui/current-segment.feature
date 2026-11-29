@@ -3,7 +3,8 @@ Feature: The central HUD extends with the current segment below time, distance a
   Below the ride's time, distance and speed at the top centre, `ui-hud-gauges` shows a context-aware
   current-segment section separated by a light divider:
   - On a hilly route snippet: a fine-grained local elevation profile, the live gradient (without a
-    mini slope icon), and the local elevation.
+    mini slope icon), and the local elevation. The profile's ground is one shape below its line,
+    coloured by the gradient of each stretch: no colour ever shows above the line.
   - On a categorised climb or summit approach: the climb-only local profile (descent stripped,
     ending at the summit crest), the countdown on the left starting 10 seconds before arrival, the
     peak name and category on the right, the live gradient, and the climbed / total climb gain in
@@ -26,6 +27,7 @@ Feature: The central HUD extends with the current segment below time, distance a
     And the world reports the rider at 46.0027, 7.0000 and altitude 112 m after 300 m
     Then the current segment is shown in "snippet" mode
     And the current segment draws a fine-grained local elevation profile
+    And the coloured ground of the local elevation profile never rises above its line
     And the current segment shows the gradient "+4.5" "%"
     And the current segment shows the local elevation "112" "m"
 
@@ -42,6 +44,7 @@ Feature: The central HUD extends with the current segment below time, distance a
     And the summit countdown on the left shows "7 s"
     And the summit header on the right shows "Route des Crêtes" and "Cat 2"
     And the current segment draws a climb-only local profile ending at the summit
+    And the coloured ground of the local elevation profile never rises above its line
     And the current segment shows the gradient "+8.0" "%"
     And the current segment shows the climb gain "73 / 80 hm"
 

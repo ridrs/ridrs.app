@@ -92,6 +92,28 @@ Then(
 );
 
 Then(
+  'the coloured ground of the local elevation profile never rises above its line',
+  async function (this: RidrsWorld) {
+    const card = await rideFacts(this);
+    await waitFor(() => {
+      const profile = within(card).getByTestId('segment-profile');
+      const line = profile.querySelector('polyline')?.getAttribute('points');
+      assert.ok(line, 'Expected the profile line');
+      // The ground is a single shape: the line, then down to the bottom edge. Nothing else carries
+      // the gradient colours, so no stretch can reach above the line.
+      const grounds = profile.querySelectorAll('[data-testid="segment-ground"]');
+      assert.equal(grounds.length, 1, 'Expected one ground shape below the line');
+      const ground = grounds[0] as SVGElement;
+      assert.equal(ground.getAttribute('stroke'), null, 'Expected the ground without an outline');
+      const top = (ground.getAttribute('points') ?? '').split(' ').slice(0, -2).join(' ');
+      assert.equal(top, line, 'Expected the ground to follow the line exactly');
+      const coloured = profile.querySelectorAll('g[mask] > *');
+      assert.equal(coloured.length, 1, 'Expected nothing else under the mask than the ground');
+    });
+  },
+);
+
+Then(
   'the current segment draws a climb-only local profile ending at the summit',
   async function (this: RidrsWorld) {
     const card = await rideFacts(this);
