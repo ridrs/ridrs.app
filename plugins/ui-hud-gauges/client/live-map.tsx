@@ -77,6 +77,7 @@ function follow(
   places: readonly MeasuredPlace[],
   at: WorldPosition | undefined,
   height: number,
+  cover: number,
   lastCamera: { current: number },
   now = false,
 ): void {
@@ -96,8 +97,8 @@ function follow(
     bearing: headingAt(places, here),
     pitch: PITCH,
     zoom: ZOOM,
-    // The rider sits low in the view, with the road ahead above.
-    offset: [0, height * 0.22],
+    // The rider sits low in the part of the view the profile leaves free, with the road ahead above.
+    offset: [0, (height - cover) * 0.72 - height / 2],
     duration: now ? 0 : CAMERA_EVERY,
     easing: (t) => t,
   });
@@ -106,18 +107,21 @@ function follow(
 /**
  * The route on a real map (ADR 0097): OpenFreeMap's tiles under the track, the part ridden and the
  * rider, leaning back, always turned to the direction of travel: at the start before the first
- * position, then following the rider. `onFail` hands over to the track alone
+ * position, then following the rider. `cover` px at the map's foot lie under the elevation
+ * profile; the rider stays above them. `onFail` hands over to the track alone
  * when the map cannot be drawn: no style (offline), or the library does not load.
  */
 export function LiveMap({
   track,
   position,
   height,
+  cover = 0,
   onFail,
 }: {
   readonly track: TrackPosition[];
   readonly position?: WorldPosition;
   readonly height: number;
+  readonly cover?: number;
   readonly onFail: () => void;
 }) {
   const container = useRef<HTMLDivElement>(null);
@@ -202,7 +206,7 @@ export function LiveMap({
             },
           });
           ready.current = true;
-          follow(created, shown.current, latest.current, height, lastCamera, true);
+          follow(created, shown.current, latest.current, height, cover, lastCamera, true);
         });
       })
       .catch(() => {
@@ -214,11 +218,11 @@ export function LiveMap({
       map.current?.remove();
       map.current = undefined;
     };
-  }, [track, height]);
+  }, [track, height, cover]);
 
   useEffect(() => {
-    if (map.current && ready.current) follow(map.current, shown.current, position, height, lastCamera);
-  }, [position, height]);
+    if (map.current && ready.current) follow(map.current, shown.current, position, height, cover, lastCamera);
+  }, [position, height, cover]);
 
   return (
     <>

@@ -83,6 +83,36 @@ Then(
   },
 );
 
+// happy-dom has no layout: the overlap is asserted on the declared heights and the margin.
+Then('the route map continues behind the route profile', async function (this: RidrsWorld) {
+  const element = await box(this);
+  await waitFor(() => {
+    const map = within(element).getByTestId('route-map');
+    const profile = within(element).getByTestId('route-profile');
+    const height = Number.parseFloat(profile.style.height);
+    assert.ok(height > 0, 'Expected the profile to declare its height');
+    assert.equal(
+      map.dataset.under,
+      String(height),
+      'Expected the map to reach under the whole profile',
+    );
+    assert.equal(
+      profile.style.marginTop,
+      `-${height}px`,
+      'Expected the profile to lie over the map',
+    );
+  });
+});
+
+Then('the route profile has no dividing line to the map', async function (this: RidrsWorld) {
+  const profile = await within(await box(this)).findByTestId('route-profile');
+  assert.equal(
+    profile.style.borderTop,
+    '',
+    `Expected no line above the profile, got "${profile.style.borderTop}"`,
+  );
+});
+
 Then('the route box is not shown', async function (this: RidrsWorld) {
   await this.settle();
   await waitFor(() =>

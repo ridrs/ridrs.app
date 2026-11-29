@@ -2,8 +2,8 @@
 Feature: A box at the top right shows the route being ridden
   `ui-hud-gauges` adds a HUD element at the top right for the route of the ride: first its map,
   tilted a little as if seen from above and behind, with the track, where the rider is, and the
-  route's single-line title alone (no label) on a soft scrim along the map's top edge; below it the
-  elevation profile with the part ridden, where the rider is along it, and the remaining distance,
+  route's single-line title alone (no label) on a soft scrim along the map's top edge; the map goes
+  on downwards without a dividing line and is the background of the elevation profile below it, with the part ridden, where the rider is along it, and the remaining distance,
   large, beside the total distance, placed top or bottom aligned so it does not collide with the
   elevation line. The map is a real map where the page can
   draw one (ADR 0097): OpenFreeMap's tiles, leaning back, the camera following the rider. Where it
@@ -25,6 +25,11 @@ Feature: A box at the top right shows the route being ridden
     And the route map shows the title without a label
     And the route profile shows the distance "1.2 / 1.2 km"
     And the route profile shows the remaining distance "1.2" larger than the total distance
+
+  Scenario: The map goes on behind the profile, without a dividing line
+    When "test-device" asks to start a ride on the landscape "fixture-route-box/landscape" along the route "hill"
+    Then the route map continues behind the route profile
+    And the route profile has no dividing line to the map
 
   Scenario: Without a map renderer the map draws the whole track alone, tilted
     When "test-device" asks to start a ride on the landscape "fixture-route-box/landscape" along the route "hill"

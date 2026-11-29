@@ -34,9 +34,11 @@ const MAP_VIEW = 164;
 const PROFILE = { width: WIDTH, height: 76 } as const;
 /** Points of the track the map draws at most: enough for its size, cheap to redraw. */
 const MAX_POINTS = 400;
-/** The lines of the map's ground grid. */
+/** The lines of the map's ground grid; below the plane's foot it goes on under the profile. */
 const GRID_X = [0, 1, 2, 3, 4, 5, 6].map((i) => (i * MAP.width) / 6);
-const GRID_Y = [0, 1, 2, 3, 4].map((i) => (i * MAP.height) / 4);
+const GRID_STEP = MAP.height / 4;
+const gridY = (under: number) =>
+  Array.from({ length: Math.floor((MAP.height + under) / GRID_STEP) + 1 }, (_, i) => i * GRID_STEP);
 /** How much the map leans back, as if seen from above and behind. */
 const TILT = 'perspective(420px) rotateX(38deg)';
 
@@ -61,6 +63,29 @@ const SINGLE_LINE_TITLE = {
 const TITLE_SCRIM =
   'linear-gradient(180deg, rgb(8 13 22 / .56) 0%, rgb(8 13 22 / .46) 22%, rgb(8 13 22 / .3) 46%, rgb(8 13 22 / .15) 68%, rgb(8 13 22 / .05) 86%, transparent 100%)';
 
+/**
+ * A scrim at the foot of the map, where it goes on behind the elevation profile: it darkens the
+ * map gently towards the box's lower edge, so the profile and the distance read on it, without an
+ * edge where the map ends and the profile begins.
+ */
+const PROFILE_SCRIM =
+  'linear-gradient(180deg, transparent 0%, rgb(8 13 22 / .14) 22%, rgb(8 13 22 / .34) 48%, rgb(8 13 22 / .52) 74%, rgb(8 13 22 / .62) 100%)';
+
+function MapProfileScrim({ under }: { readonly under: number }) {
+  if (under <= 0) return null;
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        inset: 'auto 0 0 0',
+        height: under + 28,
+        background: PROFILE_SCRIM,
+        pointerEvents: 'none',
+      }}
+    />
+  );
+}
+
 function MapTitleScrim({ title }: { readonly title: string }) {
   return (
     <div
@@ -83,16 +108,19 @@ function MapTitleScrim({ title }: { readonly title: string }) {
 
 /**
  * The track alone, without a map: full-bleed across the top of `route-box`, on a plane leaning
- * back. Where no map can be drawn (no WebGL, offline).
+ * back, its ground going on `under` px below the plane's foot, behind the profile. Where no map
+ * can be drawn (no WebGL, offline).
  */
 function TrackMap({
   track,
   title,
   position,
+  under,
 }: {
   readonly track: TrackPosition[];
   readonly title: string;
   readonly position?: WorldPosition;
+  readonly under: number;
 }) {
   const shown = useMemo(() => thin(measureTrack(track), MAX_POINTS), [track]);
   const project = useMemo(() => fitPlaces(shown, MAP.width, MAP.height, MAP.pad), [shown]);
@@ -104,19 +132,29 @@ function TrackMap({
     <div
       data-testid="route-map"
       data-map="track"
+      data-under={under}
       style={{
         position: 'relative',
-        height: MAP_VIEW,
+        height: MAP_VIEW + under,
         overflow: 'hidden',
-        background: 'radial-gradient(95% 85% at 50% 100%, rgb(30 52 88 / .34), transparent)',
+        background: `radial-gradient(95% 85% at 50% ${MAP_VIEW}px, rgb(30 52 88 / .34), transparent)`,
       }}
     >
-      <div data-tilt="" style={{ transform: TILT, transformOrigin: '50% 100%', marginTop: MAP_VIEW - MAP.height }}>
-        <svg viewBox={`0 0 ${MAP.width} ${MAP.height}`} width="100%" height={MAP.height} aria-hidden="true">
+      <div
+        data-tilt=""
+        style={{ transform: TILT, transformOrigin: `50% ${MAP.height}px`, marginTop: MAP_VIEW - MAP.height }}
+      >
+        <svg
+          viewBox={`0 0 ${MAP.width} ${MAP.height + under}`}
+          width="100%"
+          height={MAP.height + under}
+          aria-hidden="true"
+          style={{ display: 'block' }}
+        >
           {GRID_X.map((x) => (
-            <line key={`x${x}`} x1={x} y1={0} x2={x} y2={MAP.height} stroke="rgb(255 255 255 / .06)" />
+            <line key={`x${x}`} x1={x} y1={0} x2={x} y2={MAP.height + under} stroke="rgb(255 255 255 / .06)" />
           ))}
-          {GRID_Y.map((y) => (
+          {gridY(under).map((y) => (
             <line key={`y${y}`} x1={0} y1={y} x2={MAP.width} y2={y} stroke="rgb(255 255 255 / .06)" />
           ))}
           <polyline
@@ -147,52 +185,62 @@ function TrackMap({
           ) : null}
         </svg>
       </div>
+      <MapProfileScrim under={under} />
       <MapTitleScrim title={title} />
     </div>
   );
 }
 
-/** The live map's height in the box: full-bleed to the outer edges. */
+/** The live map's height in the box above the profile: full-bleed to the outer edges. */
 const LIVE_HEIGHT = 196;
 
 /**
  * The map of the route: a real map leaning back where the page can draw one (ADR 0097), else the
- * track alone, bleeding flush to the top, left and right edges of `route-box`.
+ * track alone, bleeding flush to the top, left and right edges of `route-box`. It goes on `under`
+ * px further down, as the background of the elevation profile laid over it.
  */
 function RouteMap({
   track,
   title,
   position,
+  under,
 }: {
   readonly track: TrackPosition[];
   readonly title: string;
   readonly position?: WorldPosition;
+  readonly under: number;
 }) {
   const [failed, setFailed] = useState(false);
   const live = useMemo(() => canDrawMap(), []);
-  if (!live || failed) return <TrackMap track={track} title={title} {...(position ? { position } : {})} />;
+  if (!live || failed) {
+    return <TrackMap track={track} title={title} under={under} {...(position ? { position } : {})} />;
+  }
   return (
     <div
       data-testid="route-map"
       data-map="live"
+      data-under={under}
       style={{
         position: 'relative',
-        height: LIVE_HEIGHT,
+        height: LIVE_HEIGHT + under,
         overflow: 'hidden',
       }}
     >
       <LiveMap
         track={track}
         {...(position ? { position } : {})}
-        height={LIVE_HEIGHT}
+        height={LIVE_HEIGHT + under}
+        cover={under}
         onFail={() => setFailed(true)}
       />
+      <MapProfileScrim under={under} />
       <MapTitleScrim title={title} />
       <span
         style={{
           position: 'absolute',
-          right: 8,
-          bottom: 4,
+          // Bottom left: the distance takes the right of the profile.
+          left: 8,
+          bottom: 3,
           fontSize: 8,
           lineHeight: 1.2,
           color: 'rgb(255 255 255 / .62)',
@@ -237,18 +285,21 @@ const DISTANCE_TEXT = {
 } as const;
 
 /**
- * Full-bleed elevation profile separated from the map by a single 1 px hairline: its grade-coloured
- * terrain fades cleanly to transparent via an SVG mask, the rider dot rides on the elevation curve,
- * and the remaining/total distance sits as flat text without a nested capsule.
+ * Full-bleed elevation profile laid over the foot of the map (`overMap`), with no line between
+ * them: its grade-coloured terrain fades cleanly to transparent via an SVG mask, the rider dot
+ * rides on the elevation curve, and the remaining/total distance sits as flat text without a
+ * nested capsule.
  */
 function RouteProfile({
   offer,
   distance,
   language,
+  overMap,
 }: {
   readonly offer: RouteOffer;
   readonly distance?: number;
   readonly language: Language;
+  readonly overMap: boolean;
 }) {
   const id = useId().replace(/[^A-Za-z0-9-]/g, '');
   const fadeId = `route-fade-${id}`;
@@ -270,7 +321,7 @@ function RouteProfile({
       style={{
         position: 'relative',
         height: PROFILE.height,
-        borderTop: '1px solid rgb(255 255 255 / .08)',
+        ...(overMap ? { marginTop: -PROFILE.height } : {}),
       }}
     >
       <svg
@@ -343,8 +394,8 @@ function RouteProfile({
 
 /**
  * The route navigator at the top right, a flat full-bleed frosted sheet (`padding: 0`): the map
- * bleeds to the top and side edges, and the elevation profile bleeds to the side and bottom edges
- * beneath a 1 px hairline. Hidden on a free ride without a route.
+ * bleeds to the top and side edges and goes on down to the bottom edge, and the elevation profile
+ * lies over its foot, with no line between them. Hidden on a free ride without a route.
  */
 export function RouteBoxView({ ctx }: { readonly ctx: UiContext }) {
   const text = useMessages(ctx, messages);
@@ -389,7 +440,12 @@ export function RouteBoxView({ ctx }: { readonly ctx: UiContext }) {
       }}
     >
       {track ? (
-        <RouteMap track={track} title={offer.title} {...(placed ? { position: placed } : {})} />
+        <RouteMap
+          track={track}
+          title={offer.title}
+          under={hasProfile ? PROFILE.height : 0}
+          {...(placed ? { position: placed } : {})}
+        />
       ) : (
         <div style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '9px 12px' }}>
           <span data-testid="route-title" style={SINGLE_LINE_TITLE}>
@@ -398,7 +454,12 @@ export function RouteBoxView({ ctx }: { readonly ctx: UiContext }) {
         </div>
       )}
       {hasProfile ? (
-        <RouteProfile offer={offer} language={language} {...(trackDistance !== undefined ? { distance: trackDistance } : {})} />
+        <RouteProfile
+          offer={offer}
+          language={language}
+          overMap={Boolean(track)}
+          {...(trackDistance !== undefined ? { distance: trackDistance } : {})}
+        />
       ) : offer.distance > 0 ? (
         <span data-testid="route-distance" style={{ ...DISTANCE_TEXT, alignSelf: 'flex-end', padding: '2px 12px 10px' }}>
           <RemainingDistance remaining={offer.distance - (trackDistance ?? 0)} total={offer.distance} language={language} />
