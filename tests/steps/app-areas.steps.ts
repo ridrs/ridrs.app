@@ -711,6 +711,49 @@ Then('the screen is not marked as a preview', async function (this: RidrsWorld) 
   assert.equal(shownScreen(this).querySelector('[data-preview]'), null);
 });
 
+/** The garage's picture of the bicycle, beside its settings. */
+function garagePicture(world: RidrsWorld): HTMLElement {
+  const picture = shownScreen(world).querySelector<HTMLElement>('[data-bicycle-picture]');
+  assert.ok(picture, 'The garage shows no picture of the bicycle');
+  return picture;
+}
+
+Then(
+  'the garage shows the picture {string} beside its settings',
+  async function (this: RidrsWorld, path: string) {
+    await waitFor(() => {
+      const image = garagePicture(this).querySelector('img');
+      assert.ok(
+        image?.getAttribute('src')?.endsWith(path),
+        image?.getAttribute('src') ?? 'no picture',
+      );
+      assert.equal(image?.getAttribute('alt'), '', 'The picture is decoration');
+    });
+  },
+);
+
+Then("the garage picture's credits read {string}", async function (this: RidrsWorld, text: string) {
+  await waitFor(() =>
+    assert.equal(garagePicture(this).querySelector('[data-credits]')?.textContent, text),
+  );
+});
+
+Then(
+  'the garage shows the drivetrain {string} with {string} and {string}',
+  async function (this: RidrsWorld, drivetrain: string, chainrings: string, cassette: string) {
+    await waitFor(() => {
+      const heading = within(shownScreen(this)).getByRole('heading', {
+        level: 3,
+        name: drivetrain,
+      });
+      const lines = [...(heading.parentElement?.querySelectorAll('p') ?? [])].map(
+        (p) => p.textContent,
+      );
+      assert.deepEqual(lines, [chainrings, cassette]);
+    });
+  },
+);
+
 Then('the garage shows the weight {string}', async function (this: RidrsWorld, weight: string) {
   await waitFor(() =>
     assert.equal(

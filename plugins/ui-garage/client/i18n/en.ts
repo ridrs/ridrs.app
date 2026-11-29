@@ -3,7 +3,8 @@
 /** The garage's texts in English (ADR 0072): the shape of every language. */
 export const en = {
   title: 'Garage',
-  intro: 'Your bicycle: its weight and its drivetrain change the ride. Every change is kept at once.',
+  intro: 'Weight, gears and shifting: the details that make the bike yours.',
+  pictureCredits: 'Photo: Valentin Zickner, Unsplash',
   riding: 'A ride is under way: changes apply from the next ride.',
   bicycle: 'Bicycle',
   name: 'Name',
@@ -25,11 +26,6 @@ export const en = {
       about: 'You shift with the right shifter only; the front switches by itself at the shift points.',
     },
   },
-  startGear: 'Start gear',
-  startChainring: 'Start chainring',
-  teeth: (teeth: number) => `${teeth} teeth`,
-  easierStart: 'Easier start gear',
-  harderStart: 'Harder start gear',
 };
 
 export type Messages = typeof en;

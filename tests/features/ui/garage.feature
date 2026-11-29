@@ -2,8 +2,9 @@
 Feature: The garage
   The garage is a global action of the top bar, next to the profile (Me), and opens in a dialog over
   the page that is shown (ADR 0071); Me keeps the athlete profile apart from it.
-  In the garage the rider sets the name, the weight, the shifting mode of the Di2 and the start gear; every
-  change is kept at once, without a Save, and handed to the next ride (ADR 0060). The garage works, so it carries no "Preview" label. In a ride the gear
+  In the garage the rider sets the name, the weight and the shifting mode of the Di2; every
+  change is kept at once, without a Save, and handed to the next ride (ADR 0060). A ride starts in the
+  gear the last one ended in, so the garage sets no start gear (ADR 0126). The garage works, so it carries no "Preview" label. In a ride the gear
   widget shows the gear large as its positions, front × rear, from 1×1 to 2×12, with the chainring
   and the sprocket below it, and the arrows shift the one that has the focus.
 
@@ -26,9 +27,19 @@ Feature: The garage
     Then the "garage" screen is shown in a dialog over the "main" screen
     And the page offers no "Save" button
     And the screen is not marked as a preview
+    And the page shows the section "Drivetrain" and no section "Start gear"
     When I press Back
     Then the "main" screen is shown
     And no dialog is shown
+
+  Scenario: The garage describes the drivetrain by its setup and the range of its teeth
+    When I press "Garage"
+    Then the garage shows the drivetrain "Shimano Di2 2 × 12" with "Chainrings: 34–50" and "Cassette: 11–34"
+
+  Scenario: The garage shows the bicycle in a picture that credits its photographer
+    When I press "Garage"
+    Then the garage shows the picture "pictures/bicycle.jpg" beside its settings
+    And the garage picture's credits read "Photo: Valentin Zickner, Unsplash"
 
   Scenario: A change is kept at once and handed to the next ride
     When I press "Garage"

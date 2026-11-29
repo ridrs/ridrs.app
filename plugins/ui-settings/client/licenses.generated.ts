@@ -644,6 +644,16 @@ export const licenseData: LicenseData = {
       "texts": [
         "86c350f658f7"
       ]
+    },
+    {
+      "name": "plugins/ui-garage/client/assets/pictures/",
+      "author": "Valentin Zickner",
+      "origin": "https://unsplash.com/photos/WvmF3e-IhOk",
+      "license": "LicenseRef-Unsplash",
+      "note": "Unsplash License, https://unsplash.com/license",
+      "texts": [
+        "86c350f658f7"
+      ]
     }
   ],
   "texts": {

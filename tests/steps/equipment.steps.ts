@@ -69,9 +69,9 @@ Given(
 
 /** As the garage screen does it: keep the document, then hand the bicycle to the next ride. */
 When(
-  'the rider changes the bicycle in the garage to {float} kg starting in {int} × {int}',
-  async function (this: RidrsWorld, mass: number, chainring: number, sprocket: number) {
-    const document = { ...(await kept(this)), mass, startGear: startGear(chainring, sprocket) };
+  'the rider changes the bicycle in the garage to {float} kg in {string} mode',
+  async function (this: RidrsWorld, mass: number, mode: string) {
+    const document = { ...(await kept(this)), mass, shiftMode: mode as ShiftMode };
     await keep(this, document);
     this.ensureHost().publishEvent(
       'ui-bridge',
@@ -79,6 +79,14 @@ When(
       resolveBicycle(document),
     );
     await this.settle();
+  },
+);
+
+Then(
+  'the garage keeps the start gear {int} × {int}',
+  async function (this: RidrsWorld, chainring: number, sprocket: number) {
+    await this.settle();
+    assert.deepEqual((await kept(this)).startGear, startGear(chainring, sprocket));
   },
 );
 

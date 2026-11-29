@@ -106,7 +106,7 @@ export function resolveBicycle(document: BicycleDocument): Bicycle {
   });
 }
 
-/** The gear of a drivetrain with these teeth, for steps and the garage's start gear. */
+/** The gear of a drivetrain with these teeth, for the scenarios' steps. */
 export function gearWithTeeth(
   spec: Specification,
   chainring: number,

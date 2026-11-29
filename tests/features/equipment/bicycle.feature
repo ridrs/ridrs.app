@@ -4,7 +4,9 @@ Feature: The bicycle from the garage is frozen for a ride
   chainrings and an 11-34 cassette, shifted in the mode the rider set (ADR 0060). The garage
   hands the bicycle to the ride as an input; when a ride starts, the activity session freezes it
   for that ride ("activity.equipment"), and the physics and the gears use the frozen bicycle until
-  the ride ends. A change in the garage applies to the next ride. The recording keeps the input, so
+  the ride ends. A change in the garage applies to the next ride. The rider does not set a start
+  gear: when a ride finishes, the garage keeps the gear it ended in, and the next ride starts in it
+  (ADR 0126); the first ride starts in 34 × 17. The recording keeps the input, so
   a replay and a continued ride use the recorded bicycle. Without a garage the physics keeps its
   defaults: 10 kg and 24 virtual gears.
 
@@ -34,6 +36,17 @@ Feature: The bicycle from the garage is frozen for a ride
     When "test-ui" publishes "activity.start-requested" through the UI bridge
     Then the latest "drivetrain.gear-changed" event shows 34 × 17
     And the latest "drivetrain.gear-changed" event has the gear 10 of 24
+
+  Scenario: The next ride starts in the gear the last ride ended in
+    Given the garage holds a bicycle of 10 kg in "manual" mode starting in 34 × 17
+    And the host has started
+    And "test-ui" published "activity.start-requested" through the UI bridge
+    When "test-ride" presses "shift-up-right" twice
+    And "test-ride" presses "shift-up-left" once
+    And "test-ui" publishes "activity.finish-requested" through the UI bridge
+    Then the garage keeps the start gear 50 × 14
+    When "test-ui" publishes "activity.start-requested" through the UI bridge
+    Then the latest "drivetrain.gear-changed" event shows 50 × 14
 
   Scenario: Manual: the right shifter moves the rear, the left one the front
     Given the garage holds a bicycle of 10 kg in "manual" mode starting in 34 × 17
@@ -81,16 +94,17 @@ Feature: The bicycle from the garage is frozen for a ride
     Given the garage holds a bicycle of 10 kg in "manual" mode starting in 34 × 17
     And the host has started
     And "test-ui" published "activity.start-requested" through the UI bridge
-    When the rider changes the bicycle in the garage to 18 kg starting in 50 × 15
+    When the rider changes the bicycle in the garage to 18 kg in "manual" mode
     And "test-device" delivers only power 200 W every 0.25 s for 10 seconds
     Then the latest physics state carries a total mass of 85 kg
     And the latest "drivetrain.gear-changed" event shows 34 × 17
-    When "test-ui" publishes "activity.finish-requested" through the UI bridge
+    When "test-ride" presses "shift-up-left" once
+    And "test-ui" publishes "activity.finish-requested" through the UI bridge
     And "test-ui" publishes "activity.start-requested" through the UI bridge
     And "test-device" delivers only power 200 W every 0.25 s for 5 seconds
     Then the ride froze a bicycle of 18 kg
     And the latest physics state carries a total mass of 93 kg
-    And the latest "drivetrain.gear-changed" event shows 50 × 15
+    And the latest "drivetrain.gear-changed" event shows 50 × 17
 
   Scenario: The replay uses the recorded bicycle, whatever the garage holds now
     Given the garage holds a bicycle of 18 kg in "semi-synchro" mode starting in 34 × 17
@@ -100,7 +114,7 @@ Feature: The bicycle from the garage is frozen for a ride
     And "test-ride" presses "shift-up-left" once
     And "test-device" delivered only power 200 W every 0.25 s for 10 seconds
     And "test-ui" published "activity.finish-requested" through the UI bridge
-    When the rider changes the bicycle in the garage to 12 kg starting in 50 × 11
+    When the rider changes the bicycle in the garage to 12 kg in "manual" mode
     And the recording is replayed
     Then the replay is identical
     And the replay compared all of the "activity.equipment", "drivetrain.gear-changed" and "physics.state" events of the ride
@@ -133,7 +147,7 @@ Feature: The bicycle from the garage is frozen for a ride
     And the recording is replayed
     Then the replay is identical
 
-  Scenario: The next ride after a continued one uses the garage's bicycle
+  Scenario: The next ride after a continued one uses the garage's bicycle, in the gear the continued ride ended in
     Given the garage holds a bicycle of 18 kg in "manual" mode starting in 34 × 17
     And the host has started
     And "test-ui" published "activity.start-requested" through the UI bridge
@@ -145,4 +159,4 @@ Feature: The bicycle from the garage is frozen for a ride
     And "test-ui" publishes "activity.finish-requested" through the UI bridge
     And "test-ui" publishes "activity.start-requested" through the UI bridge
     Then the ride froze a bicycle of 12 kg
-    And the latest "drivetrain.gear-changed" event shows 50 × 11
+    And the latest "drivetrain.gear-changed" event shows 34 × 17
