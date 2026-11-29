@@ -7,7 +7,7 @@ Feature: The plugins page of the settings
   be needed (AGENTS.md rule 12).
 
   Background:
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-activity-screen, ui-landscape-demo, ui-settings, plugins-manager, file-drop, ui-file-drop, video-source-scenic, download-ride-package, data-archive-node, storage-media-node" together with the simulated drop
+    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-activity-screen, ui-landscape-demo, ui-settings, plugins-manager, file-drop, ui-file-drop, video-source-scenic, download-ride-package, data-archive-node, storage-media-node" together with the simulated drop
     And the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown

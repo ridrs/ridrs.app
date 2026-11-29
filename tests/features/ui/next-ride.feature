@@ -9,7 +9,7 @@ Feature: The next ride is prepared in a tile on the Ride page
   Here the routes are fixtures and nothing is planned. It is Wednesday 4 November 2026.
 
   Background:
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-activity-screen, ui-briefing, ui-route-profile, ui-workout-chart, ui-workout-details, ui-area-ride, ui-landscape-demo, ui-area-training, library-ridrs, profile-local, ui-settings, ui-next-ride, ui-recycle-bin" together with a test device plugin "test-device"
+    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-activity-screen, ui-briefing, ui-route-profile, ui-workout-chart, ui-workout-details, ui-area-ride, ui-landscape-demo, ui-area-training, library-ridrs, profile-local, ui-settings, ui-next-ride, ui-recycle-bin" together with a test device plugin "test-device"
     And the briefing fixture routes are installed
     And the local time is "2026-11-04 08:00"
     And the athlete profile on this device holds an FTP of 250 W and a weight of 72 kg
@@ -92,9 +92,8 @@ Feature: The next ride is prepared in a tile on the Ride page
     And I open the details of the workout "Sweet Spot 3×12"
     And I press "Ride next" in the details
     And I press "Ride"
-    And I press "Start ride"
-    And I move the focus to "Short loop"
-    And I press Enter
+    And I press "Short loop"
+    And I press "Go"
     And I move the focus to "No workout"
     And I press Enter
     And I start the ride in the briefing
@@ -110,6 +109,11 @@ Feature: The next ride is prepared in a tile on the Ride page
     And I press Enter
     Then the "briefing" screen is shown
     And the briefing shows the workout "Sweet Spot 3×12"
+
+  Scenario: The next ride is one glass panel over two diagonal bands, and its edge stays whole
+    Then the picture behind the greeting is cut by two parallel diagonal bands
+    And the workout and the route of the next ride are no cards within it
+    And no layer of the next ride covers its 1 px edge
 
   Scenario: The next ride is shown on a narrow window
     Given the main screen is 600 px wide

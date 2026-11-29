@@ -9,7 +9,7 @@ Feature: The main menu
   marks that screen's entry as the current page.
 
   Background:
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-tile-ride-start, ui-devices, ui-area-ride, ui-route-profile, ui-landscape-demo" together with a test device plugin "test-device"
+    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-devices, ui-area-ride, ui-route-profile, ui-landscape-demo" together with a test device plugin "test-device"
     And the host has started
     And the ridrs UI is shown
 
@@ -27,10 +27,8 @@ Feature: The main menu
 
   Scenario: Ride shows the tiles, then the routes
     Then the main screen shows the tiles:
-      | tile                          | columns |
-      | ui-tile-ride-start/ride-start | 12      |
-      | ui-area-ride/ride-again       | 6       |
-      | ui-area-ride/routes           | 12      |
+      | tile                | columns |
+      | ui-area-ride/routes | 12      |
 
   Scenario: A route opens its details, Ride stays the current page, and Back returns to the tiles
     When I press "Demo course"

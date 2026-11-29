@@ -5,7 +5,7 @@ Feature: The route profile is a UI capability
   ride page and the briefing ask for it; without the plugin the ride page still shows the facts.
 
   Background:
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-area-ride, ui-route-profile, ui-route-profile" together with a test device plugin "test-device"
+    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-area-ride, ui-route-profile, ui-route-profile" together with a test device plugin "test-device"
     And the briefing fixture routes are installed
 
   Scenario: Cards and details draw their profiles through the capability

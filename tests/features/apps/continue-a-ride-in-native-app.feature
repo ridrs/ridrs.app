@@ -12,8 +12,7 @@ Feature: Continue an interrupted ride in the app
     And the plugin "ui-hud-gauges" is disabled
     And the app stores its files in a fresh temporary data directory
     And I start the ridrs app with these options
-    And I press "Start ride"
-    And I start a free ride in the briefing
+    And I start a free ride
     And the power widget shows "220" "W"
     And 3 seconds pass in real time
     And I close the ridrs app
@@ -34,7 +33,7 @@ Feature: Continue an interrupted ride in the app
     And the debriefing offers "Save" and "Delete"
     When I press "Save"
     Then the "main" screen is shown
-    And eventually the "ride-saved" panel shows a recording file and a FIT file
+    And eventually a recording file and a FIT file are saved
     When I run "ridrs-headless recording replay" on the saved recording
     Then the command exits with 0 and reports "identical"
     When I close the ridrs app
@@ -43,7 +42,7 @@ Feature: Continue an interrupted ride in the app
   Scenario: Finishing the interrupted ride
     When I start the ridrs app with these options
     And I press "Finish ride"
-    Then eventually the "ride-saved" panel shows a recording file and a FIT file
+    Then eventually a recording file and a FIT file are saved
     And the page offers no "Continue ride" button
     When I close the ridrs app
     Then the app reported no lifecycle problems

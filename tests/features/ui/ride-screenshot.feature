@@ -6,11 +6,11 @@ Feature: The rider takes a screenshot of the ride
   briefly whether it was saved. It works with the arrow keys and Enter (AGENTS.md rule 12).
 
   Background:
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-tile-ride-start, ui-activity-screen, ui-widget-target-power, control-erg, ui-ride-screenshot" together with a test device plugin "test-device"
+    Given the ridrs plugins "activity-session, ui-main-screen, ui-activity-screen, ui-widget-target-power, control-erg, ui-ride-screenshot" together with a test device plugin "test-device"
     And a stand-in takes the ride's screenshots
     And the host has started
     And the ridrs UI is shown
-    And I press "Start ride"
+    And I start a free ride
 
   Scenario: Screenshot is a round button between ERG and Finish ride
     Then the ride's buttons "Pause, ERG, Screenshot, Finish ride" are round and side by side at the bottom right

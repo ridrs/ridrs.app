@@ -12,7 +12,7 @@ Feature: The Training area shows the workouts that were done
   2026.
 
   Background:
-    Given the ridrs plugins "activity-session, recording-session, export-fit, history-ridrs, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-activity-screen, ui-debriefing, ui-settings, ui-area-training, ui-area-me, profile-local, planner-intervals-icu, ui-training-plan, ui-recycle-bin, ui-next-ride" together with the simulated intervals.icu
+    Given the ridrs plugins "activity-session, recording-session, export-fit, history-ridrs, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-activity-screen, ui-debriefing, ui-settings, ui-area-training, ui-area-me, profile-local, planner-intervals-icu, ui-training-plan, ui-recycle-bin, ui-next-ride" together with the simulated intervals.icu
     And a test device plugin "test-device"
     And intervals.icu knows the athlete "Alex Rider" with an FTP of 250 W and a weight of 72 kg
     And the local time is "2026-11-04 08:00"
@@ -33,7 +33,7 @@ Feature: The Training area shows the workouts that were done
     Given the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown
-    When I press "Start ride"
+    When I start a free ride
     And I press "Menu"
     And I press "Finish ride"
     And I press "Save"
@@ -46,7 +46,7 @@ Feature: The Training area shows the workouts that were done
     And the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown
-    When I press "Start ride"
+    When I start a free ride
     And I press "Menu"
     And I press "Finish ride"
     And the debriefing shows "Save uploads the ride to intervals.icu"
@@ -110,7 +110,7 @@ Feature: The Training area shows the workouts that were done
     Given the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown
-    When I press "Start ride"
+    When I start a free ride
     And I press "Menu"
     And I press "Finish ride"
     And I press "Save"
@@ -131,7 +131,7 @@ Feature: The Training area shows the workouts that were done
     And the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown
-    When I press "Start ride"
+    When I start a free ride
     And I press "Menu"
     And I press "Finish ride"
     And the debriefing shows "Save uploads the ride to intervals.icu"

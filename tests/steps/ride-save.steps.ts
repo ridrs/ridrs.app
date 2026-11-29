@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import assert from 'node:assert/strict';
+import { readdirSync, statSync } from 'node:fs';
 import { mkdtemp, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Given, Then, When } from '@cucumber/cucumber';
-import { waitFor, within } from '@testing-library/dom';
+import { waitFor } from '@testing-library/dom';
 import type { RidrsWorld } from '../support/world.ts';
 import { decodeFit, runHeadless } from './fit.steps.ts';
 
@@ -14,17 +15,23 @@ function dataDir(world: RidrsWorld): string {
   return world.dataDir;
 }
 
-function appRoot(world: RidrsWorld): HTMLElement {
-  const view = world.uiViews[0];
-  assert.ok(view, 'Expected the ridrs app to be shown');
-  return view.root;
-}
-
-/** The file a "Ride saved" field names, in the app's data directory. */
-function savedFile(world: RidrsWorld, testId: string): string {
-  const name = within(appRoot(world)).getByTestId(testId).textContent ?? '';
-  assert.ok(name.length > 0, `"${testId}" names no file`);
-  return join(dataDir(world), 'recordings', name);
+/**
+ * The newest saved file with `extension` in the app's data directory: `.ridrs` for the recording,
+ * `.fit` for its FIT file. The main screen names no saved files (ADR 0125).
+ */
+function savedFile(world: RidrsWorld, extension: '.ridrs' | '.fit'): string {
+  const dir = join(dataDir(world), 'recordings');
+  let names: string[] = [];
+  try {
+    names = readdirSync(dir).filter((name) => name.endsWith(extension));
+  } catch {
+    // Not there yet: nothing saved.
+  }
+  const newest = names
+    .map((name) => ({ file: join(dir, name), at: statSync(join(dir, name)).mtimeMs }))
+    .sort((a, b) => b.at - a.at)[0];
+  assert.ok(newest, `No ${extension} file was saved`);
+  return newest.file;
 }
 
 Given(
@@ -41,32 +48,27 @@ When('{int} seconds pass in real time', async function (this: RidrsWorld, second
   await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
 });
 
-Then(
-  'eventually the {string} panel shows a recording file and a FIT file',
-  async function (this: RidrsWorld, panel: string) {
-    const root = appRoot(this);
-    await waitFor(
-      () => {
-        within(root).getByTestId(panel);
-        assert.match(within(root).getByTestId(`${panel}-recording`).textContent ?? '', /\.ridrs$/);
-        assert.match(within(root).getByTestId(`${panel}-fit`).textContent ?? '', /\.fit$/);
-      },
-      { timeout: 10_000 },
-    );
-  },
-);
+Then('eventually a recording file and a FIT file are saved', async function (this: RidrsWorld) {
+  await waitFor(
+    () => {
+      savedFile(this, '.ridrs');
+      savedFile(this, '.fit');
+    },
+    { timeout: 10_000 },
+  );
+});
 
 Then(
   'the saved FIT file is valid according to the official FIT SDK',
   async function (this: RidrsWorld) {
-    decodeFit(new Uint8Array(await readFile(savedFile(this, 'ride-saved-fit'))));
+    decodeFit(new Uint8Array(await readFile(savedFile(this, '.fit'))));
   },
 );
 
 Then(
   'the saved FIT file has at least {int} records with a power of {int} W',
   async function (this: RidrsWorld, count: number, power: number) {
-    const messages = decodeFit(new Uint8Array(await readFile(savedFile(this, 'ride-saved-fit'))));
+    const messages = decodeFit(new Uint8Array(await readFile(savedFile(this, '.fit'))));
     const records = (messages.recordMesgs ?? []).filter((r) => r.power === power);
     assert.ok(records.length >= count, `${records.length} records with ${power} W`);
   },
@@ -76,11 +78,7 @@ When('I run {string} on the saved recording', async function (this: RidrsWorld, 
   const [program, group, subcommand] = command.split(' ');
   assert.equal(`${program} ${group}`, 'ridrs-headless recording');
   assert.ok(subcommand);
-  this.cliResult = await runHeadless([
-    'recording',
-    subcommand,
-    savedFile(this, 'ride-saved-recording'),
-  ]);
+  this.cliResult = await runHeadless(['recording', subcommand, savedFile(this, '.ridrs')]);
 });
 
 Then(

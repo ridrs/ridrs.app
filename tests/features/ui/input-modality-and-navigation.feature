@@ -9,7 +9,7 @@ Feature: Unified input modality, 2D spatial navigation, and fullscreen cursor au
   dimensions by visual position and stays stable when controls appear, disappear or disable.
 
   Background:
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-tile-ride-start, ui-activity-screen, ui-widget-target-power, control-erg, ui-ride-screenshot, ui-settings" together with a test device plugin "test-device"
+    Given the ridrs plugins "activity-session, ui-main-screen, ui-activity-screen, ui-widget-target-power, control-erg, ui-ride-screenshot, ui-settings" together with a test device plugin "test-device"
     And the host has started
     And the ridrs UI is shown
 
@@ -41,12 +41,12 @@ Feature: Unified input modality, 2D spatial navigation, and fullscreen cursor au
     Then the pointer cursor is visible
 
   Scenario: All four round activity controls share the unified highlight style
-    Given I press "Start ride"
+    Given I start a free ride
     Then the ride's buttons "Pause, ERG, Screenshot, Finish ride" are round and side by side at the bottom right
     And all four ride controls "Pause, ERG, Screenshot, Finish ride" use the unified highlight without inline outline overrides
 
   Scenario: Arrow keys navigate in two dimensions across the activity screen controls
-    Given I press "Start ride"
+    Given I start a free ride
     And the visible controls are laid out in 2D:
       | name        | left | top | width | height |
       | Pause       | 1000 | 700 | 56    | 56     |
@@ -65,7 +65,7 @@ Feature: Unified input modality, 2D spatial navigation, and fullscreen cursor au
     Then the focus is on "ERG"
 
   Scenario: Disabling or removing a focused button does not reset navigation to the top
-    Given I press "Start ride"
+    Given I start a free ride
     And the visible controls are laid out in 2D:
       | name        | left | top | width | height |
       | Pause       | 1000 | 700 | 56    | 56     |

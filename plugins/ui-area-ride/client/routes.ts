@@ -3,9 +3,6 @@
 import type { RouteOffer } from '@ridrs/contracts';
 import type { Messages } from './i18n/index.ts';
 
-/** The route ridden last until the rider rides another: the demo course, always on the device. */
-export const FIRST_ROUTE = 'ui-landscape-demo/demo-course';
-
 export type Filter = 'flat' | 'hilly' | 'short' | 'favourites';
 
 export const FILTERS: readonly Filter[] = ['flat', 'hilly', 'short', 'favourites'];

@@ -7,7 +7,7 @@ Feature: The Me area shows and changes the chosen source's athlete profile
   athlete profile existed are handed to the profile on this device once.
 
   Background:
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-settings, ui-area-me, profile-local" together with a test device plugin "test-device"
+    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-settings, ui-area-me, profile-local" together with a test device plugin "test-device"
     And the test data source plugin is installed
     And the host has started
     And the main screen is 1400 px wide

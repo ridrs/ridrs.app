@@ -8,7 +8,7 @@ Feature: A workout dropped into the calendar remembers its library workout
   Here the planned workouts are those of ridrs on this device. It is Wednesday 4 November 2026.
 
   Background:
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-settings, ui-area-training, library-ridrs, profile-local, ui-training-plan, ui-workout-import, ui-workout-editor, ui-workout-chart, ui-workout-details, ui-next-ride, ui-area-me" with app files and a test device plugin "test-device"
+    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-settings, ui-area-training, library-ridrs, profile-local, ui-training-plan, ui-workout-import, ui-workout-editor, ui-workout-chart, ui-workout-details, ui-next-ride, ui-area-me" with app files and a test device plugin "test-device"
     And the local time is "2026-11-04 08:00"
     And the athlete profile on this device holds an FTP of 250 W and a weight of 72 kg
 

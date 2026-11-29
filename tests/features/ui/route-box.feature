@@ -12,7 +12,7 @@ Feature: A box at the top right shows the route being ridden
   offer's elevations. A ride without a route hides the route box.
 
   Background:
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-tile-ride-start, ui-activity-screen, ui-hud-gauges" together with a test device plugin "test-device"
+    Given the ridrs plugins "activity-session, ui-main-screen, ui-activity-screen, ui-hud-gauges" together with a test device plugin "test-device"
     And the route box fixture route is installed
     And the host has started
     And the ridrs UI is shown
@@ -75,5 +75,5 @@ Feature: A box at the top right shows the route being ridden
     Then the route profile aligns its distance at the "top"
 
   Scenario: A ride without a route hides the route box
-    When I press "Start ride"
+    When I start a free ride
     Then the route box is not shown

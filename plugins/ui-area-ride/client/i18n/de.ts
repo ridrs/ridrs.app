@@ -14,8 +14,6 @@ export const de: Messages = {
   videos: 'Scenic',
   noVideo: 'Keine Videoquelle bietet eine Route an.',
   noMatch: 'Keine Route passt zu den Filtern.',
-  rideAgain: 'Nochmal fahren',
-  rideAgainButton: (title: string) => `${title} nochmal fahren`,
   video: 'Video',
   route: 'Route',
   part: (tour: string, part: number) => `${tour}, Teil ${part}`,

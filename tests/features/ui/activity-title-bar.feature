@@ -15,7 +15,7 @@ Feature: The ride's HUD keeps clear of the window's title bar
   the look of the bar is part of the manual check of apps/native.
 
   Background:
-    Given the ridrs plugins "activity-session, metric-power, metric-cadence, ui-main-screen, ui-tile-ride-start, ui-activity-screen, ui-hud-gauges, ui-widget-workout, profile-local" together with a test device plugin "test-device"
+    Given the ridrs plugins "activity-session, metric-power, metric-cadence, ui-main-screen, ui-activity-screen, ui-hud-gauges, ui-widget-workout, profile-local" together with a test device plugin "test-device"
     And the athlete profile on this device holds an FTP of 250 W and an LTHR of 170 bpm
     And the route box fixture route is installed
     And the host has started

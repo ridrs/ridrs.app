@@ -16,49 +16,49 @@ Feature: An alternative HUD shows power, heart rate and cadence as analogue gaug
   while it is paused do not count, and a new ride starts from none.
 
   Background:
-    Given the ridrs plugins "activity-session, metric-power, metric-cadence, metric-heart-rate, ui-main-screen, ui-tile-ride-start, ui-activity-screen, ui-hud-gauges, ui-widget-power-heart-rate-ratio, profile-local" together with a test device plugin "test-device"
+    Given the ridrs plugins "activity-session, metric-power, metric-cadence, metric-heart-rate, ui-main-screen, ui-activity-screen, ui-hud-gauges, ui-widget-power-heart-rate-ratio, profile-local" together with a test device plugin "test-device"
     And the athlete profile on this device holds an FTP of 250 W and an LTHR of 170 bpm
     And the host has started
     And the ridrs UI is shown
 
   Scenario: The gauge HUD takes the place of the HUD and keeps its widgets
-    When I press "Start ride"
+    When I start a free ride
     Then the slot "activity/hud" contains the contributions "ui-hud-gauges/hud, ui-hud-gauges/telemetry, ui-hud-gauges/ride, ui-hud-gauges/route" in this order
     And the slot "hud/widget" contains the contributions "ui-widget-power-heart-rate-ratio/power-heart-rate-ratio" in this order
     And pointer events pass through the gauge HUD except on its gauges and widgets
 
   Scenario: The telemetry sits at the bottom centre, the ride at the top centre, the widgets in the lower corners
-    When I press "Start ride"
+    When I start a free ride
     Then the gauges are shown in the order "power, heart-rate, cadence"
     And the telemetry sits at the bottom centre
     And the ride's time, distance and speed sit at the top centre
     And the widgets of the HUD sit in the lower corners
 
   Scenario: The top centre shows the time ridden, the distance and the speed
-    Given I press "Start ride"
+    Given I start a free ride
     When the physics reports step 372350 at a speed of 8.5 m/s after 12340 m
     Then the ride shows the time "1:02:03"
     And the ride shows the distance "12.34" "km"
     And the ride shows the speed "30.6" "km/h"
 
   Scenario: The time stands at zero until the rider pedals
-    Given I press "Start ride"
+    Given I start a free ride
     When the physics reports step 1500 at a speed of 0 m/s after 0 m, waiting for the rider
     Then the ride shows the time "0:00"
 
   Scenario: The time counts from the rider's first pedal stroke
-    Given I press "Start ride"
+    Given I start a free ride
     When the physics reports step 7500 at a speed of 5 m/s after 300 m, rolling since step 1500
     Then the ride shows the time "1:00"
 
   Scenario: Before the first physics state the ride shows dashes
-    When I press "Start ride"
+    When I start a free ride
     Then the ride shows the time "–"
     And the ride shows the distance "–" "km"
     And the ride shows the speed "–" "km/h"
 
   Scenario: The gauges show the current values
-    Given I press "Start ride"
+    Given I start a free ride
     When "test-device" publishes a power measurement of 200 W from device "trainer-1"
     And "test-device" publishes a cadence measurement of 90.5 rpm from device "trainer-1"
     And "test-device" publishes a heart-rate measurement of 150 bpm from device "hrm-1"
@@ -69,7 +69,7 @@ Feature: An alternative HUD shows power, heart rate and cadence as analogue gaug
   # Read from the trainer, about 1.5 m from a 15" screen: a large number at the centre, the unit
   # and the average below it; the metric's name is spoken, not drawn.
   Scenario: The gauges show the value large at the centre, the unit and the average below it
-    Given I press "Start ride"
+    Given I start a free ride
     When "test-device" publishes a power measurement of 200 W from device "trainer-1"
     Then the power gauge does not draw its name "Power"
     And the power gauge is named "Power" for screen readers
@@ -84,7 +84,7 @@ Feature: An alternative HUD shows power, heart rate and cadence as analogue gaug
   # On an HDR screen they are also drawn brighter than SDR white (on a WebGPU canvas, ADR 0099);
   # that cannot be seen headless.
   Scenario: The dial is translucent glass, everything drawn on it is solid
-    Given I press "Start ride"
+    Given I start a free ride
     When "test-device" publishes a power measurement of 200 W from device "trainer-1"
     And "test-device" publishes a heart-rate measurement of 150 bpm from device "hrm-1"
     Then the dial of the power gauge lets the scenery show through
@@ -93,7 +93,7 @@ Feature: An alternative HUD shows power, heart rate and cadence as analogue gaug
     And everything the cadence gauge draws is fully opaque
 
   Scenario: The power gauge marks the FTP on its scale, the other gauges none
-    When I press "Start ride"
+    When I start a free ride
     Then the power gauge marks the FTP at 250 on its scale
     And the heart-rate gauge marks no FTP
     And the cadence gauge marks no FTP
@@ -101,7 +101,7 @@ Feature: An alternative HUD shows power, heart rate and cadence as analogue gaug
   # A metric takes a measurement only once per time: time passes between readings.
   @fake-timers
   Scenario: Power and heart rate show their average over the ride, cadence none
-    Given I press "Start ride"
+    Given I start a free ride
     And the gauges are shown
     When "test-device" publishes a power measurement of 100 W from device "trainer-1"
     And "test-device" publishes a heart-rate measurement of 140 bpm from device "hrm-1"
@@ -122,7 +122,7 @@ Feature: An alternative HUD shows power, heart rate and cadence as analogue gaug
   Scenario: Readings before the ride and while it is paused do not count
     Given "test-device" published a power measurement of 500 W from device "trainer-1"
     And 1 second passes
-    And I press "Start ride"
+    And I start a free ride
     And the gauges are shown
     And "test-device" published a power measurement of 200 W from device "trainer-1"
     And 1 second passes
@@ -135,14 +135,14 @@ Feature: An alternative HUD shows power, heart rate and cadence as analogue gaug
     And the power gauge shows the average "150"
 
   Scenario: The power scale shows the power zones in watts of the FTP
-    When I press "Start ride"
+    When I start a free ride
     Then the power gauge has 7 zones on its scale
     And zone 1 of the power gauge runs from 0 to 138
     And zone 4 of the power gauge runs from 225 to 263
     And zone 7 of the power gauge runs from 375 to the end of the scale
 
   Scenario: The heart rate scale shows the heart rate zones in bpm
-    When I press "Start ride"
+    When I start a free ride
     Then the heart-rate gauge has 7 zones on its scale
     And zone 2 of the heart-rate gauge runs from 138 to 151
 
@@ -151,7 +151,7 @@ Feature: An alternative HUD shows power, heart rate and cadence as analogue gaug
     Given the athlete profile on this device holds an FTP of 250 W, an LTHR of 170 bpm and a maximum heart rate of <max> bpm
     And ridrs restarted
     And I reload the UI
-    When I press "Start ride"
+    When I start a free ride
     Then the heart-rate gauge's scale ends at <end>
     And zone 2 of the heart-rate gauge runs from 138 to 151
 
@@ -162,26 +162,26 @@ Feature: An alternative HUD shows power, heart rate and cadence as analogue gaug
       | 201 | 210 |
 
   Scenario: The gauge marks the zone of the current value
-    Given I press "Start ride"
+    Given I start a free ride
     When "test-device" publishes a power measurement of 240 W from device "trainer-1"
     And "test-device" publishes a heart-rate measurement of 120 bpm from device "hrm-1"
     Then the power gauge marks zone 4
     And the heart-rate gauge marks zone 1
 
   Scenario: Without data the gauges render normally with a dimmed zero
-    When I press "Start ride"
+    When I start a free ride
     Then the power gauge shows a dimmed "0" "W"
     And the heart-rate gauge shows a dimmed "0" "bpm"
     And the cadence gauge shows a dimmed "0" "rpm"
 
   Scenario: A lost device renders the gauge normally with a dimmed zero, without a dash or disconnected label
-    Given I press "Start ride"
+    Given I start a free ride
     And "test-device" published a power measurement of 200 W from device "trainer-1"
     When "test-device" reports device "trainer-1" as "reconnecting"
     Then the power gauge shows a dimmed "0" "W"
 
   Scenario: A signal recovers from dimmed zero back to the live value
-    Given I press "Start ride"
+    Given I start a free ride
     And "test-device" published a power measurement of 200 W from device "trainer-1"
     And "test-device" reported device "trainer-1" as "reconnecting"
     When "test-device" publishes a power measurement of 180 W from device "trainer-1"

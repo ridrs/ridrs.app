@@ -4,7 +4,7 @@ Feature: What a quality of a download is
   the quality dialog shows them, SDR where it is not HDR, and the size where it is known.
 
   Background:
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-activity-screen, ui-landscape-demo, ui-area-ride, ui-route-profile, video-source-scenic, data-archive-node, storage-media-node" together with the simulated downloads
+    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-activity-screen, ui-landscape-demo, ui-area-ride, ui-route-profile, video-source-scenic, data-archive-node, storage-media-node" together with the simulated downloads
     And a test downloader offers the qualities "2160p60 HDR, 2160p60, 1080p60 (recommended), 720p30" for ride packages
     And the host has started
     And the main screen is 1400 px wide

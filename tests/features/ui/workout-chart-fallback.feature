@@ -5,7 +5,7 @@ Feature: Without the chart plugin a consumer shows its own text
   "65 min · TSS 72".
 
   Scenario: The consumer shows its fallback
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start" together with the workout chart fixture
+    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar" together with the workout chart fixture
     And the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown

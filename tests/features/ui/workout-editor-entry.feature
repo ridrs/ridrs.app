@@ -5,7 +5,7 @@ Feature: The Training area opens the editor for a new workout
   "New workout". Off the ride path a pointer is enough (ADR 0080).
 
   Scenario: "New workout" opens the editor, Cancel closes it
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-settings, ui-area-training, library-ridrs, ui-workout-chart, ui-workout-editor, profile-local" together with a test device plugin "test-device"
+    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-settings, ui-area-training, library-ridrs, ui-workout-chart, ui-workout-editor, profile-local" together with a test device plugin "test-device"
     And the host has started
     And the ridrs UI is shown
     When I press "Training"
@@ -15,7 +15,7 @@ Feature: The Training area opens the editor for a new workout
     Then the focus is on "New workout"
 
   Scenario: Without the editor plugin nothing opens
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-settings, ui-area-training, library-ridrs, profile-local" together with a test device plugin "test-device"
+    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-settings, ui-area-training, library-ridrs, profile-local" together with a test device plugin "test-device"
     And the host has started
     And the ridrs UI is shown
     When I press "Training"

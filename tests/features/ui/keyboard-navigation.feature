@@ -13,33 +13,32 @@ Feature: Using the UI with arrow keys, Enter and Back
   browser does; the step checks that the focus is on a real button.
 
   Background:
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-tile-ride-start, ui-activity-screen, ui-devices" together with a test device plugin "test-device"
+    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-area-ride, ui-activity-screen, ui-devices" together with a test device plugin "test-device"
     And the host has started
     And the ridrs UI is shown
 
   Scenario: The first arrow press focuses the first control of the screen
     When I press the arrow key "Down"
-    Then the focus is on "Devices"
+    Then the focus is on "Ride"
 
   Scenario: Down and Right move the focus forward, Up and Left back
     When I press the arrow key "Down"
     And I press the arrow key "Down"
-    Then the focus is on "Start ride"
+    Then the focus is on "Devices"
     When I press the arrow key "Left"
-    Then the focus is on "Devices"
+    Then the focus is on "Ride"
     When I press the arrow key "Right"
-    Then the focus is on "Start ride"
-    When I press the arrow key "Up"
     Then the focus is on "Devices"
+    When I press the arrow key "Up"
+    Then the focus is on "Ride"
 
   Scenario: The focus stays at the ends of the screen
     When I press the arrow key "Down"
     And I press the arrow key "Up"
-    Then the focus is on "Devices"
+    Then the focus is on "Ride"
 
   Scenario: Enter activates the focused control
-    When I press the arrow key "Down"
-    Then the focus is on "Devices"
+    When I move the focus to "Devices"
     When I press Enter
     Then the "setup" screen is shown
 
@@ -74,7 +73,7 @@ Feature: Using the UI with arrow keys, Enter and Back
     And the focus is on "Back"
 
   Scenario: Back during a ride does not finish it, but offers Finish ride
-    Given I press "Start ride"
+    Given I start a free ride
     And the "activity" screen is shown
     When I press Back
     Then the "activity" screen is shown

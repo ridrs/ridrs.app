@@ -6,7 +6,7 @@ Feature: A ridrs://activity link opens the debriefing of that ride
   rides that do not exist, or of another shape, never reach the state.
 
   Background:
-    Given the ridrs plugins "activity-session, recording-session, export-fit, ui-main-screen, ui-tile-ride-start, ui-activity-screen, ui-debriefing, planner-intervals-icu, ui-training-plan, ui-next-ride, ui-area-me" together with the simulated intervals.icu
+    Given the ridrs plugins "activity-session, recording-session, export-fit, ui-main-screen, ui-activity-screen, ui-debriefing, planner-intervals-icu, ui-training-plan, ui-next-ride, ui-area-me" together with the simulated intervals.icu
     And a test link plugin
     And the local time is "2026-11-04 08:00"
     And the secret store holds a token for intervals.icu
@@ -14,7 +14,7 @@ Feature: A ridrs://activity link opens the debriefing of that ride
     And the ridrs UI is shown
 
   Scenario: A link to a ride of this device opens its debriefing
-    When I press "Start ride"
+    When I start a free ride
     And I press "Menu"
     And I press "Finish ride"
     And I press "Save"
@@ -23,7 +23,7 @@ Feature: A ridrs://activity link opens the debriefing of that ride
     Then the "debriefing" screen is shown
 
   Scenario: The ride is named in a link by the external id of its upload, which has no colon
-    When I press "Start ride"
+    When I start a free ride
     And I press "Menu"
     And I press "Finish ride"
     And the debriefing shows "Save uploads the ride to intervals.icu"

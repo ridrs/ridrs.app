@@ -5,7 +5,7 @@ Feature: The details of a workout open its export
   pointer is enough (ADR 0080).
 
   Background:
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-settings, ui-area-training, library-ridrs, profile-local, ui-workout-chart, ui-workout-details, ui-workout-export" together with a test device plugin "test-device"
+    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-settings, ui-area-training, library-ridrs, profile-local, ui-workout-chart, ui-workout-details, ui-workout-export" together with a test device plugin "test-device"
     And the host has started
     And the ridrs UI is shown
 

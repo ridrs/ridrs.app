@@ -3,13 +3,12 @@ Feature: The garage
   The garage is a global action of the top bar, next to the profile (Me), and opens in a dialog over
   the page that is shown (ADR 0071); Me keeps the athlete profile apart from it.
   In the garage the rider sets the name, the weight, the shifting mode of the Di2 and the start gear; every
-  change is kept at once, without a Save, and handed to the next ride (ADR 0060). The start card
-  names the bicycle. The garage works, so it carries no "Preview" label. In a ride the gear
+  change is kept at once, without a Save, and handed to the next ride (ADR 0060). The garage works, so it carries no "Preview" label. In a ride the gear
   widget shows the gear large as its positions, front × rear, from 1×1 to 2×12, with the chainring
   and the sprocket below it, and the arrows shift the one that has the focus.
 
   Background:
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-activity-screen, ui-hud, ui-widget-virtual-gear, ui-widget-erg-dispatch, control-virtual-gears, ui-area-me, ui-garage" together with a test device plugin "test-device"
+    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-activity-screen, ui-hud, ui-widget-virtual-gear, ui-widget-erg-dispatch, control-virtual-gears, ui-area-me, ui-garage" together with a test device plugin "test-device"
     And the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown
@@ -45,9 +44,6 @@ Feature: The garage
     Then the garage shows the weight "11.0 kg"
     And the button "Semi-synchro" is on
 
-  Scenario: The start card names the bicycle
-    Then the start card says "Riding My bike · 10.0 kg"
-
   Scenario: The garage is used with the keyboard alone
     When I move the focus to "Garage"
     And I press Enter
@@ -69,7 +65,7 @@ Feature: The garage
     And the focus is on "Garage"
 
   Scenario: The gear widget shows and shifts the chainring and the sprocket
-    When I press "Start ride"
+    When I start a free ride
     Then eventually the virtual gear widget shows gear "1×7" in "34 × 17"
     When I move the focus to "Chainring"
     And I press the arrow key "Up"

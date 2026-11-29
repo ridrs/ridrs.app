@@ -9,7 +9,7 @@ Feature: The planned workout in the next ride on the Ride page
   Here intervals.icu, the browser and the secret store are simulated.
 
   Background:
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-tile-ride-start, planner-intervals-icu, ui-training-plan, ui-workout-chart, ui-next-ride, ui-area-me" together with the simulated intervals.icu
+    Given the ridrs plugins "activity-session, ui-main-screen, planner-intervals-icu, ui-training-plan, ui-workout-chart, ui-next-ride, ui-area-me" together with the simulated intervals.icu
     And intervals.icu knows the athlete "Alex Rider" with an FTP of 250 W and a weight of 72 kg
     And the secret store holds a token for intervals.icu
     And the local time is "2026-11-04 08:00"

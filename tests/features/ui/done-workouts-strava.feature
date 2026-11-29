@@ -10,7 +10,7 @@ Feature: A ride that intervals.icu and Strava both have is listed once
   November 2026.
 
   Background:
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-settings, ui-area-training, ui-area-me, profile-local, planner-intervals-icu, planner-strava, ui-training-plan, ui-recycle-bin, ui-next-ride" together with the simulated intervals.icu and Strava
+    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-settings, ui-area-training, ui-area-me, profile-local, planner-intervals-icu, planner-strava, ui-training-plan, ui-recycle-bin, ui-next-ride" together with the simulated intervals.icu and Strava
     And a test device plugin "test-device"
     And intervals.icu knows the athlete "Alex Rider" with an FTP of 250 W and a weight of 72 kg
     And Strava knows the athlete "Alex" "Rider" with an FTP of 250 W and a weight of 72 kg

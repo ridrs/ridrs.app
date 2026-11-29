@@ -10,7 +10,7 @@ Feature: Connecting intervals.icu
   port 53682.
 
   Background:
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-tile-ride-start, ui-area-me, planner-intervals-icu, ui-training-plan, ui-next-ride" together with the simulated intervals.icu
+    Given the ridrs plugins "activity-session, ui-main-screen, ui-area-me, planner-intervals-icu, ui-training-plan, ui-next-ride" together with the simulated intervals.icu
     And intervals.icu knows the athlete "Alex Rider" with an FTP of 250 W and a weight of 72 kg
     And the local time is "2026-11-04 08:00"
 

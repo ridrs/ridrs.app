@@ -9,7 +9,7 @@ Feature: Loading and switching workouts and routes in the activity menu
   2026.
 
   Background:
-    Given the ridrs plugins "activity-session, recording-session, export-fit, workout-player, control-erg, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-briefing, ui-route-profile, ui-activity-screen, ui-debriefing, ui-hud, ui-widget-workout, ui-workout-chart, ui-settings, ui-area-me, profile-local, planner-intervals-icu, ui-training-plan, ui-next-ride" together with the simulated intervals.icu
+    Given the ridrs plugins "activity-session, recording-session, export-fit, workout-player, control-erg, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-briefing, ui-route-profile, ui-activity-screen, ui-debriefing, ui-hud, ui-widget-workout, ui-workout-chart, ui-settings, ui-area-me, profile-local, planner-intervals-icu, ui-training-plan, ui-next-ride" together with the simulated intervals.icu
     And the briefing fixture routes are installed
     And a test device plugin "test-device"
     And intervals.icu knows the athlete "Alex Rider" with an FTP of 250 W and a weight of 72 kg
@@ -28,8 +28,7 @@ Feature: Loading and switching workouts and routes in the activity menu
     And the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown
-    When I press "Start ride"
-    And I start a free ride in the briefing
+    When I start a free ride
     And "test-device" delivers only power 200 W every 0.25 s for 10 seconds
     And I press "Menu"
     Then the debriefing shows "No workout"
@@ -69,8 +68,7 @@ Feature: Loading and switching workouts and routes in the activity menu
     Given the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown
-    When I press "Start ride"
-    And I start a free ride in the briefing
+    When I start a free ride
     And I press "Menu"
     Then the debriefing shows "Free ride"
     And the debriefing offers "Change route"
@@ -103,10 +101,7 @@ Feature: Loading and switching workouts and routes in the activity menu
     When I press "Settings"
     And I press "Deutsch"
     And I press "Schließen"
-    And I press "Fahrt starten"
-    And I press "Freie Fahrt"
-    And I press "Kein Workout"
-    And I press "Starten"
+    And I start a free ride
     And I press "Menu"
     Then the debriefing shows "Aktivitätsmenü"
     And the debriefing offers "Weiterfahren", "Fahrt beenden", "Workout laden" and "Strecke wechseln"

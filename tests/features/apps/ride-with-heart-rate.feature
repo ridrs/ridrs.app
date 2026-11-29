@@ -10,8 +10,7 @@ Feature: Ride with a trainer and a heart-rate sensor
     And the plugin "transport-ble-noble" is disabled
     And the plugin "ui-hud-gauges" is disabled
     When I start the ridrs app with these options
-    And I press "Start ride"
-    And I start a free ride in the briefing
+    And I start a free ride
     Then the power widget shows "220" "W"
     And the cadence widget shows "92" "rpm"
     And the heart-rate widget shows "145" "bpm"
@@ -31,8 +30,7 @@ Feature: Ride with a trainer and a heart-rate sensor
     And the plugin "ui-hud-gauges" is disabled
     And the simulated trainer is switched off
     When I start the ridrs app with these options
-    And I press "Start ride"
-    And I start a free ride in the briefing
+    And I start a free ride
     Then the heart-rate widget shows "145" "bpm"
     And the power widget is unavailable without a reason
     And the power-heart-rate-ratio widget is unavailable with the reason "no source"
@@ -46,8 +44,7 @@ Feature: Ride with a trainer and a heart-rate sensor
     And the plugin "transport-ble-noble" is disabled
     And the plugin "ui-hud-gauges" is disabled
     When I start the ridrs app with these options
-    And I press "Start ride"
-    And I start a free ride in the briefing
+    And I start a free ride
     Then the slot "hud/widget" contains the contributions "ui-widget-power/power, ui-widget-cadence/cadence, ui-widget-heart-rate/heart-rate, ui-widget-power-heart-rate-ratio/power-heart-rate-ratio, ui-widget-virtual-speed/virtual-speed, ui-widget-virtual-distance/virtual-distance, ui-widget-gradient/gradient, ui-widget-erg-dispatch/erg-dispatch" in this order
     And the slot "activity/control" contains the contributions "ui-widget-target-power/erg, ui-ride-screenshot/screenshot" in this order
     When I close the ridrs app

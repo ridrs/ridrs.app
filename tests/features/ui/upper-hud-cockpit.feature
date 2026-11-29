@@ -15,7 +15,7 @@ Feature: The upper HUD forms a flat, lean frosted cockpit without nested boxes o
     one high-contrast text layer on the active step.
 
   Background:
-    Given the ridrs plugins "activity-session, metric-power, metric-cadence, ui-main-screen, ui-tile-ride-start, ui-activity-screen, ui-hud-gauges, ui-widget-workout, profile-local" together with a test device plugin "test-device"
+    Given the ridrs plugins "activity-session, metric-power, metric-cadence, ui-main-screen, ui-activity-screen, ui-hud-gauges, ui-widget-workout, profile-local" together with a test device plugin "test-device"
     And the athlete profile on this device holds an FTP of 250 W and an LTHR of 170 bpm
     And the route box fixture route is installed
     And the host has started

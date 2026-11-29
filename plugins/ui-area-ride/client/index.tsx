@@ -29,7 +29,6 @@ import {
   MenuEntry,
   PREVIEW_CSS,
   reactComponent,
-  TodayCard,
   Toggle,
   useBack,
   userDocument,
@@ -47,7 +46,6 @@ import {
   describeRoute,
   FILTERS,
   type Filter,
-  FIRST_ROUTE,
   filterRoutes,
   formatAscent,
   formatDistance,
@@ -72,7 +70,8 @@ const IMPORT = new URL('./assets/icons/upload.svg', import.meta.url).href;
 
 /**
  * What the rider changed in this area, kept at once (ADR 0059). Not strict: documents kept before
- * ADR 0118 still hold `showOnToday`, which is dropped on reading.
+ * ADR 0118 still hold `showOnToday`, and those kept before ADR 0125 `lastRoute`, which are dropped
+ * on reading.
  */
 const useRide = userDocument(
   {
@@ -82,10 +81,9 @@ const useRide = userDocument(
       .object({
         favourites: z.array(z.string()),
         filters: z.array(z.enum(['flat', 'hilly', 'short', 'favourites'])),
-        lastRoute: z.string(),
       })
   },
-  { favourites: [], filters: [], lastRoute: FIRST_ROUTE },
+  { favourites: [], filters: [] },
 );
 
 /** Every route the plugins offer: the app state `route.offer` (ADR 0068), in the page's order. */
@@ -114,9 +112,7 @@ const reasonOf = (error: unknown) => (error instanceof Error ? error.message : S
  * briefing the ride starts at once.
  */
 function useGo(ctx: UiContext) {
-  const [, change] = useRide(ctx);
   return (offer: RouteOffer) => {
-    change((state) => ({ ...state, lastRoute: offer.id }));
     if (!openBriefing(ctx, { world: offer.world })) {
       ctx.events.publish(activityStartRequestedEvent, { world: offer.world });
     }
@@ -976,33 +972,6 @@ function RideAreaView({ ctx }: { readonly ctx: UiContext }) {
   );
 }
 
-/** The card on Today: the route ridden last, one click to ride it again while it is on the device. */
-function RideAgainView({ ctx }: { readonly ctx: UiContext }) {
-  const text = useMessages(ctx, messages);
-  const [state] = useRide(ctx);
-  const offers = useOffers(ctx);
-  const go = useGo(ctx);
-  const offer = offers.find((o) => o.id === state.lastRoute) ?? offers.find((o) => o.id === FIRST_ROUTE);
-  if (!offer || offer.availability.state !== 'ready') return null;
-  return (
-    <TodayCard
-      classifier={text.rideAgain}
-      icon={BIKE}
-      title={offer.title}
-      details={facts(offer, text)}
-      image={offer.tile ?? offer.thumbnail}
-      backdrop={offer.thumbnail ? undefined : <RouteProfileSlot ctx={ctx} offer={offer} variant="card" />}
-    >
-      <div className="pv-row">
-        <button type="button" className="pv-button pv-primary" onClick={() => go(offer)}>
-          <span className="pv-glyph" aria-hidden="true" style={iconStyle(BIKE)} />
-          {text.rideAgainButton(offer.title)}
-        </button>
-      </div>
-    </TodayCard>
-  );
-}
-
 /** Shared look of the two halves of the refinement's action: plain buttons in its pill. */
 const PILL_BUTTON: CSSProperties = {
   display: 'flex',
@@ -1126,7 +1095,6 @@ function RefinementActionView({ ctx }: { readonly ctx: UiContext }) {
 
 export const RefinementAction = reactComponent((ctx) => <RefinementActionView ctx={ctx} />);
 export const RideArea = reactComponent((ctx) => <RideAreaView ctx={ctx} />);
-export const RideAgainTile = reactComponent((ctx) => <RideAgainView ctx={ctx} />);
 export const RoutesTile = reactComponent((ctx) => <RoutesTileView ctx={ctx} />);
 function RideMenuEntryView({ ctx }: { readonly ctx: UiContext }) {
   return <MenuEntry ctx={ctx} screen={MAIN} pages={[DETAILS]} label={useMessages(ctx, messages).title} icon={BIKE} />;

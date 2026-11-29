@@ -9,7 +9,7 @@ Feature: A picture behind the greeting
   Here the routes are fixtures: "Coast at dawn" has a picture, "Plain loop" has none.
 
   Background:
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-next-ride, ui-area-training" together with a test device plugin "test-device"
+    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-next-ride, ui-area-training" together with a test device plugin "test-device"
     And the hero fixture routes are installed
     And the host has started
     And the main screen is 1400 px wide

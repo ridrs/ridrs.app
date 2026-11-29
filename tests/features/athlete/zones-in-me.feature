@@ -7,7 +7,7 @@ Feature: The Me area shows and edits the zones of the athlete profile
   that power zones need one.
 
   Background:
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-settings, ui-area-me, profile-local" together with a test device plugin "test-device"
+    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-settings, ui-area-me, profile-local" together with a test device plugin "test-device"
     And the test data source plugin is installed
     And the athlete profile on this device holds an FTP of 250 W and an LTHR of 170 bpm
     And the host has started

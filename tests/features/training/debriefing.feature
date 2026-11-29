@@ -13,7 +13,7 @@ Feature: The activity menu over a ride and saving or deleting a finished ride
   Here intervals.icu, the browser and the secret store are simulated.
 
   Background:
-    Given the ridrs plugins "activity-session, recording-session, export-fit, ui-main-screen, ui-tile-ride-start, ui-activity-screen, ui-debriefing, ui-settings, ui-devices, planner-intervals-icu, ui-training-plan, ui-next-ride, ui-area-me" together with the simulated intervals.icu
+    Given the ridrs plugins "activity-session, recording-session, export-fit, ui-main-screen, ui-activity-screen, ui-debriefing, ui-settings, ui-devices, planner-intervals-icu, ui-training-plan, ui-next-ride, ui-area-me" together with the simulated intervals.icu
     And intervals.icu knows the athlete "Alex Rider" with an FTP of 250 W and a weight of 72 kg
     And the local time is "2026-11-04 08:00"
 
@@ -21,7 +21,7 @@ Feature: The activity menu over a ride and saving or deleting a finished ride
     Given the secret store holds a token for intervals.icu
     And the host has started
     And the ridrs UI is shown
-    When I press "Start ride"
+    When I start a free ride
     And I press "Menu"
     Then the "debriefing" screen is shown
     And the "debriefing" screen is shown in a dialog over the "activity" screen
@@ -34,7 +34,7 @@ Feature: The activity menu over a ride and saving or deleting a finished ride
   Scenario: Continue ride goes back to the ride
     Given the host has started
     And the ridrs UI is shown
-    And I press "Start ride"
+    And I start a free ride
     And I press "Menu"
     And the debriefing shows "Ride menu"
     When I press "Continue ride"
@@ -46,7 +46,7 @@ Feature: The activity menu over a ride and saving or deleting a finished ride
   Scenario: Back goes back to the ride while it is not ended
     Given the host has started
     And the ridrs UI is shown
-    And I press "Start ride"
+    And I start a free ride
     And I press "Menu"
     And the debriefing shows "Ride menu"
     When I press Back
@@ -57,7 +57,7 @@ Feature: The activity menu over a ride and saving or deleting a finished ride
   Scenario: A paused ride stays paused when the rider goes back to it
     Given the host has started
     And the ridrs UI is shown
-    And I press "Start ride"
+    And I start a free ride
     And I press "Pause"
     And I press "Menu"
     And the debriefing shows "Ride menu"
@@ -69,7 +69,7 @@ Feature: The activity menu over a ride and saving or deleting a finished ride
   Scenario: The settings open from the activity menu and lead back to it
     Given the host has started
     And the ridrs UI is shown
-    And I press "Start ride"
+    And I start a free ride
     And I press "Menu"
     And the debriefing shows "Ride menu"
     When I press "Settings"
@@ -82,7 +82,7 @@ Feature: The activity menu over a ride and saving or deleting a finished ride
   Scenario: The devices open from the activity menu and lead back to it
     Given the host has started
     And the ridrs UI is shown
-    And I press "Start ride"
+    And I start a free ride
     And I press "Menu"
     And the debriefing shows "Ride menu"
     When I press "Devices"
@@ -96,7 +96,7 @@ Feature: The activity menu over a ride and saving or deleting a finished ride
     Given the secret store holds a token for intervals.icu
     And the host has started
     And the ridrs UI is shown
-    When I press "Start ride"
+    When I start a free ride
     And I press "Menu"
     And I press "Finish ride"
     Then the latest "activity.state-changed" event has the state "finished"
@@ -111,7 +111,7 @@ Feature: The activity menu over a ride and saving or deleting a finished ride
     Given the secret store holds a token for intervals.icu
     And the host has started
     And the ridrs UI is shown
-    And I press "Start ride"
+    And I start a free ride
     And I press "Menu"
     And I press "Finish ride"
     And the debriefing shows "Save uploads the ride to intervals.icu"
@@ -125,7 +125,7 @@ Feature: The activity menu over a ride and saving or deleting a finished ride
     And the host has started
     And the ridrs UI is shown
     And the app files are written slowly from now on
-    And I press "Start ride"
+    And I start a free ride
     And I press "Menu"
     And I press "Finish ride"
     Then the debriefing shows "Save uploads the ride to intervals.icu as Alex Rider."
@@ -142,7 +142,7 @@ Feature: The activity menu over a ride and saving or deleting a finished ride
     And the host has started
     And the ridrs UI is shown
     And intervals.icu cannot be reached for uploads
-    And I press "Start ride"
+    And I start a free ride
     And I press "Menu"
     And I press "Finish ride"
     And the debriefing shows "Save uploads the ride to intervals.icu"
@@ -160,7 +160,7 @@ Feature: The activity menu over a ride and saving or deleting a finished ride
     And the host has started
     And the ridrs UI is shown
     And intervals.icu answers uploads with 403
-    And I press "Start ride"
+    And I start a free ride
     And I press "Menu"
     And I press "Finish ride"
     And the debriefing shows "Save uploads the ride to intervals.icu"
@@ -178,7 +178,7 @@ Feature: The activity menu over a ride and saving or deleting a finished ride
   Scenario: Without an account, Save keeps the ride on this device
     Given the host has started
     And the ridrs UI is shown
-    And I press "Start ride"
+    And I start a free ride
     And I press "Menu"
     And I press "Finish ride"
     And the debriefing shows "Save keeps the ride on this device. Connect intervals.icu in Me to upload rides."
@@ -190,7 +190,7 @@ Feature: The activity menu over a ride and saving or deleting a finished ride
   Scenario: Delete asks "Are you sure?" with Yes and No, and No goes back
     Given the host has started
     And the ridrs UI is shown
-    And I press "Start ride"
+    And I start a free ride
     And I press "Menu"
     And I press "Finish ride"
     And the debriefing shows "Save keeps the ride on this device."
@@ -207,7 +207,7 @@ Feature: The activity menu over a ride and saving or deleting a finished ride
     Given the secret store holds a token for intervals.icu
     And the host has started
     And the ridrs UI is shown
-    And I press "Start ride"
+    And I start a free ride
     And I press "Menu"
     And I press "Finish ride"
     And the debriefing shows "Save uploads the ride to intervals.icu"
@@ -221,7 +221,7 @@ Feature: The activity menu over a ride and saving or deleting a finished ride
   Scenario: Back offers Save and leaves nothing
     Given the host has started
     And the ridrs UI is shown
-    And I press "Start ride"
+    And I start a free ride
     And I press "Menu"
     And I press "Finish ride"
     And the debriefing shows "Save keeps the ride on this device."
@@ -235,7 +235,7 @@ Feature: The activity menu over a ride and saving or deleting a finished ride
     And the host has started
     And the ridrs UI is shown
     And intervals.icu cannot be reached for uploads
-    And I press "Start ride"
+    And I start a free ride
     And I press "Menu"
     And I press "Finish ride"
     And the debriefing shows "Save uploads the ride to intervals.icu"

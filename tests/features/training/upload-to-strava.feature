@@ -6,7 +6,7 @@ Feature: Finished rides go to Strava
   upload counts as done. A file Strava cannot process stays on this device.
 
   Background:
-    Given the ridrs plugins "activity-session, recording-session, export-fit, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-activity-screen, ui-debriefing, ui-settings, planner-strava, ui-strava" together with the simulated Strava
+    Given the ridrs plugins "activity-session, recording-session, export-fit, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-activity-screen, ui-debriefing, ui-settings, planner-strava, ui-strava" together with the simulated Strava
     And a test device plugin "test-device"
     And Strava knows the athlete "Alex" "Rider" with an FTP of 250 W and a weight of 72 kg
     And the secret store holds valid Strava tokens
@@ -17,7 +17,7 @@ Feature: Finished rides go to Strava
     And the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown
-    When I press "Start ride"
+    When I start a free ride
     And I press "Menu"
     And I press "Finish ride"
     Then the debriefing shows "Save uploads the ride to Strava as Alex Rider."
@@ -31,7 +31,7 @@ Feature: Finished rides go to Strava
     And the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown
-    When I press "Start ride"
+    When I start a free ride
     And I press "Menu"
     And I press "Finish ride"
     And I press "Save"
@@ -43,7 +43,7 @@ Feature: Finished rides go to Strava
     And the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown
-    When I press "Start ride"
+    When I start a free ride
     And I press "Menu"
     And I press "Finish ride"
     And I press "Save"

@@ -13,10 +13,10 @@ Feature: ERG and virtual gears with the keyboard alone
   Pause, not a control that changes the ride.
 
   Background:
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-tile-ride-start, ui-activity-screen, ui-hud, ui-widget-virtual-gear, ui-widget-target-power, ui-widget-erg-dispatch, control-erg, control-virtual-gears" together with a test device plugin "test-device"
+    Given the ridrs plugins "activity-session, ui-main-screen, ui-activity-screen, ui-hud, ui-widget-virtual-gear, ui-widget-target-power, ui-widget-erg-dispatch, control-erg, control-virtual-gears" together with a test device plugin "test-device"
     And the host has started
     And the ridrs UI is shown
-    And I press "Start ride"
+    And I start a free ride
     And eventually the virtual gear widget shows "12"
 
   Scenario: The ERG button is the third round button, between Pause and Finish ride

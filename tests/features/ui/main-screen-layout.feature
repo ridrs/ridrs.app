@@ -16,7 +16,7 @@ Feature: The main screen's layout
   layout observes and read the spans the layout declares.
 
   Background:
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-devices, ui-ride-recovery, ui-area-ride, ui-route-profile, ui-landscape-demo" together with a test device plugin "test-device"
+    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-next-ride, ui-devices, ui-ride-recovery, ui-area-ride, ui-route-profile, ui-landscape-demo" together with a test device plugin "test-device"
     And the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown
@@ -28,10 +28,9 @@ Feature: The main screen's layout
   Scenario: The tiles follow the layout's order and width
     Then the main screen's breakpoint is "wide"
     And the main screen shows the tiles:
-      | tile                          | columns |
-      | ui-tile-ride-start/ride-start | 4       |
-      | ui-area-ride/ride-again       | 4       |
-      | ui-area-ride/routes           | 12      |
+      | tile                   | columns |
+      | ui-next-ride/next-ride | 7       |
+      | ui-area-ride/routes    | 12      |
 
   Scenario: A tile with nothing to show takes no space
     Then the tile "ui-ride-recovery/interrupted-ride" is mounted but hidden
@@ -39,44 +38,39 @@ Feature: The main screen's layout
   Scenario: A tile that the layout does not name is not shown
     Given the plugin directory "tests/fixtures/plugins/extra-tile" is added and its plugin "fixture-ui-extra-tile" is started
     Then the main screen shows the tiles:
-      | tile                          | columns |
-      | ui-tile-ride-start/ride-start | 4       |
-      | ui-area-ride/ride-again       | 4       |
-      | ui-area-ride/routes           | 12      |
+      | tile                   | columns |
+      | ui-next-ride/next-ride | 7       |
+      | ui-area-ride/routes    | 12      |
     And no contribution "fixture-ui-extra-tile/extra" is mounted
 
   Scenario: A named tile of a stopped plugin leaves no gap and comes back in its place
-    When the plugin "ui-tile-ride-start" is stopped
+    When the plugin "ui-next-ride" is stopped
     Then the main screen shows the tiles:
-      | tile                    | columns |
-      | ui-area-ride/ride-again | 4       |
-      | ui-area-ride/routes     | 12      |
-    When the plugin "ui-tile-ride-start" is started
+      | tile                | columns |
+      | ui-area-ride/routes | 12      |
+    When the plugin "ui-next-ride" is started
     Then the main screen shows the tiles:
-      | tile                          | columns |
-      | ui-tile-ride-start/ride-start | 4       |
-      | ui-area-ride/ride-again       | 4       |
-      | ui-area-ride/routes           | 12      |
+      | tile                   | columns |
+      | ui-next-ride/next-ride | 7       |
+      | ui-area-ride/routes    | 12      |
 
   Scenario: A medium width keeps the top bar and uses the medium spans
     Given the main screen is 1000 px wide
     Then the main screen's breakpoint is "medium"
     And the top bar is shown
     And the main screen shows the tiles:
-      | tile                          | columns |
-      | ui-tile-ride-start/ride-start | 12      |
-      | ui-area-ride/ride-again       | 6       |
-      | ui-area-ride/routes           | 12      |
+      | tile                   | columns |
+      | ui-next-ride/next-ride | 12      |
+      | ui-area-ride/routes    | 12      |
 
   Scenario: A compact width drops the top bar and stacks the tiles
     Given the main screen is 400 px wide
     Then the main screen's breakpoint is "compact"
     And the top bar is not shown
     And the main screen shows the tiles:
-      | tile                          | columns |
-      | ui-tile-ride-start/ride-start | 12      |
-      | ui-area-ride/ride-again       | 12      |
-      | ui-area-ride/routes           | 12      |
+      | tile                   | columns |
+      | ui-next-ride/next-ride | 12      |
+      | ui-area-ride/routes    | 12      |
 
   Scenario: The arrows walk through the menu first, then the global actions, then the tiles
     When I press the arrow key "Down"
@@ -84,17 +78,17 @@ Feature: The main screen's layout
     When I press the arrow key "Down"
     Then the focus is on "Devices"
     When I press the arrow key "Down"
-    Then the focus is on "Start ride"
+    Then the focus is on "Flat"
 
   Scenario: A dialog screen the layout names opens over the tiles, and the menu stays
     When I press "Devices"
     Then the "setup" screen is shown in a dialog over the "main" screen
     And the slot "main/menu" contains the contribution "ui-main-menu/menu"
-    And the tile "ui-tile-ride-start/ride-start" is shown on the main screen
+    And the tile "ui-area-ride/routes" is shown on the main screen
     And the manifest and the client of "ui-devices" mention none of "frame, ui-main-screen, main/menu"
 
   Scenario: The top bar greets the rider for the time of day
     Then the top bar greets the rider for the time of day
 
   Scenario: The main screen does not know what fills it
-    Then the manifest and the client of "ui-main-screen" mention none of "ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-devices, ui-ride-recovery, ui-area-ride, ui-training-plan, setup"
+    Then the manifest and the client of "ui-main-screen" mention none of "ui-main-menu, ui-main-top-bar, ui-devices, ui-ride-recovery, ui-area-ride, ui-training-plan, setup"

@@ -12,7 +12,7 @@ Feature: intervals.icu is a source of the athlete profile
   Here intervals.icu, the browser and the secret store are simulated.
 
   Background:
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-settings, ui-area-me, profile-local, planner-intervals-icu, ui-training-plan, ui-next-ride" together with the simulated intervals.icu
+    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-settings, ui-area-me, profile-local, planner-intervals-icu, ui-training-plan, ui-next-ride" together with the simulated intervals.icu
     And a test device plugin "test-device"
     And intervals.icu knows the athlete "Alex Rider" with an FTP of 250 W and a weight of 72 kg
     And the local time is "2026-11-04 08:00"
@@ -108,7 +108,7 @@ Feature: intervals.icu is a source of the athlete profile
     And the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown
-    When I press "Start ride"
+    When I start a free ride
     Then the ride froze an athlete of 72 kg from "intervals.icu"
 
   Scenario: Offline, the cached profile stands in and is marked
@@ -142,8 +142,7 @@ Feature: intervals.icu is a source of the athlete profile
     Then the row "Athlete profile" has "intervals.icu" chosen
     And the row "Athlete profile" shows the status "Not available"
     When I press Back
-    Then the start card notes "Your athlete profile is not available: the next ride uses default values."
-    When I press "Start ride"
+    And I start a free ride
     Then the ride froze an athlete without a weight from "intervals.icu"
 
   Scenario: A rejected token makes the source unavailable

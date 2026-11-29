@@ -7,7 +7,7 @@ Feature: The rider chooses which connected services receive finished rides
   service that has not received the ride yet.
 
   Background:
-    Given the ridrs plugins "activity-session, recording-session, export-fit, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-activity-screen, ui-debriefing, ui-settings, planner-intervals-icu, ui-training-plan, ui-next-ride, ui-area-me" together with the simulated intervals.icu
+    Given the ridrs plugins "activity-session, recording-session, export-fit, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-activity-screen, ui-debriefing, ui-settings, planner-intervals-icu, ui-training-plan, ui-next-ride, ui-area-me" together with the simulated intervals.icu
     And a test device plugin "test-device"
     And the second upload target plugin is installed
     And intervals.icu knows the athlete "Alex Rider" with an FTP of 250 W and a weight of 72 kg
@@ -28,7 +28,7 @@ Feature: The rider chooses which connected services receive finished rides
     Given the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown
-    When I press "Start ride"
+    When I start a free ride
     And I press "Menu"
     And I press "Finish ride"
     Then the debriefing shows "Save uploads the ride to Fixture log and intervals.icu."
@@ -49,7 +49,7 @@ Feature: The rider chooses which connected services receive finished rides
     And I press "Settings"
     Then the row "Ride uploads" has "intervals.icu" enabled
     When I press Back
-    And I press "Start ride"
+    And I start a free ride
     And I press "Menu"
     And I press "Finish ride"
     Then the debriefing shows "Save uploads the ride to intervals.icu as Alex Rider."
@@ -63,7 +63,7 @@ Feature: The rider chooses which connected services receive finished rides
     And the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown
-    When I press "Start ride"
+    When I start a free ride
     And I press "Menu"
     And I press "Finish ride"
     And I press "Save"

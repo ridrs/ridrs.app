@@ -10,7 +10,7 @@ Feature: The app's areas as a clickable preview
   nobody takes it for a working feature (ADR 0059).
 
   Background:
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-devices, ui-area-ride, ui-route-profile, ui-area-training, ui-area-me, ui-garage, ui-search, ui-settings" together with a test device plugin "test-device"
+    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-devices, ui-area-ride, ui-route-profile, ui-area-training, ui-area-me, ui-garage, ui-search, ui-settings" together with a test device plugin "test-device"
     And the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown
@@ -68,7 +68,7 @@ Feature: The app's areas as a clickable preview
     When I press "Profile"
     Then the "me" screen is shown in a dialog over the "main" screen
     And the menu entry "Ride" is the current page
-    And the tile "ui-tile-ride-start/ride-start" is shown on the main screen
+    And the tile "ui-area-ride/routes" is shown on the main screen
 
   Scenario: An area chosen in a dialog closes it
     When I press "Search"
@@ -111,7 +111,7 @@ Feature: The app's areas as a clickable preview
     When I press the arrow key "Down"
     Then the focus is on "Profile"
     When I press the arrow key "Down"
-    Then the focus is on "Start ride"
+    Then the focus is on "Flat"
 
   Scenario: No area asks to save
     When I press "Ride"
@@ -130,8 +130,15 @@ Feature: The app's areas as a clickable preview
     And the page shows no "Map, pacers and groups"
 
   Scenario: Today shows no weekly goal
-    Then the tile "ui-tile-ride-start/ride-start" is shown on the main screen
+    Then the tile "ui-area-ride/routes" is shown on the main screen
     And the page shows no "Weekly goal"
+
+  Scenario: Ride offers no free-ride tile and no ride again: a free ride starts from a route
+    Then the tile "ui-area-ride/routes" is shown on the main screen
+    And the main screen's layout places none of the tiles "ui-tile-ride-start/ride-start, ui-area-ride/ride-again"
+    And ridrs has no plugin "ui-tile-ride-start"
+    And the manifest of "ui-area-ride" contributes no "ride-again"
+    And the page offers no "Start ride" button
 
   Scenario: Me offers no weekly goal, achievements, account or subscription
     When I press "Profile"

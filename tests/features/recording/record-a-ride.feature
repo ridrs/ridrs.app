@@ -1,6 +1,6 @@
 @phase-9 @fake-timers
 Feature: Every ride is recorded
-  From "Start ride" to "Finish ride", every event and every diagnostic is written in
+  From the start of a ride to "Finish ride", every event and every diagnostic is written in
   publish order - with a header, a configuration snapshot and a footer.
 
   Background:

@@ -12,10 +12,10 @@ Feature: The gauge HUD shows the gear in the cadence gauge and takes the keys of
   5 W in ERG. The gauges only ask (`drivetrain.shift-requested`, `trainer.erg-requested`).
 
   Background:
-    Given the ridrs plugins "activity-session, metric-cadence, ui-main-screen, ui-tile-ride-start, ui-activity-screen, ui-hud-gauges, ui-widget-target-power, control-erg, control-virtual-gears" together with a test device plugin "test-device"
+    Given the ridrs plugins "activity-session, metric-cadence, ui-main-screen, ui-activity-screen, ui-hud-gauges, ui-widget-target-power, control-erg, control-virtual-gears" together with a test device plugin "test-device"
     And the host has started
     And the ridrs UI is shown
-    And I press "Start ride"
+    And I start a free ride
 
   Scenario: The cadence gauge shows the gear in place of an average
     Then eventually the cadence gauge shows the gear "12"

@@ -12,7 +12,7 @@ Feature: The full workout chart, stepped through with the arrow keys
   with 4 minutes at 55 % between, a ramp cool-down) for an FTP of 250 W.
 
   Background:
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-settings, ui-workout-chart" together with the workout chart fixture
+    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-settings, ui-workout-chart" together with the workout chart fixture
     And the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown

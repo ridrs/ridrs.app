@@ -5,7 +5,7 @@ Feature: The Training area opens the workout import
   pointer is enough (ADR 0080).
 
   Scenario: "Import workouts" opens the import over the Training area
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-settings, ui-area-training, library-ridrs, ui-workout-import, profile-local" together with a test device plugin "test-device"
+    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-settings, ui-area-training, library-ridrs, ui-workout-import, profile-local" together with a test device plugin "test-device"
     And the host has started
     And the ridrs UI is shown
     When I press "Training"
@@ -13,7 +13,7 @@ Feature: The Training area opens the workout import
     Then the "workout-import" screen is shown
 
   Scenario: Without the import plugin the library offers no import
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-settings, ui-area-training, library-ridrs, profile-local" together with a test device plugin "test-device"
+    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-settings, ui-area-training, library-ridrs, profile-local" together with a test device plugin "test-device"
     And the host has started
     And the ridrs UI is shown
     When I press "Training"

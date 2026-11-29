@@ -11,7 +11,7 @@ Feature: The Training calendar lists the rides of Strava
   Here Strava, the browser and the secret store are simulated. It is Wednesday 4 November 2026.
 
   Background:
-    Given the ridrs plugins "activity-session, recording-session, export-fit, history-ridrs, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-activity-screen, ui-debriefing, ui-settings, ui-area-training, ui-area-me, profile-local, planner-strava, ui-strava, ui-training-plan, ui-recycle-bin, ui-next-ride" together with the simulated Strava
+    Given the ridrs plugins "activity-session, recording-session, export-fit, history-ridrs, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-activity-screen, ui-debriefing, ui-settings, ui-area-training, ui-area-me, profile-local, planner-strava, ui-strava, ui-training-plan, ui-recycle-bin, ui-next-ride" together with the simulated Strava
     And a test device plugin "test-device"
     And Strava knows the athlete "Alex" "Rider" with an FTP of 250 W and a weight of 72 kg
     And the local time is "2026-11-04 08:00"
@@ -80,12 +80,12 @@ Feature: The Training calendar lists the rides of Strava
     And the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown
-    When I press "Start ride"
+    When I start a free ride
     And I press "Menu"
     And I press "Finish ride"
     And I press "Save"
     Then the "main" screen is shown
-    When I press "Start ride"
+    When I start a free ride
     And I press "Menu"
     And I press "Finish ride"
     And I press "Save"

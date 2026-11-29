@@ -11,8 +11,6 @@ export const en = {
   videos: 'Scenic',
   noVideo: 'No video source offers a route.',
   noMatch: 'No route matches the filters.',
-  rideAgain: 'Ride again',
-  rideAgainButton: (title: string) => `Ride ${title} again`,
   video: 'Video',
   route: 'Route',
   part: (tour: string, part: number) => `${tour}, part ${part}`,

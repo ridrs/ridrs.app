@@ -7,10 +7,10 @@ Feature: The rider pauses and resumes a ride on the activity screen
   and the rest of the bottom stays the HUD's.
 
   Background:
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-tile-ride-start, ui-activity-screen" together with a test device plugin "test-device"
+    Given the ridrs plugins "activity-session, ui-main-screen, ui-activity-screen" together with a test device plugin "test-device"
     And the host has started
     And the ridrs UI is shown
-    And I press "Start ride"
+    And I start a free ride
 
   Scenario: Pausing keeps the activity screen and offers Resume
     When I press "Pause"

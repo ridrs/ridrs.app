@@ -8,10 +8,10 @@ Feature: A debug HUD of the trainer's control during a ride
   first; the key D shows and hides it.
 
   Background:
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-tile-ride-start, ui-activity-screen, ui-hud, ui-debug-trainer, control-virtual-gears" together with a test device plugin "test-device"
+    Given the ridrs plugins "activity-session, ui-main-screen, ui-activity-screen, ui-hud, ui-debug-trainer, control-virtual-gears" together with a test device plugin "test-device"
     And the host has started
     And the ridrs UI is shown
-    And I press "Start ride"
+    And I start a free ride
     And I press the key "d"
 
   Scenario: The debug HUD sits at the bottom right, right above the ride's buttons

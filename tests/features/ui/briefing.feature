@@ -1,9 +1,9 @@
 @ui @training
 Feature: The briefing before every ride
   Every ride starts through the briefing (structured-workouts.md, section 11). It asks only for
-  what the way in has not fixed: Today's "Start ride" asks for the route (or a free ride) and the
-  workout (or none); the next workout fixes the workout; a route's "Go" and "Ride again" fix the
-  route. It shows a preview (route profile above workout chart), a summary, whether the trainer and
+  what the way in has not fixed: a route's "Go" fixes the route and asks for the workout (or none:
+  a free ride on that route); a workout's "Ride" and the next workout fix the workout and ask for
+  the route (or a free ride without one). Today has no start of its own (ADR 0125). It shows a preview (route profile above workout chart), a summary, whether the trainer and
   the heart rate band are paired, remembers the last choice, and starts the ride with the workout
   resolved with the athlete profile of now. The briefing is on the ride path: arrows, Enter and
   Back alone (AGENTS.md rule 12).
@@ -12,21 +12,20 @@ Feature: The briefing before every ride
   devices are fixtures. It is Wednesday 4 November 2026.
 
   Background:
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-briefing, ui-route-profile, ui-workout-chart, ui-garage, ui-devices, ui-area-ride, ui-route-profile, ui-landscape-demo, ui-area-training, library-ridrs, ui-area-me, ui-settings, profile-local, planner-intervals-icu, ui-training-plan, ui-workout-details, ui-next-ride" together with the simulated intervals.icu
+    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-briefing, ui-route-profile, ui-workout-chart, ui-garage, ui-devices, ui-area-ride, ui-route-profile, ui-landscape-demo, ui-area-training, library-ridrs, ui-area-me, ui-settings, profile-local, planner-intervals-icu, ui-training-plan, ui-workout-details, ui-next-ride" together with the simulated intervals.icu
     And the briefing fixture routes are installed
     And intervals.icu knows the athlete "Alex Rider" with an FTP of 250 W and a weight of 72 kg
     And the local time is "2026-11-04 08:00"
     And the secret store holds a token for intervals.icu
 
-  Scenario: Start ride asks for the route and the workout, and Back returns to Today
+  Scenario: Back leaves the briefing without a ride
     Given the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown
-    When I press "Start ride"
+    When I press "Ride"
+    And I press "Short loop"
+    And I press "Go"
     Then the "briefing" screen is shown
-    And the briefing asks for the route
-    And the briefing asks for the workout
-    And the focus is on "Free ride"
     When I press Back
     Then the "main" screen is shown
     And 0 rides were requested
@@ -36,8 +35,9 @@ Feature: The briefing before every ride
     Given the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown
-    When I press "Start ride"
-    And I move the focus to "Short loop"
+    When I move the focus to "Short loop"
+    And I press Enter
+    And I move the focus to "Go"
     And I press Enter
     Then the briefing shows the route "Short loop"
     And the focus is on "No workout"
@@ -56,33 +56,39 @@ Feature: The briefing before every ride
     Given the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown
-    When I press "Start ride"
-    And I move the focus to "Short loop"
+    When I move the focus to "Short loop"
+    And I press Enter
+    And I move the focus to "Go"
     And I press Enter
     And I move the focus to "No workout"
     And I press Enter
     And I press Enter
     And I press Back
     Then the "main" screen is shown
-    When I move the focus to "Start ride"
-    And I press Enter
-    Then the briefing does not ask for the route
+    When I press "Ride"
+    And I press "Short loop"
+    And I press "Go"
+    Then the briefing does not ask for the workout
     And the focus is on "Start"
     When I press Enter
     Then 2 rides were requested
     And the two ride requests ask for the same ride
 
-  Scenario: A free ride without a workout starts with neither
-    Given the host has started
+  Scenario: A workout without a route starts as a free ride
+    Given the athlete profile on this device holds an FTP of 250 W and a weight of 72 kg
+    And the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown
-    When I press "Start ride"
+    When I press "Training"
+    And I move the focus to "Sweet Spot 3×12"
     And I press Enter
+    And I press "Ride Sweet Spot 3×12"
+    And I move the focus to "Free ride"
     And I press Enter
     And I press Enter
     Then 1 ride was requested
     And the latest ride request names no route
-    And the latest ride request carries no workout
+    And the latest ride request carries the workout "Sweet Spot 3×12"
 
   Scenario: The next workout fixes the workout and the ride is matched with its plan
     Given the athlete profile on this device holds an FTP of 250 W and a weight of 72 kg
@@ -141,15 +147,6 @@ Feature: The briefing before every ride
     And the briefing asks for the workout
     And the briefing does not ask for the route
 
-  Scenario: Ride again fixes the route
-    Given the host has started
-    And the main screen is 1400 px wide
-    And the ridrs UI is shown
-    When I press "Ride Demo course again"
-    Then the briefing shows the route "Demo course"
-    And the briefing marks the route as fixed
-    And the briefing asks for the workout
-
   Scenario: The details of a library workout offer Ride
     Given the host has started
     And the main screen is 1400 px wide
@@ -166,10 +163,11 @@ Feature: The briefing before every ride
     Given the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown
-    When I press "Start ride"
-    And I move the focus to "Short loop"
-    And I press Enter
+    When I press "Training"
     And I move the focus to "Sweet Spot 3×12"
+    And I press Enter
+    And I press "Ride Sweet Spot 3×12"
+    And I move the focus to "Short loop"
     And I press Enter
     Then the briefing draws the route profile above the workout chart
 
@@ -178,10 +176,11 @@ Feature: The briefing before every ride
     Given the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown
-    When I press "Start ride"
-    And I move the focus to "Short loop"
-    And I press Enter
+    When I press "Training"
     And I move the focus to "Sweet Spot 3×12"
+    And I press Enter
+    And I press "Ride Sweet Spot 3×12"
+    And I move the focus to "Short loop"
     And I press Enter
     Then the briefing shows the numbers:
       | Duration | 1 h 3 min |
@@ -200,10 +199,11 @@ Feature: The briefing before every ride
     Given the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown
-    When I press "Start ride"
-    And I move the focus to "Short loop"
-    And I press Enter
+    When I press "Training"
     And I move the focus to "Sweet Spot 3×12"
+    And I press Enter
+    And I press "Ride Sweet Spot 3×12"
+    And I move the focus to "Short loop"
     And I press Enter
     Then the briefing says "Workout 63 min, route about 35 min: the picture then stands still and the workout goes on."
 
@@ -211,7 +211,9 @@ Feature: The briefing before every ride
     Given the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown
-    When I press "Start ride"
+    When I press "Ride"
+    And I press "Short loop"
+    And I press "Go"
     Then the briefing shows the trainer as "not connected"
     And the briefing shows the heart-rate as "not connected"
     When I move the focus to "Pair trainer"
@@ -224,7 +226,10 @@ Feature: The briefing before every ride
     Given the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown
-    When I press "Start ride"
+    When I press "Training"
+    And I move the focus to "Sweet Spot 3×12"
+    And I press Enter
+    And I press "Ride Sweet Spot 3×12"
     And I move the focus to "Not here yet"
     And I press Enter
     And I press Enter
@@ -235,7 +240,10 @@ Feature: The briefing before every ride
     Given the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown
-    When I press "Start ride"
+    When I press "Training"
+    And I move the focus to "Sweet Spot 3×12"
+    And I press Enter
+    And I press "Ride Sweet Spot 3×12"
     And I move the focus to "Not here yet"
     And I press Enter
     And I press Enter
@@ -266,7 +274,10 @@ Feature: The briefing before every ride
     And the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown
-    When I press "Fahrt starten"
+    When I press "Training"
+    And I move the focus to "Sweet Spot 3×12"
+    And I press Enter
+    And I press "Sweet Spot 3×12 fahren"
     Then the briefing says "Vor der Fahrt"
     And the page offers a "Zurück" button
 
@@ -275,7 +286,10 @@ Feature: The briefing before every ride
     And the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown
-    When I press "Start ride"
+    When I press "Training"
+    And I move the focus to "Sweet Spot 3×12"
+    And I press Enter
+    And I press "Ride Sweet Spot 3×12"
     Then the briefing shows the trainer as "connected"
     And the briefing shows the heart-rate as "connected"
     And the page offers no "Pair trainer" button

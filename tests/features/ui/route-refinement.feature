@@ -9,7 +9,7 @@ Feature: The route details say how far a route's in-between frames are
   conversion; it stops halfway until told to go on.
 
   Background:
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-activity-screen, ui-landscape-demo, ui-area-ride, ui-route-profile, video-source-scenic, download-ride-package, data-archive-node, storage-media-node, video-refine" together with the simulated downloads
+    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-activity-screen, ui-landscape-demo, ui-area-ride, ui-route-profile, video-source-scenic, download-ride-package, data-archive-node, storage-media-node, video-refine" together with the simulated downloads
     And a test interpolator computes in-between frames
     And the test interpolator stops halfway
     And the host has started

@@ -6,7 +6,7 @@ Feature: Strava as a source of the athlete profile, zones, and weight updates
   weight stepper with draft Save/Discard while keeping FTP, maximum heart rate and zones read-only.
 
   Background:
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-settings, ui-area-me, ui-area-training, library-ridrs, profile-local, planner-strava, ui-strava" together with the simulated Strava
+    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-settings, ui-area-me, ui-area-training, library-ridrs, profile-local, planner-strava, ui-strava" together with the simulated Strava
     And a test device plugin "test-device"
     And Strava knows the athlete "Alex" "Rider" with an FTP of 250 W and a weight of 72 kg
     And the local time is "2026-11-04 08:00"

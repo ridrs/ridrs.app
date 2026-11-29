@@ -18,7 +18,7 @@ Feature: Importing an own video route from an Incyclist package
   folder of the scenario.
 
   Background:
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-activity-screen, ui-landscape-demo, ui-area-ride, ui-route-profile, video-source-local, storage-media-node" together with the simulated open dialog
+    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-activity-screen, ui-landscape-demo, ui-area-ride, ui-route-profile, video-source-local, storage-media-node" together with the simulated open dialog
     And the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown

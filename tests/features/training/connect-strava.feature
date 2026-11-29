@@ -8,7 +8,7 @@ Feature: Connecting Strava and refreshing expiring tokens
   asks the rider to reconnect.
 
   Background:
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-area-me, planner-strava, ui-strava" together with the simulated Strava
+    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-area-me, planner-strava, ui-strava" together with the simulated Strava
     And Strava knows the athlete "Alex" "Rider" with an FTP of 250 W and a weight of 72 kg
     And the local time is "2026-11-04 08:00"
 

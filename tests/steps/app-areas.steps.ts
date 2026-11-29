@@ -118,18 +118,6 @@ Then('the user settings hold the file {string}', function (this: RidrsWorld, pat
   assert.ok(this.settingsFiles.files.has(path), `Files: ${[...this.settingsFiles.files.keys()]}`);
 });
 
-Then(
-  'the tile {string} names {string}',
-  async function (this: RidrsWorld, tile: string, text: string) {
-    await waitFor(() => {
-      const cell = ui(this).querySelector<HTMLElement>(`[data-tile="${tile}"]`);
-      assert.ok(cell, `No cell for "${tile}"`);
-      assert.equal(cell.hidden, false, `"${tile}" is hidden`);
-      assert.ok(cell.textContent?.includes(text), `"${tile}" reads "${cell.textContent}"`);
-    });
-  },
-);
-
 function calendarDay(world: RidrsWorld, day: string): HTMLElement {
   const element = shownScreen(world).querySelector<HTMLElement>(`[data-calendar-day="${day}"]`);
   assert.ok(element, `No calendar day ${day}`);
@@ -457,6 +445,121 @@ Then('the menu holds no next ride', async function (this: RidrsWorld) {
   );
 });
 
+/** The declarations of the rules for `selector` in the style sheets within `root`. */
+function rulesIn(root: Element | null, selector: string): string[] {
+  const css = [...(root?.querySelectorAll('style') ?? [])]
+    .map((s) => s.textContent ?? '')
+    .join('\n');
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return [...css.matchAll(new RegExp(`(?:^|[\\s},])${escaped}\\s*\\{([^}]*)\\}`, 'g'))].map(
+    (m) => m[1] ?? '',
+  );
+}
+
+const nextRideTile = (world: RidrsWorld) =>
+  ui(world).querySelector('[data-tile="ui-next-ride/next-ride"]');
+
+/** The arguments of every `linear-gradient(...)` in `value`, nested parentheses included. */
+function linearGradients(value: string): string[] {
+  const found: string[] = [];
+  for (
+    let at = value.indexOf('linear-gradient(');
+    at >= 0;
+    at = value.indexOf('linear-gradient(', at + 1)
+  ) {
+    let depth = 0;
+    const start = at + 'linear-gradient('.length;
+    for (let i = start; i < value.length; i++) {
+      if (value[i] === '(') depth++;
+      else if (value[i] === ')') {
+        if (depth === 0) {
+          found.push(value.slice(start, i));
+          break;
+        }
+        depth--;
+      }
+    }
+  }
+  return found;
+}
+
+/** The colour stops' positions in a gradient's arguments, in order, as numbers of percent. */
+function stopPositions(args: string): number[] {
+  const flat = args.replace(/\([^()]*\)/g, '()');
+  return flat
+    .split(',')
+    .slice(1)
+    .flatMap((stop) => [...stop.matchAll(/(-?[\d.]+)%/g)].map((m) => Number(m[1])));
+}
+
+Then(
+  'the picture behind the greeting is cut by two parallel diagonal bands',
+  async function (this: RidrsWorld) {
+    await waitFor(() => {
+      const hero = ui(this).querySelector('[data-testid="main-hero"]');
+      const backgrounds = rulesIn(hero, '.th-hero::before').flatMap((rule) =>
+        [...rule.matchAll(/background(?:-image)?:([^;]*)/g)].map((m) => m[1] ?? ''),
+      );
+      // A band ends in a line: a gradient across the picture at a slant, with two stops at one place.
+      const bands = backgrounds.flatMap(linearGradients).filter((args) => {
+        const angle = /^\s*(-?[\d.]+)deg/.exec(args);
+        if (!angle || Number(angle[1]) % 90 === 0) return false;
+        const positions = stopPositions(args);
+        return positions.some((p, i) => i > 0 && p === positions[i - 1]);
+      });
+      assert.ok(
+        bands.length >= 2,
+        `Expected two diagonal bands with sharp edges, found ${bands.length}`,
+      );
+      const angles = new Set(bands.map((args) => /^\s*(-?[\d.]+)deg/.exec(args)?.[1]));
+      assert.equal(
+        angles.size,
+        1,
+        `Expected the bands to run parallel, got the angles ${[...angles].join(', ')}`,
+      );
+    });
+  },
+);
+
+Then(
+  'the workout and the route of the next ride are no cards within it',
+  async function (this: RidrsWorld) {
+    await waitFor(() => {
+      const tile = nextRideTile(this);
+      assert.ok(
+        tile?.querySelector('[data-next-ride-workout]'),
+        'The next ride shows no workout part',
+      );
+      const rules = [
+        ...rulesIn(tile, '.nr-part'),
+        ...rulesIn(tile, '.nr-part:not([data-empty])'),
+        ...rulesIn(tile, '.nr-part[data-empty]'),
+      ];
+      for (const rule of rules) {
+        assert.doesNotMatch(
+          rule,
+          /(?:^|[\s;])(?:background|box-shadow|border(?!-(?:left|top)\b))[\w-]*:/,
+          `A part is drawn as a card: ${rule}`,
+        );
+      }
+    });
+  },
+);
+
+Then('no layer of the next ride covers its 1 px edge', async function (this: RidrsWorld) {
+  await waitFor(() => {
+    const tile = nextRideTile(this);
+    assert.ok(
+      tile?.querySelector('[data-next-ride]'),
+      'The Ride page has no tile of the next ride',
+    );
+    // The edge is an inset shadow of 1 px on the tile; a layer over it at inset 0 hides it.
+    for (const rule of [...rulesIn(tile, '.nr::before'), ...rulesIn(tile, '.nr::after')]) {
+      assert.match(rule, /inset:\s*1px\s*;/, `A layer covers the edge: ${rule}`);
+    }
+  });
+});
+
 Then(
   'the next ride holds the {word} {string}',
   async function (this: RidrsWorld, slot: string, name: string) {
@@ -615,11 +718,6 @@ Then('the garage shows the weight {string}', async function (this: RidrsWorld, w
       weight,
     ),
   );
-});
-
-Then('the start card says {string}', async function (this: RidrsWorld, text: string) {
-  const riding = await within(ui(this)).findByTestId('riding');
-  await waitFor(() => assert.equal(riding.textContent, text));
 });
 
 Then(

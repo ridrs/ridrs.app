@@ -347,7 +347,7 @@ The counterpart of the debriefing. Every ride starts through the briefing. **It 
 |---|---|---|
 | Today "Start ride" | – | route or world (or a free ride), workout (or none), bicycle |
 | Today "Next workout", a calendar entry, workout details "Ride" | workout | route or world, bicycle |
-| Route details "Go", Today "Ride again" | route | workout, bicycle |
+| Route details "Go" | route | workout, bicycle |
 
 - **Preview:** the route profile (`ui.route-profile`) and the workout chart (`ui.workout-chart`) one above the other, on the same time axis once both are chosen.
 - **Summary:** duration, distance, TSS, time per zone.

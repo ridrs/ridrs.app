@@ -26,8 +26,7 @@ Feature: Ride with the trainer connected to a companion
     Then the companion is shown as connected to "Pixel 8"
     When I press "Back"
     And I press the button at the end of the device setup
-    And I press "Start ride"
-    And I start a free ride in the briefing
+    And I start a free ride
     Then the power widget shows "220" "W"
     And the cadence widget shows "92" "rpm"
     When I close the ridrs app

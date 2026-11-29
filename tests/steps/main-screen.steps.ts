@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { type DataTable, Given, Then } from '@cucumber/cucumber';
 import { waitFor, within } from '@testing-library/dom';
 import { messages as menuMessages } from '../../plugins/ui-main-menu/client/i18n/index.ts';
+import configured from '../../plugins/ui-main-screen/layout.json' with { type: 'json' };
 import type { RidrsWorld } from '../support/world.ts';
 import { splitCsv } from './devices-and-metrics.steps.ts';
 
@@ -205,5 +208,32 @@ Then(
         `"${contribution}" is not shown`,
       ),
     );
+  },
+);
+
+Then(
+  "the main screen's layout places none of the tiles {string}",
+  function (this: RidrsWorld, contributions: string) {
+    const placed = configured.tiles.map((tile) => tile.contribution);
+    for (const contribution of splitCsv(contributions)) {
+      assert.ok(!placed.includes(contribution), `The layout places "${contribution}"`);
+    }
+  },
+);
+
+Then('ridrs has no plugin {string}', function (this: RidrsWorld, id: string) {
+  const dir = resolve(import.meta.dirname, '../../plugins', id);
+  assert.ok(!existsSync(resolve(dir, 'manifest.json')), `The plugin "${id}" still exists`);
+});
+
+Then(
+  'the manifest of {string} contributes no {string}',
+  async function (this: RidrsWorld, id: string, contribution: string) {
+    const { readFile } = await import('node:fs/promises');
+    const manifest = JSON.parse(
+      await readFile(resolve(import.meta.dirname, '../../plugins', id, 'manifest.json'), 'utf8'),
+    ) as { ui?: { contributions?: { id: string }[] } };
+    const ids = (manifest.ui?.contributions ?? []).map((c) => c.id);
+    assert.ok(!ids.includes(contribution), `"${id}" still contributes "${contribution}"`);
   },
 );

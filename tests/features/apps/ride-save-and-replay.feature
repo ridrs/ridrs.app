@@ -11,8 +11,7 @@ Feature: Ride, save, export and replay
     And the plugin "ui-hud-gauges" is disabled
     And the app stores its files in a fresh temporary data directory
     When I start the ridrs app with these options
-    And I press "Start ride"
-    And I start a free ride in the briefing
+    And I start a free ride
     Then the power widget shows "220" "W"
     When 5 seconds pass in real time
     And I press "Menu"
@@ -21,7 +20,7 @@ Feature: Ride, save, export and replay
     And the debriefing offers "Save" and "Delete"
     When I press "Save"
     Then the "main" screen is shown
-    And eventually the "ride-saved" panel shows a recording file and a FIT file
+    And eventually a recording file and a FIT file are saved
     And the saved FIT file is valid according to the official FIT SDK
     And the saved FIT file has at least 4 records with a power of 220 W
     When I run "ridrs-headless recording replay" on the saved recording

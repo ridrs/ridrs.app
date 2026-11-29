@@ -164,20 +164,6 @@ Then(
   },
 );
 
-Then('the start card notes {string}', async function (this: RidrsWorld, text: string) {
-  const note = await within(ui(this)).findByTestId('athlete-note');
-  await waitFor(() => assert.equal(note.textContent, text));
-});
-
-Then('the start card notes nothing', async function (this: RidrsWorld) {
-  // The card is there: it names the first thing every start has.
-  await within(ui(this)).findByTestId('start-ride');
-  // `ok`, not `equal`: a diff against the element found would print the whole page.
-  await waitFor(() =>
-    assert.ok(within(ui(this)).queryByTestId('athlete-note') === null, 'The card notes a problem'),
-  );
-});
-
 Then('the weight reads {string}', async function (this: RidrsWorld, value: string) {
   await waitFor(() =>
     assert.equal(within(shownScreen(this)).getByTestId('weight').textContent, value),

@@ -8,7 +8,7 @@ Feature: The rider chooses where the athlete profile comes from
   place. The test data source ("Fixture cloud") is a second provider.
 
   Background:
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-settings, profile-local" together with a test device plugin "test-device"
+    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-settings, profile-local" together with a test device plugin "test-device"
     And the test data source plugin is installed
     And the host has started
     And the main screen is 1400 px wide
@@ -71,17 +71,13 @@ Feature: The rider chooses where the athlete profile comes from
     Then the row "Athlete profile" shows the status "Not available"
     And the latest athlete handed to the next ride is from "fixture-cloud" without values
 
-  Scenario: An unavailable source gives the ride the defaults, and the start card says so
+  Scenario: An unavailable source gives the ride the defaults
     Given the test data source is unavailable
     And ridrs restarted
     And I reload the UI
-    Then the start card notes nothing
     When I press "Settings"
     And I press "Fixture cloud"
-    Then the start card notes "Your athlete profile is not available: the next ride uses default values."
-    And the latest athlete handed to the next ride is from "fixture-cloud" without values
-    When I press "ridrs (this device)"
-    Then the start card notes nothing
+    Then the latest athlete handed to the next ride is from "fixture-cloud" without values
 
   Scenario: The choice is made with the keyboard alone
     When I move the focus to "Settings"
@@ -102,6 +98,6 @@ Feature: The rider chooses where the athlete profile comes from
     And the row "Athletenprofil" shows the status "Bereit"
 
   Scenario: During a ride a change applies from the next ride
-    When I press "Start ride"
+    When I start a free ride
     And I press "Settings"
     Then the page says "A ride is under way: a new source applies from the next ride."

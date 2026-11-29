@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { type DataTable, Given, Then, When } from '@cucumber/cucumber';
+import { activityStartRequestedEvent } from '@ridrs/contracts';
 import { fireEvent, waitFor, within } from '@testing-library/dom';
 import type { RidrsWorld } from '../support/world.ts';
 
@@ -226,9 +227,8 @@ Then('the route card {string} has no profile', async function (this: RidrsWorld,
 });
 
 /**
- * Every ride starts through the briefing (structured-workouts.md, section 11): from Today's "Start
- * ride" it asks for the route and the workout. A free ride without a workout is what "Start ride"
- * started at once before the briefing.
+ * Every ride starts through the briefing (structured-workouts.md, section 11). The briefing still
+ * offers a free ride and no workout where nothing fixed them.
  */
 When('I start a free ride in the briefing', async function (this: RidrsWorld) {
   const shown = await within(ui(this)).findByTestId('briefing');
@@ -240,5 +240,16 @@ When('I start a free ride in the briefing', async function (this: RidrsWorld) {
     }
   }
   fireEvent.click(await within(shown).findByRole('button', { name: 'Start' }));
+  await this.settle();
+});
+
+/**
+ * A ride without a route and without a workout, for scenarios that need only a ride running. The
+ * main screen has no button for it any more (ADR 0125): a free ride starts from a route. So the step
+ * asks for the start as the UI would, through the UI bridge, and the briefing is left out.
+ */
+When('I start a free ride', async function (this: RidrsWorld) {
+  const host = this.nativeApp?.host ?? this.ensureHost();
+  host.publishEvent('ui-bridge', activityStartRequestedEvent, {});
   await this.settle();
 });
