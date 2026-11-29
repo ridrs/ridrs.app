@@ -10,7 +10,7 @@ Feature: Phase 6: from the next workout through the briefing to a ride the worko
   2026.
 
   Background:
-    Given the ridrs plugins "activity-session, recording-session, workout-player, control-erg, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-briefing, ui-route-profile, ui-activity-screen, ui-hud, ui-widget-workout, ui-workout-chart, ui-settings, ui-area-me, profile-local, planner-intervals-icu, ui-training-plan" together with the simulated intervals.icu
+    Given the ridrs plugins "activity-session, recording-session, workout-player, control-erg, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-briefing, ui-route-profile, ui-activity-screen, ui-hud, ui-widget-workout, ui-workout-chart, ui-settings, ui-area-me, profile-local, planner-intervals-icu, ui-training-plan, ui-next-ride" together with the simulated intervals.icu
     And the briefing fixture routes are installed
     And a test device plugin "test-device"
     And intervals.icu knows the athlete "Alex Rider" with an FTP of 250 W and a weight of 72 kg
@@ -29,7 +29,7 @@ Feature: Phase 6: from the next workout through the briefing to a ride the worko
     And the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown
-    When I move the focus to "Next workout: Sweet Spot 3x12, Today"
+    When I move the focus to "Start next ride"
     And I press Enter
     Then the briefing does not ask for the workout
     When I move the focus to "Short loop"

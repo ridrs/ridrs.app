@@ -8,6 +8,7 @@ export const de: Messages = {
   back: 'Zurück',
   ride: 'Fahren',
   rideThis: (name: string) => `${name} fahren`,
+  rideNext: 'Als nächste Fahrt',
   edit: 'Bearbeiten',
   export: 'Exportieren',
   exportMissing: 'Der Export von Workouts ist nicht installiert.',

@@ -29,7 +29,7 @@ Feature: The main screen's layout
     Then the main screen's breakpoint is "wide"
     And the main screen shows the tiles:
       | tile                          | columns |
-      | ui-tile-ride-start/ride-start | 12      |
+      | ui-tile-ride-start/ride-start | 4       |
       | ui-area-ride/ride-again       | 4       |
       | ui-area-ride/routes           | 12      |
 
@@ -40,7 +40,7 @@ Feature: The main screen's layout
     Given the plugin directory "tests/fixtures/plugins/extra-tile" is added and its plugin "fixture-ui-extra-tile" is started
     Then the main screen shows the tiles:
       | tile                          | columns |
-      | ui-tile-ride-start/ride-start | 12      |
+      | ui-tile-ride-start/ride-start | 4       |
       | ui-area-ride/ride-again       | 4       |
       | ui-area-ride/routes           | 12      |
     And no contribution "fixture-ui-extra-tile/extra" is mounted
@@ -54,7 +54,7 @@ Feature: The main screen's layout
     When the plugin "ui-tile-ride-start" is started
     Then the main screen shows the tiles:
       | tile                          | columns |
-      | ui-tile-ride-start/ride-start | 12      |
+      | ui-tile-ride-start/ride-start | 4       |
       | ui-area-ride/ride-again       | 4       |
       | ui-area-ride/routes           | 12      |
 

@@ -10,54 +10,54 @@ Feature: Connecting intervals.icu
   port 53682.
 
   Background:
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-tile-ride-start, ui-area-me, planner-intervals-icu, ui-training-plan" together with the simulated intervals.icu
+    Given the ridrs plugins "activity-session, ui-main-screen, ui-tile-ride-start, ui-area-me, planner-intervals-icu, ui-training-plan, ui-next-ride" together with the simulated intervals.icu
     And intervals.icu knows the athlete "Alex Rider" with an FTP of 250 W and a weight of 72 kg
     And the local time is "2026-11-04 08:00"
 
   Scenario: Without an account the main screen offers to connect
     Given the host has started
     And the ridrs UI is shown
-    Then the training tile offers a "Connect intervals.icu" button
+    Then the intervals.icu account in Me offers a "Connect intervals.icu" button
     And no request reached intervals.icu
 
   Scenario: Connecting signs in with PKCE as a public client
     Given the host has started
     And the ridrs UI is shown
-    When I press "Connect intervals.icu"
+    When I press "Connect intervals.icu" in Me
     Then the browser was opened at "https://intervals.icu/oauth/authorize" with:
       | client_id             | 1697                                  |
       | scope                 | SETTINGS:WRITE,CALENDAR:WRITE,WELLNESS:WRITE,LIBRARY:READ,ACTIVITY:WRITE |
       | code_challenge_method | S256                                  |
       | redirect_uri          | http://127.0.0.1:53682/oauth/callback |
     And the sign-in asked for a code challenge and a state
-    And the training tile shows "Connecting to intervals.icu…"
+    And the intervals.icu account in Me shows "Connecting to intervals.icu…"
     When the athlete approves the sign-in
     Then the code was exchanged with the verifier of the challenge and without a client secret
     And the secret store holds the intervals.icu token
-    And the training tile shows "Connected as Alex Rider"
+    And the intervals.icu account in Me shows "Connected as Alex Rider"
 
   Scenario: Declining the sign-in leaves the rider disconnected
     Given the host has started
     And the ridrs UI is shown
-    When I press "Connect intervals.icu"
+    When I press "Connect intervals.icu" in Me
     And the athlete declines the sign-in
-    Then the training tile shows "Sign-in cancelled"
-    And the training tile offers a "Connect intervals.icu" button
+    Then the intervals.icu account in Me shows "Sign-in cancelled"
+    And the intervals.icu account in Me offers a "Connect intervals.icu" button
     And the secret store holds no intervals.icu token
 
   Scenario: An answer with a different state is rejected
     Given the host has started
     And the ridrs UI is shown
-    When I press "Connect intervals.icu"
+    When I press "Connect intervals.icu" in Me
     And the browser returns a code with a different state
     Then no code was exchanged
-    And the training tile shows "Sign-in failed"
+    And the intervals.icu account in Me shows "Sign-in failed"
     And the secret store holds no intervals.icu token
 
   Scenario: The token stays secret
     Given the host has started
     And the ridrs UI is shown
-    When I press "Connect intervals.icu"
+    When I press "Connect intervals.icu" in Me
     And the athlete approves the sign-in
     Then no event on the bus contains the intervals.icu token
     And no app file contains the intervals.icu token
@@ -66,7 +66,7 @@ Feature: Connecting intervals.icu
     Given the secret store holds a token for intervals.icu
     When the host has started
     And the ridrs UI is shown
-    Then the training tile shows "Connected as Alex Rider"
+    Then the intervals.icu account in Me shows "Connected as Alex Rider"
     And the browser was not opened
 
   Scenario: A rejected token asks the rider to reconnect
@@ -74,7 +74,7 @@ Feature: Connecting intervals.icu
     And intervals.icu rejects the token
     When the host has started
     And the ridrs UI is shown
-    Then the training tile offers a "Reconnect intervals.icu" button
+    Then the intervals.icu account in Me offers a "Reconnect intervals.icu" button
     And the secret store holds no intervals.icu token
 
   Scenario: The Me area shows the account
@@ -91,7 +91,7 @@ Feature: Connecting intervals.icu
     And the ridrs UI is shown
     When I press "Profile"
     Then the Me area shows "intervals.icu · Not connected"
-    When I press "Connect intervals.icu"
+    When I press "Connect intervals.icu" in Me
     Then the Me area shows "Connecting to intervals.icu…"
     When the athlete approves the sign-in
     Then the Me area shows "Connected as Alex Rider"
@@ -106,43 +106,42 @@ Feature: Connecting intervals.icu
     And the secret store holds no intervals.icu token
     And the Me area offers a "Connect intervals.icu" button
 
-  Scenario: The workout details offer no Disconnect
+  Scenario: The account in the Me area offers Refresh beside Disconnect
     Given the secret store holds a token for intervals.icu
     And the host has started
     And the ridrs UI is shown
-    When I open the next workout
-    Then the page offers a "Refresh" button
-    And the page offers no "Disconnect intervals.icu" button
+    Then the intervals.icu account in Me offers a "Refresh" button
+    And the intervals.icu account in Me offers a "Disconnect intervals.icu" button
 
   Scenario: Where the system hands ridrs deep links to the app, the sign-in goes through the relay
     Given the system hands ridrs deep links to the app
     And the host has started
     And the ridrs UI is shown
-    When I press "Connect intervals.icu"
+    When I press "Connect intervals.icu" in Me
     Then the browser was opened at "https://intervals.icu/oauth/authorize" with:
       | redirect_uri | https://ridrs.app/intervals/oauth/callback |
     When the athlete approves the sign-in
     Then the sign-in came back as a deep link
     And the code was exchanged with the verifier of the challenge and without a client secret
-    And the training tile shows "Connected as Alex Rider"
+    And the intervals.icu account in Me shows "Connected as Alex Rider"
 
   Scenario: A deep link with a different state is rejected like a loopback answer
     Given the system hands ridrs deep links to the app
     And the host has started
     And the ridrs UI is shown
-    When I press "Connect intervals.icu"
+    When I press "Connect intervals.icu" in Me
     And the browser returns a code with a different state
     Then no code was exchanged
-    And the training tile shows "Sign-in failed"
+    And the intervals.icu account in Me shows "Sign-in failed"
     And the secret store holds no intervals.icu token
 
   Scenario: The relay's page is told when the sign-in is complete
     Given the system hands ridrs deep links to the app
     And the host has started
     And the ridrs UI is shown
-    When I press "Connect intervals.icu"
+    When I press "Connect intervals.icu" in Me
     And the athlete approves the sign-in
-    Then the training tile shows "Connected as Alex Rider"
+    Then the intervals.icu account in Me shows "Connected as Alex Rider"
     And the relay was told the sign-in succeeded
 
   Scenario: The relay's page is told when the code exchange fails
@@ -150,9 +149,9 @@ Feature: Connecting intervals.icu
     And intervals.icu refuses the code
     And the host has started
     And the ridrs UI is shown
-    When I press "Connect intervals.icu"
+    When I press "Connect intervals.icu" in Me
     And the athlete approves the sign-in
-    Then the training tile shows "Sign-in failed"
+    Then the intervals.icu account in Me shows "Sign-in failed"
     And the relay was told the sign-in failed
 
   Scenario: A registration that fails does not turn the sign-in into a failure
@@ -160,34 +159,34 @@ Feature: Connecting intervals.icu
     And the relay cannot be reached
     And the host has started
     And the ridrs UI is shown
-    When I press "Connect intervals.icu"
+    When I press "Connect intervals.icu" in Me
     And the athlete approves the sign-in
-    Then the training tile shows "Connected as Alex Rider"
+    Then the intervals.icu account in Me shows "Connected as Alex Rider"
 
   Scenario: A relay that cannot take the result does not fail the connect
     Given the system hands ridrs deep links to the app
     And the relay fails to take sign-in results
     And the host has started
     And the ridrs UI is shown
-    When I press "Connect intervals.icu"
+    When I press "Connect intervals.icu" in Me
     And the athlete approves the sign-in
-    Then the training tile shows "Connected as Alex Rider"
+    Then the intervals.icu account in Me shows "Connected as Alex Rider"
     And the relay was asked for the sign-in result once
     And the secret store holds the intervals.icu token
 
   Scenario: The loopback sign-in tells the relay nothing
     Given the host has started
     And the ridrs UI is shown
-    When I press "Connect intervals.icu"
+    When I press "Connect intervals.icu" in Me
     And the athlete approves the sign-in
-    Then the training tile shows "Connected as Alex Rider"
+    Then the intervals.icu account in Me shows "Connected as Alex Rider"
     And the relay was told nothing of the sign-in
 
   Scenario: A state that does not match is not reported
     Given the system hands ridrs deep links to the app
     And the host has started
     And the ridrs UI is shown
-    When I press "Connect intervals.icu"
+    When I press "Connect intervals.icu" in Me
     And the browser returns a code with a different state
-    Then the training tile shows "Sign-in failed"
+    Then the intervals.icu account in Me shows "Sign-in failed"
     And the relay was told nothing of the sign-in

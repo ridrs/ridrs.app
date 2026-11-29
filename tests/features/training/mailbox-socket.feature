@@ -10,7 +10,7 @@ Feature: The app keeps a socket to the relay and hears of changes at once
   November 2026.
 
   Background:
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-settings, ui-area-me, profile-local, planner-intervals-icu, ui-training-plan" together with the simulated intervals.icu
+    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-settings, ui-area-me, profile-local, planner-intervals-icu, ui-training-plan, ui-next-ride" together with the simulated intervals.icu
     And the relay offers a socket
     And a test device plugin "test-device"
     And intervals.icu knows the athlete "Alex Rider" with an FTP of 250 W and a weight of 72 kg
@@ -20,9 +20,9 @@ Feature: The app keeps a socket to the relay and hears of changes at once
     And the local time is "2026-11-04 08:00"
     And the host has started
     And the ridrs UI is shown
-    When I press "Connect intervals.icu"
+    When I press "Connect intervals.icu" in Me
     And the athlete approves the sign-in
-    Then the training tile shows "Connected as Alex Rider"
+    Then the intervals.icu account in Me shows "Connected as Alex Rider"
     And the app holds a socket to the relay
     And the simulated intervals.icu forgets the requests so far
     And the relay forgets the requests so far
@@ -33,7 +33,7 @@ Feature: The app keeps a socket to the relay and hears of changes at once
       { "events": [ { "id": 71001, "category": "WORKOUT", "type": "Ride", "name": "Webhook Tempo",
           "start_date_local": "2026-11-04T00:00:00", "moving_time": 2400 } ], "deleted_events": [] }
       """
-    Then the next workout card shows "Webhook Tempo" at once
+    Then the next ride shows "Webhook Tempo" at once
     And intervals.icu received 0 requests
     And the relay holds 0 events
     And the relay received 0 requests "POST /updates/ack"
@@ -46,7 +46,7 @@ Feature: The app keeps a socket to the relay and hears of changes at once
           "start_date_local": "2026-11-04T00:00:00", "moving_time": 2400 } ], "deleted_events": [] }
       """
     Then the relay accepted 2 sockets
-    And the next workout card shows "Webhook Tempo" at once
+    And the next ride shows "Webhook Tempo" at once
     And the relay received 1 requests "GET /updates"
     And the relay holds 0 events
     And intervals.icu received 0 requests

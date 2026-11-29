@@ -6,7 +6,7 @@ Feature: A ridrs://activity link opens the debriefing of that ride
   rides that do not exist, or of another shape, never reach the state.
 
   Background:
-    Given the ridrs plugins "activity-session, recording-session, export-fit, ui-main-screen, ui-tile-ride-start, ui-activity-screen, ui-debriefing, planner-intervals-icu, ui-training-plan" together with the simulated intervals.icu
+    Given the ridrs plugins "activity-session, recording-session, export-fit, ui-main-screen, ui-tile-ride-start, ui-activity-screen, ui-debriefing, planner-intervals-icu, ui-training-plan, ui-next-ride, ui-area-me" together with the simulated intervals.icu
     And a test link plugin
     And the local time is "2026-11-04 08:00"
     And the secret store holds a token for intervals.icu

@@ -12,7 +12,7 @@ Feature: The reads and writes to intervals.icu keep to a budget
   2026.
 
   Background:
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-settings, ui-area-training, ui-area-me, profile-local, planner-intervals-icu, ui-training-plan" together with the simulated intervals.icu
+    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-settings, ui-area-training, ui-area-me, profile-local, planner-intervals-icu, ui-training-plan, ui-next-ride" together with the simulated intervals.icu
     And a test device plugin "test-device"
     And intervals.icu knows the athlete "Alex Rider" with an FTP of 250 W and a weight of 72 kg
     And intervals.icu has the library:
@@ -34,7 +34,7 @@ Feature: The reads and writes to intervals.icu keep to a budget
     Given the plan cache of intervals.icu was read 5 minutes ago and plans "Endurance" on "2026-11-04"
     And the host has started
     And the ridrs UI is shown
-    Then the next workout card shows:
+    Then the next ride shows the planned workout:
       | name | Endurance |
     And intervals.icu received 0 requests
 
@@ -43,7 +43,7 @@ Feature: The reads and writes to intervals.icu keep to a budget
     And intervals.icu holds back its answers to reads
     And the host has started
     And the ridrs UI is shown
-    Then the next workout card shows:
+    Then the next ride shows the planned workout:
       | name | Endurance |
     When intervals.icu answers its reads
     Then intervals.icu received 4 requests
@@ -142,11 +142,11 @@ Feature: The reads and writes to intervals.icu keep to a budget
     Given intervals.icu asks for 120 seconds of rest
     And the host has started
     And the ridrs UI is shown
-    Then the training tile shows "intervals.icu asks for a pause: too many requests."
+    Then the intervals.icu account in Me shows "intervals.icu asks for a pause: too many requests."
 
   Scenario: The refresh button rests for a minute
     Given the host has started
     And the ridrs UI is shown
-    When I open the next workout
+    When I press "Profile"
     And I press "Refresh"
     Then the button "Refresh" is disabled

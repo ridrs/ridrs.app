@@ -13,7 +13,7 @@ Feature: A library workout is planned on a day in the chosen calendar
   2026.
 
   Background:
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-settings, ui-area-training, library-ridrs, ui-area-me, profile-local, planner-intervals-icu, ui-training-plan, ui-workout-chart" together with the simulated intervals.icu
+    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-settings, ui-area-training, library-ridrs, ui-area-me, profile-local, planner-intervals-icu, ui-training-plan, ui-workout-chart, ui-next-ride" together with the simulated intervals.icu
     And a test device plugin "test-device"
     And intervals.icu knows the athlete "Alex Rider" with an FTP of 250 W and a weight of 72 kg
     And intervals.icu has the library:
@@ -49,10 +49,10 @@ Feature: A library workout is planned on a day in the chosen calendar
       | -        | 4m       | 55%    |
       | cooldown | 5m       | 60-40% |
     When I press Back
-    Then the next workout card shows:
+    Then the next ride shows the planned workout:
       | day  | Tomorrow        |
       | name | Sweet Spot 3x12 |
-    And the next workout card shows a workout chart of 8 steps
+    And the next ride shows a workout chart of 8 steps
 
   Scenario: A workout dropped on a day is shown at once, as saving, until intervals.icu answers
     Given intervals.icu holds back its answers to writes
@@ -86,7 +86,7 @@ Feature: A library workout is planned on a day in the chosen calendar
       - Spin down. <!> 5m ramp 65-45% intensity=cooldown
       """
     When I press Back
-    Then the next workout card shows:
+    Then the next ride shows the planned workout:
       | day  | Tomorrow      |
       | name | Sweet Spot 3×12 |
 
@@ -101,9 +101,7 @@ Feature: A library workout is planned on a day in the chosen calendar
         ]
       }
       """
-    And I open the next workout
-    And I press "Refresh"
-    And I press Back
+    And I refresh the plan of intervals.icu in Me
     When I press "Training"
     And I drag the workout "Sweet Spot 3x12" onto "Thursday"
     Then the event created in intervals.icu has the workout document of the library workout "Sweet Spot 3x12"
@@ -112,29 +110,25 @@ Feature: A library workout is planned on a day in the chosen calendar
     Given intervals.icu plans:
       | date       | type | name         | duration | load |
       | 2026-11-05 | Ride | Threshold 20 | 1h       | 80   |
-    And I open the next workout
-    And I press "Refresh"
-    And I press Back
-    Then the next workout card shows:
+    And I refresh the plan of intervals.icu in Me
+    Then the next ride shows the planned workout:
       | name | Threshold 20 |
     When the rider moves the planned workout "Threshold 20" of "intervals.icu" to "2026-11-07"
     Then intervals.icu received "PUT" for the event "Threshold 20" with the body:
       | start_date_local | 2026-11-07T00:00:00 |
-    And the next workout card shows:
+    And the next ride shows the planned workout:
       | day | Sat 7 Nov |
 
   Scenario: A planned workout is removed
     Given intervals.icu plans:
       | date       | type | name         | duration | load |
       | 2026-11-05 | Ride | Threshold 20 | 1h       | 80   |
-    And I open the next workout
-    And I press "Refresh"
-    And I press Back
-    Then the next workout card shows:
+    And I refresh the plan of intervals.icu in Me
+    Then the next ride shows the planned workout:
       | name | Threshold 20 |
     When the rider removes the planned workout "Threshold 20" of "intervals.icu"
     Then intervals.icu received "DELETE" for the event "Threshold 20"
-    And the training tile shows "No workout planned"
+    And the next ride reads "No workout planned"
 
   Scenario: When intervals.icu cannot be reached nothing is planned
     Given intervals.icu cannot be reached for writes
@@ -143,7 +137,7 @@ Feature: A library workout is planned on a day in the chosen calendar
     Then the page says "intervals.icu could not be reached: nothing was planned."
     And the calendar day "Wednesday" lists no "Sweet Spot 3x12"
     When I press Back
-    Then the training tile shows "No workout planned"
+    Then the next ride reads "No workout planned"
 
   Scenario: A token without the scope asks the rider to connect again
     Given intervals.icu rejects writes with 403
@@ -161,7 +155,7 @@ Feature: A library workout is planned on a day in the chosen calendar
     Then the calendar day "Thursday" lists "Sweet Spot 3x12"
     And intervals.icu received no write to its events
     When I press Back
-    Then the next workout card shows:
+    Then the next ride shows the planned workout:
       | day  | Tomorrow        |
       | name | Sweet Spot 3x12 |
 
@@ -174,9 +168,7 @@ Feature: A library workout is planned on a day in the chosen calendar
     Given intervals.icu plans:
       | date       | type | name         | duration | load |
       | 2026-11-05 | Ride | Threshold 20 | 1h       | 80   |
-    And I open the next workout
-    And I press "Refresh"
-    And I press Back
+    And I refresh the plan of intervals.icu in Me
     When I press "Training"
     And I drag the planned workout "Threshold 20" onto "Saturday"
     Then intervals.icu received "PUT" for the event "Threshold 20" with the body:
@@ -186,9 +178,7 @@ Feature: A library workout is planned on a day in the chosen calendar
     Given intervals.icu plans:
       | date       | type | name         | duration | load |
       | 2026-11-10 | Ride | Threshold 20 | 1h       | 80   |
-    And I open the next workout
-    And I press "Refresh"
-    And I press Back
+    And I refresh the plan of intervals.icu in Me
     When I press "Training"
     And I press "Next week"
     Then the calendar day "Tuesday" lists "Threshold 20"

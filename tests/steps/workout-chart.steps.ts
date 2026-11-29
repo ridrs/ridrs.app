@@ -284,7 +284,7 @@ async function tileChart(world: RidrsWorld): Promise<HTMLElement> {
 }
 
 Then(
-  'the next workout card shows a workout chart of {int} steps',
+  'the next ride shows a workout chart of {int} steps',
   async function (this: RidrsWorld, count: number) {
     const drawn = await tileChart(this);
     await waitFor(() =>
@@ -298,7 +298,7 @@ Then(
 );
 
 Then(
-  'the next workout card shows a workout chart saying {string}',
+  'the next ride shows a workout chart saying {string}',
   async function (this: RidrsWorld, facts: string) {
     const drawn = await tileChart(this);
     await waitFor(() =>
@@ -307,7 +307,7 @@ Then(
   },
 );
 
-Then('the next workout card shows no workout chart', async function (this: RidrsWorld) {
+Then('the next ride shows no workout chart', async function (this: RidrsWorld) {
   await within(ui(this)).findByTestId('next-workout');
   await this.settle();
   await waitFor(() => assert.equal(ui(this).querySelector('[data-testid="workout-chart"]'), null));

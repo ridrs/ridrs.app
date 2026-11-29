@@ -381,9 +381,12 @@ export {
 export {
   NEXT_RIDE_KEY,
   type NextRide,
+  type NextRideChange,
+  nextRideChangeSchema,
   nextRideSchema,
   nextRideSetService,
   nextRideState,
+  plannedEntryKey,
   rodeNextRide,
 } from './next-ride.ts';
 export {

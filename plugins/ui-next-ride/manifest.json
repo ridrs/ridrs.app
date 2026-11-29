@@ -14,6 +14,12 @@
   "state": {
     "owns": [
       "ride.next"
+    ],
+    "watches": [
+      "data.source",
+      "training.calendar",
+      "training.history",
+      "trash.item"
     ]
   },
   "services": {
@@ -26,20 +32,27 @@
     "contributions": [
       {
         "id": "next-ride",
-        "extensionPoint": "menu/section",
-        "export": "NextRideSection"
+        "extensionPoint": "main/tile",
+        "export": "NextRideTile"
       }
     ],
     "state": [
       "app.language",
+      "athlete.profile",
+      "data.source",
       "ride.next",
       "route.offer",
       "training.calendar",
-      "training.library"
+      "training.history",
+      "training.library",
+      "trash.item"
     ],
     "calls": [
       "ride.next-set",
       "ride.briefing-set"
+    ],
+    "uses": [
+      "ui.workout-chart"
     ]
   }
 }

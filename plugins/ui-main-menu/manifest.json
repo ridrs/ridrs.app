@@ -17,7 +17,6 @@
         "export": "MainMenu",
         "extensionPoints": [
           "menu/item",
-          "menu/section",
           "menu/footer"
         ]
       }

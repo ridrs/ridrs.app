@@ -11,7 +11,7 @@ Feature: The relay's mailbox tells the app what changed on Strava
   November 2026.
 
   Background:
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-settings, ui-area-training, ui-area-me, profile-local, planner-strava, ui-strava, ui-training-plan" together with the simulated Strava
+    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-settings, ui-area-training, ui-area-me, profile-local, planner-strava, ui-strava, ui-training-plan, ui-next-ride" together with the simulated Strava
     And a test device plugin "test-device"
     And Strava knows the athlete "Alex" "Rider" with an FTP of 250 W and a weight of 72 kg
     And Strava has done:

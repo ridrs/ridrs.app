@@ -15,10 +15,11 @@ function hero(world: RidrsWorld): HTMLElement {
 }
 
 /** Sets the next ride as the menu does after a drop: through `ride.next-set`, as a UI client. */
-async function setNextRide(world: RidrsWorld, ride: object): Promise<void> {
+/** Changes the next ride as its tile does (ADR 0123): what the rider did, the owner the rest. */
+async function setNextRide(world: RidrsWorld, change: object): Promise<void> {
   await world
     .ensureHost()
-    .callService('ride.next-set', { key: 'next', ride }, { pluginId: 'ui-bridge' });
+    .callService('ride.next-set', { key: 'next', change }, { pluginId: 'ui-bridge' });
   await world.flushState();
   await world.settle();
 }
@@ -31,6 +32,7 @@ When("the next ride's route is {string}", async function (this: RidrsWorld, titl
   // The fixture's route ids are their titles in lower case, words joined by dashes.
   const route = title.toLowerCase().replaceAll(' ', '-');
   await setNextRide(this, {
+    action: 'set',
     route: {
       offer: `fixture-hero/${route}`,
       world: { landscape: 'fixture-hero/landscape', route },
@@ -40,7 +42,7 @@ When("the next ride's route is {string}", async function (this: RidrsWorld, titl
 });
 
 When('the next ride holds no route any more', async function (this: RidrsWorld) {
-  await setNextRide(this, {});
+  await setNextRide(this, { action: 'remove', part: 'route' });
 });
 
 Then("the hero shows ridrs' own picture", async function (this: RidrsWorld) {

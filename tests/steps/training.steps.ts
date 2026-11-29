@@ -22,7 +22,9 @@ import {
 } from '../support/simulated-intervals-icu.ts';
 import type { RidrsWorld } from '../support/world.ts';
 import { useRealPlugins } from './devices-and-metrics.steps.ts';
+import { press } from './keyboard.steps.ts';
 import { savedRides } from './recording.steps.ts';
+import { showUi } from './ui.steps.ts';
 
 /** The secret store entry of ADR 0048. */
 const TOKEN_KEY = 'intervals-icu.token';
@@ -51,18 +53,18 @@ function ui(world: RidrsWorld): HTMLElement {
   return view.root;
 }
 
-async function trainingTile(world: RidrsWorld): Promise<HTMLElement> {
+/** The next ride (ADR 0123): the tile on the Ride page that shows the planned workout now. */
+async function nextRideTile(world: RidrsWorld): Promise<HTMLElement> {
   return await waitFor(() => {
-    const tile = ui(world).querySelector<HTMLElement>(
-      '[data-tile="ui-training-plan/next-workout"]',
-    );
-    assert.ok(tile, 'No training tile on the main screen');
+    const tile = ui(world).querySelector<HTMLElement>('[data-tile="ui-next-ride/next-ride"]');
+    assert.ok(tile, 'No next ride on the Ride page');
     return tile;
   });
 }
 
+/** The planned workout the next ride shows: the one in it, else the next planned one. */
 async function card(world: RidrsWorld): Promise<HTMLElement> {
-  return within(await trainingTile(world)).findByTestId('next-workout');
+  return within(await nextRideTile(world)).findByTestId('next-workout');
 }
 
 /** Local midnight of `date` plus `time`: "today" is the rider's local date (ADR 0048). */
@@ -416,11 +418,6 @@ When('a ride is saved', async function (this: RidrsWorld) {
   await this.flushState();
 });
 
-When('I open the next workout', async function (this: RidrsWorld) {
-  fireEvent.click(await card(this));
-  await this.settle();
-});
-
 // ---- intervals.icu -----------------------------------------------------------------------
 
 Then('no request reached intervals.icu', async function (this: RidrsWorld) {
@@ -676,27 +673,100 @@ Then('no app file contains the intervals.icu token', async function (this: Ridrs
 
 // ---- The training tile and the card ---------------------------------------------------------
 
-Then('the training tile shows {string}', async function (this: RidrsWorld, text: string) {
-  const panel = await trainingTile(this);
-  await waitFor(() => assert.ok(textOf(panel).includes(text), `"${textOf(panel)}"`));
+When('ridrs is opened again at {string}', async function (this: RidrsWorld, text: string) {
+  const [date = '', time] = text.split(' ');
+  this.fakeClock ??= FakeTimers.install({ toFake: ['Date'], shouldAdvanceTime: true });
+  this.fakeClock.setSystemTime(localTime(date, time));
+  await this.disposeHost();
+  await this.ensureHost().start();
+  await this.settle();
+  for (const view of this.uiViews.splice(0)) {
+    view.dispose();
+    view.root.remove();
+  }
+  showUi(this);
+  await this.settle();
 });
 
 Then(
-  'the training tile offers a {string} button',
-  async function (this: RidrsWorld, label: string) {
-    await within(await trainingTile(this)).findByRole('button', { name: label });
+  'intervals.icu was asked for the planned workouts from {string} to {string}',
+  async function (this: RidrsWorld, oldest: string, newest: string) {
+    const simulation = intervals(this);
+    const asked = () =>
+      simulation.requests
+        .map((request) => new URL(request.url))
+        .filter((url) => url.pathname === '/api/v1/athlete/0/events')
+        .map((url) => `${url.searchParams.get('oldest')}..${url.searchParams.get('newest')}`);
+    await this.waitForIo(() => asked().length > 0, 'a read of the plan');
+    assert.ok(asked().includes(`${oldest}..${newest}`), `Asked: ${asked().join(', ')}`);
   },
 );
 
-/** Checked once the tile shows its card: what it offers then is what it offers. */
+// ---- The account of intervals.icu in Me (ADR 0123) ---------------------------------------
+
+/**
+ * Runs `look` on the account of intervals.icu in the Me area: opened with "Profile" when it is not
+ * shown, and closed again with Back afterwards, so the scenario goes on where it was.
+ */
+async function inMe<T>(world: RidrsWorld, look: (account: HTMLElement) => Promise<T>): Promise<T> {
+  const shown = () => ui(world).querySelector<HTMLElement>('[data-testid="intervals-connection"]');
+  const opened = shown() === null;
+  if (opened) {
+    fireEvent.click(await within(ui(world)).findByRole('button', { name: 'Profile' }));
+    await world.settle();
+  }
+  const account = await waitFor(() => {
+    const found = shown();
+    assert.ok(found, 'No account of intervals.icu in the Me area');
+    return found;
+  });
+  const result = await look(account);
+  if (opened) await press(world, 'Escape');
+  return result;
+}
+
 Then(
-  'the training tile offers no {string} button',
-  async function (this: RidrsWorld, label: string) {
-    const panel = await trainingTile(this);
-    await within(panel).findByTestId('next-workout');
-    assert.equal(within(panel).queryByRole('button', { name: label }), null);
+  'the intervals.icu account in Me shows {string}',
+  async function (this: RidrsWorld, text: string) {
+    await inMe(this, () =>
+      waitFor(() => {
+        const account = ui(this).querySelector('[data-testid="intervals-connection"]');
+        assert.ok(account && textOf(account).includes(text), `"${account ? textOf(account) : ''}"`);
+      }),
+    );
   },
 );
+
+Then(
+  'the intervals.icu account in Me offers a {string} button',
+  async function (this: RidrsWorld, label: string) {
+    await inMe(this, (account) => within(account).findByRole('button', { name: label }));
+  },
+);
+
+Then(
+  'the intervals.icu account in Me offers no {string} button',
+  async function (this: RidrsWorld, label: string) {
+    await inMe(this, async (account) => {
+      await this.settle();
+      assert.equal(within(account).queryByRole('button', { name: label }), null);
+    });
+  },
+);
+
+When('I press {string} in Me', async function (this: RidrsWorld, name: string) {
+  await inMe(this, async (account) => {
+    fireEvent.click(await within(account).findByRole('button', { name }));
+    await this.settle();
+  });
+});
+
+When('I refresh the plan of intervals.icu in Me', async function (this: RidrsWorld) {
+  await inMe(this, async (account) => {
+    fireEvent.click(await within(account).findByRole('button', { name: 'Refresh' }));
+    await this.settle();
+  });
+});
 
 // ---- The account in the Me area ---------------------------------------------------------------
 
@@ -720,16 +790,19 @@ Then('the Me area offers a {string} button', async function (this: RidrsWorld, l
   await within(await meConnection(this)).findByRole('button', { name: label });
 });
 
-Then('the next workout card shows:', async function (this: RidrsWorld, table: DataTable) {
-  for (const [field, expected] of table.raw()) {
-    await waitFor(async () => {
-      const value = within(await card(this)).getByTestId(`next-workout-${field}`);
-      assert.equal(textOf(value), expected);
-    });
-  }
-});
+Then(
+  'the next ride shows the planned workout:',
+  async function (this: RidrsWorld, table: DataTable) {
+    for (const [field, expected] of table.raw()) {
+      await waitFor(async () => {
+        const value = within(await card(this)).getByTestId(`next-workout-${field}`);
+        assert.equal(textOf(value), expected);
+      });
+    }
+  },
+);
 
-Then('the focus is on the next workout card', async function (this: RidrsWorld) {
+Then('the focus is on the next ride', async function (this: RidrsWorld) {
   const found = await card(this);
   assert.equal(document.activeElement, found);
 });
@@ -1423,15 +1496,12 @@ Then('the relay accepted {int} sockets', async function (this: RidrsWorld, expec
   assert.equal(mailbox.accepted, expected);
 });
 
-Then(
-  'the next workout card shows {string} at once',
-  async function (this: RidrsWorld, name: string) {
-    await waitFor(
-      () => assert.equal(textOf(within(ui(this)).getByTestId('next-workout')).includes(name), true),
-      { timeout: 4000 },
-    );
-  },
-);
+Then('the next ride shows {string} at once', async function (this: RidrsWorld, name: string) {
+  await waitFor(
+    () => assert.equal(textOf(within(ui(this)).getByTestId('next-workout')).includes(name), true),
+    { timeout: 4000 },
+  );
+});
 
 Then(
   'the upload of the last ride has an external id the relay accepts',

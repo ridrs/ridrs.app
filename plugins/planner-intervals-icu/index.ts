@@ -92,7 +92,7 @@ const SITE = 'https://intervals.icu';
 const CALLBACK_PATH = '/oauth/callback';
 /** The redirect URI of the relay, registered with the OAuth client: it bounces to `ridrs://oauth/intervals`. */
 const RELAY_CALLBACK_PATH = '/intervals/oauth/callback';
-/** The planned workouts of today and the next 13 days. */
+/** The planned workouts of today and the next 13 days, and of the 13 days before (ADR 0123). */
 const PLAN_DAYS = 14;
 const TOKEN_KEY = 'intervals-icu.token';
 const CACHE_FILE = 'training/intervals-icu-plan.json';
@@ -102,8 +102,11 @@ const LABEL = 'intervals.icu';
 /** How many days of done rides are read. */
 const HISTORY_DAYS = 14;
 
-/** The planned workouts a start reads: today and the next 13 days. */
-const planWindow = (now: number) => ({ oldest: localDate(now), newest: localDate(now, PLAN_DAYS - 1) });
+/**
+ * The planned workouts a start reads: today and the next 13 days, and the 13 days before, as the
+ * rides are read: a missed workout can be caught up, and the ride that did it is at hand (ADR 0123).
+ */
+const planWindow = (now: number) => ({ oldest: localDate(now, -(HISTORY_DAYS - 1)), newest: localDate(now, PLAN_DAYS - 1) });
 /** The rides a start reads: the last 13 days and today. */
 const historyWindow = (now: number) => ({ oldest: localDate(now, -(HISTORY_DAYS - 1)), newest: localDate(now) });
 

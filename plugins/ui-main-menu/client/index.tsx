@@ -14,8 +14,8 @@ const LOGO_MARK = new URL('./assets/logo-mark.svg', import.meta.url).href;
 
 /**
  * The menu runs across the top of the main screen (ADR 0120): the brand, then the entries, then at
- * its end the next ride (`menu/section`) and the footer (`menu/footer`: the jobs and the trash, ADR
- * 0096), next to the global actions. Entries of `menu/item` follow one contract (ADR 0058): a
+ * its end the footer (`menu/footer`: the jobs and the trash, ADR 0096), next to the global actions;
+ * the next ride is a tile on the Ride page (ADR 0123). Entries of `menu/item` follow one contract (ADR 0058): a
  * `button[data-menu-item]` holding an icon `[data-menu-icon]` and a label `[data-menu-label]`; the
  * menu styles them all alike, as tabs. The footer's entries of that contract are round buttons
  * like the global actions; their labels leave the view but stay the buttons' names.
@@ -27,11 +27,11 @@ const CSS = `
 .mm-brand-mark { display: none; }
 .mm-list { display: flex; flex-direction: row; align-items: center; gap: 4px; min-width: 0; }
 .mm-list .mm-list, .mm-list [data-contribution] { display: contents; }
-/* At the end, together, next to the global actions: the next ride and the footer. */
+/* At the end, next to the global actions: the footer. */
 .mm-end { margin-left: auto; display: flex; flex-direction: row; align-items: center; gap: 10px; min-width: 0; }
-.mm-section:empty, .mm-footer:empty { display: none; }
+.mm-footer:empty { display: none; }
 .mm-footer { display: flex; flex-direction: row; gap: 10px; }
-.mm-section [data-contribution], .mm-footer [data-contribution] { display: contents; }
+.mm-footer [data-contribution] { display: contents; }
 
 /* An entry: a tab with its icon and label; the page's own has its label in volt and a volt line
    under it. Nothing is clipped, so the focus ring is always whole. */
@@ -71,10 +71,8 @@ function MainMenuView({ ctx }: { readonly ctx: UiContext }) {
   const items = useRef<HTMLDivElement>(null);
   // The areas' entries; the menu does not know them.
   useEffect(() => (items.current ? ctx.slot('menu/item', items.current) : undefined), [ctx]);
-  // At the end: the next ride, the jobs and the bin, also unknown to the menu.
-  const section = useRef<HTMLDivElement>(null);
+  // At the end: the jobs and the bin, also unknown to the menu.
   const footer = useRef<HTMLDivElement>(null);
-  useEffect(() => (section.current ? ctx.slot('menu/section', section.current) : undefined), [ctx]);
   useEffect(() => (footer.current ? ctx.slot('menu/footer', footer.current) : undefined), [ctx]);
 
   return (
@@ -84,7 +82,6 @@ function MainMenuView({ ctx }: { readonly ctx: UiContext }) {
       <img className="mm-brand-mark" src={LOGO_MARK} alt="" aria-hidden="true" />
       <div ref={items} className="mm-list" data-testid="slot-menu-item" />
       <div className="mm-end">
-        <div ref={section} className="mm-section" data-testid="slot-menu-section" />
         <div ref={footer} className="mm-footer" data-testid="slot-menu-footer" />
       </div>
     </nav>

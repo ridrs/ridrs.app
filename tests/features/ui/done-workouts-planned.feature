@@ -9,7 +9,7 @@ Feature: A ride done from a planned entry is listed as that plan's ride
   2026.
 
   Background:
-    Given the ridrs plugins "activity-session, recording-session, export-fit, history-ridrs, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-briefing, ui-route-profile, ui-activity-screen, ui-debriefing, ui-settings, ui-area-training, ui-area-me, profile-local, planner-intervals-icu, ui-training-plan" together with the simulated intervals.icu
+    Given the ridrs plugins "activity-session, recording-session, export-fit, history-ridrs, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-briefing, ui-route-profile, ui-activity-screen, ui-debriefing, ui-settings, ui-area-training, ui-area-me, profile-local, planner-intervals-icu, ui-training-plan, ui-next-ride" together with the simulated intervals.icu
     And the briefing fixture routes are installed
     And a test device plugin "test-device"
     And intervals.icu knows the athlete "Alex Rider" with an FTP of 250 W and a weight of 72 kg
@@ -28,7 +28,7 @@ Feature: A ride done from a planned entry is listed as that plan's ride
     And the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown
-    When I move the focus to "Next workout: Sweet Spot 3x12, Today"
+    When I move the focus to "Start next ride"
     And I press Enter
     And I move the focus to "Short loop"
     And I press Enter

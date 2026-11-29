@@ -7,7 +7,7 @@ Feature: The rider chooses which connected services receive finished rides
   service that has not received the ride yet.
 
   Background:
-    Given the ridrs plugins "activity-session, recording-session, export-fit, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-activity-screen, ui-debriefing, ui-settings, planner-intervals-icu, ui-training-plan" together with the simulated intervals.icu
+    Given the ridrs plugins "activity-session, recording-session, export-fit, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-activity-screen, ui-debriefing, ui-settings, planner-intervals-icu, ui-training-plan, ui-next-ride, ui-area-me" together with the simulated intervals.icu
     And a test device plugin "test-device"
     And the second upload target plugin is installed
     And intervals.icu knows the athlete "Alex Rider" with an FTP of 250 W and a weight of 72 kg

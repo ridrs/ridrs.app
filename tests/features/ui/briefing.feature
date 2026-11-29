@@ -12,7 +12,7 @@ Feature: The briefing before every ride
   devices are fixtures. It is Wednesday 4 November 2026.
 
   Background:
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-briefing, ui-route-profile, ui-workout-chart, ui-garage, ui-devices, ui-area-ride, ui-route-profile, ui-landscape-demo, ui-area-training, library-ridrs, ui-area-me, ui-settings, profile-local, planner-intervals-icu, ui-training-plan, ui-workout-details" together with the simulated intervals.icu
+    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-briefing, ui-route-profile, ui-workout-chart, ui-garage, ui-devices, ui-area-ride, ui-route-profile, ui-landscape-demo, ui-area-training, library-ridrs, ui-area-me, ui-settings, profile-local, planner-intervals-icu, ui-training-plan, ui-workout-details, ui-next-ride" together with the simulated intervals.icu
     And the briefing fixture routes are installed
     And intervals.icu knows the athlete "Alex Rider" with an FTP of 250 W and a weight of 72 kg
     And the local time is "2026-11-04 08:00"
@@ -96,7 +96,7 @@ Feature: The briefing before every ride
     And the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown
-    When I move the focus to "Next workout: Sweet Spot 3x12, Today"
+    When I move the focus to "Start next ride"
     And I press Enter
     Then the "briefing" screen is shown
     And the briefing shows the workout "Sweet Spot 3x12"
@@ -119,7 +119,7 @@ Feature: The briefing before every ride
     And the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown
-    When I move the focus to "Next workout: Sweet Spot 3x12, Today"
+    When I move the focus to "Start next ride"
     And I press Enter
     And I move the focus to "Change workout"
     And I press Enter
@@ -253,7 +253,7 @@ Feature: The briefing before every ride
     And the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown
-    When I move the focus to "Next workout: Sweet Spot 3x12, Today"
+    When I move the focus to "Start next ride"
     And I press Enter
     And I move the focus to "Free ride"
     And I press Enter

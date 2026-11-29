@@ -10,7 +10,7 @@ Feature: The relay's mailbox tells the app what changed in intervals.icu
   November 2026.
 
   Background:
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-settings, ui-area-me, profile-local, planner-intervals-icu, ui-training-plan" together with the simulated intervals.icu
+    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-settings, ui-area-me, profile-local, planner-intervals-icu, ui-training-plan, ui-next-ride" together with the simulated intervals.icu
     And a test device plugin "test-device"
     And intervals.icu knows the athlete "Alex Rider" with an FTP of 250 W and a weight of 72 kg
     And intervals.icu plans:
@@ -19,9 +19,9 @@ Feature: The relay's mailbox tells the app what changed in intervals.icu
     And the local time is "2026-11-04 08:00"
     And the host has started
     And the ridrs UI is shown
-    When I press "Connect intervals.icu"
+    When I press "Connect intervals.icu" in Me
     And the athlete approves the sign-in
-    Then the training tile shows "Connected as Alex Rider"
+    Then the intervals.icu account in Me shows "Connected as Alex Rider"
 
   Scenario: Signing in registers the device, with the token sent once and the keys kept secret
     Then the relay registered a device
@@ -40,7 +40,7 @@ Feature: The relay's mailbox tells the app what changed in intervals.icu
     And the relay forgets the requests so far
     And ridrs restarted
     And I reload the UI
-    Then the next workout card shows:
+    Then the next ride shows the planned workout:
       | name | Webhook Tempo |
     And intervals.icu received 0 requests
     And the relay received 1 requests "GET /updates"
@@ -55,7 +55,7 @@ Feature: The relay's mailbox tells the app what changed in intervals.icu
     And the simulated intervals.icu forgets the requests so far
     And ridrs restarted
     And I reload the UI
-    Then the training tile shows "No workout planned"
+    Then the next ride reads "No workout planned"
     And intervals.icu received 0 requests
 
   Scenario: An event delivered again, or an older one after a newer one, changes nothing
@@ -71,7 +71,7 @@ Feature: The relay's mailbox tells the app what changed in intervals.icu
     And the relay delivers the last event again
     And ridrs restarted
     And I reload the UI
-    Then the next workout card shows:
+    Then the next ride shows the planned workout:
       | name | Threshold 20 |
 
   Scenario: An event of our own writes is not applied
@@ -82,7 +82,7 @@ Feature: The relay's mailbox tells the app what changed in intervals.icu
       """
     And ridrs restarted
     And I reload the UI
-    Then the next workout card shows:
+    Then the next ride shows the planned workout:
       | name | Threshold 20 |
 
   Scenario: Settings with an FTP are applied without a request
@@ -93,8 +93,9 @@ Feature: The relay's mailbox tells the app what changed in intervals.icu
     And the simulated intervals.icu forgets the requests so far
     And ridrs restarted
     And I reload the UI
-    And I open the next workout
-    Then the workout details show the athlete's FTP "262 W" and weight "72 kg"
+    And I press "Profile"
+    Then the FTP reads "262 W"
+    And the weight reads "72.0 kg"
     And intervals.icu received 0 requests
 
   Scenario: Settings without an FTP read the athlete's settings once
@@ -131,8 +132,8 @@ Feature: The relay's mailbox tells the app what changed in intervals.icu
     Given the relay cannot be reached
     And ridrs restarted
     And I reload the UI
-    Then the training tile shows "Connected as Alex Rider"
-    And the next workout card shows:
+    Then the intervals.icu account in Me shows "Connected as Alex Rider"
+    And the next ride shows the planned workout:
       | name | Threshold 20 |
 
   Scenario: Disconnecting tells the relay and drops the keys
@@ -152,7 +153,7 @@ Feature: The relay's mailbox tells the app what changed in intervals.icu
     And the relay forgets the requests so far
     And ridrs restarted
     And I reload the UI
-    Then the next workout card shows:
+    Then the next ride shows the planned workout:
       | name | Webhook Tempo |
     And the relay received 2 requests "GET /updates"
     And the secret store still holds the keys and the device id of the mailbox
@@ -162,7 +163,7 @@ Feature: The relay's mailbox tells the app what changed in intervals.icu
     And the relay forgets the requests so far
     And ridrs restarted
     And I reload the UI
-    Then the training tile shows "Connected as Alex Rider"
+    Then the intervals.icu account in Me shows "Connected as Alex Rider"
     And the relay received 2 requests "GET /updates"
     And the secret store still holds the keys and the device id of the mailbox
 
@@ -177,9 +178,9 @@ Feature: The relay's mailbox tells the app what changed in intervals.icu
     And the local time is "2026-11-04 10:00"
     And ridrs restarted
     And I reload the UI
-    And I press "Reconnect intervals.icu"
+    And I press "Reconnect intervals.icu" in Me
     When the athlete approves the sign-in
-    Then the training tile shows "Connected as Alex Rider"
+    Then the intervals.icu account in Me shows "Connected as Alex Rider"
     And the relay registered 2 devices
     And the relay deleted the noted device
     And the mailbox has other keys and another device id than noted

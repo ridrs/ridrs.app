@@ -3,6 +3,10 @@
 import {
   athleteProfileState,
   dataSourceState,
+  type DraggedWorkout,
+  NEXT_RIDE_KEY,
+  nextRideSetService,
+  nextRideState,
   trainingCalendarState,
   trainingLibraryState,
   type UiCapabilityInput,
@@ -371,6 +375,20 @@ function rideThrough(ctx: UiContext, subject: WorkoutDetailsSubject): void {
   );
 }
 
+/** Puts the shown workout into the next ride (ADR 0123): a calendar entry stays the planned one. */
+function rideNext(ctx: UiContext, subject: WorkoutDetailsSubject, name: string, plannedFor: string | undefined): void {
+  const workout: DraggedWorkout | undefined =
+    subject.kind === 'library'
+      ? { kind: 'library', from: subject.from, workoutId: subject.workoutId, name }
+      : plannedFor
+        ? { kind: 'planned', from: subject.from, id: subject.id, name, date: plannedFor }
+        : undefined;
+  if (!workout) return;
+  ctx
+    .call(nextRideSetService, { key: NEXT_RIDE_KEY, change: { action: 'set', workout } })
+    .catch((error: unknown) => ctx.logger.warn('The workout could not be put into the next ride', error));
+}
+
 /**
  * The details of the subject. Back (the key or the button) reports `back`; the consumer closes
  * the details. The Back button takes the focus when they open, so the arrows start at the top.
@@ -389,6 +407,8 @@ function DetailsView({
   const calendars = useStateEntries(ctx, trainingCalendarState);
   const profiles = useStateEntries(ctx, athleteProfileState);
   const choices = useStateEntries(ctx, dataSourceState);
+  // Ride next only where the next ride is there to take it (its owner keeps the key).
+  const nextRide = useStateEntries(ctx, nextRideState).has(NEXT_RIDE_KEY);
   // "Edit" opens the editor in place of the details; once it has saved, the details show the saved workout.
   const [editing, setEditing] = useState<EditorSubject>();
   // "Export" opens the export in place of the details, for a workout of a library.
@@ -462,16 +482,30 @@ function DetailsView({
           text={text}
           ride={
             // Only where a briefing is there to ride it through (structured-workouts.md, section 11).
-            ctx.hasScreen('briefing') ? (
-              <button
-                type="button"
-                className="wd-back wd-ride"
-                data-testid="workout-details-ride"
-                aria-label={text.rideThis(shown.workout.name)}
-                onClick={() => rideThrough(ctx, current)}
-              >
-                {text.ride}
-              </button>
+            ctx.hasScreen('briefing') || nextRide ? (
+              <>
+                {ctx.hasScreen('briefing') ? (
+                  <button
+                    type="button"
+                    className="wd-back wd-ride"
+                    data-testid="workout-details-ride"
+                    aria-label={text.rideThis(shown.workout.name)}
+                    onClick={() => rideThrough(ctx, current)}
+                  >
+                    {text.ride}
+                  </button>
+                ) : null}
+                {nextRide ? (
+                  <button
+                    type="button"
+                    className="wd-back"
+                    data-testid="workout-details-ride-next"
+                    onClick={() => rideNext(ctx, current, shown.workout.name, shown.plannedFor)}
+                  >
+                    {text.rideNext}
+                  </button>
+                ) : null}
+              </>
             ) : undefined
           }
           edit={

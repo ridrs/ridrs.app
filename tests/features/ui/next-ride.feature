@@ -1,15 +1,15 @@
 @ui @training
-Feature: The next ride is prepared in the menu
-  After the entries of the main menu the rider prepares the next ride (ADR 0096, ADR 0120): a workout dragged
-  from the Training area and a route dragged from the Ride page are dropped onto it, and it is kept
-  across a restart. A part of it dragged onto the bin is taken out, and the bin keeps nothing of
-  it. The whole next ride is one control: pressing it opens the briefing with both fixed. A ride
-  that finishes with everything the next ride holds clears it; another ride leaves it.
+Feature: The next ride is prepared in a tile on the Ride page
+  The rider prepares the next ride in a tile on the Ride page (ADR 0096, ADR 0123): a route dragged
+  from the routes below and a workout chosen with Ride next in its details are put into it, and it
+  is kept across a restart. A part is taken out with its Remove button or by dragging it onto the
+  bin, and the bin keeps nothing of it. Start opens the briefing with both fixed. A ride that
+  finishes with everything the next ride holds clears it; another ride leaves it.
 
-  Here the routes are fixtures. It is Wednesday 4 November 2026.
+  Here the routes are fixtures and nothing is planned. It is Wednesday 4 November 2026.
 
   Background:
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-activity-screen, ui-briefing, ui-route-profile, ui-workout-chart, ui-area-ride, ui-landscape-demo, ui-area-training, library-ridrs, profile-local, ui-settings, ui-next-ride, ui-recycle-bin" together with a test device plugin "test-device"
+    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-activity-screen, ui-briefing, ui-route-profile, ui-workout-chart, ui-workout-details, ui-area-ride, ui-landscape-demo, ui-area-training, library-ridrs, profile-local, ui-settings, ui-next-ride, ui-recycle-bin" together with a test device plugin "test-device"
     And the briefing fixture routes are installed
     And the local time is "2026-11-04 08:00"
     And the athlete profile on this device holds an FTP of 250 W and a weight of 72 kg
@@ -17,40 +17,44 @@ Feature: The next ride is prepared in the menu
     And the main screen is 1400 px wide
     And the ridrs UI is shown
 
-  Scenario: The next ride sits at the end of the menu, before the trash
-    Then the next ride and the trash are at the end of the menu
+  Scenario: The next ride is a tile on the Ride page, and the menu has none
+    Then the next ride is a tile on the Ride page
+    And the menu holds no next ride
 
   Scenario: The next ride is empty at first and cannot be started
     Then the next ride holds no workout
     And the next ride holds no route
+    And the next ride reads "No workout planned"
     And the next ride cannot be started yet
 
-  Scenario: A workout and a route dropped onto the next ride are kept across a restart
+  Scenario: A workout and a route put into the next ride are kept across a restart
     When I press "Training"
-    And I drag the workout "Sweet Spot 3×12" onto the next ride
+    And I open the details of the workout "Sweet Spot 3×12"
+    And I press "Ride next" in the details
+    And I press "Ride"
     Then the next ride holds the workout "Sweet Spot 3×12"
-    When I press "Ride"
-    And I drag the route "Short loop" onto the next ride
+    When I drag the route "Short loop" onto the next ride
     Then the next ride holds the route "Short loop"
+    And the next ride says the workout is "Chosen by you"
     When ridrs restarted
     And I reload the UI
     Then the next ride holds the workout "Sweet Spot 3×12"
     And the next ride holds the route "Short loop"
 
-  Scenario: A planned workout can be the next ride's workout
+  Scenario: A workout set again takes the place of the first
     When I press "Training"
-    And I drag the planned workout "VO2 Max 5×4" onto the next ride
-    Then the next ride holds the workout "VO2 Max 5×4"
-
-  Scenario: A workout dropped again takes the place of the first
-    When I press "Training"
-    And I drag the workout "Sweet Spot 3×12" onto the next ride
-    And I drag the workout "Gentle Waves" onto the next ride
+    And I open the details of the workout "Sweet Spot 3×12"
+    And I press "Ride next" in the details
+    And I press Back
+    And I open the details of the workout "Gentle Waves"
+    And I press "Ride next" in the details
+    And I press "Ride"
     Then the next ride holds the workout "Gentle Waves"
 
-  Scenario: A part dragged onto the bin is taken out of the next ride
+  Scenario: A part taken out with its button or dragged onto the bin leaves the next ride
     When I press "Training"
-    And I drag the workout "Sweet Spot 3×12" onto the next ride
+    And I open the details of the workout "Sweet Spot 3×12"
+    And I press "Ride next" in the details
     And I press "Ride"
     And I drag the route "Short loop" onto the next ride
     Then the next ride holds the workout "Sweet Spot 3×12"
@@ -59,10 +63,13 @@ Feature: The next ride is prepared in the menu
     Then the next ride holds no workout
     And the next ride holds the route "Short loop"
     And the bin in the menu counts 0 items
+    When I press "Remove route"
+    Then the next ride holds no route
 
   Scenario: Start next ride opens the briefing with both fixed, and the finished ride clears it
     When I press "Training"
-    And I drag the workout "Sweet Spot 3×12" onto the next ride
+    And I open the details of the workout "Sweet Spot 3×12"
+    And I press "Ride next" in the details
     And I press "Ride"
     And I drag the route "Short loop" onto the next ride
     Then the next ride holds the route "Short loop"
@@ -82,7 +89,8 @@ Feature: The next ride is prepared in the menu
 
   Scenario: A ride with another workout leaves the next ride
     When I press "Training"
-    And I drag the workout "Sweet Spot 3×12" onto the next ride
+    And I open the details of the workout "Sweet Spot 3×12"
+    And I press "Ride next" in the details
     And I press "Ride"
     And I press "Start ride"
     And I move the focus to "Short loop"
@@ -93,13 +101,24 @@ Feature: The next ride is prepared in the menu
     And I press "Finish ride"
     Then the next ride holds the workout "Sweet Spot 3×12"
 
-  Scenario: The narrow menu has no next ride
+  Scenario: The next ride is started with the keyboard alone
+    When I press "Training"
+    And I open the details of the workout "Sweet Spot 3×12"
+    And I press "Ride next" in the details
+    And I press "Ride"
+    And I move the focus to "Start next ride"
+    And I press Enter
+    Then the "briefing" screen is shown
+    And the briefing shows the workout "Sweet Spot 3×12"
+
+  Scenario: The next ride is shown on a narrow window
     Given the main screen is 600 px wide
-    Then the menu shows no next ride
+    Then the next ride is a tile on the Ride page
 
   Scenario: The next ride speaks German
     When I press "Settings"
     And I press "Deutsch"
     And I press "Schließen"
     Then the next ride reads "Nächste Fahrt"
-    And the next ride reads "Workout hier ablegen"
+    And the next ride reads "Kein Workout geplant"
+    And the next ride reads "Strecke von unten hierher ziehen"

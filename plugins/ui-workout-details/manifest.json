@@ -25,11 +25,13 @@
       "app.language",
       "athlete.profile",
       "data.source",
-      "training.library",
-      "training.calendar"
+      "ride.next",
+      "training.calendar",
+      "training.library"
     ],
     "calls": [
-      "ride.briefing-set"
+      "ride.briefing-set",
+      "ride.next-set"
     ]
   }
 }

@@ -21,7 +21,10 @@ function splitCsv(value: string): string[] {
 /** Logs only problems; the shell's warnings and errors are part of what scenarios provoke. */
 const quietLogger = { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} };
 
-function showUi(world: RidrsWorld, options: { readonly titleBar?: number } = {}): HTMLElement {
+export function showUi(
+  world: RidrsWorld,
+  options: { readonly titleBar?: number } = {},
+): HTMLElement {
   assert.ok(world.uiBridge, 'The UI bridge exists only in @ui scenarios');
   const root = document.createElement('div');
   root.style.position = 'relative';

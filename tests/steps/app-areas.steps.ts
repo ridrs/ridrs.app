@@ -410,28 +410,24 @@ Then('the bin in the menu takes nothing', async function (this: RidrsWorld) {
   await waitFor(() => assert.equal(bin(this).dataset.armed, undefined, 'The bin takes a drag'));
 });
 
-/** The next ride of the menu (ADR 0096). */
+/** The next ride (ADR 0096), a tile on the Ride page (ADR 0123). */
 const nextRide = (world: RidrsWorld): HTMLElement => {
   const element = ui(world).querySelector<HTMLElement>('[data-next-ride]');
-  assert.ok(element, 'The menu has no next ride');
+  assert.ok(element, 'There is no next ride');
   return element;
 };
 
-/** Drags `source` onto the next ride of the menu. */
+/** Drags `source` onto the next ride. */
 const dragOntoNextRide = (world: RidrsWorld, source: HTMLElement): Promise<void> =>
   dragOntoElement(world, source, () => nextRide(world));
+
+const plainText = (element: Element | null | undefined): string =>
+  (element?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
 When(
   'I drag the workout {string} onto the next ride',
   async function (this: RidrsWorld, name: string) {
     await dragOntoNextRide(this, await draggable(this, 'article[draggable="true"]', name));
-  },
-);
-
-When(
-  'I drag the planned workout {string} onto the next ride',
-  async function (this: RidrsWorld, name: string) {
-    await dragOntoNextRide(this, await draggable(this, 'li[draggable="true"]', name));
   },
 );
 
@@ -442,12 +438,31 @@ When(
   },
 );
 
+Then('the next ride is a tile on the Ride page', async function (this: RidrsWorld) {
+  await waitFor(() => {
+    const tile = ui(this).querySelector('[data-tile="ui-next-ride/next-ride"]');
+    assert.ok(
+      tile?.querySelector('[data-next-ride]'),
+      'The Ride page has no tile of the next ride',
+    );
+  });
+});
+
+Then('the menu holds no next ride', async function (this: RidrsWorld) {
+  await waitFor(() => assert.ok(ui(this).querySelector('[data-menu-item]'), 'No menu'));
+  assert.equal(
+    ui(this).querySelector('.mm-end [data-next-ride]'),
+    null,
+    'The menu holds the next ride',
+  );
+});
+
 Then(
   'the next ride holds the {word} {string}',
   async function (this: RidrsWorld, slot: string, name: string) {
     await waitFor(() =>
       assert.equal(
-        nextRide(this).querySelector(`[data-next-ride-${slot}] [data-next-ride-name]`)?.textContent,
+        plainText(nextRide(this).querySelector(`[data-next-ride-${slot}] [data-next-ride-name]`)),
         name,
       ),
     );
@@ -465,7 +480,35 @@ Then('the next ride holds no {word}', async function (this: RidrsWorld, slot: st
 
 Then('the next ride reads {string}', async function (this: RidrsWorld, text: string) {
   await waitFor(() =>
-    assert.ok(nextRide(this).textContent?.includes(text), nextRide(this).textContent ?? ''),
+    assert.ok(plainText(nextRide(this)).includes(text), plainText(nextRide(this))),
+  );
+});
+
+Then('the next ride says the workout is {string}', async function (this: RidrsWorld, text: string) {
+  await waitFor(() =>
+    assert.equal(plainText(nextRide(this).querySelector('[data-next-ride-origin]')), text),
+  );
+});
+
+Then(
+  'the next ride offers the planned workout {string}',
+  async function (this: RidrsWorld, name: string) {
+    await waitFor(() => {
+      const offer = nextRide(this).querySelector('[data-next-ride-offer]');
+      assert.ok(plainText(offer).includes(name), `Offered: "${plainText(offer)}"`);
+      assert.ok(within(offer as HTMLElement).getByRole('button', { name: 'Take planned workout' }));
+    });
+  },
+);
+
+Then('the next ride offers no planned workout', async function (this: RidrsWorld) {
+  await this.settle();
+  await waitFor(() =>
+    assert.equal(
+      nextRide(this).querySelector('[data-next-ride-offer]'),
+      null,
+      'A planned workout is offered',
+    ),
   );
 });
 
@@ -485,22 +528,15 @@ When(
 
 Then('the next ride cannot be started yet', async function (this: RidrsWorld) {
   await waitFor(() => {
-    const start =
-      within(nextRide(this)).queryByRole('button', { name: 'Start next ride' }) ?? nextRide(this);
-    assert.equal(start.getAttribute('aria-disabled'), 'true', 'The next ride can be started');
+    const start = within(nextRide(this)).getByRole('button', { name: 'Start next ride' });
+    assert.ok((start as HTMLButtonElement).disabled, 'The next ride can be started');
   });
 });
 
-Then('the menu shows no next ride', async function (this: RidrsWorld) {
-  const element = await waitFor(() => nextRide(this));
-  await waitFor(() =>
-    assert.ok(element.closest('[data-breakpoint="compact"]'), 'The menu is not narrow'),
-  );
-  // The headless DOM has no layout: the next ride's own rule hides it on the narrow menu.
-  const rules = [...document.querySelectorAll('style')]
-    .map((sheet) => sheet.textContent ?? '')
-    .join('\n');
-  assert.match(rules, /\[data-breakpoint="compact"\] \[data-next-ride\]\s*\{[^}]*display:\s*none/);
+When('I press {string} in the details', async function (this: RidrsWorld, name: string) {
+  const details = await within(ui(this)).findByTestId('workout-details');
+  fireEvent.click(await within(details).findByRole('button', { name }));
+  await this.settle();
 });
 
 Then('the Training area has no button {string}', function (this: RidrsWorld, name: string) {

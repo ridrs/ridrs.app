@@ -12,7 +12,7 @@ Feature: The Training area shows the workouts that were done
   2026.
 
   Background:
-    Given the ridrs plugins "activity-session, recording-session, export-fit, history-ridrs, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-activity-screen, ui-debriefing, ui-settings, ui-area-training, ui-area-me, profile-local, planner-intervals-icu, ui-training-plan, ui-recycle-bin" together with the simulated intervals.icu
+    Given the ridrs plugins "activity-session, recording-session, export-fit, history-ridrs, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-activity-screen, ui-debriefing, ui-settings, ui-area-training, ui-area-me, profile-local, planner-intervals-icu, ui-training-plan, ui-recycle-bin, ui-next-ride" together with the simulated intervals.icu
     And a test device plugin "test-device"
     And intervals.icu knows the athlete "Alex Rider" with an FTP of 250 W and a weight of 72 kg
     And the local time is "2026-11-04 08:00"
@@ -54,9 +54,7 @@ Feature: The Training area shows the workouts that were done
     Then intervals.icu received the ride's FIT file as an activity with the session as its external id
     And the "main" screen is shown
     When intervals.icu has the uploaded ride as an activity named "Evening spin"
-    And I open the next workout
-    And I press "Refresh"
-    And I press Back
+    And I refresh the plan of intervals.icu in Me
     And I press "Training"
     Then the calendar day "Wednesday" shows 1 done ride
     And the calendar day "Wednesday" shows "Evening spin" as done
@@ -141,9 +139,7 @@ Feature: The Training area shows the workouts that were done
     Then intervals.icu received the ride's FIT file as an activity with the session as its external id
     And the "main" screen is shown
     When intervals.icu has the uploaded ride as an activity named "Evening spin"
-    And I open the next workout
-    And I press "Refresh"
-    And I press Back
+    And I refresh the plan of intervals.icu in Me
     And I press "Training"
     And the simulated intervals.icu forgets the requests so far
     And I drag the ride "Evening spin" into the bin

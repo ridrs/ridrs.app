@@ -10,47 +10,22 @@
   "entry": "index.ts",
   "ui": {
     "client": "client/index.tsx",
-    "screens": [
-      {
-        "id": "training-workout",
-        "export": "WorkoutDetails",
-        "extensionPoints": []
-      }
-    ],
     "contributions": [
-      {
-        "id": "next-workout",
-        "extensionPoint": "main/tile",
-        "export": "NextWorkout"
-      },
       {
         "id": "intervals-connection",
         "extensionPoint": "me/connection",
         "export": "IntervalsConnection"
       }
     ],
-    "events": {
-      "subscribe": [
-        "activity.state-changed"
-      ],
-      "publish": []
-    },
     "state": [
       "app.language",
       "training.account",
-      "athlete.profile",
-      "data.source",
-      "training.calendar",
-      "trash.item"
+      "training.calendar"
     ],
     "calls": [
       "training.connect",
       "training.disconnect",
-      "training.refresh",
-      "ride.briefing-set"
-    ],
-    "uses": [
-      "ui.workout-chart"
+      "training.refresh"
     ]
   }
 }

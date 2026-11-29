@@ -54,8 +54,8 @@ Then('the bin is at the end of the menu', async function (this: RidrsWorld) {
 
 /**
  * The headless DOM has no layout: the rules say where the window shows the menu's end (ADR 0120).
- * The next ride and the footer sit together after the entries, pushed to the right of the bar
- * across the top, next to the global actions.
+ * The footer sits after the entries, pushed to the right of the bar across the top, next to the
+ * global actions.
  */
 function assertMenuEndIsAtTheRight(): void {
   assert.ok(
@@ -67,33 +67,6 @@ function assertMenuEndIsAtTheRight(): void {
     'The end of the menu is not pushed to the right',
   );
 }
-
-Then('the next ride and the trash are at the end of the menu', async function (this: RidrsWorld) {
-  const [nextRide, trash] = await waitFor(() => {
-    const found = [
-      ui(this).querySelector('[data-next-ride]'),
-      ui(this).querySelector('[data-recycle-bin]'),
-    ];
-    assert.ok(found[0] && found[1], 'The menu lacks the next ride or the trash');
-    return found as [Element, Element];
-  });
-  const entries = [...ui(this).querySelectorAll('.mm-list [data-menu-item]')];
-  assert.ok(
-    entries.every(
-      (entry) => entry.compareDocumentPosition(nextRide) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ),
-    'The next ride is not after the entries',
-  );
-  assert.ok(
-    nextRide.compareDocumentPosition(trash) & Node.DOCUMENT_POSITION_FOLLOWING,
-    'The trash is not after the next ride',
-  );
-  assert.ok(
-    nextRide.closest('.mm-end') && trash.closest('.mm-end'),
-    'They are not together at the end of the menu',
-  );
-  assertMenuEndIsAtTheRight();
-});
 
 Then('the bin in the menu counts {int} item(s)', async function (this: RidrsWorld, count: number) {
   await waitFor(() => {

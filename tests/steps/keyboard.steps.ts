@@ -17,7 +17,7 @@ function keyTarget(): Element {
   return document.activeElement ?? document.body;
 }
 
-async function press(world: RidrsWorld, key: string): Promise<void> {
+export async function press(world: RidrsWorld, key: string): Promise<void> {
   // A rider presses keys on the screen they see, not on one still being assembled.
   await untilQuiet(ui(world));
   fireEvent.keyDown(keyTarget(), { key });

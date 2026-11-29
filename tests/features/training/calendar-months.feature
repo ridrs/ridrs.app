@@ -11,7 +11,7 @@ Feature: The large calendar reads the month it shows
   2026.
 
   Background:
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-settings, ui-area-training, ui-area-me, profile-local, planner-intervals-icu, ui-training-plan" together with the simulated intervals.icu
+    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-settings, ui-area-training, ui-area-me, profile-local, planner-intervals-icu, ui-training-plan, ui-next-ride" together with the simulated intervals.icu
     And a test device plugin "test-device"
     And intervals.icu knows the athlete "Alex Rider" with an FTP of 250 W and a weight of 72 kg
     And intervals.icu plans:
@@ -78,14 +78,14 @@ Feature: The large calendar reads the month it shows
     And the rider moves the planned workout "Endurance" of "intervals.icu" to "2026-12-10"
     Then the calendar date "2026-12-10" lists "Endurance"
 
-  Scenario: The next workout is still the next one from today, with the past days of the month read
+  Scenario: A workout of a past day is offered as missed until the next planned day (ADR 0123)
     When I press "Training"
     And I press "Open large calendar"
     Then the calendar date "2026-11-02" lists "Threshold 20"
     When I press Back
     And I press Back
-    Then the next workout card shows:
-      | name | Endurance |
+    Then the next ride holds the workout "Threshold 20"
+    And the next ride says the workout is "Missed · intervals.icu"
 
   Scenario: The months read are kept for a start without network
     When I press "Training"

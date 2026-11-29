@@ -71,13 +71,13 @@ const topOf = (shape: Element): number => {
 };
 
 Then(
-  'the chart of the next workout draws the step {string} higher than the step {string}',
+  'the chart of the next ride draws the step {string} higher than the step {string}',
   async function (this: RidrsWorld, higher: string, lower: string) {
     await waitFor(() => {
       const chart = within(ui(this)).getByTestId('next-workout-chart');
       const shape = (id: string) => {
         const found = chart.querySelector(`g[data-shape][data-step-id="${id}"]`);
-        assert.ok(found, `The chart of the next workout draws no step "${id}"`);
+        assert.ok(found, `The chart of the next ride draws no step "${id}"`);
         return found;
       };
       assert.ok(topOf(shape(higher)) < topOf(shape(lower)));
@@ -141,11 +141,6 @@ Then(
     );
   },
 );
-
-Then('the next workout card has no chart', async function (this: RidrsWorld) {
-  await within(ui(this)).findByTestId('next-workout');
-  assert.equal(within(ui(this)).queryByTestId('next-workout-chart'), null);
-});
 
 Then(
   'the planned workout {string} of ridrs comes from the library {string} workout {string}',

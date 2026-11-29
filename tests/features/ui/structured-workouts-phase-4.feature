@@ -12,7 +12,7 @@ Feature: An imported workout, edited, planned and ridden from Today, by keyboard
   Wednesday 4 November 2026.
 
   Background:
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-settings, ui-area-training, library-ridrs, profile-local, ui-training-plan, ui-workout-import, ui-workout-editor, ui-workout-chart, ui-workout-details" with app files and a test device plugin "test-device"
+    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-settings, ui-area-training, library-ridrs, profile-local, ui-training-plan, ui-workout-import, ui-workout-editor, ui-workout-chart, ui-workout-details, ui-next-ride, ui-area-me" with app files and a test device plugin "test-device"
     And the local time is "2026-11-04 08:00"
     And the athlete profile on this device holds an FTP of 250 W and a weight of 72 kg
     And the host has started
@@ -34,10 +34,10 @@ Feature: An imported workout, edited, planned and ridden from Today, by keyboard
     When I press Back
     And I drag the workout "Sweet Spot 3x12" onto "Wednesday"
     And I press Back
-    Then the next workout card shows:
+    Then the next ride shows the planned workout:
       | day  | Today           |
       | name | Sweet Spot 3x12 |
-    And the chart of the next workout draws the step "6" higher than the step "4"
+    And the chart of the next ride draws the step "6" higher than the step "4"
     When I move the focus to "Training"
     And I press Enter
     And I move the focus to "Sweet Spot 3x12"

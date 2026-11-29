@@ -12,7 +12,7 @@ Feature: The Me area writes the athlete profile to intervals.icu
   Here intervals.icu, the browser and the secret store are simulated.
 
   Background:
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-settings, ui-area-me, profile-local, planner-intervals-icu, ui-training-plan" together with the simulated intervals.icu
+    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-tile-ride-start, ui-settings, ui-area-me, profile-local, planner-intervals-icu, ui-training-plan, ui-next-ride" together with the simulated intervals.icu
     And a test device plugin "test-device"
     And intervals.icu knows the athlete "Alex Rider" with an FTP of 250 W and a weight of 72 kg
     And the local time is "2026-11-04 08:00"
@@ -25,7 +25,7 @@ Feature: The Me area writes the athlete profile to intervals.icu
   Scenario: Connecting asks for the scopes of the writes
     When I press "Profile"
     And I press "Disconnect intervals.icu"
-    And I press "Connect intervals.icu"
+    And I press "Connect intervals.icu" in Me
     Then the browser was opened at "https://intervals.icu/oauth/authorize" with:
       | scope | SETTINGS:WRITE,CALENDAR:WRITE,WELLNESS:WRITE,LIBRARY:READ,ACTIVITY:WRITE |
 
@@ -100,7 +100,7 @@ Feature: The Me area writes the athlete profile to intervals.icu
     When I press "Raise Weight"
     And I press "Save"
     And intervals.icu accepts writes
-    And I press "Reconnect intervals.icu"
+    And I press "Reconnect intervals.icu" in Me
     And the athlete approves the sign-in
     Then the Me area shows "Connected as Alex Rider"
     And the button "Save" is enabled
