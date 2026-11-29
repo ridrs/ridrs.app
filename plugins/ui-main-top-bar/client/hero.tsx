@@ -15,8 +15,9 @@ const PICTURE = new URL('./assets/pictures/hero.jpg', import.meta.url).href;
  * on the other, from the top to the foot, behind the greeting and the tiles alike (ADR 0125). Both
  * start at the left edge and end in a diagonal line; the upper one ends sooner. Where both lie, on
  * the left behind the greeting and the next ride, the picture is darkest; between the two lines only
- * the lower pane dims it; right of them it is clear. Into the page at its foot; a little at the top
- * under the menu.
+ * the lower pane dims it; right of them it is clear. The stage ends just under the first row of
+ * tiles, so the picture stays clear down to its last fifth, which fades into the page; a little at
+ * the top under the menu.
  */
 const CSS = `
 .th-hero { position: relative; isolation: isolate; height: 100%; overflow: hidden; }
@@ -29,7 +30,7 @@ const CSS = `
   linear-gradient(110deg, rgb(8 12 20 / .66) 0%, rgb(10 15 26 / .52) 66%, transparent 66%),
   linear-gradient(110deg, rgb(14 21 36 / .5) 0%, rgb(16 24 40 / .4) 80%, transparent 80%); }
 .th-hero::after { content: ""; position: absolute; inset: 0; z-index: -1;
-  background: linear-gradient(to bottom, rgb(7 9 14 / .35) 0, rgb(7 9 14 / 0) 22%, rgb(7 9 14 / 0) 55%,
+  background: linear-gradient(to bottom, rgb(7 9 14 / .35) 0, rgb(7 9 14 / 0) 18%, rgb(7 9 14 / 0) 78%,
     var(--ridrs-bg) 100%); }
 .th-credits { position: absolute; top: 12px; right: 40px; color: rgb(242 245 250 / .6);
   font: var(--ridrs-size-label) var(--ridrs-font-mono); text-shadow: 0 1px 4px rgb(0 0 0 / .6); }

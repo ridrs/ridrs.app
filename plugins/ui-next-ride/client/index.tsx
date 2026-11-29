@@ -42,62 +42,75 @@ const ROUTE = new URL('./assets/icons/route.svg', import.meta.url).href;
 const PLAY = new URL('./assets/icons/play.svg', import.meta.url).href;
 
 /**
- * A tile on the Ride page (ADR 0123): the title and where the plan comes from, then the workout
- * and the route side by side (stacked on a narrow window), then Start. The workout is the plan's
- * of now, by itself, or the rider's; an empty place names the next planned workout. Each filled
- * part has its Remove button and can be dragged onto the bin; the tile takes a dropped workout or
- * route. Every control is a button in the tile's order, for the keyboard and the controller.
+ * A tile on the Ride page (ADR 0123), drawn like the free-ride box it replaced: a volt eyebrow and
+ * where the plan comes from, the workout as the headline with its facts in one row and its chart,
+ * the route in one compact row under it, then Start. The workout is the plan's of now, by itself,
+ * or the rider's; an empty place names the next planned workout. Each filled part has its Remove
+ * button and can be dragged onto the bin; the tile takes a dropped workout or route. Every control
+ * is a button in the tile's order, for the keyboard and the controller.
  */
 const CSS = `
-.nr { display: flex; flex-direction: column; gap: 14px; height: 100%; box-sizing: border-box; padding: 18px 20px;
-  border-radius: var(--ridrs-radius-card, 16px); background: var(--ridrs-card-quiet); box-shadow: var(--ridrs-edge);
+/* Over the picture behind the greeting (with its two diagonal bands, ADR 0125) the tile is no closed
+   box: a pane of light navy glass on the left, behind the text, lighter than the dark band beneath
+   it, that thins out to nothing on the right inside its thin outline, so it opens into the picture.
+   It is only as tall as what it says. */
+.nr { display: flex; flex-direction: column; gap: 16px; box-sizing: border-box; padding: 24px 28px 26px;
+  border-radius: var(--ridrs-radius-card, 16px);
+  background: linear-gradient(90deg, rgb(52 78 120 / .5) 0%, rgb(40 62 100 / .32) 50%, rgb(27 45 77 / 0) 100%);
+  /* Its outline: a thin blue-grey line round the rounded pane, whole all the way round (ADR 0125). */
+  box-shadow: inset 0 0 0 1px rgb(150 180 225 / .3);
   color: var(--ridrs-text); font: var(--ridrs-size-small) var(--ridrs-font-text); transition: box-shadow var(--ridrs-ease); }
-/* Over the picture behind the greeting, with its two diagonal bands (ADR 0125), the tile is one pane
-   of dark glass: thicker on the left, behind the title and the workout, thinner to the right, so
-   the bands and the picture show through and both lines run on under it. No layer lies over the
-   tile's edge (an inset shadow of 1 px), so it stays whole all the way round. */
-@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-  .nr { background: linear-gradient(90deg, rgb(10 15 26 / .62) 0%, rgb(12 18 31 / .46) 55%, rgb(14 21 36 / .3) 100%);
-    backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
-  .nr-source { color: var(--ridrs-text); text-shadow: 0 1px 2px rgb(0 0 0 / .8), 0 0 8px rgb(0 0 0 / .6); }
-}
+.nr-source { color: var(--ridrs-text-muted); font-size: var(--ridrs-size-label);
+  text-shadow: 0 1px 2px rgb(0 0 0 / .8), 0 0 8px rgb(0 0 0 / .6); }
 .nr-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.nr-title { margin: 0; color: var(--ridrs-accent); font: 600 var(--ridrs-size-label) var(--ridrs-font-mono);
-  letter-spacing: .12em; text-transform: uppercase; }
-.nr-source { color: var(--ridrs-text-muted); font-size: var(--ridrs-size-label); }
-/* The workout and the route stand on the glass itself, apart by a hairline, not as cards. */
-.nr-parts { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px; flex: 1; }
-[data-breakpoint="compact"] .nr-parts { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-.nr-part { position: relative; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.nr-parts > .nr-part + .nr-part { padding-left: 24px; border-left: 1px solid rgb(255 255 255 / .14); }
-[data-breakpoint="compact"] .nr-parts > .nr-part + .nr-part { padding: 16px 0 0; border-left: 0;
-  border-top: 1px solid rgb(255 255 255 / .14); }
+/* The eyebrow is volt, as the free-ride box's was, not the labels' cyan. */
+:root .nr .nr-title { margin: 0; color: var(--ridrs-accent) !important; font: 600 12px var(--ridrs-font-mono);
+  letter-spacing: .16em; text-transform: uppercase; }
+/* The workout over the route, both on the veil itself; the route is one row under a hairline. */
+.nr-parts { display: flex; flex-direction: column; gap: 14px; }
+.nr-part { position: relative; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.nr-parts > .nr-part + .nr-part { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 8px 16px; padding-top: 14px; border-top: 1px solid rgb(255 255 255 / .14); }
 .nr-part:not([data-empty]) { cursor: grab; }
 .nr-part[data-empty] { color: var(--ridrs-text-muted); }
-.nr-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.nr-row { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .nr-badge { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
   background: rgb(204 255 0 / .14); color: var(--ridrs-accent); }
 .nr-part[data-empty] .nr-badge { background: none; color: var(--ridrs-text-muted); }
+/* The headline needs no sign: the eyebrow says what it is. */
+.nr-parts > .nr-part:first-child .nr-badge { display: none; }
 .nr-glyph { flex: none; width: 16px; height: 16px; background: currentColor;
   mask: var(--icon) center / contain no-repeat; -webkit-mask: var(--icon) center / contain no-repeat; }
-.nr-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
-.nr-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--ridrs-text); }
+.nr-text { display: flex; flex-direction: column; gap: 6px; min-width: 0; line-height: 1.25; }
+.nr-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--ridrs-text);
+  font-size: 16px; }
+/* The workout's name is the headline: large, up to two lines. */
+.nr-parts > .nr-part:first-child .nr-name { display: -webkit-box; white-space: normal; overflow-wrap: anywhere;
+  -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; font-size: 36px; line-height: 1.02;
+  text-shadow: 0 2px 16px rgb(0 0 0 / .45); }
 .nr-part[data-empty] .nr-name { font-weight: 500; }
-.nr-fact { color: var(--ridrs-text); opacity: .78; font-size: var(--ridrs-size-label); }
-.nr-fact > span + span::before { content: "·"; margin: 0 6px; }
+.nr-parts > .nr-part[data-empty]:first-child .nr-name { font-size: 26px; color: var(--ridrs-text-muted); }
+.nr-fact, .nr-origin { font: 500 12px/1.4 var(--ridrs-font-mono); letter-spacing: .08em; text-transform: uppercase; }
+.nr-fact { color: var(--ridrs-text); opacity: .9; }
+.nr-fact > span + span::before { content: "·"; margin: 0 8px; color: var(--ridrs-info); }
 .nr-fact[data-gone] { color: var(--ridrs-warn); opacity: 1; }
-.nr-origin { color: var(--ridrs-text-muted); font-size: var(--ridrs-size-label); }
+.nr-origin { color: var(--ridrs-text-muted); }
 .nr-done { color: var(--ridrs-accent); font-weight: 600; }
-.nr-chart { min-height: 0; }
+.nr-chart { min-height: 0; max-width: 520px; }
 .nr-button { align-self: flex-start; min-height: 32px; padding: 4px 12px; border: 1px solid var(--ridrs-line);
   border-radius: var(--ridrs-radius-pill); background: none; color: var(--ridrs-text); font: inherit;
   font-size: var(--ridrs-size-label); cursor: pointer; }
+.nr-parts > .nr-part + .nr-part .nr-button { align-self: center; }
 .nr-offer { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; color: var(--ridrs-text-muted);
   font-size: var(--ridrs-size-label); }
-.nr-start { display: inline-flex; align-items: center; justify-content: center; gap: 10px; align-self: flex-start;
-  min-height: 44px; padding: 0 22px; border: none; border-radius: var(--ridrs-radius-pill); cursor: pointer;
-  background: var(--ridrs-accent); color: var(--ridrs-accent-text); font: 600 var(--ridrs-size-small) var(--ridrs-font-text); }
-.nr-start:disabled { cursor: default; background: var(--ridrs-surface-raised); color: var(--ridrs-text-muted); }
+.nr-start { display: inline-flex; align-items: center; justify-content: center; gap: 12px; align-self: flex-start;
+  min-height: 52px; padding: 0 34px; border: none; border-radius: var(--ridrs-radius); cursor: pointer;
+  background: var(--ridrs-accent); color: var(--ridrs-accent-text); font: 600 17px var(--ridrs-font-text);
+  box-shadow: 0 10px 30px rgb(204 255 0 / .22); }
+.nr-start:disabled { cursor: default; background: var(--ridrs-surface-raised); color: var(--ridrs-text-muted); box-shadow: none; }
+.nr-start .nr-glyph { width: 20px; height: 20px; }
+[data-breakpoint="compact"] .nr { padding: 18px 18px 20px; }
+[data-breakpoint="compact"] .nr-parts > .nr-part:first-child .nr-name { font-size: 26px; }
 .nr-button:focus-visible, .nr-start:focus-visible { outline: 2px solid var(--ridrs-accent); outline-offset: 2px; }
 /* While a workout or a route is dragged, the tile shows its edge in volt; over it, solid. */
 .nr[data-armed] { box-shadow: 0 0 0 1px var(--ridrs-accent); }

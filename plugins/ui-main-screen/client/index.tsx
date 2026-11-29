@@ -48,12 +48,16 @@ const CSS = `
   min-height: 0; overflow: auto; }
 .ms-actions { flex: none; display: flex; gap: 10px; }
 .ms-head { position: relative; z-index: 1; padding: var(--ridrs-page-top) 40px 0; }
-/* The backdrop lies behind the top bar and the first row of tiles and scrolls with them; what fills
-   it fades into the page itself. */
-.ms-backdrop { position: absolute; top: 0; left: 0; right: 0; z-index: 0; height: clamp(460px, 70vh, 720px);
-  overflow: hidden; }
+/* The backdrop is the stage of the page: it lies behind the top bar and the first row of tiles, ends
+   under them and scrolls with them (\`--ms-hero\`, set by useHero): as tall as the hero, or as the
+   first row if that is taller, not a wallpaper behind every tile. */
+.ms-backdrop { position: absolute; top: 0; left: 0; right: 0; z-index: 0;
+  height: var(--ms-hero, clamp(400px, 46vh, 580px)); overflow: hidden;
+  /* Its foot fades out, into whatever the page draws beneath, so the stage has no hard edge. */
+  mask-image: linear-gradient(to bottom, #000 72%, transparent);
+  -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent); }
 .ms-backdrop > [data-contribution] { height: 100%; }
-.ms-root[data-breakpoint="compact"] .ms-backdrop { height: clamp(300px, 52vh, 420px); }
+.ms-root[data-breakpoint="compact"] .ms-backdrop { height: var(--ms-hero, clamp(280px, 44vh, 400px)); }
 .ms-root[data-breakpoint="compact"] .ms-head { padding: 12px 16px 0; }
 .ms-actions [data-contribution] { display: contents; }
 .ms-actions [data-action] { position: relative; display: grid; place-items: center; width: 44px;
@@ -179,6 +183,62 @@ function Overlay({ ctx, contribution }: { readonly ctx: UiContext; readonly cont
   return <div ref={overlay} data-overlay-slot={contribution} style={{ display: 'contents' }} />;
 }
 
+/** The hero's height: a share of the window, within bounds, by the breakpoint. */
+const HERO: Readonly<Record<Breakpoint, { readonly share: number; readonly min: number; readonly max: number }>> = {
+  wide: { share: 0.46, min: 420, max: 600 },
+  medium: { share: 0.44, min: 380, max: 520 },
+  compact: { share: 0.44, min: 280, max: 400 },
+};
+/** The room under the first row before the stage ends. */
+const HERO_FOOT = 40;
+
+/**
+ * The hero, the stage at the top of the tiles' page: the backdrop is a share of the window tall,
+ * and at least reaches under the first row of tiles that show something (`--ms-hero` on the
+ * column). The tiles keep their own height: the picture shows beneath and beside them. Layout only.
+ */
+function useHero(grid: RefObject<HTMLDivElement | null>, breakpoint: Breakpoint) {
+  useLayoutEffect(() => {
+    const element = grid.current;
+    const column = element?.closest<HTMLElement>('.ms-column');
+    const view = element?.ownerDocument.defaultView;
+    if (!element || !column || !view) return undefined;
+    let frame = 0;
+    const measure = () => {
+      frame = 0;
+      const { share, min, max } = HERO[breakpoint];
+      const hero = Math.round(Math.min(max, Math.max(min, view.innerHeight * share)));
+      const top = column.getBoundingClientRect().top - column.scrollTop;
+      const cells = [...element.children].filter((cell): cell is HTMLElement => cell instanceof HTMLElement);
+      const shown = cells.filter((cell) => !cell.hidden);
+      const first = Math.min(...shown.map((cell) => cell.getBoundingClientRect().top));
+      let bottom = 0;
+      for (const cell of shown) {
+        const box = cell.getBoundingClientRect();
+        if (Math.abs(box.top - first) < 1) bottom = Math.max(bottom, box.bottom - top);
+      }
+      column.style.setProperty('--ms-hero', `${Math.max(hero, Math.round(bottom) + HERO_FOOT)}px`);
+    };
+    const schedule = () => {
+      if (!frame) frame = view.requestAnimationFrame(measure);
+    };
+    const resized = new ResizeObserver(schedule);
+    resized.observe(element);
+    const changed = new MutationObserver(schedule);
+    changed.observe(element, { attributes: true, attributeFilter: ['hidden'], subtree: false, childList: true });
+    for (const cell of element.children) changed.observe(cell, { attributes: true, attributeFilter: ['hidden'] });
+    view.addEventListener('resize', schedule);
+    measure();
+    return () => {
+      if (frame) view.cancelAnimationFrame(frame);
+      resized.disconnect();
+      changed.disconnect();
+      view.removeEventListener('resize', schedule);
+      column.style.removeProperty('--ms-hero');
+    };
+  }, [grid, breakpoint]);
+}
+
 /** The tiles: what the main screen shows while no other screen is in its content area. */
 function Home({
   ctx,
@@ -189,9 +249,11 @@ function Home({
   readonly layout: Layout;
   readonly breakpoint: Breakpoint;
 }) {
+  const grid = useRef<HTMLDivElement>(null);
+  useHero(grid, breakpoint);
   return (
     <main className="ms-main">
-      <div className="ms-grid" data-testid="slot-main-tile">
+      <div ref={grid} className="ms-grid" data-testid="slot-main-tile">
         {layout.tiles.map((tile) => (
           <Cell key={tile.contribution} ctx={ctx} tile={tile} columns={columnsAt(tile, breakpoint)} />
         ))}

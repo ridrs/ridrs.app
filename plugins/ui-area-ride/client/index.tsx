@@ -906,9 +906,39 @@ function RoutesTileView({ ctx }: { readonly ctx: UiContext }) {
   );
 }
 
-/** The routes sit in the tile grid's column: no padding of a page of their own. */
+/**
+ * The routes sit in the tile grid's column: no padding of a page of their own. Under the hero they
+ * are the page's discovery row: fewer, larger picture cards (at least 360 px wide, four across a
+ * desktop window) than the Ride area's grid. Scoped to the tile, so it wins over the copies of the
+ * preview style that every card brings.
+ */
 const ROUTES_TILE_CSS = `
-.pv-page.pv-routes { padding: 8px 0 0; }
+.pv-page.pv-routes { gap: 24px; padding: 8px 0 0; }
+.pv-routes .pv-section > h2 { font-size: 22px; }
+.pv-routes .pv-cards[data-wide] { grid-template-columns: minmax(0, 1fr); grid-auto-rows: calc(100cqw * 10 / 16); }
+@container (min-width: 736px) { .pv-routes .pv-cards[data-wide] { grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: calc((100cqw - var(--ridrs-gap)) / 2 * 10 / 16); } }
+@container (min-width: 1112px) { .pv-routes .pv-cards[data-wide] { grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: calc((100cqw - 2 * var(--ridrs-gap)) / 3 * 10 / 16); } }
+@container (min-width: 1488px) { .pv-routes .pv-cards[data-wide] { grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: calc((100cqw - 3 * var(--ridrs-gap)) / 4 * 10 / 16); } }
+@container (min-width: 2240px) { .pv-routes .pv-cards[data-wide] { grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-auto-rows: calc((100cqw - 4 * var(--ridrs-gap)) / 5 * 10 / 16); } }
+[data-breakpoint="compact"] .pv-routes .pv-cards[data-wide] { grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: calc(100cqw * 10 / 16); }
+/* A route without a picture is no empty navy card: its elevation profile takes the lower half of the card
+   over a map grid, a cyan glow and a diagonal band. Import shows its own sign, large, on the same. */
+.pv-routes .pv-teaser:not(:has(.pv-teaser-image)) { background:
+  linear-gradient(115deg, transparent 0 52%, rgb(0 240 255 / .07) 52% 64%, transparent 64%),
+  radial-gradient(70% 60% at 85% 10%, rgb(0 240 255 / .2), transparent 70%),
+  radial-gradient(60% 50% at 10% 100%, rgb(204 255 0 / .1), transparent 70%),
+  repeating-linear-gradient(0deg, rgb(255 255 255 / .05) 0 1px, transparent 1px 28px),
+  repeating-linear-gradient(90deg, rgb(255 255 255 / .05) 0 1px, transparent 1px 28px),
+  linear-gradient(160deg, #13223c, #070b14); }
+.pv-routes .pv-teaser:not(:has(.pv-teaser-image)) .pv-teaser-backdrop { height: 50%; opacity: .8; }
+.pv-routes .pv-teaser:not([data-media])::before { content: ""; position: absolute; top: 50%; right: 9%; z-index: -1;
+  width: 38%; aspect-ratio: 1; translate: 0 -62%; background: var(--ridrs-accent); opacity: .22;
+  mask: url("${IMPORT}") center / contain no-repeat; -webkit-mask: url("${IMPORT}") center / contain no-repeat; }
 `;
 
 /**

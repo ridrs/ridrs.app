@@ -6,7 +6,7 @@
   "actions": ["ui-area-ride/refinement", "ui-search/search", "ui-devices/status", "ui-settings/settings", "ui-garage/garage", "ui-area-me/profile"],
   "tiles": [
     { "contribution": "ui-ride-recovery/interrupted-ride", "columns": { "wide": 12 } },
-    { "contribution": "ui-next-ride/next-ride", "columns": { "wide": 7, "medium": 12 } },
+    { "contribution": "ui-next-ride/next-ride", "columns": { "wide": 5, "medium": 8 } },
     { "contribution": "ui-area-ride/routes", "columns": { "wide": 12 } }
   ],
   "screens": ["ride", "training", "briefing", "trash", "jobs"],

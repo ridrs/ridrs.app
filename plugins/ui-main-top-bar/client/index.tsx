@@ -8,10 +8,16 @@ import { greetingAt, msUntilNextHour } from './greeting.ts';
 import { messages } from './i18n/index.ts';
 
 const CSS = `
-.tb-bar { display: flex; flex-direction: column; gap: 14px; }
+/* The greeting opens the hero: the page's outlined title, the question under it in spaced capitals
+   with a short volt rule, so it takes little height over the next ride. */
+.tb-bar { display: flex; flex-direction: column; gap: 12px; }
 .tb-greeting { margin: 0; color: var(--ridrs-text); font: 500 40px/1.1 var(--ridrs-font-text);
-  text-box: trim-both cap alphabetic; }
-.tb-sub { margin: 0; color: var(--ridrs-text-muted); font-size: 20px; }
+  text-box: trim-both cap alphabetic; text-shadow: 0 2px 18px rgb(0 0 0 / .35); }
+.tb-sub { display: flex; align-items: center; gap: 14px; margin: 0; color: var(--ridrs-text);
+  font: 500 13px/1 var(--ridrs-font-mono); letter-spacing: .32em; text-transform: uppercase;
+  text-shadow: 0 1px 6px rgb(0 0 0 / .6); }
+.tb-sub::after { content: ""; flex: none; width: 56px; height: 3px; border-radius: 2px;
+  background: var(--ridrs-accent); }
 `;
 
 /**

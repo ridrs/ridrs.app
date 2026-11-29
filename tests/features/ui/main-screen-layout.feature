@@ -29,7 +29,7 @@ Feature: The main screen's layout
     Then the main screen's breakpoint is "wide"
     And the main screen shows the tiles:
       | tile                   | columns |
-      | ui-next-ride/next-ride | 7       |
+      | ui-next-ride/next-ride | 5       |
       | ui-area-ride/routes    | 12      |
 
   Scenario: A tile with nothing to show takes no space
@@ -39,7 +39,7 @@ Feature: The main screen's layout
     Given the plugin directory "tests/fixtures/plugins/extra-tile" is added and its plugin "fixture-ui-extra-tile" is started
     Then the main screen shows the tiles:
       | tile                   | columns |
-      | ui-next-ride/next-ride | 7       |
+      | ui-next-ride/next-ride | 5       |
       | ui-area-ride/routes    | 12      |
     And no contribution "fixture-ui-extra-tile/extra" is mounted
 
@@ -51,7 +51,7 @@ Feature: The main screen's layout
     When the plugin "ui-next-ride" is started
     Then the main screen shows the tiles:
       | tile                   | columns |
-      | ui-next-ride/next-ride | 7       |
+      | ui-next-ride/next-ride | 5       |
       | ui-area-ride/routes    | 12      |
 
   Scenario: A medium width keeps the top bar and uses the medium spans
@@ -60,7 +60,7 @@ Feature: The main screen's layout
     And the top bar is shown
     And the main screen shows the tiles:
       | tile                   | columns |
-      | ui-next-ride/next-ride | 12      |
+      | ui-next-ride/next-ride | 8       |
       | ui-area-ride/routes    | 12      |
 
   Scenario: A compact width drops the top bar and stacks the tiles
