@@ -52,6 +52,17 @@ const CSS = `
 .nr { display: flex; flex-direction: column; gap: 14px; height: 100%; box-sizing: border-box; padding: 18px 20px;
   border-radius: var(--ridrs-radius-card, 16px); background: var(--ridrs-card-quiet); box-shadow: var(--ridrs-edge);
   color: var(--ridrs-text); font: var(--ridrs-size-small) var(--ridrs-font-text); transition: box-shadow var(--ridrs-ease); }
+/* Over the picture behind the greeting the tile fades out to the right: navy behind the title and
+   the workout on the left, the picture clear on the right. The blur fades with it. */
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .nr { position: relative; isolation: isolate; background: linear-gradient(90deg, rgb(13 22 38 / .9) 0%,
+    rgb(17 29 50 / .78) 35%, rgb(27 45 77 / .34) 65%, rgb(27 45 77 / 0) 92%); }
+  .nr::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
+    pointer-events: none; backdrop-filter: blur(14px) saturate(1.15); -webkit-backdrop-filter: blur(14px) saturate(1.15);
+    mask-image: linear-gradient(90deg, #000 35%, transparent 75%);
+    -webkit-mask-image: linear-gradient(90deg, #000 35%, transparent 75%); }
+  .nr-source { color: var(--ridrs-text); text-shadow: 0 1px 2px rgb(0 0 0 / .8), 0 0 8px rgb(0 0 0 / .6); }
+}
 .nr-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .nr-title { margin: 0; color: var(--ridrs-text-muted); font: 500 var(--ridrs-size-label) var(--ridrs-font-mono);
   letter-spacing: .12em; text-transform: uppercase; }
