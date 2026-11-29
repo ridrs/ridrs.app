@@ -105,6 +105,16 @@ export const PREVIEW_CSS = `
 :root[data-input-mode="pointer"]:not([data-cursor-hidden]) .pv-teaser:has(.pv-teaser-open:hover) {
   outline: var(--ridrs-highlight-ring, var(--ridrs-focus-ring));
   outline-offset: var(--ridrs-highlight-offset, 2px); }
+/* A picture card holds layers WebKit composites on their own (the zooming picture, the profile's
+   marker, the blurred tools), so WebKit composites the clipped card too and cuts off everything
+   outside it, the outline included: on screen, not in a snapshot. Its ring is drawn inside it,
+   by the edge over the picture. */
+:root[data-input-mode="keyboard"] .pv-teaser[data-media]:has(.pv-teaser-open:focus),
+:root[data-input-mode="pointer"]:not([data-cursor-hidden]) .pv-teaser[data-media]:has(.pv-teaser-open:hover) {
+  outline: none; }
+:root[data-input-mode="keyboard"] .pv-teaser[data-media]:has(.pv-teaser-open:focus)::after,
+:root[data-input-mode="pointer"]:not([data-cursor-hidden]) .pv-teaser[data-media]:has(.pv-teaser-open:hover)::after {
+  box-shadow: inset 0 0 0 3px var(--ridrs-focus, #00f0ff); }
 .pv-teaser-title { display: -webkit-box; overflow: hidden; font: 500 21px/1.2 var(--ridrs-font-text);
   -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; }
 .pv-teaser-details { display: flex; align-items: center; overflow: hidden; color: var(--ridrs-text-muted); font-size: 14px;
