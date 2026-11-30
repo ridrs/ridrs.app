@@ -22,7 +22,7 @@
 import { adminIdentity, sameOriginWrite } from './auth.js';
 import { basePath, routePath, VIDEO_ID } from './base.js';
 import { FTS_INSERT } from './search-index.js';
-import { packageZip, rideCatalog, ridePicture, slugOf, trackFacts } from './rides.js';
+import { packageZip, rideCatalog, ridePicture, slugOf, trackElevation, trackFacts } from './rides.js';
 import { handleAdmin, HttpError, ajson, routeLine, loadTrack, loadJob } from './admin.js';
 import { buildIncyclistZip, hasElevation, MIN_LEVEL } from './incyclist.js';
 import { buildTrack } from '../site/lib/route-sync.js';
@@ -88,7 +88,9 @@ async function video(env, id) {
   // A ride of a source with one author (Van Gestel): its page instead of YouTube, its picture, its package instead of a generated one.
   const picture = p && !im ? ridePicture(id, p) : null;
   const share = (dim) => Object.fromEntries(roads.results.filter((x) => x.dim === dim).map((x) => [x.value, x.share]));
-  const t = tech.results[0], r = route.results[0];
+  const t = tech.results[0], r = route.results[0], s = sync.results[0];
+  // An uploaded video2gpx track with heights (api/sync/<id>.json) has the finer profile: it wins over the route's DEM profile (≤ 200 points).
+  const own = r && s?.path?.startsWith('api/sync/') ? trackElevation(await loadTrack(env, id, s)) : null;
   return json({
     id, url: p?.page_url ?? `https://www.youtube.com/watch?v=${id}`,
     title: v.title, channel: { id: v.channel_id, name: v.channel_name ?? v.author, country: v.channel_country },
@@ -104,12 +106,12 @@ async function video(env, id) {
     stars: v.stars, editor_note: v.editor_note, editors_pick: !!v.editors_pick,
     tech: t ? { ...t, codecs: parse(t.codecs) } : null,
     route: r ? { distance_km: r.distance_km, method: r.method, line: parse(r.polyline), gpx: r.gpx_path,
-      elevation: r.ascent_m == null ? null : { ascent_m: r.ascent_m, descent_m: r.descent_m, min_ele_m: r.min_ele_m, max_ele_m: r.max_ele_m,
-        max_gradient: r.max_gradient, profile: parse(r.profile), source: r.ele_source },
+      elevation: own ?? (r.ascent_m == null ? null : { ascent_m: r.ascent_m, descent_m: r.descent_m, min_ele_m: r.min_ele_m, max_ele_m: r.max_ele_m,
+        max_gradient: r.max_gradient, profile: parse(r.profile), source: r.ele_source }),
       roads: r.main_road_class == null ? null : { main_class: r.main_road_class, unpaved_share: r.unpaved_share, tunnel_km: r.tunnel_km,
         bridge_km: r.bridge_km, class_share: share('class'), surface_share: share('surface') },
       creator_links: parse(r.creator_links) ?? [], check: r.check_status ? { status: r.check_status, note: r.check_note } : null } : null,
-    sync: sync.results[0] ?? null,
+    sync: s ?? null,
     localization: loc.results[0] ?? null,
     image: im ? { url: `api/images/${im.image_id}`, width: im.width, height: im.height, rights: im.rights, credit: im.credit }
       : picture ? { ...picture, width: null, height: null, rights: null, credit: v.author } : null,

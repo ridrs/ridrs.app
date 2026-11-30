@@ -120,6 +120,50 @@ export function sparklineOf(profile, n = SPARKLINE) {
   });
 }
 
+/** Points of the detail page's elevation profile made from a synced track (the route's DEM profile has at most 200). */
+const PROFILE_POINTS = 400;
+/** The window of the steepest gradient, in m, as for the route's DEM profile (pov-atlas scripts/elevation.py GRADE_M). */
+const GRADE_M = 200;
+
+/**
+ * The elevation block of `/api/videos/<id>` (`route.elevation`) from a synced track's own heights `e` (the video2gpx profile), in the
+ * fields of the route's DEM profile: ascent and descent with the same hysteresis as {@link trackFacts}, the range, the steepest climb over
+ * {@link GRADE_M} and a profile [[km, ele], …] of {@link PROFILE_POINTS} points. Null without heights.
+ */
+export function trackElevation(track) {
+  const facts = trackFacts(track);
+  if (!facts) return null;
+  const { profile } = facts;
+  let descent = 0;
+  let high = profile[0][1];
+  let min = Infinity;
+  let max = -Infinity;
+  for (const [, e] of profile) {
+    min = Math.min(min, e);
+    max = Math.max(max, e);
+    if (high - e >= HYSTERESIS) {
+      descent += high - e;
+      high = e;
+    } else if (e > high) high = e;
+  }
+  let steepest = 0;
+  for (let i = 0, j = 0; i < profile.length; i += 1) {
+    while (j < profile.length - 1 && (profile[j][0] - profile[i][0]) * 1000 < GRADE_M) j += 1;
+    const m = (profile[j][0] - profile[i][0]) * 1000;
+    if (m < GRADE_M) break;
+    steepest = Math.max(steepest, ((profile[j][1] - profile[i][1]) / m) * 100);
+  }
+  const end = profile.at(-1)[0];
+  const n = Math.min(PROFILE_POINTS, profile.length);
+  const heights = sparklineOf(profile, n);
+  return {
+    ascent_m: facts.ascent, descent_m: Math.round(descent), min_ele_m: Math.round(min), max_ele_m: Math.round(max),
+    max_gradient: Math.round(steepest * 10) / 10,
+    profile: heights.map((e, k) => [Math.round(((end * k) / (n - 1)) * 1000) / 1000, e]),
+    source: 'video2gpx',
+  };
+}
+
 /** A source of the catalog from a row with its columns; no author for one whose entries name their own. */
 const sourceOf = (r) => ({ name: r.source_name, ...(r.author ? { author: r.author } : {}), url: r.source_url,
   license: { id: r.license_id, name: r.license_name, url: r.license_url } });

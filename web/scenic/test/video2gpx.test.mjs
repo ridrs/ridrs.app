@@ -12,6 +12,7 @@ import { buildImportSql } from '../scripts/lib/import-sql.mjs';
 import { checkPoints } from '../site/lib/route-sync.js';
 import { validateResult, buildJob, growBbox, MAX_POINTS } from '../src/video2gpx.js';
 import { makeD1 } from './d1-shim.mjs';
+import { trackElevation } from '../src/rides.js';
 
 const FIX = new URL('./fixtures/video2gpx/', import.meta.url);
 const JOB = JSON.parse(readFileSync(new URL('job.example.json', FIX), 'utf8'));
@@ -109,7 +110,16 @@ test('result: the shared example payload is accepted and stored as a manual vide
   // Public: the track is served from D1, the video says synced.
   const pub = await worker.fetch(new Request(`${BASE}/api/sync/${ID}.json`), env, null);
   assert.deepEqual(await pub.json(), track);
-  assert.equal((await (await worker.fetch(new Request(`${BASE}/api/videos/${ID}`), env, null)).json()).sync.method, 'video2gpx');
+  const detail = await (await worker.fetch(new Request(`${BASE}/api/videos/${ID}`), env, null)).json();
+  assert.equal(detail.sync.method, 'video2gpx');
+  // The page's elevation profile comes from the uploaded heights e (finer than the route's DEM profile): 5 % up in the example.
+  const el = detail.route.elevation;
+  assert.equal(el.source, 'video2gpx');
+  assert.equal(el.profile.length, RESULT.t.length);
+  assert.deepEqual([el.min_ele_m, el.max_ele_m], [Math.round(Math.min(...RESULT.e)), Math.round(Math.max(...RESULT.e))]);
+  assert.equal(el.descent_m, 0);
+  assert.ok(Math.abs(el.ascent_m - (RESULT.e.at(-1) - RESULT.e[0])) <= 3, JSON.stringify(el));
+  assert.ok(Math.abs(el.max_gradient - 5) < 0.5, String(el.max_gradient));
   // Same file again: nothing changes.
   assert.equal((await upload(call, RESULT)).changed, false);
 });
@@ -244,4 +254,17 @@ test('export: an uploaded track goes to manual.json with its json', async () => 
   const s = lines.find((l) => l.type === 'sync' && l.video_id === ID);
   assert.equal(s.method, 'video2gpx');
   assert.equal(s.track.t.length, RESULT.t.length);
+});
+
+test('track elevation: ascent, descent, range, steepest climb over 200 m and a profile of at most 400 points', () => {
+  const n = 1000, step = 10 * LON_PER_M; // 10 m per second
+  const e = Array.from({ length: n }, (_, i) => (i < 500 ? i * 0.5 : 249.5 - (i - 499)));
+  const el = trackElevation({ t: e.map((_, i) => i), c: e.map((_, i) => [7 + i * step, 45]), e });
+  assert.equal(el.source, 'video2gpx');
+  assert.equal(el.profile.length, 400);
+  assert.ok(Math.abs(el.profile.at(-1)[0] - 9.99) < 0.02, String(el.profile.at(-1)[0]));
+  assert.deepEqual([el.min_ele_m, el.max_ele_m], [-250, 250]);
+  assert.ok(Math.abs(el.ascent_m - 249) <= 3 && Math.abs(el.descent_m - 501) <= 3, JSON.stringify([el.ascent_m, el.descent_m]));
+  assert.ok(Math.abs(el.max_gradient - 5) < 0.2, String(el.max_gradient));
+  assert.equal(trackElevation({ t: [0, 1], c: [[7, 45], [7.0001, 45]] }), null, 'no heights, no block');
 });
