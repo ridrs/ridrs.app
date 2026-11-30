@@ -18,7 +18,7 @@ export interface AtlasJob {
   atlas: { base: string; video_id: string };
 }
 
-export type AtlasCheckId = "verdict" | "coverage" | "route_agreement" | "cuts" | "intro_outro" | "viewed";
+export type AtlasCheckId = "verdict" | "coverage" | "route_agreement" | "cuts" | "intro_outro" | "viewed" | "elevation";
 /** what the user did in the Atlas panel (kept in app.json, so ticks and notes survive a restart) */
 export interface AtlasQcState {
   /** the result the list was filled in for (resultSig of route_points.json): a new result starts the list fresh */
@@ -194,6 +194,9 @@ export interface QcInput {
   verdict: Verdict; points: AtlasPoint[]; standstills: [number, number][]; cutTimes: number[]; hintLines: [number, number][][] | null;
   /** with an atlas route (job.route_gpx) */
   hasRoute: boolean; state: AtlasQcState;
+  /** the elevation profile of the run: current (its heights go into `e`), stale, missing or still being computed. Without `e` ridrs Scenic falls
+   *  back to its coarse route profile (200 points), so a missing profile holds the file back unless overridden with a note. */
+  elevation: { state: "current" | "stale" | "missing" | "busy"; source?: string | null };
 }
 export interface QcItem {
   id: AtlasCheckId; label: string; ok: boolean;
@@ -244,6 +247,10 @@ export function qcChecks(q: QcInput): QcItem[] {
     item("intro_outro", "Anfang und Ende", !!spanOk, { t_start: t0, t_end: t1 },
       spanOk ? `erste Fahrsekunde ${fmtS(t0!)}, letzte ${fmtS(t1!)}` : "Anfang und Ende der Fahrt im Ergebnis liegen nicht innerhalb der Route", { overridable: false }),
     item("viewed", "Angesehen", v.start && v.turn && v.end, { ...v }, "Anfang, eine Kehre oder Kreuzung und das Ende gegen die Karte abgespielt"),
+    item("elevation", "Höhenprofil", q.elevation.state === "current", { state: q.elevation.state, source: q.elevation.source ?? null },
+      q.elevation.state === "current" ? `Höhen aus dem Profil (${q.elevation.source ?? "Copernicus DEM GLO-30"}) gehen in die Datei`
+        : q.elevation.state === "busy" ? "wird berechnet …"
+        : `${q.elevation.state === "stale" ? "veraltet" : "fehlt"}: ohne Höhen nimmt ridrs Scenic sein grobes Routenprofil (200 Punkte). Unter Höhe berechnen`),
   ];
 }
 /** all blocking items green or overridden with a note */
@@ -277,7 +284,10 @@ export function buildPayload(i: PayloadInput): AtlasPayload {
   let e: number[] | undefined;
   if (i.eleAt) {
     const z = pts.map((p) => (p.arc_m === undefined ? NaN : i.eleAt!(p.arc_m)));
-    if (z.every(isNum)) e = z.map((x) => r(x, 1));
+    // all or nothing, but never silently: a height that cannot be read means the profile does not fit the points
+    const bad = z.findIndex((x) => !isNum(x));
+    if (bad >= 0) throw new Error(`Das Höhenprofil passt nicht zum Ergebnis (keine Höhe bei ${pts[bad].t} s). Unter Höhe neu berechnen.`);
+    e = z.map((x) => r(x, 1));
   }
   let km = 0;
   for (let k = 1; k < c.length; k++) km += distM(c[k - 1], c[k]);

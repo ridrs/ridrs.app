@@ -45,7 +45,7 @@ const iso = (s) => new Date(Date.UTC(2000, 0, 1) + Math.round(s * 1000)).toISOSt
  */
 export function videoGpx({ name, title, track, profile, videoId, level }) {
   const t0 = track.t[0];
-  let ele = track.e?.length === track.t.length ? track.e : null;
+  let ele = ownEle(track);
   if (!ele && profile?.length > 1) {
     const k = kmAlong(track.c), scale = profile.at(-1)[0] / (k.at(-1) || 1);
     ele = k.map((x) => Math.round(eleAt(profile, x * scale) * 10) / 10);
@@ -61,7 +61,7 @@ ${pts.join('\n')}
 `;
 }
 
-export function readme({ name, title, videoId, level, levelName, fps, fpsKnown, t0, image }) {
+export function readme({ name, title, videoId, level, levelName, fps, fpsKnown, t0, image, ownHeights = false }) {
   return `${title}
 ${'='.repeat(Math.min(70, [...title].length))}
 
@@ -82,19 +82,28 @@ Die Fahrt beginnt bei Videosekunde ${t0} (Start-Frame ${Math.round(t0 * fps) + 1
 
 Quellen und Lizenzen:
 - Strecke: © OpenStreetMap-Mitwirkende, ODbL 1.0 (https://www.openstreetmap.org/copyright)
-- Höhen: Copernicus DEM GLO-30 (c) DLR e.V. 2010-2014 and (c) Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA
+- Höhen: ${ownHeights ? 'Höhenprofil von video2gpx (amtliche Geländemodelle, wo vorhanden; sonst ' : ''}Copernicus DEM GLO-30 (c) DLR e.V. 2010-2014 and (c) Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA${ownHeights ? ')' : ''}
 - Zuordnung von Videozeit und Position: ridrs Scenic (ridrs.app/scenic)
 `;
 }
 
-/** The track with exactly one point per whole video second (pipeline tracks may be sparser or fractional). */
+/** The track's own heights `e`, one per point, or null. */
+const ownEle = (track) => (Array.isArray(track.e) && track.e.length === track.t.length ? track.e : null);
+
+/** Whether a GPX of this track gets heights: its own `e` or a route profile. Without either the package is useless (Ridrs and Incyclist need <ele>). */
+export const hasElevation = (track, profile) => !!ownEle(track) || profile?.length > 1;
+
+/** The track with exactly one point per whole video second (pipeline tracks may be sparser or fractional). Its own heights `e` are
+ *  interpolated with the positions, so they are not lost to the coarse route profile. */
 export function perSecond(track) {
   const { t } = track;
   if (t.every((s, i) => Number.isInteger(s) && (i === 0 || s - t[i - 1] === 1))) return track;
-  const out = { v: 1, t: [], c: [] };
+  const e = ownEle(track);
+  const out = { v: 1, t: [], c: [], ...(e ? { e: [] } : {}) };
   for (let s = Math.ceil(t[0]); s <= Math.floor(t.at(-1)); s++) {
     const p = trackAt(track, s);
     out.t.push(s); out.c.push([Math.round(p[0] * 1e6) / 1e6, Math.round(p[1] * 1e6) / 1e6]);
+    if (e) out.e.push(Math.round(trackAt({ t, c: e.map((z) => [z, 0]) }, s)[0] * 10) / 10);
   }
   return out;
 }
@@ -102,6 +111,7 @@ export function perSecond(track) {
 /** The ZIP: control file, GPX, optional image ({ext, bytes, credit}), LIESMICH.txt. */
 export function buildIncyclistZip({ videoId, title, country, place, track: rawTrack, profile, fps, level, levelName, image }) {
   const track = perSecond(rawTrack);
+  if (!hasElevation(track, profile)) throw Object.assign(new Error('Keine Höhen: weder ein Höhenprofil des Tracks noch eines der Route.'), { code: 'no_elevation' });
   const name = incyclistName({ country, place, title, id: videoId });
   const fpsKnown = fps > 0;
   const f = fpsKnown ? Math.round(fps * 100) / 100 : 30;
@@ -113,6 +123,6 @@ export function buildIncyclistZip({ videoId, title, country, place, track: rawTr
     [`${name}.gpx`]: [enc.encode(videoGpx({ name, title, track, profile, videoId, level })), { mtime: MTIME, level: 6 }],
   };
   if (img) files[img.file] = [image.bytes, { mtime: MTIME, level: 0 }];
-  files['LIESMICH.txt'] = [enc.encode(readme({ name, title, videoId, level, levelName, fps: f, fpsKnown, t0, image: img })), { mtime: MTIME, level: 6 }];
+  files['LIESMICH.txt'] = [enc.encode(readme({ name, title, videoId, level, levelName, fps: f, fpsKnown, t0, image: img, ownHeights: !!ownEle(track) })), { mtime: MTIME, level: 6 }];
   return { name, zip: zipSync(files) };
 }

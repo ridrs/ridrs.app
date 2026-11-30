@@ -24,7 +24,7 @@ import { basePath, routePath, VIDEO_ID } from './base.js';
 import { FTS_INSERT } from './search-index.js';
 import { packageZip, rideCatalog, ridePicture, slugOf, trackFacts } from './rides.js';
 import { handleAdmin, HttpError, ajson, routeLine, loadTrack, loadJob } from './admin.js';
-import { buildIncyclistZip, MIN_LEVEL } from './incyclist.js';
+import { buildIncyclistZip, hasElevation, MIN_LEVEL } from './incyclist.js';
 import { buildTrack } from '../site/lib/route-sync.js';
 import { routeLines } from './route-lines.js';
 import { vote } from './wishlist.js';
@@ -346,6 +346,8 @@ async function incyclist(env, id, request, ctx) {
     track = line && buildTrack({ line, duration: v.duration_s, profile: parse(r.profile) })?.track;
   }
   if (!track?.t?.length) return json({ error: 'no track', message: 'Keine Zeitzuordnung vorhanden.' }, { status: 409, maxAge: 60 });
+  // Without heights the GPX has no <ele>, and Ridrs cannot load the ride: refuse instead of serving a broken package.
+  if (!hasElevation(track, parse(r?.profile))) return json({ error: 'no elevation', message: 'Keine Höhen vorhanden (weder im Track noch im Routenprofil).' }, { status: 409, maxAge: 60 });
   let image = null;
   if (im && env.IMAGES) {
     const obj = await env.IMAGES.get(im.r2_key);

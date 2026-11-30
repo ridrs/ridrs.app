@@ -5,9 +5,9 @@ import { api } from "../api";
 import { revealLabel } from "../app/platform";
 import { routePath } from "../app/router";
 import { buildPayload, freshQc, jumpCuts, payloadName, qcChecks, qcFor, qcReady, type AtlasCheckId, type AtlasQcState, type QcItem } from "../atlas";
-import { E, profileCurrent } from "../elevation";
+import { E, elevationBusy, loadElevation, profileCurrent } from "../elevation";
 import { zAt } from "../ridePanel";
-import { S, saveCur, toast } from "../state";
+import { S, bus, saveCur, toast } from "../state";
 import { banner, btn, copyBtn, field, toneIcon } from "../ui/components";
 import { debounce, el } from "../util";
 
@@ -29,8 +29,21 @@ export function atlasCard(): { el: HTMLElement; build(): void } {
   };
   const items = (): QcItem[] => {
     const r = S.result!, st = state()!, a = S.cur!.app.atlas!;
-    return qcChecks({ verdict: r.verdict, points: r.points, standstills: r.standstills, cutTimes: r.cut_times, hintLines: S.hint?.lines ?? null, hasRoute: !!a.job.route_gpx, state: st });
+    return qcChecks({ verdict: r.verdict, points: r.points, standstills: r.standstills, cutTimes: r.cut_times, hintLines: S.hint?.lines ?? null, hasRoute: !!a.job.route_gpx, state: st,
+      elevation: eleState() });
   };
+  /** the profile for `e`, in the terms of the checklist */
+  const eleState = (): { state: "current" | "stale" | "missing" | "busy"; source: string | null } =>
+    ({ state: profileCurrent() ? "current" : elevationBusy() || E.state === "loading" ? "busy" : E.stale ? "stale" : "missing", source: E.profile?.source ?? null });
+  /** read the profile, or compute it (again) when it is missing or stale and the sources are there, as the Höhe stage does on entry */
+  let ensured = "";
+  async function ensureProfile() {
+    const id = S.cur?.app.id, sig = S.result?.sig ?? "";
+    if (!id || ensured === `${id}:${sig}` || profileCurrent() || elevationBusy()) return;
+    ensured = `${id}:${sig}`;
+    if (E.state !== "ready" || !E.profile) await loadElevation();
+    if (E.state === "ready" && E.stale) await loadElevation({ recompute: true });
+  }
 
   function row(it: QcItem, st: AtlasQcState): HTMLElement {
     const tone = it.ok ? "ok" : it.overridden ? "warn" : it.blocking ? "bad" : "warn";
@@ -55,6 +68,8 @@ export function atlasCard(): { el: HTMLElement; build(): void } {
       body.push(el("div", { class: "row wrap" }, tick("start", "Anfang"), tick("turn", "eine Kehre oder Kreuzung"), tick("end", "Ende"),
         el("a", { class: "small", href: routePath.project(S.cur!.app.id, "ergebnis") }, "Zum Ergebnis")));
     }
+    if (it.id === "elevation" && !it.ok)
+      body.push(el("a", { class: "small", href: routePath.project(S.cur!.app.id, "ergebnis", "hoehe") }, "Zur Höhe"));
     if (it.overridable && !it.ok) {
       const inp = el("input", { type: "text", value: st.overrides[it.id as AtlasCheckId] ?? "", placeholder: "Trotzdem senden, weil …", "aria-label": `${it.label}: Begründung zum Übergehen`,
         oninput: () => { st.overrides[it.id] = inp.value; persist(); renderSoon(); } });
@@ -136,7 +151,9 @@ export function atlasCard(): { el: HTMLElement; build(): void } {
       jumpHint, list, field("Notiz für ridrs Scenic (optional)", note).el,
       el("div", { class: "row wrap" }, saveBtn), res);
     render();
+    void ensureProfile();
   }
+  bus.on("elevation", () => { if (!root.hidden) renderSoon(); });
 
   return { el: root, build };
 }

@@ -13,7 +13,7 @@ const JOB_TEXT = fx("job.example.json");
 const PAYLOAD = JSON.parse(fx("result.example.json"));
 const job = parseJob(JOB_TEXT);
 const checks = (state: AtlasQcState, o: Partial<Parameters<typeof qcChecks>[0]> = {}) =>
-  qcChecks({ verdict: "confident", points: examplePoints, standstills: exampleStandstills, cutTimes: [], hintLines: exampleHint, hasRoute: true, state, ...o });
+  qcChecks({ verdict: "confident", points: examplePoints, standstills: exampleStandstills, cutTimes: [], hintLines: exampleHint, hasRoute: true, state, elevation: { state: "current", source: "Copernicus DEM GLO-30" }, ...o });
 const byId = (items: ReturnType<typeof qcChecks>, id: string) => items.find((i) => i.id === id)!;
 
 test("the example job becomes a project with the search frame, start/end frames, the route hint at 300 m and the atlas link", () => {
@@ -61,7 +61,7 @@ test("job files that are not atlas jobs are refused with a German reason", () =>
 
 test("checklist of the example: all green, coverage without standstills and with the gap, route agreement 1.6 m", () => {
   const items = checks(exampleState());
-  assert.deepEqual(items.map((i) => i.id), ["verdict", "coverage", "route_agreement", "cuts", "intro_outro", "viewed"]);
+  assert.deepEqual(items.map((i) => i.id), ["verdict", "coverage", "route_agreement", "cuts", "intro_outro", "viewed", "elevation"]);
   assert.ok(items.every((i) => i.ok), JSON.stringify(items.filter((i) => !i.ok)));
   assert.ok(qcReady(items));
   assert.deepEqual(byId(items, "coverage").value, { share: 0.963, max_gap_s: 5 });
@@ -104,6 +104,23 @@ test("coverage: a gap over 60 s or less than 90 % fails; standstills do not coun
   assert.equal(c.max_gap_s, 60, "66 s gap minus the 6 s standstill");
   assert.ok(c.share < 0.9);
   assert.equal(byId(checks(exampleState(), { points: pts }), "coverage").ok, false);
+});
+
+test("elevation: a missing or stale profile holds the file back unless overridden with a note", () => {
+  const st = exampleState();
+  for (const state of ["missing", "stale", "busy"] as const) {
+    const it = byId(checks(st, { elevation: { state } }), "elevation");
+    assert.equal(it.ok, false, state);
+    assert.equal(it.blocking, true);
+    assert.equal(qcReady(checks(st, { elevation: { state } })), false, state);
+  }
+  st.overrides.elevation = "Höhendaten für die Strecke gibt es nicht";
+  const items = checks(st, { elevation: { state: "missing" } });
+  assert.equal(byId(items, "elevation").overridden, true);
+  assert.ok(qcReady(items));
+  // a profile that does not cover a point is an error, not a silent payload without e
+  assert.throws(() => buildPayload({ job, ...exampleRun, points: examplePoints, standstills: exampleStandstills, cutTimes: [], state: exampleState(),
+    items: checks(exampleState()), eleAt: (arc) => (arc > 500 ? NaN : 400) }), /Höhenprofil passt nicht/);
 });
 
 test("cuts: pieces between the cuts must each be ticked", () => {
