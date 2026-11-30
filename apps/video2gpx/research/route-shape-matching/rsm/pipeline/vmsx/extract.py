@@ -33,7 +33,7 @@ from .. import config as C
 from . import _metal, motion as vm
 from .decode import frames, frames_from, probe
 
-VERSION = "extract1"
+VERSION = "extract2"
 CELL = 16
 NPTS = 1
 MIN_D = 8

@@ -88,7 +88,7 @@ export function series(): InspectSeries {
     cells.match.push(r(Math.max(0, 1 - Math.sqrt(idx.reduce((p, i) => p + (kv[i]! - kmap[i]) ** 2, 0) / idx.length) / Math.max(rm, 1000 / 300)), 2)); cells.turn_v.push(0); cells.turn_m.push(0);
   }
   cache = {
-    version: 1, pipeline_hash: "0123456789abcdef", result_mtime: 1, window_m: 30, n: N, t0: 0, dt: 1, fps: 30, f_eff: 421.3, kappa: 1.0619, scale_from_route: true, intro_end: null,
+    version: 2, pipeline_hash: "0123456789abcdef", result_mtime: 1, window_m: 30, n: N, t0: 0, dt: 1, fps: 30, f_eff: 421.3, kappa: 1.0619, scale_from_route: true, intro_end: null,
     t: col((i) => i), s, speed_fused: vf.map((v) => r(v, 2)), speed_vms: vv.map((v) => (v === null ? null : r(v, 2))),
     yaw_vms: yvms, yaw_far: yfar, yaw: col((i) => (yfar[i] ?? yvms[i])), pitch: col((i) => (kind(i) === "motion" ? null : r(0.8 * noise(i, 9), 2))), roll: col((i) => (kind(i) === "motion" ? null : r(0.4 * noise(i, 10), 2))),
     inliers: inl, rms: col((i) => (kind(i) === "motion" ? null : r(0.45 + 0.12 * noise(i, 11) + (kind(i) === "curves" ? 0.5 : 0), 2))), usable, far_ok: col((i) => (kind(i) === "rotation" ? r(0.3 + 0.1 * noise(i, 12), 2) : kind(i) === "motion" ? 0 : 1)),

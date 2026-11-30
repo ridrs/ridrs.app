@@ -14,7 +14,7 @@ import numpy as np
 
 from . import VERSION, dem as D, offset as O
 from .common import emit, frozen_info, jdump, jload
-from .steps_d import ATTRIB, fmt, out_grid, parse_time
+from .steps_d import ATTRIB, cut_plan, fmt, out_grid, parse_time
 
 VMAX = {"bike": 25.0, "motorcycle": 50.0, "car": 50.0}   # m/s, plausible maximum per vehicle (speed-spike guard)
 STAND_M = 0.5        # standstill thinning: at most one point per 0.5 m of progress
@@ -217,6 +217,14 @@ def point_speed(s: np.ndarray, t: np.ndarray) -> np.ndarray:
     return np.gradient(s, t)
 
 
+def elevation_totals(grid, z, arc_spans):
+    """Count only filmed pieces; a jump to another elevation is not a climb."""
+    pieces = [np.interp(np.minimum(np.arange(a, b + D.SAMPLE_M, D.SAMPLE_M), b), grid, z) for a, b in arc_spans]
+    up, down = np.sum([D.ascent_descent(p) for p in pieces], axis=0)
+    return dict(ascent_m=round(float(up), 1), descent_m=round(float(down), 1),
+                min_m=round(float(min(p.min() for p in pieces)), 1), max_m=round(float(max(p.max() for p in pieces)), 1))
+
+
 # ------------------------------------------------------------------ bridges of results made before refine stored them
 def bridges_from_graph(g, xy: np.ndarray, tol_m: float = 2.0, max_angle_deg: float = 30.0) -> np.ndarray:
     """mark path points (1 m grid) that lie on a bridge edge of the graph (within tol, nearly parallel). The path polyline is the OSM
@@ -270,6 +278,8 @@ def write_gpx(path: Path, rows: list[dict], meta: dict) -> None:
             f'<trk><name>{escape(meta["name"])}</name><trkseg>\n')
     out = []
     for r in rows:
+        if r.get("break_before"):
+            out.append("</trkseg><trkseg>")
         ele = f'<ele>{r["ele"]:.1f}</ele>' if r.get("ele") is not None else ""
         out.append(f'<trkpt lat="{r["lat"]:.7f}" lon="{r["lon"]:.7f}">{ele}<time>{r["time"]}</time>'
                    f'<extensions><gte:gps speed="{r["speed_kmh"]:.1f}"/><rsm:conf>{r["conf"]:.3f}</rsm:conf></extensions></trkpt>')
@@ -310,20 +320,42 @@ def export(out: Path, dest: Path, summary_path: Path, dem_dir: Path | None, fps:
     G = out_grid(R)                                        # the GPX raster (C.GPX_HZ per video second; old results: their 1 s grid)
     t_all, s_all, conf_all, extrap = G["t"], G["s"], G["conf"], G["extrap"]
     i0, i1 = trim_span(extrap, trim)
+    cuts = cut_plan(out) or {}
+    if cuts.get("intro_end") is not None:
+        i0 = max(i0, int(np.searchsorted(t_all, cuts["intro_end"], side="right")))
+    if i0 > i1:
+        raise ValueError("no route samples remain after the skipped intro")
     t, s, conf = t_all[i0:i1 + 1], s_all[i0:i1 + 1], conf_all[i0:i1 + 1]
     t, s, conf, still = add_still_edges(R, t, s, conf)
-    s_mono = np.maximum.accumulate(s)
     vmax = VMAX.get(veh, 50.0)
-    dt_g = np.where(still[1:] & still[:-1], 0.0, np.diff(t)) if len(t) > 1 else 1.0   # no capped excess is spread into a sure standstill
-    s_g, n_spikes = speed_guard(s_mono, dt_g, vmax)
-    s_g = np.clip(s_g, 0.0, float(sg[-1]))
-    keep, s_k = thin_standstills(s_g)
-    t_k, s_k, conf_k, still_k = t[keep], s_k[keep], conf[keep], still[keep]
+    # A scene cut can jump forwards or backwards. It is not a speed spike and
+    # neither its distance nor its speed belongs to either filmed piece.
+    bounds = np.unique(np.r_[0, np.searchsorted(t, cuts.get("breaks", [])), len(t)]).astype(int)
+    kept, arcs, speeds, breaks, arc_spans = [], [], [], [], []
+    length = 0.0
+    n_spikes = 0
+    for a, b in zip(bounds, bounds[1:]):
+        dt = np.where(still[a + 1:b] & still[a:b - 1], 0.0, np.diff(t[a:b]))
+        guarded, n = speed_guard(s[a:b], dt, vmax)
+        keep, pos = thin_standstills(np.clip(guarded, 0.0, float(sg[-1])))
+        if b < len(t) and keep[-1] < b - a - 1:
+            # Preserve the last frame before a cut even when the camera was stopped.
+            keep = np.append(keep, b - a - 1)
+        pos = pos[keep]
+        kept.extend(a + keep)
+        arcs.extend(pos)
+        speeds.extend(point_speed(pos, t[a + keep]))
+        breaks.extend([a > 0] + [False] * (len(keep) - 1))
+        length += float(pos[-1] - pos[0])
+        arc_spans.append((pos[0], pos[-1]))
+        n_spikes += n
+    s_k = np.asarray(arcs)
+    t_k, conf_k, still_k = t[kept], conf[kept], still[kept]
     progress(20, "positions")
     px, py = np.interp(s_k, sg, PL[:, 0]), np.interp(s_k, sg, PL[:, 1])
     lon, lat = tr.transform(px, py)
     lon, lat = np.asarray(lon, float), np.asarray(lat, float)
-    spd = np.where(still_k, 0.0, point_speed(s_k, t_k))     # a sure standstill stands, also at its edges
+    spd = np.where(still_k, 0.0, speeds)
 
     # --- elevation
     ele_info: dict = dict(source=None)
@@ -340,17 +372,14 @@ def export(out: Path, dest: Path, summary_path: Path, dem_dir: Path | None, fps:
             ele_info.update(missing=miss, note="DEM tiles missing: exported without elevation")
         else:
             progress(35, "elevation")
-            a, b = float(s_k[0]), float(s_k[-1])
+            a, b = float(s_k.min()), float(s_k.max())
             prof = current_profile(out, dem_dir) if use_profile else None
             if prof is not None:
                 # the Hoehe stage already made the profile: heights per point are interpolated from it at each point's arc (no second computation)
                 pz = np.asarray(prof["z"], float)
                 pg = float(prof.get("s0", 0.0)) + np.arange(len(pz)) * float(prof["ds"])
                 ele_pts = np.interp(s_k, pg, pz)
-                zg = np.interp(np.arange(a, b + D.SAMPLE_M, D.SAMPLE_M), pg, pz)
-                up, down = D.ascent_descent(zg)
-                ele_info.update(missing=[], bridge_source="profile", profile_reused=True, ascent_m=round(up, 1), descent_m=round(down, 1),
-                                min_m=round(float(zg.min()), 1), max_m=round(float(zg.max()), 1), **prof["corrections"])
+                ele_info.update(missing=[], bridge_source="profile", profile_reused=True, **elevation_totals(pg, pz, arc_spans), **prof["corrections"])
                 ele_info["source"], ele_info["attribution"], ele_info["sources"] = prof["source"], prof["attribution"], prof["sources"]
                 dm.close()
             else:
@@ -373,15 +402,13 @@ def export(out: Path, dest: Path, summary_path: Path, dem_dir: Path | None, fps:
                 dm.close()
                 z, z_raw, st = corrected_elevation(dem_dir, np.asarray(glat), np.asarray(glon), grid, tunnel, bridge)
                 ele_pts = np.interp(s_k, grid, z)
-                up, down = D.ascent_descent(z)
-                ele_info.update(missing=[], bridge_source=bsrc, ascent_m=round(up, 1), descent_m=round(down, 1),
-                                min_m=round(float(z.min()), 1), max_m=round(float(z.max()), 1), raw_vs_final_abs_mean_m=round(float(np.mean(np.abs(z - z_raw))), 2), **st)
+                ele_info.update(missing=[], bridge_source=bsrc, **elevation_totals(grid, z, arc_spans), raw_vs_final_abs_mean_m=round(float(np.mean(np.abs(z - z_raw))), 2), **st)
     progress(80, "write")
 
     # --- times: the first exported second is 2000-01-01T00:00:00Z unless the user set the video start time (then start + t)
     base = parse_time(start_time) if start_time else parse_time(EPOCH0) - timedelta(seconds=float(t_k[0]))
     times = [fmt(base + timedelta(seconds=float(x))) for x in t_k]
-    rows = [dict(lat=float(a_), lon=float(b_), ele=(float(ele_pts[k]) if ele_pts is not None else None), time=times[k], speed_kmh=max(0.0, float(spd[k]) * 3.6), conf=float(conf_k[k]))
+    rows = [dict(lat=float(a_), lon=float(b_), ele=(float(ele_pts[k]) if ele_pts is not None else None), time=times[k], speed_kmh=max(0.0, float(spd[k]) * 3.6), conf=float(conf_k[k]), break_before=breaks[k])
             for k, (a_, b_) in enumerate(zip(lat, lon))]
     fps_ = float(fps) if fps else None
     sf = start_frame(float(t_k[0]), fps_) if fps_ else None
@@ -401,7 +428,7 @@ def export(out: Path, dest: Path, summary_path: Path, dem_dir: Path | None, fps:
     # country hint: the start (the app reverse-geocodes it)
     summ = dict(gpx=str(dest), points=len(rows), seconds_exported=int(round(t_all[i1] - t_all[i0])) + 1, points_thinned=int(len(t) - len(rows)), points_per_second=G["hz"],
                 trimmed_head_s=int(round(t_all[i0] - t_all[0])), trimmed_tail_s=int(round(t_all[-1] - t_all[i1])), t_first=float(t_k[0]), t_last=float(t_k[-1]), fps=fps_, start_frame=sf,
-                length_m=round(float(s_k[-1] - s_k[0]), 1), ascent_m=ele_info.get("ascent_m"), descent_m=ele_info.get("descent_m"), elevation=ele_info,
+                length_m=round(length, 1), ascent_m=ele_info.get("ascent_m"), descent_m=ele_info.get("descent_m"), elevation=ele_info,
                 speed_guard=dict(vmax_ms=vmax, steps_fixed=n_spikes), standstill=dict(step_m=STAND_M, min_step_m=MIN_STEP_M),
                 start=dict(lat=float(lat[0]), lon=float(lon[0])), end=dict(lat=float(lat[-1]), lon=float(lon[-1])),
                 bbox=dict(south=float(lat.min()), west=float(lon.min()), north=float(lat.max()), east=float(lon.max())),

@@ -6,6 +6,7 @@ import numpy as np
 from scipy.ndimage import gaussian_filter1d
 
 from rsm.farrot import series as fser
+from rsm.farrot.series import pair_rad
 from rsm.hmm import seq
 from rsm.odometry import gating
 from rsm.odometry.calib import CAMERA_HEIGHT_M
@@ -23,13 +24,6 @@ def _resample(t, s, th):
     se = s + 1e-9 * np.arange(len(s))
     g = np.arange(0.0, s[-1], DS)
     return dict(t=np.interp(g, se, t), s=g, th=gaussian_filter1d(np.interp(g, se, th), SM_M / DS, mode="nearest"))
-
-
-def pair_rad(S, p) -> np.ndarray:
-    k, fps = S.meta["k"], S.meta["fps"]
-    w = np.clip(np.floor((p.time * fps - 0.5) / k).astype(int), 0, len(S.dth) - 1)
-    x = np.where(np.isfinite(S.dth), S.dth, S.vms)
-    return np.where(np.isfinite(x), x, 0.0)[w] / k
 
 
 def far_tracks(csv: str, S) -> list[dict]:

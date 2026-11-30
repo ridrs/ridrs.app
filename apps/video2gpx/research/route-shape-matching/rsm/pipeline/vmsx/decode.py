@@ -54,7 +54,9 @@ def frames(
     """(source frame index from `start`, grey frame of `height` rows), every `step`-th frame."""
     info = probe(path)
     width = round(info.width * height / info.height / 2) * 2
-    filters = ([f'framestep={step}'] if step > 1 else []) + [f'scale={width}:{height}:flags=area', 'format=gray']
+    # Pair and rotation times are computed as index / probe fps. Rawvideo's implicit
+    # output rate need not be that rate (notably for MP4s with irregular PTS).
+    filters = [f'fps={info.fps:.15g}:start_time=0'] + ([f'framestep={step}'] if step > 1 else []) + [f'scale={width}:{height}:flags=area', 'format=gray']
     cmd = [ffmpeg_bin(), '-v', 'error', '-nostdin']
     if hwaccel and (hw := hwaccel_name()):
         cmd += ['-hwaccel', hw]
@@ -63,7 +65,7 @@ def frames(
     cmd += ['-i', path]
     if duration is not None:
         cmd += ['-t', f'{duration:.3f}']
-    cmd += ['-an', '-vf', ','.join(filters), '-f', 'rawvideo', '-pix_fmt', 'gray', '-']
+    cmd += ['-map', '0:v:0', '-an', '-vf', ','.join(filters), '-fps_mode', 'passthrough', '-f', 'rawvideo', '-pix_fmt', 'gray', '-']
     size = width * height
     with subprocess.Popen(cmd, stdout=subprocess.PIPE, bufsize=size * 8) as proc:
         assert proc.stdout is not None
@@ -88,7 +90,7 @@ def frames_from(path: str, info: VideoInfo, height: int, first_frame: int, n_fra
     cmd = [ffmpeg_bin(), '-v', 'error', '-nostdin']
     hw = hwaccel_name() if hwaccel else None
     cmd += ['-hwaccel', hw] if hw else ['-threads', str(threads)]
-    cmd += ['-ss', f'{ss:.4f}', '-i', path, '-an', '-vf', f'scale={width}:{height}:flags=area,format=gray', '-fps_mode', 'passthrough']
+    cmd += ['-ss', f'{ss:.4f}', '-i', path, '-map', '0:v:0', '-an', '-vf', f'scale={width}:{height}:flags=area,format=gray', '-fps_mode', 'passthrough']
     if n_frames is not None:
         cmd += ['-frames:v', str(n_frames)]
     cmd += ['-f', 'rawvideo', '-pix_fmt', 'gray', '-']

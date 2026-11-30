@@ -20,6 +20,7 @@ from rsm.quanta import video
 from rsm.refine import analyse, load
 
 from . import series as S_
+from .series import pair_rad
 
 GPS_IDS = load.GPS_VIDEOS
 
@@ -31,16 +32,6 @@ def vms_config(name: str) -> dict:
         label = cfg.install("base")
         return video.config(label, cfg.VIDEO)
     return video.config("refined", GPS_IDS[name])
-
-
-def pair_rad(S: S_.Series, p, which: str = "dth") -> np.ndarray:
-    """heading increment (rad) of every vms frame pair from the window series (a window's increment is spread evenly over its k pairs)"""
-    k, fps = S.meta["k"], S.meta["fps"]
-    w = np.floor((p.time * fps - 0.5) / k).astype(int)
-    w = np.clip(w, 0, len(S.dth) - 1)
-    x = np.where(np.isfinite(getattr(S, which)), getattr(S, which), S.vms)
-    x = np.where(np.isfinite(x), x, 0.0)
-    return x[w] / k
 
 
 def tracks_from_series(name: str, S: S_.Series, a_ang: float, which: str = "dth") -> list[dict]:

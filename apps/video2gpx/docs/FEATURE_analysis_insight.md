@@ -80,6 +80,7 @@ scrubs, and while playing every 2–3 s (debounced, one call at a time).
   `localStorage`. A small legend explains the values of the frame.
 - **Charts** (canvas, the code of `elevationChart.ts` reused or generalised):
   1. Kurvenradius: video vs map, as signed curvature (a radius axis is unreadable near straights) with a radius scale as labels.
+     The map curve is measured on the road geometry before sampling at the matched position; its peak does not move merely because the display samples once per second. Turn snapping changes positions in the exported ride, not the chart clock.
   2. Gierrate vms / far features.
   3. Geschwindigkeit.
   4. Qualität: inliers, rms, `s_sd`.

@@ -27,11 +27,13 @@ from .steps_b import decode_route, frame_masks, road_conf
 
 
 def search_path(g, E, route):
-    """polyline (graph CRS) of the decoded search route"""
+    """Filmed part of the decoded search polyline, from first to last cell centre (graph CRS)."""
     cell_edge, cell_off = pathctx.cell_layout(g, E, C.H * route["kappa"])
     c = route["step_cell"]
-    path, _ = pathctx.build_path(g, cell_edge[c], cell_off[c])
-    return path.xy
+    path, s = pathctx.build_path(g, cell_edge[c], cell_off[c])
+    # build_path includes both terminal edges in full. Their junctions need not be filmed.
+    arc = np.r_[s[0], path.sg[(path.sg > s[0]) & (path.sg < s[-1])], s[-1]]
+    return np.column_stack([np.interp(arc, path.sg, axis) for axis in path.xy.T])
 
 
 def class_cost(gl, Ec, vehicle: str, ext: bool) -> np.ndarray:

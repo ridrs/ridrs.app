@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, UNIX_EPOCH};
 
 /// The version of the series file this app reads (`version` in the file).
-const SERIES_VERSION: u64 = 1;
+const SERIES_VERSION: u64 = 2;
 
 fn mtime_secs(p: &Path) -> Option<u64> {
     std::fs::metadata(p).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_secs())
@@ -140,14 +140,14 @@ mod tests {
 
     #[test]
     fn series_cache_is_current_only_for_the_same_result_and_code() {
-        let c = json!({"version": 1, "result_mtime": 1000, "pipeline_hash": "abc"});
+        let c = json!({"version": SERIES_VERSION, "result_mtime": 1000, "pipeline_hash": "abc"});
         assert!(series_current(&c, Some(1000), Some("abc")));
         assert!(!series_current(&c, Some(1001), Some("abc")), "a newer result invalidates it");
         assert!(!series_current(&c, Some(1000), Some("abd")), "other pipeline code invalidates it");
         assert!(series_current(&c, Some(1000), None), "unknown hash (developer mode without frozen.json): the result decides");
         assert!(!series_current(&c, None, Some("abc")));
-        assert!(!series_current(&json!({"version": 2, "result_mtime": 1000, "pipeline_hash": "abc"}), Some(1000), Some("abc")));
-        assert!(!series_current(&json!({"version": 1, "result_mtime": 1000}), Some(1000), Some("abc")));
+        assert!(!series_current(&json!({"version": 1, "result_mtime": 1000, "pipeline_hash": "abc"}), Some(1000), Some("abc")));
+        assert!(!series_current(&json!({"version": SERIES_VERSION, "result_mtime": 1000}), Some(1000), Some("abc")));
     }
 
     #[test]

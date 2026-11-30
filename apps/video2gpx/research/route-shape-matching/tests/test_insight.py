@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from rsm.pipeline import config as C, insight as I
+from rsm.pipeline import config as C, insight as I, turnmarks
 
 FPS, W, H = 30, 640, 360
 
@@ -128,8 +128,17 @@ def test_map_heading_is_left_positive_and_unwrapped():
     sg = np.arange(0.0, 400.0, 10.0)
     ang = sg / 50.0                                                         # a left-hand circle of R = 50 m, more than a full turn
     xy = np.column_stack([50 * np.sin(ang), 50 * (1 - np.cos(ang))])
-    mid, psi = I.map_heading(sg, xy)
+    mid, psi = turnmarks.map_heading(sg, xy)
     assert psi[-1] - psi[0] > 6.0 and np.all(np.diff(psi) > 0)
+
+
+def test_unresolved_double_bend_does_not_move_the_track():
+    t = np.arange(61.)
+    arc = np.arange(601.)
+    video = .04 * np.exp(-.5 * ((t - 30) / 2)**2)
+    road = sum(.04 * np.exp(-.5 * ((arc - c) / 5)**2) for c in (280, 320))
+    out, marks = turnmarks.snap(t, 10*t, t, video, arc, road, np.ones(len(t), bool))
+    assert marks == [] and np.array_equal(out, 10*t)
 
 
 # ------------------------------------------------------------------ frame: the same numbers as the steps

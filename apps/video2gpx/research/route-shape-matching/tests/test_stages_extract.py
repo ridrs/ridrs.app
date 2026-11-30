@@ -10,6 +10,7 @@ import pytest
 
 from rsm.bench import regress as RG, stages as ST, stepcache as SC
 from rsm.pipeline import config as C, steps_a as SA
+from rsm.pipeline.vmsx import extract as EX
 from tests.test_stages import P, _copy_code, _run_dir, _source
 
 
@@ -17,7 +18,7 @@ def _with_extract(d: Path, key: str = "k-run") -> Path:
     e = d / "extract"
     e.mkdir()
     (e / "chunk_00000000.npz").write_bytes(b"npz")
-    (e / "extract.json").write_text(json.dumps(dict(version="extract1", key=key, chunks=[[0, 10, "chunk_00000000.npz"]])))
+    (e / "extract.json").write_text(json.dumps(dict(version=EX.VERSION, key=key, chunks=[[0, 10, "chunk_00000000.npz"]])))
     return d
 
 

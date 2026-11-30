@@ -18,7 +18,7 @@ from rsm.hmm import grid
 from rsm.hmm_cal import dp
 from rsm.refine import anchors as A, curves, pathctx, post
 
-from . import align as AL, anchors as AN, config as C, cuts as K, detours as DT, hints as HI, local as L, odofail as OF, tracks as T
+from . import align as AL, anchors as AN, config as C, cuts as K, detours as DT, hints as HI, insight, local as L, odofail as OF, tracks as T, turnmarks
 from .common import Worker, jdump, jload
 from .steps_b import frame_masks, load_map
 
@@ -225,6 +225,10 @@ def road_post(post_: dict) -> np.ndarray:
     """the confidence posterior per step: p_road (R2, dp.forward_backward) where the result has it, else p_vit (results written before R2)"""
     p = post_.get("p_road")
     return np.asarray(post_["p_vit"] if p is None else p, float)
+
+
+def video_grid(duration: float, hz: int) -> np.ndarray:
+    return np.arange(int(np.floor(duration * hz)) + 1) / hz
 
 
 def grid_flags(t, lo, hi, post_, prior_dec, kept, gap_spans, cut_spans, still):
@@ -618,7 +622,7 @@ def refine(d: Path, P: dict, W: Worker):
     ad, rej_g, rej_m = gated_anchors(vid)
     prog(88.0, "alignment")
     dur = jload(d / "motion" / "summary.json")["duration_s"]
-    t_all = np.arange(0.0, np.floor(dur) + 1.0)
+    t_all = video_grid(dur, 1)
     align_info, extra, jumps = None, None, []
     if C.ALIGN_ON:
         t1 = time.time()
@@ -672,7 +676,7 @@ def refine(d: Path, P: dict, W: Worker):
     ins = inserted_spans(d) if C.SKIP_ON else []
     still, still_kind = DT.merge_spans(list(still) + ins, [DT.KIND["standstill"]] * len(still) + [DT.KIND["insert"]] * len(ins))
     edges = np.array(sorted({float(x) for sp in still for x in sp}), float)
-    edges = edges[(edges >= t_all[0]) & (edges <= t_all[-1])] if len(edges) else edges
+    edges = edges[(edges >= 0) & (edges <= dur)]
     t_fuse = np.unique(np.concatenate([t_all, edges]))
     fd = fuse(vid, ad, t_fuse, extra=extra, cut_spans=spans, still=still, jumps=jumps, user=user)
     fd_e = {k: (np.interp(edges, t_fuse, fd[k]) if len(edges) else np.zeros(0)) for k in ("s", "s_sd")}   # t_fuse contains the edges: exact values
@@ -686,7 +690,7 @@ def refine(d: Path, P: dict, W: Worker):
     flags = lambda t: grid_flags(t, lo, hi, post_, prior_dec, (local_info or {}).get("kept_search") or [], gap_spans, spans, still)
     # the GPX raster (C.GPX_HZ points per video second): the smoother is run a second time with these times as nodes, so the points between two seconds
     # follow the measured motion; the 1 s arrays above stay as they were (validation, benchmarks and the analysis stage read them per second)
-    t_gx = np.arange(int(np.floor(dur)) * C.GPX_HZ + 1) / C.GPX_HZ
+    t_gx = video_grid(dur, C.GPX_HZ)
     if C.GPX_HZ > 1:
         fx = fuse(vid, ad, t_gx, extra=extra, cut_spans=spans, still=still, jumps=jumps, user=user)
         s_gx, sd_gx = fx["s"], fx["s_sd"]
@@ -743,6 +747,24 @@ def refine(d: Path, P: dict, W: Worker):
                                                          for x in skipped[:8]) + (f" and {len(skipped) - 8} more" if len(skipped) > 8 else ""))
     conf, extrap, in_gap, in_still, in_prior = flags(t_all)
     conf_gx, extrap_gx, in_gap_gx, in_still_gx, _ = flags(t_gx)
+    marks = []
+    if len(t_all) > 2 and (d / "rotation" / "win_video_base.npz").exists():
+        speed, usable, *_ = insight.observed_speed(csv, t_all, k)
+        measured = np.isfinite(speed) & (usable >= .5)
+        v = np.maximum(0., np.where(measured, speed, np.gradient(fd["s"], t_all)))
+        rot = insight.stored_rotation(d, csv)
+        half = insight.WINDOW_M / 2
+        kv = insight.video_rate(t_all, v, rot, rot.f / route["f_eff"], half)
+        km = turnmarks.map_rate(sg_out, per_m["xy"], half)
+        eligible = ~(extrap | in_gap | in_still | in_prior) & (conf >= .9)
+        # A low-quality speed bin cannot establish a landmark. It need not pin the
+        # position on a continuous, decoded stretch between two measured bends.
+        kv[~(eligible & measured)] = np.nan
+        valid = ~(extrap_gx | in_gap_gx | in_still_gx) & (np.interp(t_gx, t_all, eligible) == 1)
+        corrected, marks = turnmarks.snap(t_gx, s_gx, t_all, kv, sg_out, km, valid)
+        moved = np.interp(t_all, t_gx, corrected - s_gx) != 0
+        fd["s"][moved] = np.interp(t_all[moved], t_gx, corrected)
+        s_gx = corrected
     prior_share = float(in_prior.sum() / max(int((~extrap).sum()), 1))
     if prior_dec:
         mmss = lambda t: f"{int(t) // 60}:{int(t) % 60:02d}"
@@ -763,7 +785,7 @@ def refine(d: Path, P: dict, W: Worker):
                 sd_m_quantiles=[float(x) for x in np.percentile(fd["s_sd"][~extrap], [10, 50, 90, 99])] if (~extrap).any() else None,
                 fused_vs_viterbi_abs_mean_m=float(sh.mean()), fused_vs_viterbi_p90_m=float(np.percentile(sh, 90)), seconds=time.time() - t0,
                 peak_rss_gb=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 2 ** 30, local=local_info, local_used=bool(route.get("local")), align=align_info, user_anchors_fused=len(user),
-                prior_decided=prior_dec, prior_decided_share=prior_share,
+                prior_decided=prior_dec, prior_decided_share=prior_share, turn_marks=marks,
                 still=[[float(a), float(b)] for a, b in still], n_in_still=int(in_still.sum()), skipped=skipped,
                 detours=[{k_: (round(v_, 2) if isinstance(v_, float) else v_) for k_, v_ in x.items()} for x in det], gpx_hz=int(C.GPX_HZ), n_gpx_points=int(len(t_gx)))
     if spans:

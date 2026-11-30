@@ -65,6 +65,15 @@ def load_windows(name: str, tag: str = "base"):
     return d, {k: d["data"][..., i] for i, k in enumerate(F)}, json.loads(str(d["meta"]))
 
 
+def pair_rad(S: Series, p, which: str = "dth") -> np.ndarray:
+    """Spread each window's heading increment over its frame pairs. CSV times are rounded
+    pair midpoints, safely inside the window; reconstructing a frame boundary then flooring it
+    would send a rounded-down first pair into the preceding window."""
+    w = np.minimum(np.searchsorted(S.tb, p.time, side="right"), len(S.tb) - 1)
+    x = np.where(np.isfinite(getattr(S, which)), getattr(S, which), S.vms)
+    return np.where(np.isfinite(x), x, 0.0)[w] / S.meta["k"]
+
+
 def vms_window_sums(csv_path: str, idx: np.ndarray, k: int) -> np.ndarray:
     """vms yaw (px at 360 rows) summed over the pairs of window i (frames i k .. (i+1) k); missing pairs filled with the window's other pairs (scaled)."""
     csv = np.genfromtxt(csv_path, delimiter=",", names=True, filling_values=np.nan)

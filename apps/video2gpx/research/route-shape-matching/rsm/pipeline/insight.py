@@ -20,10 +20,10 @@ from pathlib import Path
 
 import numpy as np
 
-from . import config as C
+from . import config as C, turnmarks
 from .common import frozen_info, jload
 
-VERSION = 1
+VERSION = 2
 
 # ---- choices where the spec left room (docs/FEATURE_analysis_insight.md, "Implementation notes (Part A)")
 WINDOW_M = 30.0          # curvature window: heading change over this many metres (video: of its own distance, map: of arc), between the pipeline's 6 m and 18 m smoothing
@@ -109,15 +109,6 @@ def _route_info(d: Path) -> dict:
         return dict(kappa=1.0, f_eff=float(C.F_FAR), ok=False, pt=np.zeros(0), p_vit=np.zeros(0), p_max=np.zeros(0))
 
 
-def map_heading(sg, xy):
-    """heading (rad, unwrapped, left = counter-clockwise positive) of the matched OSM line along the arc: (arc at segment midpoints, heading)"""
-    dx, dy = np.diff(xy[:, 0]), np.diff(xy[:, 1])
-    ok = np.hypot(dx, dy) > 1e-6
-    mid = 0.5 * (sg[1:] + sg[:-1])[ok]
-    psi = np.unwrap(np.arctan2(dy[ok], dx[ok]))
-    return mid, psi
-
-
 def window_rate(x, theta, dist, half, out_of_range=np.nan):
     """curve rate (rad per m) at the points where `dist` (cumulative metres, non-decreasing) is `dist[i]`: heading change over [dist - L/2, dist + L/2] / L,
     for `theta` given on the same grid. NaN where the window leaves the data"""
@@ -129,12 +120,43 @@ def window_rate(x, theta, dist, half, out_of_range=np.nan):
     return np.where(ok, (b - a) / (2 * half), out_of_range)
 
 
-def series(d, window_m: float = WINDOW_M) -> dict:
-    """everything per video second (see the module doc); `d` is the run directory (out/)"""
+def stored_rotation(d, csv):
     from rsm.farrot import series as fser
+    old_work = fser.WORK
+    sj = d / "rotation" / "summary.json"
+    x0 = (jload(sj).get("series") or {}).get("x0_road") if sj.exists() else None
+    try:
+        fser.WORK = d / "rotation"
+        return fser.build("video", str(csv), tag="base", x0=x0)
+    finally:
+        fser.WORK = old_work
+
+
+def video_rate(t, speed, S, scale, half):
+    dist = np.r_[0., np.cumsum(.5 * (speed[1:] + speed[:-1]) * np.diff(t))]
+    theta = np.interp(t, np.r_[S.ta[0], S.tb], np.r_[0., np.cumsum(S.dth * scale)])
+    rate = window_rate(t, theta, dist, half)
+    grid = dist + 1e-6 * np.arange(len(t))
+    span = np.interp(dist + half, grid, t) - np.interp(dist - half, grid, t)
+    return np.where(span > 2 * MAX_HALF_S, np.nan, rate)
+
+
+def observed_speed(csv, t, kappa):
     from rsm.odometry import gating
     from rsm.odometry.calib import CAMERA_HEIGHT_M
     from rsm.odometry.vms_csv import load_pairs
+    from . import odofail as OF
+    p = load_pairs(str(csv))
+    fl = gating.pair_flags(p)
+    b = _bins(p.time, t[0], len(t))
+    good = fl == 0
+    speed = kappa * C.F360 * CAMERA_HEIGHT_M * _bin_median(b, p.rel_speed, len(t), good)
+    q = OF.quality(p, fl)
+    return speed, q["usable"](t, .5), p, q, b, good
+
+
+def series(d, window_m: float = WINDOW_M) -> dict:
+    """everything per video second (see the module doc); `d` is the run directory (out/)"""
     from . import odofail as OF
 
     d = Path(d)
@@ -155,16 +177,9 @@ def series(d, window_m: float = WINDOW_M) -> dict:
 
     # ---- video pairs, per second
     csv = d / "motion" / "motion.csv"
-    p = load_pairs(str(csv))
-    fl = gating.pair_flags(p)
-    q = OF.quality(p, fl)
+    v_vms, usable, p, q, b, good = observed_speed(csv, t, kappa_s)
     mj = jload(d / "motion" / "motion.json")
     fps = float(mj.get("fps") or 1.0 / p.dt)
-    b = _bins(p.time, t0, n)
-    good = fl == 0
-    usable = q["usable"](t, 0.5)
-    k_nom = C.F360 * CAMERA_HEIGHT_M
-    v_vms = kappa_s * k_nom * _bin_median(b, p.rel_speed, n, good)             # m/s of the good pairs
     inl = _bin_median(b, p.inliers, n)
     rms = _bin_median(b, p.rms_px, n, np.isfinite(p.rms_px))
     csvd = np.genfromtxt(csv, delimiter=",", names=True, filling_values=np.nan, usecols=("pitch", "roll"))
@@ -172,14 +187,7 @@ def series(d, window_m: float = WINDOW_M) -> dict:
     roll = np.degrees(_bin_mean(b, csvd["roll"], n, good) * fps)
 
     # ---- far-feature windows -> the series the rotation step builds (the pipeline's own builder, read only)
-    old_work = fser.WORK
-    fser.WORK = d / "rotation"
-    sj = d / "rotation" / "summary.json"
-    x0 = (jload(sj).get("series") or {}).get("x0_road") if sj.exists() else None      # A25: the x0 the step used (None: estimate_x0, as the step then did)
-    try:
-        S = fser.build("video", str(csv), tag="base", x0=x0)
-    finally:
-        fser.WORK = old_work
+    S = stored_rotation(d, csv)
     W = np.load(d / "rotation" / "win_video_base.npz")
     wdt = float(S.meta["k"]) / float(S.meta["fps"])
     scale = S.f / f_eff                      # angle = px / f_eff: the decoded effective focal length rescales every window angle
@@ -208,17 +216,9 @@ def series(d, window_m: float = WINDOW_M) -> dict:
     use_v = np.isfinite(v_vms) & (usable >= 0.5)
     v_best = np.where(use_v, v_vms, v_fused)
     v_best = np.maximum(np.nan_to_num(v_best), 0.0)
-    dist_v = np.concatenate([[0.0], np.cumsum(0.5 * (v_best[1:] + v_best[:-1]) * np.diff(t))])
-    te = np.concatenate([[S.ta[0]], S.tb])
-    th_true = np.concatenate([[0.0], np.cumsum(S.dth * scale)])                 # rad, left positive, at the window edges
-    theta_t = np.interp(t, te, th_true)
-    k_v = window_rate(t, theta_t, dist_v, half)
-    # a window that stretches over a standstill or a gap in time is not a curvature
-    span = np.interp(dist_v + half, dist_v + 1e-6 * np.arange(n), t) - np.interp(dist_v - half, dist_v + 1e-6 * np.arange(n), t)
-    k_v = np.where(span > 2 * MAX_HALF_S, np.nan, k_v)
-    mid, psi = map_heading(np.asarray(R["sg"], float), np.asarray(R["xy"], float))
+    k_v = video_rate(t, v_best, S, scale, half)
     s_clip = np.maximum.accumulate(s)
-    k_m = window_rate(t, np.interp(s_clip, mid, psi), s_clip, half)
+    k_m = np.interp(s, R["sg"], turnmarks.map_rate(R["sg"], R["xy"], half))
     k_m = np.where(extrap, np.nan, k_m)
     cut_t = _cut_times(d)
     near_cut = np.zeros(n, bool)

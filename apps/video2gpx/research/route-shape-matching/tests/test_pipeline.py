@@ -1592,6 +1592,12 @@ def test_alignment_posterior_is_narrow_in_the_turn_and_wide_on_the_straight():
 
 
 # ------------------------------------------------------------------ GPX raster (C.GPX_HZ points per video second)
+def test_gpx_grid_includes_samples_in_the_final_partial_second():
+    from rsm.pipeline.steps_c import video_grid
+    assert np.array_equal(video_grid(1.81, 5), np.arange(10) / 5)
+    assert np.array_equal(video_grid(1.81, 1), [0, 1])
+
+
 def test_grid_flags_same_rules_on_both_grids():
     from rsm.pipeline.steps_c import grid_flags
     post_ = dict(t=np.arange(0.0, 31.0), p_vit=np.linspace(0.5, 1.0, 31))

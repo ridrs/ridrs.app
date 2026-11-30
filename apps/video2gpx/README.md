@@ -8,6 +8,10 @@ It packages the research pipeline `rsm.pipeline` of `research/route-shape-matchi
 Status: **beta**. The pipeline is bundled as a PyInstaller sidecar (default; see [PACKAGING.md](PACKAGING.md)); "Entwicklermodus"
 runs the research venv instead. Features since M1: area hints, local pass, timing fixes, Incyclist export, elevation profile.
 
+The GPX uses playback time, not one timestamp per encoded packet. A camera edit starts a new track segment rather than implying travel between the shots. Geographic positions are map-matched estimates, not measured GPS: a correctly timed track can still follow the wrong road. Compare recognizable landmarks at known video times before relying on it.
+
+The alignment acceptance check runs the real extractor on a generated variable-rate video and the package exporter on a known projected track. With the root workspace dependencies and the research test venv installed, run `../../node_modules/.bin/cucumber-js --import tests/alignment/video-clock.steps.mjs tests/alignment/video-clock.feature` from this folder.
+
 ## Repository layout and documentation
 
 This repository holds the product, the project and the research: the app (`src/`, `src-tauri/`), the research package and

@@ -182,7 +182,11 @@ logged and the previous measurements are used.
 
 **Curves over speed** (A34, K1-K4). The alignment may jump forward up to `ALIGN_JUMP_M` at `ALIGN_JUMP_LOGP` (a scene cut the detector missed); a jump the next `ALIGN_JUMP_CONFIRM_N` used samples confirm becomes a break of the odometry in the smoother (`steps_c.jump_process`). Samples beyond `ALIGN_POST_GATE_M` from the HMM route stay measurements when their stretch is consistent (`align.consistent_far`). Sharp samples (sd <= `ALIGN_SHARP_SD_M`) keep full weight up to `ALIGN_SHARP_HUBER_C` sd. The analysis series carries `curve_lag`, the lag of the map curves against the video's per 30 s window.
 
-`refine/summary.json` has `align` (samples, gaps, deviation from the HMM route, `far_share`, `n_dropped_far`, used) and `user_anchors_fused`.
+The local corridor runs between the first and last decoded cell centres, not the junctions at the ends of their roads. Its start constraint therefore follows the estimated position in the first filmed frames even on a long OSM edge.
+
+After fusion, significant signed curvature peaks can pin local timing. Video peaks are measured on the 1 Hz video curvature series; map peaks are measured independently in space on the fixed route (30 m heading window). Only mutually unambiguous peaks of comparable strength within 6 s and 60 m can match. The correction varies smoothly with odometric distance, preserves ordering, and does not cross a cut, stop, gap or low-confidence stretch. `refine/summary.json` records the accepted video seconds, route metres and corrections in `turn_marks`. Both Analysis and the 5 Hz GPX use the corrected positions. Matching a curvature peak is not an independent GPS measurement.
+
+`refine/summary.json` has `align` (samples, gaps, deviation from the HMM route, `far_share`, `n_dropped_far`, used), `user_anchors_fused` and `turn_marks`.
 
 ## Sure standstill (rotation / every route-side step / refine / gpx / export, 2026-11-16, detection moved from route_search to rotation 2026-11-19; `rsm.pipeline.standstill`, `STILL_*` in config.py)
 
@@ -209,6 +213,10 @@ A vehicle passing close by (overtaking from behind, oncoming) takes over the vms
 
 ## Incyclist export (`export`, no checkpoint; video2gpx `docs/FEATURE_incyclist_export.md`)
 
+**Video clock:** sequential extraction explicitly samples presentation timestamps on the probed video frame-rate grid before any frame stepping. Frame indices used by motion and rotation therefore follow playback time even when MP4 packets are irregular. This does not measure motion during missing frames. Refine evaluates the 5 Hz GPX grid through the last complete 200 ms interval, including the final fractional second; its 1 Hz analysis grid is unchanged.
+
+Rotation assigns each CSV frame pair to the window containing its midpoint, using the window's stored video-time bounds. No time offset is applied to compensate for differences between the estimated riding line and landmark positions.
+
 ```
 python -m rsm.pipeline export --out DIR --dest FILE.gpx --summary FILE.json [--dem-dir DIR] [--fps 50] [--trim auto|off] [--start-time ISO] [--title T] [--link URL] [--app-version V]
 ```
@@ -217,6 +225,7 @@ Reads a finished run (`refine/result.npz`, `project.json`; `map/graph_real.npz` 
 
 - **Trim** (`--trim auto`, default): only the decoded span is written (the seconds with `extrapolated=true` at the start and the end are dropped). The first written second `t_first` gives the Incyclist start frame `round(t_first × fps) + 1` (needs `--fps`, the exact `r_frame_rate`; null without it). The video is not cut.
 - **Times:** without `--start-time` the first written point is `2000-01-01T00:00:00Z` (Incyclist only uses the time relative to the first point); with it, `start + t` as in `run`.
+- **Edited videos:** as in `route.gpx`, an identified intro is not part of the track (even with `--trim off`), and a discontinuity starts a new `trkseg`. Standstill thinning, speed estimation and the speed-spike guard run separately on each filmed piece. Distance, ascent and descent exclude the jump; timestamps retain the original video spacing.
 - **Speed-spike guard:** a step faster than the vehicle's maximum (bike 25 m/s, motorcycle and car 50 m/s) is capped and its excess spread over the neighbouring seconds (growing window, up to their headroom); start, end and length stay. Positions are recomputed on the same driving line as step 7.
 - **Standstills:** at most one point per 0.5 m of progress, but the first and the last second of a standstill are both kept (at least 0.1 m apart), so the frames of a stop map to almost no distance. The GPX is otherwise one point per second.
 - **Elevation** (`rsm/pipeline/dem.py`, numpy + zlib only): Copernicus DEM GLO-30 tiles `Copernicus_DSM_COG_10_<N43_00>_<E007_00>_DEM.tif` in `--dem-dir` (or `RSM_DEM_DIR`); a `<name>.none` file marks a tile that does not exist (sea, sampled as 0 m). Minimal TIFF reader: tiled, DEFLATE or none, float32, predictor 1 or 3, GeoTIFF scale / tie point / PixelIsArea or PixelIsPoint; anything else raises `UnsupportedTiff` (never guessed). Bilinear sampling every 5 m along the driving line, then:
