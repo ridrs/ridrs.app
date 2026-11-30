@@ -47,6 +47,8 @@ export const MAX_SPEED_MS = 70;
 const AGREEMENT_SAMPLES = 600;
 const M_PER_DEG = 111320;
 
+/** a YouTube id, or a Van Gestel video of ridrs Scenic ("vg-…", no YouTube video behind it): the rule of web/scenic/src/base.js */
+const VIDEO_ID = /^(?:[\w-]{11}|vg-[a-z0-9-]{1,80})$/;
 const isNum = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
 const r = (x: number, d: number) => Math.round(x * 10 ** d) / 10 ** d;
 
@@ -63,7 +65,7 @@ export function parseJob(text: string): AtlasJob {
   let j: any;
   try { j = JSON.parse(text); } catch { throw new Error("Die Datei ist kein JSON."); }
   if (!j || typeof j !== "object" || Array.isArray(j)) throw new Error("Das ist keine Job-Datei von ridrs Scenic.");
-  if (typeof j.video_id !== "string" || !/^[\w-]{11}$/.test(j.video_id)) throw new Error("Die Job-Datei hat keine gültige Video-ID.");
+  if (typeof j.video_id !== "string" || !VIDEO_ID.test(j.video_id)) throw new Error("Die Job-Datei hat keine gültige Video-ID.");
   if (typeof j.url !== "string" || !/^https:\/\/[^\s]+$/.test(j.url)) throw new Error("Die Job-Datei hat keine Videoadresse.");
   const link = j.scenic ?? j.atlas; // "atlas" = jobs written before the rename
   if (!link || typeof link.base !== "string" || !/^https?:\/\/[^\s/]+/.test(link.base) || link.video_id !== j.video_id) throw new Error("Die Job-Datei hat keinen Verweis auf ridrs Scenic.");

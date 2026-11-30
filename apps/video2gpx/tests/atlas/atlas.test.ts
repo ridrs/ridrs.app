@@ -50,6 +50,9 @@ test("job files that are not atlas jobs are refused with a German reason", () =>
   refused("{nope", /kein JSON/);
   refused([1], /keine Job-Datei/);
   refused({ ...raw, video_id: "x" }, /Video-ID/);
+  refused({ ...raw, video_id: "vg-Bad Id", scenic: { base: "https://a.example", video_id: "vg-Bad Id" } }, /Video-ID/);
+  // a Van Gestel video of ridrs Scenic has a "vg-" id and no YouTube video behind it
+  { const vg = parseJob(JSON.stringify({ ...raw, video_id: "vg-cdp-aucelon-roanne", scenic: { base: "https://a.example", video_id: "vg-cdp-aucelon-roanne" } })); assert.equal(vg.video_id, "vg-cdp-aucelon-roanne"); }
   refused({ ...raw, url: "javascript:alert(1)" }, /Videoadresse/);
   refused({ ...raw, scenic: { base: "https://a.example", video_id: "other123456" } }, /Verweis auf ridrs Scenic/);
   // jobs written before the rename carry the link as "atlas"
