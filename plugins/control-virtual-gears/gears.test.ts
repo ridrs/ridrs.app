@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { describe, expect, it } from 'vitest';
-import { GEAR_DEFAULTS, gearRatios, paddlesOf, shifted, shiftOf } from './gears.ts';
+import { GEAR_DEFAULTS, gearRatios, shifted, shiftOf } from './gears.ts';
 
 describe('the gear table (ADR 0055)', () => {
   const ratios = gearRatios();
@@ -39,23 +39,5 @@ describe('shifting', () => {
     expect(shifted(24, 1)).toBe(24);
     expect(shifted(1, -1)).toBe(1);
     expect(shifted(12, 3)).toBe(15);
-  });
-});
-
-describe('SRAM AXS paddles', () => {
-  it('shift when the last paddle is let go, with every side pressed since', () => {
-    let state = paddlesOf(new Set(), ['shift-up-left']);
-    expect(state.letGo).toBeUndefined();
-    state = paddlesOf(state.pressed, ['shift-up-left', 'shift-down-right']);
-    state = paddlesOf(state.pressed, ['shift-down-right']);
-    expect(state.letGo).toBeUndefined();
-    state = paddlesOf(state.pressed, []);
-    expect([...(state.letGo ?? [])].sort()).toEqual(['left', 'right']);
-    expect(state.pressed.size).toBe(0);
-  });
-
-  it('ignore buttons that are not shift buttons', () => {
-    expect(paddlesOf(new Set(), ['a']).letGo).toBeUndefined();
-    expect(paddlesOf(new Set(), []).letGo).toBeUndefined();
   });
 });

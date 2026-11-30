@@ -87,7 +87,6 @@
     "modes": {
       "manual": "Each press shifts the rear by one sprocket."
     },
-    "multiShift": "the lever and the thumb button shift several sprockets in one sweep (counts not found; brief 19 stage 5)",
     "unconfirmed": [
       "10-44 left out: sources give different cogs (…32-38-44, …33-38-44, …39-44)",
       "36T ring and 10-48 belong to Ekar GT",
@@ -100,5 +99,24 @@
     "https://www.merlincycles.com/campagnolo-ekar-cassette-13-speed-235664.html",
     "https://www.bike24.com/p2396115.html",
     "https://bikepacking.com/news/campagnolo-ekar-gt-launch"
-  ]
+  ],
+  "multiShift": {
+    "startDelay": 250,
+    "interval": 120,
+    "maximum": {
+      "harder": 1,
+      "easier": 3
+    },
+    "found": [
+      "the lever shifts up to 3 sprockets easier in one movement ('Heraufschalten von bis zu 3 Ritzeln mit einer einzigen Bewegung', Campagnolo)",
+      "downshifts (harder) are individual: one sprocket per push of the thumb button (Campagnolo; Competitive Cyclist)"
+    ],
+    "assumptions": [
+      "ASSUMPTION: a held controller button stands for one sweep of the lever: startDelay 250 ms, interval 120 ms (a mechanical sweep has no published timing)"
+    ],
+    "sources": [
+      "https://www.campagnolo.com/IT/it/Componenti/comandi_ergopower_ekar",
+      "https://www.competitivecyclist.com/campagnolo-ekar-13-ergopower-shifter"
+    ]
+  }
 }

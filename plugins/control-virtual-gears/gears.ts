@@ -58,37 +58,3 @@ export function shifted(
 ): number {
   return Math.min(count, Math.max(1, gear + shift));
 }
-
-/** The shifts of the newly pressed buttons, per side, in the order they were pressed. */
-export function pressesOf(
-  before: readonly ControllerButton[],
-  now: readonly ControllerButton[],
-): readonly { readonly side: 'left' | 'right'; readonly direction: 'harder' | 'easier' }[] {
-  return now
-    .filter((button) => !before.includes(button) && (HARDER.has(button) || EASIER.has(button)))
-    .map((button) => ({
-      side: button.endsWith('-left') ? 'left' : 'right',
-      direction: HARDER.has(button) ? 'harder' : 'easier',
-    }));
-}
-
-const SHIFT_BUTTONS: ReadonlySet<ControllerButton> = new Set([...HARDER, ...EASIER]);
-
-/**
- * SRAM AXS paddles (brief 19): a side's paddle is any of its shift buttons. `pressed` gathers the
- * sides pressed since every paddle was let go; when the last one is let go, the press ends and
- * `letGo` holds the sides it pressed, so a press of both paddles is one shift, never two.
- */
-export function paddlesOf(
-  pressed: ReadonlySet<'left' | 'right'>,
-  now: readonly ControllerButton[],
-): { readonly pressed: ReadonlySet<'left' | 'right'>; readonly letGo?: ReadonlySet<'left' | 'right'> } {
-  const held = now
-    .filter((button) => SHIFT_BUTTONS.has(button))
-    .map((button) => (button.endsWith('-left') ? 'left' : 'right') as 'left' | 'right');
-  const gathered = new Set([...pressed, ...held]);
-  if (held.length === 0 && gathered.size > 0) {
-    return { pressed: new Set(), letGo: gathered };
-  }
-  return { pressed: gathered };
-}

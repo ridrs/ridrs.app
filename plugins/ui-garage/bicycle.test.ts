@@ -128,3 +128,24 @@ describe('choosing a drivetrain (brief 19, G8)', () => {
     expect(specificationOf('nothing').id).toBe('shimano-di2-2x12');
   });
 });
+
+describe('holding a shift button (stage 5)', () => {
+  const resolved = (groupset: string) => resolveBicycle({ ...DEFAULT_BICYCLE, groupset }).drivetrain;
+
+  it('hands every shifting groupset its multi-shift, and a single-speed none', () => {
+    for (const spec of SPECIFICATIONS) {
+      expect('multiShift' in resolved(spec.id), spec.id).toBe(spec.shifting.system !== 'none');
+    }
+  });
+
+  it('takes the found values and the marked assumptions from the files', () => {
+    expect(resolved('campagnolo-ekar-1x13').multiShift?.maximum).toEqual({ harder: 1, easier: 3 });
+    expect(resolved('sram-axs-2x12').multiShift).toEqual({
+      startDelay: 400,
+      interval: 275,
+      maximum: { harder: null, easier: null },
+    });
+    expect(resolved('sram-axs-2x12').shifting).toMatchObject({ paddleWindow: 75 });
+    expect(resolved('shimano-di2-2x12').multiShift).toMatchObject({ startDelay: 500, interval: 300 });
+  });
+});

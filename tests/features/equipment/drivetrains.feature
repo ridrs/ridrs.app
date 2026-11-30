@@ -4,11 +4,15 @@ Feature: Each drivetrain shifts like its groupset
   do (brief 19). The controller's left and right shift buttons are the left and right controls:
   - Shimano Di2 and Campagnolo wireless with two chainrings: left moves the front, right the rear.
   - SRAM AXS with two chainrings: one paddle at a time shifts the rear (right harder, left easier,
-    whichever of its buttons is pressed); both paddles together switch the chainring. The shift
-    comes when the paddles are let go, so a press of both is not taken for a shift of the rear.
+    whichever of its buttons is pressed); both paddles together switch the chainring. A paddle
+    shifts the rear once the paddle window has passed without the other paddle; the other paddle
+    within the window makes it a front shift instead.
     Compensating moves the rear against a front shift; sequential runs the right and left paddles
     through the groupset's sequence of gears, switching the chainring where it says.
-  - One chainring: both sides shift the rear; SRAM AXS keeps its paddles (right harder, left easier).
+  - One chainring: both sides shift the rear; SRAM AXS keeps its paddles (right harder, left easier)
+    and shifts at once, with no window to wait for.
+  - Holding a button shifts the rear again after the groupset's start delay and then at its
+    interval, up to its maximum, until the button is let go; the front shifts once.
   - A single-speed does not shift.
   The activity screen names the derailleur, whatever the groupset's controls.
   The drivetrains here are test drivetrains: their teeth are real, their shift maps are chosen for
@@ -61,7 +65,7 @@ Feature: Each drivetrain shifts like its groupset
     When the rider asks for a harder gear on the "rear" derailleur in the activity screen
     Then the latest "drivetrain.gear-changed" event shows 48 × 15
 
-  Scenario: SRAM AXS 1 × 13: the paddles shift the rear, both together shift nothing
+  Scenario: SRAM AXS 1 × 13: each paddle shifts the rear on its own, never the front
     Given a bicycle with the drivetrain "SRAM AXS 1 × 13, 46 / 10-46" in "manual" mode starting in 46 × 21 was handed to the next ride
     And "test-ui" published "activity.start-requested" through the UI bridge
     When "test-ride" presses "shift-down-right" once
@@ -104,6 +108,47 @@ Feature: Each drivetrain shifts like its groupset
     And the rider asks for a harder gear on the "rear" derailleur in the activity screen
     Then the latest "drivetrain.gear-changed" event shows 48 × 17
     And there was 1 "drivetrain.gear-changed" event in the ride
+
+  Scenario: Holding the right paddle of SRAM AXS shifts on until it is let go
+    Given a bicycle with the drivetrain "SRAM AXS 2 × 12, 48-35 / 10-33" in "manual" mode starting in 35 × 17 was handed to the next ride
+    And "test-ui" published "activity.start-requested" through the UI bridge
+    When "test-ride" holds "shift-up-right" for 1 seconds
+    Then the latest "drivetrain.gear-changed" event shows 35 × 12
+    And there were 5 "drivetrain.gear-changed" events in the ride
+
+  Scenario: Holding a Di2 shifter shifts the rear on, the front once
+    Given a bicycle with the drivetrain "Shimano Di2 2 × 12, 50-34 / 11-34" in "manual" mode starting in 34 × 17 was handed to the next ride
+    And "test-ui" published "activity.start-requested" through the UI bridge
+    When "test-ride" holds "shift-up-right" for 1 seconds
+    Then the latest "drivetrain.gear-changed" event shows 34 × 13
+    When "test-ride" holds "shift-up-left" for 1 seconds
+    Then the latest "drivetrain.gear-changed" event shows 50 × 13
+
+  Scenario: Holding Ekar's lever sweeps up to three sprockets easier, the thumb button one harder
+    Given a bicycle with the drivetrain "Campagnolo Ekar 1 × 13, 40 / 9-42" in "manual" mode starting in 40 × 18 was handed to the next ride
+    And "test-ui" published "activity.start-requested" through the UI bridge
+    When "test-ride" holds "shift-down-right" for 1 seconds
+    Then the latest "drivetrain.gear-changed" event shows 40 × 30
+    When "test-ride" holds "shift-up-right" for 1 seconds
+    Then the latest "drivetrain.gear-changed" event shows 40 × 25
+
+  Scenario: Without multi-shift a held button shifts once
+    Given a bicycle with the drivetrain "Campagnolo Super Record Wireless 2 × 12, 48-32 / 10-29" in "manual" mode starting in 32 × 18 was handed to the next ride
+    And "test-ui" published "activity.start-requested" through the UI bridge
+    When "test-ride" holds "shift-up-right" for 1 seconds
+    Then the latest "drivetrain.gear-changed" event shows 32 × 16
+
+  Scenario: A ride with held buttons replays identically
+    Given a bicycle with the drivetrain "SRAM AXS 2 × 12, 48-35 / 10-33" in "sequential" mode starting in 35 × 33 was handed to the next ride
+    And "test-ui" published "activity.start-requested" through the UI bridge
+    And "test-device" delivered only power 200 W every 0.25 s for 3 seconds
+    When "test-ride" holds "shift-up-right" for 1 seconds
+    And "test-device" delivers only power 200 W every 0.25 s for 3 seconds
+    And "test-ride" holds "shift-down-left" for 1 seconds
+    And "test-ui" publishes "activity.finish-requested" through the UI bridge
+    And the recording is replayed
+    Then the replay is identical
+    And the replay compared all of the "activity.equipment", "drivetrain.gear-changed" and "physics.state" events of the ride
 
   Scenario: A ride shifted with the paddles of SRAM AXS replays identically
     Given a bicycle with the drivetrain "SRAM AXS 2 × 12, 48-35 / 10-33" in "sequential" mode starting in 35 × 17 was handed to the next ride

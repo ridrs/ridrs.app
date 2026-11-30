@@ -15,19 +15,9 @@ import {
   type PluginContext,
   type TemporalSeriesWriter,
 } from '@ridrs/contracts';
-import {
-  controlsOf,
-  drivetrainRatios,
-  type GearPosition,
-  ratioAt,
-  type Shift,
-  type Side,
-  shiftDrivetrain,
-  shiftOfPaddles,
-  shiftOfPress,
-  teethAt,
-} from './drivetrain.ts';
-import { GEAR_DEFAULTS, gearRatios, paddlesOf, pressesOf, shifted, shiftOf } from './gears.ts';
+import { Controls } from './controls.ts';
+import { drivetrainRatios, type GearPosition, ratioAt, type Shift, shiftDrivetrain, teethAt } from './drivetrain.ts';
+import { GEAR_DEFAULTS, gearRatios, shifted, shiftOf } from './gears.ts';
 
 const DEFAULT_RATIOS = gearRatios();
 
@@ -158,8 +148,8 @@ export default definePlugin({
       frozen = { sessionId: payload.sessionId, drivetrain: payload.bicycle.drivetrain };
     });
 
-    // SRAM AXS paddles pressed since they were all let go, per controller.
-    const paddles = new Map<string, ReadonlySet<Side>>();
+    // The groupset's controls: presses, the AXS paddle window and holds, on the logical clock.
+    const controls = new Controls(ctx.clock, shift);
 
     // A resumed ride runs again in the same session and keeps its gear.
     let session: string | undefined;
@@ -168,8 +158,8 @@ export default definePlugin({
         return;
       }
       session = payload.sessionId;
-      // A paddle pressed before the ride shifts nothing in it: a replay starts without that press.
-      paddles.clear();
+      // A button pressed before the ride shifts nothing in it: a replay starts without that press.
+      controls.reset();
       const drivetrain = frozen?.sessionId === session ? frozen.drivetrain : undefined;
       gears.drivetrain = drivetrain;
       if (drivetrain) {
@@ -186,18 +176,8 @@ export default definePlugin({
       const before = held.get(payload.deviceId) ?? [];
       held.set(payload.deviceId, payload.buttons);
       const drivetrain = gears.drivetrain;
-      if (drivetrain && controlsOf(drivetrain) === 'paddles') {
-        const after = paddlesOf(paddles.get(payload.deviceId) ?? new Set(), payload.buttons);
-        paddles.set(payload.deviceId, after.pressed);
-        if (after.letGo) {
-          shift(shiftOfPaddles(drivetrain, after.letGo));
-        }
-        return;
-      }
       if (drivetrain) {
-        for (const press of pressesOf(before, payload.buttons)) {
-          shift(shiftOfPress(drivetrain, press.side, press.direction));
-        }
+        controls.buttons(drivetrain, payload.deviceId, payload.buttons);
         return;
       }
       const by = shiftOf(before, payload.buttons);

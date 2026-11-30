@@ -120,7 +120,7 @@
   },
   "shifting": {
     "system": "sram-axs",
-    "controls": "right paddle: rear harder; left paddle: rear easier; both paddles together: the other chainring. Modelled as shifting when the paddles are let go.",
+    "controls": "right paddle: rear harder; left paddle: rear easier; both paddles together: the other chainring.",
     "modes": {
       "manual": "The paddles shift as above.",
       "compensating": "A front shift moves the rear the other way by the compensation (1 or 2 cogs, set in the AXS app).",
@@ -142,9 +142,10 @@
     "unconfirmed": [
       "compensating default 1 (SRAM: one or two cogs, the rider chooses; the default was not found)",
       "sequential shift points: SRAM optimizes them by cassette size and does not publish them; one rider report (46-33 / 10-33) says sequential keeps the 46 down to the 28 before dropping to the 33. Applied by gear position to every cassette.",
-      "whether AXS shifts on press or on release of a paddle",
       "a front shift in sequential mode is modelled without compensation"
-    ]
+    ],
+    "paddleWindow": 75,
+    "paddleWindowNote": "ASSUMPTION: 75 ms. A paddle press waits this long for the other paddle (both together = front shift); SRAM documents only 'press', and riders report that 1 × shifts quicker because it need not wait. Used with two chainrings only."
   },
   "evidence": "Chainrings 46/33, 48/35, 50/37 and the wide 43/30 from SRAM's Force AXS support pages; the four XG-1270 cassettes with their cogs from SRAM's model page CS-XG-1270-E1.",
   "sources": [
@@ -155,5 +156,29 @@
     "https://support.sram.com/hc/en-us/articles/6030729480347-What-are-SRAM-eTap-AXS-enhanced-shift-modes-and-how-do-I-enable-them",
     "https://support.sram.com/hc/en-us/articles/6225428509467-If-I-enable-sequential-shifting-can-I-still-command-the-front-derailleur-to-shift-manually-if-I-want-it-to",
     "https://road.cc/content/forum/sram-axs-force-sequential-shifting-modestrange-gear-combinations-280617"
-  ]
+  ],
+  "multiShift": {
+    "startDelay": 400,
+    "interval": 275,
+    "maximum": {
+      "harder": null,
+      "easier": null
+    },
+    "found": [
+      "SRAM: multi-shift is enabled by default (Road AXS and XPLR AXS user manual)",
+      "SRAM: out of the box, a held shifter shifts gear by gear in that direction until you let go ('bis du wieder loslässt')",
+      "options per direction: 1, 2, 3 or the whole range; rear only (the front is both paddles)"
+    ],
+    "assumptions": [
+      "ASSUMPTION: startDelay 400 ms (not published; riders: 'hold it briefly'; it must exceed the paddle window)",
+      "ASSUMPTION: interval 275 ms (not published; Eagle Transmission before firmware 2.53.8 took about 600 ms per shift, road AXS is reported quicker)"
+    ],
+    "sources": [
+      "https://docs.sram.com/en-US/publications/6TmfV97fHWv8kvGXVegoTy/UM%20-%20Road%20AXS%20and%20XPLR%20AXS",
+      "https://www.sram.com/de/life/stories/10-things-you-might-not-know-about-etap-axs",
+      "https://support.sram.com/hc/en-us/articles/6030740190363-Can-I-shift-multiple-gears-when-pressing-and-holding-an-Eagle-AXS-controller-button",
+      "https://www.mtbr.com/threads/thoughts-on-sram-axs.1223252/",
+      "https://forum.slowtwitch.com/t/di2-on-the-tt-bike-manual-vs-synchro-shift/803107"
+    ]
+  }
 }

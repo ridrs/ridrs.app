@@ -229,6 +229,8 @@ export {
   drivetrainSchema,
   type EquipmentBicycleChangedPayload,
   equipmentBicycleChangedEvent,
+  type MultiShift,
+  multiShiftSchema,
   type Shifting,
   type ShiftingSystem,
   type ShiftMode,

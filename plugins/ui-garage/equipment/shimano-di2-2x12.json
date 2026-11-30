@@ -153,5 +153,31 @@
     "Until brief 19 this file was shimano-di2-2x12-50-34-11-34.json, one chainring set and one cassette; the bicycle document of version 1 names that id.",
     "The full-synchro shift points are counted in gear positions; they are given here for 50-34 / 11-34 (resultFor50-34/11-34).",
     "Brief 19 added the chainrings 52-36 and the cassette 11-30 (CS-R8100-12: 11-12-13-14-15-16-17-19-21-24-27-30, retailers). The 105 cassette CS-R7101 is 11-34 as well; an 11-36 of it was not found."
-  ]
+  ],
+  "multiShift": {
+    "startDelay": 500,
+    "interval": 300,
+    "maximum": {
+      "harder": null,
+      "easier": null
+    },
+    "found": [
+      "E-TUBE: holding the switch shifts the rear derailleur repeatedly; multi shift is not available for the front derailleur (UM-7J4MA-008)",
+      "settings: multi-shift ON/OFF, gear-shifting interval in five levels (default: Normal), gear number limit 2, 3 or no limit (DM-RARD010-08, DM-GARD011-02)",
+      "11-speed Dura-Ace 9070 and Ultegra 6870 came with multi-shift on at the medium speed (Bikerumor)"
+    ],
+    "assumptions": [
+      "ASSUMPTION: multi-shift is on by default on 12-speed (found only for 11-speed)",
+      "ASSUMPTION: startDelay 500 ms (no figure published; the only one is about 1.5 s for 2015 XTR Di2 M9050, which feels long for road)",
+      "ASSUMPTION: interval 300 ms for the default level Normal (no figure published; one XTR Di2 clip ran 11 shifts in about 3.45 s, about 300 ms each)",
+      "ASSUMPTION: no gear number limit by default (the default is not published)"
+    ],
+    "sources": [
+      "https://si.shimano.com/en/pdfs/dm/RARD010/DM-RARD010-08-ENG.pdf",
+      "https://si.shimano.com/en/pdfs/dm/GARD011/DM-GARD011-02-ENG.pdf",
+      "https://si.shimano.com/en/pdfs/um/7J4MA/UM-7J4MA-008-ENG.pdf",
+      "https://bikerumor.com/how-to-update-shimano-di2-to-multishift-customize-button-function-change-shift-speed/",
+      "https://www.pinkbike.com/news/you-can-now-download-faster-multi-shifts-for-your-sram-eagle-axs-transmission.html"
+    ]
+  }
 }

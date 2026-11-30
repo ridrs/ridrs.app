@@ -36,7 +36,8 @@ const position = z.object({ front: gear, rear: gear }).strict();
  * - `shimano-di2`: the Di2 shift map (ADR 0060); a groupset without synchronized shifting (one
  *   chainring) has neither the compensation nor the shift points and shifts manually.
  * - `sram-axs`: `compensation`, the sprockets the rear moves against a front shift in
- *   compensating mode; `sequence`, the gears sequential mode runs through, easiest first.
+ *   compensating mode; `paddleWindow`, how long a paddle press waits for the other paddle before
+ *   it shifts the rear; `sequence`, the gears sequential mode runs through, easiest first.
  * - `campagnolo-wireless`, `campagnolo-mechanical`: each control its derailleur.
  * - `none`: a single-speed.
  *
@@ -58,6 +59,8 @@ export const shiftingSchema = z.union([
       system: z.literal('sram-axs'),
       mode: axsShiftModeSchema,
       compensation: z.number().int().min(0).max(4),
+      /** ms after a paddle press in which the other paddle makes it a front shift (two chainrings). */
+      paddleWindow: z.number().int().min(0).max(500),
       sequence: z.array(position),
     })
     .strict(),
@@ -81,6 +84,24 @@ export function shiftingSystemOf(shifting: Shifting): ShiftingSystem {
   return 'system' in shifting ? shifting.system : 'shimano-di2';
 }
 
+/** Gears one hold shifts at most in a direction; `null` until the button is let go. */
+const holdMaximum = z.number().int().min(1).max(13).nullable();
+
+/**
+ * Holding a shift button (brief 19, stage 5): the rear shifts again `startDelay` ms after the
+ * press and then every `interval` ms, at most `maximum` gears in all, until the button is let go.
+ * The front never shifts more than once. Without it a press shifts once, however long it is held.
+ */
+export const multiShiftSchema = z
+  .object({
+    startDelay: z.number().int().min(50).max(3000),
+    interval: z.number().int().min(50).max(2000),
+    maximum: z.object({ harder: holdMaximum, easier: holdMaximum }).strict(),
+  })
+  .strict();
+
+export type MultiShift = z.infer<typeof multiShiftSchema>;
+
 /**
  * The drivetrain of a bicycle as a ride uses it, resolved from its specification: the teeth and
  * the shift map themselves, so a later change of the specification never changes a recorded ride.
@@ -95,6 +116,7 @@ export const drivetrainSchema = z
     chainrings: z.array(teeth).min(1).max(2),
     sprockets: z.array(teeth).min(1).max(13),
     shifting: shiftingSchema,
+    multiShift: multiShiftSchema.optional(),
     startGear: z.object({ front: gear, rear: gear }).strict(),
   })
   .strict()

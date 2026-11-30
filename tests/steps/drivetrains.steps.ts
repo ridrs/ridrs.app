@@ -30,19 +30,21 @@ const TEST_DRIVETRAINS: Readonly<
         system: 'sram-axs',
         mode,
         compensation: 1,
+        paddleWindow: 75,
         // 35 × 33 … 35 × 17, then 48 × 21 … 48 × 10: every ratio higher than the one before.
         sequence: [
           ...[1, 2, 3, 4, 5, 6].map((rear) => ({ front: 1, rear })),
           ...[4, 5, 6, 7, 8, 9, 10, 11, 12].map((rear) => ({ front: 2, rear })),
         ],
       },
+      multiShift: { startDelay: 400, interval: 275, maximum: { harder: null, easier: null } },
     }) as Omit<Bicycle['drivetrain'], 'startGear'>,
   'SRAM AXS 1 × 13, 46 / 10-46': (mode) =>
     ({
       id: 'test-sram-axs-1x13',
       chainrings: [46],
       sprockets: [46, 38, 32, 28, 24, 21, 19, 17, 15, 13, 12, 11, 10],
-      shifting: { system: 'sram-axs', mode, compensation: 1, sequence: [] },
+      shifting: { system: 'sram-axs', mode, compensation: 1, paddleWindow: 75, sequence: [] },
     }) as Omit<Bicycle['drivetrain'], 'startGear'>,
   'Shimano Di2 1 × 12, 40 / 10-45': (mode) =>
     ({
@@ -55,6 +57,19 @@ const TEST_DRIVETRAINS: Readonly<
         semiSynchroCompensation: 2,
         fullSynchro: { toLarge: { fromRear: 7, toRear: 5 }, toSmall: { fromRear: 2, toRear: 4 } },
       },
+    }) as Omit<Bicycle['drivetrain'], 'startGear'>,
+  'Shimano Di2 2 × 12, 50-34 / 11-34': (mode) =>
+    ({
+      id: 'test-shimano-di2-2x12',
+      chainrings: [34, 50],
+      sprockets: [34, 30, 27, 24, 21, 19, 17, 15, 14, 13, 12, 11],
+      shifting: {
+        system: 'shimano-di2',
+        mode,
+        semiSynchroCompensation: 2,
+        fullSynchro: { toLarge: { fromRear: 7, toRear: 5 }, toSmall: { fromRear: 2, toRear: 4 } },
+      },
+      multiShift: { startDelay: 500, interval: 300, maximum: { harder: null, easier: null } },
     }) as Omit<Bicycle['drivetrain'], 'startGear'>,
   'Campagnolo Super Record Wireless 2 × 12, 48-32 / 10-29': (mode) =>
     ({
@@ -69,6 +84,7 @@ const TEST_DRIVETRAINS: Readonly<
       chainrings: [40],
       sprockets: [42, 36, 30, 25, 21, 18, 16, 14, 13, 12, 11, 10, 9],
       shifting: { system: 'campagnolo-mechanical', mode },
+      multiShift: { startDelay: 250, interval: 120, maximum: { harder: 1, easier: 3 } },
     }) as Omit<Bicycle['drivetrain'], 'startGear'>,
   'single-speed 48 × 17': () =>
     ({

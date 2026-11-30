@@ -99,7 +99,6 @@
     "modes": {
       "manual": "Each control moves its derailleur."
     },
-    "multiShift": "MultiShift through the cassette in one movement, set in MyCampy 3.0 (not modelled yet, brief 19 stage 5)",
     "unconfirmed": [
       "chainrings 45-29, 48-32, 50-34: BikeRadar's launch; a Campagnolo table lists them under Super Record S as well",
       "automatic front/rear modes: none found"
@@ -110,5 +109,26 @@
     "https://www.bikeradar.com/news/campagnolo-super-record-wireless-groupset",
     "https://condorcycles.com/en-us/products/campagnolo-super-record-12-speed-wireless-cassette",
     "https://escapecollective.com/farewell-thumb-shifter-a-deep-dive-into-campagnolos-new-super-record-wireless/"
-  ]
+  ],
+  "multiShift": {
+    "startDelay": 300,
+    "interval": 200,
+    "maximum": {
+      "harder": null,
+      "easier": null
+    },
+    "found": [
+      "MultiShift: shift from one end of the cassette to the other by holding the button, set in MyCampy 3.0 (BikeRadar)"
+    ],
+    "assumptions": [
+      "ASSUMPTION: on by default (reviewers used it on launch bikes without any setup)",
+      "ASSUMPTION: the whole cassette by default ('one end to the other')",
+      "ASSUMPTION: startDelay 300 ms, interval 200 ms (not published; Escape Collective found it 'extremely sensitive', shifting about twice as many sprockets as intended)",
+      "ASSUMPTION: rear only"
+    ],
+    "sources": [
+      "https://www.bikeradar.com/news/campagnolo-super-record-wireless-groupset",
+      "https://escapecollective.com/farewell-thumb-shifter-a-deep-dive-into-campagnolos-new-super-record-wireless/"
+    ]
+  }
 }

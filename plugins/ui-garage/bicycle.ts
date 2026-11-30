@@ -47,6 +47,8 @@ const shiftingSchema = z.discriminatedUnion('system', [
   }),
   z.object({
     system: z.literal('sram-axs'),
+    /** ms a paddle press waits for the other paddle (an assumption, see the files). */
+    paddleWindow: z.number().int().min(0).max(500),
     compensating: z.object({ rearCompensation }).optional(),
     /** Sequential: the large chainring's easiest gear in the sequence; the small chainring runs below it. */
     sequential: z.object({ largeChainringFromRearGear: gear }).optional(),
@@ -57,6 +59,15 @@ const shiftingSchema = z.discriminatedUnion('system', [
 ]);
 
 const named = { id: z.string().min(1), make: z.string().min(1), name: z.string().min(1) };
+
+const holdMaximum = z.number().int().min(1).max(13).nullable();
+
+/** Holding a shift button (stage 5): the values the ride uses; the file says which are assumptions. */
+const multiShiftSpec = z.object({
+  startDelay: z.number().int().min(50).max(3000),
+  interval: z.number().int().min(50).max(2000),
+  maximum: z.object({ harder: holdMaximum, easier: holdMaximum }),
+});
 
 /**
  * An equipment specification file: a groupset family, the chainrings and cassettes it is sold
@@ -69,6 +80,7 @@ export const specificationSchema = z.union([
     chainringOptions: optionsOf({ min: 1, max: 2 }),
     cassetteOptions: optionsOf({ min: 1, max: 13 }),
     shifting: shiftingSchema,
+    multiShift: multiShiftSpec.optional(),
   }),
   z.object({
     ...named,
@@ -284,6 +296,7 @@ function shiftingOf(
         system: 'sram-axs',
         mode: own as 'manual' | 'compensating' | 'sequential',
         compensation: shifting.compensating?.rearCompensation.sprockets ?? 0,
+        paddleWindow: shifting.paddleWindow,
         sequence:
           own === 'sequential' && shifting.sequential
             ? axsSequence(chainrings, sprockets, shifting.sequential.largeChainringFromRearGear).map((at) => ({
@@ -314,6 +327,15 @@ export function resolveBicycle(document: BicycleDocument): Bicycle {
       chainrings,
       sprockets,
       shifting: shiftingOf(spec, document.shiftMode, chainrings, sprockets),
+      ...('multiShift' in spec && spec.multiShift
+        ? {
+            multiShift: {
+              startDelay: spec.multiShift.startDelay,
+              interval: spec.multiShift.interval,
+              maximum: { harder: spec.multiShift.maximum.harder, easier: spec.multiShift.maximum.easier },
+            },
+          }
+        : {}),
       startGear: {
         front: Math.min(document.startGear.front, chainrings.length),
         rear: Math.min(document.startGear.rear, sprockets.length),

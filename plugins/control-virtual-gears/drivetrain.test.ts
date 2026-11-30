@@ -150,6 +150,7 @@ const axs = (mode: 'manual' | 'compensating' | 'sequential'): Drivetrain => ({
     system: 'sram-axs',
     mode,
     compensation: 1,
+    paddleWindow: 75,
     sequence: [
       ...[1, 2, 3, 4, 5, 6].map((rear) => ({ front: 1, rear })),
       ...[4, 5, 6, 7, 8, 9, 10, 11, 12].map((rear) => ({ front: 2, rear })),

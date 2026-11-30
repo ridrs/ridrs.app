@@ -89,12 +89,38 @@
     "unconfirmed": [
       "chainring sizes 30-36: common X-Sync sizes, not read from a SRAM page in brief 19",
       "the pod's controls mapped to two paddles"
-    ]
+    ],
+    "paddleWindow": 75,
+    "paddleWindowNote": "ASSUMPTION: 75 ms. A paddle press waits this long for the other paddle (both together = front shift); SRAM documents only 'press', and riders report that 1 × shifts quicker because it need not wait. Used with two chainrings only."
   },
   "evidence": "XG-1295/XG-1299 10-50 and 10-52 cogs from SRAM's model pages and retailers.",
   "sources": [
     "https://www.sram.com/en/sram/models/CS-XG-1299-B1",
     "https://www.sram.com/en/sram/models/CS-XG-1295-B1",
     "https://support.sram.com/hc/en-us/articles/6053857193115-What-cassette-size-ranges-do-you-offer-for-Eagle-AXS"
-  ]
+  ],
+  "multiShift": {
+    "startDelay": 400,
+    "interval": 275,
+    "maximum": {
+      "harder": null,
+      "easier": null
+    },
+    "found": [
+      "SRAM: multi-shift is enabled by default (Road AXS and XPLR AXS user manual)",
+      "SRAM: out of the box, a held shifter shifts gear by gear in that direction until you let go ('bis du wieder loslässt')",
+      "options per direction: 1, 2, 3 or the whole range; rear only (the front is both paddles)"
+    ],
+    "assumptions": [
+      "ASSUMPTION: startDelay 400 ms (not published; riders: 'hold it briefly'; it must exceed the paddle window)",
+      "ASSUMPTION: interval 275 ms (not published; Eagle Transmission before firmware 2.53.8 took about 600 ms per shift, road AXS is reported quicker)"
+    ],
+    "sources": [
+      "https://docs.sram.com/en-US/publications/6TmfV97fHWv8kvGXVegoTy/UM%20-%20Road%20AXS%20and%20XPLR%20AXS",
+      "https://www.sram.com/de/life/stories/10-things-you-might-not-know-about-etap-axs",
+      "https://support.sram.com/hc/en-us/articles/6030740190363-Can-I-shift-multiple-gears-when-pressing-and-holding-an-Eagle-AXS-controller-button",
+      "https://www.mtbr.com/threads/thoughts-on-sram-axs.1223252/",
+      "https://forum.slowtwitch.com/t/di2-on-the-tt-bike-manual-vs-synchro-shift/803107"
+    ]
+  }
 }

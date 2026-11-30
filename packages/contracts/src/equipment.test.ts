@@ -49,7 +49,13 @@ describe('the shifting of a drivetrain', () => {
 
   it("runs SRAM AXS sequential mode through a sequence of the drivetrain's gears", () => {
     const axs = (sequence: unknown) =>
-      drivetrain({ system: 'sram-axs', mode: 'sequential', compensation: 1, sequence });
+      drivetrain({
+        system: 'sram-axs',
+        mode: 'sequential',
+        compensation: 1,
+        paddleWindow: 75,
+        sequence,
+      });
     expect(
       drivetrainSchema.safeParse(
         axs([
