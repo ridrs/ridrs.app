@@ -882,8 +882,8 @@ function RouteSections({
           ))}
         </div>
       </section>
-      {section(text.worlds, 'world', text.noWorld)}
       {section(text.videos, 'video', text.noVideo)}
+      {section(text.worlds, 'world', text.noWorld)}
     </>
   );
 }
