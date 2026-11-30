@@ -2,7 +2,7 @@
 
 # ADR 0127: A Drivetrain Editor Inside the Garage
 
-Status: proposed on 2026-11-30, asked for by the maintainer with a picture of a drivetrain editor. Builds on [ADR 0060](0060-equipment-garage-and-the-frozen-bicycle.md), [ADR 0126](0126-the-garage-as-a-studio.md) and brief 19 (the choice of the drivetrain).
+Status: proposed on 2026-11-30, asked for by the maintainer with a picture of a drivetrain editor. Builds on [ADR 0060](0060-equipment-garage-and-the-frozen-bicycle.md), [ADR 0126](0126-the-garage-as-a-studio.md) and brief 19, recorded as [ADR 0128](0128-choosing-the-drivetrain.md) (the choice of the drivetrain).
 
 ## Context
 
