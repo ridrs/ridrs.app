@@ -29,9 +29,37 @@ VERSION = "interpret1"
 USE_NPTS = 1
 
 
+#: Plain fit where the camera (nearly) stands (2026-11-30). The destatic filter cancels what stands still in the IMAGE; when the camera stands, that is
+#: the whole background, and what is left in the road area is whatever moves in front of it: TpAeayoL_Go 1375.5-1380 s, a pedestrian crossing in front
+#: of a motorcycle at a yield line, destatic fit 6-12e-3 (20-27 km/h), the plain pair 0.0-1.0e-3. Rule, per stored plain pair (every RAW_EVERY-th
+#: pair and the pairs with a thin destatic stream):
+#:   - the destatic road points are fewer than PLAIN_STILL_RATIO x the plain ones (at least PLAIN_STILL_MIN plain);
+#:   - at least PLAIN_STILL_STATIC of the plain road points move less than PLAIN_STILL_PX (px at 360 rows) between the two frames;
+#:   - at least PLAIN_STILL_UP of the plain points above the horizon (at least PLAIN_STILL_UP_MIN of them) do so too: the camera stands, not only
+#:     something in the road area. Without it a caption banner over the road (jejlbDOFoVU "Col de Pierre Basse", 17-60 km/h: 0.16-0.32 above the
+#:     horizon) and a bike's own parts read as a stop; true stops and crawls are 0.82-1.00 (median of the pairs; TpAeayoL_Go, the Griesalp queue,
+#:     Mallorca 3118 s);
+#: and it must hold for at least PLAIN_STILL_SHARE of the plain pairs within +-PLAIN_STILL_WIN_S (a single pair is a bike's parts standing still in
+#: the plain frame: BX4-EU__b-8 at 30-57 km/h). Then every pair of the stretch is fitted on its nearest plain pair. 0 switches it off.
+#: PLAIN_STILL_RATIO 0.6, not 0.4: in the crawl that ends a stop (TpAeayoL_Go 1379-1380 s, road flow 0.13-0.17 px per frame) the destatic stream
+#: gets 0.40-0.56 x the plain points back while the frame above the horizon is still 0.8-0.98 static; with 0.4 the snippet read 22 km/h there.
+#: The 15 stored extractions change no stretch while riding with 0.6 either (single traffic picks move, see A36).
+PLAIN_STILL_RATIO = 0.6
+PLAIN_STILL_MIN = 20
+PLAIN_STILL_STATIC = 0.4
+PLAIN_STILL_UP = 0.6
+PLAIN_STILL_UP_MIN = 10
+PLAIN_STILL_PX = 0.15
+PLAIN_STILL_WIN_S = 1.0
+PLAIN_STILL_SHARE = 0.6
+
+
 def params() -> dict:
     """everything of the interpretation that shapes motion.csv beyond vmsx.motion's settings (part of the motion step's hash)"""
-    return dict(version=VERSION, use_npts=USE_NPTS)
+    return dict(version=VERSION, use_npts=USE_NPTS,
+                **({"plain_still": [PLAIN_STILL_RATIO, PLAIN_STILL_MIN, PLAIN_STILL_STATIC, PLAIN_STILL_UP, PLAIN_STILL_UP_MIN, PLAIN_STILL_PX,
+                                    PLAIN_STILL_WIN_S, PLAIN_STILL_SHARE]}
+                   if PLAIN_STILL_RATIO > 0 else {}))
 
 
 def select(x: np.ndarray, y: np.ndarray, fb: np.ndarray, fb_max: float, cell: int = EX.CELL) -> np.ndarray:
@@ -192,23 +220,72 @@ def horizon_track(P: Points, horizon: float) -> dict:
     return vm.track_of(starts, foes, H)
 
 
+def plain_still(P: Points, mask: np.ndarray, fbm: float, yh: np.ndarray, times: np.ndarray) -> np.ndarray:
+    """per pair (index into P.idx): the index into the plain stream of its nearest plain pair where that pair lies in a (nearly) standing stretch
+    (PLAIN_STILL_*), else -1"""
+    out = np.full(len(P.idx), -1, int)
+    if PLAIN_STILL_RATIO <= 0 or not P.rpos:
+        return out
+    H, sc = P.height, _scale(P)
+    rj = np.array(sorted(j for j in P.rpos if j in P.pos), int)
+    if len(rj) == 0:
+        return out
+    flag = np.zeros(len(rj), bool)
+    for k, j in enumerate(rj):
+        i, ri = P.pos[int(j)], P.rpos[int(j)]
+        _, md, fd = P.get("des", i, mask, fbm)
+        md, _ = vm.below_horizon(md, fd, float(yh[i]), H)
+        _, mr_, fr_ = P.get("raw", ri, mask, fbm)
+        mr_, fr_ = vm.below_horizon(mr_, fr_, float(yh[i]), H)
+        nr = len(mr_)
+        if nr < PLAIN_STILL_MIN or len(md) >= PLAIN_STILL_RATIO * nr:
+            continue
+        if float((np.hypot(fr_[:, 0], fr_[:, 1]) < PLAIN_STILL_PX * sc).mean()) < PLAIN_STILL_STATIC:
+            continue
+        _, ma, fa = P.get("raw", ri, None, fbm)
+        u = (ma[:, 1] >= 0.05 * H) & (ma[:, 1] < float(yh[i]) - vm.BELOW_HORIZON * H)
+        if u.sum() >= PLAIN_STILL_UP_MIN:
+            flag[k] = float((np.hypot(fa[u, 0], fa[u, 1]) < PLAIN_STILL_PX * sc).mean()) >= PLAIN_STILL_UP
+    tr = (rj - 0.5) / P.fps
+    c = np.concatenate([[0], np.cumsum(flag)])
+    lo = np.searchsorted(tr, tr - PLAIN_STILL_WIN_S)
+    hi = np.searchsorted(tr, tr + PLAIN_STILL_WIN_S, side="right")
+    ok = flag & ((c[hi] - c[lo]) >= PLAIN_STILL_SHARE * (hi - lo))
+    if not ok.any():
+        return out
+    # every pair takes its nearest plain pair: when that one is confirmed, the pair is fitted on it
+    near = np.clip(np.searchsorted(tr, times), 1, len(tr) - 1)
+    near = np.where(np.abs(tr[near - 1] - times) <= np.abs(tr[near] - times), near - 1, near)
+    hit = ok[near]
+    out[hit] = np.array([P.rpos[int(j)] for j in rj[near[hit]]], int)
+    return out
+
+
 _M: dict = {}       # read-only context of analyse(), inherited by forked workers
 
 
 def _fit_slice(args) -> tuple[int, list]:
     i0, i1 = args
     M = _M
-    P, mask, fbm, mr, dt, W, H, sc, seed0, alt_thr, times, yh = (
-        M["P"], M["mask"], M["fbm"], M["mr"], M["dt"], M["W"], M["H"], M["sc"], M["seed0"], M["alt_thr"], M["times"], M["yh"]
+    P, mask, fbm, mr, dt, W, H, sc, seed0, alt_thr, times, yh, still = (
+        M["P"], M["mask"], M["fbm"], M["mr"], M["dt"], M["W"], M["H"], M["sc"], M["seed0"], M["alt_thr"], M["times"], M["yh"], M["still"]
     )
     rows = []
     for i in range(i0, i1):
-        j = int(P.idx[i])
-        ri = P.rpos.get(j)
-        first = lambda i=i: P.get("des", i, mask, fbm)
-        fallback = (lambda ri=ri: P.get("raw", ri, mask, fbm)) if ri is not None else None
-        rows.append(vm.fit_row(j, float(times[i]), float(P.diff[i]), first, fallback, float(yh[i]), mr, dt, W, H, sc, seed0=seed0, alt_thr=alt_thr))
+        first, fallback = _sources(P, i, mask, fbm, still)
+        rows.append(vm.fit_row(int(P.idx[i]), float(times[i]), float(P.diff[i]), first, fallback, float(yh[i]), mr, dt, W, H, sc, seed0=seed0, alt_thr=alt_thr))
     return i0, rows
+
+
+def _sources(P: Points, i: int, mask, fbm: float, still: np.ndarray):
+    """(first, fallback) point sources of pair i for vmsx.motion.fit_row: the destatic pair, falling back to its own plain pair; in a standing
+    stretch (`still`, PLAIN_STILL_*) the nearest plain pair first"""
+    ri = P.rpos.get(int(P.idx[i]))
+    if still[i] >= 0:
+        return (lambda r=int(still[i]): P.get("raw", r, mask, fbm)), None
+    first = lambda: P.get("des", i, mask, fbm)
+    fallback = (lambda: P.get("raw", ri, mask, fbm)) if ri is not None else None
+    return first, fallback
 
 
 def analyse(ex_dir, out_csv: str, calibration: dict | None = None, seed0: int = 0, road_width=vm.ROAD_WIDTH, on_progress=None, running: bool = True,
@@ -244,12 +321,13 @@ def analyse(ex_dir, out_csv: str, calibration: dict | None = None, seed0: int = 
     fbm, mr, dt = vm.MAX_FB_ERROR * sc, vm.MIN_RESIDUAL * sc, 1 / fps
     times = (P.idx - 0.5) / fps
     yh = vm.running_horizon(cal["track"], times + t_src, horizon)
+    still = plain_still(P, mask, fbm, yh, times)
     n = len(P.idx)
     slice_n = 1200
     slices = [(s, min(s + slice_n, n)) for s in range(0, n, slice_n)]
     if workers > 1 and len(slices) > 1:
         _M.clear()
-        _M.update(P=P, mask=mask, fbm=fbm, mr=mr, dt=dt, W=W, H=H, sc=sc, seed0=seed0, alt_thr=alt_thr, times=times, yh=yh)
+        _M.update(P=P, mask=mask, fbm=fbm, mr=mr, dt=dt, W=W, H=H, sc=sc, seed0=seed0, alt_thr=alt_thr, times=times, yh=yh, still=still)
         parts, done = [], 0
         try:
             with mp.get_context("fork").Pool(min(workers, len(slices)), initializer=EX._worker_init) as pool:
@@ -274,11 +352,8 @@ def analyse(ex_dir, out_csv: str, calibration: dict | None = None, seed0: int = 
             w = csv.writer(fh)
             w.writerow(vm.COLUMNS)
             for i in range(n):
-                j = int(P.idx[i])
-                ri = P.rpos.get(j)
-                first = lambda i=i: P.get("des", i, mask, fbm)
-                fallback = (lambda ri=ri: P.get("raw", ri, mask, fbm)) if ri is not None else None
-                w.writerow(vm.fit_row(j, float(times[i]), float(P.diff[i]), first, fallback, float(yh[i]), mr, dt, W, H, sc, seed0=seed0, alt_thr=alt_thr))
+                first, fallback = _sources(P, i, mask, fbm, still)
+                w.writerow(vm.fit_row(int(P.idx[i]), float(times[i]), float(P.diff[i]), first, fallback, float(yh[i]), mr, dt, W, H, sc, seed0=seed0, alt_thr=alt_thr))
                 if on_progress is not None and i % 600 == 0:
                     now = time.perf_counter()
                     if now - last_cb >= 1.0:
@@ -293,6 +368,7 @@ def analyse(ex_dir, out_csv: str, calibration: dict | None = None, seed0: int = 
         "video": m.get("video"), "height": H, "width": W, "step": 1, "fps": fps, "start": 0.0, "duration": P.duration,
         "horizon": cal["horizon_free"], "horizon_vms": horizon, "destatic_tau": m["params"]["destatic_tau"], "horizon_offset": 0.0, "road_width": road_width,
         "horizon_calibration": cal, "horizon_mode": "running" if running else "fixed", "roi": [top, bottom], "alt_thr": alt_thr, "track_t0": t_src, "pairs": n, "traffic": traffic,
+        "plain_still_pairs": int((still >= 0).sum()),
         "seconds": elapsed, "calibration_seconds": t_cal, "seconds_per_video_hour": elapsed / (P.duration / 3600),
         "extract": dict(version=m["version"], key=m.get("key"), seconds=m.get("seconds")), "interpret": params(),
         **({"horizon_spread": spread} if spread is not None else {}),

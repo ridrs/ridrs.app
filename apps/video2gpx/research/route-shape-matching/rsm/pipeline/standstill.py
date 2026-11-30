@@ -6,7 +6,8 @@ vms measures the motion on a road trapezoid. When the camera stands while a car 
 (RANSAC) as the hypothesis "the camera only sways / turns", and a grid of cells. If static cells cover most of the frame and nearly all of the part above the
 horizon, the camera stands, whatever moves in one region of the picture.
 
-Candidates are cheap to find from the stored series (vms speed below STILL_GATE_REL x median and no far-feature rotation); only those windows are decoded
+Candidates are cheap to find from the stored series (vms speed below STILL_GATE_REL x median, or vms inliers below STILL_GATE_INL x median,
+and no far-feature rotation); only those windows are decoded
 (about 20-45 s per video hour on Amalfi). Long candidate runs are tested densely near their ends and sparsely inside; where two neighbouring samples
 disagree, every window between them is tested (a stop inside a run whose ends still creep).
 
@@ -26,24 +27,29 @@ import numpy as np
 
 from . import config as C
 
-VERSION = 2
+VERSION = 3
 H, W = 360, 640
 
 
 def _windows(d: Path):
-    """per STILL_WIN_S window: median vms rel_speed / video median, and the far-only heading change (sum of |dth|) -> (t, rel, far)"""
+    """per STILL_WIN_S window: median vms rel_speed / video median, the far-only heading change (sum of |dth|) and the median vms inliers / video
+    median (a pair without a fit counts 0) -> (t, rel, far, inl)"""
     from rsm.odometry.vms_csv import load_pairs
     p = load_pairs(d / "motion" / "motion.csv")
     med = float(np.nanmedian(p.rel_speed))
+    inl_all = np.nan_to_num(p.inliers)
+    med_inl = float(np.median(inl_all))
     w = np.floor(p.time / C.STILL_WIN_S).astype(int)
     n = int(w.max()) + 1
     rel = np.full(n, np.nan)
+    inl = np.full(n, np.nan)
     order = np.argsort(w, kind="stable")
-    ws, rs = w[order], p.rel_speed[order]
+    ws, rs, ns = w[order], p.rel_speed[order], inl_all[order]
     cuts = np.flatnonzero(np.diff(ws)) + 1
-    for g_w, g_r in zip(np.split(ws, cuts), np.split(rs, cuts)):
+    for g_w, g_r, g_n in zip(np.split(ws, cuts), np.split(rs, cuts), np.split(ns, cuts)):
         if np.isfinite(g_r).any():
             rel[g_w[0]] = np.nanmedian(g_r) / med if med > 0 else np.nan
+        inl[g_w[0]] = np.median(g_n) / med_inl if med_inl > 0 else np.nan
     far = np.zeros(n)
     f = d / "rotation" / "far_heading.npz"
     if f.exists():
@@ -52,13 +58,16 @@ def _windows(d: Path):
         k = np.floor(mid / C.STILL_WIN_S).astype(int)
         ok = np.isfinite(z["dth"]) & (k >= 0) & (k < n)
         np.add.at(far, k[ok], np.abs(z["dth"][ok]))
-    return np.arange(n) * C.STILL_WIN_S, rel, far
+    return np.arange(n) * C.STILL_WIN_S, rel, far, inl
 
 
 def candidates(d: Path) -> np.ndarray:
-    """window start times that pass the cheap gate"""
-    t, rel, far = _windows(d)
-    ok = np.isfinite(rel) & (rel < C.STILL_GATE_REL) & (far < C.STILL_GATE_FAR)
+    """window start times that pass the cheap gate: vms slow OR vms thin (few road points: what is left after the destatic filter may be a
+    moving object in front of a standing camera, read as speed), and no far rotation"""
+    t, rel, far, inl = _windows(d)
+    slow = np.isfinite(rel) & (rel < C.STILL_GATE_REL)
+    thin = np.isfinite(inl) & (inl < C.STILL_GATE_INL)
+    ok = (slow | thin) & (far < C.STILL_GATE_FAR)
     return t[ok]
 
 
@@ -241,7 +250,7 @@ def detect(d: Path, video: str, progress=None) -> dict:
     rows.sort(key=lambda x: x["t"])
     sp = spans_of(runs, tested)
     res = dict(version=VERSION, spans=sp, n_candidates=int(sum(len(r) for r, _ in runs)), n_runs=len(runs), n_tested=len(rows), seconds=round(time.time() - t0, 1),
-               params=dict(gate_rel=C.STILL_GATE_REL, gate_far=C.STILL_GATE_FAR, base_s=C.STILL_BASE_S, thr_px=C.STILL_THR_PX, all=C.STILL_ALL, up=C.STILL_UP,
+               params=dict(gate_rel=C.STILL_GATE_REL, gate_inl=C.STILL_GATE_INL, gate_far=C.STILL_GATE_FAR, base_s=C.STILL_BASE_S, thr_px=C.STILL_THR_PX, all=C.STILL_ALL, up=C.STILL_UP,
                            min_s=C.STILL_MIN_S), windows=rows)
     (d / "rotation").mkdir(exist_ok=True)
     (d / "rotation" / "standstill.json").write_text(json.dumps(res, indent=1))

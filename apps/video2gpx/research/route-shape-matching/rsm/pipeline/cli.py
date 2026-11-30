@@ -171,7 +171,7 @@ class Run:
                 C.LOCAL_ISL_MIN_LM, C.LOCAL_ISL_CURVE_M, C.LOCAL_ISL_CURVE_DEG, C.LOCAL_ISL_REACH_X, C.LOCAL_ISL_REACH_MAX_M, C.LOCAL_ISL_K, C.LOCAL_ISL_ALT_WIN, C.LOCAL_ISL_SHAPE_REL, C.LOCAL_ISL_SCALES,
                 C.LOCAL_ISL_SCALE_SD]] if C.LOCAL_ISL_ON else []   # island refinement with more road classes (islands.py): refine on only
         bridge = [["bridge_rot1", C.ROT_BRIDGE_MIN_VALID]] if C.ROT_BRIDGE_ON else []   # heading across vms speed gaps (odofail.build): all route-side steps
-        still = [["still1", C.STILL_WIN_S, C.STILL_GATE_REL, C.STILL_GATE_FAR, C.STILL_BASE_S, C.STILL_NPAIR, C.STILL_THR_PX, C.STILL_GRID, C.STILL_CELL_SHARE, C.STILL_ALL,
+        still = [["still2", C.STILL_WIN_S, C.STILL_GATE_REL, C.STILL_GATE_INL, C.STILL_GATE_FAR, C.STILL_BASE_S, C.STILL_NPAIR, C.STILL_THR_PX, C.STILL_GRID, C.STILL_CELL_SHARE, C.STILL_ALL,
                    C.STILL_UP, C.STILL_MIN_S, C.STILL_EDGE_S, C.STILL_SAMPLE_S]] if C.STILL_ON else []   # sure standstill (standstill.py): detected in rotation, held in refine
         # route_search: the U-turn rules of every grid and decode (C.UTURN, C.UTURN_PAR, DECISIONS A31/A32) are part of its hash: before 2026-11-27 they were not,
         # and a run with --resume after A32 reused the old route search and refine (Bregenzerwald TSI28rKLfec, Doren still 1.4 km off). Later steps follow by the chain.

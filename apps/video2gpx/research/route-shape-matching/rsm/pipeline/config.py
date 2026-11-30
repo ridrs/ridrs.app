@@ -441,6 +441,9 @@ CUT_DISS_MIN_MEAN = 35.0    # minimum endpoint mean intensity for a regular lit 
 STILL_ON = True
 STILL_WIN_S = 0.5            # decision windows
 STILL_GATE_REL = 0.4         # candidate: median vms rel_speed of the window below this x the video median (also 0: vms itself says standing) ...
+STILL_GATE_INL = 0.4         # ... or (2026-11-30) its median vms inliers below this x the video median: a pedestrian crossing in front of a standing
+                             # camera is all the destatic filter leaves, read as 0.4-0.7 x median speed (TpAeayoL_Go 1378-1379.5 s: inliers 0.34-0.36 x,
+                             # never tested, 20-27 km/h). 0.4 admits 0.5 % of that video's windows; the cell test below stays the judge
 STILL_GATE_FAR = 0.005       # ... and the far-only heading change of the window below this (track units; no far fit counts as 0)
 STILL_BASE_S = 0.3           # cell test: frame pairs this far apart (0.1 s: slow creep looks static; 0.5 s: passing objects cost recall)
 STILL_NPAIR = 3              # pairs per window (start, +1/6 s, +2/6 s), median of their shares

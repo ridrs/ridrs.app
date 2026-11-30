@@ -169,6 +169,66 @@ def test_the_fit_falls_back_to_the_plain_pair():
     assert r[4] == 0 and r[6] == ""
 
 
+
+ROAD = "road"                                   # stands in for the road mask; None asks the fake for the whole frame
+
+
+class _FakePoints:
+    """the parts of VI.Points that plain_still / _sources read: 30 fps, a plain pair every 3rd frame. Frames 100-200 stand: the destatic road keeps
+    5 points (a pedestrian), the plain road 40 static ones, and the frame above the horizon stands; elsewhere everything moves 1 px. Frames 230-245:
+    a caption banner over the road while driving (the plain road area static, above the horizon moving). Frame 252 alone has the plain road static
+    (a bike's own parts for one pair)."""
+    fps, height, width = 30.0, 360, 640
+
+    def __init__(self):
+        self.idx = np.arange(1, 301)
+        self.pos = {int(j): i for i, j in enumerate(self.idx)}
+        self.raw_idx = self.idx[self.idx % 3 == 0]
+        self.rpos = {int(j): i for i, j in enumerate(self.raw_idx)}
+
+    @staticmethod
+    def _pts(n, flow):
+        rng = np.random.default_rng(n)
+        mid = np.column_stack([rng.uniform(150, 490, n), rng.uniform(220, 330, n)])
+        return n, mid, np.full((n, 2), flow)
+
+    def get(self, s, i, mask, fbm):
+        j = int(self.idx[i]) if s == "des" else int(self.raw_idx[i])
+        stand = 100 <= j <= 200 or j == 252
+        banner = 230 <= j <= 245                                # a caption over the road while driving: static in the plain road area only
+        if s == "des":
+            return self._pts(5, 2.0) if (stand or banner) else self._pts(40, 1.0)
+        n, mid, fl = self._pts(40, 0.0) if (stand or banner) else self._pts(40, 1.0)
+        if mask is None:                                        # the whole frame: add the part above the horizon
+            up = np.column_stack([np.linspace(100, 540, 30), np.linspace(40, 150, 30)])
+            ufl = np.full((30, 2), 0.0 if stand and j != 252 else 1.0)
+            return n + 30, np.vstack([mid, up]), np.vstack([fl, ufl])
+        return n, mid, fl
+
+
+def test_a_standing_stretch_is_fitted_on_the_plain_pairs():
+    """PLAIN_STILL: a standing camera leaves the destatic road nearly empty and the plain road static; persistent over +-1 s the pairs take their
+    nearest plain pair. A caption banner (the frame above the horizon moves) and a single pair (a bike's parts) do not."""
+    P = _FakePoints()
+    times = (P.idx - 0.5) / P.fps
+    still = VI.plain_still(P, ROAD, 1.0, np.full(len(P.idx), 180.0), times)
+    on = P.idx[still >= 0]
+    assert on.min() <= 110 and on.max() >= 190                 # the stretch; the persistence costs about 0.3 s at each edge
+    assert not np.any((on < 95) | ((on > 205) & (on < 400)))   # nothing outside it, the lone pair at 252 included
+    i = P.pos[150]
+    first, fallback = VI._sources(P, i, ROAD, 1.0, still)
+    n, _, fl = first()
+    assert n == 40 and np.all(fl == 0.0) and fallback is None  # the plain pair, not the pedestrian
+    first, _ = VI._sources(P, P.pos[252], ROAD, 1.0, still)
+    assert first()[0] == 5                                     # the lone pair keeps its destatic points
+
+
+def test_plain_still_off(monkeypatch):
+    monkeypatch.setattr(VI, "PLAIN_STILL_RATIO", 0.0)
+    P = _FakePoints()
+    assert np.all(VI.plain_still(P, ROAD, 1.0, np.full(len(P.idx), 180.0), (P.idx - 0.5) / P.fps) == -1)
+    assert "plain_still" not in VI.params()
+
 # ------------------------------------------------------------------ reuse of the extraction
 def test_the_extraction_is_reused_while_its_key_holds(video, tmp_path, monkeypatch):
     d = tmp_path / "extract"
