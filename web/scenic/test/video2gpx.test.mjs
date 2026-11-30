@@ -12,7 +12,7 @@ import { buildImportSql } from '../scripts/lib/import-sql.mjs';
 import { checkPoints } from '../site/lib/route-sync.js';
 import { validateResult, buildJob, growBbox, MAX_POINTS } from '../src/video2gpx.js';
 import { makeD1 } from './d1-shim.mjs';
-import { trackElevation } from '../src/rides.js';
+import { trackElevation } from '../src/elevation.js';
 
 const FIX = new URL('./fixtures/video2gpx/', import.meta.url);
 const JOB = JSON.parse(readFileSync(new URL('job.example.json', FIX), 'utf8'));

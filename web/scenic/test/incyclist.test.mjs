@@ -3,7 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { unzipSync, strFromU8 } from 'fflate';
-import { incyclistName, controlXml, videoGpx, buildIncyclistZip, perSecond, hasElevation } from '../src/incyclist.js';
+import { incyclistName, controlXml, videoGpx, buildIncyclistZip, perSecond } from '../src/incyclist.js';
+import { elevationOf, heightsAlong } from '../src/elevation.js';
 import { sniffImage } from '../src/images.js';
 
 test('names: <CC>_<Name>, ASCII only', () => {
@@ -28,7 +29,8 @@ test('control file', () => {
 
 const track = { v: 1, t: [52, 53, 54], c: [[7, 45], [7.0001, 45.0001], [7.0002, 45.0002]] };
 test('GPX: one point per second, time from the start frame, video time, elevation from the profile', () => {
-  const gpx = videoGpx({ name: 'X', title: 'T', track, profile: [[0, 1000], [0.0272, 1010]], videoId: 'abcdefghijk', level: 2 });
+  const route = { profile: JSON.stringify([[0, 1000], [0.0272, 1010]]), ele_source: 'copernicus_glo30' };
+  const gpx = videoGpx({ name: 'X', title: 'T', track, heights: heightsAlong(elevationOf({ track, route }), track), videoId: 'abcdefghijk', level: 2 });
   const pts = [...gpx.matchAll(/<trkpt lat="([\d.]+)" lon="([\d.]+)"><ele>([\d.]+)<\/ele><time>([^<]+)<\/time><extensions><ridrs:videoTime>(\d+)/g)];
   assert.equal(pts.length, 3);
   assert.deepEqual(pts.map((m) => m[4]), ['2000-01-01T00:00:00Z', '2000-01-01T00:00:01Z', '2000-01-01T00:00:02Z']);
@@ -36,14 +38,15 @@ test('GPX: one point per second, time from the start frame, video time, elevatio
   assert.equal(+pts[0][3], 1000);
   assert.equal(+pts[2][3], 1010);
   assert.match(gpx, /opendatacommons\.org\/licenses\/odbl/);
-  const own = videoGpx({ name: 'X', title: 'T', track: { ...track, e: [5, 6, 7] }, profile: null, videoId: 'abcdefghijk', level: 2 });
+  const mine = { ...track, e: [5, 6, 7] };
+  const own = videoGpx({ name: 'X', title: 'T', track: mine, heights: heightsAlong(elevationOf({ track: mine, route }), mine), videoId: 'abcdefghijk', level: 2 });
   assert.match(own, /<ele>7<\/ele>/);
 });
 
 test('ZIP: control file, GPX, preview, LIESMICH; no video, no download instructions', () => {
   const jpg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0xff, 0xc0, 0, 17, 8, 2, 208, 5, 0, 3]);
   const { name, zip } = buildIncyclistZip({ videoId: 'abcdefghijk', title: 'Passo dello Stelvio – Bormio', country: 'IT', place: 'Passo dello Stelvio',
-    track, profile: [[0, 1000], [0.0272, 1010]], fps: 50, level: 3, levelName: 'Geschätzt synchron', image: { ext: 'jpg', bytes: jpg, credit: 'Foto: A. B.' } });
+    track, route: { profile: '[[0,1000],[0.0272,1010]]', ele_source: 'copernicus_glo30' }, fps: 50, level: 3, levelName: 'Geschätzt synchron', image: { ext: 'jpg', bytes: jpg, credit: 'Foto: A. B.' } });
   assert.equal(name, 'IT_Passo_dello_Stelvio');
   const files = unzipSync(zip);
   assert.deepEqual(Object.keys(files).sort(), ['IT_Passo_dello_Stelvio.gpx', 'IT_Passo_dello_Stelvio.jpg', 'IT_Passo_dello_Stelvio.xml', 'LIESMICH.txt']);
@@ -88,11 +91,14 @@ test('resampling keeps the track\'s own heights (they are finer than the route p
 });
 
 test('no package without heights: Ridrs drops GPX points without <ele>', () => {
-  assert.equal(hasElevation(track, null), false);
-  assert.equal(hasElevation({ ...track, e: [1, 2, 3] }, null), true);
-  assert.equal(hasElevation(track, [[0, 1], [1, 2]]), true);
-  assert.throws(() => buildIncyclistZip({ videoId: 'abcdefghijk', title: 'T', country: 'IT', place: 'P', track, profile: null, fps: 30, level: 2, levelName: 'Verankert' }),
+  assert.throws(() => buildIncyclistZip({ videoId: 'abcdefghijk', title: 'T', country: 'IT', place: 'P', track, route: null, fps: 30, level: 2, levelName: 'Verankert' }),
     (e) => e.code === 'no_elevation');
-  const own = unzipSync(buildIncyclistZip({ videoId: 'abcdefghijk', title: 'T', country: 'IT', place: 'P', track: { ...track, e: [1, 2, 3] }, profile: null, fps: 30, level: 2, levelName: 'Verankert' }).zip);
+  const own = unzipSync(buildIncyclistZip({ videoId: 'abcdefghijk', title: 'T', country: 'IT', place: 'P', track: { ...track, e: [1, 2, 3] }, route: { profile: '[[0,1],[1,2]]' }, fps: 30, level: 2, levelName: 'Verankert' }).zip);
   assert.match(new TextDecoder().decode(own['LIESMICH.txt']), /Höhenprofil von video2gpx/);
+  // the route's profile: its heights in the GPX, Copernicus credited, not video2gpx
+  const dem = unzipSync(buildIncyclistZip({ videoId: 'abcdefghijk', title: 'T', country: 'IT', place: 'P', track, route: { profile: '[[0,1000],[0.0272,1010]]', ele_source: 'copernicus_glo30' }, fps: 30, level: 2, levelName: 'Verankert' }).zip);
+  const readmeDem = new TextDecoder().decode(dem['LIESMICH.txt']);
+  assert.match(readmeDem, /Höhen: Copernicus DEM GLO-30/);
+  assert.doesNotMatch(readmeDem, /video2gpx/);
+  assert.equal([...new TextDecoder().decode(dem['IT_P.gpx']).matchAll(/<ele>/g)].length, 3);
 });

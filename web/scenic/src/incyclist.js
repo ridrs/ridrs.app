@@ -7,7 +7,8 @@
 // <start-frame> and aligns GPX time 0 with it. So <start-frame> = round(t_start × fps) + 1 and every
 // <time> is 2000-01-01T00:00:00Z plus (video second − t_start); <ridrs:videoTime> carries the absolute video second.
 import { zipSync } from 'fflate';
-import { kmAlong, eleAt, trackAt } from '../site/lib/route-sync.js';
+import { trackAt } from '../site/lib/route-sync.js';
+import { elevationOf, heightsAlong } from './elevation.js';
 
 export const MIN_LEVEL = 3; // export from Lokalisierungsstufe 3 (1 best … 3)
 
@@ -40,16 +41,11 @@ ${preview ? `  <preview>${xmlEsc(preview)}</preview>\n` : ''}  <framerate>${fps}
 const iso = (s) => new Date(Date.UTC(2000, 0, 1) + Math.round(s * 1000)).toISOString().replace('.000Z', 'Z');
 
 /**
- * GPX with one point per video second. Elevation: the track's own `e`, else the route profile [[km, ele]]
- * interpolated by km along the track (scaled to the profile's length).
+ * GPX with one point per video second. `heights`: one per point ({@link heightsAlong} of src/elevation.js), or null for no <ele>.
  */
-export function videoGpx({ name, title, track, profile, videoId, level }) {
+export function videoGpx({ name, title, track, heights, videoId, level }) {
   const t0 = track.t[0];
-  let ele = ownEle(track);
-  if (!ele && profile?.length > 1) {
-    const k = kmAlong(track.c), scale = profile.at(-1)[0] / (k.at(-1) || 1);
-    ele = k.map((x) => Math.round(eleAt(profile, x * scale) * 10) / 10);
-  }
+  const ele = heights?.length === track.t.length ? heights : null;
   const pts = track.t.map((s, i) => `<trkpt lat="${track.c[i][1].toFixed(6)}" lon="${track.c[i][0].toFixed(6)}">${ele ? `<ele>${ele[i]}</ele>` : ''}<time>${iso(s - t0)}</time><extensions><ridrs:videoTime>${s}</ridrs:videoTime></extensions></trkpt>`);
   return `<?xml version="1.0" encoding="UTF-8"?>
 <gpx version="1.1" creator="ridrs-scenic" xmlns="http://www.topografix.com/GPX/1/1" xmlns:ridrs="https://ridrs.org/gpx/1">
@@ -61,7 +57,7 @@ ${pts.join('\n')}
 `;
 }
 
-export function readme({ name, title, videoId, level, levelName, fps, fpsKnown, t0, image, ownHeights = false }) {
+export function readme({ name, title, videoId, level, levelName, fps, fpsKnown, t0, image, credit }) {
   return `${title}
 ${'='.repeat(Math.min(70, [...title].length))}
 
@@ -82,7 +78,7 @@ Die Fahrt beginnt bei Videosekunde ${t0} (Start-Frame ${Math.round(t0 * fps) + 1
 
 Quellen und Lizenzen:
 - Strecke: © OpenStreetMap-Mitwirkende, ODbL 1.0 (https://www.openstreetmap.org/copyright)
-- Höhen: ${ownHeights ? 'Höhenprofil von video2gpx (amtliche Geländemodelle, wo vorhanden; sonst ' : ''}Copernicus DEM GLO-30 (c) DLR e.V. 2010-2014 and (c) Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA${ownHeights ? ')' : ''}
+- Höhen: ${credit}
 - Zuordnung von Videozeit und Position: ridrs Scenic (ridrs.app/scenic)
 `;
 }
@@ -90,8 +86,6 @@ Quellen und Lizenzen:
 /** The track's own heights `e`, one per point, or null. */
 const ownEle = (track) => (Array.isArray(track.e) && track.e.length === track.t.length ? track.e : null);
 
-/** Whether a GPX of this track gets heights: its own `e` or a route profile. Without either the package is useless (Ridrs and Incyclist need <ele>). */
-export const hasElevation = (track, profile) => !!ownEle(track) || profile?.length > 1;
 
 /** The track with exactly one point per whole video second (pipeline tracks may be sparser or fractional). Its own heights `e` are
  *  interpolated with the positions, so they are not lost to the coarse route profile. */
@@ -109,9 +103,11 @@ export function perSecond(track) {
 }
 
 /** The ZIP: control file, GPX, optional image ({ext, bytes, credit}), LIESMICH.txt. */
-export function buildIncyclistZip({ videoId, title, country, place, track: rawTrack, profile, fps, level, levelName, image }) {
+export function buildIncyclistZip({ videoId, title, country, place, track: rawTrack, route = null, fps, level, levelName, image }) {
   const track = perSecond(rawTrack);
-  if (!hasElevation(track, profile)) throw Object.assign(new Error('Keine Höhen: weder ein Höhenprofil des Tracks noch eines der Route.'), { code: 'no_elevation' });
+  // the heights by the one rule of src/elevation.js; without any the package is useless (Ridrs and Incyclist need <ele>)
+  const ele = elevationOf({ track, route });
+  if (!ele) throw Object.assign(new Error('Keine Höhen: weder ein Höhenprofil des Tracks noch eines der Route.'), { code: 'no_elevation' });
   const name = incyclistName({ country, place, title, id: videoId });
   const fpsKnown = fps > 0;
   const f = fpsKnown ? Math.round(fps * 100) / 100 : 30;
@@ -120,9 +116,9 @@ export function buildIncyclistZip({ videoId, title, country, place, track: rawTr
   const enc = new TextEncoder(), MTIME = new Date(2000, 0, 1);
   const files = {
     [`${name}.xml`]: [enc.encode(controlXml({ name, title, country, fps: f, startFrame: Math.round(t0 * f) + 1, preview: img?.file })), { mtime: MTIME, level: 6 }],
-    [`${name}.gpx`]: [enc.encode(videoGpx({ name, title, track, profile, videoId, level })), { mtime: MTIME, level: 6 }],
+    [`${name}.gpx`]: [enc.encode(videoGpx({ name, title, track, heights: heightsAlong(ele, track), videoId, level })), { mtime: MTIME, level: 6 }],
   };
   if (img) files[img.file] = [image.bytes, { mtime: MTIME, level: 0 }];
-  files['LIESMICH.txt'] = [enc.encode(readme({ name, title, videoId, level, levelName, fps: f, fpsKnown, t0, image: img, ownHeights: !!ownEle(track) })), { mtime: MTIME, level: 6 }];
+  files['LIESMICH.txt'] = [enc.encode(readme({ name, title, videoId, level, levelName, fps: f, fpsKnown, t0, image: img, credit: ele.credit })), { mtime: MTIME, level: 6 }];
   return { name, zip: zipSync(files) };
 }

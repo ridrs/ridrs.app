@@ -3,6 +3,7 @@
 // ride catalog of the ridrs app (ridrs_app docs/formats/scenic-ride-catalog-v1.md). Files of a ride are static assets of
 // the build under vg/<slug>/ (scripts/build.mjs); the worker serves them only for visible videos.
 import { strToU8, zipSync } from 'fflate';
+import { sparklineOf } from './elevation.js';
 
 const parse = (s) => { try { return s == null ? null : JSON.parse(s); } catch { return null; } };
 export const slugOf = (id) => id.replace(/^vg-/, '');
@@ -63,107 +64,12 @@ export async function packageZip(env, row, root) {
   return zipSync(files, { level: 6 });
 }
 
-/** Points of a sparkline: evenly spaced elevations from start to end. */
-const SPARKLINE = 100;
 /**
  * The bitrate a YouTube video's size is estimated with: YouTube's video stream at 1080p, more at a
  * high frame rate. Scenic's own bitrate is the best format's (4K HDR up to 180 Mbit/s): it counts
  * only where it is lower.
  */
 const kbps1080 = (fps) => (fps > 30 ? 12000 : 8000);
-/** Ups and downs smaller than this, in m, are noise of the elevation, not climbs. */
-const HYSTERESIS = 3;
-
-const RADIUS = 6371008.8;
-const rad = (deg) => (deg * Math.PI) / 180;
-/** m between two points [lon, lat]. */
-function haversine([lon1, lat1], [lon2, lat2]) {
-  const a = Math.sin(rad(lat2 - lat1) / 2) ** 2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(rad(lon2 - lon1) / 2) ** 2;
-  return 2 * RADIUS * Math.asin(Math.min(1, Math.sqrt(a)));
-}
-
-/**
- * What a synced track (`{t, c, e}`, one point per video second) says of a ride: its distance in m,
- * the m climbed (ups of at least 3 m), its profile [[km, ele], …] and the s it runs; none without
- * elevations.
- */
-export function trackFacts(track) {
-  const { t, c, e } = track ?? {};
-  if (!Array.isArray(t) || !Array.isArray(c) || !Array.isArray(e) || t.length < 2 || c.length !== t.length || e.length !== t.length) {
-    return null;
-  }
-  let distance = 0;
-  let ascent = 0;
-  let low = e[0];
-  const profile = [[0, e[0]]];
-  for (let i = 1; i < t.length; i += 1) {
-    distance += haversine(c[i - 1], c[i]);
-    profile.push([distance / 1000, e[i]]);
-    if (e[i] - low >= HYSTERESIS) {
-      ascent += e[i] - low;
-      low = e[i];
-    } else if (e[i] < low) low = e[i];
-  }
-  return { distance: Math.round(distance), ascent: Math.round(ascent), profile, duration: t.at(-1) - t[0] };
-}
-
-/** `n` elevations evenly spaced along a profile [[km, ele], …], linearly between its points. */
-export function sparklineOf(profile, n = SPARKLINE) {
-  const end = profile.at(-1)[0];
-  let i = 0;
-  return Array.from({ length: n }, (_, k) => {
-    const km = (end * k) / (n - 1);
-    while (i < profile.length - 2 && profile[i + 1][0] < km) i += 1;
-    const [a, b] = [profile[i], profile[i + 1] ?? profile[i]];
-    const share = b[0] > a[0] ? (km - a[0]) / (b[0] - a[0]) : 0;
-    return Math.round(a[1] + (b[1] - a[1]) * Math.min(1, Math.max(0, share)));
-  });
-}
-
-/** Points of the detail page's elevation profile made from a synced track (the route's DEM profile has at most 200). */
-const PROFILE_POINTS = 400;
-/** The window of the steepest gradient, in m, as for the route's DEM profile (pov-atlas scripts/elevation.py GRADE_M). */
-const GRADE_M = 200;
-
-/**
- * The elevation block of `/api/videos/<id>` (`route.elevation`) from a synced track's own heights `e` (the video2gpx profile), in the
- * fields of the route's DEM profile: ascent and descent with the same hysteresis as {@link trackFacts}, the range, the steepest climb over
- * {@link GRADE_M} and a profile [[km, ele], …] of {@link PROFILE_POINTS} points. Null without heights.
- */
-export function trackElevation(track) {
-  const facts = trackFacts(track);
-  if (!facts) return null;
-  const { profile } = facts;
-  let descent = 0;
-  let high = profile[0][1];
-  let min = Infinity;
-  let max = -Infinity;
-  for (const [, e] of profile) {
-    min = Math.min(min, e);
-    max = Math.max(max, e);
-    if (high - e >= HYSTERESIS) {
-      descent += high - e;
-      high = e;
-    } else if (e > high) high = e;
-  }
-  let steepest = 0;
-  for (let i = 0, j = 0; i < profile.length; i += 1) {
-    while (j < profile.length - 1 && (profile[j][0] - profile[i][0]) * 1000 < GRADE_M) j += 1;
-    const m = (profile[j][0] - profile[i][0]) * 1000;
-    if (m < GRADE_M) break;
-    steepest = Math.max(steepest, ((profile[j][1] - profile[i][1]) / m) * 100);
-  }
-  const end = profile.at(-1)[0];
-  const n = Math.min(PROFILE_POINTS, profile.length);
-  const heights = sparklineOf(profile, n);
-  return {
-    ascent_m: facts.ascent, descent_m: Math.round(descent), min_ele_m: Math.round(min), max_ele_m: Math.round(max),
-    max_gradient: Math.round(steepest * 10) / 10,
-    profile: heights.map((e, k) => [Math.round(((end * k) / (n - 1)) * 1000) / 1000, e]),
-    source: 'video2gpx',
-  };
-}
-
 /** A source of the catalog from a row with its columns; no author for one whose entries name their own. */
 const sourceOf = (r) => ({ name: r.source_name, ...(r.author ? { author: r.author } : {}), url: r.source_url,
   license: { id: r.license_id, name: r.license_name, url: r.license_url } });
@@ -171,18 +77,18 @@ const sourceOf = (r) => ({ name: r.source_name, ...(r.author ? { author: r.autho
 /**
  * A YouTube video the app can ride with the YouTube downloader (ridrs_app ADR 0105): the package without its video
  * (concept 4.7) and the video's id and frame rate; its size is an estimate, the video at 1080p over the ride's
- * duration. Its channel is its author. `r.track` are the facts of its synced track ({@link trackFacts}), if it has one.
+ * duration. Its channel is its author. `r.ele` are its heights ({@link elevationOf} in src/elevation.js).
  */
 function youtubeRoute(r, site) {
   const route = { id: r.video_id, source: r.source, title: r.title || r.place || r.video_id,
     page: `https://www.youtube.com/watch?v=${r.video_id}` };
   if (r.channel) route.author = r.channel;
   if (r.country) route.country = r.country;
-  // The synced track knows the ride best; the route's profile where there is none.
-  const facts = r.track ?? { distance: Math.round(r.distance_km * 1000), ascent: r.ascent_m ?? 0, profile: parse(r.profile),
-    duration: r.duration_s };
+  // Heights by the one rule of src/elevation.js (`r.ele`): the synced track's own before the route's profile.
+  const ele = r.ele;
+  const facts = { distance: ele.distance_m, ascent: ele.ascent_m, duration: ele.duration_s ?? r.duration_s };
   Object.assign(route, { distance: facts.distance, ascent: facts.ascent, duration: facts.duration,
-    sparkline: sparklineOf(facts.profile), climbs: [], overlay: [] });
+    sparkline: sparklineOf(ele.profile), climbs: [], overlay: [] });
   if (r.image_id) route.tile = `${site}/api/images/${r.image_id}`;
   const rate = Math.min(r.bitrate_kbps ?? Number.POSITIVE_INFINITY, kbps1080(r.fps ?? 30));
   route.download = { kind: 'youtube', url: `${site}/api/videos/${r.video_id}/incyclist.zip`, format: 'incyclist-gpx-import',

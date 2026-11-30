@@ -22,9 +22,10 @@
 import { adminIdentity, sameOriginWrite } from './auth.js';
 import { basePath, routePath, VIDEO_ID } from './base.js';
 import { FTS_INSERT } from './search-index.js';
-import { packageZip, rideCatalog, ridePicture, slugOf, trackElevation, trackFacts } from './rides.js';
+import { packageZip, rideCatalog, ridePicture, slugOf } from './rides.js';
+import { elevationBlock, elevationOf } from './elevation.js';
 import { handleAdmin, HttpError, ajson, routeLine, loadTrack, loadJob } from './admin.js';
-import { buildIncyclistZip, hasElevation, MIN_LEVEL } from './incyclist.js';
+import { buildIncyclistZip, MIN_LEVEL } from './incyclist.js';
 import { buildTrack } from '../site/lib/route-sync.js';
 import { routeLines } from './route-lines.js';
 import { vote } from './wishlist.js';
@@ -68,7 +69,7 @@ async function points(env) {
   return json({ fields, rows, countries }, { maxAge: 600 });
 }
 
-async function video(env, id) {
+async function video(env, id, origin) {
   if (!ID.test(id)) return json({ error: 'bad id' }, { status: 400 });
   const v = await env.DB.prepare(`SELECT v.*, c.name AS channel_name, c.country AS channel_country, s.name AS source_name, s.author, s.url AS source_url,
       s.license_id, s.license_name, s.license_url FROM video v
@@ -89,8 +90,8 @@ async function video(env, id) {
   const picture = p && !im ? ridePicture(id, p) : null;
   const share = (dim) => Object.fromEntries(roads.results.filter((x) => x.dim === dim).map((x) => [x.value, x.share]));
   const t = tech.results[0], r = route.results[0], s = sync.results[0];
-  // An uploaded video2gpx track with heights (api/sync/<id>.json) has the finer profile: it wins over the route's DEM profile (≤ 200 points).
-  const own = r && s?.path?.startsWith('api/sync/') ? trackElevation(await loadTrack(env, id, s)) : null;
+  // The heights by the one rule of src/elevation.js: the synced track's own (video2gpx) before the route's profile.
+  const ele = r ? elevationOf({ track: await loadTrack(env, id, s, origin).catch(() => null), route: r }) : null;
   return json({
     id, url: p?.page_url ?? `https://www.youtube.com/watch?v=${id}`,
     title: v.title, channel: { id: v.channel_id, name: v.channel_name ?? v.author, country: v.channel_country },
@@ -106,8 +107,7 @@ async function video(env, id) {
     stars: v.stars, editor_note: v.editor_note, editors_pick: !!v.editors_pick,
     tech: t ? { ...t, codecs: parse(t.codecs) } : null,
     route: r ? { distance_km: r.distance_km, method: r.method, line: parse(r.polyline), gpx: r.gpx_path,
-      elevation: own ?? (r.ascent_m == null ? null : { ascent_m: r.ascent_m, descent_m: r.descent_m, min_ele_m: r.min_ele_m, max_ele_m: r.max_ele_m,
-        max_gradient: r.max_gradient, profile: parse(r.profile), source: r.ele_source }),
+      elevation: elevationBlock(ele),
       roads: r.main_road_class == null ? null : { main_class: r.main_road_class, unpaved_share: r.unpaved_share, tunnel_km: r.tunnel_km,
         bridge_km: r.bridge_km, class_share: share('class'), surface_share: share('surface') },
       creator_links: parse(r.creator_links) ?? [], check: r.check_status ? { status: r.check_status, note: r.check_note } : null } : null,
@@ -300,9 +300,8 @@ async function rideCatalogResponse(env, request, site) {
   const videos = [];
   for (const row of candidates) {
     const sync = row.sync_method ? { method: row.sync_method, path: row.sync_path } : null;
-    const track = trackFacts(await loadTrack(env, row.video_id, sync, site).catch(() => null));
-    if (track) videos.push({ ...row, track });
-    else if (row.profile && row.distance_km > 0) videos.push(row);
+    const ele = elevationOf({ track: await loadTrack(env, row.video_id, sync, site).catch(() => null), route: row.distance_km > 0 ? row : null });
+    if (ele) videos.push({ ...row, ele });
   }
   const body = JSON.stringify(rideCatalog(results, site, videos));
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-1', new TextEncoder().encode(body)));
@@ -349,7 +348,7 @@ async function incyclist(env, id, request, ctx) {
   }
   if (!track?.t?.length) return json({ error: 'no track', message: 'Keine Zeitzuordnung vorhanden.' }, { status: 409, maxAge: 60 });
   // Without heights the GPX has no <ele>, and Ridrs cannot load the ride: refuse instead of serving a broken package.
-  if (!hasElevation(track, parse(r?.profile))) return json({ error: 'no elevation', message: 'Keine Höhen vorhanden (weder im Track noch im Routenprofil).' }, { status: 409, maxAge: 60 });
+  if (!elevationOf({ track, route: r })) return json({ error: 'no elevation', message: 'Keine Höhen vorhanden (weder im Track noch im Routenprofil).' }, { status: 409, maxAge: 60 });
   let image = null;
   if (im && env.IMAGES) {
     const obj = await env.IMAGES.get(im.r2_key);
@@ -357,7 +356,7 @@ async function incyclist(env, id, request, ctx) {
   }
   const usePlace = v.place && v.place !== v.region && (v.position_exact || r);
   const { name, zip } = buildIncyclistZip({ videoId: id, title: v.title || v.place || id, country: v.country, place: usePlace ? v.place : null,
-    track, profile: parse(r?.profile), fps, level, levelName: LEVEL_NAME[level], image });
+    track, route: r, fps, level, levelName: LEVEL_NAME[level], image });
   const res = new Response(zip, { headers: { 'content-type': 'application/zip', 'content-disposition': `attachment; filename="${name}.zip"`,
     'cache-control': 'public, max-age=86400' } });
   if (cache) ctx?.waitUntil?.(cache.put(key, res.clone()));
@@ -406,7 +405,7 @@ export default {
       if ((m0 = /^\/api\/tracks\/(\d+)$/.exec(p))) { const t = await publicTrack(env, m0[1], VISIBLE); return t ? json(t) : json({ error: 'not found' }, { status: 404 }); }
       if (p === '/api/search') return await search(env, url.searchParams.get('q'));
       let m = /^\/api\/videos\/([\w-]+)$/.exec(p);
-      if (m) return await video(env, m[1]);
+      if (m) return await video(env, m[1], site);
       if ((m = /^\/api\/videos\/([\w-]+)\/incyclist\.zip$/.exec(p))) return await incyclist(env, m[1], request, ctx);
       if ((m = /^\/api\/videos\/([\w-]+)\/route\.gpx$/.exec(p))) return await routeGpx(env, m[1]);
       if ((m = /^\/api\/videos\/([\w-]+)\/package\.zip$/.exec(p))) return await packageResponse(env, m[1], request);
