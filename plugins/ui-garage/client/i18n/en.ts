@@ -25,6 +25,14 @@ export const en = {
       label: 'Full synchro',
       about: 'You shift with the right shifter only; the front switches by itself at the shift points.',
     },
+    compensating: {
+      label: 'Compensating',
+      about: 'Both paddles switch the chainring; the rear shifts the other way by itself.',
+    },
+    sequential: {
+      label: 'Sequential',
+      about: 'The paddles run through the gears; the chainring switches by itself.',
+    },
   },
 };
 

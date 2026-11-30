@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { activityStateChangedEvent, equipmentBicycleChangedEvent, type ShiftMode } from '@ridrs/contracts';
+import { activityStateChangedEvent, equipmentBicycleChangedEvent } from '@ridrs/contracts';
 import { ActionButton, iconStyle, PREVIEW_CSS, reactComponent, useBack, userDocument } from '@ridrs/ui-preview';
 import { localizeNumber, type UiContext } from '@ridrs/ui-sdk';
 import { useLanguage, useMessages } from '@ridrs/ui-sdk/react';
@@ -10,6 +10,7 @@ import {
   type BicycleDocument,
   DEFAULT_BICYCLE,
   drivetrainOf,
+  modesOf,
   resolveBicycle,
   type Specification,
 } from '../bicycle.ts';
@@ -51,9 +52,11 @@ const CSS = `
 .ga-notice { margin: 0; padding: 10px 14px; border-radius: var(--ridrs-radius); background: var(--ridrs-surface-raised);
   color: var(--ridrs-warn); }
 
-.ga-body { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 28px; }
+/* Two columns: the picture's box starts 121 px left of its column, under the settings' edge, where
+   its mask is still transparent, so the back wheel stands about 120 px from the settings. */
+.ga-body { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 28px; }
 @container ga-garage (max-width: 880px) { .ga-body { grid-template-columns: minmax(0, 1fr); } }
-.ga-settings { display: flex; flex-direction: column; gap: 26px; min-width: 0; }
+.ga-settings { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 26px; min-width: 0; }
 
 .ga-section { display: flex; flex-direction: column; gap: 14px; }
 .ga-section > h2 { margin: 0; font-size: 20px; letter-spacing: .02em; }
@@ -91,7 +94,8 @@ const CSS = `
 .ga-about .pv-glyph { margin-top: 2px; color: var(--ridrs-info); }
 
 /* The bicycle: a picture that fades into the page on its left and at its foot, no frame. */
-.ga-bike { position: relative; min-height: 420px; margin: -8px -40px -36px 0; overflow: hidden; }
+.ga-bike { position: relative; min-height: 420px; margin: -8px -40px -36px -121px; overflow: hidden;
+  pointer-events: none; }
 .ga-bike img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 62% 60%;
   -webkit-mask: linear-gradient(to right, transparent, #000 24%),
     linear-gradient(to bottom, transparent, #000 16%, #000 80%, transparent);
@@ -106,8 +110,6 @@ const CSS = `
     mask: linear-gradient(to top, transparent, #000 30%); } }
 [data-breakpoint="compact"] .ga-bike { margin-right: -16px; margin-left: -20px; }
 `;
-
-const MODES: readonly ShiftMode[] = ['manual', 'semi-synchro', 'full-synchro'];
 
 /** The bicycle, kept at once; every change is handed to the next ride right away (ADR 0060). */
 const useDocument = userDocument(BICYCLE_DOCUMENT, DEFAULT_BICYCLE);
@@ -254,6 +256,8 @@ function GarageView({ ctx }: { readonly ctx: UiContext }) {
   const [name, setName] = useState<string>();
   useBack(ctx);
   const { spec, chainrings, sprockets } = drivetrainOf(bicycle);
+  const modes = modesOf(spec);
+  const mode = modes.includes(bicycle.shiftMode) ? bicycle.shiftMode : 'manual';
 
   return (
     <div className="pv-page ga-garage" data-dialog-wide>
@@ -306,14 +310,14 @@ function GarageView({ ctx }: { readonly ctx: UiContext }) {
             />
             <GarageSegmentedControl
               name={text.shiftingMode}
-              options={MODES}
-              selected={bicycle.shiftMode}
+              options={modes}
+              selected={mode}
               label={(mode) => text.modes[mode].label}
               onSelect={(mode) => update((b) => ({ ...b, shiftMode: mode }))}
             />
             <p className="ga-about">
               <span className="pv-glyph" aria-hidden="true" style={iconStyle(INFO)} />
-              {text.modes[bicycle.shiftMode].about}
+              {text.modes[mode].about}
             </p>
           </GarageSection>
         </div>

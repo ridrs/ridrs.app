@@ -1,0 +1,159 @@
+{
+  "id": "sram-axs-2x12",
+  "make": "SRAM",
+  "name": "SRAM AXS 2 × 12",
+  "examples": [
+    "Force AXS (current, D2)",
+    "Red AXS"
+  ],
+  "speeds": {
+    "front": 2,
+    "rear": 12
+  },
+  "chainringOptions": {
+    "order": "gear 1 first: the smallest chainring",
+    "default": "48-35",
+    "options": [
+      {
+        "id": "46-33",
+        "teeth": [
+          33,
+          46
+        ]
+      },
+      {
+        "id": "48-35",
+        "teeth": [
+          35,
+          48
+        ]
+      },
+      {
+        "id": "50-37",
+        "teeth": [
+          37,
+          50
+        ]
+      },
+      {
+        "id": "43-30",
+        "teeth": [
+          30,
+          43
+        ]
+      }
+    ]
+  },
+  "cassetteOptions": {
+    "order": "gear 1 first: the largest sprocket",
+    "default": "10-33",
+    "options": [
+      {
+        "id": "10-28",
+        "teeth": [
+          28,
+          24,
+          21,
+          19,
+          17,
+          16,
+          15,
+          14,
+          13,
+          12,
+          11,
+          10
+        ]
+      },
+      {
+        "id": "10-30",
+        "teeth": [
+          30,
+          27,
+          24,
+          21,
+          19,
+          17,
+          15,
+          14,
+          13,
+          12,
+          11,
+          10
+        ]
+      },
+      {
+        "id": "10-33",
+        "teeth": [
+          33,
+          28,
+          24,
+          21,
+          19,
+          17,
+          15,
+          14,
+          13,
+          12,
+          11,
+          10
+        ]
+      },
+      {
+        "id": "10-36",
+        "teeth": [
+          36,
+          32,
+          28,
+          24,
+          21,
+          19,
+          17,
+          15,
+          13,
+          12,
+          11,
+          10
+        ]
+      }
+    ]
+  },
+  "shifting": {
+    "system": "sram-axs",
+    "controls": "right paddle: rear harder; left paddle: rear easier; both paddles together: the other chainring. Modelled as shifting when the paddles are let go.",
+    "modes": {
+      "manual": "The paddles shift as above.",
+      "compensating": "A front shift moves the rear the other way by the compensation (1 or 2 cogs, set in the AXS app).",
+      "sequential": "The paddles run through the gears; the system switches the chainring itself. Both paddles still switch the chainring by hand."
+    },
+    "compensating": {
+      "rearCompensation": {
+        "sprockets": 1,
+        "range": [
+          1,
+          2
+        ]
+      }
+    },
+    "sequential": {
+      "largeChainringFromRearGear": 2,
+      "rule": "the large chainring runs from its 2nd largest cog down to the smallest; below that the small chainring, as far as it is easier than the large chainring's 2nd cog"
+    },
+    "unconfirmed": [
+      "compensating default 1 (SRAM: one or two cogs, the rider chooses; the default was not found)",
+      "sequential shift points: SRAM optimizes them by cassette size and does not publish them; one rider report (46-33 / 10-33) says sequential keeps the 46 down to the 28 before dropping to the 33. Applied by gear position to every cassette.",
+      "whether AXS shifts on press or on release of a paddle",
+      "a front shift in sequential mode is modelled without compensation"
+    ]
+  },
+  "evidence": "Chainrings 46/33, 48/35, 50/37 and the wide 43/30 from SRAM's Force AXS support pages; the four XG-1270 cassettes with their cogs from SRAM's model page CS-XG-1270-E1.",
+  "sources": [
+    "https://support.sram.com/hc/en-us/articles/36350965062555-What-chainrings-options-are-available-with-the-Force-AXS-groupset",
+    "https://support.sram.com/hc/en-us/articles/13302364679195-What-chainring-size-options-do-you-offer-for-new-Force-AXS-cranksets",
+    "https://road.cc/content/tech-news/sram-introduces-wide-range-gearing-force-etap-axs-273419",
+    "https://www.sram.com/en/sram/models/cs-xg-1270-e1",
+    "https://support.sram.com/hc/en-us/articles/6030729480347-What-are-SRAM-eTap-AXS-enhanced-shift-modes-and-how-do-I-enable-them",
+    "https://support.sram.com/hc/en-us/articles/6225428509467-If-I-enable-sequential-shifting-can-I-still-command-the-front-derailleur-to-shift-manually-if-I-want-it-to",
+    "https://road.cc/content/forum/sram-axs-force-sequential-shifting-modestrange-gear-combinations-280617"
+  ]
+}

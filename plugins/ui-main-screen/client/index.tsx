@@ -86,7 +86,7 @@ const CSS = `
   max-height: 100%; overflow: hidden; border: 1px solid var(--ridrs-line); border-radius: var(--ridrs-radius-lg);
   background: var(--ridrs-bg); box-shadow: var(--ridrs-edge), 0 24px 64px rgb(0 0 0 / .5); }
 /* A screen that lays out in columns asks for a wider dialog with data-dialog-wide (ADR 0126). */
-.ms-dialog-panel:has([data-dialog-wide]) { width: min(1120px, 100%); }
+.ms-dialog-panel:has([data-dialog-wide]) { width: min(1040px, 100%); }
 .ms-dialog-panel:focus { outline: none; }
 .ms-dialog-body { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; overflow: auto; }
 .ms-dialog-close { position: absolute; top: 16px; right: 16px; z-index: 1; width: 40px; height: 40px;

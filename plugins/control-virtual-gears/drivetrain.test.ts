@@ -48,65 +48,84 @@ function ride(drivetrain: Drivetrain, shifts: readonly string[]): string[] {
   });
 }
 
-describe('manual', () => {
-  const manual = di2('manual');
+/**
+ * The same Di2 as it was handed over before drivetrains named their system (ADR 0060): recordings
+ * made since then hold this shape and must shift exactly as the named one.
+ */
+const legacyDi2 = (mode: ShiftMode): Drivetrain => {
+  const { system: _, ...shiftMap } = di2(mode).shifting as { system: string } & Record<string, unknown>;
+  return { ...di2(mode), shifting: shiftMap as Drivetrain['shifting'] };
+};
 
-  it('moves each derailleur with its own shifter', () => {
-    expect(ride(manual, ['right harder', 'right harder', 'left harder', 'right easier', 'left easier'])).toEqual([
-      '34 × 15',
-      '34 × 14',
-      '50 × 14',
-      '50 × 15',
-      '34 × 15',
-    ]);
-  });
-
-  it('stops at the ends of each derailleur, and every combination can be reached', () => {
-    expect(ride(manual, Array(12).fill('right harder')).at(-1)).toBe('34 × 11');
-    expect(ride(manual, Array(14).fill('right easier')).at(-1)).toBe('34 × 34');
-    expect(ride(manual, ['left harder', 'left harder', 'left harder']).at(-1)).toBe('50 × 17');
-    expect(ride(manual, ['left easier']).at(-1)).toBe('34 × 17');
-  });
+it('the shift map from before drivetrains named their system has no system', () => {
+  expect('system' in legacyDi2('full-synchro').shifting).toBe(false);
+  expect(shiftingSystemOf(legacyDi2('full-synchro').shifting)).toBe('shimano-di2');
 });
 
-describe('semi-synchro', () => {
-  const semi = di2('semi-synchro');
+describe.each([
+  ['named shimano-di2', di2],
+  ['from before drivetrains named their system', legacyDi2],
+])('a Di2 shift map %s', (_, of) => {
+  describe('manual', () => {
+    const manual = of('manual');
 
-  it('compensates a front shift with two sprockets the other way', () => {
-    expect(ride(semi, ['left harder', 'left easier'])).toEqual(['50 × 21', '34 × 17']);
+    it('moves each derailleur with its own shifter', () => {
+      expect(ride(manual, ['right harder', 'right harder', 'left harder', 'right easier', 'left easier'])).toEqual([
+        '34 × 15',
+        '34 × 14',
+        '50 × 14',
+        '50 × 15',
+        '34 × 15',
+      ]);
+    });
+
+    it('stops at the ends of each derailleur, and every combination can be reached', () => {
+      expect(ride(manual, Array(12).fill('right harder')).at(-1)).toBe('34 × 11');
+      expect(ride(manual, Array(14).fill('right easier')).at(-1)).toBe('34 × 34');
+      expect(ride(manual, ['left harder', 'left harder', 'left harder']).at(-1)).toBe('50 × 17');
+      expect(ride(manual, ['left easier']).at(-1)).toBe('34 × 17');
+    });
   });
 
-  it('keeps the rear within the cassette while compensating', () => {
-    const down = ride(semi, [...Array(6).fill('right easier'), 'left harder']);
-    expect(down.at(-1)).toBe('50 × 34');
-    const up = ride(semi, [...Array(5).fill('right harder'), 'left harder', 'left easier']);
-    expect(up.slice(-2)).toEqual(['50 × 13', '34 × 11']);
+  describe('semi-synchro', () => {
+    const semi = of('semi-synchro');
+
+    it('compensates a front shift with two sprockets the other way', () => {
+      expect(ride(semi, ['left harder', 'left easier'])).toEqual(['50 × 21', '34 × 17']);
+    });
+
+    it('keeps the rear within the cassette while compensating', () => {
+      const down = ride(semi, [...Array(6).fill('right easier'), 'left harder']);
+      expect(down.at(-1)).toBe('50 × 34');
+      const up = ride(semi, [...Array(5).fill('right harder'), 'left harder', 'left easier']);
+      expect(up.slice(-2)).toEqual(['50 × 13', '34 × 11']);
+    });
+
+    it('leaves the rear shifter alone', () => {
+      expect(ride(semi, ['right harder'])).toEqual(['34 × 15']);
+    });
   });
 
-  it('leaves the rear shifter alone', () => {
-    expect(ride(semi, ['right harder'])).toEqual(['34 × 15']);
-  });
-});
+  describe('full synchro', () => {
+    const full = of('full-synchro');
 
-describe('full synchro', () => {
-  const full = di2('full-synchro');
+    it('switches to the large chainring when shifting harder from the 7th sprocket', () => {
+      expect(ride(full, ['right harder', 'right easier'])).toEqual(['50 × 21', '50 × 24']);
+    });
 
-  it('switches to the large chainring when shifting harder from the 7th sprocket', () => {
-    expect(ride(full, ['right harder', 'right easier'])).toEqual(['50 × 21', '50 × 24']);
-  });
+    it('switches to the small chainring when shifting easier from the 2nd sprocket', () => {
+      const shifts = ['right harder', 'right easier', 'right easier', 'right easier', 'right easier'];
+      expect(ride(full, shifts)).toEqual(['50 × 21', '50 × 24', '50 × 27', '50 × 30', '34 × 24']);
+    });
 
-  it('switches to the small chainring when shifting easier from the 2nd sprocket', () => {
-    const shifts = ['right harder', 'right easier', 'right easier', 'right easier', 'right easier'];
-    expect(ride(full, shifts)).toEqual(['50 × 21', '50 × 24', '50 × 27', '50 × 30', '34 × 24']);
-  });
+    it('runs through the whole range with the right shifter alone', () => {
+      expect(ride(full, Array(12).fill('right harder')).at(-1)).toBe('50 × 11');
+      expect(ride(full, Array(20).fill('right easier')).at(-1)).toBe('34 × 34');
+    });
 
-  it('runs through the whole range with the right shifter alone', () => {
-    expect(ride(full, Array(12).fill('right harder')).at(-1)).toBe('50 × 11');
-    expect(ride(full, Array(20).fill('right easier')).at(-1)).toBe('34 × 34');
-  });
-
-  it('shifts the front with the left shifter, compensated as in semi-synchro', () => {
-    expect(ride(full, ['left harder'])).toEqual(['50 × 21']);
+    it('shifts the front with the left shifter, compensated as in semi-synchro', () => {
+      expect(ride(full, ['left harder'])).toEqual(['50 × 21']);
+    });
   });
 });
 

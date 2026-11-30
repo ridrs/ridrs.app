@@ -102,7 +102,7 @@ function compensationOf(drivetrain: Drivetrain): number {
     return 0;
   }
   if ('semiSynchroCompensation' in shifting) {
-    return shifting.semiSynchroCompensation;
+    return shifting.semiSynchroCompensation ?? 0;
   }
   return 'compensation' in shifting && shifting.mode === 'compensating' ? shifting.compensation : 0;
 }
@@ -141,8 +141,13 @@ function nextInSequence(
 
 function shiftRear(drivetrain: Drivetrain, at: GearPosition, direction: Direction): GearPosition {
   const shifting = drivetrain.shifting;
-  if ('fullSynchro' in shifting && shifting.mode === 'full-synchro' && drivetrain.chainrings.length === 2) {
-    const { fullSynchro } = shifting;
+  const fullSynchro = 'fullSynchro' in shifting ? shifting.fullSynchro : undefined;
+  if (
+    fullSynchro &&
+    'mode' in shifting &&
+    shifting.mode === 'full-synchro' &&
+    drivetrain.chainrings.length === 2
+  ) {
     if (direction === 'harder' && at.front === 1 && at.rear >= fullSynchro.toLarge.fromRear) {
       return { front: 2, rear: clamp(fullSynchro.toLarge.toRear, drivetrain.sprockets.length) };
     }

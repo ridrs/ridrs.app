@@ -137,6 +137,13 @@ Feature: The bicycle from the garage is frozen for a ride
     Then the replay is identical
     And the replay compared all of the "activity.equipment", "drivetrain.gear-changed" and "physics.state" events of the ride
 
+  Scenario: A ride recorded before drivetrains named their shifting system replays identically
+    Given the recording fixture "before-shifting-systems.ridrs", made before drivetrains named their shifting system
+    When the recording is replayed
+    Then the replay is identical
+    And the replay compared every "drivetrain.gear-changed" event of the ride, and there was at least one
+    And the replay compared every "activity.equipment" event of the ride, and there was at least one
+
   Scenario: A recording without a bicycle replays with the defaults
     Given the plugin "ui-garage" is not installed
     And the host has started

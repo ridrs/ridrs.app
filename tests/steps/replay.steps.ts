@@ -406,6 +406,28 @@ Given(
   },
 );
 
+/**
+ * A ride recorded by ridrs at `0abca603`, before drivetrains named their shifting system (brief
+ * 19): a Di2 in full synchro, its shift map without `system`.
+ */
+Given(
+  'the recording fixture {string}, made before drivetrains named their shifting system',
+  async function (this: RidrsWorld, name: string) {
+    const text = new TextDecoder().decode(
+      await gunzip(new Uint8Array(await readFile(resolve(RECORDING_FIXTURES, name)))),
+    );
+    this.replayLines = text.split('\n').filter((line) => line.length > 0);
+    const bicycles = this.replayLines.filter((line) =>
+      line.includes('"type":"equipment.bicycle-changed"'),
+    );
+    assert.ok(bicycles.length > 0, 'The fixture must hold a bicycle');
+    assert.ok(
+      bicycles.every((line) => line.includes('"shifting":{"mode"') && !line.includes('"system"')),
+      'The fixture must predate the shifting systems',
+    );
+  },
+);
+
 function assertAllCompared(world: RidrsWorld, type: string): void {
   const of = result(world).streams.filter((s) => s.type === type);
   assert.ok(of.length > 0 && of.every((s) => s.recorded > 0), `No "${type}" events compared`);

@@ -1,0 +1,90 @@
+{
+  "id": "sram-xplr-axs-1x13",
+  "make": "SRAM",
+  "name": "SRAM XPLR AXS 1 × 13",
+  "examples": [
+    "Red XPLR AXS",
+    "Force XPLR AXS (13-speed)"
+  ],
+  "speeds": {
+    "front": 1,
+    "rear": 13
+  },
+  "chainringOptions": {
+    "order": "gear 1 first: the smallest chainring",
+    "default": "42",
+    "options": [
+      {
+        "id": "38",
+        "teeth": [
+          38
+        ]
+      },
+      {
+        "id": "40",
+        "teeth": [
+          40
+        ]
+      },
+      {
+        "id": "42",
+        "teeth": [
+          42
+        ]
+      },
+      {
+        "id": "44",
+        "teeth": [
+          44
+        ]
+      },
+      {
+        "id": "46",
+        "teeth": [
+          46
+        ]
+      }
+    ]
+  },
+  "cassetteOptions": {
+    "order": "gear 1 first: the largest sprocket",
+    "default": "10-46",
+    "options": [
+      {
+        "id": "10-46",
+        "teeth": [
+          46,
+          38,
+          32,
+          28,
+          24,
+          21,
+          19,
+          17,
+          15,
+          13,
+          12,
+          11,
+          10
+        ]
+      }
+    ]
+  },
+  "shifting": {
+    "system": "sram-axs",
+    "controls": "right paddle: harder; left paddle: easier; one chainring, so both paddles together shift nothing.",
+    "modes": {
+      "manual": "Each paddle shifts the rear by one cog."
+    },
+    "unconfirmed": [
+      "Red XPLR ring sizes: sources differ (36-46, 38-46, 40-42); 38-46 is Force XPLR's range"
+    ]
+  },
+  "evidence": "XG-1391 10-46 cogs from SRAM's Red XPLR gearing support page, bike24 and Canyon; one cassette only. Rings 38-46 (Force XPLR, BikeRadar; Red XPLR per Cyclingnews).",
+  "sources": [
+    "https://support.sram.com/hc/en-us/articles/27120246587931-What-gearing-options-are-available-with-the-SRAM-RED-XPLR-AXS-groupset",
+    "https://www.bike24.com/p2855039.html",
+    "https://www.bikeradar.com/news/sram-force-and-rival-axs-xplr",
+    "https://www.cyclingnews.com/reviews/sram-red-xplr-axs-review-a-13-speed-groupset-that-further-refines-gravel-performance"
+  ]
+}

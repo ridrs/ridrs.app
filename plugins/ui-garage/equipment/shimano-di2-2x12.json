@@ -3,8 +3,8 @@
   "make": "Shimano",
   "name": "Shimano Di2 2 × 12",
   "examples": [
-    "Ultegra Di2 (FC-R8100, CS-R8100-12)",
-    "105 Di2 (FC-R7100, CS-R7101)"
+    "Ultegra Di2 (FC-R8100; CS-R8100-12 in 11-30 or 11-34)",
+    "105 Di2 (FC-R7100; CS-R7101 in 11-34)"
   ],
   "speeds": {
     "front": 2,
@@ -20,6 +20,13 @@
           34,
           50
         ]
+      },
+      {
+        "id": "52-36",
+        "teeth": [
+          36,
+          52
+        ]
       }
     ]
   },
@@ -27,6 +34,24 @@
     "order": "gear 1 first: the largest sprocket, as Shimano numbers the rear gears",
     "default": "11-34",
     "options": [
+      {
+        "id": "11-30",
+        "teeth": [
+          30,
+          27,
+          24,
+          21,
+          19,
+          17,
+          16,
+          15,
+          14,
+          13,
+          12,
+          11
+        ],
+        "groupsets": "Ultegra CS-R8100-12 only; 105's CS-R7101 has no 11-30 (it fits a 105 Di2 drivetrain)"
+      },
       {
         "id": "11-34",
         "teeth": [
@@ -96,7 +121,8 @@
       "semiSynchro range: 1-3 or up to 4",
       "the left shifter's default in full synchro (one forum report: still the front derailleur)",
       "multiple shift defaults (start delay, interval, maximum)",
-      "no blocked combinations on 12-speed (one guide)"
+      "no blocked combinations on 12-speed (one guide)",
+      "chainrings 52-36: the FC-R8100/FC-R7100 size known from Shimano's range; no page read for it in brief 19"
     ],
     "multipleShift": {
       "holdingShifts": "several gears while the button is held",
@@ -119,10 +145,13 @@
     "https://bettershifting.com/di2-synchronized-shifting-the-complete-guide/",
     "https://bettershifting.com/di2-cant-shift-to-smallest-cogs-in-small-ring-adjust-gpc/",
     "https://ctyeh.com/articles/656?lang=en",
-    "https://forum.slowtwitch.com/t/di2-12-speed-ultegra-manual-shift-question/830038"
+    "https://forum.slowtwitch.com/t/di2-12-speed-ultegra-manual-shift-question/830038",
+    "https://www.99bikes.co.nz/products/shimano-cs-r8100-cassette-11-30-ultegra-12-speed",
+    "https://canyon.com/en-lb/gear/bike-parts/spare-and-wear-parts/spare-wear-parts/shimano-cs-r8100-ultegra-12-speed-cassette/9101911.html"
   ],
   "notes": [
     "Until brief 19 this file was shimano-di2-2x12-50-34-11-34.json, one chainring set and one cassette; the bicycle document of version 1 names that id.",
-    "The full-synchro shift points are counted in gear positions; they are given here for 50-34 / 11-34 (resultFor50-34/11-34)."
+    "The full-synchro shift points are counted in gear positions; they are given here for 50-34 / 11-34 (resultFor50-34/11-34).",
+    "Brief 19 added the chainrings 52-36 and the cassette 11-30 (CS-R8100-12: 11-12-13-14-15-16-17-19-21-24-27-30, retailers). The 105 cassette CS-R7101 is 11-34 as well; an 11-36 of it was not found."
   ]
 }

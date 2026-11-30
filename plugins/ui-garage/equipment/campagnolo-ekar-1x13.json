@@ -1,0 +1,104 @@
+{
+  "id": "campagnolo-ekar-1x13",
+  "make": "Campagnolo",
+  "name": "Campagnolo Ekar 1 × 13",
+  "examples": [
+    "Ekar (carbon crankset)"
+  ],
+  "speeds": {
+    "front": 1,
+    "rear": 13
+  },
+  "chainringOptions": {
+    "order": "gear 1 first: the smallest chainring",
+    "default": "40",
+    "options": [
+      {
+        "id": "38",
+        "teeth": [
+          38
+        ]
+      },
+      {
+        "id": "40",
+        "teeth": [
+          40
+        ]
+      },
+      {
+        "id": "42",
+        "teeth": [
+          42
+        ]
+      },
+      {
+        "id": "44",
+        "teeth": [
+          44
+        ]
+      }
+    ]
+  },
+  "cassetteOptions": {
+    "order": "gear 1 first: the largest sprocket",
+    "default": "9-42",
+    "options": [
+      {
+        "id": "9-36",
+        "teeth": [
+          36,
+          31,
+          27,
+          23,
+          20,
+          18,
+          16,
+          14,
+          13,
+          12,
+          11,
+          10,
+          9
+        ]
+      },
+      {
+        "id": "9-42",
+        "teeth": [
+          42,
+          36,
+          30,
+          25,
+          21,
+          18,
+          16,
+          14,
+          13,
+          12,
+          11,
+          10,
+          9
+        ]
+      }
+    ]
+  },
+  "shifting": {
+    "system": "campagnolo-mechanical",
+    "controls": "one Ergopower lever on the right; one chainring, so both sides of the controller shift the rear (brief 19, G3)",
+    "modes": {
+      "manual": "Each press shifts the rear by one sprocket."
+    },
+    "multiShift": "the lever and the thumb button shift several sprockets in one sweep (counts not found; brief 19 stage 5)",
+    "unconfirmed": [
+      "10-44 left out: sources give different cogs (…32-38-44, …33-38-44, …39-44)",
+      "36T ring and 10-48 belong to Ekar GT",
+      "9-36 and 9-42 cogs rest on one page that loads (Mantel, an Ekar GT listing); bike-components no longer lists them, Rose's page is gone (404), bike24 refuses automated reading (403), Campagnolo has no Ekar 13 sprockets page any more"
+    ]
+  },
+  "evidence": "9-36 and 9-42 cogs from Mantel's Ekar GT page, which lists both (checked 2026-11-30); Merlin's Ekar 13 page (2026-11-30) confirms the three ranges 9-36, 9-42 and 10-44 but gives cogs only for 10-44. Rings 38-44 for the carbon Ekar (bikepacking.com on Ekar GT).",
+  "sources": [
+    "https://www.mantel.com/en/campagnolo-ekar-gt-13-speed",
+    "https://www.merlincycles.com/campagnolo-ekar-cassette-13-speed-235664.html",
+    "https://www.bike24.com/p2396115.html",
+    "https://bikepacking.com/news/campagnolo-ekar-gt-launch"
+  ]
+}

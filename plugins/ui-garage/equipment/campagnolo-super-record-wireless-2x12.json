@@ -1,0 +1,114 @@
+{
+  "id": "campagnolo-super-record-wireless-2x12",
+  "make": "Campagnolo",
+  "name": "Campagnolo Super Record Wireless 2 × 12",
+  "examples": [
+    "Super Record Wireless (2022)"
+  ],
+  "speeds": {
+    "front": 2,
+    "rear": 12
+  },
+  "chainringOptions": {
+    "order": "gear 1 first: the smallest chainring",
+    "default": "48-32",
+    "options": [
+      {
+        "id": "45-29",
+        "teeth": [
+          29,
+          45
+        ]
+      },
+      {
+        "id": "48-32",
+        "teeth": [
+          32,
+          48
+        ]
+      },
+      {
+        "id": "50-34",
+        "teeth": [
+          34,
+          50
+        ]
+      }
+    ]
+  },
+  "cassetteOptions": {
+    "order": "gear 1 first: the largest sprocket",
+    "default": "10-29",
+    "options": [
+      {
+        "id": "10-25",
+        "teeth": [
+          25,
+          23,
+          21,
+          19,
+          17,
+          16,
+          15,
+          14,
+          13,
+          12,
+          11,
+          10
+        ]
+      },
+      {
+        "id": "10-27",
+        "teeth": [
+          27,
+          24,
+          21,
+          19,
+          17,
+          16,
+          15,
+          14,
+          13,
+          12,
+          11,
+          10
+        ]
+      },
+      {
+        "id": "10-29",
+        "teeth": [
+          29,
+          26,
+          23,
+          20,
+          18,
+          16,
+          15,
+          14,
+          13,
+          12,
+          11,
+          10
+        ]
+      }
+    ]
+  },
+  "shifting": {
+    "system": "campagnolo-wireless",
+    "controls": "left: front derailleur; right: rear derailleur (paddles and buttons, no thumb shifter)",
+    "modes": {
+      "manual": "Each control moves its derailleur."
+    },
+    "multiShift": "MultiShift through the cassette in one movement, set in MyCampy 3.0 (not modelled yet, brief 19 stage 5)",
+    "unconfirmed": [
+      "chainrings 45-29, 48-32, 50-34: BikeRadar's launch; a Campagnolo table lists them under Super Record S as well",
+      "automatic front/rear modes: none found"
+    ]
+  },
+  "evidence": "Cassettes 10-25, 10-27, 10-29 with their cogs from BikeRadar, Condor and Campagnolo.",
+  "sources": [
+    "https://www.bikeradar.com/news/campagnolo-super-record-wireless-groupset",
+    "https://condorcycles.com/en-us/products/campagnolo-super-record-12-speed-wireless-cassette",
+    "https://escapecollective.com/farewell-thumb-shifter-a-deep-dive-into-campagnolos-new-super-record-wireless/"
+  ]
+}

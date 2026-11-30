@@ -1,0 +1,100 @@
+{
+  "id": "sram-eagle-axs-1x12",
+  "make": "SRAM",
+  "name": "SRAM Eagle AXS 1 × 12",
+  "examples": [
+    "XX1/X01 Eagle AXS",
+    "Eagle AXS Transmission (XS-1295)"
+  ],
+  "speeds": {
+    "front": 1,
+    "rear": 12
+  },
+  "chainringOptions": {
+    "order": "gear 1 first: the smallest chainring",
+    "default": "32",
+    "options": [
+      {
+        "id": "30",
+        "teeth": [
+          30
+        ]
+      },
+      {
+        "id": "32",
+        "teeth": [
+          32
+        ]
+      },
+      {
+        "id": "34",
+        "teeth": [
+          34
+        ]
+      },
+      {
+        "id": "36",
+        "teeth": [
+          36
+        ]
+      }
+    ]
+  },
+  "cassetteOptions": {
+    "order": "gear 1 first: the largest sprocket",
+    "default": "10-52",
+    "options": [
+      {
+        "id": "10-50",
+        "teeth": [
+          50,
+          42,
+          36,
+          32,
+          28,
+          24,
+          21,
+          18,
+          16,
+          14,
+          12,
+          10
+        ]
+      },
+      {
+        "id": "10-52",
+        "teeth": [
+          52,
+          42,
+          36,
+          32,
+          28,
+          24,
+          21,
+          18,
+          16,
+          14,
+          12,
+          10
+        ]
+      }
+    ]
+  },
+  "shifting": {
+    "system": "sram-axs",
+    "controls": "AXS controller pod: one rocker, harder and easier; mapped to the paddles of the road groupsets (right harder, left easier).",
+    "modes": {
+      "manual": "Each press shifts the rear by one cog."
+    },
+    "unconfirmed": [
+      "chainring sizes 30-36: common X-Sync sizes, not read from a SRAM page in brief 19",
+      "the pod's controls mapped to two paddles"
+    ]
+  },
+  "evidence": "XG-1295/XG-1299 10-50 and 10-52 cogs from SRAM's model pages and retailers.",
+  "sources": [
+    "https://www.sram.com/en/sram/models/CS-XG-1299-B1",
+    "https://www.sram.com/en/sram/models/CS-XG-1295-B1",
+    "https://support.sram.com/hc/en-us/articles/6053857193115-What-cassette-size-ranges-do-you-offer-for-Eagle-AXS"
+  ]
+}

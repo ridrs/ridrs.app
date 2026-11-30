@@ -1,0 +1,31 @@
+{
+  "id": "single-speed",
+  "make": "Single-speed",
+  "name": "Single-speed",
+  "examples": [
+    "a fixed gear or a single-speed freewheel"
+  ],
+  "speeds": {
+    "front": 1,
+    "rear": 1
+  },
+  "chainringRange": {
+    "min": 28,
+    "max": 60,
+    "default": 48
+  },
+  "cogRange": {
+    "min": 11,
+    "max": 24,
+    "default": 17
+  },
+  "shifting": {
+    "system": "none",
+    "modes": {
+      "manual": "Does not shift."
+    }
+  },
+  "notes": [
+    "The rider sets the teeth of the chainring and the cog (brief 19, G6)."
+  ]
+}

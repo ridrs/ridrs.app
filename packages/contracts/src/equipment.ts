@@ -33,7 +33,8 @@ const position = z.object({ front: gear, rear: gear }).strict();
 /**
  * How a drivetrain shifts, named by its shifting system (brief 19): the values the ride needs,
  * resolved from the groupset's specification.
- * - `shimano-di2`: the Di2 shift map (ADR 0060).
+ * - `shimano-di2`: the Di2 shift map (ADR 0060); a groupset without synchronized shifting (one
+ *   chainring) has neither the compensation nor the shift points and shifts manually.
  * - `sram-axs`: `compensation`, the sprockets the rear moves against a front shift in
  *   compensating mode; `sequence`, the gears sequential mode runs through, easiest first.
  * - `campagnolo-wireless`, `campagnolo-mechanical`: each control its derailleur.
@@ -44,7 +45,14 @@ const position = z.object({ front: gear, rear: gear }).strict();
  * never rewritten, so those rides replay identically; `shiftingSystemOf` reads it as Di2.
  */
 export const shiftingSchema = z.union([
-  z.object({ system: z.literal('shimano-di2'), ...di2ShiftMap }).strict(),
+  z
+    .object({
+      system: z.literal('shimano-di2'),
+      mode: shiftModeSchema,
+      semiSynchroCompensation: di2ShiftMap.semiSynchroCompensation.optional(),
+      fullSynchro: di2ShiftMap.fullSynchro.optional(),
+    })
+    .strict(),
   z
     .object({
       system: z.literal('sram-axs'),
@@ -107,6 +115,18 @@ export const drivetrainSchema = z
     {
       message: 'The sequence must run through gears of the drivetrain',
       path: ['shifting', 'sequence'],
+    },
+  )
+  .refine(
+    (d) =>
+      !('mode' in d.shifting) ||
+      (d.shifting.mode !== 'semi-synchro' && d.shifting.mode !== 'full-synchro') ||
+      ('semiSynchroCompensation' in d.shifting &&
+        d.shifting.semiSynchroCompensation !== undefined &&
+        (d.shifting.mode !== 'full-synchro' || d.shifting.fullSynchro !== undefined)),
+    {
+      message: 'Synchronized shifting needs its compensation and shift points',
+      path: ['shifting'],
     },
   )
   .refine(

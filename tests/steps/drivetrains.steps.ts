@@ -3,6 +3,12 @@
 import assert from 'node:assert/strict';
 import { Given, Then } from '@cucumber/cucumber';
 import { type Bicycle, equipmentBicycleChangedEvent } from '@ridrs/contracts';
+import {
+  BICYCLE_DOCUMENT,
+  type BicycleDocument,
+  DEFAULT_BICYCLE,
+  gearWithTeeth,
+} from '../../plugins/ui-garage/bicycle.ts';
 import type { RidrsWorld } from '../support/world.ts';
 
 /** Gear 1 first: the largest sprocket. */
@@ -102,5 +108,74 @@ Then(
   /^there (?:was|were) (\d+) "([^"]+)" events? in the ride$/,
   function (this: RidrsWorld, count: string, type: string) {
     assert.equal(this.tapped.filter((e) => e.type === type).length, Number(count));
+  },
+);
+
+async function keepInGarage(world: RidrsWorld, document: BicycleDocument): Promise<void> {
+  const text = `${JSON.stringify({ version: BICYCLE_DOCUMENT.version, value: document })}\n`;
+  await world.settingsFiles.write(
+    `config/user/ui-garage/${BICYCLE_DOCUMENT.name}.json`,
+    new TextEncoder().encode(text),
+  );
+}
+
+Given(
+  'the garage holds a bicycle with the groupset {string}, the chainrings {string} and the cassette {string}',
+  async function (this: RidrsWorld, groupset: string, chainrings: string, cassette: string) {
+    await keepInGarage(this, { ...DEFAULT_BICYCLE, groupset, chainrings, cassette });
+  },
+);
+
+Given(
+  'the garage holds a bicycle with the groupset {string}, the chainrings {string} and the cassette {string} in {string} mode starting in {int} × {int}',
+  async function (
+    this: RidrsWorld,
+    groupset: string,
+    chainrings: string,
+    cassette: string,
+    mode: string,
+    chainring: number,
+    sprocket: number,
+  ) {
+    const document = {
+      ...DEFAULT_BICYCLE,
+      groupset,
+      chainrings,
+      cassette,
+      shiftMode: mode as BicycleDocument['shiftMode'],
+    };
+    const startGear = gearWithTeeth(document, chainring, sprocket);
+    assert.ok(startGear, `"${groupset}" has no ${chainring} × ${sprocket}`);
+    await keepInGarage(this, { ...document, startGear });
+  },
+);
+
+function handedBicycle(world: RidrsWorld): Bicycle {
+  const bicycle = world.tapped
+    .filter((e) => e.type === equipmentBicycleChangedEvent.id)
+    .map((e) => e.payload as Bicycle)
+    .at(-1);
+  assert.ok(bicycle, 'Expected an "equipment.bicycle-changed" event');
+  return bicycle;
+}
+
+const teethIn = (text: string) => text.split(' ').map(Number);
+
+Then(
+  'the bicycle handed to the next ride has the groupset {string}, the chainrings {string} and the sprockets {string}',
+  function (this: RidrsWorld, groupset: string, chainrings: string, sprockets: string) {
+    const drivetrain = handedBicycle(this).drivetrain;
+    assert.deepEqual(
+      { id: drivetrain.id, chainrings: drivetrain.chainrings, sprockets: drivetrain.sprockets },
+      { id: groupset, chainrings: teethIn(chainrings), sprockets: teethIn(sprockets) },
+    );
+  },
+);
+
+Then(
+  'the bicycle handed to the next ride shifts in {string} mode',
+  function (this: RidrsWorld, mode: string) {
+    const { shifting } = handedBicycle(this).drivetrain;
+    assert.equal('mode' in shifting ? shifting.mode : undefined, mode);
   },
 );

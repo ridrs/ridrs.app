@@ -1,0 +1,87 @@
+{
+  "id": "shimano-grx-di2-1x12",
+  "make": "Shimano",
+  "name": "Shimano GRX Di2 1 × 12",
+  "examples": [
+    "GRX RX825 Di2 with FC-RX820-1 and a CS-M8100-12 cassette"
+  ],
+  "speeds": {
+    "front": 1,
+    "rear": 12
+  },
+  "chainringOptions": {
+    "order": "gear 1 first: the smallest chainring",
+    "default": "40",
+    "options": [
+      {
+        "id": "40",
+        "teeth": [
+          40
+        ]
+      },
+      {
+        "id": "42",
+        "teeth": [
+          42
+        ]
+      }
+    ]
+  },
+  "cassetteOptions": {
+    "order": "gear 1 first: the largest sprocket",
+    "default": "10-45",
+    "options": [
+      {
+        "id": "10-45",
+        "teeth": [
+          45,
+          40,
+          36,
+          32,
+          28,
+          24,
+          21,
+          18,
+          16,
+          14,
+          12,
+          10
+        ]
+      },
+      {
+        "id": "10-51",
+        "teeth": [
+          51,
+          45,
+          39,
+          33,
+          28,
+          24,
+          21,
+          18,
+          16,
+          14,
+          12,
+          10
+        ]
+      }
+    ]
+  },
+  "shifting": {
+    "system": "shimano-di2",
+    "shifters": "one chainring: both shifters shift the rear (brief 19, G3)",
+    "modes": {
+      "manual": "Each press shifts the rear by one sprocket. Synchronized shifting needs two chainrings."
+    },
+    "unconfirmed": [
+      "the Di2 rear derailleur RD-RX825 with the CS-M8100-12 (one retailer pairs the group with CS-M8200, same teeth)",
+      "the left shifter's default on 1 × (assignable in E-TUBE)"
+    ]
+  },
+  "evidence": "FC-RX820-1 in 40T and 42T (Shimano's GRX 12-speed page); CS-M8100-12 10-45 and 10-51 teeth from Shimano's product page and technical sheet.",
+  "sources": [
+    "https://bike.shimano.com/en-EU/product/component/grx-12-speed_lp.html",
+    "https://bike.shimano.com/en-EU/product/component/deore-xt-m8100/CS-M8100-12.html",
+    "https://si.shimano.com/de/pdfs/ev/CS-M8100-4507/EV-CS-M8100-4507B.pdf"
+  ]
+}

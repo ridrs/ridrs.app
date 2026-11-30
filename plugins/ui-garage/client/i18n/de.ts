@@ -27,5 +27,13 @@ export const de: Messages = {
       label: 'Full-Synchro',
       about: 'Du schaltest nur mit dem rechten Hebel; vorne wechselt es an den Schaltpunkten von selbst.',
     },
+    compensating: {
+      label: 'Ausgleichend',
+      about: 'Beide Hebel wechseln das Kettenblatt; hinten schaltet es von selbst in die Gegenrichtung.',
+    },
+    sequential: {
+      label: 'Sequenziell',
+      about: 'Die Hebel schalten durch alle Gänge; das Kettenblatt wechselt von selbst.',
+    },
   },
 };

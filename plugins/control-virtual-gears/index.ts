@@ -158,6 +158,9 @@ export default definePlugin({
       frozen = { sessionId: payload.sessionId, drivetrain: payload.bicycle.drivetrain };
     });
 
+    // SRAM AXS paddles pressed since they were all let go, per controller.
+    const paddles = new Map<string, ReadonlySet<Side>>();
+
     // A resumed ride runs again in the same session and keeps its gear.
     let session: string | undefined;
     ctx.events.subscribe(activityStateChangedEvent, ({ payload }) => {
@@ -165,6 +168,8 @@ export default definePlugin({
         return;
       }
       session = payload.sessionId;
+      // A paddle pressed before the ride shifts nothing in it: a replay starts without that press.
+      paddles.clear();
       const drivetrain = frozen?.sessionId === session ? frozen.drivetrain : undefined;
       gears.drivetrain = drivetrain;
       if (drivetrain) {
@@ -177,7 +182,6 @@ export default definePlugin({
     });
 
     const held = new Map<string, readonly ControllerButton[]>();
-    const paddles = new Map<string, ReadonlySet<Side>>();
     ctx.events.subscribe(controllerButtonsChangedEvent, ({ payload }) => {
       const before = held.get(payload.deviceId) ?? [];
       held.set(payload.deviceId, payload.buttons);

@@ -273,6 +273,19 @@ When(
   },
 );
 
+When(
+  '{string} presses down {string}',
+  async function (this: RidrsWorld, id: string, button: string) {
+    await buttons(this, id, [button as ControllerButton]);
+    await tick(this, 100);
+  },
+);
+
+When('{string} lets go of every button', async function (this: RidrsWorld, id: string) {
+  await buttons(this, id, []);
+  await tick(this, 100);
+});
+
 /** Both buttons held at once, as a rider presses two paddles: one first, the other while it is held. */
 When(
   '{string} presses {string} and {string} together',
