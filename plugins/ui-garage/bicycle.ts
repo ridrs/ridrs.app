@@ -310,6 +310,7 @@ export function resolveBicycle(document: BicycleDocument): Bicycle {
     mass: document.mass,
     drivetrain: {
       id: spec.id,
+      name: spec.name,
       chainrings,
       sprockets,
       shifting: shiftingOf(spec, document.shiftMode, chainrings, sprockets),
@@ -331,4 +332,69 @@ export function gearWithTeeth(
   const front = chainrings.indexOf(chainring) + 1;
   const rear = sprockets.indexOf(sprocket) + 1;
   return front > 0 && rear > 0 ? { front, rear } : undefined;
+}
+
+/** The makes the garage offers, in the order of the specification files. */
+export const MAKES: readonly string[] = [...new Set(SPECIFICATIONS.map((spec) => spec.make))];
+
+/** A make's groupsets, in the order of the specification files. */
+export function groupsetsOf(make: string): readonly Specification[] {
+  return SPECIFICATIONS.filter((spec) => spec.make === make);
+}
+
+/** A groupset's name without its make: `SRAM XPLR AXS 1 × 13` is `XPLR AXS 1 × 13`. */
+export function groupsetName(spec: Specification): string {
+  return spec.name.startsWith(`${spec.make} `) ? spec.name.slice(spec.make.length + 1) : spec.name;
+}
+
+type Gear = BicycleDocument['startGear'];
+
+/** Every gear of the document's drivetrain with its ratio, chainring 1 and sprocket 1 first. */
+function gearsOf(document: BicycleDocument): readonly { readonly gear: Gear; readonly ratio: number }[] {
+  const { chainrings, sprockets } = drivetrainOf(document);
+  return chainrings.flatMap((ring, f) =>
+    sprockets.map((sprocket, r) => ({ gear: { front: f + 1, rear: r + 1 }, ratio: ring / sprocket })),
+  );
+}
+
+/** The number of distinct ratios and the easiest and hardest one, as the trainer load counts gears. */
+export function gearRange(document: BicycleDocument): {
+  readonly count: number;
+  readonly easiest: number;
+  readonly hardest: number;
+} {
+  const ratios = [...new Set(gearsOf(document).map((g) => g.ratio))];
+  return { count: ratios.length, easiest: Math.min(...ratios), hardest: Math.max(...ratios) };
+}
+
+/**
+ * The document with another drivetrain (brief 19, G8): another groupset (its default options) or
+ * other options of this one. The start gear moves to the gear whose ratio is nearest to the old
+ * start gear's (the first such gear, chainring 1 and sprocket 1 first); a shifting mode the new
+ * groupset has not becomes manual.
+ */
+export function withDrivetrain(
+  document: BicycleDocument,
+  change: { readonly groupset: string } | Partial<Pick<BicycleDocument, 'chainrings' | 'cassette'>>,
+): BicycleDocument {
+  const before = gearsOf(document);
+  const start = resolveBicycle(document).drivetrain.startGear;
+  const ratio =
+    before.find((g) => g.gear.front === start.front && g.gear.rear === start.rear)?.ratio ?? 1;
+  const next: BicycleDocument =
+    'groupset' in change
+      ? { ...document, groupset: change.groupset, ...defaultsOf(specificationOf(change.groupset)) }
+      : { ...document, ...change };
+  let nearest = gearsOf(next)[0];
+  for (const candidate of gearsOf(next)) {
+    if (nearest === undefined || Math.abs(candidate.ratio - ratio) < Math.abs(nearest.ratio - ratio)) {
+      nearest = candidate;
+    }
+  }
+  const modes = modesOf(drivetrainOf(next).spec);
+  return {
+    ...next,
+    startGear: nearest?.gear ?? { front: 1, rear: 1 },
+    shiftMode: modes.includes(next.shiftMode) ? next.shiftMode : 'manual',
+  };
 }

@@ -15,6 +15,25 @@ export const en = {
   chainrings: (teeth: string) => `Chainrings: ${teeth}`,
   cassette: (teeth: string) => `Cassette: ${teeth}`,
   shiftingMode: 'Shifting mode',
+  components: 'Components',
+  make: 'Make',
+  groupset: 'Groupset',
+  chainringOptions: 'Chainrings',
+  cassetteOptions: 'Cassette',
+  singleSpeed: 'Single-speed',
+  chainring: 'Chainring',
+  cog: 'Cog',
+  lowerChainring: 'Lower the chainring',
+  raiseChainring: 'Raise the chainring',
+  lowerCog: 'Lower the cog',
+  raiseCog: 'Raise the cog',
+  gears: (count: number, easiest: string, hardest: string) =>
+    count === 1 ? `1 gear, ${easiest}` : `${count} gears, ${easiest} to ${hardest}`,
+  manual: {
+    paddles: 'The right paddle shifts the rear harder, the left one easier; both together switch the chainring.',
+    paddlesOneRing: 'The right paddle shifts harder, the left one easier.',
+    oneRing: 'Both shifters shift the rear.',
+  },
   modes: {
     manual: { label: 'Manual', about: 'The left shifter moves the front derailleur, the right one the rear.' },
     'semi-synchro': {

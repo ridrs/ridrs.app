@@ -17,6 +17,25 @@ export const de: Messages = {
   chainrings: (teeth: string) => `Kettenblätter: ${teeth}`,
   cassette: (teeth: string) => `Kassette: ${teeth}`,
   shiftingMode: 'Schaltmodus',
+  components: 'Komponenten',
+  make: 'Hersteller',
+  groupset: 'Gruppe',
+  chainringOptions: 'Kettenblätter',
+  cassetteOptions: 'Kassette',
+  singleSpeed: 'Singlespeed',
+  chainring: 'Kettenblatt',
+  cog: 'Ritzel',
+  lowerChainring: 'Kettenblatt verkleinern',
+  raiseChainring: 'Kettenblatt vergrößern',
+  lowerCog: 'Ritzel verkleinern',
+  raiseCog: 'Ritzel vergrößern',
+  gears: (count: number, easiest: string, hardest: string) =>
+    count === 1 ? `1 Gang, ${easiest}` : `${count} Gänge, ${easiest} bis ${hardest}`,
+  manual: {
+    paddles: 'Der rechte Hebel schaltet hinten schwerer, der linke leichter; beide zusammen wechseln das Kettenblatt.',
+    paddlesOneRing: 'Der rechte Hebel schaltet schwerer, der linke leichter.',
+    oneRing: 'Beide Schalthebel schalten hinten.',
+  },
   modes: {
     manual: { label: 'Manuell', about: 'Der linke Schalthebel bewegt den Umwerfer, der rechte das Schaltwerk.' },
     'semi-synchro': {

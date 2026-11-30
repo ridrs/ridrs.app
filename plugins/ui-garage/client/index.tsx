@@ -10,10 +10,17 @@ import {
   type BicycleDocument,
   DEFAULT_BICYCLE,
   drivetrainOf,
+  gearRange,
+  groupsetName,
+  groupsetsOf,
+  MAKES,
   modesOf,
   resolveBicycle,
   type Specification,
+  specificationOf,
+  withDrivetrain,
 } from '../bicycle.ts';
+import type { Messages } from './i18n/en.ts';
 import { messages } from './i18n/index.ts';
 
 /** From Lucide (ISC, see the folder's LICENSE), painted as a mask in the text colour. */
@@ -85,6 +92,8 @@ const CSS = `
 
 /* Selected is filled volt; the cyan ring of the shell alone shows the focus (AGENTS.md rule 12). */
 .ga-options { display: flex; flex-wrap: wrap; gap: 10px; }
+.ga-choice { align-items: start; }
+.ga-choice > span { padding-top: 13px; }
 .ga-option { min-height: 46px; padding: 0 22px; border: 0; border-radius: var(--ridrs-radius-pill);
   box-shadow: var(--ridrs-edge); background: #141d2e; color: var(--ridrs-text);
   font: 500 15px var(--ridrs-font-text); cursor: pointer; transition: background var(--ridrs-ease), box-shadow var(--ridrs-ease); }
@@ -96,7 +105,8 @@ const CSS = `
 /* The bicycle: a picture that fades into the page on its left and at its foot, no frame. */
 .ga-bike { position: relative; min-height: 420px; margin: -8px -40px -36px -121px; overflow: hidden;
   pointer-events: none; }
-.ga-bike img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 62% 60%;
+/* Sized by the box's width alone, so the bike keeps its size and place however tall the settings are. */
+.ga-bike img { position: absolute; top: 50%; left: 0; width: 100%; height: auto; aspect-ratio: 1; transform: translateY(-50%);
   -webkit-mask: linear-gradient(to right, transparent, #000 24%),
     linear-gradient(to bottom, transparent, #000 16%, #000 80%, transparent);
   -webkit-mask-composite: source-in;
@@ -106,7 +116,7 @@ const CSS = `
   font: var(--ridrs-size-label) var(--ridrs-font-mono); text-shadow: 0 1px 4px rgb(0 0 0 / .6); }
 @container ga-garage (max-width: 880px) {
   .ga-bike { order: -1; min-height: 0; height: clamp(200px, 42cqw, 320px); margin: 0 -40px 0 -44px; }
-  .ga-bike img { object-position: 62% 52%; -webkit-mask: linear-gradient(to top, transparent, #000 30%);
+  .ga-bike img { top: 0; height: 100%; aspect-ratio: auto; transform: none; object-fit: cover; object-position: 62% 52%; -webkit-mask: linear-gradient(to top, transparent, #000 30%);
     mask: linear-gradient(to top, transparent, #000 30%); } }
 [data-breakpoint="compact"] .ga-bike { margin-right: -16px; margin-left: -20px; }
 `;
@@ -139,13 +149,37 @@ function useRiding(ctx: UiContext): boolean {
 }
 
 /** Smallest to largest teeth, as a range: 11–34. */
-const range = (teeth: readonly number[]) => `${Math.min(...teeth)}–${Math.max(...teeth)}`;
+const range = (teeth: readonly number[]) => {
+  const [smallest, largest] = [Math.min(...teeth), Math.max(...teeth)];
+  return smallest === largest ? String(smallest) : `${smallest}–${largest}`;
+};
 
 /**
  * The drivetrain by its make and setup, `Shimano Di2 2 × 12`: the specification's name up to its
  * teeth, which the panel shows as ranges below it.
  */
 const drivetrainName = (spec: Specification) => spec.name.split(',')[0]?.trim() ?? spec.name;
+
+/** The make of the single-speed's specification. */
+const SINGLE_SPEED = 'Single-speed';
+
+/** The option the document names, or the groupset's default where it names none of its own. */
+function optionOf(options: { readonly default: string; readonly options: readonly { readonly id: string }[] }, id: string) {
+  return options.options.some((option) => option.id === id) ? id : options.default;
+}
+
+/** One tooth more or less, within the single-speed's range. */
+function stepTeeth(range: { readonly min: number; readonly max: number }, teeth: number | undefined, step: 1 | -1) {
+  return Math.min(range.max, Math.max(range.min, (teeth ?? range.min) + step));
+}
+
+/** What manual shifting means with this groupset's controls (brief 19, G3). */
+function manualAbout(text: Messages, spec: Specification, chainrings: number): string {
+  if (spec.shifting.system === 'sram-axs') {
+    return chainrings > 1 ? text.manual.paddles : text.manual.paddlesOneRing;
+  }
+  return chainrings > 1 ? text.modes.manual.about : text.manual.oneRing;
+}
 
 /** Minus, the value, plus: a value that steps, announced by its name. */
 function GarageNumberStepper({
@@ -257,6 +291,8 @@ function GarageView({ ctx }: { readonly ctx: UiContext }) {
   useBack(ctx);
   const { spec, chainrings, sprockets } = drivetrainOf(bicycle);
   const modes = modesOf(spec);
+  const gears = gearRange(bicycle);
+  const ratio = (value: number) => localizeNumber(value.toFixed(2), language);
   const mode = modes.includes(bicycle.shiftMode) ? bicycle.shiftMode : 'manual';
 
   return (
@@ -308,16 +344,98 @@ function GarageView({ ctx }: { readonly ctx: UiContext }) {
               chainrings={text.chainrings(range(chainrings))}
               cassette={text.cassette(range(sprockets))}
             />
-            <GarageSegmentedControl
-              name={text.shiftingMode}
-              options={modes}
-              selected={mode}
-              label={(mode) => text.modes[mode].label}
-              onSelect={(mode) => update((b) => ({ ...b, shiftMode: mode }))}
-            />
-            <p className="ga-about">
-              <span className="pv-glyph" aria-hidden="true" style={iconStyle(INFO)} />
-              {text.modes[mode].about}
+            {spec.shifting.system === 'none' ? null : (
+              <>
+                <GarageSegmentedControl
+                  name={text.shiftingMode}
+                  options={modes}
+                  selected={mode}
+                  label={(mode) => text.modes[mode].label}
+                  onSelect={(mode) => update((b) => ({ ...b, shiftMode: mode }))}
+                />
+                <p className="ga-about">
+                  <span className="pv-glyph" aria-hidden="true" style={iconStyle(INFO)} />
+                  {mode === 'manual' ? manualAbout(text, spec, chainrings.length) : text.modes[mode].about}
+                </p>
+              </>
+            )}
+          </GarageSection>
+
+          <GarageSection heading={text.components}>
+            <div className="ga-row ga-choice">
+              <span aria-hidden="true">{text.make}</span>
+              <GarageSegmentedControl
+                name={text.make}
+                options={MAKES}
+                selected={spec.make}
+                label={(make) => (make === SINGLE_SPEED ? text.singleSpeed : make)}
+                onSelect={(make) => {
+                  const first = groupsetsOf(make)[0];
+                  if (first && make !== spec.make) update((b) => withDrivetrain(b, { groupset: first.id }));
+                }}
+              />
+            </div>
+            {'chainringOptions' in spec ? (
+              <>
+                {groupsetsOf(spec.make).length > 1 ? (
+                  <div className="ga-row ga-choice">
+                    <span aria-hidden="true">{text.groupset}</span>
+                    <GarageSegmentedControl
+                      name={text.groupset}
+                      options={groupsetsOf(spec.make).map((g) => g.id)}
+                      selected={spec.id}
+                      label={(id) => groupsetName(specificationOf(id))}
+                      onSelect={(id) => {
+                        if (id !== spec.id) update((b) => withDrivetrain(b, { groupset: id }));
+                      }}
+                    />
+                  </div>
+                ) : null}
+                <div className="ga-row ga-choice">
+                  <span aria-hidden="true">{text.chainringOptions}</span>
+                  <GarageSegmentedControl
+                    name={text.chainringOptions}
+                    options={spec.chainringOptions.options.map((o) => o.id)}
+                    selected={optionOf(spec.chainringOptions, bicycle.chainrings)}
+                    label={(id) => id}
+                    onSelect={(id) => update((b) => withDrivetrain(b, { chainrings: id }))}
+                  />
+                </div>
+                <div className="ga-row ga-choice">
+                  <span aria-hidden="true">{text.cassetteOptions}</span>
+                  <GarageSegmentedControl
+                    name={text.cassetteOptions}
+                    options={spec.cassetteOptions.options.map((o) => o.id)}
+                    selected={optionOf(spec.cassetteOptions, bicycle.cassette)}
+                    label={(id) => id}
+                    onSelect={(id) => update((b) => withDrivetrain(b, { cassette: id }))}
+                  />
+                </div>
+              </>
+            ) : (
+              <>
+                <GarageNumberStepper
+                  name={text.chainring}
+                  lower={text.lowerChainring}
+                  raise={text.raiseChainring}
+                  value={String(chainrings[0])}
+                  onStep={(d) =>
+                    update((b) => withDrivetrain(b, { chainrings: String(stepTeeth(spec.chainringRange, chainrings[0], d)) }))
+                  }
+                />
+                <GarageNumberStepper
+                  name={text.cog}
+                  lower={text.lowerCog}
+                  raise={text.raiseCog}
+                  value={String(sprockets[0])}
+                  onStep={(d) =>
+                    update((b) => withDrivetrain(b, { cassette: String(stepTeeth(spec.cogRange, sprockets[0], d)) }))
+                  }
+                />
+              </>
+            )}
+            <p className="ga-about" data-gears>
+              {text.gears(gears.count, ratio(gears.easiest), ratio(gears.hardest))}
             </p>
           </GarageSection>
         </div>

@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {
+  activityEquipmentEvent,
   type DrivetrainGearChangedPayload,
   drivetrainGearChangedEvent,
   drivetrainShiftRequestedEvent,
+  shiftingSystemOf,
   trainerTargetPowerEvent,
 } from '@ridrs/contracts';
 import type { UiComponent, UiContext } from '@ridrs/ui-sdk';
@@ -63,7 +65,9 @@ function Teeth({
  * The virtual gear: "12" of 24; an en dash until a gear source names one. With a bicycle's
  * drivetrain (ADR 0060) the gear large as its positions, front × rear, "1×1" to "2×12", and the
  * chainring and the sprocket below, "50 × 17", each focusable: ↑ ↓ on the chainring shift
- * the front, on the sprocket the rear. Keyboard first
+ * the front, on the sprocket the rear. With one chainring (brief 19) the gear is the sprocket's
+ * position, "7", and only the sprocket takes the focus; a single-speed shows its teeth, "48 × 17",
+ * and nothing to shift or focus. Keyboard first
  * (AGENTS.md rule 12): once there is a gear it takes the focus, and ↑ shifts one gear harder and
  * ↓ one easier while it has it (← and → still move the focus); + and - shift anywhere on the
  * screen, except in ERG, where they are the target's. It only asks (`drivetrain.shift-requested`).
@@ -73,8 +77,20 @@ function VirtualGearWidgetView({ ctx }: { readonly ctx: UiContext }) {
   const [gear, setGear] = useState<DrivetrainGearChangedPayload>();
   const [erg, setErg] = useState(false);
   const [focused, setFocused] = useState(false);
+  // The ride's drivetrain (brief 19): how many chainrings it has and whether it shifts at all.
+  const [drivetrain, setDrivetrain] = useState<{ readonly chainrings: number; readonly shifts: boolean }>();
   useEffect(
     () => ctx.events.subscribe(drivetrainGearChangedEvent, ({ payload }) => setGear(payload)),
+    [ctx],
+  );
+  useEffect(
+    () =>
+      ctx.events.subscribe(activityEquipmentEvent, ({ payload }) =>
+        setDrivetrain({
+          chainrings: payload.bicycle.drivetrain.chainrings.length,
+          shifts: shiftingSystemOf(payload.bicycle.drivetrain.shifting) !== 'none',
+        }),
+      ),
     [ctx],
   );
   useEffect(
@@ -83,7 +99,7 @@ function VirtualGearWidgetView({ ctx }: { readonly ctx: UiContext }) {
     [ctx],
   );
 
-  const shifts = gear !== undefined;
+  const shifts = gear !== undefined && drivetrain?.shifts !== false;
   const teeth =
     gear?.chainring !== undefined &&
     gear.sprocket !== undefined &&
@@ -127,7 +143,34 @@ function VirtualGearWidgetView({ ctx }: { readonly ctx: UiContext }) {
     });
   };
 
+  if (teeth && drivetrain?.shifts === false) {
+    // A single-speed: its teeth, nothing to shift and nothing to focus.
+    return (
+      <section
+        data-testid="widget-virtual-gear"
+        data-status="available"
+        aria-label={text.gear}
+        style={{
+          pointerEvents: 'auto',
+          minWidth: 110,
+          padding: '12px 18px',
+          borderRadius: 'var(--ridrs-radius)',
+          background: 'var(--ridrs-card-quiet)',
+          boxShadow: 'var(--ridrs-edge), var(--ridrs-shadow)',
+          color: 'var(--ridrs-text)',
+          fontFamily: 'var(--ridrs-font-text)',
+        }}
+      >
+        <div style={{ fontFamily: 'var(--ridrs-font-mono)', fontSize: 'var(--ridrs-size-label)', letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--ridrs-info)' }}>{text.gear}</div>
+        <div data-testid="value" style={{ fontSize: 44, fontWeight: 500, lineHeight: 1.1 }}>
+          {`${teeth.chainring} × ${teeth.sprocket}`}
+        </div>
+      </section>
+    );
+  }
+
   if (teeth) {
+    const oneChainring = drivetrain?.chainrings === 1;
     return (
       <section
         data-testid="widget-virtual-gear"
@@ -146,10 +189,14 @@ function VirtualGearWidgetView({ ctx }: { readonly ctx: UiContext }) {
       >
         <div style={{ fontFamily: 'var(--ridrs-font-mono)', fontSize: 'var(--ridrs-size-label)', letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--ridrs-info)' }}>{text.gear}</div>
         <div data-testid="value" style={{ fontSize: 44, fontWeight: 500, lineHeight: 1.1 }}>
-          {`${teeth.front}×${teeth.rear}`}
+          {oneChainring ? String(teeth.rear) : `${teeth.front}×${teeth.rear}`}
         </div>
         <div data-testid="teeth" style={{ fontSize: 18, fontWeight: 500, opacity: 0.9 }}>
-          <Teeth label={text.chainring} value={teeth.chainring} onShift={shiftOn('front')} />
+          {oneChainring ? (
+            <span style={{ padding: '0 4px' }}>{teeth.chainring}</span>
+          ) : (
+            <Teeth label={text.chainring} value={teeth.chainring} onShift={shiftOn('front')} />
+          )}
           {' × '}
           <Teeth label={text.sprocket} value={teeth.sprocket} onShift={shiftOn('rear')} />
         </div>

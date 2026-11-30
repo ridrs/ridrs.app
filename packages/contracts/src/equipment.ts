@@ -90,6 +90,8 @@ export const drivetrainSchema = z
   .object({
     /** The groupset it was resolved from (a specification id before brief 19). */
     id: z.string().min(1),
+    /** The groupset's name, for the rider to read (brief 19); bicycles handed over before have none. */
+    name: z.string().min(1).max(80).optional(),
     chainrings: z.array(teeth).min(1).max(2),
     sprockets: z.array(teeth).min(1).max(13),
     shifting: shiftingSchema,

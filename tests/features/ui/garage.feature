@@ -55,6 +55,41 @@ Feature: The garage
     Then the garage shows the weight "11.0 kg"
     And the button "Semi-synchro" is on
 
+  Scenario: The rider chooses the make, the groupset, its chainrings and its cassette
+    When I press "Garage"
+    Then the garage offers "Shimano, SRAM, Campagnolo, Single-speed" as the "Make" with "Shimano" on
+    When I choose "SRAM" as the "Make" in the garage
+    Then the garage offers "AXS 2 × 12, XPLR AXS 1 × 13, Eagle AXS 1 × 12" as the "Groupset" with "AXS 2 × 12" on
+    And the garage offers "Manual, Compensating, Sequential" as the "Shifting mode" with "Manual" on
+    When I choose "XPLR AXS 1 × 13" as the "Groupset" in the garage
+    Then the garage offers "38, 40, 42, 44, 46" as the "Chainrings" with "42" on
+    And the garage offers "10-46" as the "Cassette" with "10-46" on
+    And the garage offers "Manual" as the "Shifting mode" with "Manual" on
+    When I choose "38" as the "Chainrings" in the garage
+    Then the garage shows the drivetrain "SRAM XPLR AXS 1 × 13" with "Chainrings: 38" and "Cassette: 10–46"
+    And the garage shows the gears "13 gears, 0.83 to 3.80"
+    And the bicycle handed to the next ride has the groupset "sram-xplr-axs-1x13", the chainrings "38" and the sprockets "46 38 32 28 24 21 19 17 15 13 12 11 10"
+    When ridrs restarted
+    And I reload the UI
+    And I press "Garage"
+    Then the garage shows the drivetrain "SRAM XPLR AXS 1 × 13" with "Chainrings: 38" and "Cassette: 10–46"
+
+  Scenario: A new drivetrain starts in the gear of the nearest ratio
+    When I press "Garage"
+    And I choose "SRAM" as the "Make" in the garage
+    Then the bicycle handed to the next ride starts in 48 × 24
+
+  Scenario: A single-speed's chainring and cog are set by their teeth
+    When I press "Garage"
+    And I choose "Single-speed" as the "Make" in the garage
+    Then the garage shows the "Chainring" "48" and the "Cog" "17"
+    And the garage offers no "Groupset", "Chainrings", "Cassette" or "Shifting mode"
+    When I press "Raise the chainring"
+    And I press "Lower the cog"
+    And I press "Lower the cog"
+    Then the garage shows the "Chainring" "49" and the "Cog" "15"
+    And the bicycle handed to the next ride has the groupset "single-speed", the chainrings "49" and the sprockets "15"
+
   Scenario: The garage is used with the keyboard alone
     When I move the focus to "Garage"
     And I press Enter
@@ -84,3 +119,22 @@ Feature: The garage
     When I move the focus to "Sprocket"
     And I press the arrow key "Up"
     Then eventually the virtual gear widget shows gear "2×8" in "50 × 15"
+
+  Scenario: With one chainring the gear widget shows the sprocket's position and shifts the rear only
+    Given the garage holds a bicycle with the groupset "shimano-grx-di2-1x12", the chainrings "40" and the cassette "10-45" in "manual" mode starting in 40 × 21
+    And ridrs restarted
+    And I reload the UI
+    When I start a free ride
+    Then eventually the virtual gear widget shows gear "7" in "40 × 21"
+    And the virtual gear widget's chainring takes no focus
+    When I move the focus to "Sprocket"
+    And I press the arrow key "Up"
+    Then eventually the virtual gear widget shows gear "8" in "40 × 18"
+
+  Scenario: A single-speed's gear widget shows its teeth and nothing to shift
+    Given the garage holds a bicycle with the groupset "single-speed", the chainrings "48" and the cassette "16" in "manual" mode starting in 48 × 16
+    And ridrs restarted
+    And I reload the UI
+    When I start a free ride
+    Then eventually the virtual gear widget shows "48 × 16"
+    And the virtual gear widget has nothing to focus

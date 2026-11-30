@@ -155,6 +155,22 @@ Then(
   },
 );
 
+Then("the virtual gear widget's chainring takes no focus", async function (this: RidrsWorld) {
+  const element = await widget('virtual-gear');
+  await waitFor(() => {
+    assert.equal(within(element).queryByRole('spinbutton', { name: 'Chainring' }), null);
+    assert.ok(within(element).getByRole('spinbutton', { name: 'Sprocket' }));
+  });
+});
+
+Then('the virtual gear widget has nothing to focus', async function (this: RidrsWorld) {
+  const element = await widget('virtual-gear');
+  await waitFor(() => {
+    assert.equal(element.hasAttribute('tabindex'), false);
+    assert.equal(element.querySelectorAll('[tabindex]').length, 0);
+  });
+});
+
 Then('the virtual gear widget shows {string}', async function (this: RidrsWorld, gear: string) {
   const element = await widget('virtual-gear');
   await waitFor(() => assert.equal(within(element).getByTestId('value').textContent, gear));

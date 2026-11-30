@@ -19,6 +19,7 @@
     ],
     "events": {
       "subscribe": [
+        "activity.equipment",
         "drivetrain.gear-changed",
         "trainer.target-power"
       ],

@@ -1,7 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_BICYCLE, modesOf, resolveBicycle, SPECIFICATIONS } from './bicycle.ts';
+import {
+  DEFAULT_BICYCLE,
+  gearRange,
+  groupsetName,
+  groupsetsOf,
+  MAKES,
+  modesOf,
+  resolveBicycle,
+  SPECIFICATIONS,
+  specificationOf,
+  withDrivetrain,
+} from './bicycle.ts';
 
 const ascending = (teeth: readonly number[]) => teeth.every((t, i) => i === 0 || t > (teeth[i - 1] ?? 0));
 
@@ -82,5 +93,38 @@ describe('SRAM AXS sequential', () => {
       ...[1, 2, 3, 4].map((rear) => ({ front: 1, rear })),
       ...[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((rear) => ({ front: 2, rear })),
     ]);
+  });
+});
+
+describe('choosing a drivetrain (brief 19, G8)', () => {
+  it('offers the makes and their groupsets in the order of the files', () => {
+    expect(MAKES).toEqual(['Shimano', 'SRAM', 'Campagnolo', 'Single-speed']);
+    expect(groupsetsOf('SRAM').map(groupsetName)).toEqual(['AXS 2 × 12', 'XPLR AXS 1 × 13', 'Eagle AXS 1 × 12']);
+  });
+
+  it('moves the start gear to the gear of the nearest ratio, the first one on a tie', () => {
+    // 34 × 17 is 2.00; SRAM 48-35 / 10-33 has 48 × 24, exactly 2.00.
+    const sram = withDrivetrain(DEFAULT_BICYCLE, { groupset: 'sram-axs-2x12' });
+    expect(sram).toMatchObject({ chainrings: '48-35', cassette: '10-33', startGear: { front: 2, rear: 3 } });
+    // 48 × 24 = 2.00 on a single-speed of 28-60 × 11-24 stays the default 48 × 17 (one gear).
+    const single = withDrivetrain(sram, { groupset: 'single-speed' });
+    expect(single).toMatchObject({ chainrings: '48', cassette: '17', startGear: { front: 1, rear: 1 } });
+    // Back to the Di2: 48 × 17 = 2.82 is nearest to 50 × 17 (2.94) … or 34 × 12 (2.83).
+    expect(withDrivetrain(single, { groupset: 'shimano-di2-2x12' }).startGear).toEqual({ front: 1, rear: 11 });
+  });
+
+  it('keeps a shifting mode the new groupset has and makes another one manual', () => {
+    const synchro = { ...DEFAULT_BICYCLE, shiftMode: 'full-synchro' as const };
+    expect(withDrivetrain(synchro, { cassette: '11-30' }).shiftMode).toBe('full-synchro');
+    expect(withDrivetrain(synchro, { groupset: 'sram-axs-2x12' }).shiftMode).toBe('manual');
+  });
+
+  it('counts the distinct ratios and gives the easiest and the hardest', () => {
+    expect(gearRange({ ...DEFAULT_BICYCLE, groupset: 'sram-xplr-axs-1x13', chainrings: '38', cassette: '10-46' })).toEqual({
+      count: 13,
+      easiest: 38 / 46,
+      hardest: 3.8,
+    });
+    expect(specificationOf('nothing').id).toBe('shimano-di2-2x12');
   });
 });

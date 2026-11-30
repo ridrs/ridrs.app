@@ -956,3 +956,79 @@ Then(
     });
   },
 );
+
+// ---- Choosing the drivetrain in the garage (brief 19) ----------------------------------------
+
+/** The garage's set of toggles with this name: a `group` labelled by it. */
+function garageGroup(world: RidrsWorld, name: string): HTMLElement {
+  return within(shownScreen(world)).getByRole('group', { name });
+}
+
+When(
+  'I choose {string} as the {string} in the garage',
+  async function (this: RidrsWorld, option: string, name: string) {
+    const button = await waitFor(() =>
+      within(garageGroup(this, name)).getByRole('button', { name: option }),
+    );
+    fireEvent.click(button);
+    await this.settle();
+  },
+);
+
+Then(
+  'the garage offers {string} as the {string} with {string} on',
+  async function (this: RidrsWorld, options: string, name: string, on: string) {
+    await waitFor(() => {
+      const buttons = within(garageGroup(this, name)).getAllByRole('button');
+      assert.deepEqual(
+        buttons.map((b) => b.textContent),
+        splitCsv(options),
+      );
+      assert.deepEqual(
+        buttons.filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent),
+        [on],
+      );
+    });
+  },
+);
+
+Then(
+  'the garage offers no {string}, {string}, {string} or {string}',
+  async function (this: RidrsWorld, a: string, b: string, c: string, d: string) {
+    await waitFor(() => {
+      for (const name of [a, b, c, d]) {
+        assert.equal(within(shownScreen(this)).queryByRole('group', { name }), null, name);
+      }
+    });
+  },
+);
+
+Then(
+  'the garage shows the {string} {string} and the {string} {string}',
+  async function (
+    this: RidrsWorld,
+    first: string,
+    firstValue: string,
+    second: string,
+    secondValue: string,
+  ) {
+    await waitFor(() => {
+      for (const [name, value] of [
+        [first, firstValue],
+        [second, secondValue],
+      ] as const) {
+        assert.equal(
+          within(shownScreen(this)).getByRole('status', { name }).textContent,
+          value,
+          name,
+        );
+      }
+    });
+  },
+);
+
+Then('the garage shows the gears {string}', async function (this: RidrsWorld, gears: string) {
+  await waitFor(() =>
+    assert.equal(shownScreen(this).querySelector('[data-gears]')?.textContent, gears),
+  );
+});

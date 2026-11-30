@@ -150,6 +150,21 @@ Given(
   },
 );
 
+/** Runs the check until it holds, letting the host settle between tries (with and without a DOM). */
+async function eventually(world: RidrsWorld, check: () => void): Promise<void> {
+  for (let attempt = 1; ; attempt += 1) {
+    await world.settle();
+    try {
+      check();
+      return;
+    } catch (error) {
+      if (attempt >= 20) {
+        throw error;
+      }
+    }
+  }
+}
+
 function handedBicycle(world: RidrsWorld): Bicycle {
   const bicycle = world.tapped
     .filter((e) => e.type === equipmentBicycleChangedEvent.id)
@@ -163,12 +178,14 @@ const teethIn = (text: string) => text.split(' ').map(Number);
 
 Then(
   'the bicycle handed to the next ride has the groupset {string}, the chainrings {string} and the sprockets {string}',
-  function (this: RidrsWorld, groupset: string, chainrings: string, sprockets: string) {
-    const drivetrain = handedBicycle(this).drivetrain;
-    assert.deepEqual(
-      { id: drivetrain.id, chainrings: drivetrain.chainrings, sprockets: drivetrain.sprockets },
-      { id: groupset, chainrings: teethIn(chainrings), sprockets: teethIn(sprockets) },
-    );
+  async function (this: RidrsWorld, groupset: string, chainrings: string, sprockets: string) {
+    await eventually(this, () => {
+      const drivetrain = handedBicycle(this).drivetrain;
+      assert.deepEqual(
+        { id: drivetrain.id, chainrings: drivetrain.chainrings, sprockets: drivetrain.sprockets },
+        { id: groupset, chainrings: teethIn(chainrings), sprockets: teethIn(sprockets) },
+      );
+    });
   },
 );
 
@@ -177,5 +194,18 @@ Then(
   function (this: RidrsWorld, mode: string) {
     const { shifting } = handedBicycle(this).drivetrain;
     assert.equal('mode' in shifting ? shifting.mode : undefined, mode);
+  },
+);
+
+Then(
+  'the bicycle handed to the next ride starts in {int} × {int}',
+  async function (this: RidrsWorld, chainring: number, sprocket: number) {
+    await eventually(this, () => {
+      const { chainrings, sprockets, startGear } = handedBicycle(this).drivetrain;
+      assert.deepEqual(
+        { chainring: chainrings[startGear.front - 1], sprocket: sprockets[startGear.rear - 1] },
+        { chainring, sprocket },
+      );
+    });
   },
 );
