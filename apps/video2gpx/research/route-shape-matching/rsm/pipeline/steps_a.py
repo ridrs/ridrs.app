@@ -19,7 +19,7 @@ from rsm.farrot import model, series as fser
 from rsm.odometry import gating, heading
 from rsm.odometry.vms_csv import load_pairs
 
-from . import config as C, cuts as K, osm, resources as R, standstill as SS, tracks as T
+from . import config as C, cuts as K, osm, resources as R, standstill as SS, tracks as T, yawtraffic as YT
 from .common import Worker, ffmpeg_bin, ffprobe_bin, file_sig, hwaccel_enabled, hwaccel_name, jdump, jload, sha
 from .vmsx import extract as EX, interpret as VI, motion as vm
 from .vmsx.decode import probe
@@ -367,6 +367,36 @@ def standstill(d: Path, P: dict, W: Worker):
                   f"{ss['seconds']:.0f} s")
 
 
+def traffic_yaw(d: Path, W: Worker) -> dict:
+    """A37 (pipeline/yawtraffic.py): the suspect spans where the road-flow yaw as the motion step picked it contradicts the far yaw, and
+    motion/motion.csv re-picked there; rotation/traffic_yaw.json. Needs the far windows (rotation/win_video_base.npz, fser.WORK set). The motion
+    step's state is rebuilt from the csv itself (`vm.write_plain`, then the pick without suspects), so a rerun of this step gives the same result."""
+    out = d / "rotation"
+    csv = d / "motion" / "motion.csv"
+    mj = jload(d / "motion" / "motion.json")
+    plain = out / "_plain_motion.csv"
+    vm.write_plain(str(csv), str(plain), int(mj.get("height", 360)) / 360)
+    try:
+        vm.pick_alternatives(str(plain), int(mj.get("height", 360)) / 360)
+        S0 = fser.build("video", str(plain), tag="base", x0=road_x0(str(plain)) if C.ROT_X0_ROAD else None)
+    finally:
+        plain.unlink(missing_ok=True)
+    far, vms = YT.of_series(S0)
+    sp = YT.spans(S0.ta, S0.tb, YT.flagged(far, vms))
+    t = load_pairs(str(csv)).time
+    sus = YT.suspects_at(t, sp)
+    if (d / "extract" / "extract.json").exists() and mj.get("extract"):
+        res = VI.repick(d / "extract", str(csv), mj, sus)
+    else:                                    # an inline motion run: no stored points to fit the candidates from; the suspects only leave the reference
+        res = vm.pick_alternatives(str(csv), int(mj.get("height", 360)) / 360, suspects=sus)
+    rep = dict(spans=[[round(a, 3), round(b, 3)] for a, b in sp], seconds_flagged=round(float(sum(b - a for a, b in sp)), 1), pairs=int(sus.sum()), pick=res,
+               params=dict(dev_px=YT.DEV_PX, rel=YT.REL, floor_px=YT.FLOOR_PX, min_run=YT.MIN_RUN, extend_s=YT.EXTEND_S))
+    jdump(out / "traffic_yaw.json", rep)
+    W.log("info", f"traffic by yaw (A37): {len(sp)} spans, {rep['seconds_flagged']} s, {rep['pairs']} pairs; {res.get('vehicle', 0)} fits dropped as a vehicle, "
+                  f"{res.get('refitted', 0)} pairs fitted with candidates")
+    return rep
+
+
 def rotation_series(d: Path, P: dict, W: Worker, meta: dict | None = None):
     """second half of the rotation step, from the far-feature windows (rotation/win_video_base.npz) on: series, tracks, scene cuts, vehicle guess.
     `meta`: the windows' meta as the first half made it (None: as stored in the npz)."""
@@ -375,6 +405,8 @@ def rotation_series(d: Path, P: dict, W: Worker, meta: dict | None = None):
     z = np.load(out / "win_video_base.npz")
     meta = json.loads(str(z["meta"])) if meta is None else meta
     fser.WORK = out          # load_windows reads WORK / win_<name>_<tag>.npz
+    if C.TRAFFIC_YAW_ON:
+        traffic_yaw(d, W)
     x0 = road_x0(str(d / "motion" / "motion.csv")) if C.ROT_X0_ROAD else None      # A25; None: estimate_x0 of the series, as before
     S = fser.build("video", str(d / "motion" / "motion.csv"), tag="base", x0=x0)
     S.meta["x0_source"], S.meta["x0_road"] = ("road" if x0 is not None else "straight windows"), x0

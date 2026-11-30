@@ -296,8 +296,9 @@ export interface FrameMotion {
   source: string; row: FrameStoredRow; stored: FrameStoredRow | null; agree: boolean; diff?: Record<string, [string, string]>;
   fit: null | { inliers: number; rms: number | null; s: number; yaw_px: number | null; pitch_px: number | null; roll: number; speed_ms: number | null; yaw_deg_s: number | null; pitch_deg_s: number | null };
   decoded?: number; error?: string;
-  /** passing traffic (decisions A17 / A18): replaced = a road candidate replaced the fit, rejected = the pair gives no speed (gating: rms above `limit`, which follows the video's own fit quality), kept = candidates checked, plain fit used */
-  traffic?: null | { state: "replaced" | "rejected" | "kept"; pick: number | null; candidates: number; rms: number | null; limit?: number; road_s?: number; plain_s?: number; n_traffic?: number; n_ignored?: number };
+  /** passing traffic (decisions A17 / A18): replaced = a road candidate replaced the fit, rejected = the pair gives no speed (gating: rms above `limit`, which follows the video's own fit quality), kept = candidates checked, plain fit used;
+   *  vehicle (A37) = the yaw found traffic and no candidate is at the road speed: the plain fit is the vehicle, the pair gives no speed */
+  traffic?: null | { state: "replaced" | "rejected" | "kept" | "vehicle"; pick: number | null; candidates: number; rms: number | null; limit?: number; road_s?: number; plain_s?: number; n_traffic?: number; n_ignored?: number };
   /** the plain fit a road candidate replaced */
   plain_fit?: { inliers: number; rms: number | null; s: number; speed_ms: number | null };
 }

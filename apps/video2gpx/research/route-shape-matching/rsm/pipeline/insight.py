@@ -536,7 +536,8 @@ def traffic_points(mid, flow, cx: float, cy: float, yh: float, scale: float, pla
     """the point codes of one pair as the pipeline USES it, and what happened to it (None: plain road pair, the fit is what the step used).
     `replaced`: a road candidate replaced the fit (pick >= 1); its points are the road, the points of the rejected plain fit and of the
     candidates that move at another speed are the traffic. `rejected`: the stored fit is above the gate's rms limit, the pair gives no speed
-    (bridged or split by gating); every point that carried the fit is ignored (IGNORED, not TRAFFIC: nothing locates a vehicle there)."""
+    (bridged or split by gating); every point that carried the fit is ignored (IGNORED, not TRAFFIC: nothing locates a vehicle there).
+    `vehicle` (`pick` -2, A37): the yaw found traffic and no candidate is at the road speed: the points of the plain fit are the vehicle (TRAFFIC)."""
     from .vmsx import motion as vm
     plain = np.asarray(plain_inl, bool)
     codes = plain.astype(int)
@@ -559,7 +560,10 @@ def traffic_points(mid, flow, cx: float, cy: float, yh: float, scale: float, pla
                 other |= vm.near_fit(mid, flow, cx, cy, yh, p, thr) & ~road
         codes = np.where(road, 1, np.where(other, TRAFFIC, 0))
         info.update(state="replaced", road_s=float(road_p[0]), plain_s=float(alts[0][0][0]))
-    if np.isfinite(rms) and rms > max_rms:
+    elif info["pick"] == -2:
+        codes = np.where(plain, TRAFFIC, 0)
+        info.update(state="vehicle", plain_s=float(alts[0][0][0]) if alts else None)
+    if info.get("state") != "vehicle" and np.isfinite(rms) and rms > max_rms:
         codes = np.where(codes != 0, IGNORED, 0)
         info["state"] = "rejected"
     if "state" not in info:

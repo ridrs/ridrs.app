@@ -375,6 +375,56 @@ def analyse(ex_dir, out_csv: str, calibration: dict | None = None, seed0: int = 
     }
 
 
+def repick(ex_dir, csv_path: str, mj: dict, suspects: np.ndarray) -> dict:
+    """A37: pick the road fits of `csv_path` (the motion csv of this extraction, motion.json `mj`) again with traffic suspects (bool per row):
+    a suspect without candidates is fitted again with them (`fit_row` force_alts: the same plain fit, the candidates added), then
+    `vmsx.motion.pick_alternatives` with the suspects. Rewrites the csv in place; -> its counts plus `refitted`."""
+    t0 = time.perf_counter()
+    with open(csv_path, newline="") as fh:
+        rd = csv.reader(fh)
+        head = next(rd)
+        rows = list(rd)
+    sus = np.asarray(suspects, bool)
+    scale = int(mj.get("height", 360)) / 360
+    vm.restore_plain(rows, head, vm.frame_interval(rows, head), scale)      # an earlier re-pick undone first: the rows as the motion step wrote them
+    ia, ifr = head.index("alts"), head.index("frame")
+    todo = np.flatnonzero(sus & np.array([r[ia] == "" for r in rows]))
+    refitted = 0
+    if len(todo):
+        P = Points(ex_dir, streams=("des", "raw"))
+        H, W, fps, sc = P.height, P.width, P.fps, _scale(P)
+        cal = mj["horizon_calibration"]
+        horizon = float(mj.get("horizon_vms", cal["horizon"]))
+        top, bottom = (int(x) for x in mj["roi"])
+        mask = road_mask(P, horizon, top, bottom, mj.get("road_width", vm.ROAD_WIDTH))
+        fbm, mr, dt = vm.MAX_FB_ERROR * sc, vm.MIN_RESIDUAL * sc, 1 / fps
+        t_src = float(mj.get("track_t0", 0.0))
+        seed0 = int(round(t_src * fps))
+        times = (P.idx - 0.5) / fps
+        track = cal.get("track") if mj.get("horizon_mode", "running") == "running" else None
+        yh = vm.running_horizon(track, times + t_src, horizon)
+        still = plain_still(P, mask, fbm, yh, times)
+        alt_thr = mj.get("alt_thr")
+        pos = {int(j): i for i, j in enumerate(P.idx)}
+        for k in todo:
+            i = pos.get(int(rows[k][ifr]))
+            if i is None:
+                continue
+            first, fallback = _sources(P, i, mask, fbm, still)
+            rows[k] = [str(x) for x in vm.fit_row(int(P.idx[i]), float(times[i]), float(P.diff[i]), first, fallback, float(yh[i]), mr, dt, W, H, sc,
+                                                  seed0=seed0, alt_thr=alt_thr, force_alts=True)]
+            refitted += 1
+    tmp = csv_path + ".repick"
+    with open(tmp, "w", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(head)
+        w.writerows(rows)
+    Path(tmp).replace(csv_path)
+    out = vm.pick_alternatives(csv_path, scale, suspects=sus)
+    out.update(refitted=refitted, seconds=round(time.perf_counter() - t0, 2))
+    return out
+
+
 # ------------------------------------------------------------------ rotation (phase 3)
 def band_masks(P: Points, ends) -> list[np.ndarray]:
     """the far bands of steps_a._chunk: rows above each band end, the width less 2 % on each side"""
