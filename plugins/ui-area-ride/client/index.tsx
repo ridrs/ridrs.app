@@ -51,6 +51,7 @@ import {
   formatDistance,
   formatDuration,
   formatSize,
+  isDownloaded,
   orderOffers,
 } from './routes.ts';
 
@@ -80,7 +81,7 @@ const useRide = userDocument(
     schema: z
       .object({
         favourites: z.array(z.string()),
-        filters: z.array(z.enum(['flat', 'hilly', 'short', 'favourites'])),
+        filters: z.array(z.enum(FILTERS)),
       })
   },
   { favourites: [], filters: [] },
@@ -311,8 +312,7 @@ function DownloadBadge({ offer, text }: { readonly offer: RouteOffer; readonly t
         </Badge>
       );
     case 'ready':
-      // Only a downloaded route can be removed; a world's route is always here and needs no icon.
-      return availability.removable ? (
+      return isDownloaded(offer) ? (
         <Badge tone="done" label={text.onDevice}>
           <span className="pv-glyph" aria-hidden="true" style={iconStyle(ON_DEVICE)} />
         </Badge>

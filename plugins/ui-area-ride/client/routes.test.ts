@@ -40,6 +40,17 @@ describe('filterRoutes', () => {
     expect(titles(filterRoutes(OFFERS, ['short'], []))).toEqual(['coast', 'pass']);
     expect(titles(filterRoutes(OFFERS, ['favourites', 'short'], ['test/coast', 'test/open']))).toEqual(['coast']);
   });
+
+  it('counts only routes downloaded to this device as downloaded, not those always here or on their way', () => {
+    const at = (id: string, availability: RouteOffer['availability']) => ({ ...offer(id, 1000, 0), availability });
+    const offers = [
+      at('built-in', { state: 'ready' }),
+      at('downloaded', { state: 'ready', removable: true }),
+      at('remote', { state: 'fetchable', size: 10 }),
+      at('on its way', { state: 'fetching', received: 5, size: 10 }),
+    ];
+    expect(titles(filterRoutes(offers, ['downloaded'], []))).toEqual(['downloaded']);
+  });
 });
 
 describe('describeRoute and formatSize', () => {

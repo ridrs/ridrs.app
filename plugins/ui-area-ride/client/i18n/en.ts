@@ -5,7 +5,7 @@ export const en = {
   title: 'Ride',
   intro: 'Ride freely: worlds, routes and Scenic videos. Pick a route, then Go.',
   filters: 'Filters',
-  filter: { flat: 'Flat', hilly: 'Hilly', short: 'Under 45 min', favourites: 'Favourites' },
+  filter: { flat: 'Flat', hilly: 'Hilly', short: 'Under 45 min', favourites: 'Favourites', downloaded: 'Downloaded' },
   worlds: 'Worlds and routes',
   noWorld: 'No world offers a route.',
   videos: 'Scenic',

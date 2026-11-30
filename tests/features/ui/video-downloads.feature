@@ -98,3 +98,16 @@ Feature: Downloading a video route
     And the simulated download goes on
     Then the route "Col de Pennes - Climb it twice!" shows the status "On this device"
     And the route card "Col de Pennes - Climb it twice!" offers no download
+
+  Scenario: The Downloaded filter lists only the routes downloaded to this device
+    When I press "Ride"
+    And I press "Downloaded"
+    Then the section "Scenic" lists 0 routes
+    And the section "Worlds and routes" lists 0 routes
+    When I press "Downloaded"
+    And I press "Download Col de Pennes - Climb it twice!"
+    Then the route "Col de Pennes - Climb it twice!" shows the status "On this device"
+    When I press "Downloaded"
+    Then the section "Scenic" lists 1 routes
+    And the section "Scenic" lists "Col de Pennes - Climb it twice!"
+    And the section "Worlds and routes" lists 0 routes

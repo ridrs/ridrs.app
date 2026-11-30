@@ -8,7 +8,7 @@ export const de: Messages = {
   title: 'Fahren',
   intro: 'Frei fahren: Welten, Routen und Scenic-Videos. Route wählen, dann Los.',
   filters: 'Filter',
-  filter: { flat: 'Flach', hilly: 'Hügelig', short: 'Unter 45 min', favourites: 'Favoriten' },
+  filter: { flat: 'Flach', hilly: 'Hügelig', short: 'Unter 45 min', favourites: 'Favoriten', downloaded: 'Heruntergeladen' },
   worlds: 'Welten und Routen',
   noWorld: 'Keine Welt bietet eine Route an.',
   videos: 'Scenic',
