@@ -213,22 +213,57 @@ export function gradeTextColour(percent: number): string {
   return percent < 10 ? '#e05263' : '#c084fc';
 }
 
+/** A corner of the elevation profile, where the remaining/total distance sits. */
+export type DistanceCorner = 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left';
+
+/** Tried in this order; on a tie the first wins, so a flat route keeps the distance at the top right. */
+const CORNERS: readonly DistanceCorner[] = ['top-right', 'top-left', 'bottom-right', 'bottom-left'];
+
+/** The size of the distance label and its distance from the profile's edges, in drawing px. */
+export interface LabelBox {
+  readonly width: number;
+  readonly height: number;
+  readonly inset: { readonly x: number; readonly y: number };
+}
+
 /**
- * Where to place the right-aligned remaining/total distance inside a profile of `width` × `height`:
- * top-right when the elevation line stays in the lower half of the right side (open sky above),
- * bottom-right when the line climbs into the upper half (open filled terrain below).
+ * The corner of a profile of `width` × `height` where the distance label collides least with the
+ * drawn elevation: every px column of the label counts 1 where the elevation line crosses it, and
+ * the share of it the terrain fills, weighted by how strongly the fill shows there (it fades out
+ * towards the foot). On a climb that is the top left, on a descent the top right, on a route high
+ * all along the foot.
  */
-export function distanceLabelAlign(
+export function distanceCorner(
   line: readonly Point[],
   width: number,
   height: number,
-): 'top' | 'bottom' {
-  const zoneStart = width * 0.55;
-  const rightPoints = line.filter((point) => point.x >= zoneStart);
-  const sample = rightPoints.length > 0 ? rightPoints : line;
-  if (sample.length === 0) return 'top';
-  const highestY = Math.min(...sample.map((point) => point.y));
-  return highestY >= height * 0.48 ? 'top' : 'bottom';
+  label: LabelBox,
+): DistanceCorner {
+  if (line.length === 0) return 'top-right';
+  const shows = (y: number) => 1 - y / height;
+  const cost = (corner: DistanceCorner) => {
+    const left = corner.endsWith('left') ? label.inset.x : width - label.inset.x - label.width;
+    const top = corner.startsWith('top') ? label.inset.y : height - label.inset.y - label.height;
+    const bottom = top + label.height;
+    let sum = 0;
+    for (let x = Math.max(0, left); x <= Math.min(width, left + label.width); x += 1) {
+      const y = profileYAt(line, x) ?? height;
+      if (y >= top && y <= bottom) sum += 1;
+      const from = Math.max(y, top);
+      if (from < bottom) sum += ((bottom - from) / label.height) * ((shows(from) + shows(bottom)) / 2);
+    }
+    return sum;
+  };
+  let best = CORNERS[0] as DistanceCorner;
+  let least = cost(best);
+  for (const corner of CORNERS.slice(1)) {
+    const c = cost(corner);
+    if (c < least - 1e-9) {
+      best = corner;
+      least = c;
+    }
+  }
+  return best;
 }
 
 /** One stretch of the profile: its outline in the drawing and its colour. */

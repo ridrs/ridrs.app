@@ -3,9 +3,11 @@ Feature: A box at the top right shows the route being ridden
   `ui-hud-gauges` adds a HUD element at the top right for the route of the ride: first its map,
   tilted a little as if seen from above and behind, with the track, where the rider is, and the
   route's single-line title alone (no label) on a soft scrim along the map's top edge; the map goes
-  on downwards without a dividing line and is the background of the elevation profile below it, with the part ridden, where the rider is along it, and the remaining distance,
-  large, beside the total distance, placed top or bottom aligned so it does not collide with the
-  elevation line. The map is a real map where the page can
+  on downwards without a dividing line and is the background of the elevation profile below it, with the part ridden, where the rider is along it (a line from the foot of the
+  profile up to the elevation line, not above it), and the remaining distance, large, beside the
+  total distance, placed in the corner of the profile (top or bottom, left or right) where it
+  collides least with the drawn elevation. Below the elevation drawing a strip stays free, so the
+  map's attribution reads under it. The map is a real map where the page can
   draw one (ADR 0097): OpenFreeMap's tiles, leaning back, the camera following the rider. Where it
   cannot (no WebGL, as in these headless scenarios, or offline), the map is the GPX track of the
   route's ride package (ADR 0094) alone, on a plane leaning back. The profile draws the route
@@ -66,13 +68,23 @@ Feature: A box at the top right shows the route being ridden
     Then the route profile marks the rider at 25 % of the route
     And the route profile shows the distance "0.9 / 1.2 km"
 
-  Scenario: The distance inside the profile aligns bottom when the route ends high
+  Scenario: The profile leaves a strip below the elevation drawing for the map's attribution
     When "test-device" asks to start a ride on the landscape "fixture-route-box/landscape" along the route "hill"
-    Then the route profile aligns its distance at the "bottom"
+    Then the route profile leaves a strip of at least 14 px below its elevation drawing
 
-  Scenario: The distance inside the profile aligns top when the route ends low
-    When "test-device" asks to start a ride on the landscape "fixture-route-box/landscape" along the route "out-and-back"
-    Then the route profile aligns its distance at the "top"
+  Scenario: The line marking the rider goes from the foot of the profile up to the elevation line only
+    Given "test-device" asks to start a ride on the landscape "fixture-route-box/landscape" along the route "hill"
+    When the physics reports a road gradient of 4.5 % after 600 m
+    Then the route profile's rider line ends at the elevation line
+    And the route profile's rider line starts at the foot of the elevation drawing
+
+  Scenario: On a climb the distance sits at the top left, where the profile is low
+    When "test-device" asks to start a ride on the landscape "fixture-route-box/landscape" along the route "hill"
+    Then the route profile places its distance at the "top-left"
+
+  Scenario: On a flat route the distance sits at the top right
+    When "test-device" asks to start a ride on the landscape "fixture-route-box/landscape" along the route "flat"
+    Then the route profile places its distance at the "top-right"
 
   Scenario: A ride without a route hides the route box
     When I start a free ride

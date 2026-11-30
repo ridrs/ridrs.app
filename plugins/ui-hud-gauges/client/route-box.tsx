@@ -17,7 +17,7 @@ import { messages } from './i18n/index.ts';
 import { canDrawMap, LiveMap, MAP_ATTRIBUTION } from './live-map.tsx';
 import { useRideRoute, useTrack, useTrackOffset } from './ride-route.ts';
 import {
-  distanceLabelAlign,
+  distanceCorner,
   fitPlaces,
   indexAtDistance,
   measureTrack,
@@ -32,6 +32,11 @@ const MAP = { width: WIDTH, height: 252, pad: 18 } as const;
 /** What shows of the map once it leans back: the plane's foot stays, its top recedes. */
 const MAP_VIEW = 164;
 const PROFILE = { width: WIDTH, height: 76 } as const;
+/**
+ * The strip below the elevation drawing: the map's attribution reads in it, under the profile
+ * rather than over it, with a little space above.
+ */
+const PROFILE_FOOT = 18;
 /** Points of the track the map draws at most: enough for its size, cheap to redraw. */
 const MAX_POINTS = 400;
 /** The lines of the map's ground grid; below the plane's foot it goes on under the profile. */
@@ -238,13 +243,14 @@ function RouteMap({
       <span
         style={{
           position: 'absolute',
-          // Bottom left: the distance takes the right of the profile.
+          // In the strip below the profile's drawing.
           left: 8,
           bottom: 3,
           fontSize: 8,
           lineHeight: 1.2,
-          color: 'rgb(255 255 255 / .62)',
-          textShadow: '0 1px 2px rgb(0 0 0 / .85)',
+          // Required by the data's licences, so it stays legible, but recedes behind the profile.
+          color: 'rgb(255 255 255 / .4)',
+          textShadow: '0 1px 2px rgb(0 0 0 / .5)',
         }}
       >
         {MAP_ATTRIBUTION}
@@ -266,14 +272,34 @@ function RemainingDistance({
   const km = (meters: number) => localizeNumber(formatDecimal(meters / 1000, 1), language);
   return (
     <>
-      <span style={{ fontSize: 22, fontWeight: 600, letterSpacing: '-.01em', color: '#ffffff' }}>
+      <span style={{ fontSize: REMAINING_SIZE, fontWeight: 600, letterSpacing: '-.01em', color: '#ffffff' }}>
         {km(Math.max(0, remaining))}
       </span>
-      <span style={{ fontSize: 13, fontWeight: 500, color: 'rgb(241 245 249 / .78)' }}>
+      <span style={{ fontSize: TOTAL_SIZE, fontWeight: 500, color: 'rgb(241 245 249 / .78)' }}>
         {` / ${km(total)} km`}
       </span>
     </>
   );
+}
+
+/** Text sizes of the distance; the large remaining distance and the total beside it. */
+const REMAINING_SIZE = 22;
+const TOTAL_SIZE = 13;
+/** How far the distance keeps from the profile's edges. */
+const DISTANCE_INSET = { x: 12, y: 7 } as const;
+/** Width of a character of the monospaced distance, as a share of its size. */
+const MONO_ADVANCE = 0.62;
+
+/**
+ * The box the distance takes, sized for the route's total in both places: the remaining distance
+ * never has more digits, so the corner does not change during the ride.
+ */
+function distanceBox(total: string) {
+  return {
+    width: Math.ceil(total.length * REMAINING_SIZE * MONO_ADVANCE + ` / ${total} km`.length * TOTAL_SIZE * MONO_ADVANCE),
+    height: REMAINING_SIZE,
+    inset: DISTANCE_INSET,
+  };
 }
 
 const DISTANCE_TEXT = {
@@ -287,8 +313,10 @@ const DISTANCE_TEXT = {
 /**
  * Full-bleed elevation profile laid over the foot of the map (`overMap`), with no line between
  * them: its grade-coloured terrain fades cleanly to transparent via an SVG mask, the rider dot
- * rides on the elevation curve, and the remaining/total distance sits as flat text without a
- * nested capsule.
+ * rides on the elevation curve with a line from the drawing's foot up to it, and the
+ * remaining/total distance sits as flat text without a nested capsule, in the corner where it
+ * collides least with the elevation. A strip below the drawing stays free for the map's
+ * attribution.
  */
 function RouteProfile({
   offer,
@@ -312,7 +340,16 @@ function RouteProfile({
     distance === undefined || offer.distance <= 0 ? undefined : Math.min(Math.max(distance / offer.distance, 0), 1);
   const x = at === undefined ? undefined : at * PROFILE.width;
   const riderY = x === undefined ? undefined : (profileYAt(line, x) ?? 4);
-  const align = useMemo(() => distanceLabelAlign(line, PROFILE.width, PROFILE.height), [line]);
+  const corner = useMemo(
+    () =>
+      distanceCorner(
+        line,
+        PROFILE.width,
+        PROFILE.height,
+        distanceBox(localizeNumber(formatDecimal(offer.distance / 1000, 1), language)),
+      ),
+    [line, offer.distance, language],
+  );
 
   return (
     <div
@@ -320,8 +357,8 @@ function RouteProfile({
       {...(at === undefined ? {} : { 'data-at': String(at) })}
       style={{
         position: 'relative',
-        height: PROFILE.height,
-        ...(overMap ? { marginTop: -PROFILE.height } : {}),
+        height: PROFILE.height + PROFILE_FOOT,
+        ...(overMap ? { marginTop: -(PROFILE.height + PROFILE_FOOT) } : {}),
       }}
     >
       <svg
@@ -333,7 +370,9 @@ function RouteProfile({
       >
         <defs>
           <linearGradient id={fadeId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#ffffff" stopOpacity={0.72} />
+            {/* Solid most of the way down; it fades out only near the foot, above the attribution strip. */}
+            <stop offset="0%" stopColor="#ffffff" stopOpacity={0.92} />
+            <stop offset="65%" stopColor="#ffffff" stopOpacity={0.7} />
             <stop offset="100%" stopColor="#ffffff" stopOpacity={0} />
           </linearGradient>
           <mask id={maskId}>
@@ -341,15 +380,24 @@ function RouteProfile({
           </mask>
         </defs>
         <g mask={`url(#${maskId})`}>
-          {stretches.map((stretch) => (
-            <polygon
-              key={stretch.from}
-              points={stretch.polygon}
-              fill={stretch.colour}
-              stroke={stretch.colour}
-              strokeWidth={0.6}
-              opacity={at !== undefined && stretch.to <= at ? 0.95 : 0.56}
-            />
+          {/* Opacity per group, not per stretch: where neighbouring stretches overlap, no darker seam shows. */}
+          {[
+            { key: 'ahead', ridden: false, opacity: 0.78 },
+            { key: 'ridden', ridden: true, opacity: 1 },
+          ].map((part) => (
+            <g key={part.key} opacity={part.opacity}>
+              {stretches
+                .filter((stretch) => (at !== undefined && stretch.to <= at) === part.ridden)
+                .map((stretch) => (
+                  <polygon
+                    key={stretch.from}
+                    points={stretch.polygon}
+                    fill={stretch.colour}
+                    stroke={stretch.colour}
+                    strokeWidth={0.6}
+                  />
+                ))}
+            </g>
           ))}
         </g>
         <polyline
@@ -361,7 +409,15 @@ function RouteProfile({
         />
         {x === undefined || riderY === undefined ? null : (
           <g>
-            <line x1={x} y1={0} x2={x} y2={PROFILE.height} stroke="var(--ridrs-accent)" strokeWidth={1.4} />
+            <line
+              data-testid="route-profile-rider-line"
+              x1={x}
+              y1={riderY}
+              x2={x}
+              y2={PROFILE.height}
+              stroke="var(--ridrs-accent)"
+              strokeWidth={1.4}
+            />
             <circle
               data-testid="route-profile-rider"
               cx={x}
@@ -377,12 +433,14 @@ function RouteProfile({
       {offer.distance > 0 ? (
         <span
           data-testid="route-distance"
-          data-align={align}
+          data-corner={corner}
           style={{
             ...DISTANCE_TEXT,
             position: 'absolute',
-            right: 12,
-            ...(align === 'top' ? { top: 7 } : { bottom: 7 }),
+            ...(corner.endsWith('left') ? { left: DISTANCE_INSET.x } : { right: DISTANCE_INSET.x }),
+            ...(corner.startsWith('top')
+              ? { top: DISTANCE_INSET.y }
+              : { bottom: PROFILE_FOOT + DISTANCE_INSET.y }),
           }}
         >
           <RemainingDistance remaining={offer.distance - (distance ?? 0)} total={offer.distance} language={language} />
@@ -443,7 +501,7 @@ export function RouteBoxView({ ctx }: { readonly ctx: UiContext }) {
         <RouteMap
           track={track}
           title={offer.title}
-          under={hasProfile ? PROFILE.height : 0}
+          under={hasProfile ? PROFILE.height + PROFILE_FOOT : 0}
           {...(placed ? { position: placed } : {})}
         />
       ) : (

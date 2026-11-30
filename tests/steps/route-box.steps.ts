@@ -172,16 +172,62 @@ Then(
 );
 
 Then(
-  'the route profile aligns its distance at the {string}',
-  async function (this: RidrsWorld, align: string) {
+  'the route profile places its distance at the {string}',
+  async function (this: RidrsWorld, corner: string) {
     const profile = await within(await box(this)).findByTestId('route-profile');
     await waitFor(() => {
       const dist = within(profile).getByTestId('route-distance');
-      assert.equal(dist.dataset.align, align);
+      assert.equal(dist.dataset.corner, corner);
     });
   },
 );
 
+Then(
+  'the route profile leaves a strip of at least {int} px below its elevation drawing',
+  async function (this: RidrsWorld, strip: number) {
+    const profile = await within(await box(this)).findByTestId('route-profile');
+    const drawing = profile.querySelector('svg');
+    assert.ok(drawing, 'Expected the elevation drawing');
+    const total = Number.parseFloat(profile.style.height);
+    const drawn = Number.parseFloat(drawing.getAttribute('height') ?? '');
+    assert.ok(
+      total - drawn >= strip,
+      `Expected at least ${strip} px below the drawing, got ${total - drawn} (profile ${total}, drawing ${drawn})`,
+    );
+  },
+);
+
+async function riderLine(world: RidrsWorld) {
+  const profile = await within(await box(world)).findByTestId('route-profile');
+  return waitFor(() => {
+    const line = within(profile).getByTestId('route-profile-rider-line');
+    const dot = within(profile).getByTestId('route-profile-rider');
+    const drawing = profile.querySelector('svg');
+    assert.ok(drawing, 'Expected the elevation drawing');
+    return { line, dot, drawing };
+  });
+}
+
+Then(
+  "the route profile's rider line ends at the elevation line",
+  async function (this: RidrsWorld) {
+    const { line, dot } = await riderLine(this);
+    const top = Math.min(Number(line.getAttribute('y1')), Number(line.getAttribute('y2')));
+    assert.ok(
+      Math.abs(top - Number(dot.getAttribute('cy'))) < 0.01,
+      `Expected the line to end at the elevation line (${dot.getAttribute('cy')}), got ${top}`,
+    );
+  },
+);
+
+Then(
+  "the route profile's rider line starts at the foot of the elevation drawing",
+  async function (this: RidrsWorld) {
+    const { line, drawing } = await riderLine(this);
+    const foot = Math.max(Number(line.getAttribute('y1')), Number(line.getAttribute('y2')));
+    assert.equal(foot, Number(drawing.getAttribute('height')));
+  },
+);
 Then(
   'the route map draws a track of {int} points',
   async function (this: RidrsWorld, count: number) {

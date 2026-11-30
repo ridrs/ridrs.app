@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import {
-  distanceLabelAlign,
+  distanceCorner,
   fitPlaces,
   gradeColour,
   gradeTextColour,
@@ -95,12 +95,26 @@ describe('profileOf', () => {
   });
 });
 
-describe('distanceLabelAlign', () => {
-  it('aligns bottom when the route climbs high toward the end, top when it finishes low', () => {
-    const highEnd = profileOf([100, 105, 115, 130, 145], 2000, 276, 52).line;
-    const lowEnd = profileOf([100, 120, 140, 115, 100], 2000, 276, 52).line;
-    expect(distanceLabelAlign(highEnd, 276, 52)).toBe('bottom');
-    expect(distanceLabelAlign(lowEnd, 276, 52)).toBe('top');
+describe('distanceCorner', () => {
+  const W = 344;
+  const H = 76;
+  const label = { width: 136, height: 22, inset: { x: 12, y: 7 } };
+  const corner = (elevations: number[]) => distanceCorner(profileOf(elevations, 2000, W, H).line, W, H, label);
+
+  it('takes the top left on a climb, where the profile is low', () => {
+    expect(corner([100, 105, 115, 130, 145])).toBe('top-left');
+  });
+
+  it('takes the top right on a descent, where the profile is low', () => {
+    expect(corner([145, 130, 115, 105, 100])).toBe('top-right');
+  });
+
+  it('keeps the top right on a flat route', () => {
+    expect(corner([100, 100, 100, 100, 100])).toBe('top-right');
+  });
+
+  it('goes to the bottom when the profile is high all along, where its fill fades out', () => {
+    expect(corner([100, 140, 140, 140, 140, 140, 140, 140, 140, 100])).toMatch(/^bottom-/);
   });
 });
 
