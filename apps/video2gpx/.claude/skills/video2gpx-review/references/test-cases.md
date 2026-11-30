@@ -80,6 +80,13 @@ File `review/tests/<name>.cps.json`:
  {"name": "Tunnel de Magnan south portal", "t": 760, "lat": 43.6942, "lon": 7.2401, "tol_m": 100, "why": "portal 759-761"}]
 ```
 
+## Speed windows (stops and crawls)
+
+A stop read as riding moves the GPX only metres, so checkpoints cannot see it. For such a cause add `expect.speed_windows` to case.json:
+`[[t0, t1, max_kmh], …]` in clip seconds, where the frames show the vehicle standing or crawling. `run_tests.py` scores each window as the
+mean speed of the result there (distance / time) and counts it like a checkpoint. Example: `gardena-corvara-pedestrian-stop`,
+`[[176, 180, 3]]` (a pedestrian crossing in front of a standing motorcycle, A36).
+
 ## Kinds and expectations
 
 | kind | from | today | after a good fix |

@@ -66,6 +66,20 @@ def test_plan_and_spans():
     assert SS.refill(runs, tested) == [202.5, 203.0, 203.5, 204.0, 204.5, 205.0]
 
 
+
+def test_thin_vms_is_a_candidate(tmp_path):
+    """the cheap gate: a window whose vms is not slow but thin (few road inliers: a pedestrian in front of a standing camera is all the destatic
+    filter leaves) goes to the cell test too; a normal window does not"""
+    d = tmp_path / "out"
+    (d / "motion").mkdir(parents=True)
+    t = np.arange(0.05, 80.0, 0.1)
+    inl = np.where((t >= 50.0) & (t < 52.0), 15, 180)        # 0.08 x median
+    rel = np.where((t >= 50.0) & (t < 52.0), 6e-3, 1e-2)       # 0.6 x median: above STILL_GATE_REL
+    rows = ["frame,time,corners,tracked,inliers,rms_px,s,c,yaw,pitch,roll,diff,rel_speed"]
+    rows += [f"{i + 1},{x:.4f},200,190,{n},0.1,{r * 0.1:.6e},0,0,0,0,3.0,{r:.6e}" for i, (x, n, r) in enumerate(zip(t, inl, rel))]
+    (d / "motion" / "motion.csv").write_text("\n".join(rows) + "\n")
+    assert SS.candidates(d).tolist() == [50.0, 50.5, 51.0, 51.5]
+
 def _project(tmp_path, still, phantom=(30.0, 40.0)):
     """motion.csv at 10 Hz, 3 nominal m/s, phantom speed inside `phantom` (passing traffic), and rotation/standstill.json"""
     d = tmp_path / "out"

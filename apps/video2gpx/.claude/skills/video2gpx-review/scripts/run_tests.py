@@ -9,7 +9,7 @@
 --seed TAG --from-step refine   copy the finished run of tag TAG and rerun only from that step (the change must not touch earlier steps).
 
 Each case runs `rsm.pipeline run` on its clip under scripts/heavy.sh (one heavy job at a time, memguard) and is scored:
-checkpoints hit (distance <= tol_m at the checkpoint second), focus confidence, verdict, wall time. PASS = all checkpoints hit.
+checkpoints hit (distance <= tol_m at the checkpoint second), speed windows (expect.speed_windows: mean speed <= max_kmh), focus confidence, verdict, wall time. PASS = all checkpoints hit.
 Results: _testsuite/_results/<tag>.md and .json, plus a comparison with each case's baseline.json.
 """
 from __future__ import annotations
@@ -74,11 +74,20 @@ def score(case: dict, out: Path) -> dict:
         rows.append(dict(name=f"no backtrack {w0:.0f}-{w1:.0f} s (chord >= 15 m{f', path turn <= {mx:.0f} deg' if mx else ''})", t=None, dist_m=ch, tol_m=15.0,
                          path_turn_deg=tot, max_turn_deg=mx, ok=ok, conf=None, start_frame=False, kind="no_backtrack"))
         scored = [r for r in rows if not r["start_frame"]]
+    for w in (case.get("expect") or {}).get("speed_windows", []):
+        # [t0, t1, max_kmh] clip seconds where the frames show a standstill or a crawl: the mean speed of the result there (distance / time) must
+        # stay at or below max_kmh (a stop read as riding moves the GPX only metres, so the checkpoints cannot see it)
+        w0, w1, mx = float(w[0]), float(w[1]), float(w[2])
+        a0, a1 = np.interp([w0, w1], R["t"], R["s"])
+        v = round(float((a1 - a0) / max(w1 - w0, 1e-6) * 3.6), 1)
+        rows.append(dict(name=f"speed {w0:.1f}-{w1:.1f} s <= {mx:.0f} km/h", t=None, dist_m=None, speed_kmh=v, tol_m=None, max_kmh=mx, ok=v <= mx,
+                         conf=None, start_frame=False, kind="speed"))
+        scored = [r for r in rows if not r["start_frame"]]
     if (case.get("expect") or {}).get("no_backtrack"):
         rows.append(dict(name="no backtrack in focus (min chord over 40 m >= 15 m)", t=None, dist_m=chord, tol_m=15.0, ok=chord is not None and chord >= 15.0,
                          conf=None, start_frame=False, kind="no_backtrack"))
         scored = [r for r in rows if not r["start_frame"]]
-    return dict(checkpoints=rows, min_chord_m=chord, cp_ok=sum(r["ok"] for r in scored), cp_n=len(scored), cp_max_m=max([r["dist_m"] for r in scored if r.get("kind") != "no_backtrack"] or [0.0]),
+    return dict(checkpoints=rows, min_chord_m=chord, cp_ok=sum(r["ok"] for r in scored), cp_n=len(scored), cp_max_m=max([r["dist_m"] for r in scored if r.get("kind") not in ("no_backtrack", "speed")] or [0.0]),
                 focus_conf=round(float(R["conf"][sel].mean()), 3) if sel.any() else None, conf_mean=round(float(R["conf"][~R["extrap"]].mean()), 3),
                 verdict=pj.get("verdict"), vehicle=(pj.get("effective") or {}).get("vehicle"),
                 step_seconds={k: v.get("seconds") for k, v in (pj.get("steps") or {}).items()})
