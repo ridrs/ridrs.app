@@ -488,6 +488,9 @@ ROT_X0_ROAD = True
 X0_MIN_S = 1e-4
 X0_MAX_RMS = 0.8
 X0_MIN_PAIRS = 100
+# A37 (2026-11-30): traffic that wins a clean road fit, found where the road-flow yaw contradicts the far yaw (pipeline/yawtraffic.py); the rotation
+# step re-picks the motion csv there (vmsx.interpret.repick) before it builds its series. False: off, motion.csv as the motion step wrote it.
+TRAFFIC_YAW_ON = True
 
 # --- the running horizon by vehicle (docs/STUDY_curve_distance_balance.md, variant B, maintainer 2026-11-21): A24 only for motor vehicles. A motor vehicle on a
 # pass road needs it (Gotthard: without it the checkpoints reach 84 m); on a bike the speed follows the horizon's noise and the route lags (Pontaix: along p90

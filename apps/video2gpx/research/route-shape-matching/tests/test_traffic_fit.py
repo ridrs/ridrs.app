@@ -159,6 +159,19 @@ def test_overlay_marks_every_fit_point_ignored_but_not_as_traffic_when_the_pair_
     assert (codes == IGNORED).sum() == int(fit.inliers.sum()) == info["n_ignored"] and (codes == TRAFFIC).sum() == 0
 
 
+def test_overlay_marks_every_fit_point_as_traffic_when_the_fit_is_a_vehicle():
+    """A37: `pick` -2, the yaw found traffic and no candidate is at the road speed: the plain fit is the vehicle, every point of it is traffic,
+    also when its rms is above the gate limit (the pair is dropped as a vehicle, not as a soft frame)"""
+    from rsm.pipeline.insight import IGNORED, TRAFFIC, traffic_points
+    mid, flow, _ = scene()
+    fit = M.fit_fixed_horizon(mid, flow, W / 2, H / 2, HZ, M.MIN_RESIDUAL)
+    cands = M.candidates(mid, flow, W / 2, H / 2, HZ, 1.0, seed=7)
+    for rms in (fit.rms, 2.5):
+        codes, info = traffic_points(mid, flow, W / 2, H / 2, HZ, 1.0, fit.inliers, _stored(fit, cands, -2, rms), 0.8)
+        assert info["state"] == "vehicle" and info["pick"] == -2 and (codes == IGNORED).sum() == 0
+        assert (codes == TRAFFIC).sum() == int(fit.inliers.sum()) == info["n_traffic"]
+
+
 def test_overlay_leaves_a_plain_road_pair_alone():
     from rsm.pipeline.insight import traffic_points
     mid, flow, _ = scene(n_car=0)

@@ -110,8 +110,9 @@ function drawMotion(c: CanvasRenderingContext2D, pic: Rect, f: InspectFrame) {
     arrow(c, px, py, dx * k * GAIN.motion, dy * k * GAIN.motion, COL.inlier, 1.5); dot(c, px, py, 2.4, COL.inlier);
   }
   const tr = m.traffic;
-  if (tr && (tr.state === "replaced" || tr.state === "rejected"))
-    label(c, tr.state === "rejected" ? "Fit ungenau: Bildpaar ignoriert (grau)" : "Verkehr erkannt: magenta ignoriert", pic.x + 6, pic.y + 18, tr.state === "rejected" ? COL.ignored : COL.traffic);
+  if (tr && (tr.state === "replaced" || tr.state === "rejected" || tr.state === "vehicle"))
+    label(c, tr.state === "rejected" ? "Fit ungenau: Bildpaar ignoriert (grau)" : tr.state === "vehicle" ? "Fahrzeug im Fit: Bildpaar verworfen (magenta)" : "Verkehr erkannt: magenta ignoriert",
+      pic.x + 6, pic.y + 18, tr.state === "rejected" ? COL.ignored : COL.traffic);
 }
 
 /** the band whose points are drawn: the one the series uses, else the first with a fit, else the widest */

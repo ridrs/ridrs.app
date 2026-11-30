@@ -93,6 +93,12 @@ ALT_THR_SLOPE = 2.5
 ALT_REF_S = 1.5
 ALT_REF_N = 30
 ALT_TOL = 0.3
+#: A run of suspects (`suspects` of `pick_alternatives`, A37) takes the clean pairs out of the reference; with fewer than 5 of them on both sides
+#: within ALT_REF_S the reference is looked for within ALT_REF_S_WIDE instead. Before, such a pair kept its plain fit (`pick` -1), and in a suspect
+#: run that is the vehicle: Amalfi LnUHU2pJVjA 1877.3-1878.3 s, a car passing close on the left, read 1.1-1.4 x the median instead of 0.45-0.5.
+#: Known cost: a reference over +-4 s smooths a real short braking too (Amalfi 2828, 2493, 4883 s: dips during oncoming traffic lifted; at 2828 s
+#: the frames show steady motion, the other two are unclear).
+ALT_REF_S_WIDE = 4.0
 
 #: Running horizon (2026-11-20). On pass roads filmed from a car the camera holds level while the road tilts: the road's horizon wanders with the
 #: grade (Gotthard WBai5dLao38: focus of expansion −300 rows per unit grade, r −0.74, about 21 rows at 7 %), and the one calibrated row read the
@@ -512,7 +518,9 @@ def calibrate_noise(path: str, height: int, horizon: float, top: int, bottom: in
 
 
 #: `alts`: the candidate road fits of a pair with a bad fit (ALT_*), ';'-separated 's c yaw pitch roll inliers rms', the first one the plain fit;
-#: `pick` (written by `pick_alternatives`): '' no candidates, 0 the plain fit kept, k the k-th candidate replaced it, -1 none fits the road speed.
+#: `pick` (written by `pick_alternatives`): '' no candidates, 0 the plain fit kept, k the k-th candidate replaced it, -1 none fits the road speed,
+#: -2 none fits and the pair is a traffic suspect (A37): its plain fit is the vehicle, so s, c, yaw, pitch, roll and rel_speed are emptied (gating
+#: sees no fit); inliers, rms and `alts` stay for the overlay.
 COLUMNS = ['frame', 'time', 'corners', 'tracked', 'inliers', 'rms_px', 's', 'c', 'yaw', 'pitch', 'roll', 'diff', 'rel_speed', 'alts', 'pick']
 
 
@@ -567,10 +575,11 @@ def pair_row(tracker: Tracker, prev: np.ndarray, frame: np.ndarray, idx: int, t:
 
 
 def fit_row(idx: int, t: float, diff: float, first, fallback, horizon: float, min_res: float, dt: float, width: int, height: int, scale: float,
-            seed0: int = 0, alt_thr: float | None = None) -> list:
+            seed0: int = 0, alt_thr: float | None = None, force_alts: bool = False) -> list:
     """The csv row (COLUMNS) of one pair from its tracked points: `first()` / `fallback()` -> (corners, midpoints, flow); the fit takes the points
     BELOW_HORIZON under `horizon` and falls back to `fallback` (None: none) when `first` gives no fit. Shared by `pair_row` (points tracked in the
-    frames) and vmsx.interpret (points from the extraction)."""
+    frames) and vmsx.interpret (points from the extraction). `force_alts`: candidates whatever the rms, and the column `alts` written even with no
+    candidate (the plain fit alone): a traffic suspect (vmsx.interpret.repick, A37)."""
     corners, mid, flow = first()
     mid, flow = below_horizon(mid, flow, horizon, height)
     fit = fit_fixed_horizon(mid, flow, width / 2, height / 2, horizon, min_res) if len(mid) >= MIN_INLIERS else None
@@ -582,9 +591,9 @@ def fit_row(idx: int, t: float, diff: float, first, fallback, horizon: float, mi
         return [idx, f'{t:.4f}', corners, len(mid), 0, '', '', '', '', '', '', f'{diff:.3f}', '', '', '']
     s, c, a, b, r = fit.params[:5]
     alts = ''
-    if ALT_TRIGGER > 0 and fit.rms > ALT_TRIGGER * scale:
+    if ALT_TRIGGER > 0 and (force_alts or fit.rms > ALT_TRIGGER * scale):
         cands = candidates(mid, flow, width / 2, height / 2, horizon, scale, seed=int(idx) + int(seed0), thr=alt_thr)
-        if cands:
+        if cands or force_alts:
             alts = ';'.join([_alt_text(fit.params, int(fit.inliers.sum()), fit.rms)] + [_alt_text(p, k, e) for p, k, e in cands])
     return [
         idx, f'{t:.4f}', corners, len(mid), int(fit.inliers.sum()), f'{fit.rms:.4f}',
@@ -592,10 +601,73 @@ def fit_row(idx: int, t: float, diff: float, first, fallback, horizon: float, mi
     ]
 
 
-def pick_alternatives(csv_path: str, scale: float = 1.0) -> dict:
+PLAIN_COLS = ('s', 'c', 'yaw', 'pitch', 'roll', 'inliers', 'rms_px')       # the order of an `alts` entry
+
+
+def pair_interval(rows: list, head: list) -> float:
+    """the pair interval of the csv rows (s / rel_speed of the fitted rows; the median time step without any)"""
+    idt, iv, it = head.index('s'), head.index('rel_speed'), head.index('time')
+    sp = np.array([float(r[idt]) if r[idt] != '' else np.nan for r in rows])
+    v = np.array([float(r[iv]) if r[iv] != '' else np.nan for r in rows])
+    ok = np.isfinite(sp) & np.isfinite(v) & (np.abs(v) > 0) & (np.abs(sp) > 0)
+    if ok.any():
+        return float(np.median(sp[ok] / v[ok]))
+    t = np.array([float(r[it]) for r in rows])
+    return float(np.median(np.diff(t))) if len(t) > 1 else 1.0
+
+
+def frame_interval(rows: list, head: list) -> float:
+    """the pair interval from the columns no pick touches (frame, time): seconds per frame over the whole csv x the frame step; the same on every
+    rerun, so a restored rel_speed does not drift in its last digit"""
+    it, ifr = head.index('time'), head.index('frame')
+    if len(rows) < 2:
+        return 1.0
+    f = np.array([int(r[ifr]) for r in rows])
+    t = np.array([float(r[it]) for r in rows])
+    return float((t[-1] - t[0]) / (f[-1] - f[0]) * np.median(np.diff(f))) if f[-1] > f[0] else 1.0
+
+
+def restore_plain(rows: list, head: list, dt_pair: float, scale: float = 1.0) -> int:
+    """undo an earlier pick in place, back to the rows as the motion step wrote them (A37): every picked row (column `pick` not empty) gets its
+    plain fit back from the first `alts` entry and an empty `pick`; candidates a re-pick added (`fit_row` force_alts) are dropped again: the motion
+    step writes `alts` only above ALT_TRIGGER and with at least one candidate. `scale`: frame height / 360. -> rows restored"""
+    ia, ip, iv = head.index('alts'), head.index('pick'), head.index('rel_speed')
+    n = 0
+    for r in rows:
+        if r[ip] == '' or r[ia] == '':
+            continue
+        al = r[ia].split(';')
+        x = al[0].split()
+        for name, val in zip(PLAIN_COLS, x):
+            r[head.index(name)] = val
+        r[iv] = f'{float(x[0]) / dt_pair:.6e}'
+        r[ip] = ''
+        if len(al) < 2 or float(x[6]) <= ALT_TRIGGER * scale:
+            r[ia] = ''
+        n += 1
+    return n
+
+
+def write_plain(src: str, dst: str, scale: float = 1.0) -> None:
+    """a copy of the motion csv `src` with every pick undone (`restore_plain`): the road-flow fits as the motion step made them"""
+    with open(src, newline='') as fh:
+        rd = csv.reader(fh)
+        head = next(rd)
+        rows = list(rd)
+    if 'alts' in head:
+        restore_plain(rows, head, frame_interval(rows, head), scale)
+    with open(dst, 'w', newline='') as fh:
+        w = csv.writer(fh)
+        w.writerow(head)
+        w.writerows(rows)
+
+
+def pick_alternatives(csv_path: str, scale: float = 1.0, suspects: np.ndarray | None = None) -> dict:
     """rewrite `csv_path` in place: every pair with candidates (column `alts`) gets the candidate closest to the road speed around it (see ALT_REF_*),
     or keeps its plain fit (`pick` 0 / -1). A pair whose plain fit is not worse than the video's own level (ALT_TRIGGER_REL) keeps its plain fit
     (`pick` 0, counted as kept) and counts as clean. `scale`: frame height / 360, as for ALT_TRIGGER. A csv without the column is left as it is.
+    `suspects` (bool per row, A37): traffic suspects, never clean pairs of the reference and never quiet; one whose candidates all miss the road
+    speed gets `pick` -2 and loses its fit. An earlier pick is undone first (`restore_plain`), so the result does not depend on it.
     -> counts (+ `trigger`, the rms limit in px, when it follows the video)"""
     with open(csv_path, newline='') as fh:
         rd = csv.reader(fh)
@@ -605,6 +677,9 @@ def pick_alternatives(csv_path: str, scale: float = 1.0) -> dict:
         return dict(candidates=0)
     ia, ip, it, iv, idt = head.index('alts'), head.index('pick'), head.index('time'), head.index('rel_speed'), head.index('s')
     n = len(rows)
+    dt_pair = pair_interval(rows, head)                 # the pair interval of the rows
+    restored = restore_plain(rows, head, frame_interval(rows, head), scale)
+    sus = np.zeros(n, bool) if suspects is None else np.asarray(suspects, bool)
     t = np.array([float(r[it]) for r in rows])
     v = np.array([float(r[iv]) if r[iv] != '' else np.nan for r in rows])
     has = np.array([r[ia] != '' for r in rows])
@@ -613,24 +688,28 @@ def pick_alternatives(csv_path: str, scale: float = 1.0) -> dict:
     trig = ALT_TRIGGER_REL * float(np.nanmedian(plain_rms)) if np.isfinite(plain_rms).any() else 0.0
     quiet = np.zeros(n, bool)
     if trig > ALT_TRIGGER * scale:
-        quiet = has & (plain_rms <= trig)
-    clean = (~has | quiet) & np.isfinite(v)
+        quiet = has & (plain_rms <= trig) & ~sus
+    clean = (~has | quiet) & ~sus & np.isfinite(v)
     tc, vc = t[clean], v[clean]
     vmed = float(np.median(vc[vc > 0])) if (vc > 0).any() else 0.0
-    sp = np.array([float(r[idt]) if r[idt] != '' else np.nan for r in rows])
-    ok = np.isfinite(sp) & np.isfinite(v) & (np.abs(v) > 0) & (np.abs(sp) > 0)
-    dt_pair = float(np.median(sp[ok] / v[ok])) if ok.any() else (float(np.median(np.diff(t))) if n > 1 else 1.0)   # the pair interval of the rows
     out = dict(candidates=int(has.sum()), replaced=0, kept=int(quiet.sum()), none=0)
+    if suspects is not None:
+        out.update(suspects=int(sus.sum()), vehicle=0)
+    if restored:
+        out['restored'] = restored
     if quiet.any():
         out['trigger'] = round(trig, 4)
         for k in np.flatnonzero(quiet):
             rows[k][ip] = '0'
     for k in np.flatnonzero(has & ~quiet):
         j = int(np.searchsorted(tc, t[k]))
-        bi = np.arange(max(0, j - ALT_REF_N), j)
-        bi = bi[tc[bi] >= t[k] - ALT_REF_S]
-        ai = np.arange(j, min(len(tc), j + ALT_REF_N))
-        ai = ai[tc[ai] <= t[k] + ALT_REF_S]
+        for span in (ALT_REF_S, ALT_REF_S_WIDE):
+            bi = np.arange(max(0, j - ALT_REF_N), j)
+            bi = bi[tc[bi] >= t[k] - span]
+            ai = np.arange(j, min(len(tc), j + ALT_REF_N))
+            ai = ai[tc[ai] <= t[k] + span]
+            if len(bi) >= 5 or len(ai) >= 5:
+                break
         r = rows[k]
         if len(bi) < 5 and len(ai) < 5:
             r[ip] = '-1'
@@ -647,7 +726,13 @@ def pick_alternatives(csv_path: str, scale: float = 1.0) -> dict:
         err = np.abs(s_rel - ref)
         best = int(np.argmin(err))
         if err[best] > ALT_TOL * max(abs(ref), 0.1 * vmed):
-            r[ip] = '-1'
+            if sus[k]:                  # the plain fit is the vehicle: no fit for gating; the candidates stay for the overlay
+                r[ip] = '-2'
+                for name in ('s', 'c', 'yaw', 'pitch', 'roll', 'rel_speed'):
+                    r[head.index(name)] = ''
+                out['vehicle'] += 1
+            else:
+                r[ip] = '-1'
             out['none'] += 1
         elif best == 0:
             r[ip] = '0'
