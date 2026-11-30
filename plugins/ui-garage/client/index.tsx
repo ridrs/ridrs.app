@@ -4,11 +4,12 @@ import { activityStateChangedEvent, equipmentBicycleChangedEvent } from '@ridrs/
 import { ActionButton, iconStyle, PREVIEW_CSS, reactComponent, useBack, userDocument } from '@ridrs/ui-preview';
 import { localizeNumber, type UiContext } from '@ridrs/ui-sdk';
 import { useLanguage, useMessages } from '@ridrs/ui-sdk/react';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
 import {
   BICYCLE_DOCUMENT,
   type BicycleDocument,
   DEFAULT_BICYCLE,
+  drivetrainChanged,
   drivetrainOf,
   gearRange,
   groupsetName,
@@ -18,7 +19,9 @@ import {
   resolveBicycle,
   type Specification,
   specificationOf,
+  withDefaultDrivetrain,
   withDrivetrain,
+  withEditedDrivetrain,
 } from '../bicycle.ts';
 import type { Messages } from './i18n/en.ts';
 import { messages } from './i18n/index.ts';
@@ -28,6 +31,9 @@ const WRENCH = new URL('./assets/icons/wrench.svg', import.meta.url).href;
 const WAREHOUSE = new URL('./assets/icons/warehouse.svg', import.meta.url).href;
 const DRIVETRAIN = new URL('./assets/icons/settings.svg', import.meta.url).href;
 const INFO = new URL('./assets/icons/info.svg', import.meta.url).href;
+const EDIT = new URL('./assets/icons/pencil.svg', import.meta.url).href;
+const BACK = new URL('./assets/icons/arrow-left.svg', import.meta.url).href;
+const RESET = new URL('./assets/icons/rotate-ccw.svg', import.meta.url).href;
 /** By Valentin Zickner on Unsplash (Unsplash License, see the folder's README). */
 const BICYCLE = new URL('./assets/pictures/bicycle.jpg', import.meta.url).href;
 
@@ -82,13 +88,54 @@ const CSS = `
   cursor: pointer; }
 .ga-value { min-width: 112px; font-size: 24px; font-weight: 500; text-align: center; font-variant-numeric: tabular-nums; }
 
-.ga-drive { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px 20px;
-  padding: 18px 22px; border-radius: var(--ridrs-radius-lg); box-shadow: var(--ridrs-edge);
-  background: linear-gradient(160deg, rgb(27 45 77 / .75), rgb(13 22 38 / .75)); }
-.ga-drive > .pv-glyph { grid-row: span 3; width: 58px; height: 58px; color: var(--ridrs-text-muted); }
+.ga-drive { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 20px;
+  max-width: 560px; padding: 18px 18px 18px 22px; border-radius: var(--ridrs-radius-lg); box-shadow: var(--ridrs-edge);
+  background: linear-gradient(160deg, rgb(27 45 77 / .75), rgb(13 22 38 / .75)); cursor: pointer;
+  transition: box-shadow var(--ridrs-ease); }
+.ga-drive:hover { box-shadow: var(--ridrs-edge), inset 0 0 0 1px rgb(150 180 230 / .28); }
+.ga-drive > .pv-glyph { width: 58px; height: 58px; color: var(--ridrs-text-muted); }
 .ga-drive h3 { margin: 0 0 4px; font-size: 18px; letter-spacing: .01em; overflow-wrap: anywhere; }
 .ga-teeth { margin: 0; color: var(--ridrs-text-muted); font-variant-numeric: tabular-nums; }
-@container ga-garage (max-width: 520px) { .ga-drive > .pv-glyph { display: none; } .ga-drive { grid-template-columns: minmax(0, 1fr); } }
+.ga-drive .ga-mode { margin: 6px 0 0; color: var(--ridrs-info); font-weight: 600; }
+@container ga-garage (max-width: 520px) {
+  .ga-drive > .pv-glyph { display: none; } .ga-drive { grid-template-columns: minmax(0, 1fr) auto; } }
+
+/* Edit, Cancel, Back: quiet outlined buttons; Save changes is filled volt, the one primary action. */
+.ga-button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 46px;
+  padding: 0 22px; border: 0; border-radius: var(--ridrs-radius-pill); box-shadow: var(--ridrs-edge);
+  background: #141d2e; color: var(--ridrs-text); font: 600 15px var(--ridrs-font-text); cursor: pointer;
+  white-space: nowrap; }
+.ga-button .pv-glyph { width: 18px; height: 18px; }
+.ga-button.ga-primary { background: var(--ridrs-accent); color: var(--ridrs-accent-text); box-shadow: 0 0 18px rgb(204 255 0 / .3); }
+
+/* The drivetrain editor (docs/decisions/0127): a page inside the garage, its footer below. */
+.ga-crumbs { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-bottom: 8px; }
+.ga-crumbs .ga-button { min-height: 40px; padding: 0 16px 0 12px; }
+.ga-bike-name { margin: 0; color: var(--ridrs-text-muted); font: 500 var(--ridrs-size-label) var(--ridrs-font-mono);
+  letter-spacing: .08em; text-transform: uppercase; overflow-wrap: anywhere; }
+.ga-editor .ga-head { grid-template-columns: minmax(0, 1fr); }
+.ga-editor .ga-intro { grid-column: 1; }
+.ga-panel { display: flex; flex-direction: column; gap: 14px; padding: 20px 22px; border-radius: var(--ridrs-radius-lg);
+  box-shadow: var(--ridrs-edge); background: linear-gradient(160deg, rgb(27 45 77 / .55), rgb(13 22 38 / .55)); }
+.ga-panel > h2 { margin: 0; font-size: 18px; letter-spacing: .02em; }
+.ga-panel > h2::before { content: "/"; margin-right: 10px; color: var(--ridrs-accent); }
+.ga-stack { display: flex; flex-direction: column; gap: 10px; }
+.ga-sub { color: var(--ridrs-text-muted); font-weight: 500; }
+/* Chainrings and cassette side by side, a thin line between them. */
+.ga-gears { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 28px; }
+.ga-gears > .ga-stack + .ga-stack { padding-left: 28px; border-left: 1px solid rgb(150 180 230 / .16); }
+@container ga-garage (max-width: 620px) {
+  .ga-gears { grid-template-columns: minmax(0, 1fr); }
+  .ga-gears > .ga-stack + .ga-stack { padding-left: 0; border-left: 0; } }
+.ga-editor .ga-stepper { flex-wrap: wrap; }
+.ga-foot { position: sticky; bottom: -36px; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+  margin: 0 -40px -36px -44px; padding: 18px 40px 24px 44px; border-top: 1px solid rgb(150 180 230 / .14);
+  background: linear-gradient(to bottom, rgb(9 13 23 / .92), #070a12); }
+.ga-foot .ga-spacer { flex: 1; }
+[data-breakpoint="compact"] .ga-foot { bottom: -24px; margin: 0 -16px -24px -20px; padding: 14px 16px 18px 20px; }
+/* In the editor the picture comes close to the drivetrain; on a narrow page it gives way to the controls. */
+.ga-editor .ga-bike img { transform: translateY(-50%) scale(1.9); transform-origin: 54% 54%; }
+@container ga-garage (max-width: 880px) { .ga-editor .ga-bike { display: none; } }
 
 /* Selected is filled volt; the cyan ring of the shell alone shows the focus (AGENTS.md rule 12). */
 .ga-options { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -253,21 +300,54 @@ function GarageSection({ heading, children }: { readonly heading: string; readon
   );
 }
 
-function DrivetrainInfoPanel({
-  name,
-  chainrings,
-  cassette,
+/** What the shifting mode line of the summary says: the mode, or nothing on a single-speed. */
+function modeLine(text: Messages, bicycle: BicycleDocument): string | undefined {
+  const { spec } = drivetrainOf(bicycle);
+  if (spec.shifting.system === 'none') return undefined;
+  const modes = modesOf(spec);
+  return text.modes[modes.includes(bicycle.shiftMode) ? bicycle.shiftMode : 'manual'].label;
+}
+
+/** The drivetrain in a card: its setup, its teeth and its mode, and Edit, which opens the editor. */
+function DrivetrainSummaryCard({
+  text,
+  bicycle,
+  edit,
+  onEdit,
 }: {
-  readonly name: string;
-  readonly chainrings: string;
-  readonly cassette: string;
+  readonly text: Messages;
+  readonly bicycle: BicycleDocument;
+  readonly edit: RefObject<HTMLButtonElement | null>;
+  readonly onEdit: () => void;
 }) {
+  const { spec, chainrings, sprockets } = drivetrainOf(bicycle);
+  const single = spec.shifting.system === 'none';
+  const mode = modeLine(text, bicycle);
   return (
-    <div className="ga-drive">
+    // The whole card opens the editor for the pointer; Edit is the one stop for keyboard and readers.
+    <div className="ga-drive" data-drivetrain-summary onClick={onEdit}>
       <span className="pv-glyph" aria-hidden="true" style={iconStyle(DRIVETRAIN)} />
-      <h3>{name}</h3>
-      <p className="ga-teeth">{chainrings}</p>
-      <p className="ga-teeth">{cassette}</p>
+      <div>
+        <h3>{drivetrainName(spec)}</h3>
+        <p className="ga-teeth">
+          {single ? text.chainringLine(range(chainrings)) : text.chainrings(range(chainrings))}
+        </p>
+        <p className="ga-teeth">{single ? text.cogLine(range(sprockets)) : text.cassette(range(sprockets))}</p>
+        {mode ? <p className="ga-mode">{mode}</p> : null}
+      </div>
+      <button
+        ref={edit}
+        type="button"
+        className="ga-button"
+        aria-label={text.editDrivetrain}
+        onClick={(event) => {
+          event.stopPropagation();
+          onEdit();
+        }}
+      >
+        <span className="pv-glyph" aria-hidden="true" style={iconStyle(EDIT)} />
+        {text.edit}
+      </button>
     </div>
   );
 }
@@ -282,18 +362,246 @@ function BicycleVisualization({ credits }: { readonly credits: string }) {
   );
 }
 
+/** The riding notice: a change applies from the next ride. */
+function RidingNotice({ riding, text }: { readonly riding: boolean; readonly text: Messages }) {
+  return riding ? (
+    <p className="ga-notice" role="status">
+      {text.riding}
+    </p>
+  ) : null;
+}
+
+/**
+ * The drivetrain editor (ADR 0127): the make, the groupset, its chainrings and cassette (a
+ * single-speed's teeth) and the shifting mode, as a draft the garage holds. Only the groupset's own
+ * options are offered, so no choice is ever one the specification lacks.
+ */
+function DrivetrainEditor({
+  ctx,
+  text,
+  draft,
+  riding,
+  saveRef,
+  onChange,
+  onReset,
+  onCancel,
+  onSave,
+}: {
+  readonly ctx: UiContext;
+  readonly text: Messages;
+  readonly draft: BicycleDocument;
+  readonly riding: boolean;
+  readonly saveRef: RefObject<HTMLButtonElement | null>;
+  readonly onChange: (edit: (current: BicycleDocument) => BicycleDocument) => void;
+  readonly onReset: () => void;
+  readonly onCancel: () => void;
+  readonly onSave: () => void;
+}) {
+  const language = useLanguage(ctx);
+  const back = useRef<HTMLButtonElement>(null);
+  useEffect(() => back.current?.focus(), []);
+  const { spec, chainrings, sprockets } = drivetrainOf(draft);
+  const modes = modesOf(spec);
+  const mode = modes.includes(draft.shiftMode) ? draft.shiftMode : 'manual';
+  const gears = gearRange(draft);
+  const ratio = (value: number) => localizeNumber(value.toFixed(2), language);
+
+  return (
+    <div className="pv-page ga-garage ga-editor" data-dialog-wide>
+      <style>{PREVIEW_CSS}</style>
+      <style>{CSS}</style>
+      <header className="ga-head">
+        <div className="ga-crumbs">
+          <button ref={back} type="button" className="ga-button" aria-label={text.backToGarage} onClick={onCancel}>
+            <span className="pv-glyph" aria-hidden="true" style={iconStyle(BACK)} />
+            {text.title}
+          </button>
+          <p className="ga-bike-name" data-bicycle-name>
+            {draft.name}
+          </p>
+        </div>
+        <h1>{text.editor}</h1>
+        <p className="ga-intro">{text.editorIntro}</p>
+      </header>
+      <RidingNotice riding={riding} text={text} />
+
+      <div className="ga-body">
+        <div className="ga-settings">
+          <section className="ga-panel">
+            <h2>{text.groupsetSection}</h2>
+            <div className="ga-row ga-choice">
+              <span aria-hidden="true">{text.make}</span>
+              <GarageSegmentedControl
+                name={text.make}
+                options={MAKES}
+                selected={spec.make}
+                label={(make) => (make === SINGLE_SPEED ? text.singleSpeed : make)}
+                onSelect={(make) => {
+                  const first = groupsetsOf(make)[0];
+                  if (first && make !== spec.make) onChange((b) => withDrivetrain(b, { groupset: first.id }));
+                }}
+              />
+            </div>
+            {groupsetsOf(spec.make).length > 1 ? (
+              <div className="ga-row ga-choice">
+                <span aria-hidden="true">{text.groupset}</span>
+                <GarageSegmentedControl
+                  name={text.groupset}
+                  options={groupsetsOf(spec.make).map((g) => g.id)}
+                  selected={spec.id}
+                  label={(id) => groupsetName(specificationOf(id))}
+                  onSelect={(id) => {
+                    if (id !== spec.id) onChange((b) => withDrivetrain(b, { groupset: id }));
+                  }}
+                />
+              </div>
+            ) : null}
+          </section>
+
+          <section className="ga-panel">
+            <h2>{text.gearsSection}</h2>
+            {'chainringOptions' in spec ? (
+              <div className="ga-gears">
+                <div className="ga-stack">
+                  <span className="ga-sub" aria-hidden="true">
+                    {text.chainringOptions}
+                  </span>
+                  <GarageSegmentedControl
+                    name={text.chainringOptions}
+                    options={spec.chainringOptions.options.map((o) => o.id)}
+                    selected={optionOf(spec.chainringOptions, draft.chainrings)}
+                    label={(id) => id}
+                    onSelect={(id) => onChange((b) => withDrivetrain(b, { chainrings: id }))}
+                  />
+                </div>
+                <div className="ga-stack">
+                  <span className="ga-sub" aria-hidden="true">
+                    {text.cassetteOptions}
+                  </span>
+                  <GarageSegmentedControl
+                    name={text.cassetteOptions}
+                    options={spec.cassetteOptions.options.map((o) => o.id)}
+                    selected={optionOf(spec.cassetteOptions, draft.cassette)}
+                    label={(id) => id}
+                    onSelect={(id) => onChange((b) => withDrivetrain(b, { cassette: id }))}
+                  />
+                </div>
+              </div>
+            ) : (
+              <>
+                <GarageNumberStepper
+                  name={text.chainring}
+                  lower={text.lowerChainring}
+                  raise={text.raiseChainring}
+                  value={String(chainrings[0])}
+                  onStep={(d) =>
+                    onChange((b) =>
+                      withDrivetrain(b, { chainrings: String(stepTeeth(spec.chainringRange, chainrings[0], d)) }),
+                    )
+                  }
+                />
+                <GarageNumberStepper
+                  name={text.cog}
+                  lower={text.lowerCog}
+                  raise={text.raiseCog}
+                  value={String(sprockets[0])}
+                  onStep={(d) =>
+                    onChange((b) => withDrivetrain(b, { cassette: String(stepTeeth(spec.cogRange, sprockets[0], d)) }))
+                  }
+                />
+              </>
+            )}
+            <p className="ga-about" data-gears>
+              {text.gears(gears.count, ratio(gears.easiest), ratio(gears.hardest))}
+            </p>
+          </section>
+
+          {spec.shifting.system === 'none' ? null : (
+            <section className="ga-panel">
+              <h2>{text.shiftingMode}</h2>
+              <GarageSegmentedControl
+                name={text.shiftingMode}
+                options={modes}
+                selected={mode}
+                label={(mode) => text.modes[mode].label}
+                onSelect={(mode) => onChange((b) => ({ ...b, shiftMode: mode }))}
+              />
+              <p className="ga-about">
+                <span className="pv-glyph" aria-hidden="true" style={iconStyle(INFO)} />
+                {mode === 'manual' ? manualAbout(text, spec, chainrings.length) : text.modes[mode].about}
+              </p>
+            </section>
+          )}
+        </div>
+        <BicycleVisualization credits={text.pictureCredits} />
+      </div>
+
+      <footer className="ga-foot">
+        <button type="button" className="ga-button" onClick={onReset}>
+          <span className="pv-glyph" aria-hidden="true" style={iconStyle(RESET)} />
+          {text.reset}
+        </button>
+        <span className="ga-spacer" />
+        <button type="button" className="ga-button" onClick={onCancel}>
+          {text.cancel}
+        </button>
+        <button ref={saveRef} type="button" className="ga-button ga-primary" onClick={onSave}>
+          {text.save}
+        </button>
+      </footer>
+    </div>
+  );
+}
+
 function GarageView({ ctx }: { readonly ctx: UiContext }) {
   const text = useMessages(ctx, messages);
   const language = useLanguage(ctx);
   const [bicycle, update] = useBicycle(ctx);
   const riding = useRiding(ctx);
   const [name, setName] = useState<string>();
-  useBack(ctx);
-  const { spec, chainrings, sprockets } = drivetrainOf(bicycle);
-  const modes = modesOf(spec);
-  const gears = gearRange(bicycle);
-  const ratio = (value: number) => localizeNumber(value.toFixed(2), language);
-  const mode = modes.includes(bicycle.shiftMode) ? bicycle.shiftMode : 'manual';
+  // The drivetrain editor's draft while it is open (ADR 0127); nothing of it is kept before Save.
+  const [draft, setDraft] = useState<BicycleDocument>();
+  const edit = useRef<HTMLButtonElement>(null);
+  const save = useRef<HTMLButtonElement>(null);
+  const returning = useRef(false);
+  const dirty = draft !== undefined && drivetrainChanged(draft, bicycle);
+  const close = () => {
+    returning.current = true;
+    setDraft(undefined);
+  };
+  // Back leaves the editor for the garage; a changed draft is never thrown away by Back, which
+  // goes to Save changes instead, as in Me (ADR 0078).
+  useBack(ctx, () => {
+    if (draft === undefined) return false;
+    if (dirty) save.current?.focus();
+    else close();
+    return true;
+  });
+  useEffect(() => {
+    if (draft === undefined && returning.current) {
+      returning.current = false;
+      edit.current?.focus();
+    }
+  }, [draft]);
+
+  if (draft) {
+    return (
+      <DrivetrainEditor
+        ctx={ctx}
+        text={text}
+        draft={draft}
+        riding={riding}
+        saveRef={save}
+        onChange={(change) => setDraft((current) => (current ? change(current) : current))}
+        onReset={() => setDraft((current) => (current ? withDefaultDrivetrain(current) : current))}
+        onCancel={close}
+        onSave={() => {
+          if (dirty) update((current) => withEditedDrivetrain(current, draft));
+          close();
+        }}
+      />
+    );
+  }
 
   return (
     <div className="pv-page ga-garage" data-dialog-wide>
@@ -304,11 +612,7 @@ function GarageView({ ctx }: { readonly ctx: UiContext }) {
         <h1>{text.title}</h1>
         <p className="ga-intro">{text.intro}</p>
       </header>
-      {riding ? (
-        <p className="ga-notice" role="status">
-          {text.riding}
-        </p>
-      ) : null}
+      <RidingNotice riding={riding} text={text} />
 
       <div className="ga-body">
         <div className="ga-settings">
@@ -339,104 +643,7 @@ function GarageView({ ctx }: { readonly ctx: UiContext }) {
           </GarageSection>
 
           <GarageSection heading={text.drivetrain}>
-            <DrivetrainInfoPanel
-              name={drivetrainName(spec)}
-              chainrings={text.chainrings(range(chainrings))}
-              cassette={text.cassette(range(sprockets))}
-            />
-            {spec.shifting.system === 'none' ? null : (
-              <>
-                <GarageSegmentedControl
-                  name={text.shiftingMode}
-                  options={modes}
-                  selected={mode}
-                  label={(mode) => text.modes[mode].label}
-                  onSelect={(mode) => update((b) => ({ ...b, shiftMode: mode }))}
-                />
-                <p className="ga-about">
-                  <span className="pv-glyph" aria-hidden="true" style={iconStyle(INFO)} />
-                  {mode === 'manual' ? manualAbout(text, spec, chainrings.length) : text.modes[mode].about}
-                </p>
-              </>
-            )}
-          </GarageSection>
-
-          <GarageSection heading={text.components}>
-            <div className="ga-row ga-choice">
-              <span aria-hidden="true">{text.make}</span>
-              <GarageSegmentedControl
-                name={text.make}
-                options={MAKES}
-                selected={spec.make}
-                label={(make) => (make === SINGLE_SPEED ? text.singleSpeed : make)}
-                onSelect={(make) => {
-                  const first = groupsetsOf(make)[0];
-                  if (first && make !== spec.make) update((b) => withDrivetrain(b, { groupset: first.id }));
-                }}
-              />
-            </div>
-            {'chainringOptions' in spec ? (
-              <>
-                {groupsetsOf(spec.make).length > 1 ? (
-                  <div className="ga-row ga-choice">
-                    <span aria-hidden="true">{text.groupset}</span>
-                    <GarageSegmentedControl
-                      name={text.groupset}
-                      options={groupsetsOf(spec.make).map((g) => g.id)}
-                      selected={spec.id}
-                      label={(id) => groupsetName(specificationOf(id))}
-                      onSelect={(id) => {
-                        if (id !== spec.id) update((b) => withDrivetrain(b, { groupset: id }));
-                      }}
-                    />
-                  </div>
-                ) : null}
-                <div className="ga-row ga-choice">
-                  <span aria-hidden="true">{text.chainringOptions}</span>
-                  <GarageSegmentedControl
-                    name={text.chainringOptions}
-                    options={spec.chainringOptions.options.map((o) => o.id)}
-                    selected={optionOf(spec.chainringOptions, bicycle.chainrings)}
-                    label={(id) => id}
-                    onSelect={(id) => update((b) => withDrivetrain(b, { chainrings: id }))}
-                  />
-                </div>
-                <div className="ga-row ga-choice">
-                  <span aria-hidden="true">{text.cassetteOptions}</span>
-                  <GarageSegmentedControl
-                    name={text.cassetteOptions}
-                    options={spec.cassetteOptions.options.map((o) => o.id)}
-                    selected={optionOf(spec.cassetteOptions, bicycle.cassette)}
-                    label={(id) => id}
-                    onSelect={(id) => update((b) => withDrivetrain(b, { cassette: id }))}
-                  />
-                </div>
-              </>
-            ) : (
-              <>
-                <GarageNumberStepper
-                  name={text.chainring}
-                  lower={text.lowerChainring}
-                  raise={text.raiseChainring}
-                  value={String(chainrings[0])}
-                  onStep={(d) =>
-                    update((b) => withDrivetrain(b, { chainrings: String(stepTeeth(spec.chainringRange, chainrings[0], d)) }))
-                  }
-                />
-                <GarageNumberStepper
-                  name={text.cog}
-                  lower={text.lowerCog}
-                  raise={text.raiseCog}
-                  value={String(sprockets[0])}
-                  onStep={(d) =>
-                    update((b) => withDrivetrain(b, { cassette: String(stepTeeth(spec.cogRange, sprockets[0], d)) }))
-                  }
-                />
-              </>
-            )}
-            <p className="ga-about" data-gears>
-              {text.gears(gears.count, ratio(gears.easiest), ratio(gears.hardest))}
-            </p>
+            <DrivetrainSummaryCard text={text} bicycle={bicycle} edit={edit} onEdit={() => setDraft(bicycle)} />
           </GarageSection>
         </div>
         <BicycleVisualization credits={text.pictureCredits} />

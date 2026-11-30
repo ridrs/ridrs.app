@@ -774,19 +774,43 @@ Then("the garage picture's credits read {string}", async function (this: RidrsWo
   );
 });
 
+/** The lines below the drivetrain's heading in the garage's summary card, in their order. */
+async function drivetrainLines(world: RidrsWorld, drivetrain: string, lines: readonly string[]) {
+  await waitFor(() => {
+    const heading = within(shownScreen(world)).getByRole('heading', { level: 3, name: drivetrain });
+    const shown = [...(heading.parentElement?.querySelectorAll('p') ?? [])].map(
+      (p) => p.textContent,
+    );
+    assert.deepEqual(shown, lines);
+  });
+}
+
 Then(
   'the garage shows the drivetrain {string} with {string} and {string}',
-  async function (this: RidrsWorld, drivetrain: string, chainrings: string, cassette: string) {
-    await waitFor(() => {
-      const heading = within(shownScreen(this)).getByRole('heading', {
-        level: 3,
-        name: drivetrain,
-      });
-      const lines = [...(heading.parentElement?.querySelectorAll('p') ?? [])].map(
-        (p) => p.textContent,
-      );
-      assert.deepEqual(lines, [chainrings, cassette]);
-    });
+  async function (this: RidrsWorld, drivetrain: string, first: string, second: string) {
+    await drivetrainLines(this, drivetrain, [first, second]);
+  },
+);
+
+Then(
+  'the garage shows the drivetrain {string} with {string}, {string} and {string}',
+  async function (
+    this: RidrsWorld,
+    drivetrain: string,
+    chainrings: string,
+    cassette: string,
+    mode: string,
+  ) {
+    await drivetrainLines(this, drivetrain, [chainrings, cassette, mode]);
+  },
+);
+
+Then(
+  'the drivetrain editor is for the bicycle {string}',
+  async function (this: RidrsWorld, name: string) {
+    await waitFor(() =>
+      assert.equal(shownScreen(this).querySelector('[data-bicycle-name]')?.textContent, name),
+    );
   },
 );
 

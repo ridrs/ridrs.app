@@ -2,11 +2,15 @@
 Feature: The garage
   The garage is a global action of the top bar, next to the profile (Me), and opens in a dialog over
   the page that is shown (ADR 0071); Me keeps the athlete profile apart from it.
-  In the garage the rider sets the name, the weight and the shifting mode of the Di2; every
-  change is kept at once, without a Save, and handed to the next ride (ADR 0060). A ride starts in the
-  gear the last one ended in, so the garage sets no start gear (ADR 0126). The garage works, so it carries no "Preview" label. In a ride the gear
-  widget shows the gear large as its positions, front × rear, from 1×1 to 2×12, with the chainring
-  and the sprocket below it, and the arrows shift the one that has the focus.
+  In the garage the rider sets the name and the weight of the bicycle; every such change is kept at
+  once, without a Save, and handed to the next ride (ADR 0060). The garage sums up the drivetrain in
+  a card; its Edit opens the drivetrain editor, a page inside the garage, where the make, the
+  groupset, its chainrings and cassette and the shifting mode are a draft until Save changes; Cancel
+  throws the draft away, Reset to default sets the draft to the default drivetrain (ADR 0127). A ride
+  starts in the gear the last one ended in, so the garage sets no start gear (ADR 0126). The garage
+  works, so it carries no "Preview" label. In a ride the gear widget shows the gear large as its
+  positions, front × rear, from 1×1 to 2×12, with the chainring and the sprocket below it, and the
+  arrows shift the one that has the focus.
 
   Background:
     Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-activity-screen, ui-hud, ui-widget-virtual-gear, ui-widget-erg-dispatch, control-virtual-gears, ui-area-me, ui-garage" together with a test device plugin "test-device"
@@ -32,9 +36,85 @@ Feature: The garage
     Then the "main" screen is shown
     And no dialog is shown
 
-  Scenario: The garage describes the drivetrain by its setup and the range of its teeth
+  Scenario: The garage sums up the drivetrain by its setup, the range of its teeth and its mode
     When I press "Garage"
-    Then the garage shows the drivetrain "Shimano Di2 2 × 12" with "Chainrings: 34–50" and "Cassette: 11–34"
+    Then the garage shows the drivetrain "Shimano Di2 2 × 12" with "Chainrings: 34–50", "Cassette: 11–34" and "Manual"
+    And the garage offers no "Make", "Groupset", "Chainrings" or "Shifting mode"
+    And the page offers a "Edit the drivetrain" button
+
+  Scenario: The drivetrain editor is a page inside the garage, and Back returns to the garage
+    When I press "Garage"
+    And I press "Edit the drivetrain"
+    Then the "garage" screen is shown in a dialog over the "main" screen
+    And the screen shows the heading "Drivetrain editor"
+    And the drivetrain editor is for the bicycle "My bike"
+    And the page offers a "Back to the garage" button
+    And the page offers a "Reset to default" button
+    And the page offers a "Cancel" button
+    And the page offers a "Save changes" button
+    And the garage shows the picture "pictures/bicycle.jpg" beside its settings
+    And the garage shows the gears "24 gears, 1.00 to 4.55"
+    When I press Back
+    Then the screen shows the heading "Garage"
+    And the focus is on "Edit the drivetrain"
+    When I press "Edit the drivetrain"
+    And I press "Back to the garage"
+    Then the screen shows the heading "Garage"
+    When I press Back
+    Then no dialog is shown
+
+  Scenario: The editor keeps nothing until Save changes, and Cancel throws the draft away
+    When I press "Garage"
+    And I press "Edit the drivetrain"
+    And I press "Full synchro"
+    And I choose "52-36" as the "Chainrings" in the garage
+    Then the button "Full synchro" is on
+    And the bicycle handed to the next ride shifts in "manual" mode
+    When I press "Cancel"
+    Then the screen shows the heading "Garage"
+    And the garage shows the drivetrain "Shimano Di2 2 × 12" with "Chainrings: 34–50", "Cassette: 11–34" and "Manual"
+    When I press "Edit the drivetrain"
+    Then the garage offers "Manual, Semi-synchro, Full synchro" as the "Shifting mode" with "Manual" on
+    And the garage offers "50-34, 52-36" as the "Chainrings" with "50-34" on
+    When I press "Full synchro"
+    And I press "Save changes"
+    Then the screen shows the heading "Garage"
+    And the garage shows the drivetrain "Shimano Di2 2 × 12" with "Chainrings: 34–50", "Cassette: 11–34" and "Full synchro"
+    And the bicycle handed to the next ride shifts in "full-synchro" mode
+    When ridrs restarted
+    And I reload the UI
+    And I press "Garage"
+    Then the garage shows the drivetrain "Shimano Di2 2 × 12" with "Chainrings: 34–50", "Cassette: 11–34" and "Full synchro"
+
+  Scenario: Back from a changed draft goes to Save changes, and throws nothing away
+    When I press "Garage"
+    And I press "Edit the drivetrain"
+    And I press "Semi-synchro"
+    And I press Back
+    Then the screen shows the heading "Drivetrain editor"
+    And the focus is on "Save changes"
+    And the button "Semi-synchro" is on
+
+  Scenario: Reset to default sets the draft to the default drivetrain, not the rest of the bicycle
+    Given the garage holds a bicycle with the groupset "sram-axs-2x12", the chainrings "48-35" and the cassette "10-33" in "sequential" mode starting in 48 × 21
+    And ridrs restarted
+    And I reload the UI
+    When I press "Garage"
+    Then the garage shows the drivetrain "SRAM AXS 2 × 12" with "Chainrings: 35–48", "Cassette: 10–33" and "Sequential"
+    When I press "Raise the weight"
+    And I press "Edit the drivetrain"
+    Then the garage offers "Manual, Compensating, Sequential" as the "Shifting mode" with "Sequential" on
+    When I press "Reset to default"
+    Then the garage offers "Shimano, SRAM, Campagnolo, Single-speed" as the "Make" with "Shimano" on
+    And the garage offers "Di2 2 × 12, GRX Di2 1 × 12" as the "Groupset" with "Di2 2 × 12" on
+    And the garage offers "50-34, 52-36" as the "Chainrings" with "50-34" on
+    And the garage offers "11-30, 11-34" as the "Cassette" with "11-34" on
+    And the garage offers "Manual, Semi-synchro, Full synchro" as the "Shifting mode" with "Manual" on
+    And the bicycle handed to the next ride shifts in "sequential" mode
+    When I press "Save changes"
+    Then the garage shows the drivetrain "Shimano Di2 2 × 12" with "Chainrings: 34–50", "Cassette: 11–34" and "Manual"
+    And the garage shows the weight "10.5 kg"
+    And the latest bicycle handed to the next ride weighs 10.5 kg in "manual" mode
 
   Scenario: The garage shows the bicycle in a picture that credits its photographer
     When I press "Garage"
@@ -45,18 +125,22 @@ Feature: The garage
     When I press "Garage"
     And I press "Raise the weight"
     And I press "Raise the weight"
+    Then the garage shows the weight "11.0 kg"
+    And the latest bicycle handed to the next ride weighs 11 kg in "manual" mode
+    When I press "Edit the drivetrain"
     And I press "Semi-synchro"
-    Then the button "Semi-synchro" is on
-    And the garage shows the weight "11.0 kg"
-    And the latest bicycle handed to the next ride weighs 11 kg in "semi-synchro" mode
+    And I press "Save changes"
+    Then the latest bicycle handed to the next ride weighs 11 kg in "semi-synchro" mode
     When ridrs restarted
     And I reload the UI
     And I press "Garage"
     Then the garage shows the weight "11.0 kg"
-    And the button "Semi-synchro" is on
+    When I press "Edit the drivetrain"
+    Then the button "Semi-synchro" is on
 
   Scenario: The rider chooses the make, the groupset, its chainrings and its cassette
     When I press "Garage"
+    And I press "Edit the drivetrain"
     Then the garage offers "Shimano, SRAM, Campagnolo, Single-speed" as the "Make" with "Shimano" on
     When I choose "SRAM" as the "Make" in the garage
     Then the garage offers "AXS 2 × 12, XPLR AXS 1 × 13, Eagle AXS 1 × 12" as the "Groupset" with "AXS 2 × 12" on
@@ -66,21 +150,25 @@ Feature: The garage
     And the garage offers "10-46" as the "Cassette" with "10-46" on
     And the garage offers "Manual" as the "Shifting mode" with "Manual" on
     When I choose "38" as the "Chainrings" in the garage
-    Then the garage shows the drivetrain "SRAM XPLR AXS 1 × 13" with "Chainrings: 38" and "Cassette: 10–46"
-    And the garage shows the gears "13 gears, 0.83 to 3.80"
+    Then the garage shows the gears "13 gears, 0.83 to 3.80"
+    When I press "Save changes"
+    Then the garage shows the drivetrain "SRAM XPLR AXS 1 × 13" with "Chainrings: 38", "Cassette: 10–46" and "Manual"
     And the bicycle handed to the next ride has the groupset "sram-xplr-axs-1x13", the chainrings "38" and the sprockets "46 38 32 28 24 21 19 17 15 13 12 11 10"
     When ridrs restarted
     And I reload the UI
     And I press "Garage"
-    Then the garage shows the drivetrain "SRAM XPLR AXS 1 × 13" with "Chainrings: 38" and "Cassette: 10–46"
+    Then the garage shows the drivetrain "SRAM XPLR AXS 1 × 13" with "Chainrings: 38", "Cassette: 10–46" and "Manual"
 
   Scenario: A new drivetrain starts in the gear of the nearest ratio
     When I press "Garage"
+    And I press "Edit the drivetrain"
     And I choose "SRAM" as the "Make" in the garage
+    And I press "Save changes"
     Then the bicycle handed to the next ride starts in 48 × 24
 
   Scenario: A single-speed's chainring and cog are set by their teeth
     When I press "Garage"
+    And I press "Edit the drivetrain"
     And I choose "Single-speed" as the "Make" in the garage
     Then the garage shows the "Chainring" "48" and the "Cog" "17"
     And the garage offers no "Groupset", "Chainrings", "Cassette" or "Shifting mode"
@@ -88,6 +176,9 @@ Feature: The garage
     And I press "Lower the cog"
     And I press "Lower the cog"
     Then the garage shows the "Chainring" "49" and the "Cog" "15"
+    And the garage shows the gears "1 gear, 3.27"
+    When I press "Save changes"
+    Then the garage shows the drivetrain "Single-speed" with "Chainring: 49" and "Cog: 15"
     And the bicycle handed to the next ride has the groupset "single-speed", the chainrings "49" and the sprockets "15"
 
   Scenario: The garage is used with the keyboard alone
@@ -101,11 +192,20 @@ Feature: The garage
     When I press the arrow key "Down"
     And I press the arrow key "Down"
     And I press the arrow key "Down"
-    And I press the arrow key "Down"
-    And I press the arrow key "Down"
-    Then the focus is on "Full synchro"
+    Then the focus is on "Edit the drivetrain"
     When I press Enter
+    Then the screen shows the heading "Drivetrain editor"
+    And the focus is on "Back to the garage"
+    When I move the focus to "Full synchro"
+    And I press Enter
     Then the button "Full synchro" is on
+    When I press the arrow key "Down"
+    Then the focus is on "Reset to default"
+    When I move the focus to "Save changes"
+    And I press Enter
+    Then the screen shows the heading "Garage"
+    And the focus is on "Edit the drivetrain"
+    And the garage shows the drivetrain "Shimano Di2 2 × 12" with "Chainrings: 34–50", "Cassette: 11–34" and "Full synchro"
     When I press Back
     Then the "main" screen is shown
     And the focus is on "Garage"

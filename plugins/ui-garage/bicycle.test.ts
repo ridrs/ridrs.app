@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_BICYCLE,
+  drivetrainChanged,
   gearRange,
   groupsetName,
   groupsetsOf,
@@ -11,7 +12,9 @@ import {
   resolveBicycle,
   SPECIFICATIONS,
   specificationOf,
+  withDefaultDrivetrain,
   withDrivetrain,
+  withEditedDrivetrain,
 } from './bicycle.ts';
 
 const ascending = (teeth: readonly number[]) => teeth.every((t, i) => i === 0 || t > (teeth[i - 1] ?? 0));
@@ -126,6 +129,37 @@ describe('choosing a drivetrain (brief 19, G8)', () => {
       hardest: 3.8,
     });
     expect(specificationOf('nothing').id).toBe('shimano-di2-2x12');
+  });
+});
+
+describe('the drivetrain editor (ADR 0127)', () => {
+  const axs = {
+    ...withDrivetrain(DEFAULT_BICYCLE, { groupset: 'sram-axs-2x12' }),
+    name: 'Gravel',
+    mass: 9,
+    shiftMode: 'sequential' as const,
+  };
+
+  it('resets the drivetrain to the default one in manual, and keeps the name and the weight', () => {
+    const reset = withDefaultDrivetrain(axs);
+    expect(reset).toMatchObject({
+      name: 'Gravel',
+      mass: 9,
+      groupset: DEFAULT_BICYCLE.groupset,
+      chainrings: DEFAULT_BICYCLE.chainrings,
+      cassette: DEFAULT_BICYCLE.cassette,
+      shiftMode: 'manual',
+    });
+    expect(drivetrainChanged(reset, DEFAULT_BICYCLE)).toBe(false);
+    expect(drivetrainChanged(axs, DEFAULT_BICYCLE)).toBe(true);
+  });
+
+  it("saves the draft's drivetrain onto the kept document, its start gear only with other teeth", () => {
+    const kept = { ...DEFAULT_BICYCLE, mass: 12, startGear: { front: 2, rear: 4 } };
+    const modeOnly = withEditedDrivetrain(kept, { ...DEFAULT_BICYCLE, shiftMode: 'semi-synchro' });
+    expect(modeOnly).toEqual({ ...kept, shiftMode: 'semi-synchro' });
+    const other = withEditedDrivetrain(kept, { ...axs, mass: 5 });
+    expect(other).toEqual({ ...kept, groupset: 'sram-axs-2x12', chainrings: '48-35', cassette: '10-33', shiftMode: 'sequential', startGear: axs.startGear });
   });
 });
 

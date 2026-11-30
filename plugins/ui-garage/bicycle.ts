@@ -420,3 +420,43 @@ export function withDrivetrain(
     shiftMode: modes.includes(next.shiftMode) ? next.shiftMode : 'manual',
   };
 }
+
+/** What the drivetrain editor changes: the drivetrain and the gear a ride starts in (ADR 0127). */
+type DrivetrainFields = Pick<BicycleDocument, 'groupset' | 'chainrings' | 'cassette' | 'shiftMode'>;
+
+/** Whether the two documents differ in their drivetrain. */
+export function drivetrainChanged(a: BicycleDocument, b: BicycleDocument): boolean {
+  const fields: readonly (keyof DrivetrainFields)[] = ['groupset', 'chainrings', 'cassette', 'shiftMode'];
+  return fields.some((field) => a[field] !== b[field]);
+}
+
+/**
+ * The document with the default drivetrain in its default mode (ADR 0127): the start gear moves as
+ * with any other drivetrain; the name and the weight stay.
+ */
+export function withDefaultDrivetrain(document: BicycleDocument): BicycleDocument {
+  return {
+    ...withDrivetrain(document, { groupset: DEFAULT_BICYCLE.groupset }),
+    chainrings: DEFAULT_BICYCLE.chainrings,
+    cassette: DEFAULT_BICYCLE.cassette,
+    shiftMode: DEFAULT_BICYCLE.shiftMode,
+  };
+}
+
+/**
+ * The saved document with the editor's drivetrain (ADR 0127). The draft's start gear is taken only
+ * where the teeth changed, so a gear kept by a ride that finished meanwhile stays.
+ */
+export function withEditedDrivetrain(saved: BicycleDocument, draft: BicycleDocument): BicycleDocument {
+  const { groupset, chainrings, cassette, shiftMode } = draft;
+  const teethChanged =
+    saved.groupset !== groupset || saved.chainrings !== chainrings || saved.cassette !== cassette;
+  return {
+    ...saved,
+    groupset,
+    chainrings,
+    cassette,
+    shiftMode,
+    ...(teethChanged ? { startGear: draft.startGear } : {}),
+  };
+}
