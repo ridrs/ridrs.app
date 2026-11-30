@@ -475,6 +475,19 @@ def same_route(d: Path, ref: Path, tol: float = 50.0) -> dict:
                 position_diff_median_m=float(np.median(dt)) if both.any() else float("nan"))
 
 
+def curve_lag_row(d: Path) -> dict:
+    """K4: how far the map curves of the result run apart from the video curves in time (rsm.pipeline.insight.curve_lag), needs no truth: every case.
+    lag_p50_s / lag_p90_s / lag_max_s (|s|), lag_share_over (share of the windows above C.CURVE_LAG_WARN_S); {} when the run has no analysis series"""
+    from rsm.pipeline import insight
+    try:
+        sm = insight.series(d).get("curve_lag_summary") or {}
+    except Exception:  # noqa: BLE001  an older run without the stored inputs of the series: no lag score
+        return {}
+    if not sm.get("n_windows"):
+        return {}
+    return dict(lag_p50_s=sm["p50_abs_s"], lag_p90_s=sm["p90_abs_s"], lag_max_s=sm["max_abs_s"], lag_share_over=sm["share_over_warn"], lag_worst=sm["worst"])
+
+
 def score_case(c: dict, d: Path, log=print) -> dict:
     row = dict(case=c["name"], **({"known": c["known"]} if c.get("known") else {}))
     try:
@@ -486,6 +499,7 @@ def score_case(c: dict, d: Path, log=print) -> dict:
             row.update(score_landmarks(c, d))
         elif kind == "checkpoints":
             row.update(score_checkpoints(c, d))
+        row.update(curve_lag_row(d))
         if c.get("same_route_as") and (d.parent / c["same_route_as"] / "refine" / "result.npz").exists():
             row.update({f"vs_{c['same_route_as']}_{k}": v for k, v in same_route(d, d.parent / c["same_route_as"]).items()})
     except Exception as e:  # noqa: BLE001  a failed case is a row of the table, not the end of the bench
@@ -499,7 +513,8 @@ COLS = [("verdict", "verdict", "{}"), ("f_eff", "f_eff", "{:.0f}"), ("kappa", "k
         ("place_median_m", "place med m", "{:.1f}"), ("place_p90_m", "place p90 m", "{:.1f}"), ("correct_road", "road %", "{:.1%}"),
         ("along_median", "along med m", "{:.2f}"), ("along_p90", "p90 m", "{:.1f}"), ("along_w10", "<=10 m", "{:.0%}"), ("along_w30", "<=30 m", "{:.0%}"),
         ("cross_centre_median", "cross centre m", "{:.2f}"), ("cross_line_median", "cross line m", "{:.2f}"), ("cross_line_signed_median", "GPS-line signed m", "{:+.2f}"),
-        ("landmark_mean_abs_s", "lm mean s", "{:.1f}"), ("landmark_max_abs_s", "lm max s", "{:.1f}"), ("cp_ok", "cp ok", "{}"), ("cp_median_m", "cp med m", "{:.0f}"), ("cp_max_m", "cp max m", "{:.0f}"), ("line", "line", "{}"), ("min_g", "min g", "{:.2f}")]
+        ("landmark_mean_abs_s", "lm mean s", "{:.1f}"), ("landmark_max_abs_s", "lm max s", "{:.1f}"), ("cp_ok", "cp ok", "{}"), ("cp_median_m", "cp med m", "{:.0f}"), ("cp_max_m", "cp max m", "{:.0f}"), ("lag_p90_s", "curve lag p90 s", "{:.1f}"), ("lag_max_s", "curve lag max s", "{:.1f}"), ("line", "line", "{}"),
+        ("min_g", "min g", "{:.2f}")]
 
 
 def fmt_table(rows: list[dict], base: dict | None = None) -> str:

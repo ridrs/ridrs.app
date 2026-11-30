@@ -225,7 +225,38 @@ ALIGN_POST_MAX_SD_M = 5.0    # ... and dropped if the posterior sd itself is lar
                              #     the gentle curves of Madone 4-6 m)
 ALIGN_POST_BEND_MAX_SD_M = 15.0  # ... except on gentle bends (path heading change >= ALIGN_POST_BEND_DEG over +-ALIGN_TURN_HALF_M), where alignment pins
 ALIGN_POST_BEND_DEG = 8.0        #     mid-straight timing (e.g. Amalfi Maiori +14 deg bend: 8.7 deg smoothed, sd ~11 m) while keeping Roanne/Gotthard straights out
-ALIGN_POST_GATE_M = 60.0     # ... and dropped if the alignment is this far from the HMM route
+ALIGN_POST_GATE_M = 60.0     # ... and dropped if the alignment is this far from the HMM route, unless the stretch passes the consistency gate (K3)
+
+# --- curves over speed (K1-K4, maintainer 2026-11-20): the curve detection is much more robust than the speed detection. Where the curves of video and
+# map run apart, the curves must be able to overrule the odometry (Sa Calobra 2:42-3:19: a scene cut the detector missed, 610 m of map vs 426 m of video,
+# the route 5 s early and then 3 s late through the hairpins).
+ALIGN_JUMP_ON = True         # K1 in the alignment: a sample may jump forward beyond the Normal advance ...
+ALIGN_JUMP_M = 300.0         # ... by up to this many metres of path ...
+ALIGN_JUMP_LOGP = -60.0      # ... at this fixed log cost (nats): only where the heading of the curves after it pays for it (A34: at -12 and down to -30
+                             #     Pontaix took a false 148 m jump at 917 s after trailing 41 m for 230 s; it goes between -30 and -38; the missed cut of
+                             #     Sa Calobra at 166 s still jumps at -90)
+ALIGN_JUMP_CONFIRM_N = 5     # a jump of the alignment becomes a break of the odometry in the smoother when this many samples after it are used ...
+ALIGN_JUMP_FUSE_SD_X = 1.0   # ... with a position sd of this x the jump ...
+ALIGN_JUMP_FUSE_SD_M = 30.0  # ... plus this (m); a Huber weight on the process steps does not do it (tried, A34): on the 1 s grid the Gaussian first
+                             #     pass spreads a 200 m jump so thin that no single step exceeds its limit (Sa Calobra 2:45: rho crept 1.17 -> 1.35 instead)
+ALIGN_SHARP_SD_M = 3.0       # K2: an alignment measurement whose posterior sd is at most this is sharp (a curve pins it) ...
+ALIGN_SHARP_HUBER_C = 6.0    # ... and keeps its full weight up to this many sd of residual (the other measurements: FuseParams.huber_c 1.5)
+ALIGN_CONSIST_ON = True      # K3: alignment samples beyond ALIGN_POST_GATE_M from the HMM route are kept when their stretch is consistent:
+ALIGN_CONSIST_MIN_TURN_DEG = 45.0    # ... the sharp samples of the stretch span at least this much path heading change (Sa Calobra 2:45-3:00 after the
+                                     #     missed cut: 17 sharp samples over 58 deg) ...
+ALIGN_CONSIST_MAX_M = 600.0  # ... the stretch never leaves the HMM route by more than this (two missed cuts add up: Sa Calobra 16:50-17:12, 426 m) ...
+                             # ... and it is bracketed: inside one piece between cuts, with samples within ALIGN_POST_GATE_M on both sides (a wrong start of
+                             #     the alignment, Grimone 0-70 s, has no sample before it and stays dropped) ...
+ALIGN_CONSIST_END_TURN_DEG = 120.0   # ... or it starts within the gate and runs to the end of its piece (the next cut or the end of the video), and then its
+ALIGN_CONSIST_END_REF_SHARE = 0.5    #     sharp samples span at least ALIGN_CONSIST_END_TURN_DEG and the HMM route over the same samples at most this share
+                                     #     of that: the curves are on the alignment's path, not on the HMM route's (Sa Calobra 16:50-17:12, the hairpin)
+ALIGN_REJECT_FAR_SHARE = 0.25  # posterior mode: the whole alignment is rejected only when this share of its samples (or its median) lies beyond
+                               # ALIGN_POST_GATE_M from the HMM route; a local excursion is handled by the gate and K3 (Sa Calobra: two spurious jumps
+                               # at the end of a piece, 16:50-17:12, 426 m off, rejected the whole alignment under the old ALIGN_MAX_DEV_M rule)
+CURVE_LAG_WIN_S = 30.0       # K4: the curve lag of video against map is measured in windows of this many seconds ...
+CURVE_LAG_MAX_S = 12         # ... over shifts of up to +-this many seconds ...
+CURVE_LAG_MIN_TURN = 60.0    # ... in windows whose video curvature sums to at least this many degrees (straights have no lag)
+CURVE_LAG_WARN_S = 2.0       # status: windows with a lag above this many seconds are reported
 
 # --- posterior on straights (refine step, Fable fix 3): on a straight the cell posterior carries no heading information; thinned and inflated there so the
 # distance factor rho keeps the value of the last curve instead of being pulled back to the global kappa

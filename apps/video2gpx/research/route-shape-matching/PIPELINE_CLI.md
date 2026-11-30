@@ -173,7 +173,9 @@ Long routes (fix 2026-11-25): the stored step times carry a tie-break of 1e-6 s 
 
 **Dense heading alignment** (`align.py`). After the local pass, the video heading samples (4 m nominal) are aligned to the fixed path by a monotone Viterbi on a 2 m grid. The path heading is smoothed across junction nodes. Positions where the path turns at least `ALIGN_TURN_DEG` within ±`ALIGN_TURN_HALF_M` become smoother measurements with sd `ALIGN_MEAS_SD_M`.
 
-If the alignment leaves the HMM route by more than `ALIGN_MAX_DEV_M`, it is rejected. The rejection is logged and the previous measurements are used.
+If the alignment leaves the HMM route by more than `ALIGN_MAX_DEV_M` (turns mode), or more than `ALIGN_REJECT_FAR_SHARE` of its samples (or the median) lie beyond `ALIGN_POST_GATE_M` (posterior mode), it is rejected. The rejection is logged and the previous measurements are used.
+
+**Curves over speed** (A34, K1-K4). The alignment may jump forward up to `ALIGN_JUMP_M` at `ALIGN_JUMP_LOGP` (a scene cut the detector missed); a jump the next `ALIGN_JUMP_CONFIRM_N` used samples confirm becomes a break of the odometry in the smoother (`steps_c.jump_process`). Samples beyond `ALIGN_POST_GATE_M` from the HMM route stay measurements when their stretch is consistent (`align.consistent_far`). Sharp samples (sd <= `ALIGN_SHARP_SD_M`) keep full weight up to `ALIGN_SHARP_HUBER_C` sd. The analysis series carries `curve_lag`, the lag of the map curves against the video's per 30 s window.
 
 `refine/summary.json` has `align` (samples, gaps, deviation from the HMM route, used).
 

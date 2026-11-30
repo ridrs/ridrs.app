@@ -277,6 +277,9 @@ export interface InspectSeries {
   inliers: NumSeries; rms: NumSeries; usable: NumSeries; far_ok: NumSeries; far_inl: NumSeries; far_why: number[]; far_why_text: string[];
   /** 1/km, left positive: the curvature the video measured, the matched map line's, the difference */
   kappa_video: NumSeries; kappa_map: NumSeries; kappa_diff: NumSeries;
+  /** s: how much later the map curves come than the video's (+ = the route is behind, - = ahead), per 30 s window with curves; absent in older series */
+  curve_lag?: NumSeries;
+  curve_lag_summary?: { n_windows: number; p50_abs_s?: number; p90_abs_s?: number; max_abs_s?: number; share_over_warn?: number; worst?: [number, number][] };
   conf: NumSeries; p_search: NumSeries; s_sd: NumSeries;
   in_gap: number[]; extrap: number[]; tunnel: number[]; cut: number[]; odofail: number[]; local: number[];
   cells: { s: number[]; t0: NumSeries; t1: NumSeries; dev: NumSeries; match: NumSeries; turn_v: NumSeries; turn_m: NumSeries };

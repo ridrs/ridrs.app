@@ -253,12 +253,24 @@ def grid_flags(t, lo, hi, post_, prior_dec, kept, gap_spans, cut_spans, still):
     return conf, extrap, in_gap, in_still, in_prior
 
 
-def fuse(v: Video, anchors, t_out, fp=None, pp=None, extra=None, cut_spans=None, still=None):
-    """rsm.fusion.core.fuse. extra (optional): list of (t, s, sd) position measurements of the dense heading alignment, added to the posterior and anchors.
+def jump_process(nodes, dg, jumps, gap_rel: float):
+    """K1: the forward jumps of the alignment that its curves after the jump confirm, (t, sd_m) each, become a break in the odometry: the process step into
+    the first node at or after t gets an extra position variance sd_m^2 (written into dg as gap metres, Q += (gap_rel dg)^2). Zero-mean: it allows the
+    jump, the measurements decide how much of it is used. In place on dg."""
+    for t, sd in jumps or []:
+        i = int(np.searchsorted(nodes, t))
+        if 0 < i < len(nodes):
+            dg[i] = float(np.hypot(dg[i], sd / max(gap_rel, 1e-9)))
+
+
+def fuse(v: Video, anchors, t_out, fp=None, pp=None, extra=None, cut_spans=None, still=None, jumps=None):
+    """rsm.fusion.core.fuse. extra (optional): list of (t, s, sd[, c]) position measurements of the dense heading alignment, added to the posterior and anchors;
+    c = their own Huber constant (K2: sharp curve measurements), None = the default.
     cut_spans (optional, rsm.pipeline.cuts.spans): (ta, tb[, tc, v]) of every scene cut. From ta to the cut tc the riding goes on at the speed v of the last
     step, then the position is held (no distance, no measurements inside (ta, tb)) and at tb
     it jumps with sd CUT_FUSE_SD_M: no smoothing and no distance prior across a cut. None / []: unchanged.
-    still (optional): sure standstill spans [(t0, t1)]; their ends are nodes and the position is held between them (hold_still)."""
+    still (optional): sure standstill spans [(t0, t1)]; their ends are nodes and the position is held between them (hold_still).
+    jumps (optional, K1): [(t, sd_m)] confirmed forward jumps of the alignment, a break in the odometry there (jump_process)."""
     ctx, fp, pp = v.ctx, fp or rts.FuseParams(), pp or PostParams()
     meas = []
     ok = np.isfinite(v.pm_sd)
@@ -281,7 +293,7 @@ def fuse(v: Video, anchors, t_out, fp=None, pp=None, extra=None, cut_spans=None,
         last = z
         meas.append(rts.Meas(float(t), float(z), R, "posterior"))
     if extra is not None:
-        meas += [rts.Meas(float(t), float(z), float(sd) ** 2, "align") for t, z, sd in extra]
+        meas += [rts.Meas(float(e[0]), float(e[1]), float(e[2]) ** 2, "align", e[3] if len(e) > 3 else None) for e in extra]
     n_post = len(meas)
     for a in anchors:
         meas.append(rts.Meas(float(a.t), float(a.s), anchor_sigma(a, ctx) ** 2, a.kind))
@@ -295,6 +307,7 @@ def fuse(v: Video, anchors, t_out, fp=None, pp=None, extra=None, cut_spans=None,
     dg = np.concatenate([[0.0], np.diff(G) * ctx.kappa])
     meas = cut_process(nodes, dm, dg, meas, cut_spans, fp.gap_rel, ctx.kappa)
     meas = hold_still(nodes, dm, dg, meas, still)
+    jump_process(nodes, dg, jumps, fp.gap_rel)
     s0 = float(np.interp(nodes[0], ctx.t_step, v.pm))
     res = rts.fuse(nodes, dm, dg, meas, s0, fp)
     xs, Ps = res["xs"], res["Ps"]
@@ -367,7 +380,10 @@ def align_pieces(sg, xy, tracks, kappa, a_ang, t_prior, s_prior, gap_nom=None):
     Without cuts: exactly align.align."""
     starts = [0] + [i for i, tr in enumerate(tracks) if i > 0 and tr.get("cut_before") is not None] + [len(tracks)]
     if len(starts) == 2:
-        return AL.align(sg, xy, tracks, kappa, a_ang, t_prior, s_prior, gap_nom)
+        al = AL.align(sg, xy, tracks, kappa, a_ang, t_prior, s_prior, gap_nom)
+        if al is not None:
+            al["piece"] = np.zeros(len(al["t"]), int)
+        return al
     br = np.flatnonzero(np.hypot(*np.diff(np.asarray(xy, float), axis=0).T) > 5.0) + 1
     seg_bounds = [0] + [int(x) for x in br] + [len(sg)]
     parts = []
@@ -396,7 +412,9 @@ def align_pieces(sg, xy, tracks, kappa, a_ang, t_prior, s_prior, gap_nom=None):
         return None
     post = {k: np.concatenate([p[k] for p in parts]) for k in ("s_mean", "s_sd") if all(k in p for p in parts)}
     return dict(**post, t=np.concatenate([p["t"] for p in parts]), s=np.concatenate([p["s"] for p in parts]), n_obs=sum(p["n_obs"] for p in parts),
-                n_gaps=sum(p["n_gaps"] for p in parts), n_gaps_measured=sum(p["n_gaps_measured"] for p in parts), n_pieces=len(parts))
+                n_gaps=sum(p["n_gaps"] for p in parts), n_gaps_measured=sum(p["n_gaps_measured"] for p in parts), n_pieces=len(parts),
+                n_jumps=sum(p.get("n_jumps", 0) for p in parts), piece=np.concatenate([np.full(len(p["t"]), i) for i, p in enumerate(parts)]),
+                jumps=[(j + off, m) for p, off in zip(parts, np.cumsum([0] + [len(p["t"]) for p in parts[:-1]])) for j, m in p.get("jumps", [])])
 
 
 def _paths_searched(d: Path) -> bool:
@@ -512,24 +530,44 @@ def refine(d: Path, P: dict, W: Worker):
     prog(88.0, "alignment")
     dur = jload(d / "motion" / "summary.json")["duration_s"]
     t_all = np.arange(0.0, np.floor(dur) + 1.0)
-    align_info, extra = None, None
+    align_info, extra, jumps = None, None, []
     if C.ALIGN_ON:
         t1 = time.time()
         al = align_pieces(ctx.path.sg, ctx.path.xy, tracks, float(k), float(route["a_ang"]), ctx.t_step, ctx.s_vit, gap_nom)
         if al is not None:
             dev = np.abs(al["s"] - np.interp(al["t"], ctx.t_step, ctx.s_vit))
             align_info = dict(n_obs=al["n_obs"], n_gaps=al["n_gaps"], n_gaps_measured=al["n_gaps_measured"], dev_vs_hmm_p50=float(np.median(dev)), dev_vs_hmm_max=float(dev.max()),
-                              seconds=time.time() - t1)
-            if dev.max() <= C.ALIGN_MAX_DEV_M:
-                # curves of any size (narrow posterior, or gentle bends with turn >= ALIGN_POST_BEND_DEG) pin the time; straights drop out
-                keep = AL.select_measurements(al, ctx.path.xy, ctx.t_step, ctx.s_vit, mode=AL.meas_mode(P))
+                              seconds=time.time() - t1, n_jumps=int(al.get("n_jumps", 0)))
+            posterior = AL.meas_mode(P) == "posterior" and "s_sd" in al
+            far_share = float(np.mean(dev > C.ALIGN_POST_GATE_M))
+            align_info["far_share"] = far_share
+            # posterior mode gates every sample (ALIGN_POST_GATE_M + K3), so only an alignment that mostly disagrees is rejected as a whole; the turns
+            # mode has no per-sample gate and keeps the old rule
+            ok_align = (far_share <= C.ALIGN_REJECT_FAR_SHARE and float(np.median(dev)) <= C.ALIGN_POST_GATE_M) if posterior else dev.max() <= C.ALIGN_MAX_DEV_M
+            if ok_align:
+                # curves of any size (narrow posterior, or gentle bends with turn >= ALIGN_POST_BEND_DEG) pin the time; straights drop out; samples far from
+                # the HMM route are dropped unless their stretch is consistent (K3); sharp ones keep their weight longer (K2)
+                sel: dict = {}
+                keep = AL.select_measurements(al, ctx.path.xy, ctx.t_step, ctx.s_vit, mode=AL.meas_mode(P), info=sel)
+                for k in ("far_kept", "far_dropped"):
+                    if k in sel:
+                        align_info[k] = sel[k]
                 extra = keep
+                # K1: a jump of the alignment counts when the samples after it are used (within the gate or kept by K3): the curves confirm it
+                used = sel["used"]
+                jumps = [(float(al["t"][j]), C.ALIGN_JUMP_FUSE_SD_X * m + C.ALIGN_JUMP_FUSE_SD_M) for j, m in al.get("jumps", [])
+                         if used[j:j + C.ALIGN_JUMP_CONFIRM_N].all() and j + C.ALIGN_JUMP_CONFIRM_N <= len(used)]
+                align_info["jumps_used"] = [[round(t_, 1), round(sd_, 0)] for t_, sd_ in jumps]
                 align_info["used"] = True
                 W.log("info", f"dense heading alignment: {al['n_obs']} samples on the path, {len(keep)} position measurements; differs from the HMM route by "
-                              f"{align_info['dev_vs_hmm_p50']:.0f} m (median), {align_info['dev_vs_hmm_max']:.0f} m (max); {align_info['seconds']:.1f} s")
+                              f"{align_info['dev_vs_hmm_p50']:.0f} m (median), {align_info['dev_vs_hmm_max']:.0f} m (max); {align_info['n_jumps']} forward jumps; "
+                              f"far samples kept by the consistency gate {align_info.get('far_kept', 0)}, dropped {align_info.get('far_dropped', 0)}; "
+                              f"jumps used as odometry breaks (t, sd m): {align_info['jumps_used']}; {align_info['seconds']:.1f} s")
             else:
                 align_info["used"] = False
-                W.log("warn", f"dense heading alignment rejected: {dev.max():.0f} m away from the HMM route (limit {C.ALIGN_MAX_DEV_M:.0f} m)")
+                W.log("warn", f"dense heading alignment rejected: {100 * far_share:.0f} % of its samples beyond {C.ALIGN_POST_GATE_M:.0f} m from the HMM route "
+                              f"(limit {100 * C.ALIGN_REJECT_FAR_SHARE:.0f} %), median {np.median(dev):.0f} m, at most {dev.max():.0f} m" if posterior else
+                              f"dense heading alignment rejected: {dev.max():.0f} m away from the HMM route (limit {C.ALIGN_MAX_DEV_M:.0f} m)")
     prog(92.0, "fusion")
     # inserted shots between cuts (detours.py): held at 0 km/h like a sure standstill; the spans of the fusion, the flags and the output from here on
     ins = inserted_spans(d) if C.SKIP_ON else []
@@ -537,7 +575,7 @@ def refine(d: Path, P: dict, W: Worker):
     edges = np.array(sorted({float(x) for sp in still for x in sp}), float)
     edges = edges[(edges >= t_all[0]) & (edges <= t_all[-1])] if len(edges) else edges
     t_fuse = np.unique(np.concatenate([t_all, edges]))
-    fd = fuse(vid, ad, t_fuse, extra=extra, cut_spans=spans, still=still)
+    fd = fuse(vid, ad, t_fuse, extra=extra, cut_spans=spans, still=still, jumps=jumps)
     fd_e = {k: (np.interp(edges, t_fuse, fd[k]) if len(edges) else np.zeros(0)) for k in ("s", "s_sd")}   # t_fuse contains the edges: exact values
     ix = np.searchsorted(t_fuse, t_all)
     fd = dict(fd, s=fd["s"][ix], s_sd=fd["s_sd"][ix])
@@ -551,7 +589,7 @@ def refine(d: Path, P: dict, W: Worker):
     # follow the measured motion; the 1 s arrays above stay as they were (validation, benchmarks and the analysis stage read them per second)
     t_gx = np.arange(int(np.floor(dur)) * C.GPX_HZ + 1) / C.GPX_HZ
     if C.GPX_HZ > 1:
-        fx = fuse(vid, ad, t_gx, extra=extra, cut_spans=spans, still=still)
+        fx = fuse(vid, ad, t_gx, extra=extra, cut_spans=spans, still=still, jumps=jumps)
         s_gx, sd_gx = fx["s"], fx["s_sd"]
     else:
         s_gx, sd_gx = fd["s"], fd["s_sd"]

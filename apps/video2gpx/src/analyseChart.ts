@@ -217,7 +217,9 @@ export class AnalyseChart {
     const S = this.S!, i = indexAt(S, t);
     const f = (a: (number | null)[], d = 1, u = "") => (a[i] === null || a[i] === undefined ? "–" : `${de(a[i]!, d)}${u}`);
     const out = [`${fmtClock(t)} · km ${S.s[i] === null ? "–" : de(S.s[i]! / 1000, 2)}`];
-    out.push(`Kurve: Video ${radiusText(S.kappa_video[i])}, Karte ${radiusText(S.kappa_map[i])}`);
+    const lag = S.curve_lag?.[i];
+    out.push(`Kurve: Video ${radiusText(S.kappa_video[i])}, Karte ${radiusText(S.kappa_map[i])}`
+      + (lag === null || lag === undefined ? "" : ` · Karte ${lag >= 0 ? "später" : "früher"} um ${de(Math.abs(lag), 1)} s`));
     out.push(`Gierrate: Videobewegung ${f(S.yaw_vms, 1, " °/s")}, Fernmerkmale ${f(S.yaw_far, 1, " °/s")}`);
     out.push(`Tempo: Video ${f(S.speed_vms, 1, " m/s")}, Strecke ${f(S.speed_fused, 1, " m/s")}`);
     out.push(`Inlier ${f(S.inliers, 0)}, rms ${f(S.rms, 2, " px")}, nutzbar ${S.usable[i] === null ? "–" : de(100 * S.usable[i]!, 0) + " %"}, Position ± ${f(S.s_sd, 0, " m")}`);

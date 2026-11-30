@@ -124,12 +124,12 @@ def test_align_select_measurements_admits_gentle_bends_not_straights():
     al = dict(t=t_al, s=s_al, s_sd=sd_al)
 
     keep = AL.select_measurements(al, xy, t_al, s_al, mode="posterior")
-    kept_s = [round(s, 1) for _, s, _ in keep]
+    kept_s = [round(s, 1) for _, s, _, _ in keep]
     assert 100.0 in kept_s
     assert 500.0 in kept_s
     assert 250.0 not in kept_s
     assert 525.0 not in kept_s
     assert 750.0 not in kept_s
     # Check weight at the gentle bend reflects its ~11 m posterior sd
-    sd_bend = [sd for _, s, sd in keep if abs(s - 500.0) < 1.0][0]
+    sd_bend = [sd for _, s, sd, _ in keep if abs(s - 500.0) < 1.0][0]
     assert abs(sd_bend - np.hypot(11.0, C.ALIGN_POST_FLOOR_M) * C.ALIGN_POST_INFL) < 1e-6

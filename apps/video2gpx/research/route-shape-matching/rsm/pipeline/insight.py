@@ -227,6 +227,7 @@ def series(d, window_m: float = WINDOW_M) -> dict:
     k_v = np.where(near_cut, np.nan, k_v)
     k_d = k_v - k_m
     cells = _cells(t, s_clip, k_v, k_m, extrap)
+    lag, lag_sum = curve_lag(t, k_v, k_m, v_best, near_cut | extrap)
 
     # ---- flags per second
     fail = np.zeros(n, bool)
@@ -248,6 +249,7 @@ def series(d, window_m: float = WINDOW_M) -> dict:
         yaw_vms=_arr(yaw_vms, 2), yaw_far=_arr(yaw_far, 2), yaw=_arr(yaw_fused, 2), pitch=_arr(pitch, 2), roll=_arr(roll, 2),
         inliers=_arr(inl, 0), rms=_arr(rms, 2), usable=_arr(usable, 2), far_ok=_arr(far_ok, 2), far_inl=_arr(far_inl, 0), far_why=[int(x) for x in why], far_why_text=WHY_TEXT,
         kappa_video=_arr(k_v * 1000, 2), kappa_map=_arr(k_m * 1000, 2), kappa_diff=_arr(k_d * 1000, 2),      # 1/km, left positive
+        curve_lag=_arr(lag, 1), curve_lag_summary=lag_sum,                                                     # K4: s, + = the map curves come later than the video's
         conf=_arr(conf, 3), p_search=_arr(p_vit, 3), s_sd=_arr(sd, 1), in_gap=[int(x) for x in in_gap], extrap=[int(x) for x in extrap], tunnel=[int(x) for x in tunnel],
         cut=[int(x) for x in cutf], odofail=[int(x) for x in fail], local=[int(x) for x in local],
         cells=cells, odofail_spans=[[round(a, 1), round(bb, 1)] for a, bb in spans], cuts=[[round(a, 2), round(bb, 2)] for a, bb in cut_t],
@@ -331,6 +333,51 @@ def stretches(out: dict, X: dict) -> list[dict]:
         st["causes"] = causes(sl, X, ref, st)
         res.append(st)
     return res
+
+
+def curve_lag(t, k_v, k_m, v, skip, win_s: float | None = None, max_s: int | None = None, min_turn: float | None = None):
+    """K4: how far the curves of the map run apart from the curves of the video in time (the top row of the analysis chart). For windows of win_s seconds
+    (every 5 s, none across a cut or outside the route) whose video curvature sums to at least min_turn degrees: the shift of the map curvature (-max_s ..
+    +max_s s, refined to 0.1 s by a parabola) with the smallest RMS against the video. + = the map curve comes LATER than the video's (the route is behind),
+    - = earlier (ahead). t, k_v, k_m (1/m), v (m/s) per second; skip: seconds no window may contain.
+    -> (lag per second: the lag of the nearest window centre within 2.5 s, NaN elsewhere; summary dict)"""
+    win_s = C.CURVE_LAG_WIN_S if win_s is None else win_s
+    max_s = C.CURVE_LAG_MAX_S if max_s is None else max_s
+    min_turn = C.CURVE_LAG_MIN_TURN if min_turn is None else min_turn
+    n, h = len(t), int(round(win_s / 2))
+    out = np.full(n, np.nan)
+    rows = []
+    turn = np.degrees(np.abs(np.nan_to_num(k_v)) * np.nan_to_num(v))
+    for c in range(h, n - h, 5):
+        a, b = c - h, c + h
+        if skip[a:b].any() or turn[a:b].sum() < min_turn:
+            continue
+        kv = k_v[a:b]
+        err = np.full(2 * max_s + 1, np.nan)
+        for i, L in enumerate(range(-max_s, max_s + 1)):
+            if a + L < 0 or b + L > n or skip[a + L:b + L].any():
+                continue
+            km = k_m[a + L:b + L]
+            m = np.isfinite(kv) & np.isfinite(km)
+            if m.sum() >= 0.5 * (b - a):
+                err[i] = float(np.sqrt(np.mean((kv[m] - km[m]) ** 2)))
+        if not np.isfinite(err).any():
+            continue
+        i = int(np.nanargmin(err))
+        L = float(i - max_s)
+        if 0 < i < len(err) - 1 and np.isfinite(err[i - 1]) and np.isfinite(err[i + 1]):
+            den = err[i - 1] - 2 * err[i] + err[i + 1]
+            if den > 0:
+                L += 0.5 * (err[i - 1] - err[i + 1]) / den
+        rows.append((float(t[c]), L))
+        out[max(0, c - 2):min(n, c + 3)] = L
+    lags = np.array([r[1] for r in rows])
+    if not len(lags):
+        return out, dict(n_windows=0)
+    worst = sorted(rows, key=lambda r: -abs(r[1]))[:5]
+    return out, dict(n_windows=len(lags), p50_abs_s=_num(np.median(np.abs(lags)), 2), p90_abs_s=_num(np.percentile(np.abs(lags), 90), 2),
+                     max_abs_s=_num(np.max(np.abs(lags)), 2), share_over_warn=_num(np.mean(np.abs(lags) > C.CURVE_LAG_WARN_S), 3),
+                     worst=[[round(a, 1), round(b, 1)] for a, b in worst])
 
 
 def curve_stats(kv, km, v) -> tuple[float, float, float] | None:

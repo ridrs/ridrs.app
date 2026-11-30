@@ -690,8 +690,8 @@ def align_timeline(d: Path, path: RoutePath, orig_R, start_moved: bool, end_move
     meas: list[rts.Meas] = []
     if al is not None:
         if "s_sd" in al:
-            for t_, s_, sd_ in AL.select_measurements(al, path.xy, mode="posterior"):
-                meas.append(rts.Meas(float(t_), float(s_), float(sd_) ** 2, "align"))
+            for t_, s_, sd_, c_ in AL.select_measurements(al, path.xy, mode="posterior"):
+                meas.append(rts.Meas(float(t_), float(s_), float(sd_) ** 2, "align", c_))
         # Always include sparse Viterbi samples so even completely straight detours track the aligned timeline
         step_k = max(1, len(al["t"]) // 80)
         for t_, s_ in zip(al["t"][::step_k], al["s"][::step_k]):

@@ -108,7 +108,7 @@ def check(row: dict, c: dict) -> list[str]:
 
 
 def fmt(rows: list[dict]) -> str:
-    cols = ["verdict", "correct_road", "along_median", "along_p90", "cp_ok", "cp_max_m", "par_v_corr", "par_v_ratio", "par_yaw_corr", "par_cuts_unmatched",
+    cols = ["verdict", "correct_road", "along_median", "along_p90", "cp_ok", "cp_max_m", "lag_p90_s", "lag_max_s", "par_v_corr", "par_v_ratio", "par_yaw_corr", "par_cuts_unmatched",
             "par_still_s", "par_still_s_stage", "t2_same_road_share", "t2_position_diff_median_m", "check"]
     out = ["| long | " + " | ".join(cols) + " |", "|---|" + "---|" * len(cols)]
     for r in rows:
