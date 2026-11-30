@@ -173,11 +173,16 @@ Long routes (fix 2026-11-25): the stored step times carry a tie-break of 1e-6 s 
 
 **Dense heading alignment** (`align.py`). After the local pass, the video heading samples (4 m nominal) are aligned to the fixed path by a monotone Viterbi on a 2 m grid. The path heading is smoothed across junction nodes. Positions where the path turns at least `ALIGN_TURN_DEG` within ±`ALIGN_TURN_HALF_M` become smoother measurements with sd `ALIGN_MEAS_SD_M`.
 
-If the alignment leaves the HMM route by more than `ALIGN_MAX_DEV_M` (turns mode), or more than `ALIGN_REJECT_FAR_SHARE` of its samples (or the median) lie beyond `ALIGN_POST_GATE_M` (posterior mode), it is rejected. The rejection is logged and the previous measurements are used.
+The alignment starts from the Viterbi arc; it is gated and checked, per sample, against the nearer of the Viterbi arc and the posterior mean along the
+path (`steps_c.nearest_reference`, A35): the Viterbi arc can lag by minutes where the timing is unsure, the posterior mean is pulled between parallel
+roads where the road is unsure, and a sample either confirms stays. Posterior mode: it is rejected when more than `ALIGN_REJECT_FAR_SHARE` of its samples (or the
+median) lie beyond `ALIGN_POST_GATE_M`; the gate and K3 handle a local excursion. Turns mode (no per-sample gate): samples further than `ALIGN_MAX_DEV_M` are
+not used, only there (`check_alignment`, `drop_far_measurements`), and it is rejected when more than `ALIGN_REJECT_FAR_SHARE` of them are. The rejection is
+logged and the previous measurements are used.
 
 **Curves over speed** (A34, K1-K4). The alignment may jump forward up to `ALIGN_JUMP_M` at `ALIGN_JUMP_LOGP` (a scene cut the detector missed); a jump the next `ALIGN_JUMP_CONFIRM_N` used samples confirm becomes a break of the odometry in the smoother (`steps_c.jump_process`). Samples beyond `ALIGN_POST_GATE_M` from the HMM route stay measurements when their stretch is consistent (`align.consistent_far`). Sharp samples (sd <= `ALIGN_SHARP_SD_M`) keep full weight up to `ALIGN_SHARP_HUBER_C` sd. The analysis series carries `curve_lag`, the lag of the map curves against the video's per 30 s window.
 
-`refine/summary.json` has `align` (samples, gaps, deviation from the HMM route, used).
+`refine/summary.json` has `align` (samples, gaps, deviation from the HMM route, `far_share`, `n_dropped_far`, used) and `user_anchors_fused`.
 
 ## Sure standstill (rotation / every route-side step / refine / gpx / export, 2026-11-16, detection moved from route_search to rotation 2026-11-19; `rsm.pipeline.standstill`, `STILL_*` in config.py)
 

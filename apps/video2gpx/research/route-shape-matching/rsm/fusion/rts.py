@@ -6,7 +6,7 @@ distance factor. Between two nodes with nominal vms distance dD (dm = kappa dD):
 s also gets q_s^2 dm and (gap_rel x gap distance)^2 for stretches whose vms distance is an estimate (gaps). A standstill (dD = 0) moves nothing and adds nothing.
 Measurements z = s + e with variance R (posterior mean with its spread, anchors of ANY kind through sig_s, sig_t, quality), made robust by Huber IRLS: every
 pass re-runs forward Kalman + RTS backward with R_eff = R / w, w = min(1, c / |r|), r = deleted residual (leave-one-out, from the smoothed variance) in sd.
-Measurements may carry their own Huber constant (Meas.c, K2); None = fp.huber_c.
+Measurements may carry their own Huber constant (Meas.c, K2); None = fp.huber_c. Measurements of a kind in HARD_KINDS (user anchors, A35) keep w = 1.
 Output: s(t), rho(t) and their smoothed sd at the requested times.
 """
 from __future__ import annotations
@@ -14,6 +14,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
+
+HARD_KINDS = ("user",)   # measurements the Huber weights never discount: user anchors ("Ortsangaben", A35) are the user's own statement of the place
 
 
 @dataclass
@@ -94,5 +96,5 @@ def fuse(times, dm, dgap, meas: list[Meas], s_init: float, fp: FuseParams | None
             e_with = m.z - xs[i, 0]
             e_del = e_with / max(1.0 - Pw / Reff, 1e-6)
             r[j] = e_del / np.sqrt(Pwo + m.R)
-            w[j] = min(1.0, (fp.huber_c if m.c is None else m.c) / max(abs(r[j]), 1e-9))
+            w[j] = 1.0 if m.kind in HARD_KINDS else min(1.0, (fp.huber_c if m.c is None else m.c) / max(abs(r[j]), 1e-9))
     return dict(xs=xs, Ps=Ps, w=w, r=r, idx=idx)

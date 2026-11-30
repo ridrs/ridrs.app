@@ -41,12 +41,19 @@ Mechanism (`rsm/pipeline/anchors.py`):
   Viterbi pass, so the kappa / f_eff scan is constrained too), its decode and posterior, the local pass, the island and extension passes,
   and the refine posterior (`steps_c.forward_backward_cb`). route_search activates `P["anchors"]`, refine the ones route_search kept
   (`route.pkl["anchors"]["used"]`). The plausibility step (decoys) does not use them.
+- **timing (refine fusion, A35, 2026-11-30)**: the masks fix the road, not the second: the fused position could pass the frame seconds early
+  (Passo Gardena 6:44: 25 m outside the frame, the hairpin 6 s early). Every kept anchor is now also a frame on the path: the arc interval the path
+  spends inside the frame (grown by `LAT_TOL_M`; of several passes, as at a hairpin, the one nearest to the posterior mean at t; `steps_c.user_anchor_meas`).
+  `steps_c.fuse_with_pins` fuses as before; where the route misses a frame at its time, a pin `USER_ANCHOR_INSET_M` inside the nearer frame edge with sd
+  `USER_ANCHOR_HARD_SD_M` is added, never discounted by the Huber weights (`rts.HARD_KINDS`), and the fusion runs again (at most `USER_ANCHOR_PASSES`).
+  A frame the route is inside at its time changes nothing. Logged as "user anchors in the fusion: n of m"; summary key `user_anchors_fused`.
 - **infeasible anchors**: before each search (`_search` → `anchors.ensure`) a Viterbi pass without back pointers on a reference grid
   (kappa 1, middle f, start / end frame applied) checks the anchors; if no path satisfies all, they are added greedily in time order and each one
   that makes the decode infeasible is dropped (`anchors.prune`), logged and reported: status `user_anchors` (good / difficult / problem),
   `route.pkl` and the route_search summary `anchors = {n, used, dropped, dropped_t}`, the final result summary key `anchors`.
 
-Tests: `research/route-shape-matching/tests/test_anchors.py` (parsing, time → step, frame → cells, toy decode forced through an anchor,
+Tests: `research/route-shape-matching/tests/test_align_check_and_user_anchors.py` (frame on a hairpin path, pin against disagreeing
+measurements, no change inside the frame); `research/route-shape-matching/tests/test_anchors.py` (parsing, time → step, frame → cells, toy decode forced through an anchor,
 infeasible anchor dropped, hashes, resume / `--from-step` with a fake worker); `tests/anchors/anchors.test.ts` (`pnpm test:ui`: storage,
 step choice → CLI options, German report); `pipeline.rs` `args_with_anchors_and_from_step`.
 

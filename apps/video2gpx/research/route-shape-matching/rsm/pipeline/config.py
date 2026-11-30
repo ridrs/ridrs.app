@@ -212,7 +212,11 @@ ALIGN_NU = 3.0               # Student-t
 ALIGN_VMAX = 15.0            # m/s, widest advance over an unmeasured gap (at least; 2.5 x the median speed if higher)
 ALIGN_MEAS_SD_M = 4.0        # sd of an aligned position as a measurement in the smoother
 ALIGN_MEAS_EVERY_M = 20.0    # one measurement per this many metres of path
-ALIGN_MAX_DEV_M = 400.0      # the alignment is rejected (old measurements used) if it leaves the HMM route by more than this
+ALIGN_MAX_DEV_M = 400.0      # turns mode: alignment samples further than this from the posterior mean of the route are not used, only there (A35); the
+                             # whole alignment is rejected when more than ALIGN_REJECT_FAR_SHARE of them are (posterior mode: ALIGN_POST_GATE_M, A34)
+USER_ANCHOR_HARD_SD_M = 0.5  # A35: a user anchor whose frame the fused route misses at its time pins the route there, USER_ANCHOR_INSET_M inside the frame edge,
+USER_ANCHOR_INSET_M = 1.0    #      with this sd (not discounted by the Huber weights); a frame the route is inside at its time adds nothing
+USER_ANCHOR_PASSES = 3       #      fusion passes at most (each adds the pins of the frames still missed)
 ALIGN_TURN_DEG = 30.0        # aligned positions are used as measurements only where the path heading changes by this much ...
 ALIGN_TURN_HALF_M = 20       # ... within +- this many metres (on straights the alignment has no heading information)
 ALIGN_POST_BAND_M = 150.0    # m, band around the Viterbi path for the alignment posterior (align.band_posterior); 0 = no posterior
