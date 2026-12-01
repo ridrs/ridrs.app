@@ -1,0 +1,60 @@
+<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
+
+# ADR 0133: Climbs, Summit Names and AI Pictures for Scenic Routes
+
+Status: proposed on 2026-12-01, on the maintainer's request for Tour-style climb categories, a named summit for every climb and AI pictures for the routes on ridrs Scenic. The decisions below were taken by the maintainer the same day. The picture part rests on a local pilot with three routes. Builds on [ADR 0070](0070-climb-categories-and-profile-picture.md). The working plan, in German, is `plans/scenic-climbs-und-bilder.md` outside this repository.
+
+## Context
+
+The Scenic catalog has 38 routes. The 23 Van Gestel routes bring their climbs and names in `ride_package.climbs`. The 15 YouTube routes have none: `youtubeRoute` in `web/scenic/src/rides.js` sets `climbs: []`. A trial with ADR 0070's rules on their coarse profiles found 27 climbs on 13 of them. Only 6 YouTube routes have a picture, and each video has a single picture, which also serves as its tile.
+
+The app's home hero shows `thumbnail ?? tile` behind the next ride box, which sits on its left and runs into the picture on its right (ADR 0129). A picture made for that place needs its subject on the right.
+
+## Decision
+
+- **Nothing runs on its own.** Climbs, name suggestions and pictures are made only when the maintainer presses that route's button in the Scenic admin. There is no bulk run, and an import computes nothing. The catalog request only reads stored results.
+- **The maintainer approves every picture and every automatic name.** Nothing of it is public before.
+
+### Climbs
+
+- **ADR 0070's formula stays**: length in m × average gradient in %, Cat 4 from 8,000 to HC from 80,000. The UI says "by the ridrs formula", not "Tour de France category", because the Tour categorises by hand. Categories are not edited by hand.
+- **One formula in one place.** The worker uses `categoriseClimbs` from `packages/ride/src/climbs.ts`, not a copy. Where the build cannot import it across the package border, it generates a JS module from it.
+- **A table `climb`** per video: sequence, category, start and end in m, gain, grade, summit height and position, name, the name's source (`osm` or `manual`) and status (`proposed` or `approved`), the OSM reference and a hash of the profile it was computed from. Heights come from `elevationOf`, the full profile resampled to 100 m.
+- **A changed track does not recompute.** The admin marks the climbs as outdated, and they are not delivered until the maintainer recomputes them.
+- **An approved name survives a recomputation** if the new summit lies within 300 m of the old one; with several, the nearest wins. Names are never matched by order, which shifts when a climb is added. Imports never overwrite them.
+- **Output:** the catalog and `/api/videos/:id` deliver `climbs` in the existing form, with approved names only. Van Gestel routes keep theirs.
+
+### Summit names
+
+- **A road's high point is mostly a pass, not a peak.** Suggestions come from OpenStreetMap through Overpass, asked by the worker on the button, in this order: `mountain_pass=yes` within 300 m, `natural=saddle` within 300 m, `natural=peak` within 150 m and 30 m of height only where the road reaches it, and a viewpoint or place within 500 m only as a suggestion. The distances are calibrated on the Van Gestel climbs, whose names are known, before they apply to other routes.
+- An OSM height more than 40 m off marks a suggestion, without dropping it. A climb that ends at the route's end gets a pass name only where the pass is near.
+- The maintainer takes a suggestion, types a name or leaves the climb without one, which is then shown by its height. Changes go to `edit_log`. OSM is credited on the licence page (ODbL).
+
+### Pictures
+
+- **Two roles beside the existing picture.** `video_image` gains `role` (`preview`, `tile`, `hero`), `prompt`, `prompt_version`, `model` and `generated_at`. Existing pictures become `preview`. `is_primary` holds per video and role. A hero never stands in for a tile or a preview.
+- **The hero is 21:9** (generated at 3168×1344, delivered 2400 px wide), with road, rider and landmark in the right 45 % and a calm, darker left side. **The tile is cut from the hero's right edge** at 16:9, which sufficed for every pilot picture. A separate tile with the hero as reference remains for a hero whose edge does not work.
+- **Provider: OpenRouter** with Google's `google/gemini-nano-banana-2.1`, for pictures and, as `google/gemini-3.6-flash`, for the prompt. Every request sets `provider: { data_collection: "deny", zdr: true }`. The Gemini API directly was rejected: it needs its own Cloud billing, which the maintainer's Google AI Pro subscription does not cover. `google/gemini-3-pro-image` was rejected after the pilot: it drew the darker left side as a visible band, did not follow the viewpoint and costs twice as much.
+- **No YouTube thumbnail reaches any model.** The prompt comes from route data only: place, region, country, coordinates, heights, surfaces, approved climb names and facts the maintainer adds. The title is a hint and, like all data, never an instruction.
+- **The prompt names what the place is famous for** (`signature`): two to four sights by which someone who knows it recognises it at once, such as the lighthouse at Cap Formentor or houses clinging to the slope on the Amalfi Coast; no generic terrain. The text model may use general knowledge for this, but only what it is sure of for that stretch. Guesses go to `uncertain` and stay out of the picture. A seasonal sight sets the season.
+- **Every hero gets a random variety:** a blue sky in two of three, a time of day, a viewpoint and two of five extras (local houses, a car or motorbike, local vegetation, a small group of riders, a roadside detail). Cars appear only then; text and logos never.
+- **Realism is required:** the picture must look like an unedited photograph taken there, with the real shape of coast, valleys and settlements, and no invented, mirrored or rearranged landscape.
+- **The maintainer edits the prompt before a picture costs money**, sees the hero under a stand-in of the next ride box, then approves.
+- **The worker does not decode pictures.** On the free plan it has 10 ms of CPU per request. It holds the key (`OPENROUTER_API_KEY`, a worker secret the maintainer sets), streams the provider's answer to the admin page, and the browser decodes, scales and uploads the approved JPEG through the existing upload. Admin endpoints stay behind Cloudflare Access and take POST only.
+- **Spending is capped twice:** a daily limit in the worker, counted in D1 before each call so that failures and double clicks count, and a spending limit on the key at OpenRouter. Nothing is retried on its own.
+
+### Catalog and app
+
+- **The catalog gains an optional `hero: { url, generated: true }`** and `tileGenerated: true`. Clients ignore unknown fields, so the format stays at version 1. `RouteOffer` gains the same; the hero does not go into `thumbnail`, which the route details use.
+- **The home hero shows `hero ?? thumbnail ?? tile ?? its own picture`**, the new hero anchored right. In a narrow window the next ride box would cover the subject: there the box goes below it or the picture shows only above it.
+- **An AI picture says so.** Website and app show "AI-generated picture" in place of the route's credit, which would otherwise name the YouTube channel as its author. The images record `kind = generated` and the rights value `ai_generated`. Whether Art. 50 of the EU AI Act requires this is to be checked against its text; the label comes regardless.
+- **The app with that label ships before any AI tile is approved.** Older apps ignore `hero` but would show an AI tile without the label.
+
+## Consequences
+
+- Each YouTube route needs a few clicks before it shows climbs, names or pictures, and only those the maintainer works through get them. Nothing changes for the others.
+- A hero costs about $0.06 at the pilot's prices, a prompt about $0.0015. The tile is free.
+- With `signature` the pictures are recognisable, but the text model's knowledge can be wrong; approval catches it. In the pilot a famous building appeared with its name readable on the front, despite the rule against text, and crowded out the glacier beside it. The prompt is to ask for façades without lettering and to rank the sights.
+- Pictures resemble a place without copying it. They are labelled and are not presented as photographs of the route.
+- Two migrations, one for `climb`, one for `video_image`; they only add tables and columns, so the running version keeps working while they are applied. A full import is not used for any of this.
+- Tests cover climbs from a track and from a profile, a route without heights, outdated climbs, names kept across a recomputation, the image roles and the catalog's new fields. The app's home hero scenarios cover a route with a hero and the narrow window.
