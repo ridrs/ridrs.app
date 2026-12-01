@@ -1,0 +1,31 @@
+{
+  "recording (DEM road, time of the SIM part)": {
+    "3": 0.1484,
+    "5": 0.0658,
+    "8": 0.0205,
+    "12": 0.0097,
+    "15": 0.0071
+  },
+  "recording seconds": 2978,
+  "GPX amalfi-strava.gpx (distance)": {
+    "3": 0.2741,
+    "5": 0.105,
+    "8": 0.0065,
+    "12": 0.0,
+    "15": 0.0
+  },
+  "GPX ~/Downloads (historical: the file no longer exists, counted on 2026-11-15, not reproducible)": {
+    "3": 0.2538,
+    "5": 0.1232,
+    "8": 0.006,
+    "12": 0.0,
+    "15": 0.0
+  },
+  "GPX of the DEM version of 2026-11-12 (historical: moved to the trash, not reproducible)": {
+    "3": 0.3046,
+    "5": 0.1797,
+    "8": 0.0776,
+    "12": 0.0411,
+    "15": 0.0247
+  }
+}
