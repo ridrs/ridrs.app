@@ -47,20 +47,31 @@ const PLAY = new URL('./assets/icons/play.svg', import.meta.url).href;
  * the route in one compact row under it, then Start. The workout is the plan's of now, by itself,
  * or the rider's; an empty place names the next planned workout. Each filled part has its Remove
  * button and can be dragged onto the bin; the tile takes a dropped workout or route. Every control
- * is a button in the tile's order, for the keyboard and the controller.
+ * is a button in the tile's order, for the keyboard and the controller. The tile is dark
+ * glass over the page's picture, open to the right (ADR 0129).
  */
 const CSS = `
-/* Over the picture behind the greeting (with its two diagonal bands, ADR 0125) the tile is no closed
-   box: a pane of light navy glass on the left, behind the text, lighter than the dark band beneath
-   it, that thins out to nothing on the right inside its thin outline, so it opens into the picture.
-   It is only as tall as what it says. */
-.nr { display: flex; flex-direction: column; gap: 16px; box-sizing: border-box; padding: 24px 28px 26px;
+/* Dark glass over the picture behind the page (ADR 0129), which is the only picture: thickest on the
+   left, behind the words, and gone before the right side, so the tile opens into the picture. It is
+   only as tall as what it says. */
+.nr { position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 16px;
+  box-sizing: border-box; padding: 24px 28px 26px;
   border-radius: var(--ridrs-radius-card, 16px);
-  background: linear-gradient(90deg, rgb(52 78 120 / .5) 0%, rgb(40 62 100 / .32) 50%, rgb(27 45 77 / 0) 100%);
-  /* Its outline: a thin blue-grey line round the rounded pane, whole all the way round (ADR 0125). */
-  box-shadow: inset 0 0 0 1px rgb(150 180 225 / .3);
+  background: linear-gradient(90deg, rgb(30 42 62 / .5) 0%, rgb(18 27 44 / .34) 50%, transparent 92%);
   color: var(--ridrs-text); font: var(--ridrs-size-small) var(--ridrs-font-text); transition: box-shadow var(--ridrs-ease); }
-.nr-source { color: var(--ridrs-text-muted); font-size: var(--ridrs-size-label);
+/* On a medium screen the tile reaches past the dark bands of the page's picture: the glass holds longer. */
+[data-breakpoint="medium"] .nr {
+  background: linear-gradient(90deg, rgb(18 27 44 / .5) 0%, rgb(12 19 33 / .5) 80%, transparent 100%); }
+/* The outline: thin and blue-grey, round the left, gone before the right side. Its top line runs
+   further, almost across the tile (a second mask, 1 px tall at the top). */
+.nr::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  border-radius: var(--ridrs-radius-card, 16px); box-shadow: inset 0 0 0 1px rgb(150 180 225 / .3);
+  mask-image: linear-gradient(90deg, #000 35%, transparent 85%), linear-gradient(90deg, #000 60%, transparent 98%);
+  -webkit-mask-image: linear-gradient(90deg, #000 35%, transparent 85%), linear-gradient(90deg, #000 60%, transparent 98%);
+  mask-position: 0 0, 0 0; -webkit-mask-position: 0 0, 0 0;
+  mask-size: 100% 100%, 100% 1px; -webkit-mask-size: 100% 100%, 100% 1px;
+  mask-repeat: no-repeat; -webkit-mask-repeat: no-repeat; }
+.nr-source { color: var(--ridrs-text); font-size: var(--ridrs-size-label);
   text-shadow: 0 1px 2px rgb(0 0 0 / .8), 0 0 8px rgb(0 0 0 / .6); }
 .nr-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 /* The eyebrow is volt, as the free-ride box's was, not the labels' cyan. */
@@ -96,7 +107,8 @@ const CSS = `
 .nr-fact[data-gone] { color: var(--ridrs-warn); opacity: 1; }
 .nr-origin { color: var(--ridrs-text-muted); }
 .nr-done { color: var(--ridrs-accent); font-weight: 600; }
-.nr-chart { min-height: 0; max-width: 520px; }
+/* The tile is dark in every colour scheme: the chart's facts and FTP line stay light. */
+.nr-chart { min-height: 0; max-width: 520px; --wc-muted: var(--ridrs-text-muted); --wc-line: var(--ridrs-text-muted); }
 .nr-button { align-self: flex-start; min-height: 32px; padding: 4px 12px; border: 1px solid var(--ridrs-line);
   border-radius: var(--ridrs-radius-pill); background: none; color: var(--ridrs-text); font: inherit;
   font-size: var(--ridrs-size-label); cursor: pointer; }

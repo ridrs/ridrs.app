@@ -114,10 +114,12 @@ Feature: The next ride is prepared in a tile on the Ride page
     And I press Enter
     Then the briefing shows the workout "Sweet Spot 3×12"
 
-  Scenario: The next ride is one glass panel over two diagonal bands, and its edge stays whole
+  Scenario: The next ride is one glass panel over two diagonal bands, open to the right
     Then the picture behind the greeting is cut by two parallel diagonal bands
     And the workout and the route of the next ride are no cards within it
-    And no layer of the next ride covers its 1 px edge
+    And the next ride has no picture of its own
+    And the glass and the edge of the next ride fade out before its right side
+    And the top edge of the next ride runs further to the right than the rest of its edge
 
   Scenario: The next ride is shown on a narrow window
     Given the main screen is 600 px wide

@@ -546,19 +546,55 @@ Then(
   },
 );
 
-Then('no layer of the next ride covers its 1 px edge', async function (this: RidrsWorld) {
+Then('the next ride has no picture of its own', async function (this: RidrsWorld) {
   await waitFor(() => {
     const tile = nextRideTile(this);
     assert.ok(
       tile?.querySelector('[data-next-ride]'),
       'The Ride page has no tile of the next ride',
     );
-    // The edge is an inset shadow of 1 px on the tile; a layer over it at inset 0 hides it.
-    for (const rule of [...rulesIn(tile, '.nr::before'), ...rulesIn(tile, '.nr::after')]) {
-      assert.match(rule, /inset:\s*1px\s*;/, `A layer covers the edge: ${rule}`);
-    }
+    // A boolean, not the element: a failure must not print the whole headless DOM.
+    assert.ok(tile?.querySelector('img') === null, 'The tile draws a picture');
+    assert.doesNotMatch(rulesIn(tile, '.nr').join(';'), /url\(/);
   });
 });
+
+Then(
+  'the glass and the edge of the next ride fade out before its right side',
+  async function (this: RidrsWorld) {
+    await waitFor(() => {
+      const tile = nextRideTile(this);
+      const pane = rulesIn(tile, '.nr').join(';');
+      // The tile draws no edge of its own: it would not fade.
+      assert.doesNotMatch(pane, /(?:^|[\s;])(?:border|box-shadow)\s*:/);
+      const glass = linearGradients(/(?:^|[\s;])background:([^;]*)/.exec(pane)?.[1] ?? '');
+      assert.ok(glass.length > 0, `The glass is no gradient: ${pane}`);
+      for (const args of glass) assert.match(args, /^\s*90deg[^;]*,\s*transparent(?: \d+%)?\s*$/);
+      const edge = rulesIn(tile, '.nr::after').join(';');
+      assert.match(edge, /box-shadow:\s*inset 0 0 0 1px/);
+      assert.match(
+        edge,
+        /(?:^|[\s;])mask-image:\s*linear-gradient\(\s*90deg\s*,\s*#000[^;]*,\s*transparent(?: \d+%)?\s*\)/,
+      );
+    });
+  },
+);
+
+Then(
+  'the top edge of the next ride runs further to the right than the rest of its edge',
+  async function (this: RidrsWorld) {
+    await waitFor(() => {
+      const edge = rulesIn(nextRideTile(this), '.nr::after').join(';');
+      const mask = /(?:^|[\s;])mask-image:([^;]*)/.exec(edge)?.[1] ?? '';
+      // Where each layer of the mask is gone: the whole edge first, then the top line alone.
+      const ends = linearGradients(mask).map((args) => stopPositions(args).at(-1) ?? 0);
+      assert.equal(ends.length, 2, `Expected a mask for the edge and one for its top: ${mask}`);
+      const [whole = 0, top = 0] = ends;
+      assert.ok(top > whole, `The top edge ends at ${top} %, the rest at ${whole} %`);
+      assert.match(edge, /mask-size:\s*100% 100%,\s*100% 1px\s*;/);
+    });
+  },
+);
 
 Then(
   'the next ride holds the {word} {string}',
