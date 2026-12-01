@@ -19,10 +19,10 @@ The app's home hero shows `thumbnail ?? tile` behind the next ride box, which si
 
 - **ADR 0070's formula stays**: length in m × average gradient in %, Cat 4 from 8,000 to HC from 80,000. The UI says "by the ridrs formula", not "Tour de France category", because the Tour categorises by hand. Categories are not edited by hand.
 - **One formula in one place.** The worker uses `categoriseClimbs` from `packages/ride/src/climbs.ts`, not a copy. Where the build cannot import it across the package border, it generates a JS module from it.
-- **A table `climb`** per video: sequence, category, start and end in m, gain, grade, summit height and position, name, the name's source (`osm` or `manual`) and status (`proposed` or `approved`), the OSM reference and a hash of the profile it was computed from. Heights come from `elevationOf`, the full profile resampled to 100 m.
+- **Two tables.** `climb_set` has one row per computed video, also for one without climbs: its status (`proposed` or `approved`), who approved it, and the heights it was computed from (the synced track's hash, or a hash of the route's profile and length). `climb` holds the climbs: sequence, category, start and end in m, gain, grade, summit height and position, name, the name's source (`osm` or `manual`) and status (`proposed` or `approved`), and the OSM reference. Heights come from `elevationOf`, the full profile resampled evenly to about 100 m, so that the last step ends at the route's end.
 - **A changed track does not recompute.** The admin marks the climbs as outdated, and they are not delivered until the maintainer recomputes them.
-- **An approved name survives a recomputation** if the new summit lies within 300 m of the old one; with several, the nearest wins. Names are never matched by order, which shifts when a climb is added. Imports never overwrite them.
-- **Output:** the catalog and `/api/videos/:id` deliver `climbs` in the existing form, with approved names only. Van Gestel routes keep theirs.
+- **An approved name survives a recomputation** if the new summit lies within 300 m of the old one; with several, the nearest wins, so a pass climbed twice names both climbs. Names are never matched by order, which shifts when a climb is added. Imports never overwrite them.
+- **Output:** the catalog and `/api/videos/:id` deliver `climbs` in the existing form, with approved names only, while the stored heights are the current ones. Van Gestel routes keep theirs. `/api/videos/:id` also gives the profile of a synced track that has no route.
 
 ### Summit names
 
@@ -56,5 +56,5 @@ The app's home hero shows `thumbnail ?? tile` behind the next ride box, which si
 - A hero costs about $0.06 at the pilot's prices, a prompt about $0.0015. The tile is free.
 - With `signature` the pictures are recognisable, but the text model's knowledge can be wrong; approval catches it. In the pilot a famous building appeared with its name readable on the front, despite the rule against text, and crowded out the glacier beside it. The prompt is to ask for façades without lettering and to rank the sights.
 - Pictures resemble a place without copying it. They are labelled and are not presented as photographs of the route.
-- Two migrations, one for `climb`, one for `video_image`; they only add tables and columns, so the running version keeps working while they are applied. A full import is not used for any of this.
+- Two migrations, one for `climb_set` and `climb`, one for `video_image`; they only add tables and columns, so the running version keeps working while they are applied. A full import is not used for any of this.
 - Tests cover climbs from a track and from a profile, a route without heights, outdated climbs, names kept across a recomputation, the image roles and the catalog's new fields. The app's home hero scenarios cover a route with a hero and the narrow window.

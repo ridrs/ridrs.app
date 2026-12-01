@@ -74,11 +74,18 @@ async function sendWish(btn, id) {
   const n = document.querySelector('#wish-n');
   if (n) n.textContent = t(r?.status === 429 ? 'wish.limit' : 'wish.error');
 }
-// What a ride (a video with a ride package) adds to the dialog: tour, difficulty, climbs, the size of the original download.
+// The categorised climbs (ADR 0070) of any video that has some, from its ride package or approved in the admin (ADR 0133).
 const climbText = (c) => `${c.name ? `${esc(c.name)} – ` : ''}${esc(t('detail.climb', { cat: c.category, km: km1((c.end - c.start) / 1000), g: km1(c.grade) }))}`;
+const climbRows = (climbs) => !climbs?.length ? '' : `<dt>${t('dt.climbs')}</dt><dd>${climbs.map(climbText).join('<br>')}<br><span class="meta">${esc(t('detail.climbs_formula'))}</span></dd>`;
+const HARDEST = ['HC', '1', '2', '3', '4'];
+/** The category of the hardest climb, beside the channel. */
+function climbBadge(climbs) {
+  const cat = HARDEST.find((c) => climbs?.some((x) => x.category === c));
+  return cat ? ` <span class="climb-badge" title="${esc(t('detail.climbs_formula'))}">${esc(t('detail.category', { cat }))}</span>` : '';
+}
+// What a ride (a video with a ride package) adds to the dialog: tour and difficulty.
 const rideRows = (r) => !r ? '' : `${r.tour ? `<dt>${t('dt.tour')}</dt><dd>${esc(t('detail.tour', { name: r.tour.name, part: r.tour.part }))}</dd>` : ''}
-  ${r.level ? `<dt>${t('dt.difficulty')}</dt><dd>${esc(t(`difficulty.${r.level}`) === `difficulty.${r.level}` ? r.level : t(`difficulty.${r.level}`))}</dd>` : ''}
-  ${r.climbs?.length ? `<dt>${t('dt.climbs')}</dt><dd>${r.climbs.map(climbText).join('<br>')}</dd>` : ''}`;
+  ${r.level ? `<dt>${t('dt.difficulty')}</dt><dd>${esc(t(`difficulty.${r.level}`) === `difficulty.${r.level}` ? r.level : t(`difficulty.${r.level}`))}</dd>` : ''}`;
 const credits = (v) => (!v.source?.license ? '' : `<p class="meta">${esc(t('detail.credits', { author: v.source.author, source: v.source.name, license: '\u0000' }))
   .replace('\u0000', `<a href="${esc(v.source.license.url)}" target="_blank" rel="noopener license">${esc(v.source.license.name)}</a>`)}</p>`);
 const lvlTag = (l) => `<span class="lvl" style="--c:var(--l${l})">${l} · ${LEVELS[l]?.[0] ?? ''}</span>`;
@@ -521,22 +528,24 @@ async function openVideo(id, start = 0, { stack = null, route = null } = {}) {
   const v = await r.json();
   const l = v.localization?.loc_level ?? 7;
   const tech = v.tech;
+  const elevation = v.route?.elevation ?? v.elevation; // a synced track has heights without a route too
   const regionTxt = regionName(v.region);
   body.innerHTML = `${back}${v.region ? `<p class="eyebrow">${esc(regionTxt)}</p>` : ''}<h2 id="detail-title" title="${esc(v.title || v.place || id)}">${esc(v.title || v.place || id)}</h2>
-    <p class="meta">${esc(v.channel.name)}${v.channel.country ? ` (${esc(v.channel.country)})` : ''}${v.published && !v.ride ? ` · ${date(v.published)}` : ''}</p>
+    <p class="meta">${esc(v.channel.name)}${v.channel.country ? ` (${esc(v.channel.country)})` : ''}${v.published && !v.ride ? ` · ${date(v.published)}` : ''}${climbBadge(v.climbs)}</p>
     <div class="video" id="slot"></div>
     <div class="readout" id="readout"></div>
-    ${v.route?.elevation?.profile?.length > 1 ? '<div class="profile-box" id="profile"></div>' : ''}
+    ${elevation?.profile?.length > 1 ? '<div class="profile-box" id="profile"></div>' : ''}
     <div class="loc-box" style="--c:var(--l${l})"><b>${t('detail.loc', { l, name: LEVELS[l][0] })}</b><br>${LEVELS[l][1]}
       ${v.sync ? `<br>${esc(t('detail.sync_source', { s: SYNC_METHOD(v.sync.method) }))}${l >= 3 ? ` ${t('detail.sync_rough')}` : ''}` : ''}</div>
     <dl>
       <dt>${t('dt.place')}</dt><dd>${esc([v.place, countryName(v.country, v.country_name), regionTxt].filter((x, i, a) => x && a.indexOf(x) === i).join(', '))} ${flag(v.country)}</dd>
       ${v.route ? `<dt>${t('dt.distance')}</dt><dd>${num(v.route.distance_km)} km</dd>` : ''}
-      ${v.route?.elevation ? `<dt>${t('dt.elevation')}</dt><dd>↑ ${num(v.route.elevation.ascent_m)} m · ↓ ${num(v.route.elevation.descent_m)} m · ${num(v.route.elevation.min_ele_m)}–${num(v.route.elevation.max_ele_m)} m · ${t('detail.max_gradient', { g: num(v.route.elevation.max_gradient) })}</dd>` : ''}
+      ${elevation ? `<dt>${t('dt.elevation')}</dt><dd>↑ ${num(elevation.ascent_m)} m · ↓ ${num(elevation.descent_m)} m · ${num(elevation.min_ele_m)}–${num(elevation.max_ele_m)} m · ${t('detail.max_gradient', { g: num(elevation.max_gradient) })}</dd>` : ''}
       ${v.route?.roads ? `<dt>${t('dt.road')}</dt><dd>${roadBar(v.route.roads.class_share)}</dd>
         <dt>${t('dt.surface')}</dt><dd>${esc(surfaceText(v.route.roads))}${v.route.roads.tunnel_km >= 0.1 || v.route.roads.bridge_km >= 0.1 ? `<br><span class="meta">${[v.route.roads.tunnel_km >= 0.1 ? t('detail.tunnel', { km: km1(v.route.roads.tunnel_km) }) : '', v.route.roads.bridge_km >= 0.1 ? t('detail.bridges', { km: km1(v.route.roads.bridge_km) }) : ''].filter(Boolean).join(' · ')}</span>` : ''}</dd>` : ''}
       <dt>${t('dt.duration')}</dt><dd>${dur(v.duration_s)}</dd>
       ${rideRows(v.ride)}
+      ${climbRows(v.climbs)}
       ${v.views != null ? `<dt>${t('dt.views')}</dt><dd>${num(v.views)}</dd>` : ''}
       ${v.ride && !tech ? '' : tech ? `<dt>${t('dt.picture')}</dt><dd>${res(tech.max_height)} (${tech.max_width}×${tech.max_height}), ${Math.round(tech.fps)} fps${tech.hdr ? ', HDR' : ''}${tech.bitrate_kbps ? `, ${km1(tech.bitrate_kbps / 1000)} Mbit/s` : ''}</dd>` : `<dt>${t('dt.picture')}</dt><dd class="meta">${t('detail.no_tech')}</dd>`}
       ${v.projection === '360' ? `<dt>${t('dt.format')}</dt><dd>${t('detail.vr')}</dd>` : ''}
@@ -573,7 +582,7 @@ async function openVideo(id, start = 0, { stack = null, route = null } = {}) {
   }
   let line = v.route?.line?.map(([la, lo]) => [lo, la]);
   const pbox = body.querySelector('#profile');
-  profileCtl = pbox ? mountProfile(pbox, v.route.elevation.profile, line, v.ride?.climbs ?? []) : null;
+  profileCtl = pbox ? mountProfile(pbox, elevation.profile, line, v.climbs ?? []) : null;
   if (!line && v.sync) line = (await fetch(v.sync.path).then((x) => x.json())).c;
   if (current !== id) return;
   if (line) drawRoute(line);

@@ -27,7 +27,7 @@ if (process.env.CF_ACCESS_TOKEN) headers['cf-access-token'] = process.env.CF_ACC
 
 /** ndjson lines of the export -> the manual.json structure. */
 export function toManual(lines) {
-  const m = { format: 1, exported_at: null, source: null, rules_version: null, videos: {}, routes: {}, localizations: {}, anchors: {}, sync: {},
+  const m = { format: 1, exported_at: null, source: null, rules_version: null, videos: {}, routes: {}, localizations: {}, anchors: {}, sync: {}, climbs: {},
     collections: [], optout: [], images: [], edit_log: [], localization_log: [] };
   for (const l of lines) {
     const { type, ...x } = l;
@@ -37,6 +37,7 @@ export function toManual(lines) {
     else if (type === 'localization') m.localizations[x.video_id] = x;
     else if (type === 'anchor') (m.anchors[x.video_id] ??= []).push({ t: x.t, lon: x.lon, lat: x.lat, source: x.source });
     else if (type === 'sync') m.sync[x.video_id] = x;
+    else if (type === 'climbs') m.climbs[x.video_id] = x;
     else if (type === 'collection') m.collections.push(x);
     else if (type === 'optout') m.optout.push(x);
     else if (type === 'image') m.images.push(x);

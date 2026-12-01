@@ -447,6 +447,7 @@ function renderSections() {
     ${D.sync && level <= 3 ? `<p><button type="button" class="btn" id="review-start">Prüfmodus (Stufe 1) starten</button></p>` : D.sync ? '<p class="meta">Prüfmodus ab Stufe 3 (Route bestätigt und synchron).</p>' : ''}
     ${v2gBox(D)}
   </section>
+  ${climbBox(D)}
   <section class="card"><h2>Vorschaubilder</h2>
     ${me?.images === false ? '<p class="hint-box warn">R2-Binding IMAGES fehlt.</p>' : ''}
     <div class="thumbs">${D.images.map((im) => `<div class="thumb ${im.is_primary ? 'primary' : ''}" data-img="${im.image_id}">
@@ -467,6 +468,28 @@ function renderSections() {
   </section>
   <section class="card"><h2>Änderungen</h2>${logRows(D.log)}</section>`;
   bindSections();
+}
+
+// Climbs (ADR 0133): computed only by the button, public only once approved and while their heights are the current ones.
+function climbBox(D) {
+  const C = D.climbs;
+  if (!C) return ''; // a ride has the climbs of its package
+  const km = (m) => (m / 1000).toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const tag = !C.status ? '' : C.outdated ? '<span class="tag warn">veraltet</span>'
+    : C.status === 'approved' ? '<span class="tag ok">freigegeben</span>' : '<span class="tag hi">wartet auf Freigabe</span>';
+  const rows = C.climbs.map((c) => `<tr><td><b>${esc(c.category)}</b></td><td class="mono">${km(c.start)}–${km(c.end)}</td><td class="mono">${num(c.gain)} m</td>
+    <td class="mono">${c.grade.toLocaleString('de-DE')} %</td><td class="mono">${c.lat == null ? `${num(c.summit)} m`
+      : `<a href="https://www.openstreetmap.org/?mlat=${c.lat}&amp;mlon=${c.lon}#map=15/${c.lat}/${c.lon}" target="_blank" rel="noopener" title="Gipfel auf der Karte">${num(c.summit)} m</a>`}</td>
+    <td>${c.name_status === 'approved' && c.name ? esc(c.name) : '–'}</td></tr>`).join('');
+  return `<section class="card" id="climbs"><h2>Climbs ${tag}</h2>
+    ${!C.status ? '<p class="meta">Noch nicht berechnet.</p>' : !C.climbs.length ? '<p class="meta">Kein Climb erreicht eine Kategorie.</p>'
+      : `<table class="mini"><thead><tr><th>Kat.</th><th>km</th><th>Anstieg</th><th>Ø</th><th>Gipfel</th><th>Name</th></tr></thead><tbody>${rows}</tbody></table>
+      <p class="meta">Kategorien nach ridrs-Formel (Länge × Steigung).</p>`}
+    ${C.outdated ? `<p class="hint-box warn">Climbs veraltet, neu berechnen: Track oder Höhenprofil haben sich seit der Berechnung geändert.${C.status === 'approved' ? ' Bis dahin sind sie nicht öffentlich.' : ''}</p>` : ''}
+    ${C.heights ? '' : '<p class="meta">Ohne Höhen (Track oder Routenprofil) lassen sich keine Climbs berechnen.</p>'}
+    <p class="row"><button type="button" class="btn" id="climbs-compute" ${C.heights ? '' : 'disabled'}>${C.status ? 'Climbs neu berechnen' : 'Climbs berechnen'}</button>
+      ${C.status === 'proposed' && !C.outdated && C.climbs.length ? '<button type="button" class="btn btn-primary" id="climbs-approve">Freigeben</button>' : ''}</p>
+  </section>`;
 }
 
 // Wishlist field of the editor: state, votes and the queue actions.
@@ -516,6 +539,7 @@ function v2gBox(D) {
 function short(v) {
   if (v == null) return '–';
   if (typeof v !== 'object') return String(v);
+  if ('climbs' in v) return `${v.climbs.length} ${v.climbs.length === 1 ? 'Climb' : 'Climbs'}, ${v.status === 'approved' ? 'freigegeben' : 'nicht freigegeben'}`;
   if ('value' in v) return v.value && typeof v.value === 'object' ? Object.values(v.value).join(', ') : String(v.value ?? '–');
   if ('status' in v && 'priority' in v) return `${WISH_STATUS[v.status] ?? v.status}${v.priority != null ? ', vorgezogen' : ''}`;
   if ('route' in v) return v.route ? `${v.route.method} · ${v.route.distance_km} km` : 'keine Route';
@@ -527,10 +551,10 @@ function short(v) {
   if (v.image_id) return `${v.mime ?? ''} ${v.rights ?? ''}`;
   return JSON.stringify(v).slice(0, 80);
 }
-const ENTITY = { wish: 'Wunschliste', video: '', anchor: 'Anker', route: 'Route', localization: 'Prüfung', sync: 'Track', collection: 'Sammlung', collection_item: 'Sammlung', collection_order: 'Reihenfolge', optout: 'Opt-out', image: 'Bild', track: 'Route (GPX)', track_video: 'Route (Videos)' };
+const ENTITY = { climbs: 'Climbs', wish: 'Wunschliste', video: '', anchor: 'Anker', route: 'Route', localization: 'Prüfung', sync: 'Track', collection: 'Sammlung', collection_item: 'Sammlung', collection_order: 'Reihenfolge', optout: 'Opt-out', image: 'Bild', track: 'Route (GPX)', track_video: 'Route (Videos)' };
 function logRows(rows) {
   if (!rows.length) return '<p class="meta">Noch keine Änderungen.</p>';
-  return rows.map((e) => `<div class="logrow ${e.undone_by ? 'undone' : ''}"><div class="what"><b>${esc(ENTITY[e.entity] ?? e.entity)} ${esc(e.entity === 'anchor' ? fmt(+e.field) : e.entity === 'track' || e.entity === 'track_video' ? `#${e.field}` : e.field)}</b>
+  return rows.map((e) => `<div class="logrow ${e.undone_by ? 'undone' : ''}"><div class="what"><b>${esc(ENTITY[e.entity] ?? e.entity)}${e.entity === 'climbs' ? '' : ' '}${esc(e.entity === 'climbs' ? '' : e.entity === 'anchor' ? fmt(+e.field) : e.entity === 'track' || e.entity === 'track_video' ? `#${e.field}` : e.field)}</b>
     ${e.title && !ed ? ` · <a href="#v=${e.video_id}">${esc(e.title)}</a>` : ''}: ${esc(short(e.old))} → ${esc(short(e.new))}
     <br><span class="meta">${esc(e.who)} · ${esc(e.at.replace('T', ' ').slice(0, 16))}${e.undo_of ? ` · Rücknahme von #${e.undo_of}` : ''}${e.undone_by ? ` · zurückgenommen (#${e.undone_by})` : ''}</span></div>
     <div>${!e.undone_by && e.entity !== 'image' && e.entity !== 'track' && e.entity !== 'track_video' ? `<button type="button" class="btn small" data-undo="${e.id}">Zurücknehmen</button>` : ''}</div></div>`).join('');
@@ -640,6 +664,14 @@ function bindSections() {
   if ($('#v2g-route')) $('#v2g-route').onclick = guard(async () => {
     if (!confirm('Die Scenic-Route durch die video2gpx-Linie ersetzen? Die Stufe bleibt; rückgängig über „Änderungen“.')) return;
     await api('PUT', `videos/${ed.id}/route`, { action: 'from_track' }); toast('Route aus video2gpx übernommen'); await refresh({ track: true }); drawMap(true);
+  });
+  // Climbs
+  if ($('#climbs-compute')) $('#climbs-compute').onclick = guard(async () => {
+    const r = await api('POST', `videos/${ed.id}/climbs`);
+    toast(r.changed ? `${r.climbs.length} ${r.climbs.length === 1 ? 'Climb' : 'Climbs'} berechnet${r.climbs.length ? ': bitte prüfen und freigeben' : ''}` : 'Nichts geändert'); await refresh();
+  });
+  if ($('#climbs-approve')) $('#climbs-approve').onclick = guard(async () => {
+    await api('PATCH', `videos/${ed.id}/climbs`, { status: 'approved', source: D.climbs.source }); toast('Climbs freigegeben'); await refresh();
   });
   // Images
   box.querySelectorAll('[data-img]').forEach((card) => {

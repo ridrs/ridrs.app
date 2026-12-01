@@ -181,6 +181,8 @@ export default {
   'detail.tour': '{name}, deel {part}',
   'detail.download': 'Originele download met video: {gb} GB',
   'detail.climb': 'Cat. {cat}: {km} km aan {g} %',
+  'detail.category': 'Cat. {cat}',
+  'detail.climbs_formula': 'Categorieën volgens de ridrs-formule',
   'dt.tour': 'Tour',
   'dt.difficulty': 'Moeilijkheid',
   'dt.climbs': 'Beklimmingen',

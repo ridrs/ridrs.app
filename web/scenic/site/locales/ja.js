@@ -181,6 +181,8 @@ export default {
   'detail.tour': '{name} パート{part}',
   'detail.download': '動画付きの元のダウンロード：{gb} GB',
   'detail.climb': 'カテゴリー{cat}：{km} km・{g} %',
+  'detail.category': 'カテゴリー{cat}',
+  'detail.climbs_formula': 'カテゴリーはridrs独自の計算式による',
   'dt.tour': 'ツアー',
   'dt.difficulty': '難易度',
   'dt.climbs': '登り',

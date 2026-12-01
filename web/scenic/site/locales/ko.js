@@ -181,6 +181,8 @@ export default {
   'detail.tour': '{name}, 파트 {part}',
   'detail.download': '영상 포함 원본 다운로드: {gb} GB',
   'detail.climb': '카테고리 {cat}: {km} km, {g} %',
+  'detail.category': '카테고리 {cat}',
+  'detail.climbs_formula': 'ridrs 공식에 따른 카테고리',
   'dt.tour': '투어',
   'dt.difficulty': '난이도',
   'dt.climbs': '오르막',

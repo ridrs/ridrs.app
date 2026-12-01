@@ -8,6 +8,8 @@
 // manual_field; scripts/import.mjs never overwrites those ("manual fields always win").
 import { wishHandler, queue, topPriority, WISH_STATUS, REFINED } from './wishlist.js';
 import { basePath, VIDEO_ID } from './base.js';
+import { elevationOf } from './elevation.js';
+import { allClimbs, climbsHandler, climbsOf, climbSource, keepNames } from './climbs.js';
 import { FTS_INSERT } from './search-index.js';
 import { buildTrack, anchorLevel, evaluateReview, kmAlong, project, LOC_RULES, KEYS } from '../site/lib/route-sync.js';
 import { sniffImage, contentId, MAX_IMAGE_BYTES, RIGHTS } from './images.js';
@@ -188,6 +190,8 @@ const H = {
   },
   // field = 'queue'; value = {status, priority} or null (src/wishlist.js)
   wish: wishHandler,
+  // field = 'climbs'; value = all climbs of the video with their state, or null (src/climbs.js)
+  climbs: climbsHandler,
   // field = channel id; value = {requested_at, note} or null
   optout: {
     async get(env, id, field) { const r = await env.DB.prepare('SELECT requested_at, note FROM channel_optout WHERE channel_id = ?1').bind(field).first(); return r ? { ...r } : null; },
@@ -406,6 +410,51 @@ export async function osrmRoute(points) {
   return { line: r.geometry.coordinates.map(([lo, la]) => [Math.round(lo * 1e6) / 1e6, Math.round(la * 1e6) / 1e6]), distance_km: Math.round(r.distance / 100) / 10 };
 }
 
+// --- climbs (ADR 0133, src/climbs.js) ---
+
+/** The heights a video's climbs come from, their key and the line they run along; `el` null without heights. */
+async function climbHeights(env, id, origin) {
+  const [s, r] = await env.DB.batch([
+    env.DB.prepare('SELECT * FROM route_sync WHERE video_id = ?1').bind(id),
+    env.DB.prepare('SELECT * FROM route WHERE video_id = ?1').bind(id),
+  ]);
+  const sync = s.results[0] ?? null, route = r.results[0] ?? null;
+  const track = await loadTrack(env, id, sync, origin);
+  const el = elevationOf({ track, route });
+  return { el, track, route, source: el && (await climbSource(el, { sync, route })) };
+}
+
+/** A video's climbs for the editor: `status` null = never computed, `outdated` = computed from other heights than the current ones. */
+const climbState = (cur, source) => ({ source: null, status: null, climbs: [], ...cur, outdated: !!cur && cur.source !== source, heights: !!source });
+
+/** „Climbs berechnen“: the only place that computes them. A new result waits for approval; the same one keeps its state. */
+async function computeClimbs(env, who, id, origin) {
+  if (!(await env.DB.prepare('SELECT 1 FROM video WHERE video_id = ?1').bind(id).first())) throw new HttpError(404, 'Video nicht gefunden');
+  if (await env.DB.prepare('SELECT 1 FROM ride_package WHERE video_id = ?1').bind(id).first()) throw new HttpError(409, 'Diese Fahrt hat die Climbs ihres Pakets');
+  const { el, track, route, source } = await climbHeights(env, id, origin);
+  if (!el) throw new HttpError(409, 'Keine Höhen vorhanden (weder im Track noch im Routenprofil)');
+  const cur = await H.climbs.get(env, id);
+  const climbs = keepNames(climbsOf(el, el.from === 'track' ? track.c : await routeLine(env, id, route, origin)), cur?.climbs ?? []);
+  if (cur && cur.source === source && same(cur.climbs, climbs)) return { changed: false, ...climbState(cur, source) };
+  const next = { source, status: 'proposed', computed_at: now(), approved_by: null, approved_at: null, climbs };
+  const r = await change(env, who, 'climbs', id, 'climbs', next, { old: cur });
+  return { ...r, ...climbState(next, source) };
+}
+
+/** Makes the computed climbs public. `body.source` is the one the editor saw, so a result nobody looked at is never approved. */
+async function approveClimbs(env, who, id, body, origin) {
+  if (body.status !== 'approved') bad('status: approved');
+  const cur = await H.climbs.get(env, id);
+  if (!cur) throw new HttpError(404, 'Noch keine Climbs berechnet');
+  const { source } = await climbHeights(env, id, origin);
+  if (cur.source !== source) throw new HttpError(409, 'Die Climbs sind veraltet: zuerst neu berechnen');
+  if (body.source !== cur.source) throw new HttpError(409, 'Die Climbs wurden inzwischen neu berechnet: bitte noch einmal prüfen');
+  if (cur.status === 'approved') return { changed: false, ...climbState(cur, source) };
+  const next = { ...cur, status: 'approved', approved_by: who, approved_at: now() };
+  const r = await change(env, who, 'climbs', id, 'climbs', next, { old: cur });
+  return { ...r, ...climbState(next, source) };
+}
+
 // --- request handling ---
 
 const readJson = async (req) => { try { return await req.json(); } catch { bad('JSON erwartet'); } };
@@ -427,6 +476,10 @@ async function videoDetail(env, id, origin) {
     env.DB.prepare('SELECT votes, first_at, last_at, priority, status, status_by, status_at FROM wish WHERE video_id = ?1').bind(id),
   ]);
   const r = route.results[0], l = loc.results[0];
+  const pkg = await env.DB.prepare('SELECT 1 FROM ride_package WHERE video_id = ?1').bind(id).first();
+  // Null for a ride: its climbs are in its package. A track that cannot be read must not keep the editor from opening.
+  const heights = pkg ? null : await climbHeights(env, id, origin).catch((err) => { console.warn('climb heights', id, err.message); return { source: null }; });
+  const climbs = pkg ? null : climbState(await H.climbs.get(env, id), heights.source);
   const line = await routeLine(env, id, r, origin);
   let anchorsOut = anchors.results;
   if (line && anchorsOut.length) {
@@ -442,7 +495,7 @@ async function videoDetail(env, id, origin) {
     tech: tech.results[0] ?? null,
     route: r ? { distance_km: r.distance_km, method: r.method, via: parse(r.manual_via), line, km: routeKm, profile: parse(r.profile), gpx: r.gpx_path } : null,
     localization: l ? { ...l, gates: parse(l.gates), check_points: parse(l.check_points) } : null,
-    sync: sync.results[0] ?? null, anchors: anchorsOut,
+    sync: sync.results[0] ?? null, anchors: anchorsOut, climbs,
     rules: { version: LOC_RULES.version, end_tolerance_km: routeKm ? LOC_RULES.endToleranceKm(routeKm) : null,
       need: routeKm ? Math.max(2, Math.ceil(routeKm / LOC_RULES.kmPerAnchor)) : null, review_max_dev_m: LOC_RULES.reviewMaxDevM, review_min_points: LOC_RULES.reviewMinPoints },
     manual: manual.results, images: images.results, collections: cols.results, source: v.source, wish: wish.results[0] ?? null,
@@ -715,7 +768,7 @@ async function optouts(env) {
 /** All manual data as ndjson, for scripts/pull_manual.mjs -> data/manual.json of the pipeline (concept 4.3). */
 async function exportManual(env) {
   const q = (sql) => env.DB.prepare(sql).all().then((r) => r.results);
-  const [videos, manual, routes, locs, anchors, syncs, cols, items, opt, imgs, log, loclog, wishes, tracks] = await Promise.all([
+  const [videos, manual, routes, locs, anchors, syncs, cols, items, opt, imgs, log, loclog, wishes, tracks, climbSets] = await Promise.all([
     q(`SELECT video_id, stars, editors_pick, editor_note, hidden, site_published, place, region, lat, lon, position_exact, country, country_name FROM video
        WHERE stars IS NOT NULL OR editors_pick = 1 OR editor_note IS NOT NULL OR hidden = 1 OR site_published = 1 OR video_id IN (SELECT video_id FROM manual_field)`),
     q('SELECT video_id, field, who, at FROM manual_field'),
@@ -732,6 +785,7 @@ async function exportManual(env) {
     q('SELECT * FROM localization_log ORDER BY at'),
     q('SELECT video_id, votes, first_at, last_at, priority, status, status_by, status_at FROM wish ORDER BY video_id'),
     q('SELECT * FROM track ORDER BY track_id'),
+    allClimbs(env),
   ]);
   const fields = new Map();
   for (const m of manual) { if (!fields.has(m.video_id)) fields.set(m.video_id, []); fields.get(m.video_id).push(m.field); }
@@ -753,6 +807,7 @@ async function exportManual(env) {
   for (const e of log) lines.push({ type: 'edit', ...e, old: parse(e.old), new: parse(e.new) });
   for (const e of loclog) lines.push({ type: 'localization_log', ...e });
   for (const w of wishes) lines.push({ type: 'wish', ...w });
+  for (const s of climbSets) lines.push({ type: 'climbs', ...s });
   for (const t of tracks) lines.push({ type: 'track', ...t, published: !!t.published, line: parse(t.line) });
   return new Response(lines.map((x) => JSON.stringify(x)).join('\n') + '\n', { headers: { 'content-type': 'application/x-ndjson; charset=utf-8',
     'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow', 'content-disposition': 'attachment; filename="manual.ndjson"' } });
@@ -792,6 +847,8 @@ export async function handleAdmin(request, env, who, ctx) {
       return ajson(await loadTrack(env, b, sync, origin));
     }
     if (c === 'route' && m === 'PUT') return ajson(await editRoute(env, who.email, b, await readJson(request), origin));
+    if (c === 'climbs' && m === 'POST') return ajson(await computeClimbs(env, who.email, b, origin));
+    if (c === 'climbs' && m === 'PATCH') return ajson(await approveClimbs(env, who.email, b, await readJson(request), origin));
     if (c === 'review' && m === 'POST') return ajson(await review(env, who.email, b, await readJson(request), origin));
     if (c === 'images' && m === 'POST') return ajson(await uploadImage(env, who.email, b, request));
     if (c === 'video2gpx-job.json' && m === 'GET') {

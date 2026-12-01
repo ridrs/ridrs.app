@@ -181,6 +181,8 @@ export default {
   'detail.tour': '{name}, parte {part}',
   'detail.download': 'Descarga original con vídeo: {gb} GB',
   'detail.climb': 'Cat. {cat}: {km} km al {g} %',
+  'detail.category': 'Cat. {cat}',
+  'detail.climbs_formula': 'Categorías según la fórmula de ridrs',
   'dt.tour': 'Tour',
   'dt.difficulty': 'Dificultad',
   'dt.climbs': 'Subidas',

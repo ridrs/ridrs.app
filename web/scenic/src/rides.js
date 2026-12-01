@@ -77,7 +77,8 @@ const sourceOf = (r) => ({ name: r.source_name, ...(r.author ? { author: r.autho
 /**
  * A YouTube video the app can ride with the YouTube downloader (ridrs_app ADR 0105): the package without its video
  * (concept 4.7) and the video's id and frame rate; its size is an estimate, the video at 1080p over the ride's
- * duration. Its channel is its author. `r.ele` are its heights ({@link elevationOf} in src/elevation.js).
+ * duration. Its channel is its author. `r.ele` are its heights ({@link elevationOf} in src/elevation.js),
+ * `r.climbs` its approved climbs (src/climbs.js).
  */
 function youtubeRoute(r, site) {
   const route = { id: r.video_id, source: r.source, title: r.title || r.place || r.video_id,
@@ -88,7 +89,7 @@ function youtubeRoute(r, site) {
   const ele = r.ele;
   const facts = { distance: ele.distance_m, ascent: ele.ascent_m, duration: ele.duration_s ?? r.duration_s };
   Object.assign(route, { distance: facts.distance, ascent: facts.ascent, duration: facts.duration,
-    sparkline: sparklineOf(ele.profile), climbs: [], overlay: [] });
+    sparkline: sparklineOf(ele.profile), climbs: r.climbs ?? [], overlay: [] });
   if (r.image_id) route.tile = `${site}/api/images/${r.image_id}`;
   const rate = Math.min(r.bitrate_kbps ?? Number.POSITIVE_INFINITY, kbps1080(r.fps ?? 30));
   route.download = { kind: 'youtube', url: `${site}/api/videos/${r.video_id}/incyclist.zip`, format: 'incyclist-gpx-import',

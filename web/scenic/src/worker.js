@@ -24,6 +24,7 @@ import { basePath, routePath, VIDEO_ID } from './base.js';
 import { FTS_INSERT } from './search-index.js';
 import { packageZip, rideCatalog, ridePicture, slugOf } from './rides.js';
 import { elevationBlock, elevationOf } from './elevation.js';
+import { approvedClimbs, currentClimbs } from './climbs.js';
 import { handleAdmin, HttpError, ajson, routeLine, loadTrack, loadJob } from './admin.js';
 import { buildIncyclistZip, MIN_LEVEL } from './incyclist.js';
 import { buildTrack } from '../site/lib/route-sync.js';
@@ -91,14 +92,17 @@ async function video(env, id, origin) {
   const share = (dim) => Object.fromEntries(roads.results.filter((x) => x.dim === dim).map((x) => [x.value, x.share]));
   const t = tech.results[0], r = route.results[0], s = sync.results[0];
   // The heights by the one rule of src/elevation.js: the synced track's own (video2gpx) before the route's profile.
-  const ele = r ? elevationOf({ track: await loadTrack(env, id, s, origin).catch(() => null), route: r }) : null;
+  const ele = r || s ? elevationOf({ track: await loadTrack(env, id, s, origin).catch(() => null), route: r }) : null;
+  // A ride's climbs come with its package, the others' from the admin (ADR 0133).
+  const climbs = p ? parse(p.climbs) ?? [] : await currentClimbs((await approvedClimbs(env, id)).get(id), ele, { sync: s, route: r });
   return json({
     id, url: p?.page_url ?? `https://www.youtube.com/watch?v=${id}`,
     title: v.title, channel: { id: v.channel_id, name: v.channel_name ?? v.author, country: v.channel_country },
     source: { id: v.source, name: v.source_name, author: v.author, url: v.source_url,
       license: v.license_id ? { id: v.license_id, name: v.license_name, url: v.license_url } : null },
     ride: p ? { tour: p.tour_name ? { name: p.tour_name, part: p.tour_part } : null, level: p.level, track_type: p.track_type, bike_type: p.bike_type,
-      climbs: parse(p.climbs) ?? [], download_url: p.download_url, download_size: p.download_size } : null,
+      climbs, download_url: p.download_url, download_size: p.download_size } : null,
+    climbs,
     published: v.published_at, duration_s: v.duration_s, views: v.view_count, likes: v.like_count,
     embeddable: !!v.embeddable, projection: v.projection, region_blocked: parse(v.region_blocked), region_allowed: parse(v.region_allowed),
     api_fetched_at: v.api_fetched_at,
@@ -111,6 +115,8 @@ async function video(env, id, origin) {
       roads: r.main_road_class == null ? null : { main_class: r.main_road_class, unpaved_share: r.unpaved_share, tunnel_km: r.tunnel_km,
         bridge_km: r.bridge_km, class_share: share('class'), surface_share: share('surface') },
       creator_links: parse(r.creator_links) ?? [], check: r.check_status ? { status: r.check_status, note: r.check_note } : null } : null,
+    // The profile of a synced track without a route; with one it is route.elevation.
+    elevation: r ? null : elevationBlock(ele),
     sync: s ?? null,
     localization: loc.results[0] ?? null,
     image: im ? { url: `api/images/${im.image_id}`, width: im.width, height: im.height, rights: im.rights, credit: im.credit }
@@ -290,18 +296,18 @@ async function rideCatalogResponse(env, request, site) {
   // route's profile: the YouTube downloader of the app fetches the package and the video (ridrs_app ADR 0105).
   const { results: candidates } = await env.DB.prepare(`SELECT v.video_id, v.title, v.place, v.country, v.duration_s, v.source,
       c.name AS channel, t.fps, t.bitrate_kbps, r.distance_km, r.ascent_m, r.profile, rs.method AS sync_method,
-      rs.path AS sync_path, s.name AS source_name, s.author, s.url AS source_url, s.license_id, s.license_name, s.license_url,
+      rs.path AS sync_path, rs.hash AS sync_hash, s.name AS source_name, s.author, s.url AS source_url, s.license_id, s.license_name, s.license_url,
       (SELECT i.image_id FROM video_image i WHERE i.video_id = v.video_id ORDER BY i.is_primary DESC, i.uploaded_at DESC LIMIT 1) AS image_id
     FROM video v JOIN localization l ON l.video_id = v.video_id LEFT JOIN route r ON r.video_id = v.video_id
     LEFT JOIN route_sync rs ON rs.video_id = v.video_id LEFT JOIN channel c ON c.channel_id = v.channel_id
     LEFT JOIN video_tech t ON t.video_id = v.video_id LEFT JOIN source s ON s.source_id = v.source
     WHERE ${VISIBLE} AND v.source = 'youtube' AND l.loc_level <= ?1 AND v.duration_s > 0
       AND (rs.video_id IS NOT NULL OR (r.profile IS NOT NULL AND r.distance_km > 0)) ORDER BY v.video_id`).bind(MIN_LEVEL).all();
-  const videos = [];
+  const videos = [], approved = await approvedClimbs(env);
   for (const row of candidates) {
-    const sync = row.sync_method ? { method: row.sync_method, path: row.sync_path } : null;
+    const sync = row.sync_method ? { method: row.sync_method, path: row.sync_path, hash: row.sync_hash } : null;
     const ele = elevationOf({ track: await loadTrack(env, row.video_id, sync, site).catch(() => null), route: row.distance_km > 0 ? row : null });
-    if (ele) videos.push({ ...row, ele });
+    if (ele) videos.push({ ...row, ele, climbs: await currentClimbs(approved.get(row.video_id), ele, { sync, route: row }) });
   }
   const body = JSON.stringify(rideCatalog(results, site, videos));
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-1', new TextEncoder().encode(body)));
