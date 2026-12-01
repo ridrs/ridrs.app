@@ -26,9 +26,11 @@ The app's home hero shows `thumbnail ?? tile` behind the next ride box, which si
 
 ### Summit names
 
-- **A road's high point is mostly a pass, not a peak.** Suggestions come from OpenStreetMap through Overpass, asked by the worker on the button, in this order: `mountain_pass=yes` within 300 m, `natural=saddle` within 300 m, `natural=peak` within 150 m and 30 m of height only where the road reaches it, and a viewpoint or place within 500 m only as a suggestion. The distances are calibrated on the Van Gestel climbs, whose names are known, before they apply to other routes.
-- An OSM height more than 40 m off marks a suggestion, without dropping it. A climb that ends at the route's end gets a pass name only where the pass is near.
-- The maintainer takes a suggestion, types a name or leaves the climb without one, which is then shown by its height. Changes go to `edit_log`. OSM is credited on the licence page (ODbL).
+- **A road's high point is mostly a pass, not a peak.** Suggestions come from OpenStreetMap through Overpass, asked by the worker on the button, in this order: `mountain_pass=yes` within 300 m, `natural=saddle` within 300 m, `natural=peak` within 150 m and 30 m of height only where the road reaches it, and a viewpoint or place within 500 m only as a hint. The best pass, saddle or peak becomes the climb's proposed name; a hint is only offered. A proposed name is stored, the other suggestions are not.
+- **Calibrated on 2026-12-01** on the 21 Van Gestel climbs, whose names are known. Pass and saddle within 300 m gave 12 right names and no wrong one: the furthest right one lies 173 m away, the nearest wrong one 388 m (a second pass beside a tunnel). No peak came within 150 m, so that limit is cautious but unproven; the nearest, 283 m away, would have been wrong. Viewpoints and places were right three times, but also named other things: they stay hints.
+- An OSM height more than 40 m off marks a suggestion, without dropping it: two of the right passes were that far off. A peak without a height is not suggested. A climb that ends at the route's end gets a pass name only where the pass is near.
+- **One Overpass request per press**, for all summits, never repeated by itself. The public server is sometimes at capacity; then the admin says so, nothing is stored, and names can be typed. A partial answer (`remark`) counts as none. Decisions made while it answers are kept.
+- The maintainer takes a suggestion, types a name or deliberately leaves the climb without one. A suggestion never replaces a decision, and a name never changes whether the climbs are approved. Changes go to `edit_log`. OSM is credited on the licence page (ODbL).
 
 ### Pictures
 

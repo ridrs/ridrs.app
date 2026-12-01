@@ -65,6 +65,9 @@ table.adm .t { font-weight: 600; }
 .hint-box.warn { border-left-color: var(--amber); }
 .mini { width: 100%; font-size: .8rem; border-collapse: collapse; }
 .mini td, .mini th { padding: .25rem .35rem; border-bottom: 1px solid var(--border); text-align: left; }
+.mini tr.climb td { border-bottom: 0; }
+.mini [data-climb] .row { margin: .2rem 0; flex-wrap: wrap; }
+.mini [data-climb] input { min-width: 9rem; }
 .mini th { font: 600 .64rem/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--faint); }
 .mono { font-family: var(--mono); font-size: .8rem; }
 .thumbs { display: grid; gap: .6rem; }

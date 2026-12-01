@@ -470,6 +470,20 @@ function renderSections() {
   bindSections();
 }
 
+const NAME_KIND = { pass: 'Pass', saddle: 'Sattel', peak: 'Gipfel', viewpoint: 'Aussichtspunkt', place: 'Ort' };
+// The name of climb i: its state, what OpenStreetMap offered (until the page is left) and the editor's decision.
+function nameRow(c, i) {
+  const state = c.name_status === 'approved' ? (c.name ? '<span class="tag ok">Name übernommen</span>' : '<span class="tag">ohne Namen</span>')
+    : c.name_status === 'proposed' ? '<span class="tag hi">Vorschlag</span>' : '<span class="tag">Name offen</span>';
+  const offered = ed.names?.source === ed.D.climbs.source ? ed.names.suggestions[i] : null;
+  const chips = !offered ? '' : !offered.length ? '<p class="meta">Nichts in der Nähe gefunden.</p>'
+    : `<p class="row">${offered.map((s, k) => `<button type="button" class="btn small" data-offer="${k}">${esc(s.name)}<span class="meta">&nbsp;· ${NAME_KIND[s.kind]}, ${s.distance} m${s.ele_off ? ` · <span class="bad">Höhe ${num(s.ele)} m prüfen</span>` : ''}</span></button>`).join('')}</p>`;
+  return `<tr><td colspan="5" data-climb="${i}"><p class="row">${state}${c.osm_ref ? ` <a class="link" href="https://www.openstreetmap.org/${esc(c.osm_ref)}" target="_blank" rel="noopener">OSM</a>` : ''}</p>
+    ${chips}<p class="row"><input type="text" class="grow" maxlength="100" value="${esc(c.name ?? '')}" data-ref="${esc(c.osm_ref ?? '')}" data-osm="${esc(c.osm_ref ? c.name : '')}"
+      placeholder="Name des Passes oder Gipfels" aria-label="Name von Climb ${i + 1}"><button type="button" class="btn small" data-name-save>Übernehmen</button>
+      <button type="button" class="btn small" data-name-none>Ohne Namen</button></p></td></tr>`;
+}
+
 // Climbs (ADR 0133): computed only by the button, public only once approved and while their heights are the current ones.
 function climbBox(D) {
   const C = D.climbs;
@@ -477,18 +491,20 @@ function climbBox(D) {
   const km = (m) => (m / 1000).toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const tag = !C.status ? '' : C.outdated ? '<span class="tag warn">veraltet</span>'
     : C.status === 'approved' ? '<span class="tag ok">freigegeben</span>' : '<span class="tag hi">wartet auf Freigabe</span>';
-  const rows = C.climbs.map((c) => `<tr><td><b>${esc(c.category)}</b></td><td class="mono">${km(c.start)}–${km(c.end)}</td><td class="mono">${num(c.gain)} m</td>
+  const rows = C.climbs.map((c, i) => `<tr class="climb"><td><b>${esc(c.category)}</b></td><td class="mono">${km(c.start)}–${km(c.end)}</td><td class="mono">${num(c.gain)} m</td>
     <td class="mono">${c.grade.toLocaleString('de-DE')} %</td><td class="mono">${c.lat == null ? `${num(c.summit)} m`
       : `<a href="https://www.openstreetmap.org/?mlat=${c.lat}&amp;mlon=${c.lon}#map=15/${c.lat}/${c.lon}" target="_blank" rel="noopener" title="Gipfel auf der Karte">${num(c.summit)} m</a>`}</td>
-    <td>${c.name_status === 'approved' && c.name ? esc(c.name) : '–'}</td></tr>`).join('');
+    </tr>${nameRow(c, i)}`).join('');
   return `<section class="card" id="climbs"><h2>Climbs ${tag}</h2>
     ${!C.status ? '<p class="meta">Noch nicht berechnet.</p>' : !C.climbs.length ? '<p class="meta">Kein Climb erreicht eine Kategorie.</p>'
-      : `<table class="mini"><thead><tr><th>Kat.</th><th>km</th><th>Anstieg</th><th>Ø</th><th>Gipfel</th><th>Name</th></tr></thead><tbody>${rows}</tbody></table>
+      : `<table class="mini"><thead><tr><th>Kat.</th><th>km</th><th>Anstieg</th><th>Ø</th><th>Gipfel</th></tr></thead><tbody>${rows}</tbody></table>
       <p class="meta">Kategorien nach ridrs-Formel (Länge × Steigung).</p>`}
     ${C.outdated ? `<p class="hint-box warn">Climbs veraltet, neu berechnen: Track oder Höhenprofil haben sich seit der Berechnung geändert.${C.status === 'approved' ? ' Bis dahin sind sie nicht öffentlich.' : ''}</p>` : ''}
     ${C.heights ? '' : '<p class="meta">Ohne Höhen (Track oder Routenprofil) lassen sich keine Climbs berechnen.</p>'}
     <p class="row"><button type="button" class="btn" id="climbs-compute" ${C.heights ? '' : 'disabled'}>${C.status ? 'Climbs neu berechnen' : 'Climbs berechnen'}</button>
-      ${C.status === 'proposed' && !C.outdated && C.climbs.length ? '<button type="button" class="btn btn-primary" id="climbs-approve">Freigeben</button>' : ''}</p>
+      ${C.status === 'proposed' && !C.outdated && C.climbs.length ? '<button type="button" class="btn btn-primary" id="climbs-approve">Freigeben</button>' : ''}
+      ${C.climbs.length ? '<button type="button" class="btn" id="climbs-names">Namen vorschlagen</button>' : ''}</p>
+    ${C.climbs.length ? '<p class="meta">Vorschläge kommen aus OpenStreetMap (Pass, Sattel, Gipfel; Orte und Aussichtspunkte nur als Hinweis). Öffentlich wird ein Name erst mit „Übernehmen“, zusammen mit den freigegebenen Climbs.</p>' : ''}
   </section>`;
 }
 
@@ -539,7 +555,11 @@ function v2gBox(D) {
 function short(v) {
   if (v == null) return '–';
   if (typeof v !== 'object') return String(v);
-  if ('climbs' in v) return `${v.climbs.length} ${v.climbs.length === 1 ? 'Climb' : 'Climbs'}, ${v.status === 'approved' ? 'freigegeben' : 'nicht freigegeben'}`;
+  if ('climbs' in v) {
+    const names = v.climbs.filter((c) => c.name).map((c) => `${c.name}${c.name_status === 'approved' ? '' : '?'}`);
+    const unnamed = v.climbs.filter((c) => !c.name && c.name_status === 'approved').length;
+    return `${v.climbs.length} ${v.climbs.length === 1 ? 'Climb' : 'Climbs'}, ${v.status === 'approved' ? 'freigegeben' : 'nicht freigegeben'}${names.length ? ` (${names.join(', ')})` : ''}${unnamed ? `, ${unnamed} bewusst ohne Namen` : ''}`;
+  }
   if ('value' in v) return v.value && typeof v.value === 'object' ? Object.values(v.value).join(', ') : String(v.value ?? '–');
   if ('status' in v && 'priority' in v) return `${WISH_STATUS[v.status] ?? v.status}${v.priority != null ? ', vorgezogen' : ''}`;
   if ('route' in v) return v.route ? `${v.route.method} · ${v.route.distance_km} km` : 'keine Route';
@@ -554,8 +574,7 @@ function short(v) {
 const ENTITY = { climbs: 'Climbs', wish: 'Wunschliste', video: '', anchor: 'Anker', route: 'Route', localization: 'Prüfung', sync: 'Track', collection: 'Sammlung', collection_item: 'Sammlung', collection_order: 'Reihenfolge', optout: 'Opt-out', image: 'Bild', track: 'Route (GPX)', track_video: 'Route (Videos)' };
 function logRows(rows) {
   if (!rows.length) return '<p class="meta">Noch keine Änderungen.</p>';
-  return rows.map((e) => `<div class="logrow ${e.undone_by ? 'undone' : ''}"><div class="what"><b>${esc(ENTITY[e.entity] ?? e.entity)}${e.entity === 'climbs' ? '' : ' '}${esc(e.entity === 'climbs' ? '' : e.entity === 'anchor' ? fmt(+e.field) : e.entity === 'track' || e.entity === 'track_video' ? `#${e.field}` : e.field)}</b>
-    ${e.title && !ed ? ` · <a href="#v=${e.video_id}">${esc(e.title)}</a>` : ''}: ${esc(short(e.old))} → ${esc(short(e.new))}
+  return rows.map((e) => `<div class="logrow ${e.undone_by ? 'undone' : ''}"><div class="what"><b>${esc(ENTITY[e.entity] ?? e.entity)}${e.entity === 'climbs' ? '' : ' '}${esc(e.entity === 'climbs' ? '' : e.entity === 'anchor' ? fmt(+e.field) : e.entity === 'track' || e.entity === 'track_video' ? `#${e.field}` : e.field)}</b>${e.title && !ed ? ` · <a href="#v=${e.video_id}">${esc(e.title)}</a>` : ''}: ${esc(short(e.old))} → ${esc(short(e.new))}
     <br><span class="meta">${esc(e.who)} · ${esc(e.at.replace('T', ' ').slice(0, 16))}${e.undo_of ? ` · Rücknahme von #${e.undo_of}` : ''}${e.undone_by ? ` · zurückgenommen (#${e.undone_by})` : ''}</span></div>
     <div>${!e.undone_by && e.entity !== 'image' && e.entity !== 'track' && e.entity !== 'track_video' ? `<button type="button" class="btn small" data-undo="${e.id}">Zurücknehmen</button>` : ''}</div></div>`).join('');
 }
@@ -672,6 +691,34 @@ function bindSections() {
   });
   if ($('#climbs-approve')) $('#climbs-approve').onclick = guard(async () => {
     await api('PATCH', `videos/${ed.id}/climbs`, { status: 'approved', source: D.climbs.source }); toast('Climbs freigegeben'); await refresh();
+  });
+  if ($('#climbs-names')) $('#climbs-names').onclick = guard(async () => {
+    const b = $('#climbs-names'), id = ed.id;
+    b.disabled = true; b.textContent = 'OpenStreetMap wird gefragt …';
+    try {
+      const names = await api('POST', `videos/${id}/climbs/names`);
+      if (ed?.id !== id) return;
+      ed.names = names;
+      toast(names.suggestions.some((s) => s.length) ? 'Vorschläge geladen: bitte prüfen' : 'Keine Namen in der Nähe gefunden'); await refresh();
+    } finally { if (b.isConnected) { b.disabled = false; b.textContent = 'Namen vorschlagen'; } }
+  });
+  box.querySelectorAll('[data-climb]').forEach((cell) => {
+    const i = +cell.dataset.climb, input = cell.querySelector('input');
+    cell.querySelectorAll('[data-offer]').forEach((b) => { b.onclick = () => {
+      const s = ed.names.suggestions[i][+b.dataset.offer];
+      input.value = s.name; input.dataset.ref = s.osm_ref; input.dataset.osm = s.name; input.focus();
+    }; });
+    const save = (name, osm_ref) => guard(async () => {
+      await api('PATCH', `videos/${ed.id}/climbs/${i + 1}`, { source: D.climbs.source, name, osm_ref });
+      toast(name ? 'Name übernommen' : 'Bleibt ohne Namen'); await refresh();
+    })();
+    cell.querySelector('[data-name-save]').onclick = () => {
+      const name = input.value.trim();
+      if (!name) return toast('Name fehlt (oder „Ohne Namen“)', true);
+      // Part of OpenStreetMap's name, such as one of its languages, is still its name; anything else is the editor's own.
+      return save(name, input.dataset.ref && input.dataset.osm.includes(name) ? input.dataset.ref : null);
+    };
+    cell.querySelector('[data-name-none]').onclick = () => save('', null);
   });
   // Images
   box.querySelectorAll('[data-img]').forEach((card) => {

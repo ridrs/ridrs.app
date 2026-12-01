@@ -9,6 +9,7 @@
 import { wishHandler, queue, topPriority, WISH_STATUS, REFINED } from './wishlist.js';
 import { basePath, VIDEO_ID } from './base.js';
 import { elevationOf } from './elevation.js';
+import { askOverpass, candidates } from './summit-names.js';
 import { allClimbs, climbsHandler, climbsOf, climbSource, keepNames } from './climbs.js';
 import { FTS_INSERT } from './search-index.js';
 import { buildTrack, anchorLevel, evaluateReview, kmAlong, project, LOC_RULES, KEYS } from '../site/lib/route-sync.js';
@@ -435,7 +436,9 @@ async function computeClimbs(env, who, id, origin) {
   if (!el) throw new HttpError(409, 'Keine Höhen vorhanden (weder im Track noch im Routenprofil)');
   const cur = await H.climbs.get(env, id);
   const climbs = keepNames(climbsOf(el, el.from === 'track' ? track.c : await routeLine(env, id, route, origin)), cur?.climbs ?? []);
-  if (cur && cur.source === source && same(cur.climbs, climbs)) return { changed: false, ...climbState(cur, source) };
+  // Names are decided on their own: they never make the same climbs a new result.
+  const unnamed = (list) => list.map(({ name, name_source, name_status, osm_ref, ...c }) => c);
+  if (cur && cur.source === source && same(unnamed(cur.climbs), unnamed(climbs))) return { changed: false, ...climbState(cur, source) };
   const next = { source, status: 'proposed', computed_at: now(), approved_by: null, approved_at: null, climbs };
   const r = await change(env, who, 'climbs', id, 'climbs', next, { old: cur });
   return { ...r, ...climbState(next, source) };
@@ -453,6 +456,43 @@ async function approveClimbs(env, who, id, body, origin) {
   const next = { ...cur, status: 'approved', approved_by: who, approved_at: now() };
   const r = await change(env, who, 'climbs', id, 'climbs', next, { old: cur });
   return { ...r, ...climbState(next, source) };
+}
+
+/**
+ * „Namen vorschlagen“: the only place that asks OpenStreetMap. Returns every candidate per climb; the best pass, saddle or peak
+ * becomes the proposed name of a climb the editor has not decided on. Nothing here is public.
+ */
+async function suggestNames(env, who, id) {
+  const asked = await H.climbs.get(env, id);
+  if (!asked) throw new HttpError(404, 'Noch keine Climbs berechnet');
+  const elements = await askOverpass(asked.climbs, (status, msg) => { throw new HttpError(status, msg); });
+  // Overpass may take half a minute: what was decided meanwhile stays.
+  const cur = await H.climbs.get(env, id);
+  if (cur?.source !== asked.source) throw new HttpError(409, 'Die Climbs wurden inzwischen neu berechnet: bitte noch einmal versuchen');
+  const suggestions = cur.climbs.map((c) => candidates(c, elements));
+  const climbs = cur.climbs.map((c, i) => {
+    if (c.name_status === 'approved') return c;
+    const best = suggestions[i].find((s) => !s.hint);
+    return { ...c, name: best?.name ?? null, name_source: best ? 'osm' : null, name_status: best ? 'proposed' : null, osm_ref: best?.osm_ref ?? null };
+  });
+  const r = await change(env, who, 'climbs', id, 'climbs', { ...cur, climbs }, { old: cur });
+  return { ...r, source: cur.source, suggestions };
+}
+
+/**
+ * The editor's decision on one climb's name: a suggestion (`osm_ref`), an own name, or deliberately none (''). It is approved
+ * with it. `body.source` is the result the editor saw, so a name never lands on a climb of another one.
+ */
+async function nameClimb(env, who, id, seq, body) {
+  if (typeof body.name !== 'string') bad('name: Text, leer für „ohne Namen“');
+  if (body.osm_ref != null && !/^(node|way|relation)\/\d+$/.test(body.osm_ref)) bad('osm_ref: node/…, way/… oder relation/…');
+  const cur = await H.climbs.get(env, id);
+  if (!cur?.climbs[seq - 1]) throw new HttpError(404, 'Climb nicht gefunden');
+  if (body.source !== cur.source) throw new HttpError(409, 'Die Climbs wurden inzwischen neu berechnet: bitte noch einmal prüfen');
+  const name = str(100)(body.name), osm_ref = (name && body.osm_ref) || null;
+  const decided = { name, name_source: name ? (osm_ref ? 'osm' : 'manual') : null, name_status: 'approved', osm_ref };
+  const climbs = cur.climbs.map((c, i) => (i === seq - 1 ? { ...c, ...decided } : c));
+  return change(env, who, 'climbs', id, 'climbs', { ...cur, climbs }, { old: cur });
 }
 
 // --- request handling ---
@@ -847,8 +887,10 @@ export async function handleAdmin(request, env, who, ctx) {
       return ajson(await loadTrack(env, b, sync, origin));
     }
     if (c === 'route' && m === 'PUT') return ajson(await editRoute(env, who.email, b, await readJson(request), origin));
-    if (c === 'climbs' && m === 'POST') return ajson(await computeClimbs(env, who.email, b, origin));
-    if (c === 'climbs' && m === 'PATCH') return ajson(await approveClimbs(env, who.email, b, await readJson(request), origin));
+    if (c === 'climbs' && d === 'names' && m === 'POST') return ajson(await suggestNames(env, who.email, b));
+    if (c === 'climbs' && /^\d+$/.test(d ?? '') && m === 'PATCH') return ajson(await nameClimb(env, who.email, b, +d, await readJson(request)));
+    if (c === 'climbs' && !d && m === 'POST') return ajson(await computeClimbs(env, who.email, b, origin));
+    if (c === 'climbs' && !d && m === 'PATCH') return ajson(await approveClimbs(env, who.email, b, await readJson(request), origin));
     if (c === 'review' && m === 'POST') return ajson(await review(env, who.email, b, await readJson(request), origin));
     if (c === 'images' && m === 'POST') return ajson(await uploadImage(env, who.email, b, request));
     if (c === 'video2gpx-job.json' && m === 'GET') {
