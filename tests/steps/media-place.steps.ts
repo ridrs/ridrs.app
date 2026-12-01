@@ -79,6 +79,10 @@ Then('the test move of media is paused', async function (this: RidrsWorld) {
   await this.waitForIo(() => testPlaces(this).paused, 'the move held');
 });
 
+Then('the test move of media is not paused', async function (this: RidrsWorld) {
+  await this.waitForIo(() => !testPlaces(this).paused, 'the move going on');
+});
+
 const placeOf = (world: RidrsWorld) =>
   world.ensureHost().getState('storage.media-place').get('media') as
     | (MediaPlace & { moving: boolean })

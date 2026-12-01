@@ -2,7 +2,8 @@ Feature: Long work in the background is a job
   A download and the refinement of a route's video run in the background. Each is a job in the
   app state `job.entry` (ADR 0114), by a key its plugin owns: its kind, the name of the route it works
   on, its status and, where the work can tell, its progress. `job.cancel` stops a job that is
-  cancellable, `job.dismiss` takes one that is over out of the list. A job's `meta` names the
+  cancellable, `job.dismiss` takes one that is over out of the list. A job whose `pause` says so is
+  paused on its own with `job.pause` and goes on with `job.resume`. A job's `meta` names the
   offer it is about, so that any plugin finds it again after the page reloads.
 
   Background:
@@ -65,3 +66,120 @@ Feature: Long work in the background is a job
     Then the refinement of "video-source-scenic/vg-col-de-pennes" is done with 1 stretch
     And there is no job "video-refine:video-source-scenic/vg-col-de-pennes"
     And there is no job "route-download-jobs:video-source-scenic/vg-col-de-pennes"
+
+  Scenario: A route that waits for its refinement is a job before its turn
+    Given the test interpolator stops halfway
+    And the host has started
+    When the UI bridge calls "route.fetch" with '{"key":"video-source-scenic/vg-col-de-pennes","option":"package"}'
+    And the job "video-refine:video-source-scenic/vg-col-de-pennes" is '{"status":"running"}'
+    And the UI bridge calls "route.fetch" with '{"key":"video-source-scenic/vg-source-1","option":"package"}'
+    Then the job "video-refine:video-source-scenic/vg-source-1" is '{"kind":"refine","status":"queued","step":{"done":0,"of":1},"cancellable":true,"pause":"pausable","meta":{"offerId":"video-source-scenic/vg-source-1"}}'
+    And the job "video-refine:video-source-scenic/vg-source-1" is named after the route offer "video-source-scenic/vg-source-1"
+
+  Scenario: Cancelling a job that waits takes its route out of the queue
+    Given the test interpolator stops halfway
+    And the host has started
+    When the UI bridge calls "route.fetch" with '{"key":"video-source-scenic/vg-col-de-pennes","option":"package"}'
+    And the job "video-refine:video-source-scenic/vg-col-de-pennes" is '{"status":"running"}'
+    And the UI bridge calls "route.fetch" with '{"key":"video-source-scenic/vg-source-1","option":"package"}'
+    And the job "video-refine:video-source-scenic/vg-source-1" is '{"status":"queued"}'
+    And the UI bridge calls "job.cancel" with '{"key":"video-refine:video-source-scenic/vg-source-1"}'
+    Then the job "video-refine:video-source-scenic/vg-source-1" is '{"status":"cancelled","cancellable":false}'
+    And the job "video-refine:video-source-scenic/vg-col-de-pennes" is '{"status":"running"}'
+
+  Scenario: A route refined before does not wait behind another
+    Given the route "video-source-scenic/vg-col-de-pennes" was downloaded and refined
+    And the test interpolator stops halfway
+    When the host has started again
+    And the UI bridge calls "route.fetch" with '{"key":"video-source-scenic/vg-source-1","option":"package"}'
+    And the job "video-refine:video-source-scenic/vg-source-1" is '{"status":"running"}'
+    And the UI bridge calls "video.refine" with '{"key":"video-source-scenic/vg-col-de-pennes","action":"start"}'
+    Then the refinement of "video-source-scenic/vg-col-de-pennes" is done with 1 stretch
+    And there is no job "video-refine:video-source-scenic/vg-col-de-pennes"
+
+  Scenario: A paused refinement lets the next route have its turn and goes on when it is resumed
+    Given the test interpolator stops halfway
+    And the host has started
+    When the UI bridge calls "route.fetch" with '{"key":"video-source-scenic/vg-col-de-pennes","option":"package"}'
+    And the job "video-refine:video-source-scenic/vg-col-de-pennes" is '{"status":"running"}'
+    And the UI bridge calls "route.fetch" with '{"key":"video-source-scenic/vg-source-1","option":"package"}'
+    And the job "video-refine:video-source-scenic/vg-source-1" is '{"status":"queued"}'
+    And the UI bridge calls "job.pause" with '{"key":"video-refine:video-source-scenic/vg-col-de-pennes"}'
+    Then the job "video-refine:video-source-scenic/vg-col-de-pennes" is '{"status":"paused","pause":"paused","cancellable":true}'
+    And the job "video-refine:video-source-scenic/vg-source-1" is '{"status":"running","pause":"pausable"}'
+    When the test interpolator works again at once
+    Then the job "video-refine:video-source-scenic/vg-source-1" is '{"status":"done"}'
+    And the job "video-refine:video-source-scenic/vg-col-de-pennes" is '{"status":"paused"}'
+    When the UI bridge calls "job.resume" with '{"key":"video-refine:video-source-scenic/vg-col-de-pennes"}'
+    Then the job "video-refine:video-source-scenic/vg-col-de-pennes" is '{"status":"done","progress":1,"cancellable":false}'
+
+  Scenario: A route that waits is paused without touching the one that is refined
+    Given the test interpolator stops halfway
+    And the host has started
+    When the UI bridge calls "route.fetch" with '{"key":"video-source-scenic/vg-col-de-pennes","option":"package"}'
+    And the job "video-refine:video-source-scenic/vg-col-de-pennes" is '{"status":"running"}'
+    And the UI bridge calls "route.fetch" with '{"key":"video-source-scenic/vg-source-1","option":"package"}'
+    And the job "video-refine:video-source-scenic/vg-source-1" is '{"status":"queued"}'
+    And the UI bridge calls "job.pause" with '{"key":"video-refine:video-source-scenic/vg-source-1"}'
+    Then the job "video-refine:video-source-scenic/vg-source-1" is '{"status":"paused","pause":"paused"}'
+    And the job "video-refine:video-source-scenic/vg-col-de-pennes" is '{"status":"running"}'
+    When the test interpolator goes on
+    Then the job "video-refine:video-source-scenic/vg-col-de-pennes" is '{"status":"done"}'
+    And the job "video-refine:video-source-scenic/vg-source-1" is '{"status":"paused"}'
+    And the test interpolator was asked for 1 stretches
+    When the UI bridge calls "job.resume" with '{"key":"video-refine:video-source-scenic/vg-source-1"}'
+    Then the job "video-refine:video-source-scenic/vg-source-1" is '{"status":"done"}'
+
+  Scenario: A paused refinement can be cancelled
+    Given the test interpolator stops halfway
+    And the host has started
+    When the UI bridge calls "route.fetch" with '{"key":"video-source-scenic/vg-col-de-pennes","option":"package"}'
+    And the job "video-refine:video-source-scenic/vg-col-de-pennes" is '{"status":"running"}'
+    And the UI bridge calls "job.pause" with '{"key":"video-refine:video-source-scenic/vg-col-de-pennes"}'
+    And the job "video-refine:video-source-scenic/vg-col-de-pennes" is '{"status":"paused"}'
+    And the UI bridge calls "job.cancel" with '{"key":"video-refine:video-source-scenic/vg-col-de-pennes"}'
+    Then the job "video-refine:video-source-scenic/vg-col-de-pennes" is '{"status":"cancelled","cancellable":false}'
+
+  Scenario: The rider's pause of a refinement outlasts a ride
+    Given the test interpolator stops halfway
+    And the host has started
+    When the UI bridge calls "route.fetch" with '{"key":"video-source-scenic/vg-col-de-pennes","option":"package"}'
+    And the job "video-refine:video-source-scenic/vg-col-de-pennes" is '{"status":"running"}'
+    And the UI bridge calls "job.pause" with '{"key":"video-refine:video-source-scenic/vg-col-de-pennes"}'
+    And a ride starts
+    And the ride ends
+    Then the job "video-refine:video-source-scenic/vg-col-de-pennes" is '{"status":"paused","pause":"paused"}'
+    And the test interpolator was asked for 1 stretches
+
+  Scenario: A download is paused and goes on in the quality it was started in
+    Given the simulated downloads stop halfway
+    And the host has started
+    When the UI bridge calls "route.fetch" with '{"key":"video-source-scenic/vg-col-de-pennes","option":"package"}'
+    And the job "route-download-jobs:video-source-scenic/vg-col-de-pennes" is '{"status":"running","pause":"pausable"}'
+    And the UI bridge calls "job.pause" with '{"key":"route-download-jobs:video-source-scenic/vg-col-de-pennes"}'
+    Then the job "route-download-jobs:video-source-scenic/vg-col-de-pennes" is '{"status":"paused","pause":"paused","cancellable":true}'
+    And the route offer "video-source-scenic/vg-col-de-pennes" is "fetchable"
+    When the simulated download goes on
+    And the UI bridge calls "job.resume" with '{"key":"route-download-jobs:video-source-scenic/vg-col-de-pennes"}'
+    Then the job "route-download-jobs:video-source-scenic/vg-col-de-pennes" is '{"status":"done","progress":1,"cancellable":false}'
+    And the route "video-source-scenic/vg-col-de-pennes" was downloaded in the quality "package" each of 2 times
+
+  Scenario: A paused download can be cancelled
+    Given the simulated downloads stop halfway
+    And the host has started
+    When the UI bridge calls "route.fetch" with '{"key":"video-source-scenic/vg-col-de-pennes","option":"package"}'
+    And the job "route-download-jobs:video-source-scenic/vg-col-de-pennes" is '{"status":"running"}'
+    And the UI bridge calls "job.pause" with '{"key":"route-download-jobs:video-source-scenic/vg-col-de-pennes"}'
+    And the job "route-download-jobs:video-source-scenic/vg-col-de-pennes" is '{"status":"paused"}'
+    And the UI bridge calls "job.cancel" with '{"key":"route-download-jobs:video-source-scenic/vg-col-de-pennes"}'
+    Then the job "route-download-jobs:video-source-scenic/vg-col-de-pennes" is '{"status":"cancelled","cancellable":false}'
+
+  Scenario: A paused download that is started again on its route is the same job
+    Given the simulated downloads stop halfway
+    And the host has started
+    When the UI bridge calls "route.fetch" with '{"key":"video-source-scenic/vg-col-de-pennes","option":"package"}'
+    And the job "route-download-jobs:video-source-scenic/vg-col-de-pennes" is '{"status":"running"}'
+    And the UI bridge calls "job.pause" with '{"key":"route-download-jobs:video-source-scenic/vg-col-de-pennes"}'
+    And the job "route-download-jobs:video-source-scenic/vg-col-de-pennes" is '{"status":"paused"}'
+    And the UI bridge calls "route.fetch" with '{"key":"video-source-scenic/vg-col-de-pennes","option":"package"}'
+    Then the job "route-download-jobs:video-source-scenic/vg-col-de-pennes" is '{"status":"running","pause":"pausable"}'

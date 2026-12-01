@@ -24,17 +24,18 @@ export interface RefinerDeps {
   /** Asks the route's source to offer its files anew (`route.refresh`). */
   readonly refresh: (key: string) => Promise<void>;
   /**
-   * The refiner computes the stretch `done` + 1 of `of` of a route: it works on it, not merely
-   * finds it refined before (ADR 0114: the job of a refinement).
+   * A route has a stretch to compute, `done` + 1 of `of`: the refiner works on it now, or found it
+   * while the route waits for its turn. Not said of a route it finds refined before (ADR 0114: the
+   * job of a refinement).
    */
-  readonly computing?: (key: string, step: { readonly done: number; readonly of: number }) => void;
+  readonly toCompute?: (key: string, step: { readonly done: number; readonly of: number }) => void;
   readonly warn: (message: string, error: unknown) => void;
 }
 
-/** Why a refinement stopped without failing: the rider cancelled it, or a ride began. */
+/** Why a refinement stopped without failing: cancelled, or it waits for a ride or the rider's pause to end. */
 class Stop extends Error {
-  constructor(readonly by: 'rider' | 'ride') {
-    super(by === 'rider' ? 'The refinement was cancelled' : 'A ride began');
+  constructor(readonly by: 'cancel' | 'wait') {
+    super(by === 'cancel' ? CANCELLED : 'The refinement waits');
   }
 }
 
@@ -50,21 +51,44 @@ const NO_WEBM =
 export const stretchFile = (stretch: RefinedStretch) =>
   `${stretch.from.toFixed(3).padStart(10, '0')}-${stretch.to.toFixed(3).padStart(10, '0')}x${stretch.factor}.mp4`;
 
+/** What a route's refinement has to do, as its folder says it; reading it changes nothing. */
+interface Work {
+  readonly folder: string;
+  readonly video: string;
+  readonly videoPath: string;
+  /** The stretches of the plan, in order; `kept` where one was computed before. */
+  readonly stretches: readonly {
+    readonly stretch: RefinedStretch;
+    readonly file: string;
+    readonly kept: RefinedSegment | undefined;
+  }[];
+  /** The stretches computed before, those the plan no longer has too. */
+  readonly before: readonly RefinedSegment[];
+}
+
 const decode = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
 
 /**
  * Refines the downloaded video routes one at a time and one stretch at a time (ADR 0110): plans
  * them from their track, has the interpolator compute each stretch not yet done, writes
  * `refine/refine.json` after each and asks the source to offer the new files. It waits while a
- * ride runs and goes on after it.
+ * ride runs and goes on after it; a route the rider paused keeps its place, and those behind it
+ * have their turn. While a route is computed, it looks through the routes that wait, for those
+ * with something to compute.
  */
 export class Refiner {
   private readonly queue: string[] = [];
   private readonly states = new Map<string, VideoRefinement>();
-  private running: { key: string; controller: AbortController } | undefined;
+  private running: { key: string; controller: AbortController; cancelled: boolean } | undefined;
+  /** The routes the rider paused: they wait in the queue without having their turn. */
+  private readonly paused = new Set<string>();
+  /** The waiting routes looked through since they joined the queue. */
+  private readonly looked = new Set<string>();
   private riding = false;
+  private computing = false;
   private disposed = false;
   private pumping = false;
+  private looking = false;
 
   constructor(private readonly deps: RefinerDeps) {}
 
@@ -76,41 +100,69 @@ export class Refiner {
       if (!ready && this.states.has(key)) this.forget(key);
     }
     for (const key of [...this.states.keys()]) if (!entries.has(key)) this.forget(key);
-    void this.pump();
+    this.proceed();
   }
 
   /** Starts a route's refinement again, at the end of the queue. */
   start(key: string): void {
     if (this.running?.key === key || this.queue.includes(key)) return;
     this.enqueue(key);
-    void this.pump();
+    this.proceed();
   }
 
   /** Cancels a route's refinement until it is started again; the stretches done stay. */
   cancel(key: string): void {
+    this.paused.delete(key);
     const at = this.queue.indexOf(key);
     if (at >= 0) {
       this.queue.splice(at, 1);
       this.set(key, { status: 'skipped', reason: CANCELLED });
     }
-    if (this.running?.key === key) this.running.controller.abort(new Stop('rider'));
+    if (this.running?.key === key) {
+      // It may be stopping for a ride or a pause already: then it does not go back into the queue.
+      this.running.cancelled = true;
+      this.running.controller.abort(new Stop('cancel'));
+    }
   }
 
   /** Stops for good: the running stretch is cancelled, nothing more is said. */
   dispose(): void {
     this.disposed = true;
     this.queue.splice(0);
-    this.running?.controller.abort(new Stop('rider'));
+    this.running?.controller.abort(new Stop('cancel'));
   }
 
   /** Whether a ride runs or is paused: the refinement waits for its end. */
   ride(active: boolean): void {
     this.riding = active;
-    if (active) this.running?.controller.abort(new Stop('ride'));
-    else void this.pump();
+    if (active) this.running?.controller.abort(new Stop('wait'));
+    else this.proceed();
+  }
+
+  /** Pauses a route's refinement until `resume`, whether it waits or is computed. */
+  pause(key: string): void {
+    if (this.running?.key !== key && !this.queue.includes(key)) return;
+    this.paused.add(key);
+    if (this.running?.key === key) this.running.controller.abort(new Stop('wait'));
+  }
+
+  resume(key: string): void {
+    this.paused.delete(key);
+    this.proceed();
+  }
+
+  isPaused(key: string): boolean {
+    return this.paused.has(key);
+  }
+
+  private proceed(): void {
+    void this.pump();
+    void this.look();
   }
 
   private enqueue(key: string): void {
+    this.looked.delete(key);
+    this.paused.delete(key);
     this.queue.push(key);
     this.set(key, { status: 'waiting' });
   }
@@ -118,7 +170,9 @@ export class Refiner {
   private forget(key: string): void {
     const at = this.queue.indexOf(key);
     if (at >= 0) this.queue.splice(at, 1);
-    if (this.running?.key === key) this.running.controller.abort(new Stop('rider'));
+    if (this.running?.key === key) this.running.controller.abort(new Stop('cancel'));
+    this.looked.delete(key);
+    this.paused.delete(key);
     this.states.delete(key);
     if (!this.disposed) this.deps.publish(key, undefined);
   }
@@ -133,28 +187,29 @@ export class Refiner {
     if (this.pumping) return;
     this.pumping = true;
     try {
-      while (!this.riding && this.queue.length > 0) {
-        const key = this.queue.shift() as string;
+      while (!this.riding) {
+        const next = this.queue.findIndex((waiting) => !this.paused.has(waiting));
+        if (next < 0) return;
+        const [key] = this.queue.splice(next, 1) as [string];
         const controller = new AbortController();
-        this.running = { key, controller };
+        const running = { key, controller, cancelled: false };
+        this.running = running;
         try {
           const stretches = await this.refine(key, controller.signal);
           this.set(key, { status: 'done', stretches });
         } catch (error) {
           const reason = controller.signal.reason ?? error;
-          if (reason instanceof Stop && reason.by === 'ride') {
+          if (reason instanceof Stop && reason.by === 'wait' && !running.cancelled) {
             this.queue.unshift(key);
             this.set(key, { status: 'waiting' });
           } else if (reason instanceof Stop) {
             this.set(key, { status: 'skipped', reason: CANCELLED });
-          } else if (error instanceof Skip || (error instanceof Error && error.message.startsWith(NO_INTERPOLATOR))) {
-            this.set(key, { status: 'skipped', reason: error.message });
           } else {
-            this.deps.warn(`video-refine: "${key}" could not be refined`, error);
-            this.set(key, { status: 'failed', reason: error instanceof Error ? error.message : String(error) });
+            this.fail(key, error);
           }
         } finally {
           this.running = undefined;
+          this.computing = false;
         }
       }
     } finally {
@@ -162,8 +217,54 @@ export class Refiner {
     }
   }
 
-  /** Refines one route; resolves with how many stretches it has. */
-  private async refine(key: string, signal: AbortSignal): Promise<number> {
+  /** Says why a route is not refined: skipped where it cannot be, failed otherwise. */
+  private fail(key: string, error: unknown): void {
+    if (error instanceof Skip || (error instanceof Error && error.message.startsWith(NO_INTERPOLATOR))) {
+      this.set(key, { status: 'skipped', reason: error.message });
+    } else {
+      this.deps.warn(`video-refine: "${key}" could not be refined`, error);
+      this.set(key, { status: 'failed', reason: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
+  /**
+   * Looks through the waiting routes while one is computed, as their turn may be long in coming:
+   * says which have something to compute, and takes out those that need nothing or cannot be
+   * refined. It only reads, so it needs no turn; a ride still comes first.
+   */
+  private async look(): Promise<void> {
+    if (this.looking) return;
+    this.looking = true;
+    try {
+      while (!this.riding && this.computing) {
+        const key = this.queue.find((waiting) => !this.looked.has(waiting));
+        if (key === undefined) return;
+        this.looked.add(key);
+        const found = await this.work(key).catch((error: unknown) => ({ error }));
+        // It may have had its turn, or been cancelled, removed or started again, in the meantime.
+        const at = this.queue.indexOf(key);
+        if (at < 0 || !this.looked.has(key)) continue;
+        if ('error' in found) {
+          this.queue.splice(at, 1);
+          this.fail(key, found.error);
+          continue;
+        }
+        const done = found.stretches.findIndex(({ kept }) => kept === undefined);
+        if (done >= 0) {
+          this.deps.toCompute?.(key, { done, of: found.stretches.length });
+        } else if (found.before.length === found.stretches.length) {
+          this.queue.splice(at, 1);
+          this.set(key, { status: 'done', stretches: found.stretches.length });
+        }
+        // Otherwise only stretches the plan no longer has are to be removed, at its turn.
+      }
+    } finally {
+      this.looking = false;
+    }
+  }
+
+  /** Reads what the refinement of a route has to do; rejects with a `Skip` where it cannot be made. */
+  private async work(key: string): Promise<Work> {
     const { media, interpolator } = this.deps;
     if (!media) throw new Skip('This app has no media storage');
     if (!interpolator) throw new Skip(NO_INTERPOLATOR);
@@ -197,8 +298,23 @@ export class Refiner {
         // A refinement that does not parse is computed anew.
       }
     }
+    const stretches = plan.stretches.map((stretch) => {
+      const file = stretchFile(stretch);
+      const inFolder = paths.includes(`${REFINE_FOLDER}/${file}`);
+      return { stretch, file, kept: inFolder ? before.find((segment) => segment.file === file) : undefined };
+    });
+    return { folder, video: control.video, videoPath, stretches, before };
+  }
+
+  /** Refines one route; resolves with how many stretches it has. */
+  private async refine(key: string, signal: AbortSignal): Promise<number> {
+    const { folder, video, videoPath, stretches, before } = await this.work(key);
+    // `work` found both; a ride or a pause may have begun while it read.
+    const media = this.deps.media as MediaFiles;
+    const interpolator = this.deps.interpolator as VideoInterpolator;
+    signal.throwIfAborted();
     const done: RefinedSegment[] = [];
-    const total = plan.stretches.reduce((sum, s) => sum + s.to - s.from, 0);
+    const total = stretches.reduce((sum, { stretch }) => sum + stretch.to - stretch.from, 0);
     let finished = 0;
     let shown = -1;
     const progress = (share: number) => {
@@ -211,13 +327,13 @@ export class Refiner {
     progress(0);
     /** Why the stretches that could not be computed failed; they are left out, the video plays there. */
     const failures: unknown[] = [];
-    for (const [index, stretch] of plan.stretches.entries()) {
-      const file = stretchFile(stretch);
-      const kept = before.find((segment) => segment.file === file && paths.includes(`${REFINE_FOLDER}/${file}`));
+    for (const [index, { stretch, file, kept }] of stretches.entries()) {
       if (kept) {
         done.push(kept);
       } else {
-        this.deps.computing?.(key, { done: index, of: plan.stretches.length });
+        this.deps.toCompute?.(key, { done: index, of: stretches.length });
+        this.computing = true;
+        void this.look();
         const target = `${folder}/${REFINE_FOLDER}/${file}`;
         const part = `${target}.part`;
         let made: { from: number; to: number } | undefined;
@@ -245,7 +361,7 @@ export class Refiner {
           progress(0);
           continue;
         }
-        await this.write(folder, control.video, done);
+        await this.write(folder, video, done);
         await this.deps.refresh(key).catch((error: unknown) => this.deps.warn(`video-refine: "${key}" not offered anew`, error));
       }
       finished += stretch.to - stretch.from;
@@ -258,7 +374,7 @@ export class Refiner {
       if (!done.some((kept) => kept.file === segment.file)) await media.remove(`${folder}/${REFINE_FOLDER}/${segment.file}`);
     }
     if (done.length !== before.length || done.some((segment, i) => segment.file !== before[i]?.file)) {
-      await this.write(folder, control.video, done);
+      await this.write(folder, video, done);
       await this.deps.refresh(key).catch((error: unknown) => this.deps.warn(`video-refine: "${key}" not offered anew`, error));
     }
     return done.length;

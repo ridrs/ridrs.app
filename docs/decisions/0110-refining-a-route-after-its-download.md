@@ -41,6 +41,7 @@ The `objc2-video-toolbox`, `objc2-av-foundation` and `objc2-core-video` crates (
   - Its state `video.refinement`, by offer id, says `waiting`, `refining` with its progress, `done`, `skipped` or `failed` with the reason.
   - `video.refine` starts or cancels a route's refinement.
   - It waits while a ride runs or is paused (`activity.state-changed`) and goes on after it.
+  - A route the rider paused on the jobs page waits, and the others have their turn ([ADR 0114](0114-background-jobs.md), 2026-12-01).
 - **`route.refresh`** (keyed by `route.offer`): the source of a route reads its files on the device anew, through its downloader (`RouteDownloads.refresh`, optional), and offers them. `video-refine` asks for it after each stretch, so the next ride's video world finds them.
 - The track the job plans with is the video world's: the GPX track with its times (`parseTimedTrack`, `@ridrs/ride`), made plausible (`plausibleTrack`, moved from `ui-world-video` to `@ridrs/ride`).
 

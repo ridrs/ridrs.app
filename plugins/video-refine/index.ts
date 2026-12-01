@@ -7,6 +7,8 @@ import {
   jobCancelService,
   jobDismissService,
   jobIsOver,
+  jobPauseService,
+  jobResumeService,
   jobState,
   type RouteOffer,
   routeOfferState,
@@ -28,16 +30,18 @@ const CANCELLED = 'The refinement was cancelled';
 function jobOf(
   base: Pick<Job, 'name' | 'step'> & { readonly offerId: string },
   state: VideoRefinement | undefined,
-  riding: boolean,
+  { riding, paused }: { readonly riding: boolean; readonly paused: boolean },
 ): Job | undefined {
   if (!state) return undefined;
   const { offerId, ...named } = base;
   const job = { kind: 'refine', ...named, meta: { offerId } };
+  const pause = paused ? 'paused' : 'pausable';
   switch (state.status) {
     case 'waiting':
-      return { ...job, status: riding ? 'paused' : 'queued', cancellable: true };
+      return { ...job, status: riding || paused ? 'paused' : 'queued', cancellable: true, pause };
     case 'refining':
-      return { ...job, status: 'running', progress: state.progress, cancellable: true };
+      // Paused, it may take a moment to stop.
+      return { ...job, status: paused ? 'paused' : 'running', progress: state.progress, cancellable: true, pause };
     case 'done':
       return { ...job, status: 'done', progress: 1, cancellable: false };
     case 'skipped':
@@ -54,12 +58,15 @@ function jobOf(
 // `video.interpolate` computes the stretches. App state and services only (rule 13): the
 // refinement's course is the key of its offer in `video.refinement`, `video.refine` starts or
 // cancels it, and `route.refresh` has the source offer the new files. It waits while a ride runs.
+// A route the rider paused (`job.pause`) waits until `job.resume` or the app's next start, and the
+// others have their turn.
 export default definePlugin({
   start(ctx) {
     let offers: ReadonlyMap<string, RouteOffer> = new Map();
     let riding = false;
-    // The routes whose refinement is a job, with the stretch it computes: a route is one from the
-    // first stretch the refiner computes, not when it finds the route refined before.
+    // The routes whose refinement is a job, with the stretch it computes or will begin with: a
+    // route is one once the refiner finds a stretch of it to compute, waiting for its turn or not;
+    // a route refined before is none.
     const jobs = new Map<string, { done: number; of: number }>();
     const showJob = (key: string) => {
       const step = jobs.get(key);
@@ -67,7 +74,7 @@ export default definePlugin({
       const job = jobOf(
         { offerId: key, name: offers.get(key)?.title ?? key, step },
         ctx.state.get(videoRefinementState, key),
-        riding,
+        { riding, paused: refiner.isPaused(key) },
       );
       if (job) ctx.state.set(jobState, `${PREFIX}${key}`, job);
       else {
@@ -83,7 +90,7 @@ export default definePlugin({
         else ctx.state.set(videoRefinementState, key, state);
         showJob(key);
       },
-      computing: (key, step) => {
+      toCompute: (key, step) => {
         jobs.set(key, { ...step });
         showJob(key);
       },
@@ -100,6 +107,18 @@ export default definePlugin({
     ctx.services.provide(jobCancelService, ({ key }) => {
       const job = ctx.state.get(jobState, key);
       if (job?.cancellable) refiner.cancel(key.slice(PREFIX.length));
+      return {};
+    });
+    ctx.services.provide(jobPauseService, ({ key }) => {
+      const route = key.slice(PREFIX.length);
+      if (ctx.state.get(jobState, key)?.pause === 'pausable') refiner.pause(route);
+      showJob(route);
+      return {};
+    });
+    ctx.services.provide(jobResumeService, ({ key }) => {
+      const route = key.slice(PREFIX.length);
+      if (ctx.state.get(jobState, key)?.pause === 'paused') refiner.resume(route);
+      showJob(route);
       return {};
     });
     ctx.services.provide(jobDismissService, ({ key }) => {

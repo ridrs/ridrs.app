@@ -29,7 +29,9 @@
     ],
     "calls": [
       "job.cancel",
-      "job.dismiss"
+      "job.dismiss",
+      "job.pause",
+      "job.resume"
     ]
   }
 }

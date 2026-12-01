@@ -3,8 +3,10 @@ Feature: The list of background jobs
   Every background job (ADR 0114) is listed on one page, whatever plugin does it: its kind and
   the name of what it works on, so the rider sees which video gets its in-between frames, its
   status and progress. A job that can be cancelled has Cancel, one that is over has Remove. The
-  main menu has an entry to the page while there is a job, with the number of those still running. The
-  page is off the ride path: buttons, reached with the pointer.
+  main menu has an entry to the page while there is a job, with the number of those not yet over.
+  The routes waiting for their in-between frames are listed below the one being computed. Every job
+  that can be paused has Pause, then Resume, of its own; the global actions at the top have nothing
+  about them. The page is off the ride path: buttons, reached with the pointer.
 
   Here the downloads are simulated and a test interpolator stands in for the Mac's frame rate
   conversion; it stops halfway until told to go on.
@@ -47,3 +49,40 @@ Feature: The list of background jobs
     And I reload the UI
     And I press "Jobs"
     Then the jobs page lists "In-between frames: Col de Pennes - Climb it twice!" as "Stretch 1 of 1 · 50 %"
+
+  Scenario: The page lists the routes that wait for their in-between frames
+    When the UI bridge calls "route.fetch" with '{"key":"video-source-scenic/vg-col-de-pennes","option":"package"}'
+    And the job "video-refine:video-source-scenic/vg-col-de-pennes" is '{"status":"running"}'
+    And the UI bridge calls "route.fetch" with '{"key":"video-source-scenic/vg-source-1","option":"package"}'
+    And the job "video-refine:video-source-scenic/vg-source-1" is '{"status":"queued"}'
+    Then the jobs entry in the menu counts 2 running jobs
+    When I press "Jobs"
+    Then the jobs page lists "In-between frames: Col de Pennes - Climb it twice!" as "Stretch 1 of 1 · 50 %"
+    And the jobs page lists "In-between frames: Source de la Drôme - 1 - Col de Prémol" as "Waiting"
+
+  Scenario: The rider pauses one job on the page and resumes it
+    When the UI bridge calls "route.fetch" with '{"key":"video-source-scenic/vg-col-de-pennes","option":"package"}'
+    And the job "video-refine:video-source-scenic/vg-col-de-pennes" is '{"status":"running"}'
+    And the UI bridge calls "route.fetch" with '{"key":"video-source-scenic/vg-source-1","option":"package"}'
+    And the job "video-refine:video-source-scenic/vg-source-1" is '{"status":"queued"}'
+    Then the global actions show no in-between frames
+    When I press "Jobs"
+    And I press "Pause In-between frames: Col de Pennes - Climb it twice!"
+    Then the jobs page lists "In-between frames: Col de Pennes - Climb it twice!" as "Paused"
+    And the jobs page lists "In-between frames: Source de la Drôme - 1 - Col de Prémol" as "Stretch 1 of 1 · 50 %"
+    When the test interpolator works again at once
+    Then the jobs page lists "In-between frames: Source de la Drôme - 1 - Col de Prémol" as "Done"
+    When I press "Resume In-between frames: Col de Pennes - Climb it twice!"
+    Then the jobs page lists "In-between frames: Col de Pennes - Climb it twice!" as "Done"
+    And the jobs page offers no "Pause" button
+
+  Scenario: A download is paused and resumed on the page
+    Given the simulated downloads stop halfway
+    When the UI bridge calls "route.fetch" with '{"key":"video-source-scenic/vg-col-de-pennes","option":"package"}'
+    And the job "route-download-jobs:video-source-scenic/vg-col-de-pennes" is '{"status":"running"}'
+    And I press "Jobs"
+    And I press "Pause Download: Col de Pennes - Climb it twice!"
+    Then the jobs page lists "Download: Col de Pennes - Climb it twice!" as "Paused"
+    When the simulated download goes on
+    And I press "Resume Download: Col de Pennes - Climb it twice!"
+    Then the jobs page lists "Download: Col de Pennes - Climb it twice!" as "Done"

@@ -68,6 +68,20 @@ Then(
   },
 );
 
+Then(
+  'the route {string} was downloaded in the quality {string} each of {int} times',
+  function (this: RidrsWorld, key: string, quality: string, times: number) {
+    const asked = this.serviceTraffic
+      .filter((call) => call.service === 'route.fetch')
+      .map((call) => call.request as { key: string; option?: string })
+      .filter((request) => request.key === key);
+    assert.deepEqual(
+      asked.map((request) => request.option),
+      Array.from({ length: times }, () => quality),
+    );
+  },
+);
+
 Then('there is no job {string}', async function (this: RidrsWorld, key: string) {
   await this.waitForIo(() => jobOf(this, key) === undefined, `no job "${key}"`).catch(() =>
     assert.fail(`The job "${key}" is ${JSON.stringify(jobOf(this, key))}`),
@@ -117,4 +131,20 @@ Then(
 
 Then('the jobs page does not list {string}', async function (this: RidrsWorld, title: string) {
   await waitFor(() => assert.ok(!listed(this).has(title), `The page lists ${title}`));
+});
+
+Then('the jobs page offers no {string} button', async function (this: RidrsWorld, label: string) {
+  await waitFor(() => {
+    const page = shown(this).querySelector<HTMLElement>('[data-jobs-page]');
+    assert.ok(page, 'The jobs page is not shown');
+    const names = [...page.querySelectorAll('button')].map((button) => button.textContent);
+    assert.ok(!names.includes(label), `The page offers ${JSON.stringify(names)}`);
+  });
+});
+
+Then('the global actions show no in-between frames', async function (this: RidrsWorld) {
+  await this.settle();
+  const actions = shown(this).querySelector('[data-testid="slot-main-action"]');
+  assert.ok(actions, 'The main screen has no global actions');
+  assert.doesNotMatch(actions.textContent ?? '', /in-between frames/i);
 });

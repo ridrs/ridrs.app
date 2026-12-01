@@ -67,6 +67,8 @@ function useTrace(points: readonly (readonly [number, number])[]) {
         })),
         { duration: TRACE_MS, easing: 'ease-in-out' },
       );
+      // Cancelled when the pointer or the focus leaves: `finished` then rejects, as expected.
+      running?.finished.catch(() => undefined);
     };
     const stop = () => running?.cancel();
     card.addEventListener('mouseenter', ride);

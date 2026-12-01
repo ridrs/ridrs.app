@@ -71,6 +71,15 @@ export const routeOfferSchema = z
       .strict()
       .optional(),
     /**
+     * The download `route.fetch` started last, in the quality `option` (the first without one):
+     * what goes on with it after `route.cancel` asks for the same again. Absent where the provider
+     * did not start it, such as one found on its way after a reload, or the route is on the device.
+     */
+    download: z
+      .object({ option: z.string().min(1).optional() })
+      .strict()
+      .optional(),
+    /**
      * `ready` can be ridden now; `fetchable` needs a download of `size` bytes first, `fetching` is
      * downloading it, `failed` could not and says why; `importing` is a route the rider brought
      * that becomes one now (ADR 0093), listed at once and ridden once it is `ready`. A downloaded route names the URL of each of

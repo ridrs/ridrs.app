@@ -11,6 +11,6 @@
     "owns": ["storage.media-place", "job.entry"]
   },
   "services": {
-    "provides": ["storage.set-media-place", "job.cancel", "job.dismiss"]
+    "provides": ["storage.set-media-place", "job.cancel", "job.dismiss", "job.pause", "job.resume"]
   }
 }

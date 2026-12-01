@@ -7,6 +7,8 @@ import {
   jobCancelService,
   jobDismissService,
   jobIsOver,
+  jobPauseService,
+  jobResumeService,
   jobState,
   MEDIA_PLACE_KEY,
   mediaPlaceSetService,
@@ -17,7 +19,8 @@ import {
 const JOB = 'media-place:move';
 
 // Where downloaded videos and music lie (ADR 0131), as the app state `storage.media-place`. A new
-// place gets all media at once: the move is a background job (ADR 0114), held while a ride runs.
+// place gets all media at once: the move is a background job (ADR 0114), held while a ride runs or
+// the rider has paused it.
 // One not finished goes on at the next start, unless the rider cancelled it. After a reload of
 // the page the storage joins the move under way (ADR 0112).
 export default definePlugin({
@@ -26,7 +29,9 @@ export default definePlugin({
     let moving: AbortController | undefined;
     let changing = false;
     let riding = false;
-    /** Says the job under way anew, after a ride began or ended. */
+    /** Whether the rider paused the move under way. */
+    let held = false;
+    /** Says the job under way anew, after a ride began or ended or the rider paused or resumed it. */
     let refreshJob: (() => void) | undefined;
 
     const warn = (what: string) => (error: unknown) => ctx.logger.warn({ error }, `media-place: ${what}`);
@@ -37,6 +42,21 @@ export default definePlugin({
       moving?.abort(new Error('The move was cancelled'));
       return {};
     });
+    const hold = async (wanted: boolean) => {
+      if (!moving || held === wanted) return {};
+      held = wanted;
+      try {
+        await places?.pause(riding || held);
+      } catch (error) {
+        held = !wanted;
+        throw error;
+      } finally {
+        refreshJob?.();
+      }
+      return {};
+    };
+    ctx.services.provide(jobPauseService, () => hold(true));
+    ctx.services.provide(jobResumeService, () => hold(false));
     ctx.services.provide(jobDismissService, () => {
       const job = ctx.state.get(jobState, JOB);
       if (job && jobIsOver(job)) ctx.state.remove(jobState, JOB);
@@ -60,7 +80,13 @@ export default definePlugin({
     const move = async (name: string, controller: AbortController) => {
       let progress = 0;
       const showRunning = () =>
-        setJob({ name, status: riding ? 'paused' : 'running', progress, cancellable: true });
+        setJob({
+          name,
+          status: riding || held ? 'paused' : 'running',
+          progress,
+          cancellable: true,
+          pause: held ? 'paused' : 'pausable',
+        });
       refreshJob = showRunning;
       showRunning();
       let ended: Omit<Job, 'kind' | 'meta'>;
@@ -80,6 +106,11 @@ export default definePlugin({
       }
       moving = undefined;
       refreshJob = undefined;
+      if (held) {
+        // Cancelled or failed while paused: the next move is not.
+        held = false;
+        await places.pause(riding).catch(warn('the next move could not be let go on'));
+      }
       setJob(ended);
       await show();
     };
@@ -113,7 +144,7 @@ export default definePlugin({
       const now = payload.state === 'running' || payload.state === 'paused';
       if (now === riding) return;
       riding = now;
-      places.pause(riding).catch(warn('the move could not be held or go on'));
+      places.pause(riding || held).catch(warn('the move could not be held or go on'));
       refreshJob?.();
     });
 

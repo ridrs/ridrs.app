@@ -19,10 +19,13 @@
   "services": {
     "provides": [
       "job.cancel",
-      "job.dismiss"
+      "job.dismiss",
+      "job.pause",
+      "job.resume"
     ],
     "calls": [
-      "route.cancel"
+      "route.cancel",
+      "route.fetch"
     ]
   }
 }

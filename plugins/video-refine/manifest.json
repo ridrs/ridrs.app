@@ -25,7 +25,9 @@
     "provides": [
       "video.refine",
       "job.cancel",
-      "job.dismiss"
+      "job.dismiss",
+      "job.pause",
+      "job.resume"
     ],
     "calls": [
       "route.refresh"

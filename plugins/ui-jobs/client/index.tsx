@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { type Job, jobCancelService, jobDismissService, jobIsOver, jobState } from '@ridrs/contracts';
+import {
+  type Job,
+  jobCancelService,
+  jobDismissService,
+  jobIsOver,
+  jobPauseService,
+  jobResumeService,
+  jobState,
+} from '@ridrs/contracts';
 import { iconStyle, PREVIEW_CSS, reactComponent } from '@ridrs/ui-preview';
 import type { UiContext } from '@ridrs/ui-sdk';
 import { useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
@@ -56,7 +64,7 @@ function statusOf(text: Messages, job: Job): string {
     case 'queued':
       return text.queued;
     case 'paused':
-      return text.paused;
+      return job.pause === 'paused' ? text.paused : text.pausedForRide;
     case 'done':
       return text.done;
     case 'cancelled':
@@ -119,12 +127,16 @@ export const JobsEntry = reactComponent((ctx) => <JobsEntryView ctx={ctx} />);
 
 /**
  * Every job of every plugin, as its owner says it (ADR 0114): the list knows no download and no
- * refinement, only kinds, names, statuses and shares.
+ * refinement, only kinds, names, statuses and shares. A job its owner lets the rider
+ * pause has Pause, then Resume.
  */
 function JobsPageView({ ctx }: { readonly ctx: UiContext }) {
   const text = useMessages(ctx, messages);
   const jobs = useJobs(ctx);
-  const call = (service: typeof jobCancelService | typeof jobDismissService, key: string) => {
+  const call = (
+    service: typeof jobCancelService | typeof jobDismissService | typeof jobPauseService | typeof jobResumeService,
+    key: string,
+  ) => {
     ctx.call(service, { key }).catch((error: unknown) => ctx.logger.warn(`Could not ${service.id} "${key}": ${String(error)}`));
   };
 
@@ -165,6 +177,16 @@ function JobsPageView({ ctx }: { readonly ctx: UiContext }) {
                     {statusOf(text, job)}
                   </span>
                 </div>
+                {job.pause && !jobIsOver(job) ? (
+                  <button
+                    type="button"
+                    className="pv-button"
+                    aria-label={job.pause === 'paused' ? text.resume(title) : text.pause(title)}
+                    onClick={() => call(job.pause === 'paused' ? jobResumeService : jobPauseService, key)}
+                  >
+                    {job.pause === 'paused' ? text.resumeLabel : text.pauseLabel}
+                  </button>
+                ) : null}
                 {job.cancellable ? (
                   <button
                     type="button"

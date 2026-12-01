@@ -73,3 +73,19 @@ Feature: The rider chooses where downloaded media lies
     And a ride starts
     Then the job "media-place:move" is '{"status":"paused","cancellable":true}'
     And the test move of media is paused
+
+  Scenario: The rider pauses the move, which a ride does not let go on
+    Given the test move of media stops halfway
+    And the host has started
+    When the UI bridge calls "storage.set-media-place" with '{"action":"choose"}'
+    And the job "media-place:move" is '{"status":"running","pause":"pausable"}'
+    And the UI bridge calls "job.pause" with '{"key":"media-place:move"}'
+    Then the job "media-place:move" is '{"status":"paused","pause":"paused","cancellable":true}'
+    And the test move of media is paused
+    When a ride starts
+    And the ride ends
+    Then the job "media-place:move" is '{"status":"paused","pause":"paused"}'
+    And the test move of media is paused
+    When the UI bridge calls "job.resume" with '{"key":"media-place:move"}'
+    Then the job "media-place:move" is '{"status":"running","pause":"pausable"}'
+    And the test move of media is not paused

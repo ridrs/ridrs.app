@@ -302,6 +302,8 @@ export {
   jobCancelService,
   jobDismissService,
   jobIsOver,
+  jobPauseService,
+  jobResumeService,
   jobSchema,
   jobState,
 } from './job.ts';

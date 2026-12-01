@@ -37,12 +37,17 @@ export default definePlugin({
     let offers = new Map<string, RouteOffer>();
     /** The downloads of each route's kind, by the route's offer id. */
     const routes = new Map<string, RouteDownloads>();
+    /** The download started last of each route, and the routes whose download has not ended. */
+    const started = new Map<string, NonNullable<RouteOffer['download']>>();
+    const underWay = new Set<string>();
     const show = (id: string) => {
       const offer = offers.get(id);
       const downloads = routes.get(id);
       if (offer && downloads) {
+        const availability = downloads.availability(id);
+        const download = availability.state === 'ready' ? undefined : started.get(id);
         // A route on the device shows the pictures of its folder: its overlay and its small one.
-        ctx.state.set(routeOfferState, id, { ...offer, ...downloads.pictures(id), availability: downloads.availability(id) });
+        ctx.state.set(routeOfferState, id, { ...offer, ...downloads.pictures(id), ...(download ? { download } : {}), availability });
       }
     };
     /** The downloads of each kind, by the first downloader of it. */
@@ -87,7 +92,15 @@ export default definePlugin({
       if (refusal) {
         throw new Error(refusal);
       }
-      downloads.fetch(key, option).catch(failed);
+      // A download on its way goes on as it was started, whatever is asked for now.
+      const state = downloads.availability(key).state;
+      if (underWay.has(key) || (state !== 'fetchable' && state !== 'failed')) return {};
+      started.set(key, option === undefined ? {} : { option });
+      underWay.add(key);
+      downloads
+        .fetch(key, option)
+        .catch(failed)
+        .finally(() => underWay.delete(key));
       return {};
     });
     ctx.services.provide(routeCancelService, ({ key }) => {
