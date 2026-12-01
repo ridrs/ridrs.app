@@ -262,6 +262,15 @@ export const measurementPowerEvent = defineEvent('measurement.power', measuremen
 
 export const measurementCadenceEvent = defineEvent('measurement.cadence', measurementPayloadSchema);
 
+/**
+ * The speed of the trainer's wheel in m/s, published only while the trainer shifts by itself
+ * (ADR 0134): then the trainer's wheel is the one motion state of the ride.
+ */
+export const measurementTrainerSpeedEvent = defineEvent(
+  'measurement.trainer-speed',
+  measurementPayloadSchema,
+);
+
 export const measurementHeartRateEvent = defineEvent(
   'measurement.heart-rate',
   measurementPayloadSchema,

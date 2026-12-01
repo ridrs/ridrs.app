@@ -7,6 +7,8 @@ import {
 } from '@ridrs/ble-peripheral';
 import {
   activityStateChangedEvent,
+  type ActivityEquipmentPayload,
+  activityEquipmentEvent,
   type BleCharacteristicTarget,
   type BleDiscoveredPeripheral,
   bleCentralCapability,
@@ -22,16 +24,28 @@ import {
   INDOOR_BIKE_DATA_CHARACTERISTIC_UUID,
   measurementCadenceEvent,
   measurementPowerEvent,
+  measurementTrainerSpeedEvent,
+  normalizeBleUuid,
   type PluginContext,
   physicsStateBatchEvent,
+  physicsStateEvent,
   SUPPORTED_POWER_RANGE_CHARACTERISTIC_UUID,
   trainerCommandEvent,
+  trainerCatchUpChosenEvent,
+  trainerCompensationChosenEvent,
   trainerControlChangedEvent,
+  trainerShiftingChosenEvent,
   trainerTargetPowerEvent,
+  trainerZwiftDataEvent,
+  ZWIFT_RIDE_CONTROL_POINT_CHARACTERISTIC_UUID,
+  ZWIFT_RIDE_NOTIFY_CHARACTERISTIC_UUID,
+  ZWIFT_TRAINER_RESPONSE_CHARACTERISTIC_UUID,
+  ZWIFT_TRAINER_SERVICE_UUID,
 } from '@ridrs/contracts';
 import { CONTROL_DEFAULTS, FtmsTrainerControl } from './control.ts';
 import { encodeCommand } from './control-point.ts';
 import { parseFtmsIndoorBikeData } from './parser.ts';
+import { encodeZwiftCommand, isZwiftCommand, quantizedZwift } from './zwift.ts';
 
 const links = new WeakMap<PluginContext, BlePeripheralLink>();
 
@@ -40,11 +54,29 @@ const CONTROL_POINT: BleCharacteristicTarget = {
   characteristicUuid: FITNESS_MACHINE_CONTROL_POINT_CHARACTERISTIC_UUID,
 };
 
+/** The Zwift trainer service of a trainer that shifts by itself (ADR 0134). */
+const ZWIFT_CONTROL_POINT: BleCharacteristicTarget = {
+  serviceUuid: ZWIFT_TRAINER_SERVICE_UUID,
+  characteristicUuid: ZWIFT_RIDE_CONTROL_POINT_CHARACTERISTIC_UUID,
+};
+const ZWIFT_NOTIFY: BleCharacteristicTarget = {
+  serviceUuid: ZWIFT_TRAINER_SERVICE_UUID,
+  characteristicUuid: ZWIFT_RIDE_NOTIFY_CHARACTERISTIC_UUID,
+};
+const ZWIFT_RESPONSE: BleCharacteristicTarget = {
+  serviceUuid: ZWIFT_TRAINER_SERVICE_UUID,
+  characteristicUuid: ZWIFT_TRAINER_RESPONSE_CHARACTERISTIC_UUID,
+};
+const ZWIFT_CHARACTERISTICS = new Set([
+  normalizeBleUuid(ZWIFT_NOTIFY.characteristicUuid),
+  normalizeBleUuid(ZWIFT_RESPONSE.characteristicUuid),
+]);
+
 function handleIndoorBikeData(
   ctx: PluginContext,
   peripheral: BleDiscoveredPeripheral,
   packet: Uint8Array,
-): void {
+): { readonly powerWatts?: number; readonly cadenceRpm?: number } | undefined {
   const receivedAt = ctx.clock.now();
   const parsed = parseFtmsIndoorBikeData(packet);
 
@@ -54,7 +86,7 @@ function handleIndoorBikeData(
       `Malformed FTMS Indoor Bike Data packet from "${peripheral.name}" (${peripheral.peripheralId}): ${parsed.reason}`,
       { deviceId: peripheral.peripheralId },
     );
-    return;
+    return undefined;
   }
 
   // FTMS packets carry no measurement timestamp: receive time is the only honest time we have.
@@ -71,6 +103,7 @@ function handleIndoorBikeData(
   if (parsed.data.cadenceRpm !== undefined) {
     ctx.events.publish(measurementCadenceEvent, { ...stamp, value: parsed.data.cadenceRpm });
   }
+  return parsed.data;
 }
 
 /**
@@ -93,8 +126,40 @@ export default definePlugin({
       now: () => ctx.clock.now(),
       send: (device, command) => {
         ctx.events.publish(trainerCommandEvent, { deviceId: device.deviceId, command });
+        if (isZwiftCommand(command)) {
+          // The Zwift control point wants the same op code and protobuf as Zwift writes (zwift.ts).
+          // Written without response: the KICKR CORE refuses a write with response on …0003
+          // ("Writing is not permitted", 2026-11-17), as the Zwift Ride's control point does.
+          ctx.logger.info(
+            { deviceId: device.deviceId, command },
+            `Zwift trainer command ${command.kind}`,
+          );
+          links
+            .get(ctx)
+            ?.write(device, ZWIFT_CONTROL_POINT, encodeZwiftCommand(quantizedZwift(command)), {
+              withResponse: false,
+            });
+          return;
+        }
         links.get(ctx)?.write(device, CONTROL_POINT, encodeCommand(command), {
           withResponse: true,
+        });
+      },
+      after: (delayMs, callback) => {
+        ctx.clock.scheduleAt(ctx.clock.now() + delayMs, callback);
+      },
+      zwiftData: (device, payload) => {
+        ctx.logger.info({ deviceId: device.deviceId, ...payload }, 'Zwift trainer data');
+        ctx.events.publish(trainerZwiftDataEvent, { deviceId: device.deviceId, ...payload });
+      },
+      trainerSpeed: (device, metersPerSecond) => {
+        const at = ctx.clock.now();
+        ctx.events.publish(measurementTrainerSpeedEvent, {
+          deviceId: device.deviceId,
+          value: metersPerSecond,
+          measuredAt: at,
+          receivedAt: at,
+          timestampOrigin: 'receive',
         });
       },
       controlChanged: (payload) => ctx.events.publish(trainerControlChangedEvent, payload),
@@ -125,22 +190,63 @@ export default definePlugin({
     });
     ctx.events.subscribe(deviceRawWriteFailedEvent, ({ source, payload }) => {
       if (source === ctx.manifest.id) {
-        control.writeFailed(hexToBytes(payload.data), payload.reason);
+        control.writeFailed(hexToBytes(payload.data), payload.reason, payload.characteristicUuid);
       }
+    });
+    // The bicycle frozen for a session; it arrives right before the session runs.
+    let frozen: ActivityEquipmentPayload | undefined;
+    ctx.events.subscribe(activityEquipmentEvent, ({ payload }) => {
+      frozen = payload;
     });
     ctx.events.subscribe(activityStateChangedEvent, ({ payload }) => {
       if (payload.state === 'running') {
+        const drivetrain =
+          frozen?.sessionId === payload.sessionId ? frozen.bicycle.drivetrain : undefined;
+        control.drivetrain(
+          drivetrain && {
+            lowest: Math.min(...drivetrain.chainrings) / Math.max(...drivetrain.sprockets),
+            highest: Math.max(...drivetrain.chainrings) / Math.min(...drivetrain.sprockets),
+          },
+        );
         control.rideStarted();
       } else if (payload.state === 'finished') {
         control.rideFinished();
       }
     });
+    ctx.events.subscribe(trainerCompensationChosenEvent, ({ payload }) => {
+      control.compensationChosen(payload.enabled);
+    });
+    ctx.events.subscribe(trainerCatchUpChosenEvent, ({ payload }) => {
+      control.catchUpChosen(payload.enabled);
+    });
+    ctx.events.subscribe(trainerShiftingChosenEvent, ({ payload }) => {
+      control.shiftingChosen(payload.mode);
+    });
     ctx.events.subscribe(trainerTargetPowerEvent, ({ payload }) => {
       control.targetPower(payload.watts);
     });
+    // The mass the physics simulates, for the Zwift protocol's physical parameters (ADR 0134).
+    ctx.events.subscribe(physicsStateEvent, ({ payload }) => {
+      control.simulatedMass(payload.mass);
+      control.wheelPowered(payload.wheelPower);
+    });
     // A derived event of the physics, not a physics input: the load the trainer should feel.
     ctx.events.subscribe(physicsStateBatchEvent, ({ payload }) => {
-      control.loaded(payload.samples.at(-1)?.trainerLoad);
+      control.accelerated(
+        payload.samples.map((sample) => ({
+          acceleration: sample.acceleration,
+          ratio: sample.trainerLoad?.virtualGear?.ratio,
+          freewheeling:
+            sample.trainerLoad?.freewheel !== undefined &&
+            (sample.trainerLoad.freewheel.state === 'freewheel' ||
+              sample.trainerLoad.freewheel.load < 1),
+        })),
+      );
+      const last = payload.samples.at(-1);
+      if (last) {
+        control.moved(last.speed);
+      }
+      control.loaded(last?.trainerLoad);
     });
 
     links.set(
@@ -152,7 +258,7 @@ export default definePlugin({
           serviceUuid: FTMS_SERVICE_UUID,
           characteristicUuid: INDOOR_BIKE_DATA_CHARACTERISTIC_UUID,
         },
-        optionalSubscriptions: [CONTROL_POINT],
+        optionalSubscriptions: [CONTROL_POINT, ZWIFT_NOTIFY, ZWIFT_RESPONSE],
         reads: [
           {
             serviceUuid: FTMS_SERVICE_UUID,
@@ -169,8 +275,13 @@ export default definePlugin({
         onNotification: (peripheral, packet, characteristicUuid) => {
           if (characteristicUuid === FITNESS_MACHINE_CONTROL_POINT_CHARACTERISTIC_UUID) {
             control.response(packet);
+          } else if (ZWIFT_CHARACTERISTICS.has(characteristicUuid)) {
+            control.zwiftPacket(packet);
           } else {
-            handleIndoorBikeData(ctx, peripheral, packet);
+            const data = handleIndoorBikeData(ctx, peripheral, packet);
+            if (data) {
+              control.ridden(data.cadenceRpm, data.powerWatts);
+            }
           }
         },
       }),

@@ -80,6 +80,14 @@ Feature: Same power, different speed on a gradient
     And the gradient at "+20 s" is 5 %
     And the virtual speed at "+60 s" is 14.93 km/h
 
+  Scenario: The trainer test course is flat for three kilometres, then climbs at 6 %
+    Given a mock world "test-landscape" feeds the trainer test course
+    And the host has started
+    And "test-ui" published "activity.start-requested"
+    When "test-device" delivers only power 200 W every 0.25 s for 400 seconds
+    Then the gradient at "+300 s" is 0 %
+    And the gradient at "+400 s" is 6 %
+
   Scenario: The demo course climbs after two kilometres
     Given a mock world "test-landscape" feeds the demo course on asphalt
     And the host has started

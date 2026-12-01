@@ -24,10 +24,18 @@ import {
   type TrainerCommand,
   type TrainerCommandPayload,
   type TrainerControlChangedPayload,
+  trainerCatchUpChosenEvent,
   trainerCommandEvent,
+  trainerCompensationChosenEvent,
   trainerControlChangedEvent,
+  trainerFreewheelChosenEvent,
+  trainerShiftingChosenEvent,
   trainerTargetPowerEvent,
   worldTerrainPreviewEvent,
+  ZWIFT_RIDE_CONTROL_POINT_CHARACTERISTIC_UUID,
+  ZWIFT_RIDE_NOTIFY_CHARACTERISTIC_UUID,
+  ZWIFT_TRAINER_RESPONSE_CHARACTERISTIC_UUID,
+  ZWIFT_TRAINER_SERVICE_UUID,
 } from '@ridrs/contracts';
 import { createSilentLogger } from '@ridrs/core';
 import type { ReplayResult } from '@ridrs/replay';
@@ -37,6 +45,7 @@ import {
   FTMS_RESULT_CODES,
   type SimulatedPeripheral,
   SimulatedTauriBridge,
+  type SimulatedZwiftTrainer,
 } from '@ridrs/testing';
 import type { RidrsWorld } from '../support/world.ts';
 import { splitCsv, useRealPlugins, useSimulatedCentral } from './devices-and-metrics.steps.ts';
@@ -753,5 +762,635 @@ Given(
     await send(3);
     await publishThroughUiBridge(this, 'activity.finish-requested');
     await tick(this, 1000);
+  },
+);
+
+Given(
+  'a recorded ride with the virtual freewheel: pedalling, coasting, resuming, in both ways of shifting',
+  async function (this: RidrsWorld) {
+    this.bleSimulator = new BleSimulator({ clock: this.clock });
+    this.trainer = this.bleSimulator.addFtmsTrainer('SIM KICKR', {
+      control: { simulation: true, targetPower: true },
+      zwift: {},
+    });
+    await usePhysicsPlugins(this);
+    this.realPluginIds = [
+      ...new Set([
+        ...this.realPluginIds,
+        'device-ftms-trainer',
+        'metric-cadence',
+        'metric-trainer-speed',
+        'physics-trainer-load',
+        'control-virtual-gears',
+        'control-freewheel',
+        'control-erg',
+        'recording-session',
+      ]),
+    ];
+    await useSimulatedCentral(this);
+    await addProbe(this, 'test-ui');
+    await addProbe(this, 'test-ride', { types: ['device'] });
+    this.useMemoryStorage();
+    this.getBehavior('test-road').onStart.push((ctx) => {
+      ctx.events.subscribe(activityStateChangedEvent, ({ payload }) => {
+        if (payload.state === 'running') {
+          ctx.inputs.accept(worldTerrainPreviewEvent, {
+            revision: 1,
+            originDistance: 0,
+            spacing: 1,
+            samples: Array.from({ length: 2001 }, () => ({ gradient: -0.04 })),
+          });
+        }
+      });
+    });
+    await addProbe(this, 'test-road', { types: ['transport'] });
+
+    await this.ensureHost().start();
+    await this.settle();
+    await tick(this, 2000);
+    await publishThroughUiBridge(this, 'activity.start-requested');
+    const send = async (seconds: number, watts: number, rpm: number) => {
+      for (let t = 0; t < seconds * 4; t += 1) {
+        await tick(this, 250);
+        trainer(this).notifyIndoorBikeData(indoorBikeDataAt(watts, rpm));
+        await this.settle();
+      }
+    };
+    const choose = async (mode: 'app' | 'trainer', freewheel: boolean) => {
+      contextOf(this, 'test-ride').inputs.accept(trainerShiftingChosenEvent, { mode });
+      contextOf(this, 'test-ride').inputs.accept(trainerFreewheelChosenEvent, {
+        enabled: freewheel,
+      });
+      contextOf(this, 'test-ride').inputs.accept(trainerCompensationChosenEvent, {
+        enabled: freewheel,
+      });
+      await this.settle();
+    };
+    // The choices of the ride, handed over right after its start, as the settings do.
+    await choose('app', true);
+    await send(10, 200, 130);
+    await send(15, 0, 0);
+    await send(8, 150, 130);
+    await choose('trainer', true);
+    await send(5, 200, 130);
+    await send(15, 0, 0);
+    await send(8, 150, 130);
+    await choose('trainer', false);
+    await send(3, 150, 130);
+    await publishThroughUiBridge(this, 'activity.finish-requested');
+    await tick(this, 1000);
+  },
+);
+
+// ---- Trainer-side virtual shifting over the Zwift protocol (ADR 0134) ------------------------
+
+function zwiftTrainer(world: RidrsWorld): SimulatedZwiftTrainer {
+  const service = trainer(world).zwiftTrainer;
+  assert.ok(service, 'Expected a simulated trainer with the Zwift service');
+  return service;
+}
+
+Given(
+  'a simulated BLE environment with an FTMS trainer {string} that supports simulation and target power and offers the Zwift service',
+  function (this: RidrsWorld, name: string) {
+    this.bleSimulator = new BleSimulator({ clock: this.clock });
+    this.trainer = this.bleSimulator.addFtmsTrainer(name, {
+      control: { simulation: true, targetPower: true },
+      zwift: {},
+    });
+  },
+);
+
+Given(
+  'the Zwift service of the trainer {string} answers "RideOn" {string}',
+  function (this: RidrsWorld, name: string, answers: string) {
+    assert.equal(trainer(this).name, name);
+    assert.ok(['any', 'versioned', 'none'].includes(answers), `Unknown answers "${answers}"`);
+    zwiftTrainer(this).answer(answers as 'any' | 'versioned' | 'none');
+  },
+);
+
+When(
+  '{string} chooses {string} to shift the virtual gears',
+  async function (this: RidrsWorld, id: string, mode: string) {
+    assert.ok(mode === 'app' || mode === 'trainer', `Unknown mode "${mode}"`);
+    contextOf(this, id).inputs.accept(trainerShiftingChosenEvent, { mode });
+    await this.settle();
+  },
+);
+
+When(
+  'the Zwift service of the trainer sends riding data of {int} W, {int} rpm and {float} km\\/h',
+  async function (this: RidrsWorld, power: number, cadence: number, speedKmh: number) {
+    zwiftTrainer(this).notifyRidingData({ power, cadence, speedKmh });
+    await this.settle();
+  },
+);
+
+When(
+  'the Zwift service of the trainer sends riding data with the raw speed {int} every {float} s for {int} seconds',
+  async function (this: RidrsWorld, raw: number, every: number, seconds: number) {
+    const interval = Math.round(every * 1000);
+    for (let elapsed = interval; elapsed <= seconds * 1000; elapsed += interval) {
+      await tick(this, interval);
+      zwiftTrainer(this).notifyRidingData({ power: 150, cadence: 85, speedRaw: raw });
+      await this.settle();
+    }
+  },
+);
+
+When(
+  'the Zwift service of the trainer sends riding data of {float} km\\/h every {float} s for {int} seconds',
+  async function (this: RidrsWorld, speedKmh: number, every: number, seconds: number) {
+    const interval = Math.round(every * 1000);
+    for (let elapsed = interval; elapsed <= seconds * 1000; elapsed += interval) {
+      await tick(this, interval);
+      zwiftTrainer(this).notifyRidingData({ power: 150, cadence: 85, speedKmh });
+      await this.settle();
+    }
+  },
+);
+
+Then('the Zwift service received no write', function (this: RidrsWorld) {
+  assert.deepEqual(zwiftTrainer(this).rideOns, []);
+  assert.deepEqual(zwiftTrainer(this).commands, []);
+});
+
+Then(
+  'the Zwift service received the "RideOn" bytes {string}',
+  function (this: RidrsWorld, hex: string) {
+    assert.ok(
+      zwiftTrainer(this).rideOns.includes(compact(hex)),
+      `RideOn writes: ${zwiftTrainer(this).rideOns.join(', ')}`,
+    );
+  },
+);
+
+Then('the Zwift service received {int} "RideOn" writes', function (this: RidrsWorld, n: number) {
+  assert.equal(zwiftTrainer(this).rideOns.length, n);
+});
+
+Then(
+  'the Zwift service holds the simulation incline {float} %, Crr {float} and CWa {float} kg\\/m',
+  function (this: RidrsWorld, incline: number, crr: number, cw: number) {
+    const simulation = zwiftTrainer(this).latest('simulation');
+    assert.ok(simulation, 'Expected a simulation command');
+    assertClose(simulation.inclinePercent, incline, 'incline');
+    assertClose(simulation.crr, crr, 'Crr');
+    assertClose(simulation.cw, cw, 'CWa');
+  },
+);
+
+Then(
+  'the Zwift service holds the gear ratio of the virtual gear and the mass of the trainer load',
+  function (this: RidrsWorld) {
+    const physical = zwiftTrainer(this).latest('physical');
+    assert.ok(physical, 'Expected the physical parameters');
+    const ratio = latestLoad(this).virtualGear?.ratio;
+    assert.ok(ratio, 'Expected a virtual gear in the trainer load');
+    assert.ok(Math.abs(physical.gearRatio - ratio) <= 0.00005, `${physical.gearRatio} vs ${ratio}`);
+    const mass = tappedPayloads<{ mass: number }>(this, 'physics.state').at(-1)?.mass;
+    assert.ok(mass, 'Expected the mass in the physics state');
+    assertClose(physical.riderMass + physical.bikeMass, mass, 'mass');
+  },
+);
+
+Then('the Zwift service holds the gear ratio {float}', function (this: RidrsWorld, ratio: number) {
+  assert.equal(zwiftTrainer(this).latest('physical')?.gearRatio, ratio);
+});
+
+Then('the trainer received no FTMS simulation command', function (this: RidrsWorld) {
+  assert.deepEqual(
+    controlWrites(this).filter((w) => isSimulation(w.hex)),
+    [],
+  );
+});
+
+Then(
+  'the latest "trainer.command" is a Zwift simulation with the gradient {float}',
+  function (this: RidrsWorld, gradient: number) {
+    const command = latestCommand(this);
+    assert.equal(command.kind, 'zwift-simulation');
+    assertClose(
+      command.kind === 'zwift-simulation' ? command.gradient : undefined,
+      gradient,
+      'gradient',
+    );
+  },
+);
+
+Then(
+  'the latest "trainer.control-changed" event has the shifting chosen {string}, active {string} and Zwift {string}',
+  function (this: RidrsWorld, chosen: string, active: string, zwift: string) {
+    assert.deepEqual(latestControl(this).shifting, { chosen, active, zwift });
+  },
+);
+
+Then(
+  'the latest "trainer.control-changed" event has the mode {string} and the shifting active {string}',
+  function (this: RidrsWorld, mode: string, active: string) {
+    const latest = latestControl(this);
+    assert.equal(latest.mode, mode);
+    assert.equal(latest.shifting?.active, active);
+  },
+);
+
+Then(
+  'the latest "trainer.zwift-data" event is {string} with the wheel speed {float} m\\/s read as {string}',
+  function (this: RidrsWorld, kind: string, speed: number, unit: string) {
+    const data = latestOf<{ kind: string; speed?: number; speedUnit?: string }>(
+      this,
+      'trainer.zwift-data',
+    );
+    assert.equal(data.kind, kind);
+    assertClose(data.speed, speed, 'speed');
+    assert.equal(data.speedUnit, unit);
+  },
+);
+
+Then(
+  'the latest "trainer.zwift-data" event did not trust the speed: {string}',
+  function (this: RidrsWorld, note: string) {
+    const data = latestOf<{ speed?: number; speedNote?: string }>(this, 'trainer.zwift-data');
+    assert.equal(data.speed, undefined);
+    assert.ok(data.speedNote?.includes(note), `note: ${data.speedNote}`);
+  },
+);
+
+Then('the virtual speed is {float} m\\/s', function (this: RidrsWorld, speed: number) {
+  const state = tappedPayloads<{ speed: number }>(this, 'physics.state').at(-1);
+  assert.ok(state, 'Expected a physics state');
+  assert.ok(Math.abs(state.speed - speed) <= 0.3, `virtual speed ${state.speed} vs ${speed}`);
+});
+
+Then(
+  'the virtual speed is not the trainer speed of {float} m\\/s',
+  function (this: RidrsWorld, speed: number) {
+    const state = tappedPayloads<{ speed: number }>(this, 'physics.state').at(-1);
+    assert.ok(state, 'Expected a physics state');
+    assert.ok(Math.abs(state.speed - speed) > 1, `virtual speed ${state.speed} vs ${speed}`);
+  },
+);
+
+Given('the trainer {string} has no Zwift service', function (this: RidrsWorld, name: string) {
+  assert.equal(trainer(this).name, name);
+  for (const characteristic of [
+    ZWIFT_RIDE_NOTIFY_CHARACTERISTIC_UUID,
+    ZWIFT_RIDE_CONTROL_POINT_CHARACTERISTIC_UUID,
+    ZWIFT_TRAINER_RESPONSE_CHARACTERISTIC_UUID,
+  ]) {
+    trainer(this).removeCharacteristic(ZWIFT_TRAINER_SERVICE_UUID, characteristic);
+  }
+});
+
+Then(
+  /^the trainer received (\d+) connection attempts?$/,
+  function (this: RidrsWorld, attempts: string) {
+    assert.equal(trainer(this).getConnectAttemptTimes().length, Number(attempts));
+  },
+);
+
+Then('the trainer received an FTMS simulation command', function (this: RidrsWorld) {
+  assert.ok(
+    controlWrites(this).some((w) => isSimulation(w.hex)),
+    'Expected an FTMS simulation',
+  );
+});
+
+Then(
+  'the latest "trainer.shifting-chosen" event has the mode {string}',
+  async function (this: RidrsWorld, mode: string) {
+    await this.settle();
+    assert.equal(latestOf<{ mode: string }>(this, 'trainer.shifting-chosen').mode, mode);
+  },
+);
+
+Then('the trainer speed metric is unavailable', function (this: RidrsWorld) {
+  const latest = tappedPayloads<{ status: string }>(this, 'metric.trainer-speed').at(-1);
+  assert.ok(latest === undefined || latest.status === 'unavailable', JSON.stringify(latest));
+});
+
+Then(
+  'the latest "trainer.control-changed" event has no shifting status',
+  function (this: RidrsWorld) {
+    assert.equal(latestControl(this).shifting, undefined);
+  },
+);
+
+// ---- The virtual freewheel (ADR 0135) ----------------------------------------------------------
+
+type FreewheelPayload = { state: string; load: number; pedalSpeed: number; gradient: number };
+
+function latestState(world: RidrsWorld) {
+  const state = tappedPayloads<{
+    speed: number;
+    wheelPower: number;
+    freewheel?: FreewheelPayload;
+    trainerLoad?: { freewheel?: FreewheelPayload };
+  }>(world, 'physics.state').at(-1);
+  assert.ok(state, 'Expected a physics state');
+  return state;
+}
+
+When(
+  '{string} switches the virtual freewheel {string}',
+  async function (this: RidrsWorld, id: string, onOff: string) {
+    assert.ok(onOff === 'on' || onOff === 'off', `Unknown "${onOff}"`);
+    contextOf(this, id).inputs.accept(trainerFreewheelChosenEvent, { enabled: onOff === 'on' });
+    await this.settle();
+  },
+);
+
+Then('the latest physics state has no freewheel', function (this: RidrsWorld) {
+  assert.equal(latestState(this).freewheel, undefined);
+});
+
+Then(
+  'the latest physics state has the freewheel {string} at the load {float}',
+  function (this: RidrsWorld, state: string, load: number) {
+    const freewheel = latestState(this).freewheel;
+    assert.ok(freewheel, 'Expected a freewheel decision');
+    assert.equal(freewheel.state, state);
+    assert.ok(Math.abs(freewheel.load - load) <= 0.1, `load ${freewheel.load} vs ${load}`);
+  },
+);
+
+Then(
+  'the latest physics state has the wheel power {float} W',
+  function (this: RidrsWorld, watts: number) {
+    assert.equal(latestState(this).wheelPower, watts);
+  },
+);
+
+Then(
+  'the trainer load of the latest physics state has the freewheel gradient {float}',
+  function (this: RidrsWorld, gradient: number) {
+    const freewheel = latestState(this).trainerLoad?.freewheel;
+    assert.ok(freewheel, 'Expected the freewheel in the trainer load');
+    assertClose(freewheel.gradient, gradient, 'gradient');
+  },
+);
+
+Then('the latest physics state has pedals slower than the ride', function (this: RidrsWorld) {
+  const state = latestState(this);
+  assert.ok(
+    state.freewheel && state.freewheel.pedalSpeed < state.speed,
+    JSON.stringify(state.freewheel),
+  );
+});
+
+/** The FTMS Indoor Bike Data packet with this cadence (0.5 rpm) and power. */
+function indoorBikeDataAt(watts: number, cadenceRpm: number): string {
+  const cadence = new Uint8Array(new Uint16Array([Math.round(cadenceRpm * 2)]).buffer);
+  const power = new Uint8Array(new Int16Array([watts]).buffer);
+  return `45 00 ${bytesToHex(cadence)} ${bytesToHex(power)}`;
+}
+
+When(
+  'the trainer {string} sends {int} W at {int} rpm every {float} s for {int} seconds',
+  async function (
+    this: RidrsWorld,
+    name: string,
+    watts: number,
+    rpm: number,
+    every: number,
+    seconds: number,
+  ) {
+    assert.equal(trainer(this).name, name);
+    const interval = Math.round(every * 1000);
+    for (let elapsed = interval; elapsed <= seconds * 1000; elapsed += interval) {
+      await tick(this, interval);
+      trainer(this).notifyIndoorBikeData(indoorBikeDataAt(watts, rpm));
+      await this.settle();
+    }
+  },
+);
+
+Then(
+  'the latest {string} is a simulation with a gradient above {float}',
+  function (this: RidrsWorld, _type: string, gradient: number) {
+    const command = latestCommand(this);
+    assert.equal(command.kind, 'simulation');
+    assert.ok(
+      command.kind === 'simulation' && command.gradient > gradient,
+      JSON.stringify(command),
+    );
+  },
+);
+
+Then(
+  'the latest "trainer.control-changed" event has the mode {string} and no freewheel gradient',
+  function (this: RidrsWorld, mode: string) {
+    assert.equal(latestControl(this).mode, mode);
+    const command = latestCommand(this);
+    assert.ok(
+      command.kind === 'simulation' && command.gradient > -0.099,
+      `the load is back: ${JSON.stringify(command)}`,
+    );
+  },
+);
+
+Then(
+  'the latest "trainer.freewheel-chosen" event has the enabled {string}',
+  async function (this: RidrsWorld, enabled: string) {
+    await this.settle();
+    assert.equal(
+      String(latestOf<{ enabled: boolean }>(this, 'trainer.freewheel-chosen').enabled),
+      enabled,
+    );
+  },
+);
+
+/** From which step the continuity of the virtual speed is watched, per world. */
+const watchedFrom = new WeakMap<RidrsWorld, number>();
+
+function stepsOfSpeed(world: RidrsWorld): { step: number; speed: number }[] {
+  return tappedPayloads<{ samples: { step: number; speed: number }[] }>(
+    world,
+    'physics.state-batch',
+  ).flatMap((batch) => batch.samples);
+}
+
+When('the continuity of the virtual speed is watched from here', function (this: RidrsWorld) {
+  watchedFrom.set(this, stepsOfSpeed(this).at(-1)?.step ?? 0);
+});
+
+Then(
+  'the virtual speed never changed by more than {float} m\\/s in one step',
+  function (this: RidrsWorld, limit: number) {
+    const from = watchedFrom.get(this) ?? 0;
+    let previous: number | undefined;
+    let worst = 0;
+    for (const sample of stepsOfSpeed(this)) {
+      if (sample.step < from) continue;
+      if (previous !== undefined) worst = Math.max(worst, Math.abs(sample.speed - previous));
+      previous = sample.speed;
+    }
+    assert.ok(worst <= limit, `the largest step of the virtual speed was ${worst} m/s`);
+  },
+);
+
+When(
+  '{string} switches the inertia compensation {string}',
+  async function (this: RidrsWorld, id: string, onOff: string) {
+    assert.ok(onOff === 'on' || onOff === 'off', `Unknown "${onOff}"`);
+    contextOf(this, id).inputs.accept(trainerCompensationChosenEvent, { enabled: onOff === 'on' });
+    await this.settle();
+  },
+);
+
+Then(
+  'the latest "trainer.command" is a simulation above the gradient of the trainer load with virtual gear',
+  function (this: RidrsWorld) {
+    const command = latestCommand(this);
+    assert.equal(command.kind, 'simulation');
+    const load = latestLoad(this);
+    assert.ok(load.virtualGear, 'Expected a virtual gear in the trainer load');
+    const gradient = command.kind === 'simulation' ? command.gradient : Number.NaN;
+    assert.ok(
+      gradient > load.resistanceWithVirtualGear.gradient + 0.002,
+      `${gradient} against ${load.resistanceWithVirtualGear.gradient}`,
+    );
+  },
+);
+
+Then(
+  'the latest "trainer.command" is a Zwift simulation above the gradient of the trainer load',
+  function (this: RidrsWorld) {
+    const command = commands(this)
+      .filter((c) => c.kind === 'zwift-simulation')
+      .at(-1);
+    assert.ok(command, 'Expected a Zwift simulation command');
+    assert.equal(command.kind, 'zwift-simulation');
+    const gradient = command.kind === 'zwift-simulation' ? command.gradient : Number.NaN;
+    const road = latestLoad(this).resistance.gradient;
+    assert.ok(gradient > road + 0.002, `${gradient} against ${road}`);
+  },
+);
+
+Then(
+  'the latest "trainer.command" is a Zwift simulation with the gradient of the trainer load',
+  function (this: RidrsWorld) {
+    const command = commands(this)
+      .filter((c) => c.kind === 'zwift-simulation')
+      .at(-1);
+    assert.ok(command, 'Expected a Zwift simulation command');
+    assert.equal(command.kind, 'zwift-simulation');
+    assertClose(
+      command.kind === 'zwift-simulation' ? command.gradient : undefined,
+      latestLoad(this).resistance.gradient,
+      'gradient',
+    );
+  },
+);
+
+When(
+  '{string} switches the catch-up assist {string}',
+  async function (this: RidrsWorld, id: string, onOff: string) {
+    assert.ok(onOff === 'on' || onOff === 'off', `Unknown "${onOff}"`);
+    contextOf(this, id).inputs.accept(trainerCatchUpChosenEvent, { enabled: onOff === 'on' });
+    await this.settle();
+  },
+);
+
+/** The gradients of the Zwift simulations sent since the last gear change, above the road's of the newest trainer load (constant roads only). */
+function zwiftSimulationExcessSinceShift(world: RidrsWorld): number[] {
+  const road = latestLoad(world).resistance.gradient;
+  const sent = commands(world);
+  const shift = sent.findLastIndex((command) => command.kind === 'zwift-physical');
+  return sent
+    .slice(shift + 1)
+    .flatMap((command) => (command.kind === 'zwift-simulation' ? [command.gradient - road] : []));
+}
+
+Then(
+  'no Zwift simulation since the shift was more than {int} % above the gradient of the trainer load',
+  function (this: RidrsWorld, percent: number) {
+    const excess = zwiftSimulationExcessSinceShift(this);
+    assert.ok(excess.length > 0, 'Expected Zwift simulation commands');
+    const most = Math.max(...excess);
+    assert.ok(most <= percent / 100 + 1e-4, `${most} above the road`);
+  },
+);
+
+Then(
+  'the latest "trainer.command" is a Zwift simulation with the gradient the virtual freewheel asks for',
+  function (this: RidrsWorld) {
+    const command = commands(this)
+      .filter((c) => c.kind === 'zwift-simulation')
+      .at(-1);
+    assert.ok(command?.kind === 'zwift-simulation', 'Expected a Zwift simulation command');
+    const load = latestLoad(this);
+    const freewheel = load.freewheel;
+    assert.ok(freewheel, 'Expected the virtual freewheel in the trainer load');
+    // The freewheel's own blend of the road's gradient and its lowest one (ADR 0135), nothing added.
+    const wanted =
+      freewheel.gradient + freewheel.load * (load.resistance.gradient - freewheel.gradient);
+    assertClose(command.gradient, wanted, 'gradient');
+  },
+);
+
+Then('no Zwift simulation was sent during the ride', function (this: RidrsWorld) {
+  assert.deepEqual(
+    commands(this).filter((c) => c.kind === 'zwift-simulation'),
+    [],
+  );
+});
+
+Then(
+  'the latest "trainer.catch-up-chosen" event has the enabled {string}',
+  async function (this: RidrsWorld, enabled: string) {
+    await this.settle();
+    assert.equal(
+      String(latestOf<{ enabled: boolean }>(this, 'trainer.catch-up-chosen').enabled),
+      enabled,
+    );
+  },
+);
+
+Then(
+  'the latest "trainer.compensation-chosen" event has the enabled {string}',
+  async function (this: RidrsWorld, enabled: string) {
+    await this.settle();
+    assert.equal(
+      String(latestOf<{ enabled: boolean }>(this, 'trainer.compensation-chosen').enabled),
+      enabled,
+    );
+  },
+);
+
+Then(
+  'the input {string} has been handed over {int} times',
+  async function (this: RidrsWorld, type: string, count: number) {
+    await this.settle();
+    assert.equal(tappedPayloads(this, type).length, count);
+  },
+);
+
+Given(
+  '{string} reports that the trainer shifts the virtual gears itself',
+  async function (this: RidrsWorld, id: string) {
+    contextOf(this, id).inputs.accept(trainerControlChangedEvent, {
+      deviceId: 'trainer-1',
+      mode: 'zwift-simulation',
+      control: 'granted',
+      features: { simulation: true, targetPower: true },
+      shifting: { chosen: 'trainer', active: 'trainer', zwift: 'ready' },
+    });
+    await this.settle();
+  },
+);
+
+Given(
+  '{string} reports that ridrs shifts the virtual gears',
+  async function (this: RidrsWorld, id: string) {
+    contextOf(this, id).inputs.accept(trainerControlChangedEvent, {
+      deviceId: 'trainer-1',
+      mode: 'simulation',
+      control: 'granted',
+      features: { simulation: true, targetPower: true },
+      shifting: { chosen: 'app', active: 'app', zwift: 'idle' },
+    });
+    await this.settle();
   },
 );

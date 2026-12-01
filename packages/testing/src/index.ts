@@ -6,10 +6,13 @@ export {
   FTMS_RESULT_CODES,
   type SimulatedFtmsControlOptions,
   SimulatedFtmsControlPoint,
+  type SimulatedHubCommand,
   SimulatedPeripheral,
   type SimulatedPeripheralOptions,
   type SimulatedSimulation,
   type SimulatedWrite,
+  SimulatedZwiftTrainer,
+  type SimulatedZwiftTrainerOptions,
 } from '@ridrs/ble-simulator';
 export { SimulatedBridgeConnector, SimulatedNetwork } from './bridge-network.ts';
 export { MemoryAppFiles } from './memory-app-files.ts';

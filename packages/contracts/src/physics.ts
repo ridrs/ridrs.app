@@ -152,6 +152,20 @@ export interface MotionResult extends MotionState {
    * first significant pedal stroke, true from then on. Absent from a motion without that barrier.
    */
   readonly rolling?: boolean;
+  /** The virtual freewheel (ADR 0135), present only while the rider has it on. */
+  readonly freewheel?: FreewheelState;
+}
+
+/** What the virtual freewheel decided at a step. */
+export interface FreewheelState {
+  /** `freewheel`: the pedals are slower than the bike, the rider's power does not drive it. */
+  readonly state: 'engaged' | 'freewheel';
+  /** 0: the trainer is commanded its minimum load, 1: the real load. */
+  readonly load: number;
+  /** m/s the pedals would roll the bike at. */
+  readonly pedalSpeed: number;
+  /** The gradient the trainer is commanded while freewheeling. */
+  readonly gradient: number;
 }
 
 export interface MotionCapability {
@@ -188,6 +202,8 @@ export interface TrainerLoadSample {
   readonly resistanceWithVirtualGear: TrainerLoad;
   /** The virtual gear the load used; absent without a gear source. */
   readonly virtualGear?: { readonly index: number; readonly ratio: number };
+  /** The virtual freewheel's decision for this step; present only while it is on (ADR 0135). */
+  readonly freewheel?: FreewheelState;
 }
 
 export interface TrainerLoadCapability {
@@ -282,12 +298,20 @@ const trainerLoadSchema: z.ZodType<TrainerLoad> = z.object({
   windSpeed: finite,
 });
 
+const freewheelStateSchema: z.ZodType<FreewheelState> = z.object({
+  state: z.enum(['engaged', 'freewheel']),
+  load: finite.min(0).max(1),
+  pedalSpeed: finite.nonnegative(),
+  gradient: finite,
+});
+
 const trainerLoadSampleSchema: z.ZodType<TrainerLoadSample> = z.object({
   resistance: trainerLoadSchema,
   resistanceWithVirtualGear: trainerLoadSchema,
   virtualGear: z
     .object({ index: z.number().int().positive(), ratio: finite.positive() })
     .optional(),
+  freewheel: freewheelStateSchema.optional(),
 });
 
 /** A motion result of one activity session at step `step`. */
@@ -327,6 +351,7 @@ export const physicsStateSchema: z.ZodType<PhysicsState> = z.object({
     origin: z.literal('default'),
   }),
   trainerLoad: trainerLoadSampleSchema.optional(),
+  freewheel: freewheelStateSchema.optional(),
   rolling: z.boolean().optional(),
   timeFromStep: z.number().int().nonnegative().optional(),
 });

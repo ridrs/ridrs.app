@@ -47,9 +47,11 @@ export default definePlugin({
           windResistanceCoefficient: airDensity * cdA,
           windSpeed: 0,
         };
+        // The virtual freewheel's decision, passed on as it is (ADR 0135); absent while it is off.
+        const freewheel = state.freewheel ? { freewheel: state.freewheel } : {};
         const gear = gearAt(state.at);
         if (!gear) {
-          return { resistance, resistanceWithVirtualGear: resistance };
+          return { resistance, resistanceWithVirtualGear: resistance, ...freewheel };
         }
         return {
           resistance,
@@ -59,6 +61,7 @@ export default definePlugin({
             speed: state.speed,
           }),
           virtualGear: { index: gear.index, ratio: gear.ratio },
+          ...freewheel,
         };
       },
     });

@@ -3,6 +3,8 @@
 export interface FtmsIndoorBikeDataSample {
   readonly powerWatts?: number;
   readonly cadenceRpm?: number;
+  /** Instantaneous Speed, 0.01 km/h resolution. */
+  readonly speedKmh?: number;
 }
 
 export type FtmsParseResult =
@@ -37,7 +39,7 @@ const FIELDS: readonly FieldLayout[] = [
 const FLAGS_SIZE = 2;
 
 /**
- * Parses an FTMS Indoor Bike Data notification. Only power and cadence are extracted;
+ * Parses an FTMS Indoor Bike Data notification. Power, cadence and speed are extracted;
  * all other present fields are skipped by size so the following fields stay aligned.
  * Cadence has a resolution of 0.5 rpm, power is a signed 16-bit value in watts.
  */
@@ -54,6 +56,7 @@ export function parseFtmsIndoorBikeData(packet: Uint8Array): FtmsParseResult {
   let offset = FLAGS_SIZE;
   let powerWatts: number | undefined;
   let cadenceRpm: number | undefined;
+  let speedKmh: number | undefined;
 
   for (const field of FIELDS) {
     if (((flags >> field.bit) & 1) !== field.presentWhen) {
@@ -62,7 +65,9 @@ export function parseFtmsIndoorBikeData(packet: Uint8Array): FtmsParseResult {
     if (offset + field.size > packet.byteLength) {
       return { ok: false, reason: `Truncated at ${field.name} field` };
     }
-    if (field.bit === 2) {
+    if (field.bit === 0) {
+      speedKmh = view.getUint16(offset, true) * 0.01;
+    } else if (field.bit === 2) {
       cadenceRpm = view.getUint16(offset, true) * 0.5;
     } else if (field.bit === 6) {
       powerWatts = view.getInt16(offset, true);
@@ -70,5 +75,5 @@ export function parseFtmsIndoorBikeData(packet: Uint8Array): FtmsParseResult {
     offset += field.size;
   }
 
-  return { ok: true, data: { powerWatts, cadenceRpm } };
+  return { ok: true, data: { powerWatts, cadenceRpm, speedKmh } };
 }

@@ -841,7 +841,9 @@ function controlFact(control: TrainerControlChangedPayload, text: Messages): Fac
       : control.control === 'granted'
         ? control.mode === 'simulation'
           ? words.simulation
-          : words.ready
+          : control.mode === 'zwift-simulation'
+            ? words.zwiftSimulation
+            : words.ready
         : words[control.control];
   const tone: Tone =
     control.control === 'granted' ? 'ok' : control.control === 'requested' ? 'busy' : 'warn';

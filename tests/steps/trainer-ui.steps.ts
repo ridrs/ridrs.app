@@ -8,6 +8,8 @@ import {
   FTMS_SERVICE_UUID,
   type TrainerControl,
   type TrainerMode,
+  type TrainerShiftingMode,
+  type TrainerZwiftState,
   trainerControlChangedEvent,
 } from '@ridrs/contracts';
 import type { SimulatedPeripheral } from '@ridrs/testing';
@@ -69,6 +71,68 @@ Given(
     await this.settle();
   },
 );
+
+Given(
+  '{string} reported the control {string} of its trainer in the mode {string} with the shifting chosen {string}, active {string} and Zwift {string}',
+  async function (
+    this: RidrsWorld,
+    pluginId: string,
+    control: string,
+    mode: string,
+    chosen: string,
+    active: string,
+    zwift: string,
+  ) {
+    const ctx = this.ensureHost().getPluginContext(pluginId);
+    assert.ok(ctx, `Expected the plugin "${pluginId}" to be running`);
+    ctx.inputs.accept(trainerControlChangedEvent, {
+      deviceId: 'trainer-1',
+      mode: mode as TrainerMode,
+      control: control as TrainerControl,
+      features: { simulation: true, targetPower: true },
+      shifting: {
+        chosen: chosen as TrainerShiftingMode,
+        active: active as TrainerShiftingMode,
+        zwift: zwift as TrainerZwiftState,
+      },
+    });
+    await this.settle();
+  },
+);
+
+Then('the freewheel status reads {string}', async function (this: RidrsWorld, text: string) {
+  await waitFor(() => assert.equal(within(ui()).getByTestId('freewheel-status').textContent, text));
+});
+
+Given(
+  '{string} reported the control {string} of its trainer in the mode {string} with the inertia compensation on',
+  async function (this: RidrsWorld, pluginId: string, control: string, mode: string) {
+    const ctx = this.ensureHost().getPluginContext(pluginId);
+    assert.ok(ctx, `Expected the plugin "${pluginId}" to be running`);
+    ctx.inputs.accept(trainerControlChangedEvent, {
+      deviceId: 'trainer-1',
+      mode: mode as TrainerMode,
+      control: control as TrainerControl,
+      features: { simulation: true, targetPower: true },
+      compensation: { applies: true, active: true, acceleration: 0.6, added: 0.012 },
+    });
+    await this.settle();
+  },
+);
+
+Then('the compensation status reads {string}', async function (this: RidrsWorld, text: string) {
+  await waitFor(() =>
+    assert.equal(within(ui()).getByTestId('compensation-status').textContent, text),
+  );
+});
+
+Then('the catch-up status reads {string}', async function (this: RidrsWorld, text: string) {
+  await waitFor(() => assert.equal(within(ui()).getByTestId('catch-up-status').textContent, text));
+});
+
+Then('the shifting status reads {string}', async function (this: RidrsWorld, text: string) {
+  await waitFor(() => assert.equal(within(ui()).getByTestId('shifting-status').textContent, text));
+});
 
 function facts(): Map<string, string> {
   const list = within(ui()).queryByTestId('device-details');

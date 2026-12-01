@@ -1,0 +1,9 @@
+{
+  "id": "control-freewheel",
+  "name": "Virtual Freewheel",
+  "version": "0.1.0",
+  "types": ["control"],
+  "provides": ["drivetrain.freewheel"],
+  "requires": [],
+  "entry": "index.ts"
+}

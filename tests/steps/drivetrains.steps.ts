@@ -46,6 +46,13 @@ const TEST_DRIVETRAINS: Readonly<
       sprockets: [46, 38, 32, 28, 24, 21, 19, 17, 15, 13, 12, 11, 10],
       shifting: { system: 'sram-axs', mode, compensation: 1, paddleWindow: 75, sequence: [] },
     }) as Omit<Bicycle['drivetrain'], 'startGear'>,
+  'SRAM Eagle AXS 1 × 12, 30 / 10-52': (mode) =>
+    ({
+      id: 'test-sram-eagle-axs-1x12',
+      chainrings: [30],
+      sprockets: [52, 42, 36, 32, 28, 24, 21, 18, 16, 14, 12, 10],
+      shifting: { system: 'sram-axs', mode, compensation: 1, paddleWindow: 75, sequence: [] },
+    }) as Omit<Bicycle['drivetrain'], 'startGear'>,
   'Shimano Di2 1 × 12, 40 / 10-45': (mode) =>
     ({
       id: 'test-shimano-di2-1x12',

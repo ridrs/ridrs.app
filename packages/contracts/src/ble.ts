@@ -54,6 +54,19 @@ export const ZWIFT_RIDE_NOTIFY_CHARACTERISTIC_UUID = '00000002-19ca-4651-86e5-fa
 export const ZWIFT_RIDE_CONTROL_POINT_CHARACTERISTIC_UUID = '00000003-19ca-4651-86e5-fa29dcdd09d1';
 
 /**
+ * The Zwift trainer service (`00000001-19ca-4651-86e5-fa29dcdd09d1`) of a trainer that shifts
+ * virtually by itself (Zwift Hub, KICKR CORE 2, KICKR CORE from firmware 1.3.17; ADR 0134). Its
+ * characteristics are the same 128-bit Zwift UUIDs as the Ride's: `…0002` notifies (riding data),
+ * `…0003` is the control point (written with response, "RideOn" first), `…0004` answers
+ * (indications). Sources: github.com/doudar/SHIFTR `include/UUIDs.h`; github.com/pymmog/virtual-cog
+ * `BleUUIDs.swift`.
+ */
+export const ZWIFT_TRAINER_SERVICE_UUID = '00000001-19ca-4651-86e5-fa29dcdd09d1';
+
+/** The trainer's control point's answers: `RideOn`, command responses (indications, readable). */
+export const ZWIFT_TRAINER_RESPONSE_CHARACTERISTIC_UUID = '00000004-19ca-4651-86e5-fa29dcdd09d1';
+
+/**
  * Zwift's company id (0x094A, Bluetooth SIG) as `BleDiscoveredPeripheral.manufacturerData` keys it.
  * The first byte of its manufacturer data is the device type: which controller of a pair it is
  * (ADR 0089; not yet captured from ridrs' own hardware).

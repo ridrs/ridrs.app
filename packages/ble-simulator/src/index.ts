@@ -25,3 +25,8 @@ export {
   SimulatedFtmsControlPoint,
   type SimulatedSimulation,
 } from './ftms-control.ts';
+export {
+  type SimulatedHubCommand,
+  SimulatedZwiftTrainer,
+  type SimulatedZwiftTrainerOptions,
+} from './zwift-trainer.ts';

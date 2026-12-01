@@ -136,6 +136,7 @@ export const de: Messages = {
   controlValues: {
     erg: (watts: string) => `ERG ${watts} W`,
     simulation: 'Simulation',
+    zwiftSimulation: 'Simulation, der Trainer schaltet',
     ready: 'bereit',
     requested: 'angefragt',
     refused: 'abgelehnt',

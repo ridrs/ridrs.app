@@ -1,0 +1,9 @@
+{
+  "id": "metric-trainer-speed",
+  "name": "Trainer Speed Metric",
+  "version": "0.1.0",
+  "types": ["metric"],
+  "provides": ["metric.trainer-speed"],
+  "requires": [],
+  "entry": "index.ts"
+}

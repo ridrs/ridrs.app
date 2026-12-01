@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { describe, expect, it } from 'vitest';
-import { driveForce, integrate, isPedalling, isValidGradient } from './integrator.ts';
+import {
+  wheelRampSeconds,
+  driveForce,
+  followWheel,
+  integrate,
+  isPedalling,
+  isValidGradient,
+} from './integrator.ts';
 
 const dt = 0.01;
 
@@ -100,5 +107,61 @@ describe('isPedalling', () => {
   it('ignores less activity and missing values', () => {
     expect(isPedalling(29, 19)).toBe(false);
     expect(isPedalling(undefined, undefined)).toBe(false);
+  });
+});
+
+describe('followWheel (the trainer shifts by itself, ADR 0134)', () => {
+  it('takes the trainer wheel as the speed and integrates the distance as a trapezoid', () => {
+    const next = followWheel({ speed: 8, distance: 100, wheelSpeed: 8.2, wheelPower: 200, dt });
+    expect(next.speed).toBe(8.2);
+    expect(next.distance).toBeCloseTo(100 + 8.1 * dt, 12);
+    expect(next.acceleration).toBeCloseTo(20, 9);
+    expect(next.driveForce).toBeCloseTo(200 / 8.2, 9);
+  });
+
+  it('never rolls backwards', () => {
+    expect(followWheel({ speed: 0.1, distance: 0, wheelSpeed: -1, wheelPower: 0, dt }).speed).toBe(0);
+  });
+});
+
+describe('followWheel ramp', () => {
+  it('closes the gap in about a second instead of jumping', () => {
+    let speed = 5;
+    let left = 1;
+    for (let i = 0; i < 100; i += 1) {
+      speed = followWheel({ speed, distance: 0, wheelSpeed: 10, wheelPower: 0, dt, rampLeft: left }).speed;
+      left -= dt;
+    }
+    expect(speed).toBeGreaterThan(9.9);
+    const first = followWheel({ speed: 5, distance: 0, wheelSpeed: 10, wheelPower: 0, dt, rampLeft: 1 });
+    expect(first.acceleration).toBeLessThanOrEqual(5.0001);
+  });
+});
+
+describe('wheelRampSeconds', () => {
+  it('is a second for small gaps and grows with the gap so that the pull stays about 2 m/s^2', () => {
+    expect(wheelRampSeconds(0.5)).toBe(1);
+    expect(wheelRampSeconds(2)).toBe(1);
+    expect(wheelRampSeconds(4.2)).toBeCloseTo(2.1, 9);
+    expect(wheelRampSeconds(-8)).toBe(4);
+  });
+});
+
+describe('the ramp onto the wheel after a large gap (m5 of the review)', () => {
+  it.each([5, 7, 9])('a gap of %i m/s is closed at 2 m/s^2 at the most, step by step', (gap) => {
+    let speed = 10;
+    let distance = 0;
+    const wheelSpeed = 10 - gap;
+    let rampLeft = wheelRampSeconds(gap);
+    let largest = 0;
+    for (let i = 0; i < 2000; i += 1) {
+      const next = followWheel({ speed, distance, wheelSpeed, dt: 0.01, wheelPower: 0, rampLeft });
+      largest = Math.max(largest, Math.abs(next.speed - speed) / 0.01);
+      speed = next.speed;
+      distance = next.distance;
+      rampLeft = Math.max(0, rampLeft - 0.01);
+    }
+    expect(largest).toBeLessThan(2.05);
+    expect(speed).toBeCloseTo(wheelSpeed, 6);
   });
 });

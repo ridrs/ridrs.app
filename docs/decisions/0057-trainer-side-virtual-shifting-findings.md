@@ -2,7 +2,7 @@
 
 # ADR 0057: Trainer-Side Virtual Shifting: Findings, Not Implemented
 
-Status: findings of the Phase 8 spike (decision D1). No production code; a follow-up gets its own ADR.
+Status: findings of the Phase 8 spike (decision D1). No production code; the follow-up is [ADR 0134](0134-trainer-side-virtual-shifting-over-the-zwift-protocol.md), which implements it as a second mode.
 
 ## Context
 

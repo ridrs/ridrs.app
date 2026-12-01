@@ -17,7 +17,10 @@
     "spatial.terrain"
   ],
   "optionalRequires": [
-    "metric.cadence"
+    "metric.cadence",
+    "metric.trainer-speed",
+    "drivetrain.virtual-gear",
+    "drivetrain.freewheel"
   ],
   "entry": "index.ts"
 }

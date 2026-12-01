@@ -16,9 +16,11 @@ import {
 } from '@ridrs/contracts';
 import {
   DEMO_LANDSCAPE,
+  type LandscapeModel,
   remainingAhead,
   TERRAIN_WINDOW,
   type TerrainWindow,
+  TRAINER_TEST_LANDSCAPE,
   terrainWindow,
 } from '../../plugins/ui-landscape-demo/client/landscape-model.ts';
 import type { RidrsWorld } from '../support/world.ts';
@@ -152,37 +154,53 @@ Given(
   /^a mock world "([^"]+)" feeds the demo (landscape|course on asphalt)$/,
   async function (this: RidrsWorld, probeId: string, what: string) {
     // "the demo course on asphalt": the gradients only; a window without surface is asphalt.
-    const surfaces = what === 'landscape';
-    this.getBehavior(probeId).onStart.push((ctx) => {
-      let revision = 0;
-      let current: TerrainWindow | undefined;
-      const feed = (distance: number) => {
-        revision += 1;
-        current = terrainWindow(DEMO_LANDSCAPE, distance);
-        const samples = current.samples.map(({ gradient, surface }) =>
-          surfaces ? { gradient, surface } : { gradient },
-        );
-        ctx.inputs.accept(worldTerrainPreviewEvent, { revision, ...current, samples });
-      };
-      ctx.events.subscribe(activityStateChangedEvent, ({ payload }) => {
-        if (payload.state === 'running') {
-          feed(0);
-        }
-      });
-      ctx.events.subscribe(physicsStateBatchEvent, ({ payload }) => {
-        const distance = payload.samples.at(-1)?.distance;
-        if (
-          current &&
-          distance !== undefined &&
-          remainingAhead(current, distance) < TERRAIN_WINDOW.republishBelow
-        ) {
-          feed(distance);
-        }
-      });
-    });
-    await addProbe(this, probeId, { types: ['transport'] });
+    await feedLandscape(this, probeId, DEMO_LANDSCAPE, what === 'landscape');
   },
 );
+
+Given(
+  'a mock world {string} feeds the trainer test course',
+  async function (this: RidrsWorld, probeId: string) {
+    await feedLandscape(this, probeId, TRAINER_TEST_LANDSCAPE, true);
+  },
+);
+
+/** A mock world that feeds `model` ahead of the rider, as the UI landscape does. */
+async function feedLandscape(
+  world: RidrsWorld,
+  probeId: string,
+  model: LandscapeModel,
+  surfaces: boolean,
+): Promise<void> {
+  world.getBehavior(probeId).onStart.push((ctx) => {
+    let revision = 0;
+    let current: TerrainWindow | undefined;
+    const feed = (distance: number) => {
+      revision += 1;
+      current = terrainWindow(model, distance);
+      const samples = current.samples.map(({ gradient, surface }) =>
+        surfaces ? { gradient, surface } : { gradient },
+      );
+      ctx.inputs.accept(worldTerrainPreviewEvent, { revision, ...current, samples });
+    };
+    ctx.events.subscribe(activityStateChangedEvent, ({ payload }) => {
+      if (payload.state === 'running') {
+        feed(0);
+      }
+    });
+    ctx.events.subscribe(physicsStateBatchEvent, ({ payload }) => {
+      const distance = payload.samples.at(-1)?.distance;
+      if (
+        current &&
+        distance !== undefined &&
+        remainingAhead(current, distance) < TERRAIN_WINDOW.republishBelow
+      ) {
+        feed(distance);
+      }
+    });
+  });
+  await addProbe(world, probeId, { types: ['transport'] });
+}
 
 When(
   '{string} feeds a window that starts {float} m ahead',

@@ -25,6 +25,27 @@ export interface MetricPluginOptions<TUnit extends MetricUnit> {
   readonly capability: CapabilityContract<MetricCapability<TUnit>, 'single'>;
   /** How the metric's series estimates values after the last measurement. */
   readonly strategy: EstimationStrategy;
+  /**
+   * Events that say the source is not to be trusted any more, before its series would go stale
+   * (e.g. the trainer stopped shifting by itself): the metric becomes `unavailable` at once.
+   */
+  readonly lostBy?: readonly MetricLostBy[];
+}
+
+export interface MetricLostBy {
+  readonly event: EventDefinition<unknown>;
+  readonly isLost: (payload: unknown) => boolean;
+}
+
+/** An event that makes a metric unavailable at once, when `isLost(payload)`. */
+export function lostWhen<T>(
+  event: EventDefinition<T>,
+  isLost: (payload: T) => boolean,
+): MetricLostBy {
+  return {
+    event: event as EventDefinition<unknown>,
+    isLost: (payload) => isLost(payload as T),
+  };
 }
 
 interface MetricState<TUnit extends MetricUnit> {
@@ -124,6 +145,15 @@ export function defineMetricPlugin<TUnit extends MetricUnit>(
           receivedAt: payload.receivedAt,
         });
       });
+
+      for (const { event, isLost } of options.lostBy ?? []) {
+        ctx.events.subscribe(event, ({ payload }) => {
+          if (state.activeDeviceId !== undefined && isLost(payload)) {
+            writer.markUnavailable('disconnected', ctx.clock.now());
+            becomeUnavailable('disconnected');
+          }
+        });
+      }
 
       ctx.events.subscribe(deviceConnectionChangedEvent, ({ payload }) => {
         const lost = payload.state === 'reconnecting' || payload.state === 'disconnected';

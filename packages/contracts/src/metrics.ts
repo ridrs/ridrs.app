@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { defineCapability } from './capabilities.ts';
 import { defineEvent } from './events.ts';
 
-export const metricUnitSchema = z.enum(['W', 'rpm', 'bpm', 'W/bpm']);
+export const metricUnitSchema = z.enum(['W', 'rpm', 'bpm', 'W/bpm', 'm/s']);
 export type MetricUnit = z.infer<typeof metricUnitSchema>;
 
 export const metricUnavailableReasonSchema = z.enum([
@@ -55,6 +55,7 @@ function createMetricReadingSchema<TUnit extends MetricUnit>(
 
 export const powerMetricReadingSchema = createMetricReadingSchema('W');
 export const cadenceMetricReadingSchema = createMetricReadingSchema('rpm');
+export const trainerSpeedMetricReadingSchema = createMetricReadingSchema('m/s');
 export const heartRateMetricReadingSchema = createMetricReadingSchema('bpm');
 export const powerHeartRateRatioMetricReadingSchema = createMetricReadingSchema('W/bpm');
 
@@ -77,6 +78,11 @@ export const metricReadingSchema: z.ZodType<MetricReading> = z.discriminatedUnio
 
 export const metricPowerEvent = defineEvent('metric.power', powerMetricReadingSchema);
 export const metricCadenceEvent = defineEvent('metric.cadence', cadenceMetricReadingSchema);
+/** The speed of the trainer's wheel, in m/s: the motion state of a trainer that shifts by itself (ADR 0134). */
+export const metricTrainerSpeedEvent = defineEvent(
+  'metric.trainer-speed',
+  trainerSpeedMetricReadingSchema,
+);
 export const metricHeartRateEvent = defineEvent('metric.heart-rate', heartRateMetricReadingSchema);
 /** Derived: 10 s average power / 10 s average heart rate, both at the same time. */
 export const metricPowerHeartRateRatioEvent = defineEvent(
@@ -99,6 +105,12 @@ export const metricCadenceCapability = defineCapability<
   'single',
   'metric.cadence'
 >('metric.cadence', { cardinality: 'single' });
+
+export const metricTrainerSpeedCapability = defineCapability<
+  MetricCapability<'m/s'>,
+  'single',
+  'metric.trainer-speed'
+>('metric.trainer-speed', { cardinality: 'single' });
 
 export const metricHeartRateCapability = defineCapability<
   MetricCapability<'bpm'>,

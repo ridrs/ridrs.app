@@ -38,6 +38,52 @@ export const de: Messages = {
   componentsSection: 'Komponenten',
   contentBy: (author: string) => `Von ${author}`,
   licenseName: (license: string) => `Lizenz: ${license}`,
+  trainer: 'Trainer',
+  shifting: 'Virtuelle Gänge',
+  shiftingApp: 'ridrs (FTMS)',
+  shiftingTrainer: 'Trainer (Zwift)',
+  shiftingStatus: (
+    chosen: 'app' | 'trainer',
+    active: 'app' | 'trainer',
+    zwift: 'idle' | 'not-offered' | 'handshaking' | 'ready' | 'no-answer' | 'gears-out-of-range',
+    connected: boolean,
+  ) => {
+    if (chosen === 'app') {
+      return 'ridrs schaltet die Gänge und schickt dem Trainer die Last über FTMS.';
+    }
+    if (!connected) {
+      return 'Der Trainer schaltet die Gänge selbst, sobald ein Trainer verbunden ist.';
+    }
+    if (active === 'trainer') {
+      return 'Der Trainer schaltet die Gänge selbst (Zwift-Protokoll); seine Geschwindigkeit ist die Fahrtgeschwindigkeit.';
+    }
+    return {
+      idle: 'Warte auf den Trainer.',
+      handshaking: 'Verbinde mit dem eigenen Schalten des Trainers …',
+      ready: 'Warte auf den Trainer.',
+      'not-offered': 'Dieser Trainer bietet kein Zwift-Schalten an: ridrs schaltet die Gänge stattdessen über FTMS.',
+      'no-answer': 'Der Trainer hat den Zwift-Handshake nicht beantwortet: ridrs schaltet die Gänge stattdessen über FTMS.',
+      'gears-out-of-range': 'Dein Fahrrad hat Gänge außerhalb des Zwift-Bereichs (0,75 bis 5,49): ridrs schaltet die Gänge stattdessen über FTMS.',
+    }[zwift];
+  },
+  freewheel: 'Virtueller Freilauf',
+  freewheelOff: 'Die Leistung treibt das virtuelle Rad immer an, wie bisher.',
+  freewheelOn:
+    'Ausrollen ist echt: Sind die Pedale langsamer als das virtuelle Rad, treibt deine Leistung es nicht an, und der Trainer bekommt seine leichteste Last; holen sie auf, kommt die Last zurück. Vorläufig: modelliert, noch nicht an einem Trainer getestet.',
+  compensationNeeds: 'Nur wenn der Trainer selbst schaltet und der virtuelle Freilauf an ist.',
+  trainerOnly: 'Nur wenn der Trainer selbst schaltet (Zwift).',
+  waitingForTrainerShifting: 'An. Wirkt, sobald der Trainer die Gänge selbst schaltet.',
+  compensationWaitingForFreewheel: 'An, wirkt aber nur mit eingeschaltetem virtuellem Freilauf.',
+  compensation: 'Trägheitsausgleich',
+  compensationOff: 'Das Schwungrad des Trainers gibt die Trägheit, wie bisher.',
+  compensationOn:
+    'Bergab, solange du beschleunigst, gibt ridrs den Widerstand dazu, den die fehlende Trägheit des Trainers gäbe, damit hartes Treten im harten Gang nicht davonläuft. Nur wenn der Trainer selbst schaltet und der virtuelle Freilauf an ist. Experimentell, und das Modell zeigt nicht, dass es hilft; probiere es nur, wenn dein Trainer keine Trägheit emuliert.',
+  catchUp: 'Einkuppelhilfe',
+  catchUpOff:
+    'Nach dem Hochschalten belasten die Pedale die Beine erst wieder, wenn sie das Rad eingeholt haben, wie auf der Straße.',
+  catchUpOn:
+    'Nach dem Hochschalten schickt ridrs dem Trainer etwas mehr Steigung, solange deine Pedale langsamer sind als das Rad. So wird das Rad früher langsamer und der Widerstand kommt früher zurück. Das Rad wird dabei etwas langsamer als auf der Straße. Experimentell.',
+  catchUpWaitingForFreewheel: 'An, wirkt aber nur mit ausgeschaltetem virtuellem Freilauf.',
   dataSources: 'Datenquellen',
   athleteProfile: 'Athletenprofil',
   plannedWorkouts: 'Geplante Trainings',

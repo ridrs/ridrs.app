@@ -148,6 +148,7 @@ export const en = {
   controlValues: {
     erg: (watts: string) => `ERG ${watts} W`,
     simulation: 'simulation',
+    zwiftSimulation: 'simulation, the trainer shifts',
     ready: 'ready',
     requested: 'requested',
     refused: 'refused',

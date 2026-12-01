@@ -112,6 +112,10 @@ export function quantized(command: TrainerCommand): TrainerCommand {
 /** The control point bytes of a command (FTMS 1.0, 4.16.2). */
 export function encodeCommand(command: TrainerCommand): Uint8Array {
   switch (command.kind) {
+    case 'zwift-ride-on':
+    case 'zwift-simulation':
+    case 'zwift-physical':
+      throw new Error(`"${command.kind}" is a Zwift command, not an FTMS one`);
     case 'request-control':
       return new Uint8Array([OP_CODES.requestControl]);
     case 'start':

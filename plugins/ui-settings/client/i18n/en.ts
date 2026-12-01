@@ -38,6 +38,52 @@ export const en = {
   componentsSection: 'Components',
   contentBy: (author: string) => `By ${author}`,
   licenseName: (license: string) => `License: ${license}`,
+  trainer: 'Trainer',
+  shifting: 'Virtual gears',
+  shiftingApp: 'ridrs (FTMS)',
+  shiftingTrainer: 'Trainer (Zwift)',
+  shiftingStatus: (
+    chosen: 'app' | 'trainer',
+    active: 'app' | 'trainer',
+    zwift: 'idle' | 'not-offered' | 'handshaking' | 'ready' | 'no-answer' | 'gears-out-of-range',
+    connected: boolean,
+  ) => {
+    if (chosen === 'app') {
+      return 'ridrs shifts the gears and sends the trainer the load over FTMS.';
+    }
+    if (!connected) {
+      return 'The trainer shifts the gears itself, as soon as a trainer is connected.';
+    }
+    if (active === 'trainer') {
+      return 'The trainer shifts the gears itself (Zwift protocol); its speed is the ride speed.';
+    }
+    return {
+      idle: 'Waiting for the trainer.',
+      handshaking: 'Connecting to the trainer’s own shifting…',
+      ready: 'Waiting for the trainer.',
+      'not-offered': 'This trainer does not offer Zwift shifting: ridrs shifts the gears over FTMS instead.',
+      'no-answer': 'The trainer did not answer the Zwift handshake: ridrs shifts the gears over FTMS instead.',
+      'gears-out-of-range': 'Your bicycle has gears beyond Zwift’s range (0.75 to 5.49): ridrs shifts the gears over FTMS instead.',
+    }[zwift];
+  },
+  freewheel: 'Virtual freewheel',
+  freewheelOff: 'The rider\u2019s power drives the virtual bike at all times, as before.',
+  freewheelOn:
+    'Coasting is real: while the pedals are slower than the virtual bike, your power does not drive it and the trainer gets its lightest load; when they catch up, the load comes back. Provisional: modelled, not yet tested on a trainer.',
+  compensationNeeds: 'Only with the trainer shifting itself and the virtual freewheel on.',
+  trainerOnly: 'Only with the trainer shifting itself (Zwift).',
+  waitingForTrainerShifting: 'On. It takes effect as soon as the trainer shifts the gears itself.',
+  compensationWaitingForFreewheel: 'On, but it takes effect only with the virtual freewheel on.',
+  compensation: 'Inertia compensation',
+  compensationOff: 'The trainer\u2019s own flywheel gives the inertia, as before.',
+  compensationOn:
+    'Going downhill, while you speed up, ridrs adds the resistance the missing inertia of the trainer would have given, so that pedalling hard in a hard gear does not run away. Only with the trainer shifting itself and the virtual freewheel on. Experimental, and the model does not show that it helps; try it only if your trainer does not emulate inertia.',
+  catchUp: 'Catch-up assist',
+  catchUpOff:
+    'After an upshift the pedals load the legs again only once they have caught up with the bike, as on the road.',
+  catchUpOn:
+    'After an upshift, while your pedals are slower than the bike, ridrs sends the trainer a little more incline, so that the bike slows sooner and the load comes back sooner. The bike gets a little slower than on the road. Experimental.',
+  catchUpWaitingForFreewheel: 'On, but it takes effect only with the virtual freewheel off.',
   dataSources: 'Data sources',
   athleteProfile: 'Athlete profile',
   plannedWorkouts: 'Planned workouts',

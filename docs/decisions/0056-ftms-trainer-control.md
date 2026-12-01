@@ -32,7 +32,7 @@ Every byte string of the brief was checked against this; `05 b4 00` for 180 W is
 1. ERG target set and power target supported: `erg`. Set Target Power with the target, clamped to the Supported Power Range (0–2000 W without one).
 2. Simulation supported and the load names a virtual gear: `simulation` with `resistanceWithVirtualGear`.
 3. Simulation supported: `simulation` with `resistance`.
-4. Trainer-side virtual shifting: not in this phase ([ADR 0057](0057-trainer-side-virtual-shifting-findings.md)).
+4. Trainer-side virtual shifting: not in this phase ([ADR 0057](0057-trainer-side-virtual-shifting-findings.md)); since [ADR 0134](0134-trainer-side-virtual-shifting-over-the-zwift-protocol.md) a second mode, `zwift-simulation`, chosen by the rider and used when the trainer's Zwift service answers.
 5. Otherwise `none`.
 
 **Clamping and rate (D5), on the logical clock in the turn of the batch or the input:**

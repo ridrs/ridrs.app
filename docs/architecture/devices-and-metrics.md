@@ -5,6 +5,7 @@
 ```text
 transport-ble-noble  --ble.central-->  device-ftms-trainer
 device-ftms-trainer  --device.connection-changed, measurement.power, measurement.cadence-->  metric-power, metric-cadence
+device-ftms-trainer  --measurement.trainer-speed (only while the trainer shifts itself, ADR 0134)-->  metric-trainer-speed
 metric-*             --metric.power, metric.cadence (+ latest())-->  output-console
 ```
 

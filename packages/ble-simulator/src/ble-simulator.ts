@@ -23,6 +23,7 @@ import {
   ZWIFT_RIDE_SERVICE_UUID,
 } from '@ridrs/contracts';
 import { type SimulatedFtmsControlOptions, SimulatedFtmsControlPoint } from './ftms-control.ts';
+import { SimulatedZwiftTrainer, type SimulatedZwiftTrainerOptions } from './zwift-trainer.ts';
 
 export interface SimulatedPeripheralOptions {
   readonly peripheralId?: string;
@@ -294,6 +295,16 @@ export class SimulatedPeripheral {
     );
   }
 
+  /** Its GATT table has these `service:characteristic` pairs as well; a peripheral without a table keeps having any. */
+  addCharacteristics(targets: readonly BleCharacteristicTarget[]): void {
+    for (const t of targets) {
+      this.characteristics?.add(characteristicKey(t.serviceUuid, t.characteristicUuid));
+    }
+  }
+
+  /** The Zwift trainer service of a trainer that shifts by itself, on this peripheral (ADR 0134). */
+  zwiftTrainer?: SimulatedZwiftTrainer;
+
   /** Its GATT table loses the characteristic. */
   removeCharacteristic(serviceUuid: string, characteristicUuid: string): void {
     const key = characteristicKey(serviceUuid, characteristicUuid);
@@ -500,6 +511,8 @@ export class BleSimulator implements BleCentral {
       readonly manufacturerData?: BleAdvertisedData;
       readonly serviceData?: BleAdvertisedData;
       readonly control?: SimulatedFtmsControlOptions;
+      /** The Zwift trainer service of a trainer that shifts by itself (ADR 0134). */
+      readonly zwift?: SimulatedZwiftTrainerOptions;
     },
   ): SimulatedPeripheral {
     const trainer = this.addPeripheral({
@@ -514,6 +527,9 @@ export class BleSimulator implements BleCentral {
     });
     if (options?.control) {
       trainer.ftmsControl = new SimulatedFtmsControlPoint(trainer, options.control);
+    }
+    if (options?.zwift) {
+      trainer.zwiftTrainer = new SimulatedZwiftTrainer(trainer, options.zwift);
     }
     return trainer;
   }

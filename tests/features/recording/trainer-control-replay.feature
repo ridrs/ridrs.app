@@ -9,3 +9,9 @@ Feature: Trainer commands are recorded and replayed
     When the recording is replayed
     Then the replay is identical
     And the replay compared all of the "trainer.command", "trainer.control-changed", "drivetrain.gear-changed" and "device.raw-write" events of the ride
+
+  Scenario: A ride with the virtual freewheel in both ways of shifting replays identically
+    Given a recorded ride with the virtual freewheel: pedalling, coasting, resuming, in both ways of shifting
+    When the recording is replayed
+    Then the replay is identical
+    And the replay compared all of the "trainer.command", "trainer.control-changed", "drivetrain.gear-changed" and "device.raw-write" events of the ride

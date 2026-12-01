@@ -15,6 +15,10 @@
     "owns": [
       "app.language",
       "data.source",
+      "trainer.shifting",
+      "trainer.freewheel",
+      "trainer.compensation",
+      "trainer.catch-up",
       "data.upload-targets",
       "controller.bindings"
     ],
@@ -28,6 +32,10 @@
     "provides": [
       "app.set-language",
       "data.select",
+      "trainer.set-shifting",
+      "trainer.set-freewheel",
+      "trainer.set-compensation",
+      "trainer.set-catch-up",
       "data.toggle-upload",
       "controller.set-bindings"
     ]
@@ -50,6 +58,7 @@
     "events": {
       "subscribe": [
         "activity.state-changed",
+        "trainer.control-changed",
         "controller.buttons-changed"
       ],
       "publish": []
@@ -63,12 +72,20 @@
       "training.account",
       "training.calendar",
       "training.library",
+      "trainer.shifting",
+      "trainer.freewheel",
+      "trainer.compensation",
+      "trainer.catch-up",
       "plugins.list",
       "storage.media-place"
     ],
     "calls": [
       "app.set-language",
       "data.select",
+      "trainer.set-shifting",
+      "trainer.set-freewheel",
+      "trainer.set-compensation",
+      "trainer.set-catch-up",
       "data.toggle-upload",
       "controller.set-bindings",
       "plugins.set-enabled",

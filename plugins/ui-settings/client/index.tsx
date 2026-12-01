@@ -12,6 +12,19 @@ import {
   dataUploadTargetsState,
   type Language,
   type StateDefinition,
+  type TrainerShiftingMode,
+  TRAINER_CATCH_UP_KEY,
+  TRAINER_COMPENSATION_KEY,
+  TRAINER_FREEWHEEL_KEY,
+  trainerCatchUpSetService,
+  trainerCatchUpState,
+  trainerCompensationSetService,
+  trainerCompensationState,
+  trainerFreewheelSetService,
+  trainerFreewheelState,
+  trainerShiftingSetService,
+  trainerShiftingState,
+  TRAINER_SHIFTING_KEY,
   trainingAccountState,
   trainingCalendarState,
   trainingLibraryState,
@@ -112,6 +125,225 @@ function LanguageChoice({ ctx, name }: { readonly ctx: UiContext; readonly name:
         </button>
       ))}
     </div>
+  );
+}
+
+/**
+ * Who shifts the virtual gears (ADR 0134): ridrs over FTMS or the trainer over the Zwift protocol,
+ * the chosen one pressed. Takes effect at once, also during a ride. The line below says what really
+ * happens: a trainer without the Zwift service, or one that does not answer, leaves ridrs shifting.
+ */
+function ShiftingChoice({ ctx }: { readonly ctx: UiContext }) {
+  const text = useMessages(ctx, messages);
+  const shifting = useStateEntries(ctx, trainerShiftingState).get(TRAINER_SHIFTING_KEY);
+  const chosen = shifting?.chosen ?? 'app';
+  const choose = (mode: TrainerShiftingMode) =>
+    ctx
+      .call(trainerShiftingSetService, { mode })
+      .catch((error: unknown) => ctx.logger.warn(`Could not change the shifting: ${String(error)}`));
+  const options: readonly { readonly value: TrainerShiftingMode; readonly label: string }[] = [
+    { value: 'app', label: text.shiftingApp },
+    { value: 'trainer', label: text.shiftingTrainer },
+  ];
+  return (
+    <>
+      <div className="pv-row" role="group" aria-label={text.shifting}>
+        <span style={{ minWidth: 140 }}>{text.shifting}</span>
+        {options.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            className="pv-chip"
+            aria-pressed={chosen === option.value}
+            onClick={() => choose(option.value)}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+      <p className="pv-muted" role="status" data-testid="shifting-status">
+        {text.shiftingStatus(chosen, shifting?.active ?? 'app', shifting?.zwift ?? 'idle', shifting?.connected ?? false)}
+      </p>
+    </>
+  );
+}
+
+/**
+ * The virtual freewheel (ADR 0135): on, the app owns the virtual speed, the trainer gets its
+ * minimum load while the pedals are slower than the bike, and the real load comes back in a ramp
+ * when they catch up. Works with both ways of shifting; off by default.
+ */
+function FreewheelChoice({ ctx }: { readonly ctx: UiContext }) {
+  const text = useMessages(ctx, messages);
+  const on = useStateEntries(ctx, trainerFreewheelState).get(TRAINER_FREEWHEEL_KEY) ?? false;
+  const shiftingNow = useStateEntries(ctx, trainerShiftingState).get(TRAINER_SHIFTING_KEY);
+  // Offered as soon as the trainer shifting is CHOSEN, so that the rider can set it before a trainer
+  // is connected. It takes effect only while that shifting is ACTIVE (`control-freewheel` checks
+  // it); until then the status says so.
+  const chosen = shiftingNow?.chosen ?? 'app';
+  const active = shiftingNow?.active === 'trainer';
+  const choose = (enabled: boolean) =>
+    ctx
+      .call(trainerFreewheelSetService, { enabled })
+      .catch((error: unknown) => ctx.logger.warn(`Could not change the freewheel: ${String(error)}`));
+  // Not offered with ridrs shifting: the study finds no robust gain there once the one scenario
+  // that decides it is scored fairly (ADR 0135).
+  if (chosen !== 'trainer') {
+    return (
+      <p className="pv-muted" role="status" data-testid="freewheel-status">
+        {text.freewheel}: {text.trainerOnly}
+      </p>
+    );
+  }
+  return (
+    <>
+      <div className="pv-row" role="group" aria-label={text.freewheel}>
+        <span style={{ minWidth: 140 }}>{text.freewheel}</span>
+        <button
+          type="button"
+          className="pv-chip"
+          aria-label={`${text.freewheel}: ${text.off}`}
+          aria-pressed={!on}
+          onClick={() => choose(false)}
+        >
+          {text.off}
+        </button>
+        <button
+          type="button"
+          className="pv-chip"
+          aria-label={`${text.freewheel}: ${text.on}`}
+          aria-pressed={on}
+          onClick={() => choose(true)}
+        >
+          {text.on}
+        </button>
+      </div>
+      <p className="pv-muted" role="status" data-testid="freewheel-status">
+        {!on ? text.freewheelOff : active ? text.freewheelOn : text.waitingForTrainerShifting}
+      </p>
+    </>
+  );
+}
+
+/**
+ * The inertia compensation (ADR 0136): on a descent the trainer's flywheel is spun up faster than the
+ * bike's mass would be; with it on, ridrs adds resistance while you accelerate down a descent. Off by default.
+ */
+function CompensationChoice({ ctx }: { readonly ctx: UiContext }) {
+  const text = useMessages(ctx, messages);
+  const on = useStateEntries(ctx, trainerCompensationState).get(TRAINER_COMPENSATION_KEY) ?? false;
+  const shiftingNow = useStateEntries(ctx, trainerShiftingState).get(TRAINER_SHIFTING_KEY);
+  const chosen = shiftingNow?.chosen ?? 'app';
+  const active = shiftingNow?.active === 'trainer';
+  const freewheel = useStateEntries(ctx, trainerFreewheelState).get(TRAINER_FREEWHEEL_KEY) ?? false;
+  // Offered as soon as the trainer shifting is chosen; it takes effect only while that shifting is
+  // active and the virtual freewheel is on (ADR 0136; `device-ftms-trainer` checks both), and the
+  // status says which is missing.
+  if (chosen !== 'trainer') {
+    return (
+      <p className="pv-muted" role="status" data-testid="compensation-status">
+        {text.compensation}: {text.compensationNeeds}
+      </p>
+    );
+  }
+  const choose = (enabled: boolean) =>
+    ctx
+      .call(trainerCompensationSetService, { enabled })
+      .catch((error: unknown) => ctx.logger.warn(`Could not change the compensation: ${String(error)}`));
+  return (
+    <>
+      <div className="pv-row" role="group" aria-label={text.compensation}>
+        <span style={{ minWidth: 140 }}>{text.compensation}</span>
+        <button
+          type="button"
+          className="pv-chip"
+          aria-label={`${text.compensation}: ${text.off}`}
+          aria-pressed={!on}
+          onClick={() => choose(false)}
+        >
+          {text.off}
+        </button>
+        <button
+          type="button"
+          className="pv-chip"
+          aria-label={`${text.compensation}: ${text.on}`}
+          aria-pressed={on}
+          onClick={() => choose(true)}
+        >
+          {text.on}
+        </button>
+      </div>
+      <p className="pv-muted" role="status" data-testid="compensation-status">
+        {!on
+          ? text.compensationOff
+          : !freewheel
+            ? text.compensationWaitingForFreewheel
+            : active
+              ? text.compensationOn
+              : text.waitingForTrainerShifting}
+      </p>
+    </>
+  );
+}
+
+/**
+ * The catch-up assist (ADR 0137): after an upshift, while the pedals are slower than the bike, a
+ * little more incline, so that the trainer's bike slows sooner and the load comes back sooner. Off
+ * by default; offered as soon as the trainer shifting is chosen, so that the rider can set it
+ * before a trainer is connected. It takes effect while that shifting is active and the virtual
+ * freewheel is off (`device-ftms-trainer` checks both), and the status says which is missing.
+ */
+function CatchUpChoice({ ctx }: { readonly ctx: UiContext }) {
+  const text = useMessages(ctx, messages);
+  const on = useStateEntries(ctx, trainerCatchUpState).get(TRAINER_CATCH_UP_KEY) ?? false;
+  const shiftingNow = useStateEntries(ctx, trainerShiftingState).get(TRAINER_SHIFTING_KEY);
+  const chosen = shiftingNow?.chosen ?? 'app';
+  const active = shiftingNow?.active === 'trainer';
+  const freewheel = useStateEntries(ctx, trainerFreewheelState).get(TRAINER_FREEWHEEL_KEY) ?? false;
+  if (chosen !== 'trainer') {
+    return (
+      <p className="pv-muted" role="status" data-testid="catch-up-status">
+        {text.catchUp}: {text.trainerOnly}
+      </p>
+    );
+  }
+  const choose = (enabled: boolean) =>
+    ctx
+      .call(trainerCatchUpSetService, { enabled })
+      .catch((error: unknown) => ctx.logger.warn(`Could not change the catch-up assist: ${String(error)}`));
+  return (
+    <>
+      <div className="pv-row" role="group" aria-label={text.catchUp}>
+        <span style={{ minWidth: 140 }}>{text.catchUp}</span>
+        <button
+          type="button"
+          className="pv-chip"
+          aria-label={`${text.catchUp}: ${text.off}`}
+          aria-pressed={!on}
+          onClick={() => choose(false)}
+        >
+          {text.off}
+        </button>
+        <button
+          type="button"
+          className="pv-chip"
+          aria-label={`${text.catchUp}: ${text.on}`}
+          aria-pressed={on}
+          onClick={() => choose(true)}
+        >
+          {text.on}
+        </button>
+      </div>
+      <p className="pv-muted" role="status" data-testid="catch-up-status">
+        {!on
+          ? text.catchUpOff
+          : freewheel
+            ? text.catchUpWaitingForFreewheel
+            : active
+              ? text.catchUpOn
+              : text.waitingForTrainerShifting}
+      </p>
+    </>
   );
 }
 
@@ -357,6 +589,13 @@ function SettingsView({ ctx }: { readonly ctx: UiContext }) {
                 </div>
               </section>
               <section className="pv-section">
+                <h2>{text.trainer}</h2>
+                <ShiftingChoice ctx={ctx} />
+                <FreewheelChoice ctx={ctx} />
+                <CompensationChoice ctx={ctx} />
+                <CatchUpChoice ctx={ctx} />
+              </section>
+              <section className="pv-section">
                 <h2>{text.dataSources}</h2>
                 <SourceRow ctx={ctx} type="athlete.profile" topic={athleteProfileState} name={text.athleteProfile} />
                 <SourceRow ctx={ctx} type="training.calendar" topic={trainingCalendarState} name={text.plannedWorkouts} />
@@ -380,6 +619,26 @@ function SettingsView({ ctx }: { readonly ctx: UiContext }) {
                     className="pv-button"
                     onClick={() => {
                       change(() => DEFAULTS);
+                      ctx
+                        .call(trainerCatchUpSetService, { enabled: false })
+                        .catch((error: unknown) =>
+                          ctx.logger.warn(`Could not change the catch-up assist: ${String(error)}`),
+                        );
+                      ctx
+                        .call(trainerCompensationSetService, { enabled: false })
+                        .catch((error: unknown) =>
+                          ctx.logger.warn(`Could not change the compensation: ${String(error)}`),
+                        );
+                      ctx
+                        .call(trainerFreewheelSetService, { enabled: false })
+                        .catch((error: unknown) =>
+                          ctx.logger.warn(`Could not change the freewheel: ${String(error)}`),
+                        );
+                      ctx
+                        .call(trainerShiftingSetService, { mode: 'app' })
+                        .catch((error: unknown) =>
+                          ctx.logger.warn(`Could not change the shifting: ${String(error)}`),
+                        );
                       ctx
                         .call(appLanguageSetService, { language: DEFAULT_LANGUAGE })
                         .catch((error: unknown) =>

@@ -240,6 +240,9 @@ importers:
 
   packages/ble-simulator:
     dependencies:
+      '@bufbuild/protobuf':
+        specifier: 2.16.0
+        version: 2.16.0
       '@ridrs/contracts':
         specifier: workspace:*
         version: link:../contracts
@@ -514,6 +517,12 @@ importers:
         specifier: workspace:*
         version: link:../../packages/workout
 
+  plugins/control-freewheel:
+    dependencies:
+      '@ridrs/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+
   plugins/control-virtual-gears:
     dependencies:
       '@ridrs/contracts':
@@ -579,6 +588,9 @@ importers:
 
   plugins/device-ftms-trainer:
     dependencies:
+      '@bufbuild/protobuf':
+        specifier: 2.16.0
+        version: 2.16.0
       '@ridrs/ble-peripheral':
         specifier: workspace:*
         version: link:../../packages/ble-peripheral
@@ -705,6 +717,15 @@ importers:
       '@ridrs/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+
+  plugins/metric-trainer-speed:
+    dependencies:
+      '@ridrs/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@ridrs/metric-source':
+        specifier: workspace:*
+        version: link:../../packages/metric-source
 
   plugins/music-driver-ui:
     dependencies:

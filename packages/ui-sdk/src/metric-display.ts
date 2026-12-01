@@ -39,6 +39,7 @@ const PRECISION: Record<MetricUnit, number> = {
   rpm: 0,
   bpm: 0,
   'W/bpm': 2,
+  'm/s': 1,
 };
 
 /**
