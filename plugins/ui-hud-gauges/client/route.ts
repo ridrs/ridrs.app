@@ -300,13 +300,15 @@ export function profileYAt(line: readonly Point[], x: number): number | undefine
 /**
  * The elevation profile of a route `distance` m long from its evenly spaced elevations, as
  * stretches between neighbouring samples in a `width` × `height` drawing, each coloured by its
- * gradient; and the line along their tops.
+ * gradient and reaching down to `ground` (the drawing's foot unless the ground goes on below it);
+ * and the line along their tops.
  */
 export function profileOf(
   elevations: readonly number[],
   distance: number,
   width: number,
   height: number,
+  ground = height,
 ): { readonly stretches: ProfileStretch[]; readonly line: Point[] } {
   if (elevations.length < 2) return { stretches: [], line: [] };
   const low = Math.min(...elevations);
@@ -324,7 +326,7 @@ export function profileOf(
     const start = line[i] as Point;
     const grade = step > 0 ? (((elevations[i + 1] ?? 0) - (elevations[i] ?? 0)) / step) * 100 : 0;
     return {
-      polygon: polyline([start, end, { x: end.x, y: height }, { x: start.x, y: height }]),
+      polygon: polyline([start, end, { x: end.x, y: ground }, { x: start.x, y: ground }]),
       colour: gradeColour(grade),
       from: i / (elevations.length - 1),
       to: (i + 1) / (elevations.length - 1),

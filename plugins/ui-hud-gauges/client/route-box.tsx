@@ -21,6 +21,7 @@ import {
   fitPlaces,
   indexAtDistance,
   measureTrack,
+  type Point,
   polyline,
   profileOf,
   profileYAt,
@@ -37,6 +38,26 @@ const PROFILE = { width: WIDTH, height: 76 } as const;
  * rather than over it, with a little space above.
  */
 const PROFILE_FOOT = 18;
+/** How far the ground's colour bands go on below the profile's drawing: through the attribution strip. */
+const GROUND_BELOW = PROFILE_FOOT;
+/** The drawing with the ground below it. */
+const DRAWN = PROFILE.height + GROUND_BELOW;
+/**
+ * The ground is solid at the elevation line and eases, over this depth below it, to `GROUND_LOW`
+ * of its strength. Steps of 2 px, each a copy of the line moved down, so it follows the line.
+ */
+const GROUND_EASE = 32;
+const GROUND_LOW = 0.3;
+const GROUND_STEPS = Array.from({ length: GROUND_EASE / 2 + 1 }, (_, i) => i * 2);
+
+/** The ground from `depth` below the elevation line down to `foot`, as SVG points. */
+function groundBelow(line: readonly Point[], depth: number, foot: number): string {
+  const first = line[0];
+  const last = line.at(-1);
+  if (first === undefined || last === undefined) return '';
+  const moved = line.map((point) => ({ x: point.x, y: Math.min(point.y + depth, foot) }));
+  return polyline([...moved, { x: last.x, y: foot }, { x: first.x, y: foot }]);
+}
 /** Points of the track the map draws at most: enough for its size, cheap to redraw. */
 const MAX_POINTS = 400;
 /** The lines of the map's ground grid; below the plane's foot it goes on under the profile. */
@@ -332,8 +353,9 @@ function RouteProfile({
   const id = useId().replace(/[^A-Za-z0-9-]/g, '');
   const fadeId = `route-fade-${id}`;
   const maskId = `route-mask-${id}`;
+  const lineMaskId = `route-line-mask-${id}`;
   const { stretches, line } = useMemo(
-    () => profileOf(offer.sparkline ?? [], offer.distance, PROFILE.width, PROFILE.height),
+    () => profileOf(offer.sparkline ?? [], offer.distance, PROFILE.width, PROFILE.height, DRAWN),
     [offer],
   );
   const at =
@@ -362,45 +384,74 @@ function RouteProfile({
       }}
     >
       <svg
-        viewBox={`0 0 ${PROFILE.width} ${PROFILE.height}`}
+        viewBox={`0 0 ${PROFILE.width} ${DRAWN}`}
         width="100%"
-        height={PROFILE.height}
+        height={DRAWN}
         aria-hidden="true"
         style={{ display: 'block' }}
       >
         <defs>
-          <linearGradient id={fadeId} x1="0" y1="0" x2="0" y2="1">
-            {/* Solid most of the way down; it fades out only near the foot, above the attribution strip. */}
-            <stop offset="0%" stopColor="#ffffff" stopOpacity={0.92} />
-            <stop offset="65%" stopColor="#ffffff" stopOpacity={0.7} />
+          {/* Below the elevation line: solid at it, easing to GROUND_LOW over GROUND_EASE. The mask reads
+              brightness; each step is opaque and covers the one above it from its depth on. */}
+          <mask
+            id={lineMaskId}
+            maskUnits="userSpaceOnUse"
+            x={0}
+            y={0}
+            width={PROFILE.width}
+            height={DRAWN}
+            style={{ colorInterpolation: 'sRGB' }}
+          >
+            {GROUND_STEPS.map((depth) => {
+              const level = Math.round(255 * (1 - ((1 - GROUND_LOW) * depth) / GROUND_EASE));
+              return (
+                <polygon
+                  key={depth}
+                  points={groundBelow(line, depth, DRAWN)}
+                  fill={`rgb(${level} ${level} ${level})`}
+                />
+              );
+            })}
+          </mask>
+          {/* At the foot, below the lowest the line can reach: one soft fade out, through the attribution strip. */}
+          <linearGradient id={fadeId} gradientUnits="userSpaceOnUse" x1={0} y1={PROFILE.height} x2={0} y2={DRAWN}>
+            <stop offset="0%" stopColor="#ffffff" stopOpacity={1} />
+            <stop offset="40%" stopColor="#ffffff" stopOpacity={0.35} />
             <stop offset="100%" stopColor="#ffffff" stopOpacity={0} />
           </linearGradient>
-          <mask id={maskId}>
-            <rect x={0} y={0} width={PROFILE.width} height={PROFILE.height} fill={`url(#${fadeId})`} />
+          <mask id={maskId} maskUnits="userSpaceOnUse" x={0} y={0} width={PROFILE.width} height={DRAWN}>
+            <rect x={0} y={0} width={PROFILE.width} height={DRAWN} fill={`url(#${fadeId})`} />
           </mask>
         </defs>
         <g mask={`url(#${maskId})`}>
-          {/* Opacity per group, not per stretch: where neighbouring stretches overlap, no darker seam shows. */}
-          {[
-            { key: 'ahead', ridden: false, opacity: 0.78 },
-            { key: 'ridden', ridden: true, opacity: 1 },
-          ].map((part) => (
-            <g key={part.key} opacity={part.opacity}>
-              {stretches
-                .filter((stretch) => (at !== undefined && stretch.to <= at) === part.ridden)
-                .map((stretch) => (
-                  <polygon
-                    key={stretch.from}
-                    points={stretch.polygon}
-                    fill={stretch.colour}
-                    stroke={stretch.colour}
-                    strokeWidth={0.6}
-                  />
-                ))}
-            </g>
+          <g mask={`url(#${lineMaskId})`}>
+          {stretches.map((stretch) => (
+            <polygon
+              key={stretch.from}
+              points={stretch.polygon}
+              fill={stretch.colour}
+              stroke={stretch.colour}
+              strokeWidth={0.6}
+            />
           ))}
+          {/* The part ahead is shaded, not see-through; one group, so no seams show where stretches meet. */}
+          <g opacity={0.28}>
+            {stretches
+              .filter((stretch) => at === undefined || stretch.to > at)
+              .map((stretch) => (
+                <polygon
+                  key={stretch.from}
+                  points={stretch.polygon}
+                  fill="#080d16"
+                  stroke="#080d16"
+                  strokeWidth={0.6}
+                />
+              ))}
+          </g>
+          </g>
         </g>
         <polyline
+          data-testid="route-profile-line"
           points={polyline(line)}
           fill="none"
           stroke="rgb(255 255 255 / .88)"
@@ -414,7 +465,7 @@ function RouteProfile({
               x1={x}
               y1={riderY}
               x2={x}
-              y2={PROFILE.height}
+              y2={DRAWN}
               stroke="var(--ridrs-accent)"
               strokeWidth={1.4}
             />

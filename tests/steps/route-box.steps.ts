@@ -182,17 +182,41 @@ Then(
   },
 );
 
+function ys(points: string | null): number[] {
+  return (points ?? '')
+    .trim()
+    .split(/\s+/)
+    .map((pair) => Number(pair.split(',')[1]));
+}
+
+async function profileDrawing(world: RidrsWorld) {
+  const profile = await within(await box(world)).findByTestId('route-profile');
+  const line = within(profile).getByTestId('route-profile-line');
+  return { profile, lowest: Math.max(...ys(line.getAttribute('points'))) };
+}
+
 Then(
-  'the route profile leaves a strip of at least {int} px below its elevation drawing',
+  'the route profile keeps its elevation line at least {int} px above its foot',
   async function (this: RidrsWorld, strip: number) {
-    const profile = await within(await box(this)).findByTestId('route-profile');
-    const drawing = profile.querySelector('svg');
-    assert.ok(drawing, 'Expected the elevation drawing');
-    const total = Number.parseFloat(profile.style.height);
-    const drawn = Number.parseFloat(drawing.getAttribute('height') ?? '');
+    const { profile, lowest } = await profileDrawing(this);
+    const foot = Number.parseFloat(profile.style.height);
     assert.ok(
-      total - drawn >= strip,
-      `Expected at least ${strip} px below the drawing, got ${total - drawn} (profile ${total}, drawing ${drawn})`,
+      foot - lowest >= strip,
+      `Expected at least ${strip} px below the elevation line, got ${foot - lowest} (foot ${foot}, line down to ${lowest})`,
+    );
+  },
+);
+
+Then(
+  "the route profile's ground reaches at least {int} px below the lowest point of its elevation line",
+  async function (this: RidrsWorld, below: number) {
+    const { profile, lowest } = await profileDrawing(this);
+    const ground = Math.max(
+      ...[...profile.querySelectorAll('polygon')].flatMap((p) => ys(p.getAttribute('points'))),
+    );
+    assert.ok(
+      ground - lowest >= below,
+      `Expected the ground ${below} px below the elevation line, got ${ground - lowest} (ground ${ground}, line ${lowest})`,
     );
   },
 );
