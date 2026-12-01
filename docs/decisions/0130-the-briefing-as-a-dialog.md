@@ -1,13 +1,13 @@
 <!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
 
-# ADR 0127: The Briefing as a Dialog
+# ADR 0130: The Briefing as a Dialog
 
 Status: proposed on 2026-11-30, asked for by the maintainer with a picture of the redesigned briefing. Builds on [ADR 0071](0071-global-screens-in-a-dialog-over-the-page.md) and [ADR 0083](0083-ui-capabilities-with-typed-input.md).
 
 ## Decision
 
 - **A page that looks like a dialog.** The shell has one dialog over the page. Were the briefing in it, opening the pairing would replace the briefing and lose the rider's choices. So it stays a page (`screens`) and draws its own dialog. The layout names it in `modals`: the main screen then makes its bar inert, so the focus never goes behind the dialog (AGENTS.md rule 12), and keeps its backdrop. The pairing still opens over the briefing.
-- **Route and workout, no bicycle.** Each has one row with its preview. The maintainer removed the bicycle's row: the bicycle is chosen in the garage, before the briefing. The briefing still remembers its name with the last choice.
+- **Route and workout, no bicycle.** Each has one row with its preview. The maintainer removed the bicycle's row: the bicycle is chosen in the garage, before the briefing. The briefing still remembers its name with the last choice. AGENTS.md rule 12 names the garage for choosing the bicycle on the ride path.
 - **A profile for a panel.** `ui.route-profile` has a third variant, `panel`: the real elevations fill the container, with a pin on each categorised summit. The workout's chart is `micro`, its height set by `--wc-micro-height`, so it brings no figures of its own.
 - **Difficulty.** A workout is rated by its TSS (moderate from 50, hard from 100, extreme from 150), as it sets the effort. Without a workout the route's own level counts, else its km plus a km per 25 m climbed (from 40, 100 and 250). Where nothing is known there is a dash.
 - **Only what configures or starts the ride.** Below the summary there is nothing. TSS, the time per zone and the note about a workout and a route of different lengths are gone; TSS and the zones stay in the workout's details. Only a refused start (no FTP, no power zones) is still explained there, as the rider could not start otherwise. The devices and the download stand in the footer.

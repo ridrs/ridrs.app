@@ -30,7 +30,7 @@ export const layoutSchema = z
       }),
     ),
     screens: z.array(uiPathSchema).default([]),
-    /** Those of `screens` that draw themselves as a dialog: the bar is out of reach behind them (ADR 0127). */
+    /** Those of `screens` that draw themselves as a dialog: the bar is out of reach behind them (ADR 0130). */
     modals: z.array(uiPathSchema).default([]),
     dialogs: z.array(uiPathSchema).default([]),
     /** Layers over everything the main screen shows, such as the one of dragged files (ADR 0093). */

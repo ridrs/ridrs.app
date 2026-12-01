@@ -50,7 +50,7 @@ function contributionsIn(slot: HTMLElement): string[] {
 
 /**
  * The modal dialog a screen is shown in over the page, if one is open. A page that draws itself as
- * a dialog (the briefing, ADR 0127) lies inside its screen: it is the page, not a dialog over it.
+ * a dialog (the briefing, ADR 0130) lies inside its screen: it is the page, not a dialog over it.
  */
 const openDialog = (root: HTMLElement) =>
   [...root.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"]:not([hidden])')].find(

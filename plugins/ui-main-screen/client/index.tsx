@@ -353,7 +353,7 @@ function MainScreenView({ ctx, layout, view }: { readonly ctx: UiContext; readon
     [ctx, onMain],
   );
   const framing = shown !== undefined && layout.screens.includes(shown.page);
-  // A modal screen covers the bar; its stage shows the backdrop, dimmed, behind the dialog (ADR 0127).
+  // A modal screen covers the bar; its stage shows the backdrop, dimmed, behind the dialog (ADR 0130).
   const modal = framing && layout.modals.includes(shown.page);
   const open = shown !== undefined && shown.screen !== shown.page && layout.dialogs.includes(shown.screen);
 
