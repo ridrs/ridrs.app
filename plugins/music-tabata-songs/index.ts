@@ -101,7 +101,8 @@ export default definePlugin({
       }
       for (const song of found) {
         songs.set(song.videoId, song);
-        if (media && (await media.exists(mediaPath(song.videoId))))
+        // The drive of the media may not be connected (ADR 0131): the songs are listed all the same.
+        if (media && (await media.exists(mediaPath(song.videoId)).catch(() => false)))
           audio.set(song.videoId, { state: 'ready', url: media.url(mediaPath(song.videoId)) });
         show(song.videoId);
       }

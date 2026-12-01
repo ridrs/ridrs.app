@@ -57,6 +57,16 @@ fn content_type(path: &str) -> &'static str {
     }
 }
 
+/// The media path a request names; `None` where its escapes are broken.
+pub fn media_path(request: &Request<Vec<u8>>) -> Option<String> {
+    percent_decode(request.uri().path().trim_start_matches('/'))
+}
+
+/// Whether `path` can name media at all.
+pub fn valid(path: &str) -> bool {
+    resolve(Path::new(""), path).is_ok()
+}
+
 /// The answer to a request for the media below `root`.
 pub fn respond(root: &Path, request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
     if request.method() == Method::OPTIONS {
@@ -69,8 +79,7 @@ pub fn respond(root: &Path, request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
     if request.method() != Method::GET && request.method() != Method::HEAD {
         return empty(StatusCode::METHOD_NOT_ALLOWED);
     }
-    let raw = request.uri().path().trim_start_matches('/');
-    let path = match percent_decode(raw) {
+    let path = match media_path(request) {
         Some(path) => path,
         None => return empty(StatusCode::BAD_REQUEST),
     };

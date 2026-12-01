@@ -10,6 +10,9 @@ const SCHEME = 'ridrs-media';
  * `storage.media` in the native app: `media` in the app data directory, through the app's
  * `media_*` commands (crates/ridrs-media). The app's `ridrs-media://` scheme serves its files to
  * the WebView by range; a URL names the media path, never a path of the device (ADR 0067).
+ *
+ * `location` stays below `root` also where the rider chose another place for videos and music:
+ * `process_run` turns such an argument into where that media lies as the program starts (ADR 0131).
  */
 export function createTauriMediaFiles(root: string): MediaFiles {
   const location = (path: string) => `${root}/${assertAppFilePath(path)}`;

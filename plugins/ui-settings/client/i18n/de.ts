@@ -55,6 +55,19 @@ export const de: Messages = {
   riding: 'Eine Fahrt läuft: Eine neue Quelle gilt ab der nächsten Fahrt.',
   placeholder:
     'Einheiten, Töne und Glättung werden noch nicht ausgewertet; die Fahrt bleibt bei metrischen Einheiten.',
+  mediaPlace: {
+    title: 'Heruntergeladene Medien',
+    intro:
+      'Hier speichert ridrs Videos und Musik. An einen neuen Ort ziehen alle Medien sofort um; du kannst sie währenddessen weiter nutzen.',
+    device: 'Auf diesem Gerät',
+    folder: 'In deinem Ordner',
+    choose: 'Ordner wählen…',
+    useDevice: 'Zurück auf dieses Gerät',
+    moveOn: 'Rest verschieben',
+    moving: 'Die Medien werden hierher verschoben. Den Fortschritt siehst du unter Jobs.',
+    rest: 'Einige Medien liegen noch am vorigen Ort. Du kannst sie von dort weiter nutzen.',
+    notConnected: 'Nicht verbunden. Schließ das Laufwerk an und starte ridrs neu.',
+  },
   tabs: { general: 'Allgemein', controller: 'Controller', plugins: 'Plugins' },
   plugins: {
     intro: 'Die Plugins von ridrs und die, die du installiert hast. Zieh das ZIP eines Plugins auf das Fenster, um es zu installieren.',

@@ -1,19 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 //! The Tauri commands of `storage-media-tauri`, `data-fetch-tauri` and `data-archive-tauri`. The
-//! media root is `media` in the app data directory; the `ridrs-media://` scheme (protocol.rs)
-//! serves it to the WebView, by range for the video world.
+//! media root is `media` in the app data directory, or for videos and music the place the rider
+//! chose (place.rs, ADR 0131); the `ridrs-media://` scheme (protocol.rs) serves it to the WebView,
+//! by range for the video world.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use tauri::ipc::{Channel, Response};
 use tauri::{AppHandle, Manager, State};
 
+use crate::place::{Held, Place, Places};
 use crate::{archive, fetch, files, paths, ride};
 
 /// The HTTP client of all downloads and the cancel flags of the running ones, by job id.
@@ -21,6 +23,16 @@ use crate::{archive, fetch, files, paths, ride};
 pub struct MediaState {
     client: reqwest::Client,
     running: Mutex<HashMap<String, Arc<AtomicBool>>>,
+    places: OnceLock<Arc<Places>>,
+    moving: Mutex<Option<Arc<Moving>>>,
+}
+
+/// The move of the media under way (ADR 0131). It outlives a reload of the page: the page's next
+/// `media_place_move` joins it (as ADR 0112 for programs).
+struct Moving {
+    listener: Mutex<Channel<Progress>>,
+    result: Mutex<Option<Result<bool, String>>>,
+    ended: Condvar,
 }
 
 /// How far a download, a copy or an unpacking is, at most four times a second.
@@ -43,40 +55,134 @@ pub fn throttled(channel: Channel<Progress>) -> impl FnMut(u64, Option<u64>) {
     }
 }
 
-/// `media` in the app data directory: the root of every media path.
-pub fn root(app: &AppHandle) -> Result<PathBuf, String> {
-    Ok(app.path().app_data_dir().map_err(|e| e.to_string())?.join("media"))
+/// Where the media lies (place.rs): `media` in the app data directory, or where the rider chose.
+pub fn places(app: &AppHandle) -> Result<Arc<Places>, String> {
+    let data = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let open = || Arc::new(Places::new(data.join("media"), data.join("media-place.json")));
+    Ok(app.state::<MediaState>().places.get_or_init(open).clone())
 }
 
-/// The media root on this device, for `MediaFiles.location` and the asset URLs.
+/// The root the media path lies below now; it stays there until the answer is dropped.
+pub fn hold(app: &AppHandle, path: &str) -> Result<Held, String> {
+    places(app)?.hold(path)
+}
+
+/// The app's own media folder, for `MediaFiles.location`, wherever the media lies (ADR 0131).
 #[tauri::command]
 pub fn media_root(app: AppHandle) -> Result<String, String> {
-    let root = root(&app)?;
+    let root: PathBuf = places(&app)?.device().to_path_buf();
     std::fs::create_dir_all(&root).map_err(|e| e.to_string())?;
     Ok(root.to_string_lossy().into_owned())
 }
 
+/// Where the videos and music lie (ADR 0131).
+#[tauri::command(async)]
+pub fn media_place(app: AppHandle) -> Result<Place, String> {
+    places(&app)?.read()
+}
+
+/// Makes the app's own folder their place; `media_place_choose` (in the app) asks for another.
+#[tauri::command(async)]
+pub fn media_place_device(app: AppHandle) -> Result<(), String> {
+    places(&app)?.use_device()
+}
+
+/// Moves what lies in the place before, or joins the move under way; answers once it ended,
+/// whether all was moved (`false` after `media_place_cancel`).
+#[tauri::command]
+pub async fn media_place_move(
+    app: AppHandle,
+    state: State<'_, MediaState>,
+    on_progress: Channel<Progress>,
+) -> Result<bool, String> {
+    let moving = {
+        let mut current = state.moving.lock().map_err(|e| e.to_string())?;
+        if let Some(moving) = current.as_ref() {
+            *moving.listener.lock().map_err(|e| e.to_string())? = on_progress;
+            moving.clone()
+        } else {
+            let places = places(&app)?;
+            places.prepare();
+            let moving = Arc::new(Moving {
+                listener: Mutex::new(on_progress),
+                result: Mutex::new(None),
+                ended: Condvar::new(),
+            });
+            *current = Some(moving.clone());
+            let run = moving.clone();
+            let app = app.clone();
+            std::thread::spawn(move || {
+                let mut last = Instant::now() - PROGRESS_INTERVAL;
+                // A panic, too, ends the move: no one waits for it forever.
+                let moved = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    places.move_rest(|received, size| {
+                        if last.elapsed() >= PROGRESS_INTERVAL || received == size {
+                            last = Instant::now();
+                            if let Ok(listener) = run.listener.lock() {
+                                let _ = listener.send(Progress { received, size: Some(size) });
+                            }
+                        }
+                    })
+                }));
+                // Over before its end is told: a move after it starts anew.
+                let state = app.state::<MediaState>();
+                *state.moving.lock().unwrap_or_else(|e| e.into_inner()) = None;
+                *run.result.lock().unwrap_or_else(|e| e.into_inner()) =
+                    Some(moved.unwrap_or_else(|_| Err("The move ended unexpectedly: restart ridrs".into())));
+                run.ended.notify_all();
+            });
+            moving
+        }
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut result = moving.result.lock().map_err(|e| e.to_string())?;
+        loop {
+            match result.as_ref() {
+                Some(result) => return result.clone(),
+                None => result = moving.ended.wait(result).map_err(|e| e.to_string())?,
+            }
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Stops the move under way; everything can still be used.
+#[tauri::command(async)]
+pub fn media_place_cancel(app: AppHandle) -> Result<(), String> {
+    places(&app)?.cancel();
+    Ok(())
+}
+
+/// Holds the move of the media, such as during a ride, or lets it go on.
+#[tauri::command(async)]
+pub fn media_place_pause(app: AppHandle, paused: bool) -> Result<(), String> {
+    places(&app)?.pause(paused);
+    Ok(())
+}
+
 #[tauri::command(async)]
 pub fn media_exists(app: AppHandle, path: String) -> Result<bool, String> {
-    files::exists(&root(&app)?, &path)
+    files::exists(hold(&app, &path)?.root(), &path)
 }
 
 /// Raw bytes, not a JSON array of numbers. Below a route's folder also an entry of its package
 /// (`ride.rs`, ADR 0094), whole up to `MAX_WHOLE`.
 #[tauri::command(async)]
 pub fn media_read(app: AppHandle, path: String) -> Result<Response, String> {
-    let root = root(&app)?;
-    if !paths::resolve(&root, &path)?.is_file() {
-        if let Some((folder, name)) = ride::package_entry(&root, &path)? {
-            return ride::read(&root, &folder, &name, crate::protocol::MAX_WHOLE).map(Response::new);
+    let held = hold(&app, &path)?;
+    let root = held.root();
+    if !paths::resolve(root, &path)?.is_file() {
+        if let Some((folder, name)) = ride::package_entry(root, &path)? {
+            return ride::read(root, &folder, &name, crate::protocol::MAX_WHOLE).map(Response::new);
         }
     }
-    files::read(&root, &path).map(Response::new)
+    files::read(root, &path).map(Response::new)
 }
 
 #[tauri::command(async)]
 pub fn media_write(app: AppHandle, path: String, bytes: Vec<u8>) -> Result<(), String> {
-    files::write(&root(&app)?, &path, &bytes)
+    files::write(hold(&app, &path)?.root(), &path, &bytes)
 }
 
 /// Writes the raw body of the request to the media path in its `x-media-path` header
@@ -92,17 +198,18 @@ pub fn media_write_raw(app: AppHandle, request: tauri::ipc::Request<'_>) -> Resu
         .and_then(|value| value.to_str().ok())
         .ok_or("media_write_raw needs the header x-media-path")?;
     let path = crate::protocol::percent_decode(header).ok_or("x-media-path is not percent-encoded UTF-8")?;
-    files::write(&root(&app)?, &path, bytes)
+    files::write(hold(&app, &path)?.root(), &path, bytes)
 }
 
 #[tauri::command(async)]
 pub fn media_move(app: AppHandle, from: String, to: String) -> Result<(), String> {
-    files::rename(&root(&app)?, &from, &to)
+    let (held, _target) = places(&app)?.hold_both(&from, &to)?;
+    files::rename(held.root(), &from, &to)
 }
 
 #[tauri::command(async)]
 pub fn media_remove(app: AppHandle, path: String) -> Result<(), String> {
-    files::remove(&root(&app)?, &path)
+    files::remove(hold(&app, &path)?.root(), &path)
 }
 
 /// An entry of a video route's folder, as `MediaFiles.entries` names it.
@@ -119,11 +226,20 @@ pub struct MediaEntry {
 /// folder has none.
 #[tauri::command(async)]
 pub fn media_entries(app: AppHandle, folder: String) -> Result<Vec<MediaEntry>, String> {
-    let root = root(&app)?;
-    if !paths::resolve(&root, &folder)?.is_dir() {
-        return Ok(Vec::new());
+    let places = places(&app)?;
+    // A folder above the routes is spread over two places while its routes are moved (ADR 0131).
+    let held = if Places::in_one_place(&folder) { Some(places.hold(&folder)?) } else { None };
+    let roots = match &held {
+        Some(held) => vec![held.root().to_path_buf()],
+        None => places.spread(&folder)?,
+    };
+    let mut entries = Vec::new();
+    for root in &roots {
+        if paths::resolve(root, &folder)?.is_dir() {
+            entries.extend(ride::entries(root, &folder)?);
+        }
     }
-    Ok(ride::entries(&root, &folder)?
+    Ok(entries
         .into_iter()
         .map(|entry| {
             let stored = match entry.place {
@@ -152,7 +268,9 @@ pub async fn media_fetch(
     if !url.starts_with("https://") {
         return Err(format!("{url}: only https downloads"));
     }
-    let target = paths::resolve(&root(&app)?, &target)?;
+    // Held until the download ends: it writes where its route lies (ADR 0131).
+    let held = hold(&app, &target)?;
+    let target = paths::resolve(held.root(), &target)?;
     let cancel = Arc::new(AtomicBool::new(false));
     state.running.lock().map_err(|e| e.to_string())?.insert(job.clone(), cancel.clone());
     let result = fetch::fetch(
@@ -186,10 +304,12 @@ pub async fn media_extract(
     directory: String,
     on_progress: Channel<Progress>,
 ) -> Result<Vec<String>, String> {
-    let root = root(&app)?;
+    // The archive lies beside the folder, in its unit, or in the folder itself.
+    let (held, target) = places(&app)?.hold_both(&archive, &directory)?;
     let mut progress = throttled(on_progress);
     tauri::async_runtime::spawn_blocking(move || {
-        archive::extract(&root, &archive, &directory, |received, size| progress(received, Some(size)))
+        let _target = target;
+        archive::extract(held.root(), &archive, &directory, |received, size| progress(received, Some(size)))
     })
         .await
         .map_err(|e| e.to_string())?

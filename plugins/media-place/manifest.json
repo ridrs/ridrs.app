@@ -1,0 +1,16 @@
+{
+  "id": "media-place",
+  "name": "Place of downloaded media",
+  "version": "0.1.0",
+  "types": ["storage"],
+  "provides": [],
+  "requires": [],
+  "optionalRequires": ["storage.media-places"],
+  "entry": "index.ts",
+  "state": {
+    "owns": ["storage.media-place", "job.entry"]
+  },
+  "services": {
+    "provides": ["storage.set-media-place", "job.cancel", "job.dismiss"]
+  }
+}

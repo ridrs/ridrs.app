@@ -334,6 +334,15 @@ export {
   pluginIdSchema,
 } from './manifest.ts';
 export {
+  MEDIA_PLACE_KEY,
+  type MediaPlace,
+  type MediaPlaces,
+  mediaPlaceSchema,
+  mediaPlaceSetService,
+  mediaPlaceState,
+  mediaPlacesCapability,
+} from './media-place.ts';
+export {
   cadenceMetricReadingSchema,
   heartRateMetricReadingSchema,
   type MetricCapability,

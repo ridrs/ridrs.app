@@ -73,9 +73,10 @@ pub fn video_interpolate(
     target: String,
     on_progress: Channel<f64>,
 ) -> Result<Interpolated, String> {
-    let root = media::root(&app)?;
-    let video = resolve(&root, &video)?;
-    let target = resolve(&root, &target)?;
+    // Both stay where they are until the program ends (ADR 0131).
+    let (video_held, target_held) = (media::hold(&app, &video)?, media::hold(&app, &target)?);
+    let video = resolve(video_held.root(), &video)?;
+    let target = resolve(target_held.root(), &target)?;
     if let Some(folder) = target.parent() {
         std::fs::create_dir_all(folder).map_err(|e| e.to_string())?;
     }

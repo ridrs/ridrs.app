@@ -5,9 +5,9 @@ import type { Messages } from './en.ts';
 export const de: Messages = {
   jobs: 'Jobs',
   running: (count: number) => (count === 1 ? '1 Job läuft' : `${count} Jobs laufen`),
-  intro: 'Was die App im Hintergrund tut: Downloads und die Zwischenframes heruntergeladener Videos.',
+  intro: 'Was die App im Hintergrund tut: Downloads, die Zwischenframes heruntergeladener Videos und das Verschieben der Medien an einen anderen Ort.',
   empty: 'Im Hintergrund läuft nichts.',
-  kinds: { download: 'Download', refine: 'Zwischenframes' },
+  kinds: { download: 'Download', refine: 'Zwischenframes', 'move-media': 'Videos und Musik verschieben' },
   queued: 'Wartet',
   paused: 'Pausiert, solange du fährst',
   done: 'Fertig',

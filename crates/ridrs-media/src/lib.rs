@@ -11,5 +11,6 @@ pub mod fetch;
 pub mod files;
 pub mod paths;
 pub mod peek;
+pub mod place;
 pub mod protocol;
 pub mod ride;

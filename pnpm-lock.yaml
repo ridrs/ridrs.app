@@ -667,6 +667,12 @@ importers:
         specifier: workspace:*
         version: link:../../packages/workout
 
+  plugins/media-place:
+    dependencies:
+      '@ridrs/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+
   plugins/metric-cadence:
     dependencies:
       '@ridrs/contracts':

@@ -63,7 +63,8 @@
       "training.account",
       "training.calendar",
       "training.library",
-      "plugins.list"
+      "plugins.list",
+      "storage.media-place"
     ],
     "calls": [
       "app.set-language",
@@ -71,7 +72,8 @@
       "data.toggle-upload",
       "controller.set-bindings",
       "plugins.set-enabled",
-      "plugins.remove"
+      "plugins.remove",
+      "storage.set-media-place"
     ]
   }
 }

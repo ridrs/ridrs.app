@@ -54,6 +54,18 @@ export const en = {
     })[status],
   riding: 'A ride is under way: a new source applies from the next ride.',
   placeholder: 'Units, sounds and smoothing are not read yet; the ride keeps metric units.',
+  mediaPlace: {
+    title: 'Downloaded media',
+    intro: 'Where ridrs keeps videos and music. All media moves to a new place at once; you can keep using it meanwhile.',
+    device: 'On this device',
+    folder: 'In your folder',
+    choose: 'Choose folder…',
+    useDevice: 'Move back to this device',
+    moveOn: 'Move the rest',
+    moving: 'Moving the media here. See Jobs for the progress.',
+    rest: 'Some media still lies in the place before. You can use it from there.',
+    notConnected: 'Not connected. Connect the drive and restart ridrs.',
+  },
   tabs: { general: 'General', controller: 'Controller', plugins: 'Plugins' },
   plugins: {
     intro: 'The plugins of ridrs and the ones you installed. Drag the ZIP of a plugin onto the window to install it.',

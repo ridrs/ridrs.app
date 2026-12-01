@@ -6,6 +6,7 @@ mod debug_snapshot;
 mod keep_awake;
 mod media_drop;
 mod media_pick;
+mod media_place;
 mod process_run;
 mod video_interpolate;
 mod ride_screenshot;
@@ -49,12 +50,18 @@ pub fn run() {
         .register_asynchronous_uri_scheme_protocol(media_protocol::SCHEME, |context, request, responder| {
             let app = context.app_handle().clone();
             tauri::async_runtime::spawn_blocking(move || {
-                let response = match media::root(&app) {
-                    Ok(root) => media_protocol::respond(&root, &request),
+                // A path that is none is answered by the scheme itself, whatever the root.
+                let path = media_protocol::media_path(&request).unwrap_or_default();
+                let held = media::places(&app).and_then(|places| match places.hold(&path) {
+                    Err(_) if !media_protocol::valid(&path) => Ok((places.device().to_path_buf(), None)),
+                    held => held.map(|held| (held.root().to_path_buf(), Some(held))),
+                });
+                let response = match &held {
+                    Ok((root, _held)) => media_protocol::respond(root, &request),
                     Err(error) => tauri::http::Response::builder()
                         .status(500)
                         .header("Access-Control-Allow-Origin", "*")
-                        .body(error.into_bytes())
+                        .body(error.clone().into_bytes())
                         .expect("a valid response"),
                 };
                 responder.respond(response);
@@ -111,6 +118,12 @@ pub fn run() {
             secrets::secret_remove,
             media::media_root,
             media::media_exists,
+            media::media_place,
+            media::media_place_device,
+            media::media_place_move,
+            media::media_place_cancel,
+            media::media_place_pause,
+            media_place::media_place_choose,
             media::media_read,
             media::media_write,
             media::media_write_raw,

@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
-use ridrs_media::commands::{root, throttled, Progress};
+use ridrs_media::commands::{hold, throttled, Progress};
 use ridrs_media::peek::{self, Peeked};
 use ridrs_media::archive;
 use ridrs_media::paths;
@@ -193,11 +193,10 @@ pub async fn media_pick_extract(
     on_progress: Channel<Progress>,
 ) -> Result<(), String> {
     let from = take(&state, &token)?;
-    let root = root(&app)?;
-    paths::resolve(&root, &directory)?;
+    let held = hold(&app, &directory)?;
     let mut progress = throttled(on_progress);
     tauri::async_runtime::spawn_blocking(move || {
-        archive::extract_from(&root, &from, &directory, |received, size| progress(received, Some(size))).map(|_| ())
+        archive::extract_from(held.root(), &from, &directory, |received, size| progress(received, Some(size))).map(|_| ())
     })
     .await
     .map_err(|e| e.to_string())?
@@ -214,9 +213,14 @@ pub async fn media_pick_copy(
     on_progress: Channel<Progress>,
 ) -> Result<(), String> {
     let from = take(&state, &token)?;
-    let to = paths::resolve(&root(&app)?, &target)?;
+    let held = hold(&app, &target)?;
+    let to = paths::resolve(held.root(), &target)?;
     let progress = throttled(on_progress);
-    tauri::async_runtime::spawn_blocking(move || copy(&from, &to, progress))
+    tauri::async_runtime::spawn_blocking(move || {
+        // Its route stays where it is until the copy ends (ADR 0131).
+        let _held = held;
+        copy(&from, &to, progress)
+    })
     .await
     .map_err(|e| e.to_string())?
 }

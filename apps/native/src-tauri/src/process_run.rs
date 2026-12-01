@@ -4,6 +4,7 @@
 //! started without a shell. The grants are the rider's plugin choices in the app files
 //! (`config/plugin-choices.json`), read anew for every program; a program is found on the `PATH`
 //! and where a GUI app's minimal `PATH` misses it (Homebrew, `/usr/local/bin`, `~/.local/bin`).
+//! A path below the app's media folder becomes where that media lies (ADR 0131).
 //! Its lines go to a channel; `process_cancel` ends it. A program under a key outlives a reload of
 //! the page: `process_attach` finds it again (ADR 0112).
 
@@ -13,6 +14,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Condvar, Mutex};
 
+use ridrs_media::commands as media;
 use serde::{Deserialize, Serialize};
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State};
@@ -235,6 +237,8 @@ pub fn process_run(
     if !valid_name(&program) || !granted(&read_choices(&app)).contains(&program) {
         return Err(format!("No installed plugin was granted the program \"{program}\""));
     }
+    // The media it writes stays there until it ends.
+    let (args, _held) = media::places(&app)?.hold_arguments(args)?;
     state.run(&id, key, on_line, || {
         let path = find(&program, &search_folders()).ok_or_else(|| format!("The program \"{program}\" was not found"))?;
         Command::new(path)

@@ -27,6 +27,7 @@ import { appVersion } from './about.generated.ts';
 import { ControllerTab } from './controller-tab.tsx';
 import { PluginsTab } from './plugins-tab.tsx';
 import { messages } from './i18n/index.ts';
+import { MediaPlaceSection } from './media-place.tsx';
 import { type Chosen, LicensesPage } from './licenses-page.tsx';
 
 /** Where the source code of ridrs is offered (AGPL-3.0 section 13). */
@@ -363,6 +364,7 @@ function SettingsView({ ctx }: { readonly ctx: UiContext }) {
                 <UploadTargetsRow ctx={ctx} name={text.rideUploads} />
                 {riding ? <p className="pv-muted">{text.riding}</p> : null}
               </section>
+              <MediaPlaceSection ctx={ctx} />
               <section className="pv-section">
                 <div className="pv-row">
                   <button

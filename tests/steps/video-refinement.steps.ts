@@ -236,8 +236,10 @@ Then('the test interpolator was asked for no stretch since', function (this: Rid
 
 /** Tells the plugins the ride's state, as the activity session does. */
 async function rideState(world: RidrsWorld, state: ActivityState): Promise<void> {
-  const ctx = world.ensureHost().getPluginContext(PROBE);
-  assert.ok(ctx, `Expected plugin "${PROBE}" to be running`);
+  // The probe of the interpolator, or of the media place (ADR 0131), whichever the scenario has.
+  const host = world.ensureHost();
+  const ctx = host.getPluginContext(PROBE) ?? host.getPluginContext('test-media-places');
+  assert.ok(ctx, 'Expected a probe plugin to be running');
   // From outside the host, as the activity session's state reaches the plugins: an external input.
   ctx.inputs.accept(world.getEventDefinition(activityStateChangedEvent.id), state);
   await world.settle();
