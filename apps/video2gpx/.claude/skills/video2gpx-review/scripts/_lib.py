@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Shared helpers of the video2gpx-review scripts. Run every script with the research venv's python
-(numpy, scipy, pyproj, matplotlib); the rsm package is imported read-only from the runner worktree (or --rsm / V2G_RSM)."""
+(numpy, scipy, pyproj, matplotlib); the rsm package is used read-only, by default the newest one (see rsm_dir, --rsm, V2G_RSM)."""
 from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -27,15 +28,32 @@ def _ridrs() -> Path:
 RIDRS = _ridrs()                                     # .../Ridrs
 RUNS = RIDRS / "video2gpx-runs"
 SUITE = Path(os.environ.get("V2G_SUITE") or RUNS / "_testsuite")   # V2G_SUITE: a scratch suite for trying things out
-DEFAULT_RSM = RIDRS / "ridrs_app-worktrees/video2gpx-runner/apps/video2gpx/research/route-shape-matching"
+_RSM = "apps/video2gpx/research/route-shape-matching"
+# newest: what video2gpx-yt.sh runs, moved to main before every run. It analyses the runs.
+# reference: never moved. Only the baselines of the snippet suite come from it, so that old and new results stay comparable.
+NAMED_RSM = dict(newest=RIDRS / "ridrs_app-worktrees/video2gpx-app" / _RSM,
+                 reference=RIDRS / "ridrs_app-worktrees/video2gpx-runner" / _RSM)
 OSM_DIR = Path.home() / "Library/Application Support/org.video2gpx.app/osm"
 
 
-def rsm_dir(arg: str | None = None) -> Path:
-    d = Path(arg or os.environ.get("V2G_RSM") or DEFAULT_RSM).expanduser().resolve()
+def rsm_dir(arg: str | None = None, default: str = "newest") -> Path:
+    """the pipeline code to use: --rsm, else V2G_RSM, else the default; a directory, or the name newest or reference"""
+    want = arg or os.environ.get("V2G_RSM") or default
+    d = Path(NAMED_RSM.get(want, want)).expanduser().resolve()
     if not (d / "rsm" / "pipeline").is_dir():
-        sys.exit(f"not a route-shape-matching directory: {d}")
+        hint = "; video2gpx-yt.sh makes it" if want in NAMED_RSM else ""
+        sys.exit(f"not a route-shape-matching directory: {d}{hint}")
     return d
+
+
+def warn_other_code(run: Path, rsm: Path) -> None:
+    """says so when the run was made by another pipeline version than the code that analyses it"""
+    pj = jload(run / "project.json")
+    made = pj.get("pipeline_hash") or pj.get("code_hash")
+    code = jload(rsm / "rsm" / "pipeline" / "frozen.json").get("code_hash")
+    if made != code:
+        print(f"WARNING: this run was made by pipeline {made}, but is analysed with {code} ({rsm}). Run the video again with "
+              "video2gpx-yt.sh (it keeps this run), or review it as an old run and say so in the report.", file=sys.stderr)
 
 
 def use_rsm(arg: str | None = None) -> Path:
@@ -63,6 +81,16 @@ def jload(p: Path):
 def jdump(obj, p: Path):
     Path(p).parent.mkdir(parents=True, exist_ok=True)
     Path(p).write_text(json.dumps(obj, indent=1, ensure_ascii=False, default=float))
+
+
+def clone(src: Path, dst: Path) -> None:
+    """APFS clone (copy-on-write) of a file or folder; falls back to a plain copy"""
+    if dst.exists() or dst.is_symlink():
+        shutil.rmtree(dst) if dst.is_dir() and not dst.is_symlink() else dst.unlink()
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    args = ["cp", "-cR" if src.is_dir() else "-c", str(src), str(dst)]
+    if subprocess.run(args, capture_output=True).returncode != 0:
+        (shutil.copytree if src.is_dir() else shutil.copy2)(src, dst)
 
 
 def video_of(rd: Path) -> Path:

@@ -24,7 +24,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
-from _lib import SUITE, Path1D, ffmpeg, jdump, jload, run_dir, transformer, video_of  # noqa: E402
+from _lib import SUITE, Path1D, clone, ffmpeg, jdump, jload, run_dir, transformer, video_of  # noqa: E402
 
 
 def box_around(lat, lon, m):
@@ -151,6 +151,8 @@ def full_case(a):
     for k, f in (("start_bbox", "--start-bbox"), ("end_bbox", "--end-bbox")):
         if P.get(k):
             args += [f, box(P[k])]
+    # its own copy: run/ is replaced when the video is run again, and the case must keep the data its baseline was made with
+    clone(rd / "run", case / "seed")
     win = [[float(v) for v in w.split(",")] for w in a.no_backtrack_windows.split(";")] if a.no_backtrack_windows else []
     f0, f1 = map(float, a.focus.split(",")) if a.focus else (0.0, float(R["t"][-1]))
     sel = (R["t"] >= f0) & (R["t"] <= f1)
@@ -160,12 +162,12 @@ def full_case(a):
                     improve="focus_conf" if a.kind == "uncertain_correct" else None),
         source=dict(run=str(rd), youtube_id=rd.name, video=str(video_of(rd)), spot=a.spot, pipeline_hash=Pj.get("pipeline_hash"),
                     full_run_conf_focus=float(R["conf"][sel].mean()) if sel.any() else None),
-        video=str(video_of(rd)), seed_dir=str(rd / "run"), from_step=a.full_from, duration_s=float(R["t"][-1]),
+        video=str(video_of(rd)), seed_dir="seed", from_step=a.full_from, duration_s=float(R["t"][-1]),
         pbf=P["pbf"], bbox=[b[k] for k in ("south", "west", "north", "east")] if isinstance(b, dict) else b, start_bbox=None,
         vehicle=P.get("vehicle") or "auto", params=dict(intro_end=P.get("intro_end") or 0.01, decoys=P.get("decoys", 0)), args=args,
         focus=[f0, f1], checkpoints=[dict(cp, t_video=cp["t"]) for cp in cps])
     jdump(c, case / "case.json")
-    print(f"{case}: whole video seeded from {rd / 'run'}, rerun from {a.full_from}; {len(cps)} checkpoints, {len(win)} no-backtrack windows")
+    print(f"{case}: whole video seeded from a copy of {rd / 'run'}, rerun from {a.full_from}; {len(cps)} checkpoints, {len(win)} no-backtrack windows")
 
 
 if __name__ == "__main__":

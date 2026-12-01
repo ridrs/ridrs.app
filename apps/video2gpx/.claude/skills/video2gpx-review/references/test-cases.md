@@ -50,7 +50,8 @@ $PY $S/make_test.py <id> --name <video>-full-from-search --full-from route_searc
     --kind error --cause "…" --focus t0,t1 --no-backtrack-windows "t0,t1;t0,t1" --why "…"
 ```
 
-`run_tests.py` copies the run (tens of MB) each time and reruns only from `route_search` (or `refine`), with the run's own parameters
+`make_test.py` keeps its own copy of the run in the case (`seed/`, an APFS clone), so running the video again does not change the
+test. `run_tests.py` copies that (tens to hundreds of MB) each time and reruns only from `route_search` (or `refine`), with the run's own parameters
 (hint, anchors, intro end). Motion and rotation, the expensive part, are reused.
 - **Runtime:** about route_search + refine of the full run. For Nice–Monaco (75 min of video) that is about 8 min, against about 20 min
   for the whole run.

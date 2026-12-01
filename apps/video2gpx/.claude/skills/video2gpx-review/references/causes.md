@@ -3,7 +3,7 @@
 Use a cause id from this list in `verdicts.json`, `make_test.py --cause` and the report, so that findings from many videos can be
 grouped and counted. If nothing fits, add a new id under the right family. Say so in the report, and propose adding it to this file.
 
-Module paths are relative to `apps/video2gpx/research/route-shape-matching/rsm/pipeline/` in the runner worktree. Read the code there
+Module paths are relative to `apps/video2gpx/research/route-shape-matching/rsm/pipeline/` in the newest pipeline (`video2gpx-app`). Read the code there
 before you name a fix: the config comments often already say why a value was chosen, and which case it would break.
 
 ## How to get from a symptom to a cause

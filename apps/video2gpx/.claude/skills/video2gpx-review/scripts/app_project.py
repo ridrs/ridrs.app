@@ -23,7 +23,6 @@ import argparse
 import hashlib
 import json
 import os
-import shutil
 import subprocess
 import sys
 import time
@@ -31,7 +30,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from _lib import jload, run_dir  # noqa: E402
+from _lib import clone, jload, run_dir  # noqa: E402
 
 APP_DATA = Path(os.environ.get("V2G_APP_DATA") or Path.home() / "Library/Application Support/org.video2gpx.app")
 PROJECTS = APP_DATA / "projects"
@@ -51,16 +50,6 @@ def slug(s: str) -> str:
 
 def now_ms() -> int:
     return int(time.time() * 1000)
-
-
-def clone(src: Path, dst: Path) -> None:
-    """APFS clone (copy-on-write) of a file or folder; falls back to a plain copy"""
-    if dst.exists() or dst.is_symlink():
-        shutil.rmtree(dst) if dst.is_dir() and not dst.is_symlink() else dst.unlink()
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    args = ["cp", "-cR" if src.is_dir() else "-c", str(src), str(dst)]
-    if subprocess.run(args, capture_output=True).returncode != 0:
-        (shutil.copytree if src.is_dir() else shutil.copy2)(src, dst)
 
 
 def probe(video: Path) -> dict:

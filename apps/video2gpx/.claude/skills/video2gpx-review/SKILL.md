@@ -45,8 +45,9 @@ Paths used below:
 - `S` is this skill's `scripts/` folder, in the checkout the skill was loaded from (normally `Ridrs/ridrs_app`). `scenic.mjs`
   imports the payload builder and the Scenic validator from that same checkout.
 - The run script is `Ridrs/video2gpx-yt.sh` (outside the repo); run it from `Ridrs/`.
-- `PY` is the research venv of the runner worktree:
-  `Ridrs/ridrs_app-worktrees/video2gpx-runner/apps/video2gpx/research/route-shape-matching/.venv/bin/python`.
+- `PY` is the research venv (every worktree links to this one):
+  `Ridrs/ridrs_app/apps/video2gpx/research/route-shape-matching/.venv/bin/python`.
+- The scripts take `--rsm newest`, `--rsm reference` or a `route-shape-matching` folder (what they are: ground rules, *Read only on code*).
 - Run every script as `$PY $S/<script>.py …`.
 
 ## Ground rules (they protect the user's machine and data)
@@ -56,14 +57,19 @@ Paths used below:
   twice from runaway jobs.
 - **Long runs go in the background.** Start them with `run_in_background` and wait for the notification. A full run takes about 10–20 min
   per hour of video (motion is the bulk), and it waits for any other heavy job first.
-- **Read only on code:** there are two runner worktrees, both made and moved only by `video2gpx-yt.sh`; never edit either.
-  `ridrs_app-worktrees/video2gpx-runner` (default) is the frozen reference that makes review and test results comparable.
-  `ridrs_app-worktrees/video2gpx-app` (`--runner video2gpx-app --update --ref main`) runs the app's pipeline, the code of `main`
-  that the app is built from; every Scenic upload is made with it (wishlist mode). Fixes belong in a separate dev worktree. In a plain
+- **Read only on code:** there are two pipeline worktrees; never edit either, and never move one by hand.
+  - **newest**, `ridrs_app-worktrees/video2gpx-app`: what `video2gpx-yt.sh` runs by default. It moves this worktree to the newest
+    local `main` before every run (user decision, 2026-12-01: always the newest version). It makes **and analyses** the runs, and
+    every Scenic upload is made with it (wishlist mode). `analyze_run.py` and `evidence.py overlay` warn when a run was made by another version.
+  - **reference**, `ridrs_app-worktrees/video2gpx-runner`: a fixed version that no run moves. Only the baselines of the snippet
+    suite come from it, so that old and new test results stay comparable. Never run or review a video with it. Moving it changes
+    what every test is compared with: only on the user's request, and then every baseline is made anew.
+
+  Fixes belong in a separate dev worktree. In a plain
   review this skill only recommends them (implement one only if the user asks); after a **failed Scenic gate** (wishlist mode, W4) it
   implements the fix itself, as described in *W4b*.
 - **Fixes never land on their own.** A fix is a branch in its own worktree, validated by the snippet suite. Committing on that branch is
-  part of the work; merging into `main`, pushing, re-freezing the runner and uploading a result made with unmerged code wait for the user's
+  part of the work; merging into `main`, pushing, moving the reference and uploading a result made with unmerged code wait for the user's
   yes.
 - **Video material stays local.** Frames, snippets and the report contain third-party video. Do not upload them, do not publish an
   Artifact with them, and do not send them to web services. The report is a local Markdown file. The one thing that leaves the machine
@@ -90,8 +96,10 @@ Two entry points:
 Input: a YouTube URL or id, or a local video file. Options pass through to the run script; the important ones are `--bbox`,
 `--start-bbox`, `--hint`/`--no-hint`, `--vehicle`, `--intro-end`, `--anchors`. See `Ridrs/video2gpx-yt.sh --help`.
 
-If `video2gpx-runs/<id>/run/project.json` and `run/refine/result.npz` already exist, the run is finished: go on with step 2, unless the
-user wants a fresh run. Otherwise, from `Ridrs/`:
+If `video2gpx-runs/<id>/run/project.json` and `run/refine/result.npz` exist and its `pipeline_hash` is the `code_hash` of `main`'s
+`rsm/pipeline/frozen.json`, the run is finished and current: go on with step 2, unless the user wants a fresh run. A run of an older
+pipeline is made again, unless the user wants to review that old run: the script keeps it as `run-<hash>-<time>/` beside the new one.
+From `Ridrs/`:
 
 ```bash
 ./video2gpx-yt.sh "<url|id|file>" --fine-dem [options]   # in the background; output in video2gpx-runs/<id>/
@@ -227,7 +235,7 @@ Do this for every `wrong` spot, and also for every `correct_uncertain` spot, bec
 - check a counter-example in the same video.
 
 Group spots that share one cause. Ten uncertain straights with "no junctions" are one finding (`confidence.no_information`), not ten. When
-a cause points into the code, read the module and the config comment in the runner worktree. Name the function and the value involved,
+a cause points into the code, read the module and the config comment in the newest pipeline. Name the function and the value involved,
 and say whether the cause is already known (FINDINGS.md, docs/DECISIONS.md, docs/HISTORY.md open items).
 
 ### 5. Fast tests from the video
@@ -247,10 +255,12 @@ Read `references/test-cases.md` before making the first test. In short:
 ```bash
 $PY $S/make_test.py <id> --name <video>-<place>-<problem> --t0 … --t1 … --checkpoints review/tests/<name>.cps.json \
     --kind error|uncertain_correct|control --spot S03 --cause <id> --why "…"
-$PY $S/run_tests.py --only <name> --tag base-<runner-commit> --save-baseline     # in the background; heavy job
+# both in the background, one after the other; heavy jobs
+$PY $S/run_tests.py --rsm newest --only <name> --tag main-<newest-commit>                          # does it reproduce?
+$PY $S/run_tests.py --rsm reference --only <name> --tag base-<reference-commit> --save-baseline    # the value to compare with
 ```
 
-The test must **reproduce**:
+The test must **reproduce with the newest pipeline**, which made the run:
 - an `error` test should FAIL today;
 - an `uncertain_correct` test should PASS with low focus conf;
 - a `control` test should PASS.
@@ -388,22 +398,25 @@ Do this for every gate problem whose cause lies in the pipeline. Causes outside 
 (`map.missing_road`), a video that is not a drive (intro/outro only, drone shots), a missing map extract, a Scenic-side refusal.
 
 1. **Pin the root cause with a counterfactual.** Name the first wrong step (`references/causes.md`) and prove the cause by changing only
-   that one value or rule on the run's own data, read-only against the runner code (e.g. re-gate the motion pairs with another limit,
+   that one value or rule on the run's own data, read-only against the newest pipeline (e.g. re-gate the motion pairs with another limit,
    re-score with another weight). Measure the effect on this video **and on every other run in `video2gpx-runs/`** (the counter-cases):
    a change that helps here and hurts there is not the fix. Write the numbers into `REPORT.md`.
 2. **Check what is already known.** Read `docs/DECISIONS.md`, `docs/HISTORY.md`, `FINDINGS.md` and the config comment of the value. Check
-   whether `main` already differs from the runner there (`git log <runner-commit>..main -- <file>`, `git diff`): the fix may exist, or a
+   whether `main` has moved on since the run there (`git log <run-commit>..main -- <file>`, `git diff`): the fix may exist, or a
    newer decision may forbid the obvious one. Then the work is to re-run on `main`, not to write new code.
 3. **Make a failing test first.** The `error` test from step 5 (snippet, or the seeded full case when the snippet does not reproduce) must
-   FAIL on the runner. Without a failing test there is nothing to fix against.
+   FAIL with the newest pipeline. Without a failing test there is nothing to fix against.
 4. **Implement in a dev worktree.** `git worktree add -b fix/video2gpx-<short> ../ridrs_app-worktrees/v2g-<short> main` from the ridrs_app
    checkout, link its research `.venv` to the main checkout's venv, and change only what the cause needs. Explain the new value in its
    config comment or docstring with the measured numbers (this video and the counter-cases), and add a unit test under `tests/`.
    Add the decision to `docs/DECISIONS.md` when it changes a documented rule.
 5. **Validate in minutes, then in full.**
-   - `run_tests.py --rsm <fix worktree>/… --only <new tests> --seed <baseline-tag> --from-step <first step the change touches>`: the
-     error test must turn FIXED;
-   - the whole suite against the fix: no REGRESSION;
+   - `run_tests.py --rsm <fix worktree>/… --only <new tests> --seed <main-tag> --from-step <first step the change touches>`: the
+     error test must PASS. `<main-tag>` is its run with the newest pipeline, the code the fix starts from; a seed of the reference
+     would mix old steps with new ones. FIXED compares with the reference: when the test passes there, a fix shows as SAME, and
+     FAIL with `<main-tag>` against PASS with the fix is the proof;
+   - the whole suite against the fix, and against `--rsm newest` if there are no results of that commit yet: no REGRESSION, and no case
+     that passes with the newest pipeline fails with the fix;
    - the pytest suite of the research package (`.venv/bin/python -m pytest -q tests`) in the fix worktree;
    - a full run of the video with the fix (`video2gpx-yt.sh <id> <options> --runner v2g-<short> --out-root video2gpx-runs/_dev/v2g-<short>`,
      in the background), then the app project of that run (step 1b, `--name "<title> (fix/video2gpx-<short>)"`), steps 2–3 and W3 on it
@@ -415,7 +428,7 @@ Do this for every gate problem whose cause lies in the pipeline. Causes outside 
    uncertain is a valid end.
 7. **Hand over.** Commit on the fix branch (`fix(video2gpx): …`). Report in the chat: cause, change, numbers before/after on this video
    and the counter-cases, test results, and the gate result of the fixed run. Ask the user before merging into `main` and re-freezing
-   (`python -m rsm.pipeline freeze`); after the merge, re-run the video with `--runner video2gpx-app --update` and only then do W5. Record
+   (`python -m rsm.pipeline freeze`); after the merge, re-run the video (the script takes the new `main`) and only then do W5. Record
    `state <id> fix_pending "<branch>"` while the fix waits for the merge.
 
 ### W5. Upload and publish
@@ -454,10 +467,12 @@ When the user has a fix in another worktree:
 
 ```bash
 $PY $S/run_tests.py --rsm <fix-worktree>/apps/video2gpx/research/route-shape-matching            # whole suite
-$PY $S/run_tests.py --rsm … --only a,b --seed <baseline-tag> --from-step refine                   # only steps after the change: seconds
+$PY $S/run_tests.py --rsm newest                                                                  # what main does today
+$PY $S/run_tests.py --rsm … --only a,b --seed <main-tag> --from-step refine                       # only steps after the change: seconds
 ```
 
-Read `_testsuite/_results/<tag>.md`. Each case is compared with its baseline:
+Read `_testsuite/_results/<tag>.md`. Each case is compared with its baseline (the reference; a few older cases have one of a later
+`main`, see `tag` in `baseline.json`). To judge a fix alone, compare it with the results of `--rsm newest` as well:
 - **REGRESSION:** a checkpoint lost; the run exits 1;
 - **FIXED:** all checkpoints now hit;
 - **BETTER / WORSE:** focus conf ±0.1;

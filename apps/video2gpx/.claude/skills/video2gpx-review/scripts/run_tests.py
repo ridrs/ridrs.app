@@ -4,8 +4,9 @@
 
     $PY run_tests.py [--rsm DIR] [--only a,b] [--kind error] [--tag NAME] [--save-baseline] [--seed TAG --from-step STEP] [--list]
 
---rsm   the route-shape-matching directory whose code is tested (default: the runner worktree). To test a fix, point it at the
-        worktree that has the fix; its .venv (or the runner's) is used.
+--rsm   the route-shape-matching directory whose code is tested, or a name: newest (the newest main, see video2gpx-yt.sh) or
+        reference (the default: the fixed version the baselines are made with). To test a fix, point it at the worktree that
+        has the fix; its .venv (or the reference's) is used.
 --seed TAG --from-step refine   copy the finished run of tag TAG and rerun only from that step (the change must not touch earlier steps).
 
 Each case runs `rsm.pipeline run` on its clip under scripts/heavy.sh (one heavy job at a time, memguard) and is scored:
@@ -121,14 +122,17 @@ def main():
             print("no cases", file=sys.stderr)
         return
 
-    rsm = rsm_dir(a.rsm)
+    rsm = rsm_dir(a.rsm, "reference")
     py = rsm / ".venv/bin/python"
     if not py.exists():
-        py = rsm_dir(None) / ".venv/bin/python"
+        py = rsm_dir("reference") / ".venv/bin/python"
     heavy = rsm.parents[1] / "scripts" / "heavy.sh"
     tag = a.tag or code_tag(rsm)
     print(f"code {rsm} -> tag {tag}")
-    env = dict(os.environ, RSM_DATA_DIR=str(RUNS / "_cache"), PYTHONUNBUFFERED="1", RSM_DIR=str(rsm_dir(None)))
+    env = dict(os.environ, RSM_DATA_DIR=str(RUNS / "_cache"), PYTHONUNBUFFERED="1", RSM_DIR=str(rsm_dir("reference")))
+    missing = [c.name for c in cases if (d := jload(c / "case.json").get("seed_dir")) and not (c / d / "project.json").exists()]
+    if missing:
+        sys.exit(f"no start data (seed_dir) for: {', '.join(missing)}")
     results = []
     for c in cases:
         case = jload(c / "case.json")
@@ -144,7 +148,7 @@ def main():
             # a full_seeded case: start from the finished full run every time, so only the steps from from_step on are this code's
             if out.exists():
                 shutil.rmtree(out)
-            shutil.copytree(case["seed_dir"], out, ignore=shutil.ignore_patterns("logs", "inspect", "_cache"))
+            shutil.copytree(c / case["seed_dir"], out, ignore=shutil.ignore_patterns("logs", "inspect", "_cache"))
         out.mkdir(parents=True, exist_ok=True)
         cmd = [str(py), "-m", "rsm.pipeline", "run", "--video", str(c / case["video"]), "--bbox", ",".join(map(str, case["bbox"])), "--pbf", case["pbf"],
                "--out", str(out), "--vehicle", case.get("vehicle") or "auto", "--decoys", str(case["params"].get("decoys", 0)),

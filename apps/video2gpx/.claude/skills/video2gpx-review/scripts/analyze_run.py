@@ -17,7 +17,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
-from _lib import Path1D, fmt_t, jdump, jload, rsm_dir, run_dir, transformer  # noqa: E402
+from _lib import Path1D, fmt_t, jdump, jload, rsm_dir, run_dir, transformer, warn_other_code  # noqa: E402
 
 VMAX = dict(bike=25.0, motorcycle=50.0, car=50.0)
 MINOR = {"residential", "living_street", "service", "unclassified", "track"}
@@ -67,6 +67,7 @@ def main():
     run, rev = rd / "run", rd / "review"
     rev.mkdir(exist_ok=True)
     rsm = rsm_dir(a.rsm)
+    warn_other_code(run, rsm)
     py = rsm / ".venv/bin/python"
 
     # -- series and weak stretches (the pipeline's own read-only analysis)

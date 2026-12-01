@@ -7,7 +7,7 @@ Every claim needs a measured value or a frame as evidence. Write "nicht geprüft
 ```markdown
 # video2gpx-Review: <Titel des Videos> (<youtube-id>)
 
-Datum, Pipeline-Hash, ridrs_app-Commit des Runner-Worktrees, Video (Auflösung, fps, Dauer), Lauf-Parameter (bbox-Quelle, Hinweis, Fahrzeug).
+Datum, Pipeline-Hash, ridrs_app-Commit der Pipeline (`ridrs_app_commit` in `incyclist/video2gpx.json`), Video (Auflösung, fps, Dauer), Lauf-Parameter (bbox-Quelle, Hinweis, Fahrzeug).
 
 ## Ergebnis in Kürze
 - Urteil der Pipeline und Urteil nach Prüfung (z. B. "uncertain → Route stimmt auf 31 von 33 km").
@@ -40,7 +40,7 @@ Nach Wirkung ordnen (Fehler vor Unsicherheit, häufige Ursache vor seltener). F�
 3. **Risiko:** welche bekannten Fälle es verschlechtern könnte (aus den config-Kommentaren, FINDINGS, DECISIONS), und welche Bench-Stufe
    das prüft (T0 pytest, T1 Probe, T2 regress mit Step-Cache, Clip-Bench; siehe docs/CONCEPT_fast_testing.md).
 4. **Validierung in überschaubarer Zeit:** die genauen Befehle, z. B.
-   `run_tests.py --rsm <fix-worktree> --only <tests> --seed <baseline-tag> --from-step refine` (Minuten), danach die ganze Suite.
+   `run_tests.py --rsm <fix-worktree> --only <tests> --seed <main-tag> --from-step refine` (Minuten), danach die ganze Suite.
 
 ## Neue Schnelltests
 Tabelle: Test | Art (error / uncertain_correct) | Ursache | Clip-Dauer | Laufzeit | Ergebnis heute | Erwartung nach Fix.

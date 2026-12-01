@@ -23,7 +23,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
-from _lib import Path1D, ffmpeg, fmt_t, jdump, jload, rsm_dir, run_dir, transformer, video_of  # noqa: E402
+from _lib import Path1D, ffmpeg, fmt_t, jdump, jload, rsm_dir, run_dir, transformer, video_of, warn_other_code  # noqa: E402
 
 import matplotlib  # noqa: E402
 matplotlib.use("Agg")
@@ -256,6 +256,7 @@ def main():
     else:
         tt = float(a.args[0])
         rsm = rsm_dir(a.rsm)
+        warn_other_code(r.run, rsm)
         res = subprocess.run([str(rsm / ".venv/bin/python"), "-m", "rsm.pipeline", "inspect-frame", "--out", str(r.run), "--t", str(tt)],
                              cwd=rsm, capture_output=True, text=True)
         ev = [json.loads(x) for x in res.stdout.splitlines() if x.startswith("{")]
