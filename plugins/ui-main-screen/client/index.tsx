@@ -167,7 +167,7 @@ function TopBar({ ctx, contribution, hidden }: { readonly ctx: UiContext; readon
   return <header data-testid="slot-main-top-bar" ref={topBar} hidden={hidden} />;
 }
 
-/** The configured backdrop: behind the top bar and the first tiles, on the tiles' page only. */
+/** The configured backdrop: behind the top bar and the first tiles, and behind a modal screen. */
 function Backdrop({ ctx, contribution }: { readonly ctx: UiContext; readonly contribution: string }) {
   const backdrop = useSlot(ctx, 'main/backdrop', contribution);
   return <div className="ms-backdrop" data-testid="slot-main-backdrop" ref={backdrop} />;
@@ -353,6 +353,8 @@ function MainScreenView({ ctx, layout, view }: { readonly ctx: UiContext; readon
     [ctx, onMain],
   );
   const framing = shown !== undefined && layout.screens.includes(shown.page);
+  // A modal screen covers the bar; its stage shows the backdrop, dimmed, behind the dialog (ADR 0127).
+  const modal = framing && layout.modals.includes(shown.page);
   const open = shown !== undefined && shown.screen !== shown.page && layout.dialogs.includes(shown.screen);
 
   // Navigation follows the activity state, not the click: a replayed "running" state after a
@@ -377,7 +379,7 @@ function MainScreenView({ ctx, layout, view }: { readonly ctx: UiContext; readon
     <div className="ms-root" data-testid="main-layout" data-breakpoint={breakpoint}>
       <style>{CSS}</style>
       <KineticStyle doc={view.document} />
-      <div className="ms-header" data-testid="main-header" inert={open} aria-hidden={open || undefined}>
+      <div className="ms-header" data-testid="main-header" inert={open || modal} aria-hidden={open || modal || undefined}>
         {layout.menu ? <div className="ms-menu" data-testid="slot-main-menu" ref={menu} /> : null}
         {layout.actions.length > 0 ? (
           <div className="ms-actions" data-testid="slot-main-action">
@@ -388,7 +390,7 @@ function MainScreenView({ ctx, layout, view }: { readonly ctx: UiContext; readon
         ) : null}
       </div>
       <div className="ms-column" inert={open} aria-hidden={open || undefined}>
-        {layout.backdrop && !framing ? <Backdrop ctx={ctx} contribution={layout.backdrop} /> : null}
+        {layout.backdrop && (!framing || modal) ? <Backdrop ctx={ctx} contribution={layout.backdrop} /> : null}
         {layout.topBar && !framing ? (
           <div className="ms-head">
             <TopBar ctx={ctx} contribution={layout.topBar} hidden={breakpoint === 'compact'} />

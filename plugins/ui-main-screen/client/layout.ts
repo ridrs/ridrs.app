@@ -20,7 +20,7 @@ export const layoutSchema = z
     version: z.literal(1),
     menu: contributionKey.optional(),
     topBar: contributionKey.optional(),
-    /** A picture behind the top bar and the first row of tiles, on the tiles' page only. */
+    /** A picture behind the top bar and the first row of tiles, on the tiles' page and behind a modal screen. */
     backdrop: contributionKey.optional(),
     actions: z.array(contributionKey).default([]),
     tiles: z.array(
@@ -30,11 +30,13 @@ export const layoutSchema = z
       }),
     ),
     screens: z.array(uiPathSchema).default([]),
+    /** Those of `screens` that draw themselves as a dialog: the bar is out of reach behind them (ADR 0127). */
+    modals: z.array(uiPathSchema).default([]),
     dialogs: z.array(uiPathSchema).default([]),
     /** Layers over everything the main screen shows, such as the one of dragged files (ADR 0093). */
     overlays: z.array(contributionKey).default([]),
   })
-  .superRefine(({ tiles, actions, screens, dialogs, overlays }, issues) => {
+  .superRefine(({ tiles, actions, screens, modals, dialogs, overlays }, issues) => {
     for (const [field, keys] of [
       ['actions', actions],
       ['overlays', overlays],
@@ -62,6 +64,15 @@ export const layoutSchema = z
           code: 'custom',
           path: ['screens', index],
           message: `"${screen}" is named twice`,
+        });
+      }
+    });
+    modals.forEach((screen, index) => {
+      if (modals.indexOf(screen) !== index || !screens.includes(screen)) {
+        issues.addIssue({
+          code: 'custom',
+          path: ['modals', index],
+          message: `"${screen}" is not one of the screens, or named twice`,
         });
       }
     });

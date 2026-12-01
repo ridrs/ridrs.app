@@ -33,34 +33,42 @@ import {
 } from '@ridrs/contracts';
 import { localizeNumber, type UiCapabilityHandle, type UiComponent, type UiContext } from '@ridrs/ui-sdk';
 import { useLanguage, useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
-import { defaultPowerZones, type WorkoutAthlete, type WorkoutMetrics, workoutMetrics } from '@ridrs/workout';
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { type WorkoutAthlete, type WorkoutMetrics, workoutMetrics } from '@ridrs/workout';
+import { type MouseEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   type Answers,
   type Calendar,
   chosenAthlete,
+  DIFFICULTIES,
+  difficultyOf,
   type Fixed,
   type Found,
   findWorkout,
   type Library,
-  lengthNote,
   offerOf,
   rememberedChoice,
   resolveForRide,
   startingAnswers,
   stillLoading,
   type World,
-  type WorkoutOption,
   type WorkoutPick,
   workoutOptions,
 } from './choice.ts';
 import { type Messages, messages } from './i18n/index.ts';
+import { Icon } from './icons.tsx';
+import { type SelectionFilter, type SelectionItem, SelectionView } from './selection.tsx';
 import { BriefingStyles } from './theme.tsx';
 
-/** The screens the briefing opens: pairing and the garage are dialogs of the main screen (ADR 0071). */
+/** The ridrs wordmark, and ridrs' own picture of a mountain road (see its folder's README). */
+const LOGO = new URL('./assets/logo.svg', import.meta.url).href;
+const PICTURE = new URL('./assets/pictures/header.jpg', import.meta.url).href;
+
+/** The filter of the routes that can be ridden now. */
+const ON_DEVICE = 'on-device';
+
+/** The screen the briefing opens: pairing, a dialog of the main screen (ADR 0071). */
 const SETUP = 'setup';
-const GARAGE = 'garage';
 
 /** Every entry of an app state topic once it has delivered, and again when it changes; `undefined` before. */
 /** A quality as the briefing names it: resolution, frame rate and HDR or SDR where known. */
@@ -96,99 +104,53 @@ function localDate(now: number): string {
   return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
 }
 
-const sameWorld = (a: World | null | undefined, b: World | null | undefined) =>
-  (a ?? null) === (b ?? null) || (!!a && !!b && a.landscape === b.landscape && a.route === b.route);
-
-/** Whether two picks name the same workout. */
-function samePick(a: WorkoutPick | undefined, b: WorkoutPick): boolean {
-  if (!a || a.kind !== b.kind) return false;
-  if (a.kind === 'none') return true;
-  if (a.kind === 'library' && b.kind === 'library') return a.from === b.from && a.workoutId === b.workoutId;
-  return a.kind === 'planned' && b.kind === 'planned' && a.from === b.from && a.id === b.id;
+/** A pick as the key of its item; the key of no pick is `undefined`. */
+function pickKey(pick: WorkoutPick | undefined): string | undefined {
+  if (!pick || pick.kind === 'none') return pick?.kind;
+  return pick.kind === 'library' ? `library/${pick.from}/${pick.workoutId}` : `planned/${pick.from}/${pick.id}`;
 }
 
-/** A choice among options: one button each, the chosen one marked; the arrows move through them. */
-function Picker({
-  id,
-  label,
-  children,
-}: {
-  readonly id: string;
-  readonly label: string;
-  readonly children: ReactNode;
-}) {
-  return (
-    <ul className="br-options" data-picker={id} aria-label={label}>
-      {children}
-    </ul>
-  );
-}
+/** The key of riding without a route; every other route's key is its offer id, which has a slash. */
+const FREE_RIDE = 'free-ride';
 
-function Option({
-  chosen,
-  onPick,
-  children,
-  detail,
-}: {
-  readonly chosen: boolean;
-  readonly onPick: () => void;
-  readonly children: string;
-  readonly detail?: string;
-}) {
-  return (
-    <li>
-      <button
-        type="button"
-        className="br-option"
-        aria-pressed={chosen}
-        aria-label={children}
-        aria-description={detail}
-        onClick={onPick}
-      >
-        <span aria-hidden="true">{children}</span>
-        {detail ? <small aria-hidden="true">{detail}</small> : null}
-      </button>
-    </li>
-  );
-}
+/** What the download of the route `key` asks for, where its source offers several qualities (ADR 0105). */
+type Quality = { readonly key: string } & (
+  | { readonly phase: 'reading' }
+  | { readonly phase: 'failed'; readonly reason: string }
+  | { readonly phase: 'choosing'; readonly options: readonly RouteDownloadOption[] }
+);
 
 type ChartInput = UiCapabilityInput<typeof workoutChartCapability>;
 
 /**
- * The workout chart through `ui.workout-chart` (ADR 0083), variant `full`: the arrows step through
- * its steps. Its container belongs to the shell while the provider draws; the fallback is a
- * sibling, shown while there is no provider.
+ * The workout's structure through `ui.workout-chart` (ADR 0083), variant `micro`. Its container
+ * belongs to the shell while the provider draws; the fallback is a sibling, shown while there is
+ * no provider.
  */
 function ChartPreview({
   ctx,
   workout,
   athlete,
   fallback,
-  label,
 }: {
   readonly ctx: UiContext;
   readonly workout: Workout;
   readonly athlete: WorkoutAthlete;
-  readonly fallback: string;
-  readonly label: string;
+  readonly fallback?: string;
 }) {
   const place = useRef<HTMLDivElement>(null);
   const handle = useRef<UiCapabilityHandle<typeof workoutChartCapability>>(undefined);
-  const [selected, setSelected] = useState<string>();
   const [available, setAvailable] = useState(false);
-  const input = useMemo<ChartInput>(
-    () => ({ workout, athlete, variant: 'full', ...(selected === undefined ? {} : { selectedStep: selected }) }),
-    [workout, athlete, selected],
-  );
+  const input = useMemo<ChartInput>(() => ({ workout, athlete, variant: 'micro' }), [workout, athlete]);
   const drawn = useRef(input);
   useEffect(() => {
     const element = place.current;
     if (!element) return undefined;
     const chart = ctx.render(workoutChartCapability, element, drawn.current);
     handle.current = chart;
-    const stops = [chart.onAvailability(setAvailable), chart.on('step-focused', ({ stepId }) => setSelected(stepId))];
+    const stop = chart.onAvailability(setAvailable);
     return () => {
-      for (const stop of stops) stop();
+      stop();
       chart.release();
       handle.current = undefined;
     };
@@ -199,22 +161,22 @@ function ChartPreview({
     handle.current?.update(input);
   }, [input]);
   return (
-    <section className="br-section" aria-label={label}>
-      <div ref={place} data-testid="briefing-workout-chart" data-available={String(available)} />
-      {available ? null : (
-        <p className="br-fallback" data-testid="briefing-workout-chart-fallback">
+    <>
+      <div ref={place} className="br-chart" data-testid="briefing-workout-chart" data-available={String(available)} />
+      {available || !fallback ? null : (
+        <p className="br-hint" data-testid="briefing-workout-chart-fallback">
           {fallback}
         </p>
       )}
-    </section>
+    </>
   );
 }
 
-/** The route's profile through `ui.route-profile` (ADR 0083), variant `full`; without a provider, nothing. */
-function RoutePreview({ ctx, offer, label }: { readonly ctx: UiContext; readonly offer: RouteOffer; readonly label: string }) {
+/** The route's profile through `ui.route-profile` (ADR 0083), variant `panel`; without a provider, nothing. */
+function RoutePreview({ ctx, offer }: { readonly ctx: UiContext; readonly offer: RouteOffer }) {
   const place = useRef<HTMLDivElement>(null);
   const handle = useRef<UiCapabilityHandle<typeof routeProfileCapability>>(undefined);
-  const drawn = useRef({ route: offer.id, variant: 'full' as const });
+  const drawn = useRef({ route: offer.id, variant: 'panel' as const });
   useEffect(() => {
     const element = place.current;
     if (!element) return undefined;
@@ -227,68 +189,123 @@ function RoutePreview({ ctx, offer, label }: { readonly ctx: UiContext; readonly
   }, [ctx]);
   useEffect(() => {
     if (drawn.current.route === offer.id) return;
-    drawn.current = { route: offer.id, variant: 'full' };
+    drawn.current = { route: offer.id, variant: 'panel' };
     handle.current?.update(drawn.current);
   }, [offer.id]);
-  return (
-    <section className="br-section" aria-label={label}>
-      <div ref={place} data-testid="briefing-route-profile" />
-    </section>
-  );
+  return <div ref={place} className="br-profile" data-testid="briefing-route-profile" />;
 }
 
-/** What the rider is told of the numbers: duration, distance, TSS and the time per power zone. */
+const kilometres = (metres: number, language: 'en' | 'de') =>
+  `${localizeNumber((metres / 1000).toFixed(1), language)} km`;
+const metresUp = (metres: number, text: Messages) =>
+  `${new Intl.NumberFormat(text.locale, { maximumFractionDigits: 0 }).format(metres)} m`;
+
+/** The ride at a glance: duration, distance, elevation and difficulty; a dash where one is not known. */
 function Summary({
   text,
   language,
   metrics,
   offer,
-  athlete,
 }: {
   readonly text: Messages;
   readonly language: 'en' | 'de';
   readonly metrics: WorkoutMetrics | undefined;
   readonly offer: RouteOffer | undefined;
-  readonly athlete: WorkoutAthlete;
 }) {
-  const pairs: [string, string][] = [];
-  if (metrics) pairs.push([text.duration, durationText(metrics.durationSeconds)]);
-  else if (offer?.duration !== undefined) pairs.push([text.duration, durationText(offer.duration)]);
-  if (offer) {
-    pairs.push([text.distance, `${localizeNumber((offer.distance / 1000).toFixed(1), language)} km`]);
-  }
-  if (metrics?.trainingLoad !== undefined) pairs.push([text.trainingLoad, String(Math.round(metrics.trainingLoad))]);
-  const zones = athlete.powerZones ?? defaultPowerZones();
-  if (pairs.length === 0 && !metrics) return null;
+  const seconds = metrics?.durationSeconds ?? offer?.duration;
+  const difficulty = difficultyOf(offer, metrics);
+  // Four levels on five dots: an easy ride already shows two.
+  const dots = difficulty ? DIFFICULTIES.indexOf(difficulty) + 2 : 0;
   return (
-    <section className="br-section" aria-label={text.summary} data-testid="briefing-summary-section">
-      <h2>{text.summary}</h2>
-      <dl className="br-pairs" data-testid="briefing-summary">
-        {pairs.map(([label, value]) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
-      {metrics ? (
-        metrics.timeInZones ? (
-          <dl className="br-zones" data-testid="briefing-zones" aria-label={text.timeInZones}>
-            {zones.map((zone, index) => (
-              <div key={`${zone.name ?? ''}-${zone.upTo ?? 'open'}`}>
-                <dt>{zone.name ? `Z${index + 1} ${zone.name}` : `Z${index + 1}`}</dt>
-                <dd>
-                  {(metrics.timeInZones?.[index] ?? 0) > 0 ? durationText(metrics.timeInZones?.[index] ?? 0) : '–'}
-                </dd>
-              </div>
+    <section className="br-summary" aria-label={text.summary} data-testid="briefing-summary-section">
+      <dl data-testid="briefing-summary">
+        <div>
+          <Icon name="clock" />
+          <dt>{text.duration}</dt>
+          <dd>{seconds === undefined ? '–' : durationText(seconds)}</dd>
+        </div>
+        <div>
+          <Icon name="road" />
+          <dt>{text.distance}</dt>
+          <dd>{offer ? kilometres(offer.distance, language) : '–'}</dd>
+        </div>
+        <div>
+          <Icon name="mountain" />
+          <dt>{text.elevation}</dt>
+          <dd>{offer ? metresUp(offer.ascent, text) : '–'}</dd>
+        </div>
+        <div>
+          <span className="br-bars" aria-hidden="true">
+            {[1, 2, 3].map((bar) => (
+              <i key={bar} data-on={dots > bar} />
             ))}
-          </dl>
-        ) : (
-          <p className="br-hint">{text.zonesNeedFtp}</p>
-        )
-      ) : null}
+          </span>
+          <dt>{text.difficulty}</dt>
+          <dd className="br-difficulty">
+            <span className="br-dots" aria-hidden="true">
+              {[1, 2, 3, 4, 5].map((dot) => (
+                <i key={dot} data-on={dots >= dot} />
+              ))}
+            </span>
+            {difficulty ? text.difficulties[difficulty] : '–'}
+          </dd>
+        </div>
+      </dl>
     </section>
   );
+}
+
+/**
+ * Opens a row's selection. It is the row's one control for it: its `::after` covers the whole row,
+ * so a click anywhere in the row is a click on this button.
+ */
+function ChangeButton({
+  focus,
+  title,
+  onClick,
+  children,
+}: {
+  readonly focus: string;
+  /** The whole name of what is chosen, which the row may cut off. */
+  readonly title: string;
+  readonly onClick: () => void;
+  readonly children: string;
+}) {
+  return (
+    <button
+      type="button"
+      className="br-change"
+      title={title}
+      data-focus={focus}
+      data-highlight="delegate"
+      onClick={onClick}
+    >
+      {children}
+      <Icon name="chevron-right" />
+    </button>
+  );
+}
+
+/**
+ * Handlers that keep the rest of a double click from the control its first click brought under the
+ * pointer: Start Ride takes the place of Confirm, Back that of Cancel, and a list that of its row.
+ * Only the control the first click hit gets the others; keys click with a `detail` of 0.
+ */
+function useWholeDoubleClicks() {
+  const first = useRef<Element | null>(null);
+  const controlOf = ({ target }: MouseEvent) => (target instanceof Element ? target.closest('button') : null);
+  const guard = (event: MouseEvent) => {
+    if (controlOf(event) === first.current) return;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  return {
+    onClickCapture: (event: MouseEvent) => {
+      if (event.detail > 1) guard(event);
+      else first.current = controlOf(event);
+    },
+    onDoubleClickCapture: guard,
+  };
 }
 
 function Loaded({
@@ -320,24 +337,26 @@ function Loaded({
   const [fixed, setFixed] = useState<Fixed>(fixedFirst);
   const [editing, setEditing] = useState<'route' | 'workout'>();
   const [problem, setProblem] = useState<'no-ftp' | 'no-power-zones'>();
-  // The qualities the route's download asks for, where its source offers several (ADR 0105).
-  const [quality, setQuality] = useState<
-    | { readonly phase: 'reading' }
-    | { readonly phase: 'failed'; readonly reason: string }
-    | { readonly phase: 'choosing'; readonly options: readonly RouteDownloadOption[] }
-  >();
-  const qualities = quality?.phase === 'choosing' ? quality.options : undefined;
+  const [quality, setQuality] = useState<Quality>();
   const recommendedQuality = useRef<HTMLButtonElement>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new choice moves the focus to its recommended quality.
   useEffect(() => recommendedQuality.current?.focus(), [quality]);
 
+  const wholeDoubleClicks = useWholeDoubleClicks();
+
   const offer = offerOf(answers.world, offers);
+  // Only what was asked for this route: another one has qualities of its own.
+  const asked = quality && quality.key === offer?.id ? quality : undefined;
+  const qualities = asked?.phase === 'choosing' ? asked.options : undefined;
   const found: Found = useMemo(() => findWorkout(answers.workout, libraries, calendars), [answers.workout, libraries, calendars]);
   const loadingWorkout = found.state === 'missing' && stillLoading(answers.workout, libraries, calendars);
   const routeMissing = !!answers.world && !offer;
   const workoutMissing = found.state === 'missing' && !loadingWorkout;
+  // What the dialog selects now, in place of its panels: what the rider changes, else what is still
+  // to be answered, the route first.
   const routeOpen = answers.world === undefined || routeMissing || editing === 'route';
   const workoutOpen = answers.workout === undefined || workoutMissing || editing === 'workout';
+  const selecting = editing ?? (routeOpen ? 'route' : workoutOpen ? 'workout' : undefined);
   // What is in the bin (ADR 0096) is not offered; a pick of it is still found.
   const bin = useStateEntries(ctx, trashItemState);
   const options = useMemo(
@@ -379,13 +398,13 @@ function Loaded({
   };
   const back = useRef(() => {});
   back.current = () => {
-    if (quality) {
-      setQuality(undefined);
-      return;
-    }
     if (editing) {
       focusNext.current = `change-${editing}`;
       setEditing(undefined);
+      return;
+    }
+    if (asked && !selecting) {
+      setQuality(undefined);
       return;
     }
     leave();
@@ -404,6 +423,99 @@ function Loaded({
     setEditing(undefined);
     setProblem(undefined);
     focusNext.current = routeOpen ? 'pick-route' : 'start';
+  };
+
+  const routeItems = useMemo<readonly SelectionItem[]>(
+    () => [
+      { key: FREE_RIDE, name: text.freeRide, content: () => ({ facts: [text.withoutRoute] }) },
+      ...sortedOffers.map((each) => {
+        const level = difficultyOf(each, undefined);
+        return {
+          key: each.id,
+          name: each.title,
+          image: each.tile ?? each.thumbnail,
+          filters: [...(each.availability.state === 'ready' ? [ON_DEVICE] : []), ...(level ? [level] : [])],
+          content: () => ({
+            facts: [
+              kilometres(each.distance, language),
+              metresUp(each.ascent, text),
+              ...(each.duration === undefined ? [] : [durationText(each.duration)]),
+            ],
+            preview: each.sparkline ? <RoutePreview ctx={ctx} offer={each} /> : undefined,
+          }),
+        };
+      }),
+    ],
+    [ctx, sortedOffers, text, language],
+  );
+  const workoutItems = useMemo<readonly SelectionItem[]>(
+    () => [
+      { key: 'none', name: text.noWorkout, content: () => ({ facts: [text.withoutWorkout] }) },
+      ...[...options.planned, ...options.library].map((each) => ({
+        key: pickKey(each.pick) ?? '',
+        name: each.name,
+        filters: [each.pick.kind, ...(each.folder ? [`folder/${each.folder}`] : [])],
+        content: () => {
+          const entry = findWorkout(each.pick, libraries, calendars);
+          if (entry.state !== 'found') return { facts: [] };
+          const { workout } = entry.ride;
+          const { durationSeconds, trainingLoad } = workoutMetrics(workout, athlete);
+          return {
+            facts: [
+              durationText(durationSeconds),
+              ...(trainingLoad === undefined ? [] : [`${text.trainingLoad} ${Math.round(trainingLoad)}`]),
+              ...(each.date ? [`${text.planned} ${each.date}`] : []),
+              ...(each.folder ? [each.folder] : []),
+            ],
+            preview: <ChartPreview ctx={ctx} workout={workout} athlete={athlete} />,
+          };
+        },
+      })),
+    ],
+    [ctx, options, libraries, calendars, athlete, text],
+  );
+  /** Only the filters that some, but not all, of the items belong to: the others change nothing. */
+  const useful = (items: readonly SelectionItem[], filters: readonly SelectionFilter[]) => {
+    const filtered = items.filter((item) => item.filters);
+    return filters.filter(({ id }) => {
+      const count = filtered.filter((item) => item.filters?.includes(id)).length;
+      return count > 0 && count < filtered.length;
+    });
+  };
+  const routeFilters = useful(routeItems, [
+    { id: ON_DEVICE, label: text.onDevice },
+    ...DIFFICULTIES.map((id) => ({ id, label: text.difficulties[id] })),
+  ]);
+  const workoutFilters = useful(workoutItems, [
+    { id: 'planned', label: text.planned },
+    { id: 'library', label: text.library },
+    ...[...new Set(options.library.flatMap(({ folder }) => folder ?? []))]
+      .sort((a, b) => a.localeCompare(b))
+      .map((folder) => ({ id: `folder/${folder}`, label: folder })),
+  ]);
+  const routeCredits = useMemo(
+    () => [
+      ...new Set(
+        offers.flatMap(({ credits }) => (credits ? [text.credits(credits.author, credits.source, credits.license)] : [])),
+      ),
+    ],
+    [offers, text],
+  );
+  const confirmRoute = (key: string) => {
+    if (key === FREE_RIDE) return pickWorld(null);
+    const picked = offers.find(({ id }) => id === key);
+    if (picked) pickWorld(picked.world);
+  };
+  const confirmWorkout = (key: string) => {
+    if (key === 'none') return pickWorkout({ kind: 'none' });
+    const picked = [...options.planned, ...options.library].find(({ pick }) => pickKey(pick) === key);
+    if (picked) pickWorkout(picked.pick);
+  };
+
+  const removeWorkout = () => {
+    pickWorkout({ kind: 'none' });
+    // The button that had the focus is gone: go on in its row.
+    focusNext.current = 'change-workout';
   };
 
   const start = () => {
@@ -426,8 +538,6 @@ function Loaded({
     });
   };
 
-  const workoutSeconds = metrics?.durationSeconds;
-  const note = lengthNote(workoutSeconds, offer?.duration);
   const trainer = devices.find((device) => device.kind === 'trainer');
   const heartRate = devices.find((device) => device.kind === 'heart-rate');
   const downloadable = offer && (offer.availability.state === 'fetchable' || offer.availability.state === 'failed');
@@ -441,19 +551,22 @@ function Loaded({
    * while the qualities are read it says so, and why when they could not be, with Try again.
    */
   const download = (key: string) => {
-    setQuality({ phase: 'reading' });
+    setQuality({ key, phase: 'reading' });
+    // An answer that comes after Back, or after another route was asked for, changes nothing.
+    const answer = (next?: Quality) =>
+      setQuality((now) => (now?.key === key && now.phase === 'reading' ? next : now));
     ctx
       .call(routeDownloadOptionsService, { key })
       .then(({ options }) => {
         if (options.length > 1) {
-          setQuality({ phase: 'choosing', options });
+          answer({ key, phase: 'choosing', options });
           return undefined;
         }
-        setQuality(undefined);
+        answer();
         return fetchRoute(key, options[0]?.id);
       })
       .catch((error: unknown) =>
-        setQuality({ phase: 'failed', reason: error instanceof Error ? error.message : String(error) }),
+        answer({ key, phase: 'failed', reason: error instanceof Error ? error.message : String(error) }),
       );
   };
   const routeReady = !offer || offer.availability.state === 'ready';
@@ -475,139 +588,139 @@ function Loaded({
     );
   };
 
-  const workoutName = found.state === 'found' ? found.ride.workout.name : text.noWorkout;
+  const workoutName =
+    found.state === 'found' ? found.ride.workout.name : loadingWorkout ? text.loading : text.noWorkout;
   const routeName = answers.world ? (offer?.title ?? '') : text.freeRide;
 
   return (
-    <main className="br-page" data-testid="briefing" aria-label={text.title} ref={root}>
+    <main className="br-stage" data-testid="briefing" ref={root}>
       <BriefingStyles />
-      <button type="button" className="br-button" style={{ alignSelf: 'flex-start' }} onClick={leave}>
-        {text.back}
-      </button>
-      <h1 className="br-title">{text.title}</h1>
+      <div className="br-dialog" role="dialog" aria-modal="true" aria-label={text.title} {...wholeDoubleClicks}>
+      <header className="br-header">
+        <div className="br-picture" aria-hidden="true">
+          <img src={PICTURE} alt="" decoding="async" />
+        </div>
+        <img className="br-logo" src={LOGO} alt="" aria-hidden="true" />
+        <h1 className="br-title">{text.title}</h1>
+        <p className="br-subtitle">{text.subtitle}</p>
+        <button type="button" className="br-close" aria-label={text.close} onClick={leave}>
+          <Icon name="close" />
+        </button>
+      </header>
+      {selecting ? (
+        // A selection of its own for each kind: a draft never outlives the one it was made in.
+        <SelectionView
+          key={selecting}
+          kind={selecting}
+          text={text}
+          // Back leaves the briefing while there is an answer to give; a change is only cancelled.
+          cancelLabel={editing ? text.cancel : text.back}
+          onCancel={() => back.current()}
+          {...(selecting === 'route'
+            ? {
+                hint: routeMissing ? text.routeMissing : undefined,
+                items: routeItems,
+                filters: routeFilters,
+                committed: answers.world === null ? FREE_RIDE : offer?.id,
+                credits: routeCredits,
+                onConfirm: confirmRoute,
+              }
+            : {
+                hint: workoutMissing ? text.workoutMissing : undefined,
+                items: workoutItems,
+                filters: workoutFilters,
+                committed: pickKey(answers.workout),
+                credits: [],
+                onConfirm: confirmWorkout,
+              })}
+        />
+      ) : (
+      <>
+      <div className="br-body">
 
       <section className="br-section" aria-label={text.route} data-testid="briefing-route">
-        <h2>{text.route}</h2>
-        {routeOpen ? (
-          <>
-            {routeMissing ? <p className="br-hint">{text.routeMissing}</p> : null}
-            <Picker id="route" label={text.route}>
-              <Option chosen={answers.world === null} onPick={() => pickWorld(null)}>
-                {text.freeRide}
-              </Option>
-              {sortedOffers.map((each) => (
-                <Option
-                  key={each.id}
-                  chosen={sameWorld(answers.world, each.world)}
-                  onPick={() => pickWorld(each.world)}
-                  detail={`${localizeNumber((each.distance / 1000).toFixed(1), language)} km`}
-                >
-                  {each.title}
-                </Option>
-              ))}
-            </Picker>
-          </>
-        ) : (
-          <div className="br-row">
+        <Icon name="route" />
+        <h2 data-label>{text.route}</h2>
             <p className="br-value" data-testid="briefing-route-chosen" data-fixed={String(fixed.world)}>
               {routeName}
             </p>
-            <button type="button" className="br-button" data-focus="change-route" onClick={() => {
-              setEditing('route');
-              focusNext.current = 'pick-route';
-            }}>
+            {offer ? (
+              <p className="br-meta">
+                <span><Icon name="road" />{kilometres(offer.distance, language)}</span>
+                <span><Icon name="ascent" />{metresUp(offer.ascent, text)}</span>
+              </p>
+            ) : null}
+            <div className="br-preview">{offer ? <RoutePreview ctx={ctx} offer={offer} /> : null}</div>
+            <ChangeButton
+              focus="change-route"
+              title={routeName}
+              onClick={() => {
+                setEditing('route');
+                focusNext.current = 'pick-route';
+              }}
+            >
               {text.changeRoute}
-            </button>
-          </div>
-        )}
+            </ChangeButton>
       </section>
 
       <section className="br-section" aria-label={text.workout} data-testid="briefing-workout">
-        <h2>{text.workout}</h2>
-        {workoutOpen ? (
-          <>
-            {workoutMissing ? <p className="br-hint">{text.workoutMissing}</p> : null}
-            <Picker id="workout" label={text.workout}>
-              <Option chosen={answers.workout?.kind === 'none'} onPick={() => pickWorkout({ kind: 'none' })}>
-                {text.noWorkout}
-              </Option>
-              {options.planned.length > 0 ? <li className="br-group" aria-hidden="true">{text.planned}</li> : null}
-              {options.planned.map((each: WorkoutOption) => (
-                <Option
-                  key={`planned/${each.pick.kind === 'planned' ? `${each.pick.from}/${each.pick.id}` : ''}`}
-                  chosen={!!answers.workout && samePick(answers.workout, each.pick)}
-                  onPick={() => pickWorkout(each.pick)}
-                  detail={each.date}
-                >
-                  {each.name}
-                </Option>
-              ))}
-              {options.library.length > 0 ? <li className="br-group" aria-hidden="true">{text.library}</li> : null}
-              {options.library.map((each: WorkoutOption) => (
-                <Option
-                  key={`library/${each.pick.kind === 'library' ? `${each.pick.from}/${each.pick.workoutId}` : ''}`}
-                  chosen={!!answers.workout && samePick(answers.workout, each.pick)}
-                  onPick={() => pickWorkout(each.pick)}
-                >
-                  {each.name}
-                </Option>
-              ))}
-            </Picker>
-          </>
-        ) : (
-          <div className="br-row">
+        <Icon name="workout" />
+        <h2 data-label>{text.workout}</h2>
             <p className="br-value" data-testid="briefing-workout-chosen" data-fixed={String(fixed.workout)}>
               {workoutName}
             </p>
-            <button type="button" className="br-button" data-focus="change-workout" onClick={() => {
-              setEditing('workout');
-              focusNext.current = 'pick-workout';
-            }}>
+            <div className="br-preview">
+              {found.state === 'found' ? (
+                <ChartPreview
+                  ctx={ctx}
+                  workout={found.ride.workout}
+                  athlete={athlete}
+                  fallback={durationText(metrics?.durationSeconds ?? 0)}
+                />
+              ) : (
+                <span className="br-empty" aria-hidden="true">
+                  <i /><i /><i /><i />
+                </span>
+              )}
+            </div>
+            <ChangeButton
+              focus="change-workout"
+              title={workoutName}
+              onClick={() => {
+                setEditing('workout');
+                focusNext.current = 'pick-workout';
+              }}
+            >
               {text.changeWorkout}
-            </button>
-          </div>
-        )}
+            </ChangeButton>
+            {/* Beside the row's button, not in it: its click never reaches that one. */}
+            {found.state === 'none' ? null : (
+              <button
+                type="button"
+                className="br-remove"
+                data-highlight="delegate"
+                aria-label={text.removeWorkout}
+                title={text.removeWorkout}
+                onClick={removeWorkout}
+              >
+                <Icon name="trash" />
+              </button>
+            )}
       </section>
 
-      {bicycle ? (
-        <section className="br-section" aria-label={text.bicycle} data-testid="briefing-bicycle">
-          <h2>{text.bicycle}</h2>
-          <div className="br-row">
-            <p className="br-value">{text.riding(bicycle.name, localizeNumber(bicycle.mass.toFixed(1), language))}</p>
-            {ctx.hasScreen(GARAGE) ? (
-              <button type="button" className="br-button" data-focus="change-bicycle" onClick={() => ctx.navigate(GARAGE)}>
-                {text.changeBicycle}
-              </button>
-            ) : null}
-          </div>
-        </section>
-      ) : null}
-
-      {offer ? <RoutePreview ctx={ctx} offer={offer} label={text.routeProfile} /> : null}
-      {found.state === 'found' ? (
-        <ChartPreview
-          ctx={ctx}
-          workout={found.ride.workout}
-          athlete={athlete}
-          label={text.workoutChart}
-          fallback={text.chartFallback(
-            durationText(metrics?.durationSeconds ?? 0),
-            metrics?.trainingLoad === undefined ? undefined : String(Math.round(metrics.trainingLoad)),
-          )}
-        />
-      ) : null}
-
-      <Summary text={text} language={language} metrics={metrics} offer={offer} athlete={athlete} />
-      {note && workoutSeconds !== undefined && offer?.duration !== undefined ? (
-        <p className="br-note" role="note" data-testid="briefing-note">
-          {note === 'workout-longer'
-            ? text.workoutLonger(text.minutes(workoutSeconds), text.minutes(offer.duration))
-            : text.routeLonger(text.minutes(workoutSeconds), text.minutes(offer.duration))}
+      <Summary text={text} language={language} metrics={metrics} offer={offer} />
+      {problem ? (
+        <p className="br-problem" role="alert" data-testid="briefing-problem">
+          {text.refusal[problem]}
         </p>
       ) : null}
-
-      <section className="br-section" aria-label={text.ready} data-testid="briefing-ready">
-        <h2>{text.ready}</h2>
+      </div>
+      <footer className="br-footer">
+      <button type="button" className="br-button br-back" onClick={leave}>
+        <Icon name="chevron-left" />
+        {text.back}
+      </button>
+      <section className="br-ready" aria-label={text.ready} data-testid="briefing-ready">
         {pair(trainer, text.trainer, text.pairTrainer, 'trainer')}
         {pair(heartRate, text.heartRate, text.pairHeartRate, 'heart-rate')}
         {offer ? (
@@ -616,11 +729,11 @@ function Loaded({
               <strong>{text.route}</strong>
               <span>{routeReady ? text.routeReady : text.routeNotReady}</span>
             </span>
-            {downloadable && quality?.phase === 'reading' ? (
+            {downloadable && asked?.phase === 'reading' ? (
               <span role="status">{text.readingQualities}</span>
-            ) : downloadable && quality?.phase === 'failed' ? (
+            ) : downloadable && asked?.phase === 'failed' ? (
               <span className="br-choices">
-                <span role="alert">{text.qualitiesFailed(quality.reason)}</span>
+                <span role="alert">{text.qualitiesFailed(asked.reason)}</span>
                 <button ref={recommendedQuality} type="button" className="br-button" onClick={() => download(offer.id)}>
                   {text.tryAgain}
                 </button>
@@ -652,22 +765,21 @@ function Loaded({
         ) : null}
       </section>
 
-      {problem ? (
-        <p className="br-problem" role="alert" data-testid="briefing-problem">
-          {text.refusal[problem]}
-        </p>
-      ) : null}
       <button
         type="button"
         className="br-button br-primary"
-        style={{ alignSelf: 'flex-start' }}
         data-focus="start"
         data-testid="briefing-start"
-        disabled={!routeReady || routeOpen || workoutOpen || loadingWorkout}
+        disabled={!routeReady || loadingWorkout}
         onClick={start}
       >
+        <Icon name="play" />
         {text.start}
       </button>
+      </footer>
+      </>
+      )}
+      </div>
     </main>
   );
 }
@@ -694,7 +806,7 @@ function BriefingView({ ctx }: { readonly ctx: UiContext }) {
   // the rider's choices under them.
   if (!briefing || !offers || !libraries || !calendars || !profiles || !choices || !devices) {
     return (
-      <main className="br-page" data-testid="briefing-loading">
+      <main className="br-stage" data-testid="briefing-loading">
         <BriefingStyles />
         <p className="br-hint">{text.loading}</p>
       </main>

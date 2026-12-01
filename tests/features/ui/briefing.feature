@@ -39,12 +39,14 @@ Feature: The briefing before every ride
     And I press Enter
     And I move the focus to "Go"
     And I press Enter
-    Then the briefing shows the route "Short loop"
+    Then the briefing asks for the workout
     And the focus is on "No workout"
     When I move the focus to "Sweet Spot 3×12"
     And I press Enter
-    Then the briefing shows the workout "Sweet Spot 3×12"
-    And the focus is on "Start"
+    And I press Enter
+    Then the briefing shows the route "Short loop"
+    And the briefing shows the workout "Sweet Spot 3×12"
+    And the focus is on "Start Ride"
     When I press Enter
     Then 1 ride was requested
     And the latest ride request names the route "short-loop"
@@ -63,13 +65,14 @@ Feature: The briefing before every ride
     And I move the focus to "No workout"
     And I press Enter
     And I press Enter
+    And I press Enter
     And I press Back
     Then the "main" screen is shown
     When I press "Ride"
     And I press "Short loop"
     And I press "Go"
     Then the briefing does not ask for the workout
-    And the focus is on "Start"
+    And the focus is on "Start Ride"
     When I press Enter
     Then 2 rides were requested
     And the two ride requests ask for the same ride
@@ -84,6 +87,7 @@ Feature: The briefing before every ride
     And I press Enter
     And I press "Ride Sweet Spot 3×12"
     And I move the focus to "Free ride"
+    And I press Enter
     And I press Enter
     And I press Enter
     Then 1 ride was requested
@@ -105,13 +109,14 @@ Feature: The briefing before every ride
     When I move the focus to "Start next ride"
     And I press Enter
     Then the "briefing" screen is shown
-    And the briefing shows the workout "Sweet Spot 3x12"
-    And the briefing marks the workout as fixed
     And the briefing asks for the route
     And the briefing does not ask for the workout
     When I move the focus to "Short loop"
     And I press Enter
     And I press Enter
+    Then the briefing shows the workout "Sweet Spot 3x12"
+    And the briefing marks the workout as fixed
+    When I press Enter
     Then 1 ride was requested
     And the latest ride request carries the workout "Sweet Spot 3x12"
     And the latest ride request names the planned entry of "intervals.icu"
@@ -127,10 +132,14 @@ Feature: The briefing before every ride
     And the ridrs UI is shown
     When I move the focus to "Start next ride"
     And I press Enter
+    And I move the focus to "Free ride"
+    And I press Enter
+    And I press Enter
     And I move the focus to "Change workout"
     And I press Enter
     Then the briefing asks for the workout
     When I move the focus to "No workout"
+    And I press Enter
     And I press Enter
     Then the briefing shows the workout "No workout"
 
@@ -142,10 +151,12 @@ Feature: The briefing before every ride
     And I press "Short loop"
     And I press "Go"
     Then the "briefing" screen is shown
-    And the briefing shows the route "Short loop"
-    And the briefing marks the route as fixed
     And the briefing asks for the workout
     And the briefing does not ask for the route
+    When I press "No workout"
+    And I press "Confirm"
+    Then the briefing shows the route "Short loop"
+    And the briefing marks the route as fixed
 
   Scenario: The details of a library workout offer Ride
     Given the host has started
@@ -155,9 +166,11 @@ Feature: The briefing before every ride
     And I move the focus to "Sweet Spot 3×12"
     And I press Enter
     And I press "Ride Sweet Spot 3×12"
+    Then the briefing asks for the route
+    When I press "Free ride"
+    And I press "Confirm"
     Then the briefing shows the workout "Sweet Spot 3×12"
     And the briefing marks the workout as fixed
-    And the briefing asks for the route
 
   Scenario: The preview draws the route profile above the workout chart
     Given the host has started
@@ -169,9 +182,10 @@ Feature: The briefing before every ride
     And I press "Ride Sweet Spot 3×12"
     And I move the focus to "Short loop"
     And I press Enter
+    And I press Enter
     Then the briefing draws the route profile above the workout chart
 
-  Scenario: The summary gives duration, distance, TSS and the time per zone
+  Scenario: The summary gives duration, distance, elevation and difficulty, and nothing else
     Given the athlete profile on this device holds an FTP of 250 W and a weight of 72 kg
     Given the host has started
     And the main screen is 1400 px wide
@@ -182,20 +196,168 @@ Feature: The briefing before every ride
     And I press "Ride Sweet Spot 3×12"
     And I move the focus to "Short loop"
     And I press Enter
+    And I press Enter
     Then the briefing shows the numbers:
-      | Duration | 1 h 3 min |
-      | Distance | 18.0 km   |
-      | TSS      | 69        |
-    And the briefing shows the time per zone:
-      | Z1 Active Recovery     | 16 min 30 s |
-      | Z2 Endurance           | 10 min 30 s |
-      | Z3 Tempo               | 36 min      |
-      | Z4 Threshold           | –           |
-      | Z5 VO2 Max             | –           |
-      | Z6 Anaerobic Capacity  | –           |
-      | Z7 Neuromuscular Power | –           |
+      | Est. duration | 1 h 3 min |
+      | Distance      | 18.0 km   |
+      | Elevation     | 120 m     |
+      | Difficulty    | Moderate  |
+    And the briefing shows nothing below the summary
 
-  Scenario: Different lengths are noted
+  Scenario: Changing the route changes its facts and the summary
+    Given the host has started
+    And the main screen is 1400 px wide
+    And the ridrs UI is shown
+    When I press "Ride"
+    And I press "Short loop"
+    And I press "Go"
+    And I press "No workout"
+    And I press "Confirm"
+    Then the briefing shows the numbers:
+      | Est. duration | 35 min  |
+      | Distance      | 18.0 km |
+      | Elevation     | 120 m   |
+      | Difficulty    | Easy    |
+    When I press "Change route"
+    And I press "Long coast"
+    And I press "Confirm"
+    Then the briefing shows the numbers:
+      | Est. duration | 1 h 30 min |
+      | Distance      | 60.0 km    |
+      | Elevation     | 120 m      |
+      | Difficulty    | Moderate   |
+
+  Scenario: A selection counts only once it is confirmed
+    Given the host has started
+    And the main screen is 1400 px wide
+    And the ridrs UI is shown
+    When I press "Ride"
+    And I press "Short loop"
+    And I press "Go"
+    Then the "Confirm" button of the briefing is disabled
+    When I press "No workout"
+    And I press "Confirm"
+    And I press "Change route"
+    Then the selection marks "Short loop"
+    And the focus is on "Short loop"
+    When I press "Long coast"
+    Then the selection marks "Long coast"
+    When I press "Cancel"
+    Then the briefing shows the route "Short loop"
+    And the focus is on "Change route"
+    When I press "Change route"
+    Then the selection marks "Short loop"
+    When I press "Long coast"
+    And I press Back
+    Then the briefing shows the route "Short loop"
+    When I press "Change route"
+    And I double-click "Long coast" in the selection
+    Then the briefing shows the route "Long coast"
+
+  Scenario: A selection is searched and keeps what is selected
+    Given the host has started
+    And the main screen is 1400 px wide
+    And the ridrs UI is shown
+    When I press "Ride"
+    And I press "Short loop"
+    And I press "Go"
+    And I press "No workout"
+    And I press "Confirm"
+    And I press "Change route"
+    And I search the selection for "COAST"
+    Then the selection offers "Long coast"
+    When I press "Confirm"
+    Then the briefing shows the route "Short loop"
+    When I press "Change route"
+    And I search the selection for "nowhere"
+    Then the briefing says "Nothing matches"
+
+  Scenario: Enter on what is selected already moves on to Confirm
+    Given the host has started
+    And the main screen is 1400 px wide
+    And the ridrs UI is shown
+    When I press "Ride"
+    And I press "Short loop"
+    And I press "Go"
+    And I press "No workout"
+    And I press "Confirm"
+    And I press "Change route"
+    Then the focus is on "Short loop"
+    When I press Enter
+    Then the focus is on "Confirm"
+    When I search the selection for "loop"
+    And I move the focus to "Short loop"
+    And I search the selection for "short"
+    Then the focus is on "Short loop"
+
+  Scenario: The second click of a double click never reaches what the first one brought
+    Given the host has started
+    And the main screen is 1400 px wide
+    And the ridrs UI is shown
+    When I press "Ride"
+    And I press "Short loop"
+    And I press "Go"
+    And I press "No workout"
+    And I press "Confirm"
+    And I press "Change route"
+    And I double-click "Confirm" and the second click hits "Start Ride"
+    Then 0 rides were requested
+    When I double-click "Change route" and the second click hits "Long coast"
+    Then the briefing asks for the route
+    And the selection marks "Short loop"
+    When I double-click "Cancel" and the second click hits "Back"
+    Then the "briefing" screen is shown
+    And the briefing shows the route "Short loop"
+
+  Scenario: The qualities of a download belong to their route and never hold up Cancel
+    Given the host has started
+    And the main screen is 1400 px wide
+    And the ridrs UI is shown
+    When I press "Ride"
+    And I press "Short loop"
+    And I press "Go"
+    And I press "No workout"
+    And I press "Confirm"
+    And I press "Change route"
+    And I press "Not here yet"
+    And I press "Confirm"
+    And I press "Download route"
+    Then the briefing offers the qualities "High, Low"
+    When I press "Change route"
+    And I press "Cancel"
+    Then the briefing shows the route "Not here yet"
+    When I press "Change route"
+    And I press "Not here either"
+    And I press "Confirm"
+    Then the briefing shows the route "Not here either"
+    And the page offers a "Download route" button
+
+  Scenario: A filter narrows the routes to those on this device
+    Given the host has started
+    And the main screen is 1400 px wide
+    And the ridrs UI is shown
+    When I press "Ride"
+    And I press "Short loop"
+    And I press "Go"
+    And I press "No workout"
+    And I press "Confirm"
+    And I press "Change route"
+    And I press "On this device"
+    Then the selection offers "Free ride, Demo course, Long coast, Short loop"
+
+  Scenario: The briefing is a dialog and the menu behind it is out of reach
+    Given the host has started
+    And the main screen is 1400 px wide
+    And the ridrs UI is shown
+    When I press "Ride"
+    And I press "Short loop"
+    And I press "Go"
+    Then the briefing is a dialog over an inert menu
+    When I press "Close"
+    Then the "main" screen is shown
+    And 0 rides were requested
+
+  Scenario: The workout is removed at once and the route stays
     Given the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown
@@ -203,9 +365,23 @@ Feature: The briefing before every ride
     And I move the focus to "Sweet Spot 3×12"
     And I press Enter
     And I press "Ride Sweet Spot 3×12"
-    And I move the focus to "Short loop"
+    And I press "Short loop"
+    And I press "Confirm"
+    And I move the focus to "Remove workout"
     And I press Enter
-    Then the briefing says "Workout 63 min, route about 35 min: the picture then stands still and the workout goes on."
+    Then the briefing shows the workout "No workout"
+    And the briefing does not ask for the workout
+    And the briefing shows the route "Short loop"
+    And the page offers no "Remove workout" button
+    And the focus is on "Change workout"
+    And the briefing shows the numbers:
+      | Est. duration | 35 min  |
+      | Distance      | 18.0 km |
+      | Elevation     | 120 m   |
+      | Difficulty    | Easy    |
+    When I press Enter
+    Then the briefing asks for the workout
+    And the selection marks "No workout"
 
   Scenario: Without paired devices the briefing offers Pair right there
     Given the host has started
@@ -214,6 +390,8 @@ Feature: The briefing before every ride
     When I press "Ride"
     And I press "Short loop"
     And I press "Go"
+    And I press "No workout"
+    And I press "Confirm"
     Then the briefing shows the trainer as "not connected"
     And the briefing shows the heart-rate as "not connected"
     When I move the focus to "Pair trainer"
@@ -266,6 +444,7 @@ Feature: The briefing before every ride
     And I move the focus to "Free ride"
     And I press Enter
     And I press Enter
+    And I press Enter
     Then the briefing says "your profile has no FTP yet"
     And 0 rides were requested
 
@@ -290,6 +469,8 @@ Feature: The briefing before every ride
     And I move the focus to "Sweet Spot 3×12"
     And I press Enter
     And I press "Ride Sweet Spot 3×12"
+    And I press "Free ride"
+    And I press "Confirm"
     Then the briefing shows the trainer as "connected"
     And the briefing shows the heart-rate as "connected"
     And the page offers no "Pair trainer" button

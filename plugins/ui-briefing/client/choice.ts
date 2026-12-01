@@ -154,6 +154,8 @@ export interface WorkoutOption {
   readonly name: string;
   /** The day of a planned entry, `YYYY-MM-DD`. */
   readonly date?: string;
+  /** The folder of a library workout, where its library has folders. */
+  readonly folder?: string;
 }
 
 /** The workouts to pick from: the entries planned from `today` on, then every library workout. */
@@ -173,7 +175,11 @@ export function workoutOptions(
     .flatMap(([from, source]) =>
       (source.data?.workouts ?? [])
         .filter((entry) => entry.steps.length > 0 || entry.workout !== undefined)
-        .map((entry) => ({ pick: { kind: 'library', from, workoutId: entry.id } as const, name: entry.name })),
+        .map((entry) => ({
+          pick: { kind: 'library', from, workoutId: entry.id } as const,
+          name: entry.name,
+          ...(entry.folder ? { folder: entry.folder } : {}),
+        })),
     )
     .sort((a, b) => a.name.localeCompare(b.name));
   return { planned, library };
@@ -235,16 +241,32 @@ export function resolveForRide(
   return { ok: true, ride: { ...ride, workout } };
 }
 
-/** How a workout and a route of different lengths go together, if they differ much. */
-export type LengthNote = 'workout-longer' | 'route-longer';
+/** How hard a ride is, easiest first. */
+export const DIFFICULTIES = ['easy', 'moderate', 'hard', 'extreme'] as const;
+export type Difficulty = (typeof DIFFICULTIES)[number];
 
-/** The smallest gap that is worth a note, in s, and the share of the longer one the shorter falls short by. */
-const NOTE_GAP_SECONDS = 5 * 60;
-const NOTE_SHARE = 0.8;
+/** m climbed that weigh as much as a km of road. */
+const ASCENT_PER_KM = 25;
+/** Where moderate, hard and extreme begin: a route in km with its climbing, a workout in TSS. */
+const ROUTE_STEPS = [40, 100, 250] as const;
+const LOAD_STEPS = [50, 100, 150] as const;
 
-export function lengthNote(workoutSeconds: number | undefined, routeSeconds: number | undefined): LengthNote | undefined {
-  if (!workoutSeconds || !routeSeconds) return undefined;
-  const [shorter, longer] = [Math.min(workoutSeconds, routeSeconds), Math.max(workoutSeconds, routeSeconds)];
-  if (longer - shorter < NOTE_GAP_SECONDS || shorter >= longer * NOTE_SHARE) return undefined;
-  return workoutSeconds > routeSeconds ? 'workout-longer' : 'route-longer';
+const rate = (value: number, steps: readonly number[]) => DIFFICULTIES[steps.filter((from) => value >= from).length];
+
+/**
+ * How hard the ride is. A workout sets the effort whatever the route, so its training load decides;
+ * without one it is the route's own level, else its length and climbing. Nothing is guessed: a
+ * workout without a load (no FTP) and a free ride have no difficulty.
+ */
+export function difficultyOf(
+  route: Pick<RouteOffer, 'distance' | 'ascent' | 'tags'> | undefined,
+  workout: { readonly trainingLoad?: number | undefined } | undefined,
+): Difficulty | undefined {
+  if (workout) return workout.trainingLoad === undefined ? undefined : rate(workout.trainingLoad, LOAD_STEPS);
+  if (!route) return undefined;
+  const level = route.tags.level?.toLowerCase();
+  return (
+    DIFFICULTIES.find((each) => each === level) ??
+    rate(route.distance / 1000 + route.ascent / ASCENT_PER_KM, ROUTE_STEPS)
+  );
 }

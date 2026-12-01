@@ -2,7 +2,7 @@
 
 import type { RideWorkout, Workout } from '@ridrs/contracts';
 import { describe, expect, it } from 'vitest';
-import { lengthNote, rememberedChoice, resolveForRide, startingAnswers } from './choice.ts';
+import { difficultyOf, rememberedChoice, resolveForRide, startingAnswers } from './choice.ts';
 
 const workout = (percent: number): Workout => ({
   format: 'ridrs-workout',
@@ -70,14 +70,35 @@ describe('rememberedChoice', () => {
   });
 });
 
-describe('lengthNote', () => {
-  it('notes which of the two lasts longer when they differ much', () => {
-    expect(lengthNote(60 * 60, 35 * 60)).toBe('workout-longer');
-    expect(lengthNote(30 * 60, 90 * 60)).toBe('route-longer');
+describe('difficultyOf', () => {
+  const route = (km: number, ascent: number, level?: string) => ({
+    distance: km * 1000,
+    ascent,
+    tags: level ? { level } : {},
   });
 
-  it('says nothing for similar or unknown lengths', () => {
-    expect(lengthNote(60 * 60, 55 * 60)).toBeUndefined();
-    expect(lengthNote(60 * 60, undefined)).toBeUndefined();
+  it("takes the route's own level where it is known", () => {
+    expect(difficultyOf(route(10, 0, 'Hard'), undefined)).toBe('hard');
+  });
+
+  it.each([
+    [18, 120, 'easy'],
+    [60, 120, 'moderate'],
+    [101.8, 2350, 'hard'],
+    [180, 4500, 'extreme'],
+  ] as const)('rates %s km with %s m climbed', (km, ascent, level) => {
+    expect(difficultyOf(route(km, ascent), undefined)).toBe(level);
+  });
+
+  it('rates a workout by its training load, whatever the route', () => {
+    expect(difficultyOf(route(180, 4500), { trainingLoad: 30 })).toBe('easy');
+    expect(difficultyOf(undefined, { trainingLoad: 69 })).toBe('moderate');
+    expect(difficultyOf(undefined, { trainingLoad: 120 })).toBe('hard');
+    expect(difficultyOf(undefined, { trainingLoad: 200 })).toBe('extreme');
+  });
+
+  it('says nothing where nothing is known', () => {
+    expect(difficultyOf(undefined, undefined)).toBeUndefined();
+    expect(difficultyOf(route(18, 120), {})).toBeUndefined();
   });
 });

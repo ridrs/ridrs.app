@@ -13,6 +13,7 @@ import { createRoot } from 'react-dom/client';
 import { CardProfile } from './card.tsx';
 import { FullProfile } from './full.tsx';
 import { messages } from './i18n/index.ts';
+import { PanelProfile } from './panel.tsx';
 
 /**
  * The offer of the route from the app state `route.offer` (ADR 0068), as it is now and when it
@@ -32,6 +33,7 @@ function RouteProfileView({ ctx, input: { route, variant, preview } }: { readonl
   // A route that is no offer yet brings its title and elevations; its card needs no more.
   if (preview && variant === 'card') return <CardProfile offer={{ id: route, ...preview }} text={text} />;
   if (!offer?.sparkline) return null;
+  if (variant === 'panel') return <PanelProfile offer={offer} text={text} />;
   return variant === 'card' ? <CardProfile offer={offer} text={text} /> : <FullProfile offer={offer} text={text} />;
 }
 

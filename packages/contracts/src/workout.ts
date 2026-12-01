@@ -421,14 +421,15 @@ export const workoutExportCapability = defineUiCapability('ui.workout-export', {
 /**
  * The elevation profile of a route (docs/ideas/ui-capabilities.md, section 3.2):
  * `ui.route-profile`, provided by `ui-route-profile`. The host says which route; the provider
- * reads its elevations itself. `card` for cards, `full` for details and the briefing.
+ * reads its elevations itself. `card` for cards, `full` for details, `panel` for a
+ * compact profile that fills its container and marks its summits, as in the briefing.
  */
 export const routeProfileCapability = defineUiCapability('ui.route-profile', {
   input: z
     .object({
       /** An offer id or a world route, as `ui-area-ride` names routes. */
       route: z.string().min(1),
-      variant: z.enum(['card', 'full']),
+      variant: z.enum(['card', 'full', 'panel']),
       /**
        * A route that is no offer yet, such as a package dragged onto the window (ADR 0093): its
        * title and elevations, which the provider then takes instead of the offer's.

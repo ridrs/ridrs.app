@@ -48,9 +48,14 @@ function contributionsIn(slot: HTMLElement): string[] {
     .map((child) => child.dataset.contribution ?? '');
 }
 
-/** The modal dialog a screen is shown in over the page, if one is open. */
+/**
+ * The modal dialog a screen is shown in over the page, if one is open. A page that draws itself as
+ * a dialog (the briefing, ADR 0127) lies inside its screen: it is the page, not a dialog over it.
+ */
 const openDialog = (root: HTMLElement) =>
-  root.querySelector<HTMLElement>('[role="dialog"][aria-modal="true"]:not([hidden])');
+  [...root.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"]:not([hidden])')].find(
+    (dialog) => !dialog.closest('[data-screen="briefing"]'),
+  ) ?? null;
 
 /**
  * The innermost screen of the page: a framed screen is shown inside its frame, so the screens

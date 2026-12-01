@@ -82,7 +82,8 @@ export const CHART_CSS = `${PALETTE_CSS}
 .wc { position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; color: var(--wc-text);
   font: 500 12px var(--ridrs-font-text); }
 .wc svg { display: block; width: 100%; overflow: visible; }
-.wc[data-variant="micro"] svg { height: 18px; }
+/* A host with more room than a calendar entry sets --wc-micro-height. */
+.wc[data-variant="micro"] svg { height: var(--wc-micro-height, 18px); }
 .wc[data-variant="mini"] svg, .wc[data-variant="hud"] svg { height: 56px; }
 .wc [data-shape] { stroke: none; }
 .wc [data-selected] path[data-fill] { stroke: var(--wc-text); stroke-width: 2; }

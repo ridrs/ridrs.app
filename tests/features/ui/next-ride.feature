@@ -96,6 +96,7 @@ Feature: The next ride is prepared in a tile on the Ride page
     And I press "Go"
     And I move the focus to "No workout"
     And I press Enter
+    And I press Enter
     And I start the ride in the briefing
     And I press "Finish ride"
     Then the next ride holds the workout "Sweet Spot 3×12"
@@ -108,7 +109,10 @@ Feature: The next ride is prepared in a tile on the Ride page
     And I move the focus to "Start next ride"
     And I press Enter
     Then the "briefing" screen is shown
-    And the briefing shows the workout "Sweet Spot 3×12"
+    When I move the focus to "Free ride"
+    And I press Enter
+    And I press Enter
+    Then the briefing shows the workout "Sweet Spot 3×12"
 
   Scenario: The next ride is one glass panel over two diagonal bands, and its edge stays whole
     Then the picture behind the greeting is cut by two parallel diagonal bands

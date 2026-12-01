@@ -43,6 +43,15 @@ describe('layoutSchema', () => {
     expect(twice.error?.issues[0]?.message).toBe('"a/b" is placed twice');
   });
 
+  it('takes only its screens as modals, each once', () => {
+    expect(layoutSchema.parse({ version: 1, tiles: [] }).modals).toEqual([]);
+    const parse = (modals: string[]) =>
+      layoutSchema.safeParse({ version: 1, tiles: [], screens: ['briefing'], modals }).success;
+    expect(parse(['briefing'])).toBe(true);
+    expect(parse(['ride'])).toBe(false);
+    expect(parse(['briefing', 'briefing'])).toBe(false);
+  });
+
   it('takes no screens over unless it names them', () => {
     expect(layoutSchema.parse({ version: 1, tiles: [] }).screens).toEqual([]);
     expect(layoutSchema.parse({ version: 1, tiles: [], screens: ['setup'] }).screens).toEqual([

@@ -35,6 +35,7 @@ Feature: Phase 6: from the next workout through the briefing to a ride the worko
     When I move the focus to "Short loop"
     And I press Enter
     And I press Enter
+    And I press Enter
     Then the latest ride request carries the workout "Sweet Spot 3x12"
     And the latest ride request names the planned entry of "intervals.icu"
     And the workout HUD shows the name "Sweet Spot 3x12"

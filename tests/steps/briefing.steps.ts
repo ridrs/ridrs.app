@@ -77,14 +77,17 @@ Then('the briefing shows the numbers:', async function (this: RidrsWorld, table:
   });
 });
 
-Then('the briefing shows the time per zone:', async function (this: RidrsWorld, table: DataTable) {
+Then('the briefing shows nothing below the summary', async function (this: RidrsWorld) {
   await waitFor(() => {
-    const list = within(briefing(this)).getByTestId('briefing-zones');
-    const pairs = [...list.querySelectorAll('dt')].map((t) => [
-      plain(t.textContent),
-      plain(t.nextElementSibling?.textContent),
-    ]);
-    assert.deepEqual(pairs, table.raw());
+    const summary = within(briefing(this)).getByTestId('briefing-summary-section');
+    assert.ok(summary.nextElementSibling === null, 'Something is below the summary');
+  });
+});
+
+Then('the briefing is a dialog over an inert menu', async function (this: RidrsWorld) {
+  await waitFor(() => {
+    assert.ok(within(briefing(this)).getByRole('dialog', { name: 'Before you ride' }));
+    assert.ok(within(ui(this)).getByTestId('main-header').hasAttribute('inert'));
   });
 });
 
@@ -124,6 +127,69 @@ Then('the start button of the briefing is disabled', async function (this: Ridrs
     assert.ok((within(briefing(this)).getByTestId('briefing-start') as HTMLButtonElement).disabled),
   );
 });
+
+const selection = (world: RidrsWorld) => [
+  ...briefing(world).querySelectorAll<HTMLElement>('[data-picker] button'),
+];
+
+Then(
+  'the {string} button of the briefing is disabled',
+  async function (this: RidrsWorld, name: string) {
+    await waitFor(() =>
+      assert.ok(
+        (within(briefing(this)).getByRole('button', { name }) as HTMLButtonElement).disabled,
+      ),
+    );
+  },
+);
+
+Then('the selection marks {string}', async function (this: RidrsWorld, name: string) {
+  await waitFor(() =>
+    assert.deepEqual(
+      selection(this)
+        .filter((item) => item.getAttribute('aria-pressed') === 'true')
+        .map((item) => item.getAttribute('aria-label')),
+      [name],
+    ),
+  );
+});
+
+Then('the selection offers {string}', async function (this: RidrsWorld, names: string) {
+  await waitFor(() =>
+    assert.equal(
+      selection(this)
+        .map((item) => item.getAttribute('aria-label'))
+        .join(', '),
+      names,
+    ),
+  );
+});
+
+When('I search the selection for {string}', async function (this: RidrsWorld, query: string) {
+  fireEvent.input(within(briefing(this)).getByRole('searchbox'), { target: { value: query } });
+  await this.settle();
+});
+
+When('I double-click {string} in the selection', async function (this: RidrsWorld, name: string) {
+  const item = within(briefing(this)).getByRole('button', { name });
+  fireEvent.click(item, { detail: 1 });
+  fireEvent.click(item, { detail: 2 });
+  fireEvent.doubleClick(item, { detail: 2 });
+  await this.settle();
+});
+
+/** A double click whose first click brings another control under the pointer: it gets the rest. */
+When(
+  'I double-click {string} and the second click hits {string}',
+  async function (this: RidrsWorld, first: string, second: string) {
+    fireEvent.click(within(briefing(this)).getByRole('button', { name: first }), { detail: 1 });
+    await this.settle();
+    const brought = await within(briefing(this)).findByRole('button', { name: second });
+    fireEvent.click(brought, { detail: 2 });
+    fireEvent.doubleClick(brought, { detail: 2 });
+    await this.settle();
+  },
+);
 
 /** The ride requests the UI published. */
 function requests(world: RidrsWorld) {
@@ -237,9 +303,11 @@ When('I start a free ride in the briefing', async function (this: RidrsWorld) {
     if (option) {
       fireEvent.click(option);
       await this.settle();
+      fireEvent.click(within(shown).getByRole('button', { name: 'Confirm' }));
+      await this.settle();
     }
   }
-  fireEvent.click(await within(shown).findByRole('button', { name: 'Start' }));
+  fireEvent.click(await within(shown).findByRole('button', { name: 'Start Ride' }));
   await this.settle();
 });
 

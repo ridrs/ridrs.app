@@ -71,6 +71,7 @@ Feature: The plan fills the next ride by itself
     And I move the focus to "Short loop"
     And I press Enter
     And I press Enter
+    And I press Enter
     And I press "Menu"
     And I press "Finish ride"
     And I press "Save"

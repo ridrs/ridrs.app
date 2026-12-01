@@ -37,9 +37,9 @@ const QUALITIES = [
 ];
 
 /**
- * Three routes with known lengths for the briefing scenarios: a short loop (about 35 min), a long
- * coast road (about 90 min) and a route that is not on this device yet, offered in two qualities:
- * its download starts and never ends.
+ * Four routes with known lengths for the briefing scenarios: a short loop (about 35 min), a long
+ * coast road (about 90 min) and two routes that are not on this device yet, offered in two
+ * qualities: their download starts and never ends.
  */
 export default definePlugin({
   start(ctx) {
@@ -47,6 +47,10 @@ export default definePlugin({
       offer('short-loop', 'Short loop', 18_000, 35),
       offer('long-coast', 'Long coast', 60_000, 90),
       offer('not-here', 'Not here yet', 30_000, 60, { state: 'fetchable', size: 500_000_000 }),
+      offer('not-here-either', 'Not here either', 30_000, 60, {
+        state: 'fetchable',
+        size: 500_000_000,
+      }),
     ]) {
       ctx.state.set(routeOfferState, each.id, each);
     }
