@@ -13,6 +13,8 @@ use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncSeekExt, AsyncWriteExt};
 
+use crate::flush::flush;
+
 /// What a finished fetch got.
 #[derive(Debug, Serialize, PartialEq)]
 pub struct Fetched {
@@ -114,8 +116,11 @@ pub async fn fetch(
         progress(received, size);
     }
     file.flush().await.map_err(|e| e.to_string())?;
-    file.sync_all().await.map_err(|e| e.to_string())?;
-    drop(file);
+    let file = file.into_std().await;
+    tokio::task::spawn_blocking(move || flush(&file))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())?;
     if let Some(size) = size {
         if received != size {
             return Err(format!("{url}: {received} of {size} bytes"));

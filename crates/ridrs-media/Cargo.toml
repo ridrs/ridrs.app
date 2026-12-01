@@ -23,6 +23,11 @@ tokio = { version = "1.54.1", features = ["fs", "io-util", "rt"] }
 http-range = "0.1.6"
 zip = { version = "=9.1.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
+# `fsync` for network drives, which lack the full flush of `File::sync_all` (ADR 0131); the version
+# the app's other crates already use.
+[target.'cfg(target_vendor = "apple")'.dependencies]
+rustix = { version = "1.1.6", features = ["fs"] }
+
 [dev-dependencies]
 tempfile = "3.27.0"
 tokio = { version = "1.54.1", features = ["fs", "io-util", "rt", "macros", "rt-multi-thread"] }

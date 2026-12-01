@@ -26,6 +26,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
+use crate::flush::flush;
 use crate::paths::resolve;
 
 /// The top folders of the media storage that lie in the chosen place.
@@ -276,9 +277,13 @@ fn one_volume(_: &Path, _: &Path) -> bool {
 /// Writes a small file so that it is the old one or the new one after a crash.
 fn replace(path: &Path, bytes: &[u8]) -> Result<(), String> {
     let part = path.with_extension("json.part");
-    let mut file = File::create(&part).map_err(at(&part))?;
-    file.write_all(bytes).and_then(|()| file.sync_all()).map_err(at(&part))?;
-    fs::rename(&part, path).map_err(at(path))
+    let written = File::create(&part)
+        .and_then(|mut file| file.write_all(bytes).and_then(|()| flush(&file)))
+        .and_then(|()| fs::rename(&part, path));
+    if written.is_err() {
+        let _ = fs::remove_file(&part);
+    }
+    written.map_err(at(path))
 }
 
 fn marker(folder: &Path) -> Option<String> {
@@ -516,12 +521,13 @@ impl Places {
     }
 
     /// Makes `ridrs-media` in the folder the rider chose the place, or the chosen folder itself
-    /// where it is such a one already. Moves nothing yet.
+    /// where it has that name or is such a place already. Moves nothing yet.
     pub fn choose(&self, chosen: &Path) -> Result<(), String> {
         let chosen = fs::canonicalize(chosen).map_err(at(chosen))?;
         fs::create_dir_all(&self.device).map_err(at(&self.device))?;
         let own = fs::canonicalize(&self.device).map_err(at(&self.device))?;
-        let path = if marker(&chosen).is_some() { chosen } else { chosen.join(FOLDER) };
+        let named = chosen.file_name().is_some_and(|name| name == FOLDER);
+        let path = if named || marker(&chosen).is_some() { chosen } else { chosen.join(FOLDER) };
         // A program takes its output's path as a pattern, where a percent sign means something.
         if path.to_str().is_none_or(|path| path.contains('%')) {
             return Err("The path of the folder has characters ridrs cannot use, such as %".into());
@@ -849,7 +855,7 @@ impl Places {
             done += read as u64;
             tell(done);
         }
-        output.sync_all().map_err(at(target))?;
+        flush(&output).map_err(at(target))?;
         Ok(true)
     }
 
@@ -900,12 +906,12 @@ impl Places {
     }
 
     /// Flushes the new place's drive, the renames included: a file written and flushed after them
-    /// (on a Mac `sync_all` flushes the whole drive).
+    /// (on a Mac a full flush is of the whole drive; a network drive renames on its server).
     fn flush(&self, to: &Path) -> Result<(), String> {
         let file = to.join(STAGING).join(".flushed");
         fs::create_dir_all(to.join(STAGING)).map_err(at(to))?;
         let mut flushed = File::create(&file).map_err(at(&file))?;
-        flushed.write_all(b"1").and_then(|()| flushed.sync_all()).map_err(at(&file))
+        flushed.write_all(b"1").and_then(|()| flush(&flushed)).map_err(at(&file))
     }
 }
 

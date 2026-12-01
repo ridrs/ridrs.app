@@ -292,6 +292,26 @@ fn refuses_folders_it_cannot_use_and_never_replaces_media() {
 }
 
 #[test]
+fn a_folder_of_the_places_name_is_the_place_itself() {
+    let f = Fixture::new();
+    // What a choice that failed left behind.
+    put(&f.folder(), ".ridrs-media.json.part", "{");
+    f.places.choose(&f.folder()).unwrap();
+    assert_eq!(f.places.read().unwrap().path, f.folder().to_string_lossy());
+    assert!(!f.folder().join(FOLDER).exists());
+    assert!(!f.folder().join(".ridrs-media.json.part").exists());
+}
+
+#[test]
+fn a_file_that_cannot_be_replaced_leaves_no_part() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("state.json");
+    fs::create_dir(&path).unwrap();
+    assert!(replace(&path, b"{}").is_err());
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+}
+
+#[test]
 fn a_state_that_cannot_be_read_is_no_fresh_start() {
     let mut f = Fixture::new();
     fs::write(f.dir.path().join("app/media-place.json"), "{").unwrap();

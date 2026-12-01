@@ -9,6 +9,7 @@ pub mod archive;
 pub mod commands;
 pub mod fetch;
 pub mod files;
+pub mod flush;
 pub mod paths;
 pub mod peek;
 pub mod place;
