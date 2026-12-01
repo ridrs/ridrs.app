@@ -323,7 +323,6 @@ export function resolveBicycle(document: BicycleDocument): Bicycle {
     mass: document.mass,
     drivetrain: {
       id: spec.id,
-      name: spec.name,
       chainrings,
       sprockets,
       shifting: shiftingOf(spec, document.shiftMode, chainrings, sprockets),

@@ -128,11 +128,11 @@ const CSS = `
   .ga-gears { grid-template-columns: minmax(0, 1fr); }
   .ga-gears > .ga-stack + .ga-stack { padding-left: 0; border-left: 0; } }
 .ga-editor .ga-stepper { flex-wrap: wrap; }
-.ga-foot { position: sticky; bottom: -36px; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+.ga-foot { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
   margin: 0 -40px -36px -44px; padding: 18px 40px 24px 44px; border-top: 1px solid rgb(150 180 230 / .14);
   background: linear-gradient(to bottom, rgb(9 13 23 / .92), #070a12); }
 .ga-foot .ga-spacer { flex: 1; }
-[data-breakpoint="compact"] .ga-foot { bottom: -24px; margin: 0 -16px -24px -20px; padding: 14px 16px 18px 20px; }
+[data-breakpoint="compact"] .ga-foot { margin: 0 -16px -24px -20px; padding: 14px 16px 18px 20px; }
 /* In the editor the picture comes close to the drivetrain; on a narrow page it gives way to the controls. */
 .ga-editor .ga-bike img { transform: translateY(-50%) scale(1.9); transform-origin: 54% 54%; }
 @container ga-garage (max-width: 880px) { .ga-editor .ga-bike { display: none; } }
