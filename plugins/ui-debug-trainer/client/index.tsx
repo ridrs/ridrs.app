@@ -3,12 +3,15 @@
 import {
   type DrivetrainGearChangedPayload,
   drivetrainGearChangedEvent,
+  metricTrainerSpeedEvent,
   type PhysicsState,
   physicsStateEvent,
   type TrainerCommand,
   type TrainerControlChangedPayload,
   trainerCommandEvent,
   trainerControlChangedEvent,
+  type TrainerZwiftDataPayload,
+  trainerZwiftDataEvent,
 } from '@ridrs/contracts';
 import { formatDecimal, type UiComponent, type UiContext } from '@ridrs/ui-sdk';
 import { useMessages } from '@ridrs/ui-sdk/react';
@@ -34,7 +37,54 @@ function describeControl(control: TrainerControlChangedPayload | undefined): str
   return `${mode} (${control.control})`;
 }
 
-type ModeCommand = Extract<TrainerCommand, { kind: 'target-power' | 'simulation' }>;
+type ModeCommand = Extract<
+  TrainerCommand,
+  { kind: 'target-power' | 'simulation' | 'zwift-simulation' }
+>;
+type ZwiftCommand = Extract<TrainerCommand, { kind: 'zwift-ride-on' | 'zwift-physical' }>;
+
+function describeShifting(control: TrainerControlChangedPayload | undefined, text: Messages): string {
+  const shifting = control?.shifting;
+  return shifting ? text.shifting(shifting.chosen, shifting.active, shifting.zwift) : EN_DASH;
+}
+
+function describeZwift(
+  data: TrainerZwiftDataPayload | undefined,
+  command: ZwiftCommand | undefined,
+  text: Messages,
+): string {
+  const parts: string[] = [];
+  if (command?.kind === 'zwift-physical') {
+    parts.push(
+      text.physical(
+        formatDecimal(command.gearRatio, 4),
+        formatDecimal(command.riderMass + command.bikeMass, 1),
+      ),
+    );
+  } else if (command?.kind === 'zwift-ride-on') {
+    parts.push(text.rideOnSent(command.versioned));
+  }
+  if (data?.kind === 'riding-data') {
+    parts.push(text.riding(data.power ?? 0, data.cadence ?? 0, data.speedRaw));
+  } else if (data) {
+    parts.push(
+      data.kind === 'ride-on'
+        ? text.rideOnAnswered
+        : text.unknownPacket(data.opCode ?? -1, data.data ?? '', data.reason),
+    );
+  }
+  return parts.length > 0 ? parts.join(' · ') : EN_DASH;
+}
+
+/** Where the ride's speed comes from, and why: the trainer's wheel or the integrated power. */
+function describeSpeedSource(data: TrainerZwiftDataPayload | undefined, text: Messages): string {
+  if (data?.kind !== 'riding-data') {
+    return EN_DASH;
+  }
+  return data.speed === undefined
+    ? text.integrated(data.speedNote ?? '')
+    : text.fromZwift(data.speedUnit ?? '', data.speedNote ?? '');
+}
 
 function describeCommand(command: ModeCommand | undefined, text: Messages): string {
   if (!command) {
@@ -64,6 +114,25 @@ function describeGear(gear: DrivetrainGearChangedPayload | undefined, text: Mess
   }
   parts.push(text.ratio(formatDecimal(gear.ratio, 2)));
   return parts.join(' · ');
+}
+
+/** The virtual freewheel (ADR 0135): its state, the pedals against the ride, and the load commanded. */
+function describeFreewheel(
+  state: PhysicsState | undefined,
+  command: ModeCommand | undefined,
+  text: Messages,
+): string {
+  const fw = state?.freewheel;
+  if (!fw || !state) {
+    return EN_DASH;
+  }
+  return text.freewheelState(
+    fw.state,
+    Math.round(fw.load * 100),
+    formatDecimal(fw.pedalSpeed * 3.6, 1),
+    formatDecimal(state.speed * 3.6, 1),
+    command && command.kind !== 'target-power' ? percent(command.gradient) : EN_DASH,
+  );
 }
 
 function describeGradient(state: PhysicsState | undefined, text: Messages): string {
@@ -98,6 +167,9 @@ function TrainerDebugHudView({ ctx }: { readonly ctx: UiContext }) {
   const [command, setCommand] = useState<ModeCommand>();
   const [gear, setGear] = useState<DrivetrainGearChangedPayload>();
   const [state, setState] = useState<PhysicsState>();
+  const [zwiftCommand, setZwiftCommand] = useState<ZwiftCommand>();
+  const [zwiftData, setZwiftData] = useState<TrainerZwiftDataPayload>();
+  const [trainerSpeed, setTrainerSpeed] = useState<number>();
 
   useEffect(
     () => ctx.events.subscribe(trainerControlChangedEvent, ({ payload }) => setControl(payload)),
@@ -107,8 +179,15 @@ function TrainerDebugHudView({ ctx }: { readonly ctx: UiContext }) {
     () =>
       ctx.events.subscribe(trainerCommandEvent, ({ payload }) => {
         // Requesting control and starting are no load the trainer feels.
-        if (payload.command.kind === 'target-power' || payload.command.kind === 'simulation') {
-          setCommand(payload.command);
+        const { command } = payload;
+        if (
+          command.kind === 'target-power' ||
+          command.kind === 'simulation' ||
+          command.kind === 'zwift-simulation'
+        ) {
+          setCommand(command);
+        } else if (command.kind === 'zwift-ride-on' || command.kind === 'zwift-physical') {
+          setZwiftCommand(command);
         }
       }),
     [ctx],
@@ -118,6 +197,17 @@ function TrainerDebugHudView({ ctx }: { readonly ctx: UiContext }) {
     [ctx],
   );
   useEffect(() => ctx.events.subscribe(physicsStateEvent, ({ payload }) => setState(payload)), [ctx]);
+  useEffect(
+    () => ctx.events.subscribe(trainerZwiftDataEvent, ({ payload }) => setZwiftData(payload)),
+    [ctx],
+  );
+  useEffect(
+    () =>
+      ctx.events.subscribe(metricTrainerSpeedEvent, ({ payload }) =>
+        setTrainerSpeed(payload.status === 'available' ? payload.value : undefined),
+      ),
+    [ctx],
+  );
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -147,7 +237,39 @@ function TrainerDebugHudView({ ctx }: { readonly ctx: UiContext }) {
     [text.command, describeCommand(command, text)],
     [text.gear, describeGear(gear, text)],
     [text.gradient, describeGradient(state, text)],
+    // The inertia compensation (ADR 0136): shown only while the rider has it on.
+    ...(control?.compensation
+      ? ([
+          [
+            text.compensationRow,
+            text.compensationState(
+              control.compensation.applies,
+              control.compensation.active,
+              formatDecimal(control.compensation.acceleration, 1),
+              formatDecimal(control.compensation.added * 100, 1),
+            ),
+          ],
+        ] as const)
+      : []),
+    // The virtual freewheel (ADR 0135): shown only while the rider has it on.
+    ...(state?.freewheel ? ([[text.freewheelRow, describeFreewheel(state, command, text)]] as const) : []),
+    // The trainer's own shifting (ADR 0134): shown once the rider chose it, for the first real use.
+    ...(control?.shifting?.chosen === 'trainer'
+      ? ([
+          [text.shiftingRow, describeShifting(control, text)],
+          [text.zwiftRow, describeZwift(zwiftData, zwiftCommand, text)],
+          [text.sourceRow, describeSpeedSource(zwiftData, text)],
+          [
+            text.speedRow,
+            text.speeds(
+              state ? formatDecimal(state.speed * 3.6, 1) : EN_DASH,
+              trainerSpeed === undefined ? EN_DASH : formatDecimal(trainerSpeed * 3.6, 1),
+            ),
+          ],
+        ] as const)
+      : []),
   ];
+  const extended = rows.length > 4;
 
   return (
     <section
@@ -161,7 +283,7 @@ function TrainerDebugHudView({ ctx }: { readonly ctx: UiContext }) {
         bottom: 'var(--ridrs-hud-inset-bottom-right, 16px)',
         right: 16,
         maxWidth: 'calc(50% - 350px)',
-        maxHeight: 'calc(50% - var(--ridrs-hud-inset-bottom-right, 16px) - 16px)',
+        maxHeight: extended ? undefined : 'calc(50% - var(--ridrs-hud-inset-bottom-right, 16px) - 16px)',
         overflow: 'hidden',
         padding: '5px 10px',
         borderRadius: 'var(--ridrs-radius)',

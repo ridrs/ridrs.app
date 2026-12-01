@@ -8,6 +8,7 @@ import {
   physicsStateEvent,
   type TrainerCommand,
   trainerCommandEvent,
+  trainerZwiftDataEvent,
 } from '@ridrs/contracts';
 import { waitFor, within } from '@testing-library/dom';
 import type { RidrsWorld } from '../support/world.ts';
@@ -64,6 +65,83 @@ When(
 );
 
 When(
+  '{string} sent its trainer the Zwift gear ratio {float} and the masses {float} kg and {float} kg',
+  async function (this: RidrsWorld, pluginId: string, ratio: number, rider: number, bike: number) {
+    await sent(this, pluginId, {
+      kind: 'zwift-physical',
+      gearRatio: ratio,
+      riderMass: rider,
+      bikeMass: bike,
+    });
+  },
+);
+
+When(
+  '{string} heard Zwift riding data of {int} W, {int} rpm and the raw speed {int} read as {string} from its trainer',
+  async function (
+    this: RidrsWorld,
+    pluginId: string,
+    power: number,
+    cadence: number,
+    raw: number,
+    unit: string,
+  ) {
+    pluginContext(this, pluginId).inputs.accept(trainerZwiftDataEvent, {
+      deviceId: 'trainer-1',
+      kind: 'riding-data',
+      power,
+      cadence,
+      speedRaw: raw,
+      speed: unit === 'km/h' ? raw / 360 : raw / 100,
+      speedUnit: unit as 'km/h' | 'm/s',
+      speedNote: `read as ${unit}, estimate 7.6 m/s`,
+    });
+    await this.settle();
+  },
+);
+
+When(
+  '{string} heard the unknown Zwift packet {string} from its trainer',
+  async function (this: RidrsWorld, pluginId: string, hex: string) {
+    pluginContext(this, pluginId).inputs.accept(trainerZwiftDataEvent, {
+      deviceId: 'trainer-1',
+      kind: 'unknown',
+      opCode: Number.parseInt(hex.slice(0, 2), 16),
+      data: hex,
+    });
+    await this.settle();
+  },
+);
+
+When(
+  'the physics reports the freewheel {string} at the load {int} %, pedals at {float} km\\/h and the ride at {float} km\\/h',
+  async function (this: RidrsWorld, state: string, load: number, pedals: number, ride: number) {
+    const physics: PhysicsState = {
+      sessionId: 'session-1',
+      step: 0,
+      at: 0,
+      speed: ride / 3.6,
+      distance: 0,
+      acceleration: 0,
+      mass: 91,
+      riderPower: { status: 'unavailable', at: 0, reason: 'no-source' },
+      wheelPower: 0,
+      driveForce: 0,
+      resistance: { total: 0, contributions: [] },
+      road: { gradient: -0.08, surface: 'asphalt', origin: 'default' },
+      freewheel: {
+        state: state as 'engaged' | 'freewheel',
+        load: load / 100,
+        pedalSpeed: pedals / 3.6,
+        gradient: -0.1,
+      },
+    };
+    pluginContext(this, 'test-device').inputs.accept(physicsStateEvent, physics);
+    await this.settle();
+  },
+);
+
+When(
   'the physics reports a road gradient of {float} and a trainer gradient of {float} in gear {int}',
   async function (this: RidrsWorld, road: number, trainer: number, gear: number) {
     const load = {
@@ -110,6 +188,12 @@ Then(
     await waitFor(() => assert.equal(shown(term), value), EVENTUALLY);
   },
 );
+
+Then('the trainer debug HUD has no row {string}', async function (this: RidrsWorld, term: string) {
+  await this.settle();
+  await within(document.body).findByTestId('debug-trainer');
+  assert.equal(shown(term), undefined);
+});
 
 Then('the trainer debug HUD is not shown', async function (this: RidrsWorld) {
   await this.settle();

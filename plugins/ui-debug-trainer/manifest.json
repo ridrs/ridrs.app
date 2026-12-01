@@ -23,7 +23,9 @@
         "trainer.control-changed",
         "trainer.command",
         "drivetrain.gear-changed",
-        "physics.state"
+        "physics.state",
+        "trainer.zwift-data",
+        "metric.trainer-speed"
       ],
       "publish": []
     },

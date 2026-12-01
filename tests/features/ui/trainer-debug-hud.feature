@@ -50,3 +50,45 @@ Feature: A debug HUD of the trainer's control during a ride
     Then the trainer debug HUD is not shown
     When I press the key "d"
     Then the trainer debug HUD shows "Command" "–"
+
+  Scenario: The debug HUD has no rows of the trainer's own shifting until the rider chose it
+    When "test-device" reported the control "granted" of its trainer in the mode "simulation"
+    Then the trainer debug HUD has no row "Shifting"
+
+  Scenario: The debug HUD shows how far the trainer's own shifting is
+    When "test-device" reported the control "granted" of its trainer in the mode "zwift-simulation" with the shifting chosen "trainer", active "trainer" and Zwift "ready"
+    Then the trainer debug HUD shows "Shifting" "chosen trainer · active trainer · zwift ready"
+    And the trainer debug HUD shows "Mode" "zwift-simulation (granted)"
+
+  Scenario: The debug HUD shows the Zwift commands and what the trainer reports
+    When "test-device" reported the control "granted" of its trainer in the mode "zwift-simulation" with the shifting chosen "trainer", active "trainer" and Zwift "ready"
+    And "test-device" sent its trainer the Zwift gear ratio 2.4286 and the masses 75 kg and 10 kg
+    And "test-device" heard Zwift riding data of 180 W, 90 rpm and the raw speed 2754 read as "km/h" from its trainer
+    Then the trainer debug HUD shows "Zwift" "sent ratio 2.4286 · 85.0 kg · trainer 180 W · 90 rpm · raw speed 2754"
+    And the trainer debug HUD shows "Speed source" "Zwift, read as km/h (read as km/h, estimate 7.6 m/s)"
+
+  Scenario: The debug HUD shows a packet it does not know, with its bytes
+    When "test-device" reported the control "granted" of its trainer in the mode "zwift-simulation" with the shifting chosen "trainer", active "trainer" and Zwift "ready"
+    And "test-device" heard the unknown Zwift packet "2a0803" from its trainer
+    Then the trainer debug HUD shows "Zwift" "packet 0x2a 2a0803"
+
+  Scenario: The debug HUD has no freewheel row while the option is off
+    When the physics reports a road gradient of 0.03 and a trainer gradient of 0.045 in gear 12
+    Then the trainer debug HUD has no row "Freewheel"
+
+  Scenario: The debug HUD shows the freewheel, the pedals against the ride, and the command
+    When "test-device" sent its trainer the simulation gradient -0.1, crr 0.004, cw 0.51 and wind 0
+    And the physics reports the freewheel "freewheel" at the load 0 %, pedals at 12 km/h and the ride at 50 km/h
+    Then the trainer debug HUD shows "Freewheel" "freewheel · load 0 % · pedals 12.0 vs ride 50.0 km/h · command -10.00 %"
+
+  Scenario: The debug HUD shows the ramp of the load
+    When the physics reports the freewheel "engaged" at the load 40 %, pedals at 48 km/h and the ride at 50 km/h
+    Then the trainer debug HUD shows "Freewheel" "engaged · load 40 % · pedals 48.0 vs ride 50.0 km/h · command –"
+
+  Scenario: The debug HUD has no compensation row while the option is off
+    When "test-device" reported the control "granted" of its trainer in the mode "simulation"
+    Then the trainer debug HUD has no row "Compensation"
+
+  Scenario: The debug HUD shows whether the compensation is active, the acceleration it works on and what it adds
+    When "test-device" reported the control "granted" of its trainer in the mode "simulation" with the inertia compensation on
+    Then the trainer debug HUD shows "Compensation" "active · filtered 0.6 m/s² · adds +1.2 %"
