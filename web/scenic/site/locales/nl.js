@@ -89,6 +89,7 @@ export default {
   'detail.gpx': 'GPX downloaden',
   'detail.youtube': 'Op YouTube',
   'detail.preview_alt': 'Voorbeeldafbeelding',
+  'detail.ai_image': 'Door AI gemaakte afbeelding, geen foto van de route',
   'detail.creator_route': 'Originele route van de maker:',
   'detail.link': 'Link {i}',
   'detail.no_embed': 'De maker staat insluiten niet toe.',

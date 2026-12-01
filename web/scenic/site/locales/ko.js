@@ -89,6 +89,7 @@ export default {
   'detail.gpx': 'GPX 다운로드',
   'detail.youtube': 'YouTube에서 열기',
   'detail.preview_alt': '미리보기 이미지',
+  'detail.ai_image': 'AI 생성 이미지이며 실제 코스 사진이 아닙니다',
   'detail.creator_route': '제작자의 원본 경로:',
   'detail.link': '링크 {i}',
   'detail.no_embed': '제작자가 퍼가기를 허용하지 않습니다.',

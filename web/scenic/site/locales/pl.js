@@ -89,6 +89,7 @@ export default {
   'detail.gpx': 'Pobierz GPX',
   'detail.youtube': 'Na YouTube',
   'detail.preview_alt': 'Obraz podglądu',
+  'detail.ai_image': 'Obraz wygenerowany przez AI, nie jest zdjęciem trasy',
   'detail.creator_route': 'Oryginalna trasa autora:',
   'detail.link': 'Link {i}',
   'detail.no_embed': 'Autor nie zezwala na osadzanie.',

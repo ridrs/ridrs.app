@@ -75,6 +75,15 @@ const sourceOf = (r) => ({ name: r.source_name, ...(r.author ? { author: r.autho
   license: { id: r.license_id, name: r.license_name, url: r.license_url } });
 
 /**
+ * A route's AI-made pictures in the catalog (ADR 0133), in a field of their own and never as `tile`: an app that does not know the
+ * field shows none, instead of one without its label.
+ */
+function generatedOf(r, site) {
+  const url = (id) => `${site}/api/images/${id}`;
+  return r.ai_hero || r.ai_tile ? { generated: { ...(r.ai_hero ? { hero: url(r.ai_hero) } : {}), ...(r.ai_tile ? { tile: url(r.ai_tile) } : {}) } } : {};
+}
+
+/**
  * A YouTube video the app can ride with the YouTube downloader (ridrs_app ADR 0105): the package without its video
  * (concept 4.7) and the video's id and frame rate; its size is an estimate, the video at 1080p over the ride's
  * duration. Its channel is its author. `r.ele` are its heights ({@link elevationOf} in src/elevation.js),
@@ -90,7 +99,10 @@ function youtubeRoute(r, site) {
   const facts = { distance: ele.distance_m, ascent: ele.ascent_m, duration: ele.duration_s ?? r.duration_s };
   Object.assign(route, { distance: facts.distance, ascent: facts.ascent, duration: facts.duration,
     sparkline: sparklineOf(ele.profile), climbs: r.climbs ?? [], overlay: [] });
+  // Beside the climbs, not in them: the app refuses a climb with a field it does not know.
+  if (r.osm) route.climbNames = 'openstreetmap';
   if (r.image_id) route.tile = `${site}/api/images/${r.image_id}`;
+  Object.assign(route, generatedOf(r, site));
   const rate = Math.min(r.bitrate_kbps ?? Number.POSITIVE_INFINITY, kbps1080(r.fps ?? 30));
   route.download = { kind: 'youtube', url: `${site}/api/videos/${r.video_id}/incyclist.zip`, format: 'incyclist-gpx-import',
     size: Math.round(((rate * 1000) / 8) * facts.duration), video: r.video_id };
@@ -114,6 +126,7 @@ export function rideCatalog(rows, site, videos = []) {
     if (r.tour_name) route.tour = { name: r.tour_name, part: r.tour_part };
     Object.assign(route, { distance: r.distance_m, ascent: r.ascent_m, duration: r.duration_s, sparkline: parse(r.sparkline), climbs: parse(r.climbs) ?? [] });
     if (thumb) route.tile = hashed(`${root}/thumbnail.jpg`, thumb.sha256);
+    Object.assign(route, generatedOf(r, site));
     route.overlay = (parse(r.overlay) ?? []).map((f) => ({ ...f, url: hashed(`${root}/overlay/${assetPath(f.path)}`, f.sha256) }));
     route.download = { url: r.download_url, format: r.download_format, size: r.download_size };
     if (r.download_etag) route.download.etag = r.download_etag;

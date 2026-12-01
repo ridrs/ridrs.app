@@ -23,6 +23,7 @@ import { adminIdentity, sameOriginWrite } from './auth.js';
 import { basePath, routePath, VIDEO_ID } from './base.js';
 import { FTS_INSERT } from './search-index.js';
 import { packageZip, rideCatalog, ridePicture, slugOf } from './rides.js';
+import { AI_PICTURES } from './pictures.js';
 import { elevationBlock, elevationOf } from './elevation.js';
 import { approvedClimbs, currentClimbs } from './climbs.js';
 import { handleAdmin, HttpError, ajson, routeLine, loadTrack, loadJob } from './admin.js';
@@ -82,13 +83,15 @@ async function video(env, id, origin) {
     env.DB.prepare('SELECT * FROM route_sync WHERE video_id = ?1').bind(id),
     env.DB.prepare('SELECT loc_level, loc_key, method, err_along_med_m, err_along_max_m, anchor_count, verified_at, rules_version FROM localization WHERE video_id = ?1').bind(id),
     env.DB.prepare('SELECT dim, value, share FROM route_road WHERE video_id = ?1 ORDER BY share DESC').bind(id),
-    env.DB.prepare("SELECT image_id, width, height, rights, credit FROM video_image WHERE video_id = ?1 AND role = 'preview' ORDER BY is_primary DESC, uploaded_at DESC LIMIT 1").bind(id),
+    // The uploaded preview before the AI-made tile; the hero is made for the app and leaves its left half empty.
+    env.DB.prepare("SELECT image_id, width, height, rights, credit, role FROM video_image WHERE video_id = ?1 AND role IN ('preview', 'tile') ORDER BY (role = 'preview') DESC, is_primary DESC, uploaded_at DESC LIMIT 1").bind(id),
     env.DB.prepare('SELECT * FROM ride_package WHERE video_id = ?1').bind(id),
     env.DB.prepare('SELECT votes FROM wish WHERE video_id = ?1').bind(id),
   ]);
   const level = loc.results[0]?.loc_level ?? 7, im = img.results[0], p = pkg.results[0];
   // A ride of a source with one author (Van Gestel): its page instead of YouTube, its picture, its package instead of a generated one.
-  const picture = p && !im ? ridePicture(id, p) : null;
+  // A ride's picture comes before an AI-made one, too.
+  const picture = p && im?.role !== 'preview' ? ridePicture(id, p) : null;
   const share = (dim) => Object.fromEntries(roads.results.filter((x) => x.dim === dim).map((x) => [x.value, x.share]));
   const t = tech.results[0], r = route.results[0], s = sync.results[0];
   // The heights by the one rule of src/elevation.js: the synced track's own (video2gpx) before the route's profile.
@@ -119,8 +122,8 @@ async function video(env, id, origin) {
     elevation: r ? null : elevationBlock(ele),
     sync: s ?? null,
     localization: loc.results[0] ?? null,
-    image: im ? { url: `api/images/${im.image_id}`, width: im.width, height: im.height, rights: im.rights, credit: im.credit }
-      : picture ? { ...picture, width: null, height: null, rights: null, credit: v.author } : null,
+    image: picture ? { ...picture, width: null, height: null, rights: null, credit: v.author }
+      : im ? { url: `api/images/${im.image_id}`, width: im.width, height: im.height, rights: im.rights, credit: im.credit, ...(im.role === 'preview' ? {} : { generated: true }) } : null,
     // Incyclist package (concept 4.7): from level 3 on; level 3 with a warning. A ride has its original package (without video).
     incyclist: p ? { available: true, level, warn: false, url: `api/videos/${id}/package.zip`, package: true }
       : { available: level <= MIN_LEVEL && !!(sync.results[0] || r), level, warn: level === MIN_LEVEL, url: `api/videos/${id}/incyclist.zip` },
@@ -290,14 +293,14 @@ async function packageResponse(env, id, request) {
 /** The ride catalog of the app, with an ETag of its body (304 for a client that has it). */
 async function rideCatalogResponse(env, request, site) {
   const { results } = await env.DB.prepare(`SELECT v.video_id, v.title, v.country, v.duration_s, v.source, p.*, s.name AS source_name, s.author,
-      s.url AS source_url, s.license_id, s.license_name, s.license_url
+      s.url AS source_url, s.license_id, s.license_name, s.license_url, ${AI_PICTURES}
     FROM ride_package p JOIN video v ON v.video_id = p.video_id LEFT JOIN source s ON s.source_id = v.source WHERE ${VISIBLE} ORDER BY v.video_id`).all();
   // YouTube videos with an Incyclist package (from level MIN_LEVEL) and elevations, from their synced track or their
   // route's profile: the YouTube downloader of the app fetches the package and the video (ridrs_app ADR 0105).
   const { results: candidates } = await env.DB.prepare(`SELECT v.video_id, v.title, v.place, v.country, v.duration_s, v.source,
       c.name AS channel, t.fps, t.bitrate_kbps, r.distance_km, r.ascent_m, r.profile, rs.method AS sync_method,
       rs.path AS sync_path, rs.hash AS sync_hash, s.name AS source_name, s.author, s.url AS source_url, s.license_id, s.license_name, s.license_url,
-      (SELECT i.image_id FROM video_image i WHERE i.video_id = v.video_id AND i.role = 'preview' ORDER BY i.is_primary DESC, i.uploaded_at DESC LIMIT 1) AS image_id
+      (SELECT i.image_id FROM video_image i WHERE i.video_id = v.video_id AND i.role = 'preview' ORDER BY i.is_primary DESC, i.uploaded_at DESC LIMIT 1) AS image_id, ${AI_PICTURES}
     FROM video v JOIN localization l ON l.video_id = v.video_id LEFT JOIN route r ON r.video_id = v.video_id
     LEFT JOIN route_sync rs ON rs.video_id = v.video_id LEFT JOIN channel c ON c.channel_id = v.channel_id
     LEFT JOIN video_tech t ON t.video_id = v.video_id LEFT JOIN source s ON s.source_id = v.source
@@ -307,7 +310,9 @@ async function rideCatalogResponse(env, request, site) {
   for (const row of candidates) {
     const sync = row.sync_method ? { method: row.sync_method, path: row.sync_path, hash: row.sync_hash } : null;
     const ele = elevationOf({ track: await loadTrack(env, row.video_id, sync, site).catch(() => null), route: row.distance_km > 0 ? row : null });
-    if (ele) videos.push({ ...row, ele, climbs: await currentClimbs(approved.get(row.video_id), ele, { sync, route: row }) });
+    if (!ele) continue;
+    const climbs = await currentClimbs(approved.get(row.video_id), ele, { sync, route: row });
+    videos.push({ ...row, ele, climbs, osm: climbs.length > 0 && approved.get(row.video_id).osm });
   }
   const body = JSON.stringify(rideCatalog(results, site, videos));
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-1', new TextEncoder().encode(body)));
@@ -317,10 +322,10 @@ async function rideCatalogResponse(env, request, site) {
   return new Response(body, { headers });
 }
 
-/** A preview picture. AI pictures (roles hero and tile) are not public before they are labelled as such (ADR 0133). */
+/** A picture of a visible video. Whoever links to one that AI made labels it: the dialog and the app (ADR 0133). */
 async function imageResponse(env, iid) {
   if (!/^[0-9a-f]{24}$/.test(iid) || !env.IMAGES) return json({ error: 'not found' }, { status: 404 });
-  const img = await env.DB.prepare(`SELECT i.r2_key, i.mime FROM video_image i JOIN video v ON v.video_id = i.video_id WHERE i.image_id = ?1 AND i.role = 'preview' AND ${VISIBLE}`).bind(iid).first();
+  const img = await env.DB.prepare(`SELECT i.r2_key, i.mime FROM video_image i JOIN video v ON v.video_id = i.video_id WHERE i.image_id = ?1 AND ${VISIBLE}`).bind(iid).first();
   const obj = img && (await env.IMAGES.get(img.r2_key));
   if (!obj) return json({ error: 'not found' }, { status: 404 });
   return new Response(obj.body, { headers: { 'content-type': img.mime, 'cache-control': 'public, max-age=86400, immutable' } });
@@ -337,7 +342,7 @@ async function incyclist(env, id, request, ctx) {
     env.DB.prepare('SELECT * FROM route_sync WHERE video_id = ?1').bind(id),
     env.DB.prepare('SELECT * FROM route WHERE video_id = ?1').bind(id),
     env.DB.prepare('SELECT fps FROM video_tech WHERE video_id = ?1').bind(id),
-    // Only an image we hold the rights to goes into the package (2.9); JPG first.
+    // Only an image we hold the rights to goes into the package (2.9); JPG first. Never an AI-made one: it would lose its label.
     env.DB.prepare("SELECT image_id, r2_key, mime, credit FROM video_image WHERE video_id = ?1 AND role = 'preview' ORDER BY is_primary DESC, (mime = 'image/jpeg') DESC, uploaded_at DESC LIMIT 1").bind(id),
   ]);
   const level = loc.results[0]?.loc_level ?? 7;

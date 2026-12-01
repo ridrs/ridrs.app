@@ -185,4 +185,9 @@ export const PREVIEW_CSS = `
 .pv-credits { position: absolute; right: 40px; bottom: 10px; color: rgb(242 245 250 / .6);
   font: var(--ridrs-size-label) var(--ridrs-font-mono); text-shadow: 0 1px 4px rgb(0 0 0 / .6); }
 [data-breakpoint="compact"] .pv-credits { right: 16px; bottom: 4px; }
+/* What a picture made by AI is must be readable on any sky: at its top, clear of the words over its foot. */
+.pv-credits[data-generated] { top: 12px; bottom: auto; padding: 3px 8px; border-radius: var(--ridrs-radius-sm);
+  background: rgb(8 12 20 / .72); color: #f2f5fa; text-shadow: none; }
+/* Narrow, it would lie over Back at the top left. */
+[data-breakpoint="compact"] .pv-credits[data-generated] { top: 64px; bottom: auto; }
 `;

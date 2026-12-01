@@ -190,11 +190,17 @@ test('approval takes only a JPEG pair of the right size, from a hero call of the
   assert.deepEqual([s.r2.size, s.DB.raw.prepare('SELECT count(*) n FROM video_image').get().n], [0, 0]);
 });
 
-test('public answers keep showing only preview pictures; uploads stay previews and never replace an AI picture', async (t) => {
+test('public: the catalog has AI pictures in a field of their own, the detail page labels the one it shows; a preview comes first', async (t) => {
   const s = setup(t, picture);
   await s.save(Number((await s.hero()).headers.get('x-picture-call')));
-  assert.equal((await s.public(`api/videos/${ID}`)).image, null);
-  assert.equal((await s.public('api/ride/v1/catalog.json')).routes.find((r) => r.id === ID).tile, undefined);
+  const ids = Object.fromEntries(s.DB.raw.prepare('SELECT role, image_id FROM video_image').all().map((r) => [r.role, r.image_id]));
+  const route = async (id = ID) => (await s.public('api/ride/v1/catalog.json')).routes.find((r) => r.id === id);
+  const ai = { hero: `${BASE}/api/images/${ids.hero}`, tile: `${BASE}/api/images/${ids.tile}` };
+  // Never as `tile`: an app that does not know the new field would show it without its label.
+  assert.deepEqual([(await route()).tile, (await route()).generated], [undefined, ai]);
+  assert.equal((await route(OTHER)).generated, undefined);
+  assert.deepEqual((await s.public(`api/videos/${ID}`)).image, { url: `api/images/${ids.tile}`, width: 800, height: 450, rights: 'ai_generated', credit: null, generated: true });
+  for (const id of Object.values(ids)) assert.equal((await worker.fetch(new Request(`${BASE}/api/images/${id}`), s.env, null)).status, 200);
   const list = await s.admin('GET', 'videos?only=noimage');
   assert.equal(list.status, 200);
 
@@ -202,7 +208,9 @@ test('public answers keep showing only preview pictures; uploads stay previews a
   form.set('file', new File([jpeg(1280, 720, 9)], 'a.jpg')); form.set('rights', 'own');
   const up = (await s.admin('POST', `videos/${ID}/images`, form)).body;
   assert.deepEqual([up.role, up.is_primary], ['preview', 1]);
-  assert.match((await s.public(`api/videos/${ID}`)).image.url, new RegExp(up.image_id));
+  const shown = (await s.public(`api/videos/${ID}`)).image;
+  assert.deepEqual([shown.url, shown.generated], [`api/images/${up.image_id}`, undefined]);
+  assert.deepEqual((await route()).generated, ai, 'both are in the catalog: the app chooses');
   assert.match((await s.public('api/ride/v1/catalog.json')).routes.find((r) => r.id === ID).tile, new RegExp(up.image_id));
   assert.deepEqual(s.DB.raw.prepare("SELECT role FROM video_image WHERE is_primary = 1 ORDER BY role").all().map((r) => r.role), ['hero', 'preview', 'tile']);
 

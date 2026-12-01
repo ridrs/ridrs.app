@@ -92,6 +92,7 @@ export default {
   'detail.gpx': 'Download GPX',
   'detail.youtube': 'On YouTube',
   'detail.preview_alt': 'Preview image',
+  'detail.ai_image': 'AI-generated picture, not a photo of the route',
   'detail.creator_route': "Creator's original route:",
   'detail.link': 'Link {i}',
   'detail.no_embed': 'The creator does not allow embedding.',

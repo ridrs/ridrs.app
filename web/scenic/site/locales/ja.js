@@ -89,6 +89,7 @@ export default {
   'detail.gpx': 'GPX をダウンロード',
   'detail.youtube': 'YouTube で開く',
   'detail.preview_alt': 'プレビュー画像',
+  'detail.ai_image': 'AI生成画像（実際のルートの写真ではありません）',
   'detail.creator_route': '作成者のオリジナルルート：',
   'detail.link': 'リンク {i}',
   'detail.no_embed': '作成者が埋め込みを許可していません。',

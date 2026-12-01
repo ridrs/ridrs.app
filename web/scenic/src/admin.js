@@ -557,8 +557,8 @@ async function listVideos(env, url) {
     manual: 'EXISTS (SELECT 1 FROM manual_field m WHERE m.video_id = v.video_id)', anchors: 'EXISTS (SELECT 1 FROM sync_anchor a WHERE a.video_id = v.video_id)',
     review: 'l.loc_level = 2', wish: `EXISTS (SELECT 1 FROM wish w LEFT JOIN route_sync s ON s.video_id = w.video_id LEFT JOIN localization l ON l.video_id = w.video_id
       WHERE w.video_id = v.video_id AND w.status = 'open' AND NOT ${REFINED})`, route: 'r.video_id IS NOT NULL', optout: 'o.channel_id IS NOT NULL',
-    // level 1 or 2 and no picture the public dialog could show: no uploaded image, no picture in a ride package (ridePicture in src/rides.js)
-    noimage: `l.loc_level <= 2 AND NOT EXISTS (SELECT 1 FROM video_image i WHERE i.video_id = v.video_id AND i.role = 'preview')
+    // level 1 or 2 and no picture the public dialog could show: no uploaded image, no AI-made tile, no picture in a ride package (ridePicture in src/rides.js)
+    noimage: `l.loc_level <= 2 AND NOT EXISTS (SELECT 1 FROM video_image i WHERE i.video_id = v.video_id AND i.role IN ('preview', 'tile'))
       AND NOT EXISTS (SELECT 1 FROM ride_package p WHERE p.video_id = v.video_id AND (p.thumbnail IS NOT NULL OR p.overlay IS NOT NULL))` };
   if (ONLY[only]) where.push(ONLY[only]);
   // Map view (?map=1): every matching video with a position, all at once, as compact positional rows.

@@ -89,6 +89,7 @@ export default {
   'detail.gpx': 'GPX herunterladen',
   'detail.youtube': 'Auf YouTube',
   'detail.preview_alt': 'Vorschaubild',
+  'detail.ai_image': 'KI-generiertes Bild, kein Foto der Strecke',
   'detail.creator_route': 'Originalroute der Erstellerin oder des Erstellers:',
   'detail.link': 'Link {i}',
   'detail.no_embed': 'Die Erstellerin oder der Ersteller erlaubt kein Einbetten.',

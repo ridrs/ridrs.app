@@ -530,6 +530,7 @@ export {
   videoRefineService,
 } from './refine.ts';
 export {
+  cardPicture,
   type RouteDownload,
   type RouteDownloader,
   type RouteDownloadOption,

@@ -5,6 +5,7 @@ import {
   type RouteDownloadOption,
   type RouteImport,
   type RouteOffer,
+  cardPicture,
   routeCancelService,
   routeDownloadOptionsService,
   routeFetchService,
@@ -493,15 +494,17 @@ function RouteCard({
   readonly onDownload: Download;
 }) {
   const text = useMessages(ctx, messages);
+  const kind = offer.kind === 'video' ? text.video : text.route;
+  // A card loads the small picture: it decodes quicker than the full one of the details.
+  const { image, generated } = cardPicture(offer);
   return (
     <Card
       label={offer.title}
-      classifier={offer.kind === 'video' ? text.video : text.route}
+      classifier={generated ? `${kind} · ${text.aiPictureShort}` : kind}
       icon={offer.kind === 'video' ? VIDEO : MOUNTAIN}
       title={offer.title}
       details={facts(offer, text)}
-      // A card loads the small picture: it decodes quicker than the full one of the details.
-      image={offer.tile ?? offer.thumbnail}
+      image={image}
       backdrop={<RouteProfileSlot ctx={ctx} offer={offer} variant="card" />}
       tools={
         <>
@@ -631,6 +634,11 @@ function RouteDetails({
             {describeRoute(offer, text)}
           </span>
           <h2>{offer.title}</h2>
+          {offer.generated?.includes('thumbnail') ? (
+            <small className="pv-credits" data-credits data-generated>
+              {text.aiPicture}
+            </small>
+          ) : null}
         </>
       }
     >
@@ -729,6 +737,11 @@ function RouteDetails({
               </li>
             ))}
           </ul>
+          {offer.climbNames === 'openstreetmap' ? (
+            <p className="pv-muted" style={{ fontSize: 13 }}>
+              {text.osmNames}
+            </p>
+          ) : null}
         </section>
       ) : null}
       {credits ? (

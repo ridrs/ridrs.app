@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { RouteDownload, RouteOffer } from '@ridrs/contracts';
+import type { RouteDownload, RouteOffer, RoutePictures } from '@ridrs/contracts';
 import type { CatalogRoute, RideCatalog } from './catalog.ts';
 
 type Availability = RouteOffer['availability'];
@@ -32,6 +32,41 @@ const isPicture = (path: string) => /\.(jpe?g|png)$/i.test(path);
 
 /** A route's picture in full size: the overlay's picture, else its small one. */
 const pictureOf = (route: CatalogRoute) => route.overlay.find((file) => isPicture(file.path))?.url ?? route.tile;
+
+/**
+ * A route's pictures and which of them AI made (ADR 0133): the AI-made ones go behind the next ride
+ * and on the card. The details, which show a picture larger, take an AI-made one only where the
+ * route has no other.
+ */
+function picturesOf(route: CatalogRoute): Pick<RouteOffer, 'hero' | 'tile' | 'thumbnail' | 'generated'> {
+  const { hero, tile: aiTile } = route.generated ?? {};
+  const own = pictureOf(route);
+  const tile = aiTile ?? route.tile;
+  const thumbnail = own ?? aiTile;
+  const generated = [
+    ...(hero ? (['hero'] as const) : []),
+    ...(aiTile ? (['tile'] as const) : []),
+    ...(aiTile && !own ? (['thumbnail'] as const) : []),
+  ];
+  return {
+    ...(hero ? { hero } : {}),
+    ...(thumbnail ? { thumbnail } : {}),
+    ...(tile ? { tile } : {}),
+    ...(generated.length > 0 ? { generated } : {}),
+  };
+}
+
+/**
+ * The offer of a route on the device: the pictures of its folder replace its others, and with them
+ * the label of those AI made. Its folder has no picture for behind the next ride: that one stays.
+ */
+export function withPictures(offer: RouteOffer, pictures: RoutePictures): RouteOffer {
+  if (pictures.thumbnail === undefined && pictures.tile === undefined) return offer;
+  const { generated, ...rest } = offer;
+  // A picture AI made gives way even where the folder has none in its size, such as no small one.
+  for (const which of ['tile', 'thumbnail'] as const) if (generated?.includes(which)) delete rest[which];
+  return { ...rest, ...pictures, ...(generated?.includes('hero') ? { generated: ['hero'] } : {}) };
+}
 
 /** The country's English name by its ISO code, as the ride page names countries (`tags.country`). */
 const COUNTRIES = new Intl.DisplayNames('en', { type: 'region' });
@@ -69,7 +104,7 @@ export function routeDownloads(catalog: RideCatalog): RouteDownload[] {
 /**
  * Every route of the catalog as an offer. Each needs its download first: `availability` says how
  * far it is (fetchable without it). Its picture is the overlay's picture in full size, its card's
- * Scenic's small one; a route on the device shows its own (the plugin lays them over these).
+ * Scenic's small one, or those AI made ({@link picturesOf}); a route on the device shows its own (the plugin lays them over these).
  */
 export function catalogOffers(
   catalog: RideCatalog,
@@ -79,7 +114,6 @@ export function catalogOffers(
     const id = offerId(route);
     const source = catalog.sources[route.source];
     const author = route.author ?? source?.author;
-    const thumbnail = pictureOf(route);
     return {
       id,
       kind: 'video',
@@ -88,9 +122,9 @@ export function catalogOffers(
       ascent: route.ascent,
       duration: route.duration,
       sparkline: [...route.sparkline],
-      ...(thumbnail ? { thumbnail } : {}),
-      ...(route.tile ? { tile: route.tile } : {}),
+      ...picturesOf(route),
       climbs: route.climbs.map((climb) => ({ ...climb, category: climb.category as Category })),
+      ...(route.climbNames === 'openstreetmap' ? { climbNames: route.climbNames } : {}),
       tags: { country: countryName(route.country), level: route.level, tour: route.tour },
       ...(source && author
         ? { credits: { author, source: source.name, url: route.page, license: source.license.name } }

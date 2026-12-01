@@ -20,6 +20,10 @@ export const en = {
   },
   withoutRoute: 'Ride without a route',
   withoutWorkout: 'Ride without a training target',
+  /** A picture made by AI (ADR 0133): the mark on it, what it is read out as, and what the mark means. */
+  aiMark: 'AI',
+  aiPictureShort: 'AI picture',
+  aiExplained: 'AI: AI-generated picture, not a photo of the route',
   credits: (author: string, source: string, license: string) => `${author} · ${source} · ${license}`,
   loading: 'Getting ready…',
   route: 'Route',

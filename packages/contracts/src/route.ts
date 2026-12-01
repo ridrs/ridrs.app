@@ -31,6 +31,19 @@ export const routeOfferSchema = z
      */
     tile: z.string().min(1).optional(),
     /**
+     * A wide picture (21:9) for behind the next ride, its subject on the right, clear of the next
+     * ride's words on the left (ADR 0133).
+     */
+    hero: z.string().min(1).optional(),
+    /**
+     * Which of these pictures AI made. They are not photos of the route, and its author did not
+     * make them: wherever one is shown, the UI says so, not who made the route.
+     */
+    generated: z
+      .array(z.enum(['hero', 'tile', 'thumbnail']))
+      .min(1)
+      .optional(),
+    /**
      * The route's categorised climbs, in their order along it (ADR 0070): from the foot to the
      * summit in m along the route, m climbed, the average gradient in % and the summit's altitude;
      * the name of the summit or the climb where the provider knows it.
@@ -50,6 +63,8 @@ export const routeOfferSchema = z
           .strict(),
       )
       .optional(),
+    /** Where names among the climbs come from that need a credit wherever the climbs are listed. */
+    climbNames: z.enum(['openstreetmap']).optional(),
     tags: z
       .object({
         country: z.string().min(1).optional(),
@@ -301,6 +316,15 @@ export interface RouteDownload {
    * folder when that has none, so that the rider need not download it again.
    */
   readonly former?: string;
+}
+
+/** The picture a small view of a route shows (a card, a row), and whether AI made it. */
+export function cardPicture(offer: Pick<RouteOffer, 'tile' | 'thumbnail' | 'generated'>): {
+  readonly image: string | undefined;
+  readonly generated: boolean;
+} {
+  const which = offer.tile === undefined ? 'thumbnail' : 'tile';
+  return { image: offer[which], generated: offer.generated?.includes(which) === true };
 }
 
 /** A route's pictures on the device, as URLs: its picture and the small one of its card. */

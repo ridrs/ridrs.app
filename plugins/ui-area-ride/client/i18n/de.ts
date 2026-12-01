@@ -64,6 +64,11 @@ export const de: Messages = {
   profile: 'Profil',
   climbs: 'Anstiege',
   gradients: 'Steigungen',
+  /** A picture made by AI (ADR 0133): on a card, and in the details. */
+  aiPictureShort: 'KI-Bild',
+  aiPicture: 'KI-generiertes Bild, kein Foto der Strecke',
+  /** The credit of summit names from OpenStreetMap. */
+  osmNames: 'Gipfelnamen: © OpenStreetMap-Mitwirkende, ODbL',
   credits: (author: string, source: string, license: string, url: string) =>
     `Von ${author}, ${source}, ${license}. ${url}`,
   km: (metres: number) => localizeNumber((metres / 1000).toFixed(1), 'de'),

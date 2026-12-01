@@ -562,7 +562,7 @@ async function openVideo(id, start = 0, { stack = null, route = null } = {}) {
       : v.incyclist?.warn ? `<p class="meta warn">${t('incyclist.warn')}</p>` : ''}
     ${wishBox(v)}
     ${v.image && !v.ride ? `<figure class="preview"><img src="${esc(v.image.url)}" alt="${esc(t('detail.preview_alt'))}" loading="lazy"${v.image.width ? ` width="${v.image.width}" height="${v.image.height}"` : ''}>
-      ${v.image.credit ? `<figcaption class="meta">${esc(v.image.credit)}</figcaption>` : ''}</figure>` : ''}
+      ${v.image.generated || v.image.credit ? `<figcaption class="meta">${esc(v.image.generated ? t('detail.ai_image') : v.image.credit)}</figcaption>` : ''}</figure>` : ''}
     ${v.route?.creator_links?.length ? `<p class="meta">${t('detail.creator_route')} ${v.route.creator_links.map((u, i) => `<a href="${esc(u)}" target="_blank" rel="noopener nofollow">${t('detail.link', { i: i + 1 })}</a>`).join(', ')}</p>` : ''}`;
   const slot = body.querySelector('#slot');
   const wishBtn = body.querySelector('#wish');
@@ -572,7 +572,7 @@ async function openVideo(id, start = 0, { stack = null, route = null } = {}) {
   if (v.ride) {
     // No player: the video is only in the original download. Its picture stands in the player's place.
     // Its small web versions (srcset) load fast; the original in full size is for the app only.
-    slot.innerHTML = v.image ? `<img class="ride-picture" src="${esc(v.image.url)}"${v.image.srcset ? ` srcset="${esc(v.image.srcset)}" sizes="${PICTURE_SIZES}"` : ''} alt="${esc(t('detail.preview_alt'))}" decoding="async">` : '';
+    slot.innerHTML = v.image ? `<img class="ride-picture" src="${esc(v.image.url)}"${v.image.srcset ? ` srcset="${esc(v.image.srcset)}" sizes="${PICTURE_SIZES}"` : ''} alt="${esc(t('detail.preview_alt'))}" decoding="async">${v.image.generated ? `<p class="meta">${esc(t('detail.ai_image'))}</p>` : ''}` : '';
   } else if (v.embeddable) {
     player = mountPlayer(map, slot, { videoId: id, syncUrl: v.sync?.path, start, readout: body.querySelector('#readout'),
       onTime: (s, km, total) => profileCtl?.at(km, total) });

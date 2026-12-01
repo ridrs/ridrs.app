@@ -152,9 +152,11 @@ ${POINTER} .br-item:hover { border-color: rgb(148 170 205 / .5); background: #1a
 .br-item[aria-pressed="true"] { border-color: var(--ridrs-accent);
   background: linear-gradient(90deg, rgb(204 255 0 / .13), rgb(204 255 0 / .03) 60%), #101a2e; }
 ${POINTER} .br-item[aria-pressed="true"]:hover { border-color: var(--ridrs-accent); background: linear-gradient(90deg, rgb(204 255 0 / .17), rgb(204 255 0 / .05) 60%), #1a2945; }
-.br-item-picture { display: grid; place-items: center; width: 84px; height: 54px; overflow: hidden;
+.br-item-picture { position: relative; display: grid; place-items: center; width: 84px; height: 54px; overflow: hidden;
   border-radius: var(--ridrs-radius-sm); background: #17233a; color: var(--ridrs-info); }
 .br-item-picture img { width: 100%; height: 100%; object-fit: cover; }
+.br-item-ai { position: absolute; right: 3px; bottom: 3px; padding: 1px 4px; border-radius: 4px;
+  background: rgb(8 12 20 / .8); color: #f2f5fa; font: 600 11px/1.2 var(--ridrs-font-text); }
 .br-item-picture .br-icon { width: 28px; height: 28px; stroke-width: 1.4; }
 .br-item-text { display: grid; gap: 3px; min-width: 0; }
 .br-item-caption { overflow: hidden; font-size: 17px; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }

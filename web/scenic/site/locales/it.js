@@ -89,6 +89,7 @@ export default {
   'detail.gpx': 'Scarica GPX',
   'detail.youtube': 'Su YouTube',
   'detail.preview_alt': 'Immagine di anteprima',
+  'detail.ai_image': 'Immagine generata dall’IA, non è una foto del percorso',
   'detail.creator_route': 'Percorso originale dell’autore:',
   'detail.link': 'Link {i}',
   'detail.no_embed': 'L’autore non consente l’incorporamento.',

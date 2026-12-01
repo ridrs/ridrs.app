@@ -321,3 +321,41 @@ When('I start a free ride', async function (this: RidrsWorld) {
   host.publishEvent('ui-bridge', activityStartRequestedEvent, {});
   await this.settle();
 });
+
+/** The row of the selection by its name, and whether its picture has the AI label. */
+async function pictureMarked(world: RidrsWorld, name: string): Promise<boolean> {
+  const row = await waitFor(() => {
+    const found = selection(world).find((item) => item.getAttribute('aria-label') === name);
+    assert.ok(found, `The selection does not list "${name}"`);
+    return found;
+  });
+  const seen = row.querySelector('[data-generated]') !== null;
+  // Seen and read out alike.
+  const read = row.getAttribute('aria-description')?.includes('AI picture') === true;
+  assert.equal(seen, read, `"${name}" is marked for ${seen ? 'the eye' : 'the ear'} only`);
+  return seen;
+}
+
+Then(
+  'the briefing marks the picture of {string} as made by AI',
+  async function (this: RidrsWorld, name: string) {
+    assert.equal(await pictureMarked(this, name), true);
+  },
+);
+
+Then(
+  'the briefing does not mark the picture of {string} as made by AI',
+  async function (this: RidrsWorld, name: string) {
+    assert.equal(await pictureMarked(this, name), false);
+  },
+);
+
+Then('the briefing explains {string}', async function (this: RidrsWorld, text: string) {
+  await waitFor(() =>
+    assert.ok(
+      [...briefing(this).querySelectorAll('[data-credits]')].some(
+        (credit) => plain(credit.textContent) === text,
+      ),
+    ),
+  );
+});

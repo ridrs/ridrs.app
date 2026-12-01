@@ -10,6 +10,8 @@ export const en = {
   question: 'Ready for your next ride?',
   /** The credits of the next route's picture, as its provider gives them. */
   routeCredits: (author: string, source: string, license: string) => `Photo: ${author}, ${source}, ${license}`,
+  /** In place of the credits of a picture made by AI. */
+  aiPicture: 'AI-generated picture, not a photo of the route',
 };
 
 export type Messages = typeof en;

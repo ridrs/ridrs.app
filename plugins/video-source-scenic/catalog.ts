@@ -46,7 +46,11 @@ export interface CatalogRoute {
     readonly summit: number;
     readonly name?: string;
   }[];
+  /** Where names among `climbs` come from that need a credit: `openstreetmap`. */
+  readonly climbNames?: string;
   readonly tile?: string;
+  /** The route's pictures made by AI (ADR 0133), never repeated in `tile`. */
+  readonly generated?: { readonly hero?: string; readonly tile?: string };
   readonly overlay: readonly { readonly path: string; readonly size: number; readonly sha256: string; readonly url: string }[];
   /**
    * The route's download; `kind` picks its downloader (ADR 0105), a package where it names none.

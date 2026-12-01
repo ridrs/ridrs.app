@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { Given, Then, When } from '@cucumber/cucumber';
-import { waitFor, within } from '@testing-library/dom';
+import { fireEvent, waitFor, within } from '@testing-library/dom';
 import type { RidrsWorld } from '../support/world.ts';
 
 const FIXTURES = resolve(import.meta.dirname, '../fixtures/plugins/home-hero');
@@ -62,6 +62,30 @@ Then(
     });
   },
 );
+
+// happy-dom has no layout and loads no picture: the declared place, and the browser's own event.
+Then(
+  /^the hero keeps the (right side|middle) of its picture$/,
+  async function (this: RidrsWorld, part: string) {
+    await waitFor(() =>
+      assert.equal(
+        hero(this).querySelector('img')?.dataset.keep,
+        part === 'middle' ? 'middle' : 'right',
+      ),
+    );
+  },
+);
+
+When("the hero's picture {string} does not load", async function (this: RidrsWorld, file: string) {
+  const picture = await waitFor(() => {
+    const shown = hero(this).querySelector('img');
+    assert.ok(shown, 'The hero shows no picture');
+    assert.ok(shown.src.endsWith(`/${file}`), `The hero shows ${shown.src}`);
+    return shown;
+  });
+  fireEvent.error(picture);
+  await this.settle();
+});
 
 Then("the hero's credits read {string}", async function (this: RidrsWorld, credits: string) {
   await waitFor(() =>

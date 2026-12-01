@@ -85,14 +85,16 @@ export async function allClimbs(env) {
 const publicClimb = (r) => ({ category: r.category, start: r.start_m, end: r.end_m, gain: r.gain_m, grade: r.grade, summit: r.summit_m,
   ...(r.name && r.name_status === 'approved' ? { name: r.name } : {}) });
 
-/** The approved climbs by video ({source, climbs}), of one video or of all; {@link currentClimbs} says whether they are public. */
+/** The approved climbs by video ({source, climbs, osm}), of one video or of all; {@link currentClimbs} says whether they are public. */
 export async function approvedClimbs(env, id = null) {
   const { results } = await env.DB.prepare(`SELECT s.source_hash, c.* FROM climb_set s JOIN climb c ON c.video_id = s.video_id
     WHERE s.status = 'approved' AND (?1 IS NULL OR s.video_id = ?1) ORDER BY c.video_id, c.seq`).bind(id).all();
   const out = new Map();
   for (const r of results) {
-    if (!out.has(r.video_id)) out.set(r.video_id, { source: r.source_hash, climbs: [] });
-    out.get(r.video_id).climbs.push(publicClimb(r));
+    if (!out.has(r.video_id)) out.set(r.video_id, { source: r.source_hash, climbs: [], osm: false });
+    const set = out.get(r.video_id), climb = publicClimb(r);
+    set.climbs.push(climb);
+    if (climb.name && r.name_source === 'osm') set.osm = true; // its names need the credit of OpenStreetMap
   }
   return out;
 }

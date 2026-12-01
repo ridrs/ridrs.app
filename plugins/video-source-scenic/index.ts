@@ -15,7 +15,7 @@ import {
   storageAppFilesCapability,
 } from '@ridrs/contracts';
 import { fetchCatalog, keepOnDevice, type RideCatalog, readCache, writeCache } from './catalog.ts';
-import { catalogOffers, offerId, routeDownloads } from './offers.ts';
+import { catalogOffers, offerId, routeDownloads, withPictures } from './offers.ts';
 
 /** Where the app finds ridrs Scenic, and its ride catalog (docs/formats/scenic-ride-catalog-v1.md). */
 const SCENIC = 'https://ridrs.app/scenic/';
@@ -47,7 +47,11 @@ export default definePlugin({
         const availability = downloads.availability(id);
         const download = availability.state === 'ready' ? undefined : started.get(id);
         // A route on the device shows the pictures of its folder: its overlay and its small one.
-        ctx.state.set(routeOfferState, id, { ...offer, ...downloads.pictures(id), ...(download ? { download } : {}), availability });
+        ctx.state.set(routeOfferState, id, {
+          ...withPictures(offer, downloads.pictures(id)),
+          ...(download ? { download } : {}),
+          availability,
+        });
       }
     };
     /** The downloads of each kind, by the first downloader of it. */

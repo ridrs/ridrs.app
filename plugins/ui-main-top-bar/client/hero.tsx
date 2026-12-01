@@ -3,6 +3,7 @@
 import { NEXT_RIDE_KEY, nextRideState, type RouteOffer, routeOfferState } from '@ridrs/contracts';
 import type { UiComponent, UiContext } from '@ridrs/ui-sdk';
 import { useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
+import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Messages } from './i18n/en.ts';
 import { messages } from './i18n/index.ts';
@@ -23,6 +24,7 @@ const CSS = `
 .th-hero { position: relative; isolation: isolate; height: 100%; overflow: hidden; }
 .th-image { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover;
   object-position: 50% 45%; }
+.th-image[data-keep="right"] { object-position: 100% 50%; }
 .th-hero::before { content: ""; position: absolute; inset: 0; z-index: -1; background:
   linear-gradient(110deg, rgb(8 12 20 / .66) 0%, rgb(10 15 26 / .52) 46%, transparent 46%),
   linear-gradient(110deg, rgb(14 21 36 / .5) 0%, rgb(16 24 40 / .4) 58%, transparent 58%); }
@@ -35,22 +37,43 @@ const CSS = `
 .th-credits { position: absolute; top: 12px; right: 40px; color: rgb(242 245 250 / .6);
   font: var(--ridrs-size-label) var(--ridrs-font-mono); text-shadow: 0 1px 4px rgb(0 0 0 / .6); }
 [data-breakpoint="compact"] .th-credits { right: 16px; top: 6px; }
+/* What a picture made by AI is must be readable on any sky. */
+.th-credits[data-generated] { margin: -3px -8px 0 0; padding: 3px 8px; border-radius: var(--ridrs-radius-sm);
+  background: rgb(8 12 20 / .72); color: #f2f5fa; text-shadow: none; }
 `;
 
 interface Picture {
   readonly image: string;
   readonly credits: string;
+  readonly generated: boolean;
+  /** The part that stays where the window crops it: the right of a picture made for this place. */
+  readonly keep: 'right' | 'middle';
 }
 
-/** The next route's picture with its credits, or ridrs' own, which has none. */
-function pictureOf(offer: RouteOffer | undefined, text: Messages): Picture {
-  const image = offer?.thumbnail ?? offer?.tile;
-  if (!image) return { image: PICTURE, credits: '' };
-  const { credits } = offer ?? {};
-  return {
-    image,
-    credits: credits ? text.routeCredits(credits.author, credits.source, credits.license) : '',
-  };
+/**
+ * The pictures for the next route, the best first: the one made for this place, the route's own,
+ * its small one, and last ridrs' own, which needs no credits. A picture made by AI says so in place
+ * of the route's credits (ADR 0133): the route's author did not make it.
+ */
+function picturesOf(offer: RouteOffer | undefined, text: Messages): readonly Picture[] {
+  const { credits, generated } = offer ?? {};
+  const author = credits ? text.routeCredits(credits.author, credits.source, credits.license) : '';
+  return [
+    ...(['hero', 'thumbnail', 'tile'] as const).flatMap((which): Picture[] => {
+      const image = offer?.[which];
+      if (!image) return [];
+      const ai = generated?.includes(which) === true;
+      return [
+        {
+          image,
+          credits: ai ? text.aiPicture : author,
+          generated: ai,
+          keep: which === 'hero' ? 'right' : 'middle',
+        },
+      ];
+    }),
+    { image: PICTURE, credits: '', generated: false, keep: 'middle' },
+  ];
 }
 
 /**
@@ -61,13 +84,25 @@ function HeroView({ ctx }: { readonly ctx: UiContext }) {
   const text = useMessages(ctx, messages);
   const route = useStateEntries(ctx, nextRideState).get(NEXT_RIDE_KEY)?.route;
   const offer = useStateEntries(ctx, routeOfferState).get(route?.offer ?? '');
-  const { image, credits } = pictureOf(offer, text);
+  // The pictures that did not load, such as one on the web without a network: the next one shows.
+  const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
+  const pictures = picturesOf(offer, text);
+  const { image, credits, generated, keep } =
+    pictures.find((picture) => !failed.has(picture.image)) ?? (pictures.at(-1) as Picture);
   return (
     <div className="th-hero" data-testid="main-hero">
       <style>{CSS}</style>
-      <img className="th-image" src={image} alt="" decoding="async" />
+      <img
+        key={image}
+        className="th-image"
+        src={image}
+        alt=""
+        decoding="async"
+        data-keep={keep}
+        onError={() => setFailed((before) => new Set(before).add(image))}
+      />
       {credits ? (
-        <small className="th-credits" data-credits>
+        <small className="th-credits" data-credits data-generated={generated ? '' : undefined}>
           {credits}
         </small>
       ) : null}

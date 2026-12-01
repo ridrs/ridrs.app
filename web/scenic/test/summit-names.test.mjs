@@ -63,7 +63,7 @@ function setup(t, answer) {
   const env = { DB, BASE_PATH: '/scenic', ADMIN_DEV_EMAIL: 'editor@example.org', ASSETS: { fetch: async () => new Response('', { status: 404 }) } };
   const call = async (path, init) => { const res = await worker.fetch(new Request(`${BASE}/${path}`, init), env, null); return { status: res.status, body: await res.json() }; };
   const admin = (method, path, body) => call(`api/admin/${path}`, { method, headers: { origin: 'http://localhost:8788', 'content-type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) });
-  return { DB, admin, requests, row: () => ({ ...DB.raw.prepare('SELECT name, name_source, name_status, osm_ref FROM climb').get() }),
+  return { DB, env, admin, requests, row: () => ({ ...DB.raw.prepare('SELECT name, name_source, name_status, osm_ref FROM climb').get() }),
     publicName: async () => (await call('api/ride/v1/catalog.json')).body.routes[0].climbs[0]?.name,
     async approved() { // computed and approved climbs, still without names
       const { body } = await admin('POST', `videos/${ID}/climbs`);
@@ -95,6 +95,11 @@ test('OpenStreetMap is asked only on the button; the best suggestion is proposed
 
   assert.equal((await s.setName(source, { name: 'Passo di Prova', osm_ref: 'node/42' })).status, 200);
   assert.equal(await s.publicName(), 'Passo di Prova');
+  const source_ = async () => (await (await worker.fetch(new Request(`${BASE}/api/ride/v1/catalog.json`), s.env, null)).json()).routes[0];
+  assert.equal((await source_()).climbNames, 'openstreetmap', 'the app credits it');
+  assert.deepEqual(Object.keys((await source_()).climbs[0]).sort(), ['category', 'end', 'gain', 'grade', 'name', 'start', 'summit'], 'apps refuse a climb with other fields');
+  await s.setName(source, { name: 'Von Hand' });
+  assert.equal((await source_()).climbNames, undefined);
 });
 
 test('a viewpoint or place is only a hint, never proposed; nothing nearby proposes nothing', async (t) => {

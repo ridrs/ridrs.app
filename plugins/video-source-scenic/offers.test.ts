@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import scenic from '../../tests/fixtures/scenic/ride-catalog.json' with { type: 'json' };
 import vector from '../../web/scenic/test/fixtures/ride-catalog/catalog.example.json' with { type: 'json' };
 import { parseCatalog, type RideCatalog } from './catalog.ts';
-import { catalogOffers, routeDownloads } from './offers.ts';
+import { catalogOffers, routeDownloads, withPictures } from './offers.ts';
 
 const catalogOf = (value: unknown) => parseCatalog(value) as RideCatalog;
 
@@ -44,6 +44,69 @@ describe('catalogOffers', () => {
   it("shows the Drôme routes' pictures under the PNG names their packages give them", () => {
     const offer = catalogOffers(catalogOf(scenic)).find((o) => o.id === 'video-source-scenic/vg-source-1');
     expect(offer?.thumbnail).toMatch(/\/scenic\/vg\/source-1\/overlay\/FR_Source_Drome_Part_1\.png\?h=/);
+  });
+});
+
+describe('pictures made by AI', () => {
+  const PICTURES = 'https://ridrs.example.org/scenic/api/images';
+  const generated = { hero: `${PICTURES}/aaaaaaaaaaaaaaaaaaaaaaaa`, tile: `${PICTURES}/cccccccccccccccccccccccc` };
+  const own = `${PICTURES}/bbbbbbbbbbbbbbbbbbbbbbbb`;
+  const offerOf = (route: object) => {
+    const catalog = { ...catalogOf(vector), sources: { youtube: YOUTUBE_SOURCE }, routes: [{ ...YOUTUBE, ...route }] };
+    const [offer] = catalogOffers(catalog as unknown as RideCatalog);
+    expect(routeOfferSchema.safeParse(offer).error).toBeUndefined();
+    return offer;
+  };
+
+  it('take the place behind the next ride and on the card, and the details only without a picture of its own', () => {
+    expect(offerOf({ tile: own, generated })).toMatchObject({
+      hero: generated.hero,
+      tile: generated.tile,
+      thumbnail: own,
+      generated: ['hero', 'tile'],
+    });
+    expect(offerOf({ generated })).toMatchObject({
+      hero: generated.hero,
+      tile: generated.tile,
+      thumbnail: generated.tile,
+      generated: ['hero', 'tile', 'thumbnail'],
+    });
+  });
+
+  it('are named only where the offer has them', () => {
+    expect(offerOf({ tile: own })).not.toHaveProperty('generated');
+    expect(offerOf({ tile: own })).not.toHaveProperty('hero');
+    expect(offerOf({ tile: own, generated: { hero: generated.hero } })).toMatchObject({ tile: own, generated: ['hero'] });
+    expect(offerOf({ generated: {} })).not.toHaveProperty('generated');
+  });
+
+  it('on the device the pictures of its folder replace the others, with their label; the hero stays', () => {
+    const offer = offerOf({ generated });
+    if (!offer) throw new Error('no offer');
+    expect(withPictures(offer, { thumbnail: 'file:a.jpg', tile: 'file:.tile.jpg' })).toMatchObject({
+      hero: generated.hero,
+      thumbnail: 'file:a.jpg',
+      tile: 'file:.tile.jpg',
+      generated: ['hero'],
+    });
+    // The small picture could not be made: the card shows the folder's picture, not the AI one.
+    const without = withPictures(offer, { thumbnail: 'file:a.jpg' });
+    expect(without.tile).toBeUndefined();
+    expect(without.generated).toEqual(['hero']);
+    expect(withPictures(offer, {})).toEqual(offer);
+    const plain = offerOf({ tile: own });
+    expect(plain && withPictures(plain, { thumbnail: 'file:a.jpg' })).toMatchObject({ tile: own, thumbnail: 'file:a.jpg' });
+  });
+});
+
+describe('summit names', () => {
+  it('say when they come from OpenStreetMap, which the app then credits', () => {
+    const offerOf = (route: object) =>
+      catalogOffers({ ...catalogOf(vector), sources: { youtube: YOUTUBE_SOURCE }, routes: [{ ...YOUTUBE, ...route }] } as unknown as RideCatalog)[0];
+    expect(offerOf({ climbNames: 'openstreetmap' })).toMatchObject({ climbNames: 'openstreetmap' });
+    expect(offerOf({})).not.toHaveProperty('climbNames');
+    // A source a newer catalog names and this app does not know must not refuse the route.
+    expect(routeOfferSchema.safeParse(offerOf({ climbNames: 'elsewhere' })).error).toBeUndefined();
   });
 });
 

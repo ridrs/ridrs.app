@@ -146,6 +146,12 @@ Then('the route details read {string}', async function (this: RidrsWorld, text: 
   );
 });
 
+Then('the route details do not read {string}', async function (this: RidrsWorld, text: string) {
+  await waitFor(() => details(this));
+  await this.settle();
+  assert.ok(!details(this).textContent?.includes(text), details(this).textContent ?? '');
+});
+
 Then('the route details offer no {string} button', async function (this: RidrsWorld, name: string) {
   await waitFor(() => assert.equal(within(details(this)).queryByRole('button', { name }), null));
 });

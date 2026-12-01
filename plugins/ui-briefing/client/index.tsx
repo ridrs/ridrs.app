@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {
+  cardPicture,
   activityStartRequestedEvent,
   type AthleteProfile,
   athleteProfileState,
@@ -433,7 +434,7 @@ function Loaded({
         return {
           key: each.id,
           name: each.title,
-          image: each.tile ?? each.thumbnail,
+          ...cardPicture(each),
           filters: [...(each.availability.state === 'ready' ? [ON_DEVICE] : []), ...(level ? [level] : [])],
           content: () => ({
             facts: [
@@ -498,6 +499,7 @@ function Loaded({
       ...new Set(
         offers.flatMap(({ credits }) => (credits ? [text.credits(credits.author, credits.source, credits.license)] : [])),
       ),
+      ...(offers.some((each) => cardPicture(each).generated) ? [text.aiExplained] : []),
     ],
     [offers, text],
   );

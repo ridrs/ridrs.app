@@ -16,6 +16,8 @@ export interface SelectionItem {
   readonly name: string;
   /** A picture of it as a URL; its icon stands there without one. */
   readonly image?: string | undefined;
+  /** Whether AI made the picture (ADR 0133): a mark on it says so, explained below the list. */
+  readonly generated?: boolean;
   /** The filters it belongs to. An item without any (a free ride, no workout) is always offered. */
   readonly filters?: readonly string[];
   /** Its facts and preview, asked for once the row comes near the visible part of the list. */
@@ -52,11 +54,13 @@ function useNear<T extends Element>() {
 function Row({
   item,
   icon,
+  text,
   selected,
   onSelect,
   onConfirm,
 }: {
   readonly item: SelectionItem;
+  readonly text: Messages;
   readonly icon: 'route' | 'workout';
   readonly selected: boolean;
   readonly onSelect: (byKey: boolean) => void;
@@ -73,13 +77,20 @@ function Row({
         data-highlight="delegate"
         aria-pressed={selected}
         aria-label={item.name}
-        aria-description={facts.join(', ') || undefined}
+        aria-description={
+          [...facts, ...(item.generated ? [text.aiPictureShort] : [])].join(', ') || undefined
+        }
         // Enter, the controller and assistive technology click without a pointer: detail is 0.
         onClick={(event) => onSelect(event.detail === 0)}
         onDoubleClick={onConfirm}
       >
         <span className="br-item-picture" aria-hidden="true">
           {item.image ? <img src={item.image} alt="" loading="lazy" decoding="async" /> : <Icon name={icon} />}
+          {item.generated ? (
+            <span className="br-item-ai" data-generated>
+              {text.aiMark}
+            </span>
+          ) : null}
         </span>
         <span className="br-item-text" aria-hidden="true">
           <span className="br-item-caption" title={item.name}>
@@ -203,6 +214,7 @@ export function SelectionView({
                 key={item.key}
                 item={item}
                 icon={kind}
+                text={text}
                 selected={item.key === draft}
                 onSelect={(byKey) => select(item.key, byKey)}
                 onConfirm={() => onConfirm(item.key)}

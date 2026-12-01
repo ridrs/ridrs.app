@@ -16,7 +16,7 @@ export function pictureBox(state, pictures, esc) {
   if (!pictures?.configured) return `<section class="card" id="pictures"><h2>KI-Bilder</h2><p class="meta">Das Secret OPENROUTER_API_KEY ist nicht eingerichtet.</p></section>`;
   const { scene, draft, busy } = state, off = busy ? 'disabled' : '';
   return `<section class="card" id="pictures"><h2>KI-Bilder <span class="tag">heute noch ${pictures.left}</span></h2>
-    <p class="meta">Der Prompt entsteht nur aus Routendaten, ohne YouTube-Thumbnail. Freigegebene KI-Bilder werden gespeichert, aber noch nicht öffentlich gezeigt.</p>
+    <p class="meta">Der Prompt entsteht nur aus Routendaten, ohne YouTube-Thumbnail. Mit „Beide freigeben“ sind Hero und Kachel bei veröffentlichten Videos öffentlich, mit dem Hinweis „KI-generiert“: in der App (ab der Version, die den Hinweis kennt) und die Kachel auf der Website, wenn es dort kein anderes Bild gibt.</p>
     <label class="field"><span>Gesicherte Angaben (optional)</span><input type="text" id="pic-facts" maxlength="1000" value="${esc(state.facts)}" placeholder="z. B. Tunnel durch den Fels" ${off}></label>
     <p class="row"><button type="button" class="btn" id="pic-prompt" ${off}>${busy === 'prompt' ? 'Prompt wird geschrieben …' : scene ? 'Prompt neu erstellen' : 'Prompt erstellen'}</button>
       ${scene ? `<button type="button" class="btn" id="pic-vary" ${off}>Neue Variante</button>` : ''}</p>
@@ -131,7 +131,7 @@ export function bindPictures(box, { id, state, api, toast, guard, render, saved,
     form.set('tile', await jpeg(canvasOf(TILE, hero, state.shift / 100), TILE.bytes), 'tile.jpg');
     await api('POST', `videos/${id}/pictures`, form);
     hero.close(); state.draft = null;
-    if (open()) { toast('Hero und Kachel gespeichert (noch nicht öffentlich)'); await saved(); }
+    if (open()) { toast('Hero und Kachel freigegeben'); await saved(); }
   }));
   if (state.draft) {
     drawDraft(box, state);

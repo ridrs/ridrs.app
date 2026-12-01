@@ -22,6 +22,10 @@ export const de: Messages = {
   },
   withoutRoute: 'Ohne Route fahren',
   withoutWorkout: 'Ohne Trainingsvorgabe fahren',
+  /** A picture made by AI (ADR 0133): the mark on it, what it is read out as, and what the mark means. */
+  aiMark: 'KI',
+  aiPictureShort: 'KI-Bild',
+  aiExplained: 'KI: KI-generiertes Bild, kein Foto der Strecke',
   credits: (author: string, source: string, license: string) => `${author} · ${source} · ${license}`,
   loading: 'Wird vorbereitet…',
   route: 'Route',

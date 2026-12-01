@@ -63,6 +63,11 @@ export const en = {
   profile: 'Profile',
   climbs: 'Climbs',
   gradients: 'Gradients',
+  /** A picture made by AI (ADR 0133): on a card, and in the details. */
+  aiPictureShort: 'AI picture',
+  aiPicture: 'AI-generated picture, not a photo of the route',
+  /** The credit of summit names from OpenStreetMap. */
+  osmNames: 'Names of summits: © OpenStreetMap contributors, ODbL',
   credits: (author: string, source: string, license: string, url: string) =>
     `By ${author}, ${source}, ${license}. ${url}`,
   /** m along the route as the rider reads it: `14.3`. */
