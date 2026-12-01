@@ -15,6 +15,7 @@ Feature: The demo landscape draws the road it reports
   Scenario: The start is asphalt as far as the view goes
     Then the landscape draws the road ahead as "asphalt" from 4 m to 160 m only
     And the landscape shows "asphalt" under the rider
+    And the landscape tells the rider nothing
 
   Scenario: Gravel after 500 m, asphalt again after 1 km
     When "test-physics" reports the odometer at 450 m in a "physics.state-batch"

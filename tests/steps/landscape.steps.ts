@@ -216,3 +216,24 @@ Then(
     });
   },
 );
+
+Then(
+  /^(eventually )?the landscape tells the rider "([^"]+)"$/,
+  { timeout: 15_000 },
+  async function (this: RidrsWorld, eventually: string | null, words: string) {
+    const check = () => {
+      const cue = this.uiViews[0]?.root.querySelector('[data-testid="landscape-cue"]');
+      assert.ok(cue?.textContent?.includes(words), `instruction: ${cue?.textContent ?? 'none'}`);
+    };
+    if (eventually) {
+      await waitFor(check, { timeout: 12_000 });
+    } else {
+      check();
+    }
+  },
+);
+
+Then('the landscape tells the rider nothing', async function (this: RidrsWorld) {
+  await landscape(this);
+  assert.equal(this.uiViews[0]?.root.querySelector('[data-testid="landscape-cue"]'), null);
+});

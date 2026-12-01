@@ -95,6 +95,18 @@ Feature: The ride page lists the routes that plugins offer
     Then the "activity" screen is shown
     And the ride was requested in the world "ui-landscape-demo/landscape"
 
+  Scenario: Go on the trainer test course rides its own landscape
+    The trainer test course holds the constant gradients the hardware test of the trainer's shifting
+    and the virtual freewheel needs (ADR 0135, ADR 0136), on asphalt all the way.
+
+    When I press "Ride"
+    Then the section "Worlds and routes" lists "Trainer test course"
+    When I press "Trainer test course"
+    And I press "Go"
+    Then the "activity" screen is shown
+    And the ride was requested in the world "ui-landscape-demo/landscape" on the route "trainer-test"
+    And eventually the landscape tells the rider "Warm up easily"
+
   Scenario: Filters work across all offers
     When I press "Ride"
     And I press "Flat"

@@ -2,7 +2,12 @@
 
 import type { PresentedPhysics } from '@ridrs/presentation';
 import { describe, expect, it } from 'vitest';
-import { DEMO_LANDSCAPE, type TerrainWindow } from './landscape-model.ts';
+import {
+  DEMO_LANDSCAPE,
+  landscapeFor,
+  TRAINER_TEST_LANDSCAPE,
+  type TerrainWindow,
+} from './landscape-model.ts';
 import { TerrainPublisher } from './terrain-publisher.ts';
 
 type Published = TerrainWindow & { readonly revision: number };
@@ -78,5 +83,26 @@ describe('TerrainPublisher', () => {
     subject.rideState({ state: 'finished', sessionId: 's-2', startedAt: 0, endedAt: 1 });
     subject.frame(shown(500, 's-2'));
     expect(origins(published)).toEqual([0]);
+  });
+
+  it('rides another course from 0 m again when the route chooses it, and the same one once', () => {
+    const { subject, published } = publisher();
+    subject.mount();
+    subject.course(TRAINER_TEST_LANDSCAPE);
+    subject.course(TRAINER_TEST_LANDSCAPE);
+    subject.rideState({ state: 'running', sessionId: 's-1', startedAt: 0 });
+    expect(origins(published)).toEqual([0, 0]);
+    expect(published[1]?.revision).toBe(2);
+    // The demo course climbs at 2000 m, the trainer test course is still flat there.
+    subject.frame(shown(1995));
+    expect(published.at(-1)?.samples.map((sample) => sample.gradient)).toEqual(new Array(21).fill(0));
+  });
+});
+
+describe('landscapeFor', () => {
+  it('rides the trainer test course on its route and the own model otherwise', () => {
+    expect(landscapeFor(DEMO_LANDSCAPE, 'trainer-test')).toBe(TRAINER_TEST_LANDSCAPE);
+    expect(landscapeFor(DEMO_LANDSCAPE, undefined)).toBe(DEMO_LANDSCAPE);
+    expect(landscapeFor(DEMO_LANDSCAPE, 'elsewhere')).toBe(DEMO_LANDSCAPE);
   });
 });

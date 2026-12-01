@@ -343,7 +343,7 @@ Feature: The briefing before every ride
     And I press "Confirm"
     And I press "Change route"
     And I press "On this device"
-    Then the selection offers "Free ride, Demo course, Long coast, Short loop"
+    Then the selection offers "Free ride, Demo course, Long coast, Short loop, Trainer test course"
 
   Scenario: The briefing is a dialog and the menu behind it is out of reach
     Given the host has started

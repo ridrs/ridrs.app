@@ -24,9 +24,20 @@ export class TerrainPublisher {
   private ride: string | undefined;
 
   constructor(
-    private readonly model: LandscapeModel,
+    private model: LandscapeModel,
     private readonly publish: (window: PublishedWindow) => void,
   ) {}
+
+  /**
+   * The model a ride's route rides (the trainer test course is a route of this landscape): a
+   * different one is sent again from 0 m, where every ride starts, before the ride moves.
+   */
+  course(model: LandscapeModel): void {
+    if (model !== this.model) {
+      this.model = model;
+      this.mount();
+    }
+  }
 
   mount(startDistance = 0): void {
     this.send(terrainWindow(this.model, startDistance));

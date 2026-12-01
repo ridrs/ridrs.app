@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type { TerrainSurface } from '@ridrs/contracts';
+import { type Cue, TRAINER_TEST_CUES } from './cues.ts';
 
 /*
  * The demo landscape until routes exist. The UI owns it: it draws the road from this model and
@@ -39,12 +40,58 @@ export const DEMO_SURFACE: SurfacePattern = Object.freeze({ period: 1000, gravel
 export interface LandscapeModel {
   readonly course: readonly CourseSegment[];
   readonly surface: SurfacePattern;
+  /** Instructions to the rider along the course (the trainer test course); none without. */
+  readonly cues?: readonly Cue[];
 }
 
 export const DEMO_LANDSCAPE: LandscapeModel = Object.freeze({
   course: DEMO_COURSE,
   surface: DEMO_SURFACE,
 });
+
+/**
+ * The trainer test course: constant gradients for the hardware test of the trainer's own shifting
+ * and the virtual freewheel (ADR 0135, ADR 0136), each long enough to settle and compare gears.
+ *
+ * - 0 – 3 km flat: the handshake, gears at equal power, the spin-up test, a coast-down.
+ * - 3 – 5 km at 6 %: steady climbing, shifts on a climb.
+ * - 5 – 5.5 km flat: the crest.
+ * - 5.5 – 8.5 km at −3 %: pedalling downhill, 50x11 against 50x15 at equal power.
+ * - 8.5 – 10.5 km at −5 %: pushing hard downhill, an upshift.
+ * - 10.5 – 12 km at −8 %: coasting, then resuming in the top gear.
+ * - 12 – 13 km at 8 %: a kicker straight after the descent (the Amalfi transition).
+ * - 13 – 14.5 km flat: coast-down, switching the freewheel with a speed gap.
+ * - 14.5 – 15.5 km at −5 %, then flat for ever.
+ */
+export const TRAINER_TEST_COURSE: readonly CourseSegment[] = Object.freeze([
+  { from: 0, gradient: 0 },
+  { from: 3000, gradient: 0.06 },
+  { from: 5000, gradient: 0 },
+  { from: 5500, gradient: -0.03 },
+  { from: 8500, gradient: -0.05 },
+  { from: 10500, gradient: -0.08 },
+  { from: 12000, gradient: 0.08 },
+  { from: 13000, gradient: 0 },
+  { from: 14500, gradient: -0.05 },
+  { from: 15500, gradient: 0 },
+]);
+
+/** Asphalt all the way: gravel would change the rolling resistance between the gears compared. */
+export const ASPHALT_ONLY: SurfacePattern = Object.freeze({ period: 1000, gravelFrom: 1000 });
+
+export const TRAINER_TEST_LANDSCAPE: LandscapeModel = Object.freeze({
+  course: TRAINER_TEST_COURSE,
+  surface: ASPHALT_ONLY,
+  cues: TRAINER_TEST_CUES,
+});
+
+/** The route of the demo landscape's world that rides the trainer test course. */
+export const TRAINER_TEST_ROUTE = 'trainer-test';
+
+/** The model a ride on `route` rides: the trainer test course, or the landscape's own model. */
+export function landscapeFor(own: LandscapeModel, route: string | undefined): LandscapeModel {
+  return route === TRAINER_TEST_ROUTE ? TRAINER_TEST_LANDSCAPE : own;
+}
 
 /** The gradient of the last segment with `from ≤ distance`: a segment starts exactly at `from`. */
 export function gradientAt(course: readonly CourseSegment[], distance: number): number {
