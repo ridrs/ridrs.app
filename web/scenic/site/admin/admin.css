@@ -70,6 +70,12 @@ table.adm .t { font-weight: 600; }
 .mini [data-climb] input { min-width: 9rem; }
 .mini th { font: 600 .64rem/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--faint); }
 .mono { font-family: var(--mono); font-size: .8rem; }
+.pic { margin: .5rem 0; }
+.pic canvas { display: block; width: 100%; max-width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--border); }
+.pic canvas[height="420"] { width: 60%; }
+#pic-text { font-size: .8rem; min-height: 12rem; }
+.thumb details { overflow-wrap: anywhere; white-space: pre-line; }
+.thumb.hero img { aspect-ratio: 21 / 9; }
 .thumbs { display: grid; gap: .6rem; }
 .thumb { display: grid; grid-template-columns: 120px 1fr; gap: .6rem; align-items: start; }
 .thumb img { width: 120px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-raised); }

@@ -9,6 +9,7 @@
 import { wishHandler, queue, topPriority, WISH_STATUS, REFINED } from './wishlist.js';
 import { basePath, VIDEO_ID } from './base.js';
 import { elevationOf } from './elevation.js';
+import { FORMATS, MAX_PROMPT, pictureState, requestHero, requestScene } from './pictures.js';
 import { askOverpass, candidates } from './summit-names.js';
 import { allClimbs, climbsHandler, climbsOf, climbSource, keepNames } from './climbs.js';
 import { FTS_INSERT } from './search-index.js';
@@ -510,7 +511,7 @@ async function videoDetail(env, id, origin) {
     env.DB.prepare('SELECT * FROM route_sync WHERE video_id = ?1').bind(id),
     env.DB.prepare('SELECT video_t_s AS t, lon, lat, source FROM sync_anchor WHERE video_id = ?1 ORDER BY video_t_s').bind(id),
     env.DB.prepare('SELECT field, who, at FROM manual_field WHERE video_id = ?1').bind(id),
-    env.DB.prepare('SELECT image_id, kind, mime, bytes, width, height, rights, credit, uploaded_by, uploaded_at, is_primary FROM video_image WHERE video_id = ?1 ORDER BY is_primary DESC, uploaded_at DESC').bind(id),
+    env.DB.prepare('SELECT image_id, kind, mime, bytes, width, height, rights, credit, uploaded_by, uploaded_at, is_primary, role, prompt, model, generated_at FROM video_image WHERE video_id = ?1 ORDER BY role, is_primary DESC, uploaded_at DESC').bind(id),
     env.DB.prepare('SELECT c.collection_id, c.title, i.position FROM collection_item i JOIN collection c USING (collection_id) WHERE i.video_id = ?1').bind(id),
     env.DB.prepare('SELECT id, entity, field, old, new, who, at, undo_of, undone_by FROM edit_log WHERE video_id = ?1 ORDER BY id DESC LIMIT 60').bind(id),
     env.DB.prepare('SELECT votes, first_at, last_at, priority, status, status_by, status_at FROM wish WHERE video_id = ?1').bind(id),
@@ -557,7 +558,7 @@ async function listVideos(env, url) {
     review: 'l.loc_level = 2', wish: `EXISTS (SELECT 1 FROM wish w LEFT JOIN route_sync s ON s.video_id = w.video_id LEFT JOIN localization l ON l.video_id = w.video_id
       WHERE w.video_id = v.video_id AND w.status = 'open' AND NOT ${REFINED})`, route: 'r.video_id IS NOT NULL', optout: 'o.channel_id IS NOT NULL',
     // level 1 or 2 and no picture the public dialog could show: no uploaded image, no picture in a ride package (ridePicture in src/rides.js)
-    noimage: `l.loc_level <= 2 AND NOT EXISTS (SELECT 1 FROM video_image i WHERE i.video_id = v.video_id)
+    noimage: `l.loc_level <= 2 AND NOT EXISTS (SELECT 1 FROM video_image i WHERE i.video_id = v.video_id AND i.role = 'preview')
       AND NOT EXISTS (SELECT 1 FROM ride_package p WHERE p.video_id = v.video_id AND (p.thumbnail IS NOT NULL OR p.overlay IS NOT NULL))` };
   if (ONLY[only]) where.push(ONLY[only]);
   // Map view (?map=1): every matching video with a position, all at once, as compact positional rows.
@@ -701,18 +702,21 @@ async function uploadImage(env, who, id, request) {
   const credit = str(300)(String(form.get('credit') || ''));
   if ((rights === 'cc_by' || rights === 'licensed') && !credit) bad('Namensnennung angeben');
   const image_id = await contentId(bytes), key = `images/${id}/${image_id}.${info.ext}`, at = now();
+  // The id is the content: without this, uploading an AI picture again would take its label away.
+  if (await env.DB.prepare("SELECT 1 FROM video_image WHERE image_id = ?1 AND kind = 'generated'").bind(image_id).first()) throw new HttpError(409, 'Das ist ein gespeichertes KI-Bild');
   await env.IMAGES.put(key, bytes, { httpMetadata: { contentType: info.mime } });
-  const hasPrimary = await env.DB.prepare('SELECT 1 FROM video_image WHERE video_id = ?1 AND is_primary = 1').bind(id).first();
+  const hasPrimary = await env.DB.prepare("SELECT 1 FROM video_image WHERE video_id = ?1 AND role = 'preview' AND is_primary = 1").bind(id).first();
   const primary = form.get('primary') === '1' || !hasPrimary;
-  const row = { image_id, video_id: id, kind: 'upload', r2_key: key, mime: info.mime, bytes: bytes.length, width: info.width, height: info.height,
+  const row = { image_id, video_id: id, role: 'preview', kind: 'upload', r2_key: key, mime: info.mime, bytes: bytes.length, width: info.width, height: info.height,
     rights, credit, uploaded_by: who, uploaded_at: at, is_primary: primary ? 1 : 0 };
   await env.DB.batch([
-    ...(primary ? [env.DB.prepare('UPDATE video_image SET is_primary = 0 WHERE video_id = ?1').bind(id)] : []),
+    ...(primary ? [unsetPrimary(env, id, 'preview')] : []),
     insertRow(env, 'video_image', row),
     logOnly(env, id, 'image', image_id, null, row, who),
   ]);
   return row;
 }
+const unsetPrimary = (env, id, role) => env.DB.prepare('UPDATE video_image SET is_primary = 0 WHERE video_id = ?1 AND role = ?2').bind(id, role);
 const logOnly = (env, id, entity, field, old, next, who) => env.DB.prepare('INSERT INTO edit_log (video_id, entity, field, old, new, who, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)')
   .bind(id, entity, field, J(old), J(next), who, now());
 
@@ -720,11 +724,13 @@ async function patchImage(env, who, iid, body) {
   const img = await env.DB.prepare('SELECT * FROM video_image WHERE image_id = ?1').bind(iid).first();
   if (!img) throw new HttpError(404, 'Bild nicht gefunden');
   const next = { ...img };
+  // An AI picture stays labelled as one.
+  if ('rights' in body && img.kind === 'generated') bad('Die Rechte eines KI-Bilds lassen sich nicht ändern');
   if ('rights' in body) { if (!RIGHTS.includes(body.rights)) bad('Rechte: own, cc0, cc_by oder licensed'); next.rights = body.rights; }
   if ('credit' in body) next.credit = str(300)(body.credit);
   if (body.is_primary) next.is_primary = 1;
   await env.DB.batch([
-    ...(body.is_primary ? [env.DB.prepare('UPDATE video_image SET is_primary = 0 WHERE video_id = ?1').bind(img.video_id)] : []),
+    ...(body.is_primary ? [unsetPrimary(env, img.video_id, img.role)] : []),
     insertRow(env, 'video_image', next), logOnly(env, img.video_id, 'image', iid, img, next, who)]);
   return next;
 }
@@ -733,11 +739,71 @@ async function deleteImage(env, who, iid) {
   if (!img) throw new HttpError(404, 'Bild nicht gefunden');
   await env.IMAGES?.delete(img.r2_key);
   await env.DB.batch([env.DB.prepare('DELETE FROM video_image WHERE image_id = ?1').bind(iid),
-    // The newest remaining image becomes the main image.
-    env.DB.prepare(`UPDATE video_image SET is_primary = 1 WHERE image_id = (SELECT image_id FROM video_image WHERE video_id = ?1 ORDER BY uploaded_at DESC LIMIT 1)
-      AND NOT EXISTS (SELECT 1 FROM video_image WHERE video_id = ?1 AND is_primary = 1)`).bind(img.video_id),
+    // The newest remaining image of its role becomes the main one.
+    env.DB.prepare(`UPDATE video_image SET is_primary = 1 WHERE image_id = (SELECT image_id FROM video_image WHERE video_id = ?1 AND role = ?2 ORDER BY uploaded_at DESC LIMIT 1)
+      AND NOT EXISTS (SELECT 1 FROM video_image WHERE video_id = ?1 AND role = ?2 AND is_primary = 1)`).bind(img.video_id, img.role),
     logOnly(env, img.video_id, 'image', iid, img, null, who)]);
   return { deleted: iid };
+}
+
+// --- AI pictures (ADR 0133, src/pictures.js) ---
+
+const pictureFail = (status, msg) => { throw new HttpError(status, msg); };
+
+/** „Prompt erstellen“: what we know about the route, and what the editor adds, for the text model. Names only once approved. */
+async function pictureScene(env, who, id, body, origin) {
+  const v = await env.DB.prepare('SELECT title, place, region, country_name FROM video WHERE video_id = ?1').bind(id).first();
+  if (!v) throw new HttpError(404, 'Video nicht gefunden');
+  const { el, track, route } = await climbHeights(env, id, origin);
+  const { results: roads } = await env.DB.prepare("SELECT value, share FROM route_road WHERE video_id = ?1 AND dim = 'surface'").bind(id).all();
+  const line = (await routeLine(env, id, route, origin)) ?? track?.c ?? [];
+  const latLon = (p) => (p ? [p[1], p[0]] : null);
+  const set = await H.climbs.get(env, id);
+  const climbs = set?.status === 'approved' ? set.climbs.filter((c) => c.name && c.name_status === 'approved')
+    .map((c) => ({ name: c.name, summit_m: c.summit, lat_lon: c.lat == null ? null : [c.lat, c.lon] })) : [];
+  const facts = { title_hint: v.title, place: v.place, region: v.region, country: v.country_name, distance_km: el ? Math.round(el.distance_m / 100) / 10 : route?.distance_km,
+    lowest_m: el?.min_ele_m, highest_m: el?.max_ele_m,
+    surface_shares: roads.length ? Object.fromEntries(roads.map((r) => [r.value, r.share])) : null,
+    start_lat_lon: latLon(line[0]), finish_lat_lon: latLon(line.at(-1)), climbs: climbs.length ? climbs : null, confirmed_facts: str(1000)(body.facts) };
+  return requestScene(env, who, id, Object.fromEntries(Object.entries(facts).filter(([, x]) => x != null)), pictureFail);
+}
+
+/** „Hero erzeugen“: exactly the prompt the editor sees. */
+async function pictureHero(env, who, id, body) {
+  const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
+  if (!prompt || prompt.length > MAX_PROMPT) bad(`Prompt: 1 bis ${MAX_PROMPT} Zeichen`);
+  if (!(await env.DB.prepare('SELECT 1 FROM video WHERE video_id = ?1').bind(id).first())) throw new HttpError(404, 'Video nicht gefunden');
+  return requestHero(env, who, id, prompt, pictureFail);
+}
+
+/**
+ * „Beide freigeben“: the hero and its tile as the editor saw them, scaled by the browser. Prompt and model come from the hero's
+ * own call (`call`). Both become the main pictures of their role; older ones stay.
+ */
+async function savePictures(env, who, id, request) {
+  if (!env.IMAGES) throw new HttpError(501, 'R2-Binding IMAGES fehlt');
+  const max = FORMATS.hero.bytes + FORMATS.tile.bytes;
+  if ((+request.headers.get('content-length') || 0) > max + 64 * 1024) throw new HttpError(413, 'Die Bilder sind zu groß');
+  const form = await request.formData().catch(() => bad('Formular erwartet'));
+  const call = await env.DB.prepare("SELECT * FROM picture_call WHERE id = ?1 AND video_id = ?2 AND kind = 'hero'").bind(+form.get('call') || 0, id).first();
+  if (!call) throw new HttpError(409, 'Zu diesem Bild gibt es hier keinen Aufruf');
+  const at = now(), rows = [];
+  for (const [role, f] of Object.entries(FORMATS)) {
+    const file = form.get(role);
+    if (!file || typeof file === 'string') bad(`Datei fehlt: ${role}`);
+    if (file.size > f.bytes) throw new HttpError(413, `${role}: höchstens ${Math.round(f.bytes / 1024)} KB`);
+    const bytes = new Uint8Array(await file.arrayBuffer()), info = sniffImage(bytes);
+    if (info?.mime !== 'image/jpeg') throw new HttpError(415, `${role}: nur JPG`);
+    if (info.width !== f.width || info.height !== f.height) bad(`${role}: ${f.width}×${f.height} Pixel erwartet`);
+    const image_id = await contentId(bytes);
+    rows.push({ bytes, row: { image_id, video_id: id, role, kind: 'generated', r2_key: `images/${id}/${image_id}.jpg`, mime: info.mime, bytes: bytes.length,
+      width: info.width, height: info.height, rights: 'ai_generated', credit: null, uploaded_by: who, uploaded_at: at, is_primary: 1,
+      prompt: call.prompt, prompt_version: call.prompt_version, model: call.model, generated_at: call.at } });
+  }
+  for (const { bytes, row } of rows) await env.IMAGES.put(row.r2_key, bytes, { httpMetadata: { contentType: row.mime } });
+  await env.DB.batch(rows.flatMap(({ row }) => [unsetPrimary(env, id, row.role), insertRow(env, 'video_image', row),
+    logOnly(env, id, 'image', row.image_id, null, row, who)]));
+  return { images: rows.map(({ row }) => row) };
 }
 
 const slugify = (s) => String(s || '').toLowerCase().replace(/ß/g, 'ss').normalize('NFKD').replace(/\p{M}/gu, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
@@ -820,7 +886,7 @@ async function exportManual(env) {
     q('SELECT * FROM collection ORDER BY position, collection_id'),
     q('SELECT * FROM collection_item ORDER BY collection_id, position'),
     q('SELECT * FROM channel_optout'),
-    q('SELECT image_id, video_id, kind, r2_key, mime, bytes, width, height, rights, credit, uploaded_by, uploaded_at, is_primary FROM video_image'),
+    q('SELECT image_id, video_id, kind, r2_key, mime, bytes, width, height, rights, credit, uploaded_by, uploaded_at, is_primary, role, prompt, prompt_version, model, generated_at FROM video_image'),
     q('SELECT * FROM edit_log ORDER BY id'),
     q('SELECT * FROM localization_log ORDER BY at'),
     q('SELECT video_id, votes, first_at, last_at, priority, status, status_by, status_at FROM wish ORDER BY video_id'),
@@ -864,7 +930,7 @@ export async function handleAdmin(request, env, who, ctx) {
       env.DB.prepare('SELECT country, max(country_name) AS name FROM video WHERE country IS NOT NULL GROUP BY country ORDER BY name'),
     ]);
     return ajson({ email: who.email, via: who.via, regions: regions.results.map((r) => r.region), countries: countries.results, rules: LOC_RULES.version,
-      images: !!env.IMAGES });
+      images: !!env.IMAGES, pictures: await pictureState(env) });
   }
   if (a === 'videos' && !b && m === 'GET') return ajson(await listVideos(env, url));
   // Lines of the video map: every video, published or not (the public lines.json has the visible ones only).
@@ -892,6 +958,9 @@ export async function handleAdmin(request, env, who, ctx) {
     if (c === 'climbs' && !d && m === 'POST') return ajson(await computeClimbs(env, who.email, b, origin));
     if (c === 'climbs' && !d && m === 'PATCH') return ajson(await approveClimbs(env, who.email, b, await readJson(request), origin));
     if (c === 'review' && m === 'POST') return ajson(await review(env, who.email, b, await readJson(request), origin));
+    if (c === 'pictures' && d === 'prompt' && m === 'POST') return ajson(await pictureScene(env, who.email, b, await readJson(request), origin));
+    if (c === 'pictures' && d === 'hero' && m === 'POST') return pictureHero(env, who.email, b, await readJson(request));
+    if (c === 'pictures' && !d && m === 'POST') return ajson(await savePictures(env, who.email, b, request));
     if (c === 'images' && m === 'POST') return ajson(await uploadImage(env, who.email, b, request));
     if (c === 'video2gpx-job.json' && m === 'GET') {
       const j = await loadJob(env, b, origin);

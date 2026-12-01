@@ -10,6 +10,7 @@ import { mountPlayer } from '../player.js';
 import { setLocale } from '../i18n.js';
 import de from '../locales/de.js';
 import { kmAlong, project, trackAt, checkPoints, evaluateReview, LOC_RULES } from '../lib/route-sync.js';
+import { bindPictures, newPictureState, pictureBox } from './pictures.js';
 import { openRouteEditor, closeRouteEditor } from './route-editor.js';
 setLocale('de', de);
 
@@ -271,7 +272,7 @@ async function openVideo(id) {
     </div>
     <div class="ed-map"><div id="amap"></div><p class="mode-banner" id="banner" hidden></p></div>
   </div>`;
-  ed = { id, D, mode: null, markers: [], via: null, preview: null, review: null, pendingPin: null };
+  ed = { id, D, mode: null, markers: [], via: null, preview: null, review: null, pendingPin: null, pictures: newPictureState() };
   ed.map = new MapGL({ container: 'amap', style: STYLE, center: [D.lon ?? 10, D.lat ?? 45], zoom: D.lat != null ? 9 : 3 });
   ed.map.addControl(new NavigationControl({ showCompass: false }), 'top-right');
   ed.map.on('load', () => { addLayers(); drawMap(true); });
@@ -448,14 +449,15 @@ function renderSections() {
     ${v2gBox(D)}
   </section>
   ${climbBox(D)}
-  <section class="card"><h2>Vorschaubilder</h2>
+  ${pictureBox(ed.pictures, me?.pictures, esc)}
+  <section class="card"><h2>Bilder</h2>
     ${me?.images === false ? '<p class="hint-box warn">R2-Binding IMAGES fehlt.</p>' : ''}
-    <div class="thumbs">${D.images.map((im) => `<div class="thumb ${im.is_primary ? 'primary' : ''}" data-img="${im.image_id}">
+    <div class="thumbs">${D.images.map((im) => `<div class="thumb ${im.is_primary ? 'primary' : ''} ${im.role}" data-img="${im.image_id}">
       <img src="../api/admin/images/${im.image_id}/raw" alt="" loading="lazy">
-      <div><p class="meta">${im.width ?? '?'}×${im.height ?? '?'} · ${Math.round(im.bytes / 1024)} KB · ${esc(im.uploaded_by)}${im.is_primary ? ' · <b class="ok">Hauptbild</b>' : ''}</p>
-        <div class="row"><select data-k="rights" aria-label="Rechte">${Object.entries(RIGHTS).map(([k, v]) => `<option value="${k}" ${im.rights === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
-        <input type="text" data-k="credit" value="${esc(im.credit ?? '')}" placeholder="Namensnennung" class="grow" aria-label="Namensnennung"></div>
-        <div class="row"><button type="button" class="btn small" data-img-save>Speichern</button>${im.is_primary ? '' : '<button type="button" class="btn small" data-img-primary>Hauptbild</button>'}
+      <div><p class="meta">${im.kind === 'generated' ? `<span class="tag hi">${im.role === 'hero' ? 'KI-Hero' : 'KI-Kachel'}</span> ` : ''}${im.width ?? '?'}×${im.height ?? '?'} · ${Math.round(im.bytes / 1024)} KB · ${esc(im.uploaded_by)}${im.is_primary ? ' · <b class="ok">Hauptbild</b>' : ''}</p>
+        ${im.kind === 'generated' ? `<details class="meta"><summary>Prompt</summary>${esc(im.prompt)}</details>` : `<div class="row"><select data-k="rights" aria-label="Rechte">${Object.entries(RIGHTS).map(([k, v]) => `<option value="${k}" ${im.rights === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
+        <input type="text" data-k="credit" value="${esc(im.credit ?? '')}" placeholder="Namensnennung" class="grow" aria-label="Namensnennung"></div>`}
+        <div class="row">${im.kind === 'generated' ? '' : '<button type="button" class="btn small" data-img-save>Speichern</button>'}${im.is_primary ? '' : '<button type="button" class="btn small" data-img-primary>Hauptbild</button>'}
         <button type="button" class="btn small danger" data-img-del>Löschen</button></div></div></div>`).join('')}</div>
     <form id="upload" class="field" style="margin-top:.6rem">
       <input type="file" name="file" accept="image/jpeg,image/png,image/webp" required aria-label="Bilddatei">
@@ -507,6 +509,9 @@ function climbBox(D) {
     ${C.climbs.length ? '<p class="meta">Vorschläge kommen aus OpenStreetMap (Pass, Sattel, Gipfel; Orte und Aussichtspunkte nur als Hinweis). Öffentlich wird ein Name erst mit „Übernehmen“, zusammen mit den freigegebenen Climbs.</p>' : ''}
   </section>`;
 }
+
+// A draft picture that was paid for is only in this window.
+window.addEventListener('beforeunload', (e) => { if (ed?.pictures.draft || ed?.pictures.busy === 'hero') e.preventDefault(); });
 
 // Wishlist field of the editor: state, votes and the queue actions.
 function wishField(D) {
@@ -582,6 +587,17 @@ async function doUndo(id) {
   await api('POST', `log/${id}/undo`);
   toast('Zurückgenommen');
   if (ed) await refresh({ track: true }); else route();
+}
+
+// The picture section is drawn on its own: a picture takes a minute, and what is typed elsewhere meanwhile must stay.
+function wirePictures() {
+  const here = ed, open = () => ed === here;
+  const render = () => {
+    const old = open() && $('#pictures');
+    if (!old) return; // another video, or the Prüfmodus is open
+    old.outerHTML = pictureBox(here.pictures, me?.pictures, esc); wirePictures();
+  };
+  bindPictures($('#pictures'), { id: here.id, state: here.pictures, api, toast, guard, render, saved: refresh, left: (n) => { me.pictures.left = n; }, open });
 }
 
 function bindSections() {
@@ -720,10 +736,12 @@ function bindSections() {
     };
     cell.querySelector('[data-name-none]').onclick = () => save('', null);
   });
+  wirePictures();
   // Images
   box.querySelectorAll('[data-img]').forEach((card) => {
     const iid = card.dataset.img;
-    card.querySelector('[data-img-save]').onclick = guard(async () => {
+    const save = card.querySelector('[data-img-save]');
+    if (save) save.onclick = guard(async () => {
       await api('PATCH', `images/${iid}`, { rights: card.querySelector('[data-k=rights]').value, credit: card.querySelector('[data-k=credit]').value }); toast('Bild gespeichert'); await refresh();
     });
     const pr = card.querySelector('[data-img-primary]');

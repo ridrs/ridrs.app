@@ -82,7 +82,7 @@ async function video(env, id, origin) {
     env.DB.prepare('SELECT * FROM route_sync WHERE video_id = ?1').bind(id),
     env.DB.prepare('SELECT loc_level, loc_key, method, err_along_med_m, err_along_max_m, anchor_count, verified_at, rules_version FROM localization WHERE video_id = ?1').bind(id),
     env.DB.prepare('SELECT dim, value, share FROM route_road WHERE video_id = ?1 ORDER BY share DESC').bind(id),
-    env.DB.prepare('SELECT image_id, width, height, rights, credit FROM video_image WHERE video_id = ?1 ORDER BY is_primary DESC, uploaded_at DESC LIMIT 1').bind(id),
+    env.DB.prepare("SELECT image_id, width, height, rights, credit FROM video_image WHERE video_id = ?1 AND role = 'preview' ORDER BY is_primary DESC, uploaded_at DESC LIMIT 1").bind(id),
     env.DB.prepare('SELECT * FROM ride_package WHERE video_id = ?1').bind(id),
     env.DB.prepare('SELECT votes FROM wish WHERE video_id = ?1').bind(id),
   ]);
@@ -297,7 +297,7 @@ async function rideCatalogResponse(env, request, site) {
   const { results: candidates } = await env.DB.prepare(`SELECT v.video_id, v.title, v.place, v.country, v.duration_s, v.source,
       c.name AS channel, t.fps, t.bitrate_kbps, r.distance_km, r.ascent_m, r.profile, rs.method AS sync_method,
       rs.path AS sync_path, rs.hash AS sync_hash, s.name AS source_name, s.author, s.url AS source_url, s.license_id, s.license_name, s.license_url,
-      (SELECT i.image_id FROM video_image i WHERE i.video_id = v.video_id ORDER BY i.is_primary DESC, i.uploaded_at DESC LIMIT 1) AS image_id
+      (SELECT i.image_id FROM video_image i WHERE i.video_id = v.video_id AND i.role = 'preview' ORDER BY i.is_primary DESC, i.uploaded_at DESC LIMIT 1) AS image_id
     FROM video v JOIN localization l ON l.video_id = v.video_id LEFT JOIN route r ON r.video_id = v.video_id
     LEFT JOIN route_sync rs ON rs.video_id = v.video_id LEFT JOIN channel c ON c.channel_id = v.channel_id
     LEFT JOIN video_tech t ON t.video_id = v.video_id LEFT JOIN source s ON s.source_id = v.source
@@ -317,9 +317,10 @@ async function rideCatalogResponse(env, request, site) {
   return new Response(body, { headers });
 }
 
+/** A preview picture. AI pictures (roles hero and tile) are not public before they are labelled as such (ADR 0133). */
 async function imageResponse(env, iid) {
   if (!/^[0-9a-f]{24}$/.test(iid) || !env.IMAGES) return json({ error: 'not found' }, { status: 404 });
-  const img = await env.DB.prepare(`SELECT i.r2_key, i.mime FROM video_image i JOIN video v ON v.video_id = i.video_id WHERE i.image_id = ?1 AND ${VISIBLE}`).bind(iid).first();
+  const img = await env.DB.prepare(`SELECT i.r2_key, i.mime FROM video_image i JOIN video v ON v.video_id = i.video_id WHERE i.image_id = ?1 AND i.role = 'preview' AND ${VISIBLE}`).bind(iid).first();
   const obj = img && (await env.IMAGES.get(img.r2_key));
   if (!obj) return json({ error: 'not found' }, { status: 404 });
   return new Response(obj.body, { headers: { 'content-type': img.mime, 'cache-control': 'public, max-age=86400, immutable' } });
@@ -337,7 +338,7 @@ async function incyclist(env, id, request, ctx) {
     env.DB.prepare('SELECT * FROM route WHERE video_id = ?1').bind(id),
     env.DB.prepare('SELECT fps FROM video_tech WHERE video_id = ?1').bind(id),
     // Only an image we hold the rights to goes into the package (2.9); JPG first.
-    env.DB.prepare("SELECT image_id, r2_key, mime, credit FROM video_image WHERE video_id = ?1 ORDER BY is_primary DESC, (mime = 'image/jpeg') DESC, uploaded_at DESC LIMIT 1").bind(id),
+    env.DB.prepare("SELECT image_id, r2_key, mime, credit FROM video_image WHERE video_id = ?1 AND role = 'preview' ORDER BY is_primary DESC, (mime = 'image/jpeg') DESC, uploaded_at DESC LIMIT 1").bind(id),
   ]);
   const level = loc.results[0]?.loc_level ?? 7;
   if (level > MIN_LEVEL) return json({ error: 'level', message: `Incyclist-Export erst ab Lokalisierungsstufe ${MIN_LEVEL}; dieses Video hat Stufe ${level}.` }, { status: 409, maxAge: 60 });

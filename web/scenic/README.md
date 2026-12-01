@@ -15,6 +15,7 @@ Cloudflare Worker with static assets and D1, as planned in [../CLOUDFLARE-KONZEP
 | `src/rides.js` | Van Gestel rides: package without video (ZIP), ride catalog of the app |
 | `src/climbs.js` | climbs of the YouTube routes (migration 0012, [ADR 0133](../../docs/decisions/0133-climbs-summit-names-and-ai-pictures-for-scenic-routes.md)): the formula of `packages/ride/src/climbs.ts`, imported and bundled by wrangler, on the heights of `src/elevation.js`; stored, approved and outdated climbs |
 | `src/summit-names.js` | names for the summits from OpenStreetMap through Overpass: query, limits and order of the candidates |
+| `src/pictures.js`, `site/lib/picture-prompt.js`, `site/admin/pictures.js` | AI pictures (migration 0013, ADR 0133): calls to OpenRouter with the daily limit, the hero's prompt with its random variety, and the admin section that decodes, checks, crops and approves |
 | `src/auth.js` | Cloudflare Access JWT check for the admin, local dev bypass |
 | `src/admin.js` | admin API: edits with `edit_log` and undo, anchors and sync tracks, Prüfmodus, route editing (OSRM), images (R2), collections, opt-out, export |
 | `src/tracks.js` | routes uploaded as GPX in the admin (tab „Routen“, not tied to a video, migration 0010): parse, simplify to ≤ 4000 points, admin CRUD, public `GET /api/tracks` (GeoJSON of the published ones, drawn in their own colour with a legend entry) |
@@ -134,7 +135,7 @@ Videos located only from the title (Lokalisierungsstufe 7) or pinned to the same
 ```bash
 python3 scripts/export_public.py     # in Ridrs/pov-atlas: refresh export/
 pnpm install                          # here, in web/scenic (own pnpm project, not part of the app workspace)
-pnpm migrate:local                    # once, and after new migrations (0005 phase-4 tables, 0006 publication, 0007 sources and rides, 0009 wishlist, 0012 climbs)
+pnpm migrate:local                    # once, and after new migrations (0005 phase-4 tables, 0006 publication, 0007 sources and rides, 0009 wishlist, 0012 climbs, 0013 AI pictures)
 pnpm import                           # export/ -> local D1
 pnpm dev:site                         # build + ridrs.app and ridrs Scenic together: http://localhost:8787/ and /scenic/
 pnpm dev                              # ridrs Scenic alone: http://localhost:8788/scenic/
@@ -169,7 +170,8 @@ The public site shows only videos the editors published in the admin (`video.sit
 | Warteschlange | the wishlist as the video2gpx queue (tab „Warteschlange“, list filter „auf der Wunschliste“, tag in the list, field in the editor): „In die Warteschlange“, „An die Spitze“, „Erledigt“, „Ablehnen“, „Wieder öffnen“; logged and undoable. Details: [Wishlist](#wishlist-for-video2gpx) |
 | Prüfmodus | ≥ 10 check points (one per 3 min, up to 20, plus up to 6 hairpins); confirm (Enter), drag the orange pointer or mark the wrong road (F); passed = all on the right road and ≤ 25 m along it → level 1 with the track hash; failed → corrections become anchors (`source = review`) |
 | Climbs | „Climbs berechnen“ categorises the climbs of a YouTube route; „Freigeben“ makes them public (dialog and ride catalog). Nothing else computes them. When the track or the route's profile changes they are „veraltet“ and no longer public until recomputed and approved; approved names stay with a summit within 300 m. „Namen vorschlagen“ asks OpenStreetMap (one Overpass request per click): the nearest pass, saddle or peak is proposed, places and viewpoints are only offered; „Übernehmen“ or „Ohne Namen“ decides, and only decided names are public. All steps are in the Protokoll and can be undone. Rides of Van Gestel keep their package's climbs |
-| Bilder | JPG/PNG/WebP ≤ 10 MB, type checked from the bytes, rights and credit, main image, delete (R2 binding `IMAGES`, local in `.wrangler/state`) |
+| KI-Bilder | „Prompt erstellen“ (route data and the editor's facts only, never a YouTube thumbnail), „Neue Variante“, edit, „Hero erzeugen“ (about $0.06), check under a stand-in of the app's next ride box, move the tile's cut, „Beide freigeben“. Hero (2400×1018) and tile (800×450) are stored with role, prompt and model as `ai_generated`, but not public yet. Needs the secret `OPENROUTER_API_KEY` (`npx wrangler secret put OPENROUTER_API_KEY`, a key with its own spending limit); at most 40 heroes and 100 prompts per UTC day, counted before each call. A draft lives only in the open page |
+| Bilder | JPG/PNG/WebP ≤ 10 MB, type checked from the bytes, rights and credit, main image per role, delete (R2 binding `IMAGES`, local in `.wrangler/state`) |
 | Kanäle | opt-out: the channel's videos disappear at once, the next import deletes their pipeline rows |
 | Protokoll | every change with person and time; „Zurücknehmen“ writes the old state back (logged itself). Images cannot be undone |
 
