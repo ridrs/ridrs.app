@@ -158,9 +158,12 @@ export function DetailPage({
   readonly children: ReactNode;
 }) {
   const text = useKitMessages();
-  // The page opens at its top, whatever the list before it was scrolled to.
+  // The page opens at its top, whatever the list before it was scrolled to. A block, not an
+  // expression: Chromium's scrollIntoView returns a promise, which React would take as the cleanup.
   const page = useRef<HTMLElement>(null);
-  useLayoutEffect(() => page.current?.scrollIntoView?.({ block: 'start' }), []);
+  useLayoutEffect(() => {
+    page.current?.scrollIntoView?.({ block: 'start' });
+  }, []);
   return (
     <section ref={page} className="pv-page pv-detail" aria-label={label}>
       <div className="pv-hero" data-hero>
