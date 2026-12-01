@@ -46,7 +46,8 @@
     "state": [
       "app.language",
       "athlete.profile",
-      "data.source"
+      "data.source",
+      "training.history"
     ],
     "calls": [
       "athlete.profile.update"

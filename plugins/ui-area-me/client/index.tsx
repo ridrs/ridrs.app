@@ -7,27 +7,162 @@ import {
   DEFAULT_PROVIDER,
   type DataWriteResult,
   dataSourceState,
+  trainingHistoryState,
 } from '@ridrs/contracts';
 import {
   ActionButton,
-  AreaPage,
+  PREVIEW_CSS,
+  PreviewLabel,
   reactComponent,
   useBack,
 } from '@ridrs/ui-preview';
 import { localizeNumber, type UiContext } from '@ridrs/ui-sdk';
 import { useLanguage, useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
-import { useEffect, useRef, useState } from 'react';
 import { defaultHeartRateZones, defaultPowerZones } from '@ridrs/workout';
+import { useEffect, useRef, useState } from 'react';
 import { messages } from './i18n/index.ts';
-import { ZONES_CSS, ZonesEditor, zonesProblem } from './zones.tsx';
+import { MeIcon, type MeIconName } from './icons.tsx';
+import { summarizeRides } from './stats.ts';
+import { ZONES_CSS, ZonesEditor, ZonesOverview, zonesProblem } from './zones.tsx';
 
 /** From Lucide (ISC, see the folder's LICENSE), painted as a mask in the text colour. */
 const USER = new URL('./assets/icons/user.svg', import.meta.url).href;
 
+const SETTINGS_SCREEN = 'settings';
+
 const CSS = `${ZONES_CSS}
-.me-stepper { display: grid; grid-template-columns: 1fr auto auto auto; align-items: center; gap: 10px;
-  max-width: 420px; }
-.me-stepper output { min-width: 80px; font-size: 20px; font-weight: 500; text-align: center; }
+/* The Me performance profile (ADR 0132): Kinetic dark studio, angular navy panels, volt highlights.
+   Class names avoid endings Kinetic restyles unintentionally (-title, -name, -label). */
+.me-page { position: relative; isolation: isolate; container: me-page / inline-size; gap: 22px;
+  min-height: 100%; padding: 30px 36px 34px 40px;
+  background:
+    linear-gradient(115deg, transparent 0 58%, rgb(150 185 235 / .038) 58% 64%, transparent 64% 69%,
+      rgb(150 185 235 / .025) 69% 73%, transparent 73%),
+    radial-gradient(65% 55% at 88% 8%, rgb(0 240 255 / .08), transparent 70%),
+    linear-gradient(160deg, #0e1728 0%, #07090e 72%) #080c15; }
+.me-page::before { content: ""; position: absolute; top: 28px; left: 0; width: 3px; height: 92px;
+  border-radius: 0 2px 2px 0; background: var(--ridrs-accent); box-shadow: 0 0 14px rgb(204 255 0 / .5); }
+[data-breakpoint="compact"] .me-page { padding: 18px 16px 24px 20px; gap: 18px; }
+
+.me-svg-icon { flex: none; width: 18px; height: 18px; display: block; }
+
+.me-head { position: relative; display: flex; flex-direction: column; gap: 6px;
+  padding: 0 52px 14px 0; border-bottom: 1px solid rgb(255 255 255 / .08); }
+.me-head::after { content: ""; position: absolute; left: 0; bottom: -1px; width: 48px; height: 2px;
+  background: var(--ridrs-accent); }
+.me-head-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.me-head h1 { margin: 0; font-size: 40px; line-height: 1; letter-spacing: .02em; }
+.me-intro { margin: 0; color: var(--ridrs-text-muted); font-size: 15px; }
+[data-breakpoint="compact"] .me-head h1 { font-size: 30px; }
+
+.me-top-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 1.12fr);
+  gap: 18px; align-items: stretch; }
+@container me-page (max-width: 820px) { .me-top-grid { grid-template-columns: minmax(0, 1fr); } }
+
+.me-panel { position: relative; display: flex; flex-direction: column; gap: 14px; padding: 18px 20px;
+  border-radius: var(--ridrs-radius); box-shadow: var(--ridrs-edge);
+  background:
+    radial-gradient(120% 90% at 92% 0%, rgb(42 74 120 / .28), transparent 58%),
+    linear-gradient(160deg, #15233c, #0c1424) #0f192c; }
+.me-ftp-card { background:
+    radial-gradient(75% 85% at 10% 0%, rgb(204 255 0 / .09), transparent 62%),
+    radial-gradient(110% 85% at 95% 0%, rgb(42 74 120 / .32), transparent 58%),
+    linear-gradient(160deg, #172742, #0c1424) #101b30; }
+
+.me-card-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.me-card-heading { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+.me-card-heading h2, .me-card-heading h3 { margin: 0; font-size: 17px; letter-spacing: .03em; }
+.me-icon-badge { display: inline-grid; place-items: center; flex: none; width: 32px; height: 32px;
+  border-radius: var(--ridrs-radius-sm); background: rgb(0 240 255 / .09);
+  box-shadow: inset 0 0 0 1px rgb(0 240 255 / .2); color: var(--ridrs-info); }
+.me-icon-badge[data-tone="accent"] { background: rgb(204 255 0 / .11);
+  box-shadow: inset 0 0 0 1px rgb(204 255 0 / .26); color: var(--ridrs-accent); }
+
+.me-edit-btn { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 13px;
+  border: 0; border-radius: var(--ridrs-radius-sm); box-shadow: var(--ridrs-edge);
+  background: rgb(255 255 255 / .05); color: var(--ridrs-text);
+  font: 500 13px var(--ridrs-font-text); cursor: pointer; white-space: nowrap;
+  transition: background var(--ridrs-ease), color var(--ridrs-ease), box-shadow var(--ridrs-ease); }
+.me-edit-btn .me-svg-icon { width: 14px; height: 14px; }
+.me-edit-btn[aria-pressed="true"] { background: var(--ridrs-accent); color: var(--ridrs-accent-text);
+  font-weight: 600; box-shadow: 0 0 14px rgb(204 255 0 / .3); }
+
+/* Left top panel: 2 prominent ride statistics */
+.me-stats-card { justify-content: space-between; }
+.me-stats-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0;
+  margin: auto 0; padding: 6px 0; }
+.me-stat-cell { display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
+  padding: 4px 16px; border-left: 1px solid rgb(255 255 255 / .1); min-width: 0; }
+.me-stat-cell:first-child { padding-left: 2px; border-left: 0; }
+.me-stat-cell:last-child { padding-right: 2px; }
+.me-stat-glyph { color: var(--ridrs-info); opacity: .9; }
+.me-stat-glyph .me-svg-icon { width: 20px; height: 20px; }
+.me-stat-num { font: 600 30px/1.05 var(--ridrs-font-display); font-style: italic;
+  color: var(--ridrs-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.me-stat-caption { font: 500 11px/1.2 var(--ridrs-font-mono); color: var(--ridrs-text-muted);
+  letter-spacing: .1em; text-transform: uppercase; }
+@container me-page (max-width: 480px) {
+  .me-stats-row { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .me-stat-cell { flex-direction: row; align-items: center; justify-content: space-between;
+    padding: 8px 0 0; border-left: 0; border-top: 1px solid rgb(255 255 255 / .08); }
+  .me-stat-cell:first-child { padding-top: 0; border-top: 0; }
+  .me-stat-num { margin-left: auto; font-size: 24px; }
+}
+
+/* Right top panel: FTP performance overview & steppers */
+.me-ftp-overview { display: flex; flex-direction: column; gap: 12px; }
+.me-ftp-main { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.me-ftp-hero { display: inline-flex; align-items: baseline; gap: 6px;
+  font: 600 44px/1 var(--ridrs-font-display); font-style: italic; color: var(--ridrs-text);
+  font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.me-ftp-unit { font-size: 22px; color: var(--ridrs-accent); font-weight: 500; }
+
+.me-perf-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding-top: 10px; border-top: 1px solid rgb(255 255 255 / .08); }
+.me-perf-item { display: flex; flex-direction: column; gap: 3px; padding: 0 12px;
+  border-left: 1px solid rgb(255 255 255 / .08); min-width: 0; }
+.me-perf-item:first-child { padding-left: 0; border-left: 0; }
+.me-perf-item:last-child { padding-right: 0; }
+.me-perf-key { font: 500 11px/1.2 var(--ridrs-font-mono); color: var(--ridrs-text-muted);
+  letter-spacing: .1em; text-transform: uppercase; }
+.me-perf-val { font: 600 17px/1.25 var(--ridrs-font-text); color: var(--ridrs-text);
+  font-variant-numeric: tabular-nums; white-space: nowrap; }
+.me-perf-val[data-highlight-val] { color: var(--ridrs-accent); }
+
+.me-steppers { display: flex; flex-direction: column; gap: 8px; }
+.me-stepper { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto;
+  align-items: center; gap: 10px; }
+.me-stepper-key { font-size: 14px; color: var(--ridrs-text-muted); }
+.me-step-btn { display: inline-grid; place-items: center; width: 38px; height: 38px; padding: 0;
+  border: 0; border-radius: var(--ridrs-radius-sm); box-shadow: var(--ridrs-edge);
+  background: linear-gradient(160deg, #1d2f4f, #101b2e) #15233b; color: var(--ridrs-text);
+  font: 400 20px/1 var(--ridrs-font-text); cursor: pointer; }
+.me-step-btn:disabled { opacity: .4; cursor: default; }
+.me-stepper output { min-width: 94px; font: 600 18px var(--ridrs-font-text);
+  text-align: center; font-variant-numeric: tabular-nums; }
+
+.me-profile-foot { display: flex; flex-direction: column; gap: 8px; margin-top: auto; }
+.me-meta-note { margin: 0; color: var(--ridrs-text-muted); font-size: 12.5px; line-height: 1.4; }
+.me-warn-note { margin: 0; color: var(--ridrs-warn); font-size: 13px; }
+.me-draft-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding-top: 8px; border-top: 1px solid rgb(255 255 255 / .08); }
+.me-sub-btn { min-height: 36px; padding: 6px 13px; font-size: 13px; border-radius: var(--ridrs-radius-sm); }
+
+/* Sections: Training Zones & Connected Services */
+.me-block { display: flex; flex-direction: column; gap: 12px; }
+.me-sec-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.me-sec-heading { display: inline-flex; align-items: center; gap: 10px; }
+.me-sec-heading h2 { margin: 0; font-size: 19px; letter-spacing: .03em; }
+.me-sec-slash { font: 600 18px/1 var(--ridrs-font-display); color: var(--ridrs-accent); }
+
+.me-zones-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px;
+  align-items: start; }
+@container me-page (max-width: 820px) { .me-zones-grid { grid-template-columns: minmax(0, 1fr); } }
+
+.me-connections-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 14px; }
+.me-connections-grid > [data-contribution] { display: flex; min-width: 0; }
+.me-connections-grid > [data-contribution] > * { flex: 1 1 auto; min-width: 0; }
 `;
 
 type Zones = NonNullable<AthleteProfile['powerZones']>;
@@ -51,26 +186,19 @@ const FIRST_WEIGHT = 75;
 const FIRST_MAX_HEART_RATE = 185;
 
 /**
- * The athlete profile of the chosen data source (ADR 0075): its FTP, weight and maximum heart rate, whether it can be
- * changed, and a call that changes them through `athlete.profile.update`, which the host routes to
- * the provider. A step starts from the value last asked for while the source has not shown it yet
- * (two quick steps are two steps); a refused change says why and leaves the old value.
+ * The athlete profile of the chosen data source (ADR 0075): its FTP, weight and maximum heart rate,
+ * whether it can be changed, and a call that changes them through `athlete.profile.update`.
  */
 function useAthleteProfile(ctx: UiContext) {
   const providers = useStateEntries(ctx, athleteProfileState);
   const chosen = useStateEntries(ctx, dataSourceState).get('athlete.profile')?.provider;
   const provider = chosen ?? DEFAULT_PROVIDER;
   const source = providers.get(provider);
-  /**
-   * A source behind an external API takes one explicit save (ADR 0078): the steppers change a
-   * draft only. The values of the draft are the ones that differ from the source's.
-   */
   const remote = source?.remote === true;
   const [draft, setDraft] = useState<Draft>({});
   const [saving, setSaving] = useState(false);
   const [refusal, setRefusal] = useState<DataWriteResult & { ok: false }>();
   const asked = useRef<Draft>({});
-  // The source shows what was asked for: the value is its own again.
   useEffect(() => {
     for (const name of STEPPED) {
       if (source?.data?.[name] === asked.current[name]) {
@@ -119,7 +247,6 @@ function useAthleteProfile(ctx: UiContext) {
       ),
     ),
   };
-  /** Zones are always a draft, as the values of a source behind an API are (ADR 0078). */
   const dirty = Object.keys(changed).length > 0;
   const zonesProblems = ZONE_FIELDS.some((name) => draft[name] !== undefined && zonesProblem(draft[name]) !== undefined);
   return {
@@ -128,13 +255,10 @@ function useAthleteProfile(ctx: UiContext) {
     refusal,
     remote,
     dirty,
-    /** A draft of zones the contract refuses cannot be saved. */
     invalid: zonesProblems,
-    /** Zones to show: the draft, else the source's. */
     zones: (name: ZoneField) => draft[name] ?? source?.data?.[name],
     setZones: (name: ZoneField, zones: Zones) => setDraft((open) => ({ ...open, [name]: zones })),
     saving,
-    /** One call with every value of the draft; a refusal keeps the draft. */
     save: () => {
       if (!dirty || saving || zonesProblems) return;
       setSaving(true);
@@ -147,7 +271,6 @@ function useAthleteProfile(ctx: UiContext) {
       setDraft({});
       setRefusal(undefined);
     },
-    /** The value to show and to step from. */
     current: (name: Stepped) => draft[name] ?? asked.current[name] ?? source?.data?.[name],
   };
 }
@@ -165,17 +288,16 @@ function Stepper({
   readonly name: string;
   readonly value: string;
   readonly testId: string;
-  /** A value that cannot be changed here. */
   readonly disabled?: boolean;
   readonly onStep: (direction: 1 | -1) => void;
 }) {
   const text = useMessages(ctx, messages);
   return (
     <div className="me-stepper">
-      <span>{name}</span>
+      <span className="me-stepper-key">{name}</span>
       <button
         type="button"
-        className="pv-icon"
+        className="me-step-btn"
         aria-label={text.lower(name)}
         disabled={disabled}
         onClick={() => onStep(-1)}
@@ -187,7 +309,7 @@ function Stepper({
       </output>
       <button
         type="button"
-        className="pv-icon"
+        className="me-step-btn"
         aria-label={text.raise(name)}
         disabled={disabled}
         onClick={() => onStep(1)}
@@ -195,6 +317,55 @@ function Stepper({
         +
       </button>
     </div>
+  );
+}
+
+function StatCell({
+  icon,
+  value,
+  caption,
+  testId,
+}: {
+  readonly icon: MeIconName;
+  readonly value: string;
+  readonly caption: string;
+  readonly testId: string;
+}) {
+  return (
+    <div className="me-stat-cell">
+      <span className="me-stat-glyph">
+        <MeIcon name={icon} />
+      </span>
+      <output className="me-stat-num" data-testid={testId} aria-label={caption}>
+        {value}
+      </output>
+      <span className="me-stat-caption">{caption}</span>
+    </div>
+  );
+}
+
+function EditToggle({
+  label,
+  text,
+  pressed,
+  onToggle,
+}: {
+  readonly label: string;
+  readonly text: string;
+  readonly pressed: boolean;
+  readonly onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="me-edit-btn"
+      aria-label={label}
+      aria-pressed={pressed}
+      onClick={onToggle}
+    >
+      <MeIcon name="pencil" />
+      {text}
+    </button>
   );
 }
 
@@ -209,9 +380,15 @@ const CONNECTION_SLOT = 'me/connection';
 function MeAreaView({ ctx }: { readonly ctx: UiContext }) {
   const text = useMessages(ctx, messages);
   const language = useLanguage(ctx);
+  const histories = useStateEntries(ctx, trainingHistoryState);
   const connections = useRef<HTMLDivElement>(null);
   const save = useRef<HTMLButtonElement>(null);
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [editingPowerZones, setEditingPowerZones] = useState(false);
+  const [editingHeartRateZones, setEditingHeartRateZones] = useState(false);
+
   useEffect(() => (connections.current ? ctx.slot(CONNECTION_SLOT, connections.current) : undefined), [ctx]);
+
   const {
     source,
     update,
@@ -226,16 +403,21 @@ function MeAreaView({ ctx }: { readonly ctx: UiContext }) {
     zones,
     setZones,
   } = useAthleteProfile(ctx);
+
   // Back never throws an open draft away, and never sends it: it offers Save (ADR 0078).
   useBack(ctx, () => {
     if (!dirty) return false;
     save.current?.focus();
     return true;
   });
+
   const ftp = current('ftp');
   const weight = current('weight');
   const maxHeartRate = current('maxHeartRate');
-  // Only a source known to refuse a field holds its controls back: before it is known, they work.
+  const powerZones = zones('powerZones');
+  const heartRateZones = zones('heartRateZones');
+  const stats = summarizeRides(histories, language);
+
   const canWrite = (field: Stepped | ZoneField): boolean =>
     source === undefined ||
     (source.writable && (source.writableFields === undefined || source.writableFields.includes(field)));
@@ -249,116 +431,289 @@ function MeAreaView({ ctx }: { readonly ctx: UiContext }) {
     ftp !== undefined && weight !== undefined
       ? localizeNumber((ftp / weight).toFixed(2), language)
       : undefined;
+
+  const weightDisplay = weight === undefined ? NOT_SET : `${localizeNumber(weight.toFixed(1), language)} kg`;
+  const maxHrDisplay = maxHeartRate === undefined ? NOT_SET : `${maxHeartRate} bpm`;
+  const wkgDisplay = wattsPerKg ? `${wattsPerKg} W/kg` : NOT_SET;
+  const showDraftBar = (remote && source?.writable) || dirty;
+
   return (
-    <AreaPage title={text.title} intro={text.intro}>
+    <div className="pv-page me-page" data-dialog-wide>
+      <style>{PREVIEW_CSS}</style>
       <style>{CSS}</style>
-      <section className="pv-section">
-        <h2>{text.progress}</h2>
-        <Stepper
-          ctx={ctx}
-          name={text.ftp}
-          testId="ftp"
-          value={ftp === undefined ? NOT_SET : `${ftp} W`}
-          disabled={!canWrite('ftp')}
-          onStep={(d) => update({ ftp: clamp((current('ftp') ?? FIRST_FTP) + 5 * d, 50, 600) })}
-        />
-        <Stepper
-          ctx={ctx}
-          name={text.weight}
-          testId="weight"
-          value={weight === undefined ? NOT_SET : `${localizeNumber(weight.toFixed(1), language)} kg`}
-          disabled={!canWrite('weight')}
-          onStep={(d) => update({ weight: clamp((current('weight') ?? FIRST_WEIGHT) + 0.5 * d, 30, 200) })}
-        />
-        <Stepper
-          ctx={ctx}
-          name={text.maxHeartRate}
-          testId="max-heart-rate"
-          value={maxHeartRate === undefined ? NOT_SET : `${maxHeartRate} bpm`}
-          disabled={!canWrite('maxHeartRate')}
-          onStep={(d) =>
-            update({ maxHeartRate: clamp((current('maxHeartRate') ?? FIRST_MAX_HEART_RATE) + d, 100, 230) })
-          }
-        />
-        {(remote && source?.writable) || dirty ? (
-          <div className="pv-row" data-testid="profile-draft">
-            <button ref={save} type="button" className="pv-button" disabled={!dirty || saving || invalid} onClick={saveDraft}>
-              {text.save}
-            </button>
-            <button type="button" className="pv-button" disabled={!dirty || saving} onClick={discard}>
-              {text.discard}
-            </button>
-            {dirty ? <span className="pv-muted">{text.unsaved}</span> : null}
+
+      <header className="me-head" data-testid="me-header">
+        <div className="me-head-top">
+          <h1>{text.title}</h1>
+          <PreviewLabel />
+        </div>
+        <p className="me-intro">{text.intro}</p>
+      </header>
+
+      <div className="me-top-grid">
+        <section className="me-panel me-stats-card" aria-label={text.rideStats}>
+          <span data-label>{text.rideStats}</span>
+          <div className="me-stats-row">
+            <StatCell icon="bike" value={stats.rides} caption={text.totalRides} testId="stat-rides" />
+            <StatCell icon="clock" value={stats.ridingTime} caption={text.totalRidingTime} testId="stat-time" />
           </div>
-        ) : null}
-        {source ? (
-          <p className="pv-muted">
-            {wattsPerKg ? `${text.wattsPerKg(wattsPerKg)} ` : ''}
-            {text.fromSource(sourceName ?? '')}
-            {!source.writable
-              ? ` ${text.readOnly(sourceName ?? '')}`
-              : weightOnly
-                ? ` ${text.weightOnlyWritable(sourceName ?? '')}`
-                : ''}
-          </p>
-        ) : null}
-        {refusal ? (
-          <p className="pv-muted" role="status">
-            {text.refused(sourceName ?? '', refusal.reason)}
-          </p>
-        ) : null}
-        <p className="pv-muted">{text.rideUses}</p>
-      </section>
-      <section className="pv-section">
-        <h2>{text.zones}</h2>
-        {zones('powerZones') ? (
-          <>
-            <h3>{text.powerZones}</h3>
-            <ZonesEditor
-              ctx={ctx}
-              kind="power"
-              zones={zones('powerZones') as Zones}
-              ftp={ftp}
-              readOnly={!canWrite('powerZones')}
-              defaults={defaultPowerZones()}
-              onChange={(next) => setZones('powerZones', next)}
+        </section>
+
+        <section className="me-panel me-ftp-card">
+          <div className="me-card-bar">
+            <div className="me-card-heading">
+              <span className="me-icon-badge" data-tone="accent">
+                <MeIcon name="zap" />
+              </span>
+              <h2>{text.progress}</h2>
+            </div>
+            <EditToggle
+              label={text.editProfile}
+              text={text.edit}
+              pressed={editingProfile}
+              onToggle={() => setEditingProfile((open) => !open)}
             />
-            {ftp === undefined ? (
-              <p className="pv-muted" data-testid="zones-need-ftp">
-                {text.zonesNeedFtp}
+          </div>
+
+          {editingProfile ? (
+            <div className="me-steppers">
+              <Stepper
+                ctx={ctx}
+                name={text.ftp}
+                testId="ftp"
+                value={ftp === undefined ? NOT_SET : `${ftp} W`}
+                disabled={!canWrite('ftp')}
+                onStep={(d) => update({ ftp: clamp((current('ftp') ?? FIRST_FTP) + 5 * d, 50, 600) })}
+              />
+              <Stepper
+                ctx={ctx}
+                name={text.weight}
+                testId="weight"
+                value={weightDisplay}
+                disabled={!canWrite('weight')}
+                onStep={(d) => update({ weight: clamp((current('weight') ?? FIRST_WEIGHT) + 0.5 * d, 30, 200) })}
+              />
+              <Stepper
+                ctx={ctx}
+                name={text.maxHeartRate}
+                testId="max-heart-rate"
+                value={maxHrDisplay}
+                disabled={!canWrite('maxHeartRate')}
+                onStep={(d) =>
+                  update({ maxHeartRate: clamp((current('maxHeartRate') ?? FIRST_MAX_HEART_RATE) + d, 100, 230) })
+                }
+              />
+              <div className="me-perf-strip">
+                <div className="me-perf-item">
+                  <span className="me-perf-key">{text.wkg}</span>
+                  <output
+                    className="me-perf-val"
+                    data-testid="watts-per-kg"
+                    data-highlight-val={wattsPerKg ? '' : undefined}
+                  >
+                    {wkgDisplay}
+                  </output>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="me-ftp-overview">
+              <div className="me-ftp-main">
+                <output className="me-ftp-hero" data-testid="ftp" aria-label={text.ftp}>
+                  {ftp === undefined ? (
+                    NOT_SET
+                  ) : (
+                    <>
+                      <span>{ftp}</span>
+                      <span className="me-ftp-unit"> W</span>
+                    </>
+                  )}
+                </output>
+              </div>
+              <div className="me-perf-strip">
+                <div className="me-perf-item">
+                  <span className="me-perf-key">{text.weight}</span>
+                  <output className="me-perf-val" data-testid="weight" aria-label={text.weight}>
+                    {weightDisplay}
+                  </output>
+                </div>
+                <div className="me-perf-item">
+                  <span className="me-perf-key">{text.maxHeartRate}</span>
+                  <output className="me-perf-val" data-testid="max-heart-rate" aria-label={text.maxHeartRate}>
+                    {maxHrDisplay}
+                  </output>
+                </div>
+                <div className="me-perf-item">
+                  <span className="me-perf-key">{text.wkg}</span>
+                  <output
+                    className="me-perf-val"
+                    data-testid="watts-per-kg"
+                    data-highlight-val={wattsPerKg ? '' : undefined}
+                  >
+                    {wkgDisplay}
+                  </output>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="me-profile-foot">
+            {source ? (
+              <p className="me-meta-note">
+                {text.fromSource(sourceName ?? '')}
+                {!source.writable
+                  ? ` ${text.readOnly(sourceName ?? '')}`
+                  : weightOnly
+                    ? ` ${text.weightOnlyWritable(sourceName ?? '')}`
+                    : ''}
               </p>
             ) : null}
-          </>
-        ) : null}
-        {zones('heartRateZones') ? (
-          <>
-            <h3>{text.heartRateZones}</h3>
-            <ZonesEditor
-              ctx={ctx}
-              kind="heartRate"
-              zones={zones('heartRateZones') as Zones}
-              readOnly={!canWrite('heartRateZones')}
-              defaults={source?.data?.lthr ? defaultHeartRateZones(source.data.lthr) : undefined}
-              onChange={(next) => setZones('heartRateZones', next)}
-            />
-          </>
-        ) : (
-          <p className="pv-muted" data-testid="zones-need-lthr">
-            {text.zonesNeedLthr}
-          </p>
-        )}
-      </section>
-      <section className="pv-section">
-        <h2>{text.activities}</h2>
-        <div className="pv-card">
-          <span className="pv-muted">{text.activitiesSoon}</span>
+            {refusal ? (
+              <p className="me-warn-note" role="status">
+                {text.refused(sourceName ?? '', refusal.reason)}
+              </p>
+            ) : null}
+            {showDraftBar ? (
+              <div className="me-draft-bar" data-testid="profile-draft">
+                <button
+                  ref={save}
+                  type="button"
+                  className={`pv-button me-sub-btn${dirty && !invalid ? ' pv-primary' : ''}`}
+                  disabled={!dirty || saving || invalid}
+                  onClick={saveDraft}
+                >
+                  {text.save}
+                </button>
+                <button
+                  type="button"
+                  className="pv-button me-sub-btn"
+                  disabled={!dirty || saving}
+                  onClick={discard}
+                >
+                  {text.discard}
+                </button>
+                {dirty ? <span className="me-meta-note">{text.unsaved}</span> : null}
+              </div>
+            ) : null}
+          </div>
+        </section>
+      </div>
+
+      <section className="me-block">
+        <div className="me-sec-bar">
+          <div className="me-sec-heading">
+            <span className="me-sec-slash" aria-hidden="true">
+              /
+            </span>
+            <h2>{text.zones}</h2>
+          </div>
+        </div>
+
+        <div className="me-zones-grid">
+          <div className="me-panel me-zone-card">
+            <div className="me-card-bar">
+              <div className="me-card-heading">
+                <span className="me-icon-badge">
+                  <MeIcon name="bars" />
+                </span>
+                <h3>{text.powerZones}</h3>
+              </div>
+              {powerZones ? (
+                <EditToggle
+                  label={text.editPowerZones}
+                  text={text.editZones}
+                  pressed={editingPowerZones}
+                  onToggle={() => setEditingPowerZones((open) => !open)}
+                />
+              ) : null}
+            </div>
+            {powerZones ? (
+              <>
+                {editingPowerZones ? (
+                  <ZonesEditor
+                    ctx={ctx}
+                    kind="power"
+                    zones={powerZones}
+                    ftp={ftp}
+                    readOnly={!canWrite('powerZones')}
+                    defaults={defaultPowerZones()}
+                    onChange={(next) => setZones('powerZones', next)}
+                  />
+                ) : (
+                  <ZonesOverview ctx={ctx} kind="power" zones={powerZones} ftp={ftp} />
+                )}
+                {ftp === undefined ? (
+                  <p className="me-meta-note" data-testid="zones-need-ftp">
+                    {text.zonesNeedFtp}
+                  </p>
+                ) : null}
+              </>
+            ) : (
+              <p className="me-meta-note">{text.noZones}</p>
+            )}
+          </div>
+
+          <div className="me-panel me-zone-card">
+            <div className="me-card-bar">
+              <div className="me-card-heading">
+                <span className="me-icon-badge">
+                  <MeIcon name="heart" />
+                </span>
+                <h3>{text.heartRateZones}</h3>
+              </div>
+              {heartRateZones ? (
+                <EditToggle
+                  label={text.editHeartRateZones}
+                  text={text.editZones}
+                  pressed={editingHeartRateZones}
+                  onToggle={() => setEditingHeartRateZones((open) => !open)}
+                />
+              ) : null}
+            </div>
+            {heartRateZones ? (
+              editingHeartRateZones ? (
+                <ZonesEditor
+                  ctx={ctx}
+                  kind="heartRate"
+                  zones={heartRateZones}
+                  readOnly={!canWrite('heartRateZones')}
+                  defaults={source?.data?.lthr ? defaultHeartRateZones(source.data.lthr) : undefined}
+                  onChange={(next) => setZones('heartRateZones', next)}
+                />
+              ) : (
+                <ZonesOverview ctx={ctx} kind="heartRate" zones={heartRateZones} />
+              )
+            ) : (
+              <p className="me-meta-note" data-testid="zones-need-lthr">
+                {text.zonesNeedLthr}
+              </p>
+            )}
+          </div>
         </div>
       </section>
-      <section className="pv-section">
-        <h2>{text.connected}</h2>
-        <div ref={connections} data-testid="slot-me-connection" />
+
+      <section className="me-block">
+        <div className="me-sec-bar">
+          <div className="me-sec-heading">
+            <span className="me-icon-badge">
+              <MeIcon name="link" />
+            </span>
+            <h2>{text.connected}</h2>
+          </div>
+          {ctx.hasScreen(SETTINGS_SCREEN) ? (
+            <button
+              type="button"
+              className="me-edit-btn"
+              onClick={() => ctx.navigate(SETTINGS_SCREEN)}
+            >
+              <MeIcon name="sliders" />
+              {text.manageConnections}
+            </button>
+          ) : null}
+        </div>
+        <div ref={connections} className="me-connections-grid" data-testid="slot-me-connection" />
       </section>
-    </AreaPage>
+    </div>
   );
 }
 

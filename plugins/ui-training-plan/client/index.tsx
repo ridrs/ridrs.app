@@ -20,6 +20,37 @@ import { TrainingStyles } from './theme.tsx';
 /** The service whose account this plugin shows: its key in the app state. */
 const SERVICE = 'intervals.icu';
 
+function IntervalsMark() {
+  return (
+    <span className="rt-mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="currentColor" focusable="false">
+        <rect x="3" y="14" width="3.2" height="6" rx="1" />
+        <rect x="8.2" y="10.5" width="3.2" height="9.5" rx="1" />
+        <rect x="13.4" y="7" width="3.2" height="13" rx="1" />
+        <rect x="18.6" y="4" width="3.2" height="16" rx="1" />
+      </svg>
+    </span>
+  );
+}
+
+function Chevron() {
+  return (
+    <svg
+      className="rt-chevron"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="m9 6 6 6-6 6" />
+    </svg>
+  );
+}
+
 /** Calls a service of the account; the planner answers once the work started, its state follows. */
 function callAccount(ctx: UiContext, service: ServiceDefinition<{ readonly key: string }, unknown>): void {
   ctx.call(service, { key: SERVICE }).catch((error: unknown) =>
@@ -59,8 +90,8 @@ function RefreshButton({ ctx, text }: { readonly ctx: UiContext; readonly text: 
 }
 
 /**
- * The account of intervals.icu in the Me area: its state, Connect or Reconnect, Refresh and
- * Disconnect. The planned workouts themselves are in the next ride on the Ride page (ADR 0123).
+ * The account of intervals.icu in the Me area: horizontal integration card with its state,
+ * Connect or Reconnect, Refresh and Disconnect (ADR 0132).
  */
 function IntervalsConnectionView({ ctx }: { readonly ctx: UiContext }) {
   const text = useMessages(ctx, messages);
@@ -74,11 +105,14 @@ function IntervalsConnectionView({ ctx }: { readonly ctx: UiContext }) {
     return (
       <section className="rt-panel" data-testid="intervals-connection">
         <TrainingStyles />
-        <span className="rt-caption">
-          <span className="rt-spin" aria-hidden="true" />
-          {text.connecting}
-        </span>
-        <span className="rt-hint">{text.finishSignIn}</span>
+        <IntervalsMark />
+        <div className="rt-info">
+          <span className="rt-caption">
+            <span className="rt-spin" aria-hidden="true" />
+            {text.connecting}
+          </span>
+          <span className="rt-hint">{text.finishSignIn}</span>
+        </div>
       </section>
     );
   }
@@ -88,18 +122,29 @@ function IntervalsConnectionView({ ctx }: { readonly ctx: UiContext }) {
     return (
       <section className="rt-panel" data-testid="intervals-connection">
         <TrainingStyles />
-        <span className="rt-caption">
-          intervals.icu · {account.reason === 'rate-limited' ? text.connectedAs(account.athleteName) : text.notConnected}
-        </span>
-        {message ? <span className="rt-hint rt-warn">{message}</span> : null}
+        <IntervalsMark />
+        <div className="rt-info">
+          <span className="rt-caption">
+            <strong className="rt-service">intervals.icu</strong>
+            <span className="rt-sep"> · </span>
+            <span className="rt-state" data-tone={message ? 'warn' : undefined}>
+              <span className="rt-dot" aria-hidden="true" />
+              {account.reason === 'rate-limited' ? text.connectedAs(account.athleteName) : text.notConnected}
+            </span>
+          </span>
+          {message ? <span className="rt-hint rt-warn">{message}</span> : null}
+        </div>
         {account.reason === 'rate-limited' ? null : (
-          <button
-            type="button"
-            className="rt-button"
-            onClick={() => callAccount(ctx, trainingConnectService)}
-          >
-            {connectLabel(account, text)}
-          </button>
+          <div className="rt-actions">
+            <button
+              type="button"
+              className="rt-button"
+              onClick={() => callAccount(ctx, trainingConnectService)}
+            >
+              {connectLabel(account, text)}
+              <Chevron />
+            </button>
+          </div>
         )}
       </section>
     );
@@ -108,19 +153,29 @@ function IntervalsConnectionView({ ctx }: { readonly ctx: UiContext }) {
   return (
     <section className="rt-panel" data-testid="intervals-connection">
       <TrainingStyles />
-      <span className="rt-caption">
-        intervals.icu · {text.connectedAs(account.athleteName)}
-        {offline ? ` · ${text.offline}` : ''}
-      </span>
-      <span className="rt-hint">{text.comesFromHere}</span>
-      <RefreshButton ctx={ctx} text={text} />
-      <button
-        type="button"
-        className="rt-button rt-quiet"
-        onClick={() => callAccount(ctx, trainingDisconnectService)}
-      >
-        {text.disconnect}
-      </button>
+      <IntervalsMark />
+      <div className="rt-info">
+        <span className="rt-caption">
+          <strong className="rt-service">intervals.icu</strong>
+          <span className="rt-sep"> · </span>
+          <span className="rt-state" data-tone={offline ? 'warn' : 'ok'}>
+            <span className="rt-dot" aria-hidden="true" />
+            {text.connectedAs(account.athleteName)}
+            {offline ? ` · ${text.offline}` : ''}
+          </span>
+        </span>
+        <span className="rt-hint">{text.comesFromHere}</span>
+      </div>
+      <div className="rt-actions">
+        <RefreshButton ctx={ctx} text={text} />
+        <button
+          type="button"
+          className="rt-button rt-quiet"
+          onClick={() => callAccount(ctx, trainingDisconnectService)}
+        >
+          {text.disconnect}
+        </button>
+      </div>
     </section>
   );
 }

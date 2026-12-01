@@ -32,7 +32,8 @@ Feature: The Me area writes the athlete profile to intervals.icu
   Scenario: A new weight is written to today's wellness record
     When I press "Profile"
     Then the FTP reads "250 W"
-    When I press "Raise Weight"
+    When I press "Edit profile"
+    And I press "Raise Weight"
     And I press "Save"
     Then intervals.icu received "PUT /api/v1/athlete/0/wellness/2026-11-04" with the body:
       | weight | 72.5 |
@@ -47,7 +48,8 @@ Feature: The Me area writes the athlete profile to intervals.icu
   Scenario: A new FTP is written to the FTP of the Ride settings
     When I press "Profile"
     Then the FTP reads "250 W"
-    When I press "Raise FTP"
+    When I press "Edit profile"
+    And I press "Raise FTP"
     And I press "Save"
     Then intervals.icu received "PUT /api/v1/athlete/0/sport-settings/Ride" with the body:
       | ftp | 255 |
@@ -57,7 +59,8 @@ Feature: The Me area writes the athlete profile to intervals.icu
   Scenario: Me shows the maximum heart rate of intervals.icu, and a new one is written to the Ride settings
     When I press "Profile"
     Then the maximum heart rate reads "185 bpm"
-    When I press "Raise Max HR"
+    When I press "Edit profile"
+    And I press "Raise Max HR"
     And I press "Raise Max HR"
     And I press "Save"
     Then intervals.icu received "PUT /api/v1/athlete/0/sport-settings/Ride" with the body:
@@ -75,7 +78,8 @@ Feature: The Me area writes the athlete profile to intervals.icu
     And I reload the UI
     When I press "Profile"
     Then the FTP reads "240 W"
-    When I press "Lower FTP"
+    When I press "Edit profile"
+    And I press "Lower FTP"
     And I press "Save"
     Then intervals.icu received "PUT /api/v1/athlete/0/sport-settings/Ride" with the body:
       | indoor_ftp | 235 |
@@ -85,7 +89,8 @@ Feature: The Me area writes the athlete profile to intervals.icu
     Given intervals.icu rejects writes with 403
     When I press "Profile"
     Then the FTP reads "250 W"
-    When I press "Raise Weight"
+    When I press "Edit profile"
+    And I press "Raise Weight"
     And I press "Save"
     Then the FTP reads "250 W"
     And the weight reads "72.5 kg"
@@ -97,7 +102,8 @@ Feature: The Me area writes the athlete profile to intervals.icu
     Given intervals.icu rejects writes with 403
     When I press "Profile"
     Then the FTP reads "250 W"
-    When I press "Raise Weight"
+    When I press "Edit profile"
+    And I press "Raise Weight"
     And I press "Save"
     And intervals.icu accepts writes
     And I press "Reconnect intervals.icu" in Me
@@ -112,7 +118,8 @@ Feature: The Me area writes the athlete profile to intervals.icu
     Given intervals.icu cannot be reached for writes
     When I press "Profile"
     Then the FTP reads "250 W"
-    When I press "Raise Weight"
+    When I press "Edit profile"
+    And I press "Raise Weight"
     And I press "Save"
     Then the page says "intervals.icu could not be reached: the value stays as it was."
     And the weight reads "72.5 kg"
@@ -127,7 +134,8 @@ Feature: The Me area writes the athlete profile to intervals.icu
     And I reload the UI
     When I press "Profile"
     Then the FTP reads "250 W"
-    When I press "Raise Weight"
+    When I press "Edit profile"
+    And I press "Raise Weight"
     And I press "Save"
     Then the page says "intervals.icu could not be reached: the value stays as it was."
     And the weight reads "72.5 kg"
