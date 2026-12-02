@@ -473,15 +473,16 @@ function renderSections() {
 }
 
 const NAME_KIND = { pass: 'Pass', saddle: 'Sattel', peak: 'Gipfel', viewpoint: 'Aussichtspunkt', place: 'Ort' };
-// The name of climb i: its state, what OpenStreetMap offered (until the page is left) and the editor's decision.
+// The name of climb i: its state, what the model offered (until the page is left) and the editor's decision.
 function nameRow(c, i) {
   const state = c.name_status === 'approved' ? (c.name ? '<span class="tag ok">Name übernommen</span>' : '<span class="tag">ohne Namen</span>')
     : c.name_status === 'proposed' ? '<span class="tag hi">Vorschlag</span>' : '<span class="tag">Name offen</span>';
   const offered = ed.names?.source === ed.D.climbs.source ? ed.names.suggestions[i] : null;
-  const chips = !offered ? '' : !offered.length ? '<p class="meta">Nichts in der Nähe gefunden.</p>'
-    : `<p class="row">${offered.map((s, k) => `<button type="button" class="btn small" data-offer="${k}">${esc(s.name)}<span class="meta">&nbsp;· ${NAME_KIND[s.kind]}, ${s.distance} m${s.ele_off ? ` · <span class="bad">Höhe ${num(s.ele)} m prüfen</span>` : ''}</span></button>`).join('')}</p>`;
+  const chips = !offered ? '' : !offered.length ? '<p class="meta">Kein Name bekannt.</p>'
+    : `<p class="row">${offered.map((s, k) => `<button type="button" class="btn small" data-offer="${k}" title="${esc(s.reason)}">${esc(s.name)}<span class="meta">&nbsp;· ${NAME_KIND[s.kind]}${s.ele == null ? '' : `, ${num(s.ele)} m`}${s.sure ? '' : ' · <span class="bad">unsicher</span>'}${s.fits ? '' : ` · <span class="bad">${s.ele == null ? 'Höhe unbekannt' : `Höhe passt nicht (gemessen ${num(c.summit)} m)`}</span>`}</span></button>`).join('')}</p>
+      ${offered.filter((s) => s.reason).map((s) => `<p class="meta">${esc(s.name)}: ${esc(s.reason)}</p>`).join('')}`;
   return `<tr><td colspan="5" data-climb="${i}"><p class="row">${state}${c.osm_ref ? ` <a class="link" href="https://www.openstreetmap.org/${esc(c.osm_ref)}" target="_blank" rel="noopener">OSM</a>` : ''}</p>
-    ${chips}<p class="row"><input type="text" class="grow" maxlength="100" value="${esc(c.name ?? '')}" data-ref="${esc(c.osm_ref ?? '')}" data-osm="${esc(c.osm_ref ? c.name : '')}"
+    ${chips}<p class="row"><input type="text" class="grow" maxlength="100" value="${esc(c.name ?? '')}" data-ref="${esc(c.osm_ref ?? '')}" data-osm="${esc(c.osm_ref ? c.name : '')}" data-ai="${esc(c.name_source === 'ai' ? c.name : '')}"
       placeholder="Name des Passes oder Gipfels" aria-label="Name von Climb ${i + 1}"><button type="button" class="btn small" data-name-save>Übernehmen</button>
       <button type="button" class="btn small" data-name-none>Ohne Namen</button></p></td></tr>`;
 }
@@ -506,7 +507,7 @@ function climbBox(D) {
     <p class="row"><button type="button" class="btn" id="climbs-compute" ${C.heights ? '' : 'disabled'}>${C.status ? 'Climbs neu berechnen' : 'Climbs berechnen'}</button>
       ${C.status === 'proposed' && !C.outdated && C.climbs.length ? '<button type="button" class="btn btn-primary" id="climbs-approve">Freigeben</button>' : ''}
       ${C.climbs.length ? '<button type="button" class="btn" id="climbs-names">Namen vorschlagen</button>' : ''}</p>
-    ${C.climbs.length ? '<p class="meta">Vorschläge kommen aus OpenStreetMap (Pass, Sattel, Gipfel; Orte und Aussichtspunkte nur als Hinweis). Öffentlich wird ein Name erst mit „Übernehmen“, zusammen mit den freigegebenen Climbs.</p>' : ''}
+    ${C.climbs.length ? '<p class="meta">Vorschläge kommen von einem KI-Modell über OpenRouter. Vorgeschlagen wird nur ein Name, dessen bekannte Höhe auf 40 m zur gemessenen passt; unsichere und solche mit anderer Höhe sind nur ein Hinweis. Im Test waren alle so vorgeschlagenen Namen richtig, bei wenig bekannten Anstiegen schweigt das Modell aber oft. Öffentlich wird ein Name erst mit „Übernehmen“, zusammen mit den freigegebenen Climbs.</p>' : ''}
   </section>`;
 }
 
@@ -710,31 +711,31 @@ function bindSections() {
   });
   if ($('#climbs-names')) $('#climbs-names').onclick = guard(async () => {
     const b = $('#climbs-names'), id = ed.id;
-    b.disabled = true; b.textContent = 'OpenStreetMap wird gefragt …';
+    b.disabled = true; b.textContent = 'KI-Modell wird gefragt …';
     try {
       const names = await api('POST', `videos/${id}/climbs/names`);
       if (ed?.id !== id) return;
       ed.names = names;
-      toast(names.suggestions.some((s) => s.length) ? 'Vorschläge geladen: bitte prüfen' : 'Keine Namen in der Nähe gefunden'); await refresh();
+      toast(names.suggestions.some((s) => s.length) ? 'Vorschläge geladen: bitte prüfen' : 'Das Modell kennt keine Namen'); await refresh();
     } finally { if (b.isConnected) { b.disabled = false; b.textContent = 'Namen vorschlagen'; } }
   });
   box.querySelectorAll('[data-climb]').forEach((cell) => {
     const i = +cell.dataset.climb, input = cell.querySelector('input');
     cell.querySelectorAll('[data-offer]').forEach((b) => { b.onclick = () => {
       const s = ed.names.suggestions[i][+b.dataset.offer];
-      input.value = s.name; input.dataset.ref = s.osm_ref; input.dataset.osm = s.name; input.focus();
+      input.value = s.name; input.dataset.ref = ''; input.dataset.osm = ''; input.dataset.ai = s.name; input.focus();
     }; });
-    const save = (name, osm_ref) => guard(async () => {
-      await api('PATCH', `videos/${ed.id}/climbs/${i + 1}`, { source: D.climbs.source, name, osm_ref });
+    const save = (name, osm_ref = null, ai = false) => guard(async () => {
+      await api('PATCH', `videos/${ed.id}/climbs/${i + 1}`, { source: D.climbs.source, name, osm_ref, ai });
       toast(name ? 'Name übernommen' : 'Bleibt ohne Namen'); await refresh();
     })();
     cell.querySelector('[data-name-save]').onclick = () => {
       const name = input.value.trim();
       if (!name) return toast('Name fehlt (oder „Ohne Namen“)', true);
-      // Part of OpenStreetMap's name, such as one of its languages, is still its name; anything else is the editor's own.
-      return save(name, input.dataset.ref && input.dataset.osm.includes(name) ? input.dataset.ref : null);
+      // Part of a suggested name, such as one of its languages, is still that name; anything else is the editor's own.
+      return save(name, input.dataset.ref && input.dataset.osm.includes(name) ? input.dataset.ref : null, input.dataset.ai.includes(name));
     };
-    cell.querySelector('[data-name-none]').onclick = () => save('', null);
+    cell.querySelector('[data-name-none]').onclick = () => save('');
   });
   wirePictures();
   // Images

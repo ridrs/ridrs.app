@@ -10,7 +10,7 @@ import { wishHandler, queue, topPriority, WISH_STATUS, REFINED } from './wishlis
 import { basePath, VIDEO_ID } from './base.js';
 import { elevationOf } from './elevation.js';
 import { FORMATS, MAX_PROMPT, pictureState, requestHero, requestScene } from './pictures.js';
-import { askOverpass, candidates } from './summit-names.js';
+import { requestNames } from './summit-names.js';
 import { allClimbs, climbsHandler, climbsOf, climbSource, keepNames } from './climbs.js';
 import { FTS_INSERT } from './search-index.js';
 import { buildTrack, anchorLevel, evaluateReview, kmAlong, project, LOC_RULES, KEYS } from '../site/lib/route-sync.js';
@@ -460,38 +460,40 @@ async function approveClimbs(env, who, id, body, origin) {
 }
 
 /**
- * „Namen vorschlagen“: the only place that asks OpenStreetMap. Returns every candidate per climb; the best pass, saddle or peak
- * becomes the proposed name of a climb the editor has not decided on. Nothing here is public.
+ * „Namen vorschlagen“: the only place that asks the text model for names. Returns every name it offers per climb; the first one
+ * it is sure of and whose height fits the measured summit becomes the proposed name of a climb the editor has not decided on. Nothing here is public.
  */
 async function suggestNames(env, who, id) {
   const asked = await H.climbs.get(env, id);
   if (!asked) throw new HttpError(404, 'Noch keine Climbs berechnet');
-  const elements = await askOverpass(asked.climbs, (status, msg) => { throw new HttpError(status, msg); });
-  // Overpass may take half a minute: what was decided meanwhile stays.
+  const v = await env.DB.prepare('SELECT title, place, region, country_name FROM video WHERE video_id = ?1').bind(id).first();
+  const route = { title_hint: v?.title, place: v?.place, region: v?.region, country: v?.country_name };
+  const suggestions = await requestNames(env, who, id, asked.climbs, route, (status, msg) => { throw new HttpError(status, msg); });
+  // The model takes a while: what was decided meanwhile stays.
   const cur = await H.climbs.get(env, id);
   if (cur?.source !== asked.source) throw new HttpError(409, 'Die Climbs wurden inzwischen neu berechnet: bitte noch einmal versuchen');
-  const suggestions = cur.climbs.map((c) => candidates(c, elements));
   const climbs = cur.climbs.map((c, i) => {
     if (c.name_status === 'approved') return c;
-    const best = suggestions[i].find((s) => !s.hint);
-    return { ...c, name: best?.name ?? null, name_source: best ? 'osm' : null, name_status: best ? 'proposed' : null, osm_ref: best?.osm_ref ?? null };
+    const best = suggestions[i].find((s) => s.sure && s.fits);
+    return { ...c, name: best?.name ?? null, name_source: best ? 'ai' : null, name_status: best ? 'proposed' : null, osm_ref: null };
   });
   const r = await change(env, who, 'climbs', id, 'climbs', { ...cur, climbs }, { old: cur });
   return { ...r, source: cur.source, suggestions };
 }
 
 /**
- * The editor's decision on one climb's name: a suggestion (`osm_ref`), an own name, or deliberately none (''). It is approved
- * with it. `body.source` is the result the editor saw, so a name never lands on a climb of another one.
+ * The editor's decision on one climb's name: a suggestion of the model (`ai`), a name once taken from OpenStreetMap (`osm_ref`),
+ * an own name, or deliberately none (''). It is approved with it. `body.source` is the result the editor saw, so a name never lands on a climb of another one.
  */
 async function nameClimb(env, who, id, seq, body) {
   if (typeof body.name !== 'string') bad('name: Text, leer für „ohne Namen“');
   if (body.osm_ref != null && !/^(node|way|relation)\/\d+$/.test(body.osm_ref)) bad('osm_ref: node/…, way/… oder relation/…');
+  if (body.ai != null && typeof body.ai !== 'boolean') bad('ai: true oder false');
   const cur = await H.climbs.get(env, id);
   if (!cur?.climbs[seq - 1]) throw new HttpError(404, 'Climb nicht gefunden');
   if (body.source !== cur.source) throw new HttpError(409, 'Die Climbs wurden inzwischen neu berechnet: bitte noch einmal prüfen');
   const name = str(100)(body.name), osm_ref = (name && body.osm_ref) || null;
-  const decided = { name, name_source: name ? (osm_ref ? 'osm' : 'manual') : null, name_status: 'approved', osm_ref };
+  const decided = { name, name_source: name ? (osm_ref ? 'osm' : body.ai ? 'ai' : 'manual') : null, name_status: 'approved', osm_ref };
   const climbs = cur.climbs.map((c, i) => (i === seq - 1 ? { ...c, ...decided } : c));
   return change(env, who, 'climbs', id, 'climbs', { ...cur, climbs }, { old: cur });
 }

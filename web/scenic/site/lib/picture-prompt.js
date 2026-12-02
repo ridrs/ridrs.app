@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The prompt of an AI hero picture (ridrs_app ADR 0133): the scene of the text model (src/pictures.js), the fixed rules and a random
 // variety. Pure, shared by the admin page and the tests. Its wording comes from the pilot of 2026-12-01; a change of the rules
-// here or in src/pictures.js needs a new PROMPT_VERSION there.
+// here or in src/pictures.js needs a new VERSION in src/openrouter.js.
 
 const LAYOUT = 'Ultra-wide 21:9 composition. Put the road, the cyclist and the main landmark entirely within the right 45 % of the frame. '
   + 'Keep the left 55 % calm, rather dark and low in contrast (hillside, forest or haze, without people, buildings or bright highlights), '

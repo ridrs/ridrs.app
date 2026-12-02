@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../src/worker.js';
-import { LIMITS, PROMPT_VERSION } from '../src/pictures.js';
+import { LIMITS, VERSION } from '../src/openrouter.js';
 import { heroPrompt, variety } from '../site/lib/picture-prompt.js';
 import { buildImportSql } from '../scripts/lib/import-sql.mjs';
 import { makeD1 } from './d1-shim.mjs';
@@ -163,8 +163,8 @@ test('approval stores hero and tile with the prompt of their own call; a new pai
   assert.equal(status, 200, JSON.stringify(body));
   const rows = () => s.DB.raw.prepare('SELECT * FROM video_image ORDER BY rowid').all();
   assert.deepEqual(rows().map((r) => [r.role, r.kind, r.rights, r.prompt, r.prompt_version, r.model, r.is_primary, r.width, r.height]), [
-    ['hero', 'generated', 'ai_generated', 'First prompt', PROMPT_VERSION, 'google/gemini-nano-banana-2.1', 1, 2400, 1018],
-    ['tile', 'generated', 'ai_generated', 'First prompt', PROMPT_VERSION, 'google/gemini-nano-banana-2.1', 1, 800, 450]]);
+    ['hero', 'generated', 'ai_generated', 'First prompt', VERSION.hero, 'google/gemini-nano-banana-2.1', 1, 2400, 1018],
+    ['tile', 'generated', 'ai_generated', 'First prompt', VERSION.hero, 'google/gemini-nano-banana-2.1', 1, 800, 450]]);
   assert.ok(rows().every((r) => r.generated_at && r.uploaded_by === 'editor@example.org'));
   assert.equal(s.r2.size, 2);
   await s.save(call, { hero: jpeg(2400, 1018, 3), tile: jpeg(800, 450, 4) });
