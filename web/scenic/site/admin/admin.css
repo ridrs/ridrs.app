@@ -157,3 +157,6 @@ input[type=color] { width: 2.4rem; height: 2.1rem; padding: .15rem; border: 1px 
 .cand.pv { border-color: var(--link); }
 .rte .mini tr.gap td { opacity: .75; }
 .rte-marker { width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 4px solid #0d121c; box-shadow: 0 0 0 2px #fff, 0 2px 8px rgb(0 0 0 / .5); cursor: grab; }
+.list-tools.upkeep { position: static; padding-top: 0; }
+.list-tools.upkeep select { max-width: 17rem; }
+.list-tools.upkeep [hidden] { display: none; }

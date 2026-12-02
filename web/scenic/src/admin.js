@@ -546,6 +546,26 @@ async function videoDetail(env, id, origin) {
   };
 }
 
+// Upkeep state of a video (SQL on `video v`, `route r`, `route_sync s`), one map per list parameter. Heights: "hq" = the video2gpx
+// track's own heights or a ride package's track, "dem" = only the route's DEM profile (src/elevation.js elevationOf). Climbs and names:
+// the admin's climbs (migrations/0012_climbs.sql); a ride has those of its package and is not counted as open. "outdated" climbs
+// (heights changed since) need the track's hash and are only shown in the editor. AI: the hero picture, else any paid call (a scene
+// prompt or a picture that was not saved: the prompt lives only in the editor's window until the picture is approved).
+const RIDE = 'EXISTS (SELECT 1 FROM ride_package p WHERE p.video_id = v.video_id)';
+const HQ = `(COALESCE(s.method, '') = 'video2gpx' OR ${RIDE})`;
+const CS = (cond) => `EXISTS (SELECT 1 FROM climb_set cs WHERE cs.video_id = v.video_id AND ${cond})`;
+const CL = (cond) => `EXISTS (SELECT 1 FROM climb cl WHERE cl.video_id = v.video_id AND ${cond})`;
+const AI_HERO = "EXISTS (SELECT 1 FROM video_image i WHERE i.video_id = v.video_id AND i.role = 'hero')";
+const AI_CALL = 'EXISTS (SELECT 1 FROM picture_call pc WHERE pc.video_id = v.video_id)';
+export const UPKEEP = {
+  ele: { hq: HQ, dem: `NOT ${HQ} AND r.profile IS NOT NULL`, none: `NOT ${HQ} AND r.profile IS NULL` },
+  climbs: { open: `NOT ${RIDE} AND NOT ${CS('1')} AND (${HQ} OR r.profile IS NOT NULL)`, proposed: CS("cs.status = 'proposed'"),
+    approved: CS("cs.status = 'approved'"), empty: `${CS('1')} AND NOT ${CL('1')}`, ride: RIDE },
+  names: { done: `${CL('1')} AND NOT ${CL("COALESCE(cl.name_status, '') <> 'approved'")}`, proposed: CL("cl.name_status = 'proposed'"),
+    missing: CL('cl.name_status IS NULL') },
+  ai: { pair: AI_HERO, started: `NOT ${AI_HERO} AND ${AI_CALL}`, none: `NOT ${AI_HERO} AND NOT ${AI_CALL}` },
+};
+
 async function listVideos(env, url) {
   const q = (url.searchParams.get('q') || '').trim(), only = url.searchParams.get('only') || '', loc = +url.searchParams.get('loc') || 0;
   const offset = Math.max(0, +url.searchParams.get('offset') || 0);
@@ -563,23 +583,36 @@ async function listVideos(env, url) {
     noimage: `l.loc_level <= 2 AND NOT EXISTS (SELECT 1 FROM video_image i WHERE i.video_id = v.video_id AND i.role IN ('preview', 'tile'))
       AND NOT EXISTS (SELECT 1 FROM ride_package p WHERE p.video_id = v.video_id AND (p.thumbnail IS NOT NULL OR p.overlay IS NOT NULL))` };
   if (ONLY[only]) where.push(ONLY[only]);
+  // Upkeep filters (Pflegestand), combinable with each other and with `only`: topic, heights, climbs, summit names, AI picture.
+  const topic = url.searchParams.get('topic') || '';
+  const TOPICS = "(CASE WHEN json_valid(v.topics) THEN v.topics ELSE '[]' END)";
+  if (topic === '-') where.push(`json_array_length(${TOPICS}) = 0`);
+  else if (topic === '+') where.push(`json_array_length(${TOPICS}) > 0`);
+  else if (topic) { binds.push(topic); where.push(`EXISTS (SELECT 1 FROM json_each(${TOPICS}) t WHERE t.value = ?${binds.length})`); }
+  for (const [param, sql] of Object.entries(UPKEEP)) { const f = sql[url.searchParams.get(param) || '']; if (f) where.push(f); }
   // Map view (?map=1): every matching video with a position, all at once, as compact positional rows.
   if (url.searchParams.get('map') === '1') {
     where.push('v.lat IS NOT NULL');
     const { results } = await env.DB.prepare(`SELECT v.video_id, v.title, v.lon, v.lat, l.loc_level, v.site_published, v.hidden, (o.channel_id IS NOT NULL) AS optout
       FROM video v LEFT JOIN channel c ON c.channel_id = v.channel_id LEFT JOIN localization l ON l.video_id = v.video_id LEFT JOIN route r ON r.video_id = v.video_id
-      LEFT JOIN channel_optout o ON o.channel_id = v.channel_id WHERE ${where.join(' AND ')} ORDER BY v.view_count DESC`).bind(...binds).all();
+      LEFT JOIN route_sync s ON s.video_id = v.video_id LEFT JOIN channel_optout o ON o.channel_id = v.channel_id WHERE ${where.join(' AND ')} ORDER BY v.view_count DESC`).bind(...binds).all();
     return { fields: ['id', 'title', 'lon', 'lat', 'loc', 'pub', 'hidden', 'optout'],
       rows: results.map((r) => [r.video_id, r.title, r.lon, r.lat, r.loc_level ?? 7, r.site_published, r.hidden, r.optout]) };
   }
   const { results } = await env.DB.prepare(`SELECT v.video_id, v.title, c.name AS channel, v.place, v.country, v.duration_s, v.view_count, v.stars, v.editors_pick, v.hidden, v.site_published,
       l.loc_level, r.distance_km, (s.video_id IS NOT NULL) AS synced, (o.channel_id IS NOT NULL) AS optout,
       (SELECT count(*) FROM sync_anchor a WHERE a.video_id = v.video_id) AS anchors, w.votes AS wish_votes,
-      CASE WHEN w.status = 'open' AND ${REFINED} THEN 'done' ELSE w.status END AS wish_status
+      CASE WHEN w.status = 'open' AND ${REFINED} THEN 'done' ELSE w.status END AS wish_status,
+      v.topics, ${HQ} AS ele_hq, (r.profile IS NOT NULL) AS ele_dem, ${RIDE} AS ride,
+      (SELECT cs.status FROM climb_set cs WHERE cs.video_id = v.video_id) AS climb_status,
+      (SELECT count(*) FROM climb cl WHERE cl.video_id = v.video_id) AS climb_n,
+      (SELECT count(*) FROM climb cl WHERE cl.video_id = v.video_id AND cl.name_status = 'approved') AS climb_named,
+      (SELECT count(*) FROM climb cl WHERE cl.video_id = v.video_id AND cl.name_status = 'proposed') AS climb_proposed,
+      ${AI_HERO} AS ai_hero, ${AI_CALL} AS ai_call
     FROM video v LEFT JOIN wish w ON w.video_id = v.video_id LEFT JOIN channel c ON c.channel_id = v.channel_id LEFT JOIN localization l ON l.video_id = v.video_id
     LEFT JOIN route r ON r.video_id = v.video_id LEFT JOIN route_sync s ON s.video_id = v.video_id LEFT JOIN channel_optout o ON o.channel_id = v.channel_id
     ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY v.view_count DESC LIMIT 101 OFFSET ${offset}`).bind(...binds).all();
-  return { rows: results.slice(0, 100), more: results.length > 100, offset };
+  return { rows: results.slice(0, 100).map((r) => ({ ...r, topics: parse(r.topics) ?? [] })), more: results.length > 100, offset };
 }
 
 async function patchVideo(env, who, id, body) {
@@ -927,11 +960,12 @@ export async function handleAdmin(request, env, who, ctx) {
   const parts = url.pathname.slice(basePath(env).length).replace(/^\/api\/admin\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
   const [a, b, c, d] = parts;
   if (a === 'me' && m === 'GET') {
-    const [regions, countries] = await env.DB.batch([
+    const [regions, countries, topics] = await env.DB.batch([
       env.DB.prepare('SELECT region, count(*) AS n FROM video WHERE region IS NOT NULL GROUP BY region ORDER BY n DESC'),
       env.DB.prepare('SELECT country, max(country_name) AS name FROM video WHERE country IS NOT NULL GROUP BY country ORDER BY name'),
+      env.DB.prepare("SELECT t.value AS topic, count(*) AS n FROM video v, json_each(CASE WHEN json_valid(v.topics) THEN v.topics ELSE '[]' END) t GROUP BY t.value ORDER BY t.value"),
     ]);
-    return ajson({ email: who.email, via: who.via, regions: regions.results.map((r) => r.region), countries: countries.results, rules: LOC_RULES.version,
+    return ajson({ email: who.email, via: who.via, regions: regions.results.map((r) => r.region), countries: countries.results, topics: topics.results, rules: LOC_RULES.version,
       images: !!env.IMAGES, pictures: await pictureState(env) });
   }
   if (a === 'videos' && !b && m === 'GET') return ajson(await listVideos(env, url));

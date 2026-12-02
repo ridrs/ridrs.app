@@ -51,7 +51,16 @@ let me = null, collectionsCache = [];
 
 // --- router: #videos, #v=<id>, #queue, #collections, #tracks, #t=<route id> (route editor), #optout, #log ---
 const VIEW_KEY = 'ridrs-scenic.admin.view';
-let listState = { q: '', only: '', loc: '', offset: 0, view: (() => { try { return localStorage.getItem(VIEW_KEY) === 'map' ? 'map' : 'list'; } catch { return 'list'; } })(), camera: null };
+// Upkeep filters (Pflegestand, src/admin.js UPKEEP): list parameter, label and its choices; "" = any.
+const UPKEEP_UI = [
+  ['ele', 'Höhenprofil', [['hq', 'hochwertig (video2gpx/Fahrt)'], ['dem', 'nur DEM-Routenprofil'], ['none', 'ohne Höhen']]],
+  ['climbs', 'Steigungen', [['open', 'nicht berechnet'], ['proposed', 'wartet auf Freigabe'], ['approved', 'freigegeben'], ['empty', 'berechnet, keine Kategorie'], ['ride', 'aus Fahrtpaket']]],
+  ['names', 'Gipfelnamen', [['done', 'alle benannt'], ['proposed', 'Vorschlag offen'], ['missing', 'ohne Namen']]],
+  ['ai', 'KI-Bild', [['pair', 'KI-Bild vorhanden'], ['started', 'Prompt/Bild angefragt, nicht gespeichert'], ['none', 'noch nichts']]],
+];
+const UPKEEP_KEYS = ['topic', ...UPKEEP_UI.map(([k]) => k)];
+const listParams = () => ({ q: listState.q, only: listState.only, loc: listState.loc, ...Object.fromEntries(UPKEEP_KEYS.map((k) => [k, listState[k]])) });
+let listState = { q: '', only: '', loc: '', topic: '', ele: '', climbs: '', names: '', ai: '', offset: 0, view: (() => { try { return localStorage.getItem(VIEW_KEY) === 'map' ? 'map' : 'list'; } catch { return 'list'; } })(), camera: null };
 // Map of the video page (view "Karte"); removed when the page changes.
 let listMap = null;
 // Route lines of every video (../api/admin/lines.json), loaded with the map and kept for filter changes; null until loaded.
@@ -94,6 +103,12 @@ async function renderList() {
         <option value="wish">auf der Wunschliste</option><option value="review">Stufe 2 (zu prüfen)</option><option value="noimage">Stufe 1–2 ohne Vorschaubild</option><option value="route">mit Route</option><option value="optout">Kanal mit Opt-out</option></select>
       <select id="list-loc" aria-label="Lokalisierungsstufe"><option value="">jede Stufe</option>${[1, 2, 3, 4, 5, 6].map((l) => `<option value="${l}">Stufe ≤ ${l}</option>`).join('')}</select>
       <span class="viewtoggle" role="group" aria-label="Ansicht"><button type="button" class="btn small" data-view="list">Liste</button><button type="button" class="btn small" data-view="map">Karte</button></span>
+    </div><div class="list-tools upkeep" id="list-upkeep"><span class="meta">Pflege</span>
+      <select data-k="topic" aria-label="Thema"><option value="">jedes Thema</option><option value="+">mit Thema</option><option value="-">ohne Thema</option>
+        ${(me?.topics ?? []).map((x) => `<option value="${esc(x.topic)}">${esc(x.topic)} (${num(x.n)})</option>`).join('')}</select>
+      ${UPKEEP_UI.map(([k, label, opts]) => `<select data-k="${k}" aria-label="${label}"><option value="">${label}: egal</option>
+        ${opts.map(([v2, t2]) => `<option value="${v2}">${label}: ${t2}</option>`).join('')}</select>`).join('')}
+      <button type="button" class="btn small" id="upkeep-reset" hidden>Pflegefilter zurücksetzen</button>
     </div><div class="wrap" id="list-body"></div>`;
     $('.viewtoggle', v).addEventListener('click', (e) => {
       const b = e.target.closest('[data-view]'); if (!b || b.dataset.view === listState.view) return;
@@ -102,6 +117,18 @@ async function renderList() {
       guard(loadList)();
     });
     $('#list-only', v).value = listState.only; $('#list-loc', v).value = listState.loc;
+    const up = $('#list-upkeep', v), syncReset = () => { $('#upkeep-reset', v).hidden = !UPKEEP_KEYS.some((k) => listState[k]); };
+    for (const sel of up.querySelectorAll('select[data-k]')) sel.value = listState[sel.dataset.k];
+    syncReset();
+    up.addEventListener('change', (e) => {
+      const k = e.target.dataset?.k; if (!k) return;
+      listState = { ...listState, [k]: e.target.value, offset: 0 }; syncReset(); guard(loadList)();
+    });
+    $('#upkeep-reset', v).addEventListener('click', () => {
+      listState = { ...listState, ...Object.fromEntries(UPKEEP_KEYS.map((k) => [k, ''])), offset: 0 };
+      for (const sel of up.querySelectorAll('select[data-k]')) sel.value = '';
+      syncReset(); guard(loadList)();
+    });
     let timer = 0;
     $('#list-q', v).addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => { listState = { ...listState, q: $('#list-q').value, offset: 0 }; guard(loadList)(); }, 250); });
     $('#list-only', v).addEventListener('change', () => { listState = { ...listState, only: $('#list-only').value, offset: 0 }; guard(loadList)(); });
@@ -110,19 +137,37 @@ async function renderList() {
   await loadList();
   $('#list-q')?.focus({ preventScroll: true });
 }
+/** The upkeep state of a list row as tags: topics, heights, climbs, summit names, AI picture (src/admin.js listVideos). */
+function upkeepTags(r) {
+  const t = [];
+  t.push(r.topics?.length ? `<span class="tag" title="Themen">${r.topics.map(esc).join(', ')}</span>` : '<span class="tag" title="Kein Thema">kein Thema</span>');
+  t.push(r.ele_hq ? '<span class="tag ok" title="Höhen aus dem video2gpx-Track oder dem Fahrtpaket">Höhen HQ</span>'
+    : r.ele_dem ? '<span class="tag" title="Nur Copernicus-DEM entlang der Route">Höhen DEM</span>' : '<span class="tag warn">keine Höhen</span>');
+  if (r.ride) t.push('<span class="tag" title="Climbs aus dem Fahrtpaket">Climbs Paket</span>');
+  else if (!r.climb_status) { if (r.ele_hq || r.ele_dem) t.push('<span class="tag warn">Climbs offen</span>'); }
+  else if (!r.climb_n) t.push('<span class="tag ok" title="Berechnet, kein Anstieg mit Kategorie">0 Climbs</span>');
+  else {
+    t.push(`<span class="tag ${r.climb_status === 'approved' ? 'ok' : 'hi'}">${r.climb_n} Climbs ${r.climb_status === 'approved' ? 'frei' : '?'}</span>`);
+    t.push(r.climb_named === r.climb_n ? '<span class="tag ok">Namen ✓</span>'
+      : `<span class="tag ${r.climb_proposed ? 'hi' : 'warn'}" title="${r.climb_named} von ${r.climb_n} freigegeben, ${r.climb_proposed} Vorschläge offen">Namen ${r.climb_named}/${r.climb_n}</span>`);
+  }
+  t.push(r.ai_hero ? '<span class="tag ok">KI-Bild</span>' : r.ai_call ? '<span class="tag hi" title="Prompt oder Bild angefragt, kein Bild gespeichert">KI angefangen</span>' : '');
+  return `<span class="tags">${t.join('')}</span>`;
+}
 async function loadList() {
   for (const b of document.querySelectorAll('.viewtoggle [data-view]')) b.classList.toggle('on', b.dataset.view === listState.view);
   if (listState.view === 'map') return loadMap();
   dropListMap();
-  const p = new URLSearchParams({ q: listState.q, only: listState.only, loc: listState.loc, offset: listState.offset });
+  const p = new URLSearchParams({ ...listParams(), offset: listState.offset });
   const { rows, more, offset } = await api('GET', `videos?${p}`);
   const body = $('#list-body');
   if (!body) return;
-  body.innerHTML = `<table class="adm"><thead><tr><th>Video</th><th>Ort</th><th>Stufe</th><th>Redaktion</th><th>Dauer</th><th>Views</th></tr></thead><tbody>
+  body.innerHTML = `<table class="adm"><thead><tr><th>Video</th><th>Ort</th><th>Stufe</th><th>Redaktion</th><th>Pflege</th><th>Dauer</th><th>Views</th></tr></thead><tbody>
     ${rows.map((r) => `<tr class="click" data-id="${r.video_id}" tabindex="0"><td><span class="t">${esc(r.title || r.video_id)}</span><br><span class="meta">${esc(r.channel || '')} · <span class="mono">${r.video_id}</span></span></td>
       <td>${esc(r.place || '')}${r.country ? ` (${esc(r.country)})` : ''}${r.distance_km ? `<br><span class="meta">${r.distance_km} km</span>` : ''}</td>
       <td>${lvl(r.loc_level)}${r.synced ? '<br><span class="tag hi">synchron</span>' : ''}${r.anchors ? ` <span class="tag">${r.anchors} Anker</span>` : ''}</td>
       <td><span class="tags">${r.site_published ? '<span class="tag ok">öffentlich</span>' : ''}${r.stars ? `<span class="tag hi">${'★'.repeat(r.stars)}</span>` : ''}${r.editors_pick ? '<span class="tag hi">Pick</span>' : ''}${wishTag(r.wish_status, r.wish_votes)}${r.hidden ? '<span class="tag warn">ausgeblendet</span>' : ''}${r.optout ? '<span class="tag warn">Opt-out</span>' : ''}</span></td>
+      <td>${upkeepTags(r)}</td>
       <td class="mono">${fmt(r.duration_s)}</td><td class="mono">${num(r.view_count)}</td></tr>`).join('')}</tbody></table>
     ${!rows.length ? '<p class="meta">Nichts gefunden.</p>' : ''}
     <p class="row">${offset ? '<button class="btn small" data-page="-1">Zurück</button>' : ''}${more ? '<button class="btn small" data-page="1">Weiter</button>' : ''}
@@ -136,7 +181,7 @@ async function loadList() {
 
 // --- video map (view "Karte"): every video matching the filters, published or not; a click opens the editor ---
 async function loadMap() {
-  const p = new URLSearchParams({ q: listState.q, only: listState.only, loc: listState.loc, map: '1' });
+  const p = new URLSearchParams({ ...listParams(), map: '1' });
   const { fields, rows } = await api('GET', `videos?${p}`);
   const body = $('#list-body');
   if (!body || listState.view !== 'map') return;

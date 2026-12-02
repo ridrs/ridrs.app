@@ -199,3 +199,52 @@ test('list filter "noimage": level 1 and 2 without a preview image, in the list 
     VALUES (?, 'u', 'incyclist-gpx-import', 1, 1, 1, '[]', '{"path":"thumbnail.jpg"}', '[]')`, C);
   assert.deepEqual((await call('GET', 'videos?only=noimage')).rows.map((r) => r.video_id), [ID]);
 });
+test('upkeep filters: topic, heights, climbs, summit names, AI picture; combinable, in the list and on the map', async () => {
+  const { env, call } = setup();
+  const run = (s, ...a) => env.DB.raw.prepare(s).run(...a);
+  const B = 'BBBBBBBBBBB', C = 'CCCCCCCCCCC', D = 'DDDDDDDDDDD';
+  env.DB.raw.exec(buildImportSql({ videos: [vid(ID, { topics: ['Dolomites'] }), vid(B, { topics: ['Dolomites', 'Tuscany'] }), vid(C), vid(D)],
+    yt: new Map(), sync: new Map(), today: '2026-11-18', at: 'x' }).sql.join('\n'));
+  const ids = async (qs) => (await call('GET', `videos?${qs}`)).rows.map((r) => r.video_id).sort();
+  // topics, and their counts for the select
+  assert.deepEqual(await ids('topic=Dolomites'), [ID, B]);
+  assert.deepEqual(await ids('topic=Tuscany'), [B]);
+  assert.deepEqual(await ids('topic=-'), [C, D]);
+  assert.deepEqual((await call('GET', 'me')).topics, [{ topic: 'Dolomites', n: 2 }, { topic: 'Tuscany', n: 1 }]);
+  // heights: B has a video2gpx track, D no profile at all, the others only the DEM profile
+  run("INSERT INTO route_sync (video_id, method) VALUES (?, 'video2gpx')", B);
+  run('UPDATE route SET profile = NULL WHERE video_id = ?', D);
+  assert.deepEqual(await ids('ele=hq'), [B]);
+  assert.deepEqual(await ids('ele=dem'), [ID, C]);
+  assert.deepEqual(await ids('ele=none'), [D]);
+  // climbs: ID approved with one named and one proposed name, B proposed and unnamed, C computed without a category, D has no heights
+  const set = (id, status) => run("INSERT INTO climb_set (video_id, source_hash, status, computed_at) VALUES (?, 'h', ?, 'x')", id, status);
+  const climb = (id, seq, nameStatus) => run(`INSERT INTO climb (video_id, seq, category, start_m, end_m, gain_m, grade, summit_m, name, name_status)
+    VALUES (?, ?, '2', 0, 5000, 400, 8, 2000, ?, ?)`, id, seq, nameStatus ? 'Pass' : null, nameStatus);
+  set(ID, 'approved'); climb(ID, 1, 'approved'); climb(ID, 2, 'proposed');
+  set(B, 'proposed'); climb(B, 1, null);
+  set(C, 'approved');
+  assert.deepEqual(await ids('climbs=open'), []);
+  run('DELETE FROM climb_set WHERE video_id = ?', C);
+  assert.deepEqual(await ids('climbs=open'), [C]);
+  set(C, 'approved');
+  assert.deepEqual(await ids('climbs=approved'), [ID, C]);
+  assert.deepEqual(await ids('climbs=proposed'), [B]);
+  assert.deepEqual(await ids('climbs=empty'), [C]);
+  assert.deepEqual(await ids('names=proposed'), [ID]);
+  assert.deepEqual(await ids('names=missing'), [B]);
+  assert.deepEqual(await ids('names=done'), []);
+  run("UPDATE climb SET name_status = 'approved' WHERE video_id = ?", ID);
+  assert.deepEqual(await ids('names=done'), [ID]);
+  // AI picture: ID has a saved hero, B only a paid scene prompt
+  run("INSERT INTO video_image (image_id, video_id, kind, role, rights, is_primary) VALUES ('h1', ?, 'generated', 'hero', 'ai_generated', 1)", ID);
+  run("INSERT INTO picture_call (video_id, kind, model, prompt_version, who, at) VALUES (?, 'prompt', 'm', 1, 'e', '2026-12-02T00:00:00Z')", B);
+  assert.deepEqual(await ids('ai=pair'), [ID]);
+  assert.deepEqual(await ids('ai=started'), [B]);
+  assert.deepEqual(await ids('ai=none'), [C, D]);
+  // combined with each other and with the map view; the row carries the state for the tags
+  assert.deepEqual(await ids('topic=Dolomites&ele=dem&names=done'), [ID]);
+  assert.deepEqual((await call('GET', 'videos?ele=hq&ai=started&map=1')).rows.map((r) => r[0]), [B]);
+  const row = (await call('GET', `videos?q=${B}`)).rows[0];
+  assert.deepEqual([row.topics, row.ele_hq, row.climb_status, row.climb_n, row.climb_named, row.ai_hero, row.ai_call], [['Dolomites', 'Tuscany'], 1, 'proposed', 1, 0, 0, 1]);
+});
