@@ -58,9 +58,10 @@ const UPKEEP_UI = [
   ['names', 'Gipfelnamen', [['done', 'alle benannt'], ['proposed', 'Vorschlag offen'], ['missing', 'ohne Namen']]],
   ['ai', 'KI-Bild', [['pair', 'KI-Bild vorhanden'], ['started', 'Prompt/Bild angefragt, nicht gespeichert'], ['none', 'noch nichts']]],
 ];
-const UPKEEP_KEYS = ['topic', ...UPKEEP_UI.map(([k]) => k)];
+const sourceName = (id) => me?.sources?.find((x) => x.source === id)?.name ?? id;
+const UPKEEP_KEYS = ['source', 'topic', ...UPKEEP_UI.map(([k]) => k)];
 const listParams = () => ({ q: listState.q, only: listState.only, loc: listState.loc, ...Object.fromEntries(UPKEEP_KEYS.map((k) => [k, listState[k]])) });
-let listState = { q: '', only: '', loc: '', topic: '', ele: '', climbs: '', names: '', ai: '', offset: 0, view: (() => { try { return localStorage.getItem(VIEW_KEY) === 'map' ? 'map' : 'list'; } catch { return 'list'; } })(), camera: null };
+let listState = { q: '', only: '', loc: '', source: '', topic: '', ele: '', climbs: '', names: '', ai: '', offset: 0, view: (() => { try { return localStorage.getItem(VIEW_KEY) === 'map' ? 'map' : 'list'; } catch { return 'list'; } })(), camera: null };
 // Map of the video page (view "Karte"); removed when the page changes.
 let listMap = null;
 // Route lines of every video (../api/admin/lines.json), loaded with the map and kept for filter changes; null until loaded.
@@ -104,11 +105,13 @@ async function renderList() {
       <select id="list-loc" aria-label="Lokalisierungsstufe"><option value="">jede Stufe</option>${[1, 2, 3, 4, 5, 6].map((l) => `<option value="${l}">Stufe ≤ ${l}</option>`).join('')}</select>
       <span class="viewtoggle" role="group" aria-label="Ansicht"><button type="button" class="btn small" data-view="list">Liste</button><button type="button" class="btn small" data-view="map">Karte</button></span>
     </div><div class="list-tools upkeep" id="list-upkeep"><span class="meta">Pflege</span>
+      <select data-k="source" aria-label="Quelle"><option value="">jede Quelle</option>
+        ${(me?.sources ?? []).map((x) => `<option value="${esc(x.source)}">${esc(x.name)} (${num(x.n)})</option>`).join('')}</select>
       <select data-k="topic" aria-label="Thema"><option value="">jedes Thema</option><option value="+">mit Thema</option><option value="-">ohne Thema</option>
         ${(me?.topics ?? []).map((x) => `<option value="${esc(x.topic)}">${esc(x.topic)} (${num(x.n)})</option>`).join('')}</select>
       ${UPKEEP_UI.map(([k, label, opts]) => `<select data-k="${k}" aria-label="${label}"><option value="">${label}: egal</option>
         ${opts.map(([v2, t2]) => `<option value="${v2}">${label}: ${t2}</option>`).join('')}</select>`).join('')}
-      <button type="button" class="btn small" id="upkeep-reset" hidden>Pflegefilter zurücksetzen</button>
+      <button type="button" class="btn small" id="upkeep-reset" hidden>Filter zurücksetzen</button>
     </div><div class="wrap" id="list-body"></div>`;
     $('.viewtoggle', v).addEventListener('click', (e) => {
       const b = e.target.closest('[data-view]'); if (!b || b.dataset.view === listState.view) return;
@@ -163,7 +166,7 @@ async function loadList() {
   const body = $('#list-body');
   if (!body) return;
   body.innerHTML = `<table class="adm"><thead><tr><th>Video</th><th>Ort</th><th>Stufe</th><th>Redaktion</th><th>Pflege</th><th>Dauer</th><th>Views</th></tr></thead><tbody>
-    ${rows.map((r) => `<tr class="click" data-id="${r.video_id}" tabindex="0"><td><span class="t">${esc(r.title || r.video_id)}</span><br><span class="meta">${esc(r.channel || '')} · <span class="mono">${r.video_id}</span></span></td>
+    ${rows.map((r) => `<tr class="click" data-id="${r.video_id}" tabindex="0"><td><span class="t">${esc(r.title || r.video_id)}</span><br><span class="meta">${r.source && r.source !== 'youtube' ? `<span class="tag">${esc(sourceName(r.source))}</span> ` : ''}${esc(r.channel || '')} · <span class="mono">${r.video_id}</span></span></td>
       <td>${esc(r.place || '')}${r.country ? ` (${esc(r.country)})` : ''}${r.distance_km ? `<br><span class="meta">${r.distance_km} km</span>` : ''}</td>
       <td>${lvl(r.loc_level)}${r.synced ? '<br><span class="tag hi">synchron</span>' : ''}${r.anchors ? ` <span class="tag">${r.anchors} Anker</span>` : ''}</td>
       <td><span class="tags">${r.site_published ? '<span class="tag ok">öffentlich</span>' : ''}${r.stars ? `<span class="tag hi">${'★'.repeat(r.stars)}</span>` : ''}${r.editors_pick ? '<span class="tag hi">Pick</span>' : ''}${wishTag(r.wish_status, r.wish_votes)}${r.hidden ? '<span class="tag warn">ausgeblendet</span>' : ''}${r.optout ? '<span class="tag warn">Opt-out</span>' : ''}</span></td>

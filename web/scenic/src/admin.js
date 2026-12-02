@@ -584,6 +584,8 @@ async function listVideos(env, url) {
       AND NOT EXISTS (SELECT 1 FROM ride_package p WHERE p.video_id = v.video_id AND (p.thumbnail IS NOT NULL OR p.overlay IS NOT NULL))` };
   if (ONLY[only]) where.push(ONLY[only]);
   // Upkeep filters (Pflegestand), combinable with each other and with `only`: topic, heights, climbs, summit names, AI picture.
+  const source = url.searchParams.get('source') || '';
+  if (source) { binds.push(source); where.push(`v.source = ?${binds.length}`); }
   const topic = url.searchParams.get('topic') || '';
   const TOPICS = "(CASE WHEN json_valid(v.topics) THEN v.topics ELSE '[]' END)";
   if (topic === '-') where.push(`json_array_length(${TOPICS}) = 0`);
@@ -599,7 +601,7 @@ async function listVideos(env, url) {
     return { fields: ['id', 'title', 'lon', 'lat', 'loc', 'pub', 'hidden', 'optout'],
       rows: results.map((r) => [r.video_id, r.title, r.lon, r.lat, r.loc_level ?? 7, r.site_published, r.hidden, r.optout]) };
   }
-  const { results } = await env.DB.prepare(`SELECT v.video_id, v.title, c.name AS channel, v.place, v.country, v.duration_s, v.view_count, v.stars, v.editors_pick, v.hidden, v.site_published,
+  const { results } = await env.DB.prepare(`SELECT v.video_id, v.title, c.name AS channel, v.source, v.place, v.country, v.duration_s, v.view_count, v.stars, v.editors_pick, v.hidden, v.site_published,
       l.loc_level, r.distance_km, (s.video_id IS NOT NULL) AS synced, (o.channel_id IS NOT NULL) AS optout,
       (SELECT count(*) FROM sync_anchor a WHERE a.video_id = v.video_id) AS anchors, w.votes AS wish_votes,
       CASE WHEN w.status = 'open' AND ${REFINED} THEN 'done' ELSE w.status END AS wish_status,
@@ -960,12 +962,13 @@ export async function handleAdmin(request, env, who, ctx) {
   const parts = url.pathname.slice(basePath(env).length).replace(/^\/api\/admin\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
   const [a, b, c, d] = parts;
   if (a === 'me' && m === 'GET') {
-    const [regions, countries, topics] = await env.DB.batch([
+    const [regions, countries, topics, sources] = await env.DB.batch([
       env.DB.prepare('SELECT region, count(*) AS n FROM video WHERE region IS NOT NULL GROUP BY region ORDER BY n DESC'),
       env.DB.prepare('SELECT country, max(country_name) AS name FROM video WHERE country IS NOT NULL GROUP BY country ORDER BY name'),
       env.DB.prepare("SELECT t.value AS topic, count(*) AS n FROM video v, json_each(CASE WHEN json_valid(v.topics) THEN v.topics ELSE '[]' END) t GROUP BY t.value ORDER BY t.value"),
+      env.DB.prepare('SELECT v.source, COALESCE(max(s.name), v.source) AS name, count(*) AS n FROM video v LEFT JOIN source s ON s.source_id = v.source GROUP BY v.source ORDER BY n DESC'),
     ]);
-    return ajson({ email: who.email, via: who.via, regions: regions.results.map((r) => r.region), countries: countries.results, topics: topics.results, rules: LOC_RULES.version,
+    return ajson({ email: who.email, via: who.via, regions: regions.results.map((r) => r.region), countries: countries.results, topics: topics.results, sources: sources.results, rules: LOC_RULES.version,
       images: !!env.IMAGES, pictures: await pictureState(env) });
   }
   if (a === 'videos' && !b && m === 'GET') return ajson(await listVideos(env, url));

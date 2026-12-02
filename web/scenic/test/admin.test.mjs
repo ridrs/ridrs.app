@@ -242,6 +242,13 @@ test('upkeep filters: topic, heights, climbs, summit names, AI picture; combinab
   assert.deepEqual(await ids('ai=pair'), [ID]);
   assert.deepEqual(await ids('ai=started'), [B]);
   assert.deepEqual(await ids('ai=none'), [C, D]);
+  // source: a Van Gestel ride beside the YouTube videos, with the names of the sources for the select
+  run("INSERT INTO source (source_id, name) VALUES ('vangestel', 'Van Gestel')");
+  run("UPDATE video SET source = 'vangestel' WHERE video_id = ?", D);
+  assert.deepEqual(await ids('source=vangestel'), [D]);
+  assert.deepEqual(await ids('source=youtube'), [ID, B, C]);
+  assert.deepEqual((await call('GET', 'me')).sources, [{ source: 'youtube', name: 'YouTube', n: 3 }, { source: 'vangestel', name: 'Van Gestel', n: 1 }]);
+  assert.deepEqual(await ids('source=vangestel&ai=none'), [D]);
   // combined with each other and with the map view; the row carries the state for the tags
   assert.deepEqual(await ids('topic=Dolomites&ele=dem&names=done'), [ID]);
   assert.deepEqual((await call('GET', 'videos?ele=hq&ai=started&map=1')).rows.map((r) => r[0]), [B]);
