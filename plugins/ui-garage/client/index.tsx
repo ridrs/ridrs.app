@@ -1,9 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { activityStateChangedEvent, equipmentBicycleChangedEvent } from '@ridrs/contracts';
+import {
+  type AthleteProfile,
+  activityStateChangedEvent,
+  DEFAULT_PROVIDER,
+  type DataSource,
+  type DataSourceChoice,
+  dataSourceState,
+  equipmentBicycleChangedEvent,
+  athleteProfileState,
+} from '@ridrs/contracts';
 import { ActionButton, iconStyle, PREVIEW_CSS, reactComponent, useBack, userDocument } from '@ridrs/ui-preview';
 import { localizeNumber, type UiContext } from '@ridrs/ui-sdk';
-import { useLanguage, useMessages } from '@ridrs/ui-sdk/react';
+import { useLanguage, useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
 import {
   BICYCLE_DOCUMENT,
@@ -11,7 +20,6 @@ import {
   DEFAULT_BICYCLE,
   drivetrainChanged,
   drivetrainOf,
-  gearRange,
   groupsetName,
   groupsetsOf,
   MAKES,
@@ -25,6 +33,7 @@ import {
 } from '../bicycle.ts';
 import type { Messages } from './i18n/en.ts';
 import { messages } from './i18n/index.ts';
+import { GearSuitabilityPanel, SUITABILITY_CSS } from './suitability.tsx';
 
 /** From Lucide (ISC, see the folder's LICENSE), painted as a mask in the text colour. */
 const WRENCH = new URL('./assets/icons/wrench.svg', import.meta.url).href;
@@ -36,6 +45,8 @@ const BACK = new URL('./assets/icons/arrow-left.svg', import.meta.url).href;
 const RESET = new URL('./assets/icons/rotate-ccw.svg', import.meta.url).href;
 /** By Valentin Zickner on Unsplash (Unsplash License, see the folder's README). */
 const BICYCLE = new URL('./assets/pictures/bicycle.jpg', import.meta.url).href;
+/** The drivetrain editor's background (see the folder's README). */
+const DRIVETRAIN_PICTURE = new URL('./assets/pictures/drivetrain.jpg', import.meta.url).href;
 
 const CSS = `
 /* The garage (docs/decisions/0126): a dark studio, settings on the left, the bicycle on the right.
@@ -133,9 +144,59 @@ const CSS = `
   background: linear-gradient(to bottom, rgb(9 13 23 / .92), #070a12); }
 .ga-foot .ga-spacer { flex: 1; }
 [data-breakpoint="compact"] .ga-foot { margin: 0 -16px -24px -20px; padding: 14px 16px 18px 20px; }
-/* In the editor the picture comes close to the drivetrain; on a narrow page it gives way to the controls. */
-.ga-editor .ga-bike img { transform: translateY(-50%) scale(1.9); transform-origin: 54% 54%; }
-@container ga-garage (max-width: 880px) { .ga-editor .ga-bike { display: none; } }
+/* The editor (ADR 0138): compact settings, setup suitability below them, beside the picture.
+   The picture keeps most of the bicycle and darkens towards the settings. */
+.ga-editor { gap: 22px; }
+.ga-editor .ga-head { padding-bottom: 14px; }
+.ga-editor .ga-body { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; }
+.ga-editor .ga-settings { gap: 12px; }
+.ga-editor .ga-panel { gap: 12px; padding: 16px 18px; border-radius: var(--ridrs-radius);
+  box-shadow: inset 0 0 0 1px rgb(150 180 230 / .16); background: linear-gradient(160deg, rgb(21 35 59 / .62), rgb(10 16 28 / .62)); }
+.ga-editor .ga-panel > h2 { font-size: 16px; }
+.ga-editor .ga-row { grid-template-columns: 110px minmax(0, 1fr); }
+.ga-editor .ga-choice > span { padding-top: 9px; color: var(--ridrs-text-muted); }
+.ga-editor .ga-options { gap: 8px; }
+.ga-editor .ga-option { min-height: 38px; padding: 0 16px; font-size: 14px; }
+.ga-editor .ga-step { width: 38px; height: 38px; font-size: 20px; }
+.ga-editor .ga-value { min-width: 72px; font-size: 20px; }
+.ga-editor .ga-about { font-size: var(--ridrs-size-small); line-height: 1.45; }
+/* Chainrings and cassette in smaller pills, so three options fit in one line of each column. */
+.ga-editor .ga-gears { column-gap: 20px; }
+.ga-editor .ga-gears > .ga-stack + .ga-stack { padding-left: 20px; }
+.ga-editor .ga-gears .ga-options { gap: 6px; }
+.ga-editor .ga-gears .ga-option { min-height: 34px; padding: 0 11px; font-size: 13px; }
+/* A mode's meaning is its tooltip, marked by an info icon in its button. */
+.ga-option { display: inline-flex; align-items: center; gap: 8px; }
+.ga-option-info { width: 14px; height: 14px; opacity: .7; }
+/* The drivetrain fills the editor behind its settings: dark on the left, the rear wheel and the
+   derailleur on the right; the suitability boxes lie at the foot of the right column. */
+.ga-backdrop { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.ga-backdrop img { width: 100%; height: 100%; object-fit: cover; object-position: 78% 50%; }
+.ga-backdrop::after { content: ""; position: absolute; inset: 0;
+  background: linear-gradient(90deg, rgb(8 12 22 / .55) 0%, transparent 55%), linear-gradient(0deg, rgb(7 10 18 / .7), transparent 35%); }
+.ga-editor .ga-side { display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; min-height: 300px; }
+@container ga-garage (max-width: 880px) {
+  .ga-editor .ga-body { grid-template-columns: minmax(0, 1fr); }
+  .ga-editor .ga-side { min-height: 0; order: 1; }
+  .ga-backdrop img { object-position: 85% 30%; opacity: .55; } }
+
+/* The make as a dropdown that keeps to the arrow keys. */
+.ga-dropdown { position: relative; justify-self: start; }
+.ga-select { display: inline-flex; align-items: center; justify-content: space-between; gap: 16px; min-width: 210px;
+  min-height: 38px; padding: 0 14px 0 16px; border: 0; border-radius: var(--ridrs-radius-sm);
+  box-shadow: inset 0 0 0 1px rgb(150 180 230 / .28); background: rgb(255 255 255 / .04); color: var(--ridrs-text);
+  font: 600 14px var(--ridrs-font-text); cursor: pointer; }
+.ga-select[aria-expanded="true"] { box-shadow: inset 0 0 0 1px var(--ridrs-accent); }
+.ga-chevron { width: 7px; height: 7px; border-right: 2px solid var(--ridrs-text-muted); border-bottom: 2px solid var(--ridrs-text-muted);
+  transform: translateY(-2px) rotate(45deg); }
+.ga-select[aria-expanded="true"] .ga-chevron { transform: translateY(2px) rotate(-135deg); }
+.ga-menu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 5; display: flex; flex-direction: column; gap: 2px;
+  min-width: 100%; padding: 6px; border-radius: var(--ridrs-radius-sm); background: #0d1524;
+  box-shadow: inset 0 0 0 1px rgb(150 180 230 / .22), var(--ridrs-shadow); }
+.ga-menu-item { min-height: 34px; padding: 0 12px; border: 0; border-radius: 6px; background: none; color: var(--ridrs-text);
+  font: 500 14px var(--ridrs-font-text); text-align: left; white-space: nowrap; cursor: pointer; }
+.ga-menu-item:hover { background: rgb(150 180 230 / .1); }
+.ga-menu-item[aria-pressed="true"] { background: var(--ridrs-accent); color: var(--ridrs-accent-text); font-weight: 600; }
 
 /* Selected is filled volt; the cyan ring of the shell alone shows the focus (AGENTS.md rule 12). */
 .ga-options { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -166,6 +227,13 @@ const CSS = `
   .ga-bike img { top: 0; height: 100%; aspect-ratio: auto; transform: none; object-fit: cover; object-position: 62% 52%; -webkit-mask: linear-gradient(to top, transparent, #000 30%);
     mask: linear-gradient(to top, transparent, #000 30%); } }
 [data-breakpoint="compact"] .ga-bike { margin-right: -16px; margin-left: -20px; }
+/* The garage itself: the picture fills its right side from top to foot, behind the settings. */
+@container ga-garage (min-width: 881px) {
+  .ga-garage:not(.ga-editor) .ga-bike { position: absolute; z-index: -1; top: 0; right: 0; bottom: 0; width: 60%;
+    min-height: 0; margin: 0; }
+  .ga-garage:not(.ga-editor) .ga-bike img { inset: 0; width: 100%; height: 100%; aspect-ratio: auto; transform: none;
+    object-fit: cover; object-position: 56% 62%;
+    -webkit-mask: linear-gradient(to right, transparent, #000 34%); mask: linear-gradient(to right, transparent, #000 34%); } }
 `;
 
 /** The bicycle, kept at once; every change is handed to the next ride right away (ADR 0060). */
@@ -193,6 +261,15 @@ function useRiding(ctx: UiContext): boolean {
     [ctx],
   );
   return riding;
+}
+
+/** FTP and weight of the athlete profile the rider chose (ADR 0075), for climbing capability. */
+function useChosenAthlete(ctx: UiContext): { readonly ftp?: number; readonly weight?: number } {
+  const profiles = useStateEntries<DataSource<AthleteProfile>>(ctx, athleteProfileState);
+  const choices = useStateEntries<DataSourceChoice>(ctx, dataSourceState);
+  const provider = choices.get('athlete.profile')?.provider ?? DEFAULT_PROVIDER;
+  const profile = profiles.get(provider)?.data;
+  return { ftp: profile?.ftp, weight: profile?.weight };
 }
 
 /** Smallest to largest teeth, as a range: 11–34. */
@@ -266,12 +343,15 @@ function GarageSegmentedControl<T extends string | number>({
   options,
   selected,
   label,
+  about,
   onSelect,
 }: {
   readonly name: string;
   readonly options: readonly T[];
   readonly selected: T;
   readonly label: (option: T) => string;
+  /** What an option means: its tooltip, marked by an info icon in the button. */
+  readonly about?: (option: T) => string;
   readonly onSelect: (option: T) => void;
 }) {
   return (
@@ -282,11 +362,90 @@ function GarageSegmentedControl<T extends string | number>({
           type="button"
           className="ga-option"
           aria-pressed={selected === option}
+          title={about?.(option)}
           onClick={() => onSelect(option)}
         >
           {label(option)}
+          {about ? <span className="pv-glyph ga-option-info" aria-hidden="true" style={iconStyle(INFO)} /> : null}
         </button>
       ))}
+    </div>
+  );
+}
+
+/**
+ * A dropdown that keeps to the arrow keys (AGENTS.md rule 12): a native select would keep the
+ * arrows to itself. Its button shows the choice; Enter opens the options below it, where the
+ * arrows move and Enter chooses; Back or a click elsewhere closes them. Open, the options are a
+ * group of toggles like the others, the chosen one filled volt.
+ */
+function GarageDropdown<T extends string>({
+  name,
+  options,
+  selected,
+  label,
+  onSelect,
+  closeRef,
+}: {
+  readonly name: string;
+  readonly options: readonly T[];
+  readonly selected: T;
+  readonly label: (option: T) => string;
+  readonly onSelect: (option: T) => void;
+  /** Set while open: closes the options and returns the focus to the button. */
+  readonly closeRef: RefObject<(() => boolean) | undefined>;
+}) {
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const close = () => {
+    setOpen(false);
+    button.current?.focus();
+    return true;
+  };
+  closeRef.current = open ? close : undefined;
+  useEffect(() => {
+    if (!open) return undefined;
+    box.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();
+    const outside = (event: PointerEvent) => {
+      if (!box.current?.parentElement?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', outside);
+    return () => document.removeEventListener('pointerdown', outside);
+  }, [open]);
+  return (
+    <div className="ga-dropdown">
+      <button
+        ref={button}
+        type="button"
+        className="ga-select"
+        aria-label={`${name}: ${label(selected)}`}
+        aria-haspopup="true"
+        aria-expanded={open}
+        data-dropdown={name}
+        onClick={() => setOpen((o) => !o)}
+      >
+        {label(selected)}
+        <span className="ga-chevron" aria-hidden="true" />
+      </button>
+      {open ? (
+        <div ref={box} className="ga-menu" role="group" aria-label={name}>
+          {options.map((option) => (
+            <button
+              key={option}
+              type="button"
+              className="ga-menu-item"
+              aria-pressed={selected === option}
+              onClick={() => {
+                onSelect(option);
+                close();
+              }}
+            >
+              {label(option)}
+            </button>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -382,6 +541,7 @@ function DrivetrainEditor({
   draft,
   riding,
   saveRef,
+  menuRef,
   onChange,
   onReset,
   onCancel,
@@ -392,6 +552,7 @@ function DrivetrainEditor({
   readonly draft: BicycleDocument;
   readonly riding: boolean;
   readonly saveRef: RefObject<HTMLButtonElement | null>;
+  readonly menuRef: RefObject<(() => boolean) | undefined>;
   readonly onChange: (edit: (current: BicycleDocument) => BicycleDocument) => void;
   readonly onReset: () => void;
   readonly onCancel: () => void;
@@ -403,13 +564,16 @@ function DrivetrainEditor({
   const { spec, chainrings, sprockets } = drivetrainOf(draft);
   const modes = modesOf(spec);
   const mode = modes.includes(draft.shiftMode) ? draft.shiftMode : 'manual';
-  const gears = gearRange(draft);
-  const ratio = (value: number) => localizeNumber(value.toFixed(2), language);
+  const athlete = useChosenAthlete(ctx);
 
   return (
     <div className="pv-page ga-garage ga-editor" data-dialog-wide>
       <style>{PREVIEW_CSS}</style>
       <style>{CSS}</style>
+      <style>{SUITABILITY_CSS}</style>
+      <div className="ga-backdrop" data-bicycle-picture aria-hidden="true">
+        <img src={DRIVETRAIN_PICTURE} alt="" decoding="async" />
+      </div>
       <header className="ga-head">
         <div className="ga-crumbs">
           <button ref={back} type="button" className="ga-button" aria-label={text.backToGarage} onClick={onCancel}>
@@ -421,7 +585,6 @@ function DrivetrainEditor({
           </p>
         </div>
         <h1>{text.editor}</h1>
-        <p className="ga-intro">{text.editorIntro}</p>
       </header>
       <RidingNotice riding={riding} text={text} />
 
@@ -431,11 +594,12 @@ function DrivetrainEditor({
             <h2>{text.groupsetSection}</h2>
             <div className="ga-row ga-choice">
               <span aria-hidden="true">{text.make}</span>
-              <GarageSegmentedControl
+              <GarageDropdown
                 name={text.make}
                 options={MAKES}
                 selected={spec.make}
                 label={(make) => (make === SINGLE_SPEED ? text.singleSpeed : make)}
+                closeRef={menuRef}
                 onSelect={(make) => {
                   const first = groupsetsOf(make)[0];
                   if (first && make !== spec.make) onChange((b) => withDrivetrain(b, { groupset: first.id }));
@@ -511,12 +675,9 @@ function DrivetrainEditor({
                 />
               </>
             )}
-            <p className="ga-about" data-gears>
-              {text.gears(gears.count, ratio(gears.easiest), ratio(gears.hardest))}
-            </p>
           </section>
 
-          {spec.shifting.system === 'none' ? null : (
+          {modes.length < 2 ? null : (
             <section className="ga-panel">
               <h2>{text.shiftingMode}</h2>
               <GarageSegmentedControl
@@ -524,16 +685,15 @@ function DrivetrainEditor({
                 options={modes}
                 selected={mode}
                 label={(mode) => text.modes[mode].label}
+                about={(mode) => (mode === 'manual' ? manualAbout(text, spec, chainrings.length) : text.modes[mode].about)}
                 onSelect={(mode) => onChange((b) => ({ ...b, shiftMode: mode }))}
               />
-              <p className="ga-about">
-                <span className="pv-glyph" aria-hidden="true" style={iconStyle(INFO)} />
-                {mode === 'manual' ? manualAbout(text, spec, chainrings.length) : text.modes[mode].about}
-              </p>
             </section>
           )}
         </div>
-        <BicycleVisualization credits={text.pictureCredits} />
+        <div className="ga-side">
+          <GearSuitabilityPanel text={text} language={language} draft={draft} athlete={athlete} />
+        </div>
       </div>
 
       <footer className="ga-foot">
@@ -563,6 +723,8 @@ function GarageView({ ctx }: { readonly ctx: UiContext }) {
   const [draft, setDraft] = useState<BicycleDocument>();
   const edit = useRef<HTMLButtonElement>(null);
   const save = useRef<HTMLButtonElement>(null);
+  // Closes the editor's open dropdown; Back closes it before it leaves anything.
+  const menu = useRef<(() => boolean) | undefined>(undefined);
   const returning = useRef(false);
   const dirty = draft !== undefined && drivetrainChanged(draft, bicycle);
   const close = () => {
@@ -573,6 +735,7 @@ function GarageView({ ctx }: { readonly ctx: UiContext }) {
   // goes to Save changes instead, as in Me (ADR 0078).
   useBack(ctx, () => {
     if (draft === undefined) return false;
+    if (menu.current?.()) return true;
     if (dirty) save.current?.focus();
     else close();
     return true;
@@ -592,6 +755,7 @@ function GarageView({ ctx }: { readonly ctx: UiContext }) {
         draft={draft}
         riding={riding}
         saveRef={save}
+        menuRef={menu}
         onChange={(change) => setDraft((current) => (current ? change(current) : current))}
         onReset={() => setDraft((current) => (current ? withDefaultDrivetrain(current) : current))}
         onCancel={close}

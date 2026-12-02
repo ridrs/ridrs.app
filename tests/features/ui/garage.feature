@@ -5,7 +5,9 @@ Feature: The garage
   In the garage the rider sets the name and the weight of the bicycle; every such change is kept at
   once, without a Save, and handed to the next ride (ADR 0060). The garage sums up the drivetrain in
   a card; its Edit opens the drivetrain editor, a page inside the garage, where the make, the
-  groupset, its chainrings and cassette and the shifting mode are a draft until Save changes; Cancel
+  groupset, its chainrings and cassette and the shifting mode are a draft until Save changes (the
+  make in a dropdown that keeps to the arrow keys, the shifting mode only where the groupset has more
+  than one); Cancel
   throws the draft away, Reset to default sets the draft to the default drivetrain (ADR 0127). A ride
   starts in the gear the last one ended in, so the garage sets no start gear (ADR 0126). The garage
   works, so it carries no "Preview" label. In a ride the gear widget shows the gear large as its
@@ -52,8 +54,9 @@ Feature: The garage
     And the page offers a "Reset to default" button
     And the page offers a "Cancel" button
     And the page offers a "Save changes" button
-    And the garage shows the picture "pictures/bicycle.jpg" beside its settings
-    And the garage shows the gears "24 gears, 1.00 to 4.55"
+    And the garage shows the picture "pictures/drivetrain.jpg" beside its settings
+    And the drivetrain editor shows no subtitle and no count of gears
+    And the button "Full synchro" explains "You shift with the right shifter only; the front switches by itself at the shift points."
     When I press Back
     Then the screen shows the heading "Garage"
     And the focus is on "Edit the drivetrain"
@@ -148,10 +151,9 @@ Feature: The garage
     When I choose "XPLR AXS 1 × 13" as the "Groupset" in the garage
     Then the garage offers "38, 40, 42, 44, 46" as the "Chainrings" with "42" on
     And the garage offers "10-46" as the "Cassette" with "10-46" on
-    And the garage offers "Manual" as the "Shifting mode" with "Manual" on
+    And the garage offers no "Shifting mode"
     When I choose "38" as the "Chainrings" in the garage
-    Then the garage shows the gears "13 gears, 0.83 to 3.80"
-    When I press "Save changes"
+    And I press "Save changes"
     Then the garage shows the drivetrain "SRAM XPLR AXS 1 × 13" with "Chainrings: 38", "Cassette: 10–46" and "Manual"
     And the bicycle handed to the next ride has the groupset "sram-xplr-axs-1x13", the chainrings "38" and the sprockets "46 38 32 28 24 21 19 17 15 13 12 11 10"
     When ridrs restarted
@@ -176,7 +178,6 @@ Feature: The garage
     And I press "Lower the cog"
     And I press "Lower the cog"
     Then the garage shows the "Chainring" "49" and the "Cog" "15"
-    And the garage shows the gears "1 gear, 3.27"
     When I press "Save changes"
     Then the garage shows the drivetrain "Single-speed" with "Chainring: 49" and "Cog: 15"
     And the bicycle handed to the next ride has the groupset "single-speed", the chainrings "49" and the sprockets "15"
@@ -209,6 +210,23 @@ Feature: The garage
     When I press Back
     Then the "main" screen is shown
     And the focus is on "Garage"
+
+  Scenario: The make is chosen from a dropdown with the keyboard alone
+    When I press "Garage"
+    And I press "Edit the drivetrain"
+    And I move the focus to "Make: Shimano"
+    And I press Enter
+    Then the focus is on "Shimano"
+    When I press the arrow key "Down"
+    Then the focus is on "SRAM"
+    When I press Back
+    Then the screen shows the heading "Drivetrain editor"
+    And the focus is on "Make: Shimano"
+    When I press Enter
+    And I move the focus to "SRAM"
+    And I press Enter
+    Then the focus is on "Make: SRAM"
+    And the garage offers "AXS 2 × 12, XPLR AXS 1 × 13, Eagle AXS 1 × 12" as the "Groupset" with "AXS 2 × 12" on
 
   Scenario: The gear widget shows and shifts the chainring and the sprocket
     When I start a free ride

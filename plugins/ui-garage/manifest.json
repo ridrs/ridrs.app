@@ -36,7 +36,9 @@
       ]
     },
     "state": [
-      "app.language"
+      "app.language",
+      "athlete.profile",
+      "data.source"
     ]
   }
 }

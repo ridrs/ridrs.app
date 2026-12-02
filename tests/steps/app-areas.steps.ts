@@ -988,9 +988,27 @@ function garageGroup(world: RidrsWorld, name: string): HTMLElement {
   return within(shownScreen(world)).getByRole('group', { name });
 }
 
+/** A dropdown of the garage (the make), by its name; absent for a set of toggles. */
+function garageDropdown(world: RidrsWorld, name: string): HTMLElement | null {
+  return shownScreen(world).querySelector<HTMLElement>(`[data-dropdown="${name}"]`);
+}
+
+/** Opens the dropdown with this name if it is closed; true if it was opened here. */
+async function openDropdown(world: RidrsWorld, name: string): Promise<boolean> {
+  const dropdown = garageDropdown(world, name);
+  if (!dropdown || dropdown.getAttribute('aria-expanded') === 'true') return false;
+  fireEvent.click(dropdown);
+  await world.settle();
+  return true;
+}
+
 When(
   'I choose {string} as the {string} in the garage',
   async function (this: RidrsWorld, option: string, name: string) {
+    await waitFor(() =>
+      assert.ok(garageDropdown(this, name) ?? garageGroup(this, name), `No "${name}"`),
+    );
+    await openDropdown(this, name);
     const button = await waitFor(() =>
       within(garageGroup(this, name)).getByRole('button', { name: option }),
     );
@@ -1002,6 +1020,10 @@ When(
 Then(
   'the garage offers {string} as the {string} with {string} on',
   async function (this: RidrsWorld, options: string, name: string, on: string) {
+    await waitFor(() =>
+      assert.ok(garageDropdown(this, name) ?? garageGroup(this, name), `No "${name}"`),
+    );
+    const opened = await openDropdown(this, name);
     await waitFor(() => {
       const buttons = within(garageGroup(this, name)).getAllByRole('button');
       assert.deepEqual(
@@ -1013,6 +1035,10 @@ Then(
         [on],
       );
     });
+    if (opened) {
+      fireEvent.click(garageDropdown(this, name) as HTMLElement);
+      await this.settle();
+    }
   },
 );
 
@@ -1051,8 +1077,99 @@ Then(
   },
 );
 
-Then('the garage shows the gears {string}', async function (this: RidrsWorld, gears: string) {
-  await waitFor(() =>
-    assert.equal(shownScreen(this).querySelector('[data-gears]')?.textContent, gears),
-  );
+Then('the garage offers no {string}', async function (this: RidrsWorld, name: string) {
+  await waitFor(() => {
+    assert.equal(within(shownScreen(this)).queryByRole('group', { name }), null, name);
+    assert.equal(garageDropdown(this, name), null, name);
+  });
 });
+
+Then(
+  'the drivetrain editor shows no subtitle and no count of gears',
+  async function (this: RidrsWorld) {
+    await waitFor(() => {
+      const head = shownScreen(this).querySelector('.ga-editor .ga-head');
+      assert.ok(head, 'No drivetrain editor');
+      assert.deepEqual(
+        [...head.querySelectorAll('p')].map((p) => p.textContent),
+        [shownScreen(this).querySelector('[data-bicycle-name]')?.textContent],
+      );
+      assert.equal(shownScreen(this).querySelector('[data-gears]'), null);
+    });
+  },
+);
+
+// ---- Gear suitability in the drivetrain editor (ADR 0138) -----------------------------------
+
+/** The editor's indicators of gear suitability, by their headings. */
+function suitabilityIndicators(world: RidrsWorld): readonly HTMLElement[] {
+  const panel = shownScreen(world).querySelector<HTMLElement>('[data-suitability]');
+  assert.ok(panel, 'The drivetrain editor shows no gear suitability');
+  return [...panel.querySelectorAll<HTMLElement>('[data-indicator]')];
+}
+
+function suitabilityIndicator(world: RidrsWorld, title: string): HTMLElement {
+  const found = suitabilityIndicators(world).find(
+    (i) => i.querySelector('[data-heading]')?.textContent === title,
+  );
+  assert.ok(found, `No indicator "${title}"`);
+  return found;
+}
+
+Then(
+  'the gear suitability rates {string} in this order',
+  async function (this: RidrsWorld, titles: string) {
+    await waitFor(() =>
+      assert.deepEqual(
+        suitabilityIndicators(this).map((i) => i.querySelector('[data-heading]')?.textContent),
+        splitCsv(titles),
+      ),
+    );
+  },
+);
+
+Then(
+  'the gear suitability shows {string} for {string}',
+  async function (this: RidrsWorld, value: string, title: string) {
+    await waitFor(() =>
+      assert.equal(
+        suitabilityIndicator(this, title).querySelector('[data-value]')?.textContent,
+        value,
+      ),
+    );
+  },
+);
+
+Then(
+  'the gear suitability explains {string} for {string}',
+  async function (this: RidrsWorld, text: string, title: string) {
+    await waitFor(() =>
+      assert.equal(suitabilityIndicator(this, title).getAttribute('title'), text),
+    );
+  },
+);
+
+Then(
+  'the button {string} explains {string}',
+  async function (this: RidrsWorld, name: string, text: string) {
+    await waitFor(() =>
+      assert.equal(
+        within(shownScreen(this)).getByRole('button', { name }).getAttribute('title'),
+        text,
+      ),
+    );
+  },
+);
+
+Then(
+  'the gear suitability shows its four scales without a heading, beside the settings',
+  async function (this: RidrsWorld) {
+    await waitFor(() => {
+      const panel = shownScreen(this).querySelector('[data-suitability]');
+      assert.ok(panel, 'No gear suitability');
+      assert.equal(panel.querySelectorAll('[data-indicator]').length, 4);
+      assert.equal(panel.querySelector('h1, h2, h3, h4'), null, 'A heading');
+      assert.equal(panel.closest('.ga-settings'), null, 'Among the settings');
+    });
+  },
+);
