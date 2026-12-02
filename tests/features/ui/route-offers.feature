@@ -58,6 +58,7 @@ Feature: The ride page lists the routes that plugins offer
     And I press "Rousset - 4 - Col de Rousset, Die"
     Then the route details draw the elevation profile of "Rousset - 4 - Col de Rousset, Die"
     And the route details list the climb "Cat 1: summit 1244 m at km 14.3"
+    And the route details list the climb "702 m of climbing over 14.3 km at 4.9 %"
 
   Scenario: A route's details open on its picture with Back
     When I press "Ride"

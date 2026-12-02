@@ -75,8 +75,8 @@ export const de: Messages = {
   kmAt: (km: string) => `km ${km}`,
   metres: (metres: number) => `${Math.round(metres)} m`,
   category: (category: string) => (category === 'HC' ? 'HC' : `Kat. ${category}`),
-  describeClimb: (category: string, summit: number, at: string, length: string, grade: number) =>
-    `${category}: Gipfel ${Math.round(summit)} m bei km ${at} · ${length} km mit ${localizeNumber(grade.toFixed(1), 'de')} %`,
+  describeClimb: (category: string, summit: number, at: string, gain: number, length: string, grade: number) =>
+    `${category}: Gipfel ${Math.round(summit)} m bei km ${at} · ${Math.round(gain)} Höhenmeter auf ${length} km mit ${localizeNumber(grade.toFixed(1), 'de')} %`,
   about: (minutes: number) =>
     minutes < 60 ? `etwa ${minutes} min` : `etwa ${Math.floor(minutes / 60)} h ${minutes % 60} min`,
   size: (bytes: number) =>

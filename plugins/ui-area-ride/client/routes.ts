@@ -61,12 +61,13 @@ export const formatAscent = (offer: RouteOffer, text: Messages): string => text.
 export type Climb = NonNullable<RouteOffer['climbs']>[number];
 export const climbCategory = (climb: Climb, text: Messages): string => text.category(climb.category);
 
-/** A categorised climb in the route details, e.g. `Cat 1: summit 1244 m at km 14.3 · 14.3 km at 4.9 %`. */
+/** A categorised climb in the route details, e.g. `Cat 1: summit 1244 m at km 14.3 · 702 m of climbing over 14.3 km at 4.9 %`. */
 export function describeClimb(climb: Climb, text: Messages): string {
   return text.describeClimb(
     climbCategory(climb, text),
     climb.summit,
     text.km(climb.end),
+    climb.gain,
     text.km(climb.end - climb.start),
     climb.grade,
   );

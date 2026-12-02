@@ -76,7 +76,9 @@ async function sendWish(btn, id) {
 }
 // The categorised climbs (ADR 0070) of any video that has some, from its ride package or approved in the admin (ADR 0133).
 const climbText = (c) => `${c.name ? `${esc(c.name)} – ` : ''}${esc(t('detail.climb', { cat: c.category, km: km1((c.end - c.start) / 1000), g: km1(c.grade) }))}`;
-const climbRows = (climbs) => !climbs?.length ? '' : `<dt>${t('dt.climbs')}</dt><dd>${climbs.map(climbText).join('<br>')}<br><span class="meta">${esc(t('detail.climbs_formula'))}</span></dd>`;
+// The list also says how many metres each climb gains (`gain`); the profile shows how high its summit is.
+const climbRow = (c) => `${climbText(c)} · ↑ ${num(c.gain)} m`;
+const climbRows = (climbs) => !climbs?.length ? '' : `<dt>${t('dt.climbs')}</dt><dd>${climbs.map(climbRow).join('<br>')}<br><span class="meta">${esc(t('detail.climbs_formula'))}</span></dd>`;
 const HARDEST = ['HC', '1', '2', '3', '4'];
 /** The category of the hardest climb, beside the channel. */
 function climbBadge(climbs) {

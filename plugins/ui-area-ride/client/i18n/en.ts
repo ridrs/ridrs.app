@@ -76,9 +76,9 @@ export const en = {
   metres: (metres: number) => `${Math.round(metres)} m`,
   /** A categorised climb's name: `HC` or `Cat 1` to `Cat 4` (ADR 0070). */
   category: (category: string) => (category === 'HC' ? 'HC' : `Cat ${category}`),
-  /** A climb in the details: `Cat 1: summit 1244 m at km 14.3 · 14.3 km at 4.9 %`. */
-  describeClimb: (category: string, summit: number, at: string, length: string, grade: number) =>
-    `${category}: summit ${Math.round(summit)} m at km ${at} · ${length} km at ${grade.toFixed(1)} %`,
+  /** A climb in the details: `Cat 1: summit 1244 m at km 14.3 · 702 m of climbing over 14.3 km at 4.9 %`. */
+  describeClimb: (category: string, summit: number, at: string, gain: number, length: string, grade: number) =>
+    `${category}: summit ${Math.round(summit)} m at km ${at} · ${Math.round(gain)} m of climbing over ${length} km at ${grade.toFixed(1)} %`,
   /** How long a ride takes about: `about 2 h 53 min`, `about 44 min`. */
   about: (minutes: number) =>
     minutes < 60 ? `about ${minutes} min` : `about ${Math.floor(minutes / 60)} h ${minutes % 60} min`,
