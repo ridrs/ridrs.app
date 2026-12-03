@@ -71,44 +71,32 @@ Then('the W\\/kg ratio reads {string}', async function (this: RidrsWorld, expect
   });
 });
 
-Then('the Me zone overview shows no text inputs', async function (this: RidrsWorld) {
+Then('every power zone row shows its number and a zone colour', async function (this: RidrsWorld) {
   await waitFor(() => {
-    assert.equal(shownScreen(this).querySelectorAll('input').length, 0);
+    const rows = [
+      ...shownScreen(this).querySelectorAll<HTMLElement>('[data-testid="power-zones"] .me-zone'),
+    ];
+    assert.ok(rows.length > 0, 'Expected power zone rows');
+    rows.forEach((row, index) => {
+      assert.equal(row.querySelector('.me-zone-number')?.textContent, String(index + 1));
+      const swatch = row.querySelector<HTMLElement>('.me-zone-swatch');
+      assert.ok(swatch?.getAttribute('style')?.includes('--zone-color'), 'Expected a zone colour');
+    });
   });
 });
 
 Then(
-  'the {word} zone overview row {int} reads {string}, {string} and {string} with a zone colour',
-  async function (
-    this: RidrsWorld,
-    kindWord: string,
-    n: number,
-    num: string,
-    name: string,
-    limit: string,
-  ) {
-    const kind = kindWord === 'power' ? 'power' : 'heartRate';
+  'the Save bar is the last part of the Me page, below the zones',
+  async function (this: RidrsWorld) {
     await waitFor(() => {
-      const row = within(shownScreen(this)).getByTestId(`${kind}-overview-zone-${n}`);
-      assert.equal(row.querySelector('[data-zone-num]')?.textContent, num);
-      assert.equal(row.querySelector('[data-zone-name]')?.textContent, name);
-      assert.equal(row.querySelector('[data-zone-limit]')?.textContent, limit);
-      const swatch = row.querySelector<HTMLElement>('[data-zone-swatch]');
-      assert.ok(swatch?.getAttribute('style')?.includes('--zone-color'), 'Expected a zone colour');
-    });
-  },
-);
-
-Then(
-  'the heart rate zone overview row {int} reads {string}, {string} and {string} with a zone colour',
-  async function (this: RidrsWorld, n: number, num: string, name: string, limit: string) {
-    await waitFor(() => {
-      const row = within(shownScreen(this)).getByTestId(`heartRate-overview-zone-${n}`);
-      assert.equal(row.querySelector('[data-zone-num]')?.textContent, num);
-      assert.equal(row.querySelector('[data-zone-name]')?.textContent, name);
-      assert.equal(row.querySelector('[data-zone-limit]')?.textContent, limit);
-      const swatch = row.querySelector<HTMLElement>('[data-zone-swatch]');
-      assert.ok(swatch?.getAttribute('style')?.includes('--zone-color'), 'Expected a zone colour');
+      const page = shownScreen(this).querySelector<HTMLElement>('.me-page');
+      assert.ok(page, 'Expected the Me page');
+      const bar = page.querySelector<HTMLElement>('[data-testid="profile-draft"]');
+      assert.ok(bar, 'Expected the Save bar');
+      assert.equal(bar.parentElement, page, 'Expected the Save bar directly in the page');
+      assert.equal(page.lastElementChild, bar, 'Expected the Save bar last');
+      assert.ok(within(bar).getByRole('button', { name: 'Save' }));
+      assert.ok(within(bar).getByRole('button', { name: 'Discard' }));
     });
   },
 );

@@ -5,9 +5,11 @@ Feature: The Me page as a performance profile dashboard
   riding time; no distance, which the providers' rides do not carry) with the Progress and FTP
   panel (prominent FTP, weight, maximum heart rate and W/kg, no rating of the rider's level).
   Below it, Power zones and Heart rate zones stand side
-  by side as compact colour-coded tables until Edit opens their editors. The page ends there: the
-  header names the profile's one data source and its state, and a cog opens Data & connections in
-  the settings, where the services are connected (ADR 0140).
+  by side as compact colour-coded rows. There is no edit mode (ADR 0141): every value is edited in
+  place, in fields that read like the profile, and an open draft is saved or discarded in a bar
+  that sticks to the bottom of the page. The header names the profile's one data source and its
+  state, and a cog opens Data & connections in the settings, where the services are connected
+  (ADR 0140).
 
   Background:
     Given the ridrs plugins "activity-session, recording-session, export-fit, history-ridrs, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-settings, ui-area-me, profile-local, planner-intervals-icu, ui-training-plan, planner-strava, ui-strava, ui-next-ride" together with the simulated intervals.icu and Strava
@@ -43,7 +45,7 @@ Feature: The Me page as a performance profile dashboard
     Then the Me ride statistics show "2" rides and "2.5 h" riding time
     And the Me ride statistics show no distance
 
-  Scenario: Progress and FTP shows FTP, weight, max HR and W/kg, and Edit profile toggles the steppers
+  Scenario: Progress and FTP shows FTP, weight, max HR and W/kg and changes them in place
     Given the athlete profile on this device holds an FTP of 270 W, an LTHR of 170 bpm and a maximum heart rate of 190 bpm
     And the host has started
     And the rider changes the weight in the athlete profile on this device to 75 kg
@@ -54,39 +56,38 @@ Feature: The Me page as a performance profile dashboard
     And the weight reads "75.0 kg"
     And the maximum heart rate reads "190 bpm"
     And the W/kg ratio reads "3.60 W/kg"
-    And the page offers no "Raise FTP" button
-    When I press "Edit profile"
-    Then the button "Edit profile" is on
-    And the page offers a "Raise FTP" button
+    And the page offers no "Edit profile" button
     When I press "Raise FTP"
-    And I press "Edit profile"
-    Then the button "Edit profile" is off
-    And the page offers no "Raise FTP" button
-    And the FTP reads "275 W"
+    Then the FTP reads "275 W"
     And the W/kg ratio reads "3.67 W/kg"
 
-  Scenario: Power zones and heart rate zones show compact colour-coded rows and open their editors on demand
-    Given the athlete profile on this device holds an FTP of 250 W and an LTHR of 170 bpm
+  Scenario: The zones are edited in place in colour-coded rows and saved from the bar at the bottom
+    Given intervals.icu keeps the Ride zones:
+      | field            | values                                                                                       |
+      | power_zones      | 55, 75, 90, 105, 120, 150, 999                                                               |
+      | power_zone_names | Active Recovery, Endurance, Tempo, Threshold, VO2 Max, Anaerobic Capacity, Neuromuscular Power |
+      | hr_zones         | 138, 151, 160, 170, 175, 180, 190                                                            |
+      | hr_zone_names    | Recovery, Aerobic, Tempo, Threshold, VO2 Max, Anaerobic, Sprint                              |
+    And the secret store holds a token for intervals.icu
     And the host has started
+    And the athlete profile of "intervals.icu" is in use
     And the main screen is 1400 px wide
     And the ridrs UI is shown
     When I press "Profile"
-    Then the Me zone overview shows no text inputs
-    And the power zone overview row 1 reads "1", "Active Recovery" and "up to 138 W" with a zone colour
-    And the power zone overview row 7 reads "7", "Neuromuscular Power" and "above 375 W" with a zone colour
-    And the heart rate zone overview row 1 reads "1", "Recovery" and "up to 138 bpm" with a zone colour
-    And the heart rate zone overview row 2 reads "2", "Aerobic" and "139–151 bpm" with a zone colour
-    And the heart rate zone overview row 7 reads "7", "Anaerobic Capacity" and "above 180 bpm" with a zone colour
-    When I press "Edit power zones"
-    Then the button "Edit power zones" is on
+    Then the page offers no "Edit power zones" button
+    And the page offers no "Edit heart rate zones" button
+    And every power zone row shows its number and a zone colour
     And power zone 1 reads "Active Recovery", "55" and "up to 138 W"
+    And the last power zone reads "Neuromuscular Power" and "above 150 % FTP"
+    And the Save bar is the last part of the Me page, below the zones
+    And the button "Save" is disabled
     When I set the bound of power zone 3 to "92"
-    And I press "Edit power zones"
-    Then the button "Edit power zones" is off
-    And the power zone overview row 3 reads "3", "Tempo" and "up to 230 W" with a zone colour
-    And the page says "Not saved yet."
+    Then the page says "Not saved yet."
+    And the button "Save" is enabled
     When I press "Save"
-    Then the power zone overview row 3 reads "3", "Tempo" and "up to 230 W" with a zone colour
+    Then intervals.icu received 1 requests "PUT /api/v1/athlete/0/sport-settings/Ride"
+    And power zone 3 reads "Tempo", "92" and "up to 230 W"
+    And the button "Save" is disabled
 
   Scenario: The header names the one data source of the profile, and its cog opens Data & connections
     Given the secret store holds valid Strava tokens
@@ -138,8 +139,7 @@ Feature: The Me page as a performance profile dashboard
     And I press "Profil"
     Then the screen shows the heading "Ich"
     And the page says "Fahrtenübersicht"
-    And the page offers a "Profil bearbeiten" button
-    And the page offers a "Leistungszonen bearbeiten" button
-    And the page offers a "Herzfrequenzzonen bearbeiten" button
+    And the page offers a "FTP erhöhen" button
+    And the page offers a "Leistungszone hinzufügen" button
     And the page offers a "Daten & Verbindungen" button
     And the Me header shows the data source "ridrs (dieses Gerät)" as "Lokal"

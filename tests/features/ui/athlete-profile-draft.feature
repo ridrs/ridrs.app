@@ -22,7 +22,6 @@ Feature: The Me area saves the athlete profile of intervals.icu once
     And the ridrs UI is shown
     And I press "Profile"
     And the FTP reads "250 W"
-    And I press "Edit profile"
     And the simulated intervals.icu forgets the requests so far
 
   Scenario: Ten clicks and one save are one request

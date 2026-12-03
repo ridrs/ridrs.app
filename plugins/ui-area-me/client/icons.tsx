@@ -9,7 +9,6 @@ const PATHS = {
   heart:
     'M19.5 12.6 12 20l-7.5-7.4A5 5 0 0 1 12 6a5 5 0 0 1 7.5 6.6z',
   link: 'M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71',
-  pencil: 'M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z',
   /** A screen: data kept on this device. */
   device: 'M3 4h18v12H3zM8 20h8M12 16v4',
   /** A neutral activity line, not Strava's logo (ADR 0132). */

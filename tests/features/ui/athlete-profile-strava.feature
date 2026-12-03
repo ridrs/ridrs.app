@@ -26,8 +26,6 @@ Feature: Strava as a source of the athlete profile, zones, and weight updates
     And I press "Profile"
     Then the FTP reads "250 W"
     And the weight reads "72.0 kg"
-    When I press "Edit power zones"
-    And I press "Edit heart rate zones"
     Then the Strava power zones in Me have upper bounds "55, 75, 90, 105, 120" % FTP and an open last zone
     And the Strava heart rate zones in Me have upper bounds "120, 145, 162, 178" bpm and an open last zone
 
@@ -37,8 +35,6 @@ Feature: Strava as a source of the athlete profile, zones, and weight updates
     And the main screen is 1400 px wide
     And the ridrs UI is shown
     When I press "Profile"
-    And I press "Edit profile"
-    And I press "Edit power zones"
     Then the button "Raise FTP" is disabled
     And the button "Raise Max HR" is disabled
     And the button "Add Power zone" is disabled
@@ -57,7 +53,6 @@ Feature: Strava as a source of the athlete profile, zones, and weight updates
     And the main screen is 1400 px wide
     And the ridrs UI is shown
     When I press "Profile"
-    And I press "Edit profile"
     Then the FTP reads "250 W"
     And the weight reads "72.0 kg"
     And the button "Raise Weight" is disabled

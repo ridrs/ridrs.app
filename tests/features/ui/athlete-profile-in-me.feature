@@ -17,15 +17,13 @@ Feature: The Me area shows and changes the chosen source's athlete profile
     When I press "Profile"
     Then the FTP reads "–"
     And the weight reads "–"
-    When I press "Edit profile"
-    And I press "Raise FTP"
+    When I press "Raise FTP"
     And I press "Raise Weight"
     Then the FTP reads "205 W"
     And the weight reads "75.5 kg"
 
   Scenario: A change is kept in the profile on this device and handed to the next ride
     When I press "Profile"
-    And I press "Edit profile"
     And I press "Raise FTP"
     And I press "Raise Weight"
     And I press "Raise Weight"
@@ -40,8 +38,7 @@ Feature: The Me area shows and changes the chosen source's athlete profile
   Scenario: The maximum heart rate is changed in steps of 1 bpm and kept
     When I press "Profile"
     Then the maximum heart rate reads "–"
-    When I press "Edit profile"
-    And I press "Raise Max HR"
+    When I press "Raise Max HR"
     Then the maximum heart rate reads "186 bpm"
     When I press "Lower Max HR"
     And I press "Lower Max HR"
@@ -61,8 +58,7 @@ Feature: The Me area shows and changes the chosen source's athlete profile
     And the weight reads "80.5 kg"
     And the latest athlete handed to the next ride is from "ridrs" with an FTP of 230 W and a weight of 80.5 kg
     And the Me area keeps no FTP and no weight of its own any more
-    When I press "Edit profile"
-    And I press "Raise FTP"
+    When I press "Raise FTP"
     And ridrs restarted
     And I reload the UI
     And I press "Profile"
@@ -102,7 +98,6 @@ Feature: The Me area shows and changes the chosen source's athlete profile
     And I press "Fixture cloud"
     And I press "Close"
     And I press "Profile"
-    And I press "Edit profile"
     Then the FTP reads "250 W"
     And the weight reads "90.0 kg"
     And the button "Raise FTP" is disabled
@@ -118,7 +113,6 @@ Feature: The Me area shows and changes the chosen source's athlete profile
     And I press "Fixture cloud"
     And I press "Close"
     And I press "Profile"
-    And I press "Edit profile"
     Then the FTP reads "–"
     And the button "Raise FTP" is disabled
 
@@ -130,8 +124,6 @@ Feature: The Me area shows and changes the chosen source's athlete profile
     And I press "Fixture cloud"
     And I press "Close"
     And I press "Profile"
-    And I press "Edit profile"
-    And I press "Edit power zones"
     Then the FTP reads "250 W"
     And the weight reads "90.0 kg"
     And the button "Raise FTP" is disabled

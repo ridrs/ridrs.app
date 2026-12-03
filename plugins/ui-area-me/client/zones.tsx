@@ -73,53 +73,70 @@ export function formatZoneOverviewLimit(
   return `${below + 1}–${zone.upTo} bpm`;
 }
 
+/* The zones are always editable (ADR 0141), in fields that read like the profile: no frame until
+   the pointer or the focus is on them. */
 export const ZONES_CSS = `
-.me-zone-list { display: flex; flex-direction: column; }
-.me-zone-row { display: grid; grid-template-columns: 22px 12px minmax(0, 1fr) auto;
-  align-items: center; gap: 10px; min-height: 38px; padding: 4px 6px;
+.me-zones { display: flex; flex-direction: column; }
+.me-zone { display: grid;
+  grid-template-columns: 18px 10px minmax(0, 1fr) 104px auto 22px;
+  align-items: center; gap: 4px; min-height: 40px; padding: 2px 4px;
   border-bottom: 1px solid rgb(255 255 255 / .06); border-radius: 4px;
   transition: background var(--ridrs-ease); }
-.me-zone-row:last-child { border-bottom: 0; }
-:root[data-input-mode="pointer"]:not([data-cursor-hidden]) .me-zone-row:hover {
-  background: rgb(255 255 255 / .035); }
-.me-zone-index { font: 500 12px var(--ridrs-font-mono); color: var(--ridrs-text-muted);
-  text-align: center; font-variant-numeric: tabular-nums; }
+.me-zone:last-child { border-bottom: 0; }
+.me-zones[data-kind="heartRate"] .me-zone {
+  grid-template-columns: 18px 10px minmax(0, 1fr) 96px 22px; }
+:root[data-input-mode="pointer"]:not([data-cursor-hidden]) .me-zone:hover,
+.me-zone:focus-within { background: rgb(255 255 255 / .035); }
+.me-zone-number { font: 500 12px var(--ridrs-font-mono); text-align: center;
+  color: var(--ridrs-text-muted); font-variant-numeric: tabular-nums; }
 .me-zone-swatch { width: 10px; height: 10px; border-radius: 50%;
   background: var(--zone-color, var(--ridrs-info));
   box-shadow: 0 0 8px color-mix(in srgb, var(--zone-color, #00f0ff) 60%, transparent); }
-.me-zone-text { min-width: 0; overflow-wrap: anywhere;
-  color: var(--ridrs-text); font-size: 14px; font-weight: 500; line-height: 1.25; }
-.me-zone-range { font: 500 13px var(--ridrs-font-mono); color: var(--ridrs-text-muted);
-  font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
-
-.me-zones { display: flex; flex-direction: column; gap: 8px; }
-.me-zone { display: grid;
-  grid-template-columns: 20px 10px minmax(96px, 1fr) 82px minmax(76px, auto) 36px;
-  align-items: center; gap: 8px; }
-.me-zones[data-kind="heartRate"] .me-zone {
-  grid-template-columns: 20px 10px minmax(110px, 1fr) 92px 36px; }
-.me-zone-number { font: 500 12px var(--ridrs-font-mono); text-align: center;
-  color: var(--ridrs-text-muted); font-variant-numeric: tabular-nums; }
-.me-zone-field { min-height: 36px; min-width: 0; padding: 5px 9px; border: 0;
-  box-shadow: var(--ridrs-edge); border-radius: var(--ridrs-radius-sm);
-  background: rgb(7 11 20 / .65); color: var(--ridrs-text);
-  font: 14px var(--ridrs-font-text); font-variant-numeric: tabular-nums; }
+.me-zone-field { min-height: 32px; min-width: 0; width: 100%; padding: 4px 5px; margin: 0;
+  border: 0; border-radius: var(--ridrs-radius-sm); box-shadow: none; background: transparent;
+  color: var(--ridrs-text); font: 500 13.5px var(--ridrs-font-text); font-variant-numeric: tabular-nums;
+  transition: background var(--ridrs-ease), box-shadow var(--ridrs-ease); }
+.me-zone-field::placeholder { color: var(--ridrs-text-muted); }
+.me-zone-field:not(:disabled):hover { background: rgb(7 11 20 / .45); box-shadow: var(--ridrs-edge); }
+.me-zone-field:focus { outline: none; background: rgb(7 11 20 / .7);
+  box-shadow: inset 0 0 0 1px var(--ridrs-accent); }
+.me-zone-field:disabled { opacity: 1; color: var(--ridrs-text); -webkit-text-fill-color: var(--ridrs-text); }
 .me-zone-field[aria-invalid="true"] { box-shadow: inset 0 0 0 1px var(--ridrs-warn); }
+.me-zone-field[type="number"] { appearance: textfield; -moz-appearance: textfield; text-align: right;
+  font: 500 13px var(--ridrs-font-mono); padding-right: 4px; }
+.me-zone-field[type="number"]::-webkit-inner-spin-button,
+.me-zone-field[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.me-zone-bound { display: grid; grid-template-columns: minmax(0, 64px) 3ch; justify-content: end;
+  align-items: center; gap: 4px; }
+.me-zone-unit { font: 500 12px var(--ridrs-font-mono); color: var(--ridrs-text-muted); white-space: nowrap; }
+.me-zones[data-kind="heartRate"] .me-zone-bound { grid-template-columns: minmax(0, 56px) 3ch; }
 .me-zone-open { color: var(--ridrs-text-muted); font: 500 12px var(--ridrs-font-mono);
-  padding: 0 4px; white-space: nowrap; }
-.me-zone-absolute { font: 500 12px var(--ridrs-font-mono); font-variant-numeric: tabular-nums;
+  padding: 0; white-space: nowrap; text-align: right; }
+.me-zone-absolute { padding-left: 6px; font: 500 13px var(--ridrs-font-mono); font-variant-numeric: tabular-nums;
   color: var(--ridrs-text-muted); white-space: nowrap; text-align: right; }
-.me-zone-problem { margin: 2px 0 0; color: var(--ridrs-warn); font-size: 13px; }
-.me-zone-remove { display: inline-grid; place-items: center; width: 36px; height: 36px; padding: 0;
-  border: 0; border-radius: var(--ridrs-radius-sm); box-shadow: var(--ridrs-edge);
-  background: rgb(255 255 255 / .04); color: var(--ridrs-text-muted); font-size: 16px; cursor: pointer; }
-.me-zone-remove:disabled { opacity: .35; cursor: default; }
-.me-zone-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 6px; }
+.me-zone-problem { margin: 6px 0 0; color: var(--ridrs-warn); font-size: 13px; }
+.me-zone-remove { display: inline-grid; place-items: center; width: 22px; height: 28px; padding: 0;
+  border: 0; border-radius: var(--ridrs-radius-sm); background: transparent;
+  color: var(--ridrs-text-muted); font-size: 17px; cursor: pointer; opacity: .45;
+  transition: opacity var(--ridrs-ease), background var(--ridrs-ease), color var(--ridrs-ease); }
+.me-zone:hover .me-zone-remove, .me-zone-remove:focus-visible { opacity: 1; }
+.me-zone-remove:not(:disabled):hover { background: rgb(255 255 255 / .06); color: var(--ridrs-text); }
+.me-zone-remove:disabled { opacity: .2; cursor: default; }
+.me-zone-remove[data-hidden] { visibility: hidden; }
+.me-zone-actions { display: flex; flex-wrap: wrap; gap: 4px 14px; padding-top: 10px;
+  border-top: 1px solid rgb(255 255 255 / .06); }
+.me-zone-action { min-height: 30px; padding: 4px 2px; border: 0; background: transparent;
+  color: var(--ridrs-text-muted); font: 500 13px var(--ridrs-font-text); cursor: pointer;
+  transition: color var(--ridrs-ease); }
+.me-zone-action:not(:disabled):hover { color: var(--ridrs-info); }
+.me-zone-action:focus-visible { outline: 2px solid var(--ridrs-focus, var(--ridrs-accent)); outline-offset: 2px;
+  border-radius: 3px; }
+.me-zone-action:disabled { opacity: .4; cursor: default; }
 @container me-page (max-width: 560px) {
-  .me-zone { grid-template-columns: 18px 10px minmax(0, 1fr) 76px 36px; }
+  .me-zone, .me-zones[data-kind="heartRate"] .me-zone { grid-template-columns: 18px 10px minmax(0, 1fr) 104px 22px; }
   .me-zone-absolute { display: none; }
 }
-[data-breakpoint="compact"] .me-zone { grid-template-columns: 18px 10px minmax(0, 1fr) 76px 36px; }
+[data-breakpoint="compact"] .me-zone { grid-template-columns: 18px 10px minmax(0, 1fr) 104px 22px; }
 [data-breakpoint="compact"] .me-zone-absolute { display: none; }
 `;
 
@@ -147,49 +164,11 @@ export function withoutZone(zones: Zones, index: number): Zones {
   return [...rest.slice(0, -1), open];
 }
 
-/** Compact read-only overview table of power or heart rate zones (ADR 0132). */
-export function ZonesOverview({
-  ctx,
-  kind,
-  zones,
-  ftp,
-}: {
-  readonly ctx: UiContext;
-  readonly kind: ZoneKind;
-  readonly zones: Zones;
-  readonly ftp?: number | undefined;
-}) {
-  const text = useMessages(ctx, messages);
-  return (
-    <div className="me-zone-list" data-testid={`${kind}-zones-overview`}>
-      {zones.map((zone, index) => {
-        const n = index + 1;
-        const swatchStyle = { '--zone-color': zoneColorOf(n, zones.length) } as CSSProperties;
-        return (
-          // Position is the zone's identity.
-          // biome-ignore lint/suspicious/noArrayIndexKey: positional zone rows
-          <div className="me-zone-row" key={index} data-testid={`${kind}-overview-zone-${n}`}>
-            <span className="me-zone-index" data-zone-num>
-              {n}
-            </span>
-            <span className="me-zone-swatch" data-zone-swatch style={swatchStyle} aria-hidden="true" />
-            <span className="me-zone-text" data-zone-name>
-              {zone.name || text.zoneDefaultName(n)}
-            </span>
-            <span className="me-zone-range" data-zone-limit>
-              {formatZoneOverviewLimit(kind, zones, index, ftp, text)}
-            </span>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
 /**
- * The editor of one list of zones (ADR 0082): name and upper bound per zone, in % FTP for power
- * (with watts beside it when there is an FTP) and in bpm for heart rate; add, remove, reset. It
- * only changes a draft; the Me page's Save sends it.
+ * The zones of one kind, always editable (ADR 0082, 0141): name and upper bound per zone, in % FTP
+ * for power (with watts beside it when there is an FTP) and in bpm for heart rate; add, remove,
+ * reset. The fields read like the profile until they are pointed at or focused. It only changes a
+ * draft; the Save bar of the Me page sends it.
  */
 export function ZonesEditor({
   ctx,
@@ -223,7 +202,6 @@ export function ZonesEditor({
         return { ...(name ? { name } : {}), ...(upTo !== undefined && !Number.isNaN(upTo) ? { upTo } : {}) };
       }),
     );
-  const watts = (percent: number) => `${Math.round((ftp ?? 0) * (percent / 100))} W`;
   return (
     <div className="me-zones" data-kind={kind} data-testid={`${kind}-zones`}>
       {zones.map((zone, index) => {
@@ -252,37 +230,35 @@ export function ZonesEditor({
                 {text.zoneAbove(`${below} ${unit}`)}
               </span>
             ) : (
-              <input
-                className="me-zone-field"
-                type="number"
-                inputMode="numeric"
-                min={1}
-                aria-label={text.zoneBound(label, n, unit)}
-                aria-invalid={invalid}
-                value={zone.upTo ?? ''}
-                disabled={readOnly}
-                onChange={(event) =>
-                  edit(index, { upTo: event.target.value === '' ? undefined : Number(event.target.value) })
-                }
-              />
+              <span className="me-zone-bound">
+                <input
+                  className="me-zone-field"
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  aria-label={text.zoneBound(label, n, unit)}
+                  aria-invalid={invalid}
+                  value={zone.upTo ?? ''}
+                  disabled={readOnly}
+                  onChange={(event) =>
+                    edit(index, { upTo: event.target.value === '' ? undefined : Number(event.target.value) })
+                  }
+                />
+                <span className="me-zone-unit" aria-hidden="true">
+                  {power ? '%' : 'bpm'}
+                </span>
+              </span>
             )}
             {power ? (
-              ftp !== undefined ? (
-                <span className="me-zone-absolute" data-testid={`${kind}-zone-${n}-watts`}>
-                  {last
-                    ? text.zoneAbove(watts(below))
-                    : zone.upTo === undefined
-                      ? ''
-                      : text.zoneUpTo(watts(zone.upTo))}
-                </span>
-              ) : (
-                <span className="me-zone-absolute" />
-              )
+              <span className="me-zone-absolute" data-testid={ftp !== undefined ? `${kind}-zone-${n}-watts` : undefined}>
+                {ftp !== undefined ? formatZoneOverviewLimit(kind, zones, index, ftp, text) : ''}
+              </span>
             ) : null}
             <button
               type="button"
               className="me-zone-remove"
               aria-label={text.removeZone(label, n)}
+              data-hidden={readOnly ? '' : undefined}
               disabled={readOnly || zones.length <= 1}
               onClick={() => onChange(withoutZone(zones, index))}
             >
@@ -299,16 +275,17 @@ export function ZonesEditor({
       <div className="me-zone-actions">
         <button
           type="button"
-          className="pv-button me-sub-btn"
+          className="me-zone-action"
           disabled={readOnly || zones.length >= MAX_ZONES}
           onClick={() => onChange(withAddedZone(zones, power ? 10 : 5, power ? 100 : 150))}
         >
+          <span aria-hidden="true">+ </span>
           {text.addZone(label)}
         </button>
         {defaults ? (
           <button
             type="button"
-            className="pv-button me-sub-btn"
+            className="me-zone-action"
             disabled={readOnly}
             onClick={() => onChange(defaults)}
           >

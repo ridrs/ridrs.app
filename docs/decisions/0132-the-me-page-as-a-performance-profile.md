@@ -2,7 +2,7 @@
 
 # ADR 0132: The Me Page as a Performance Profile
 
-Status: accepted on 2026-12-01 by the maintainer, who had asked for it with a visual reference for the redesigned Me dialog; in the review before the merge the maintainer took out the total distance, the FTP level bar and the services' brand logos (below). Builds on [ADR 0074](0074-the-kinetic-look.md), [ADR 0075](0075-data-sources-for-the-athlete-profile-and-the-training-plan.md), [ADR 0078](0078-drafts-for-external-data-sources-and-request-budget.md), [ADR 0082](0082-zones-in-the-athlete-profile.md), [ADR 0116](0116-strava-integration-and-upload-targets.md) and [ADR 0126](0126-the-garage-as-a-studio.md).
+Status: accepted on 2026-12-01 by the maintainer, who had asked for it with a visual reference for the redesigned Me dialog; in the review before the merge the maintainer took out the total distance, the FTP level bar and the services' brand logos (below). The Edit toggles were replaced by editing in place ([ADR 0141](0141-the-me-page-edited-in-place.md)). Builds on [ADR 0074](0074-the-kinetic-look.md), [ADR 0075](0075-data-sources-for-the-athlete-profile-and-the-training-plan.md), [ADR 0078](0078-drafts-for-external-data-sources-and-request-budget.md), [ADR 0082](0082-zones-in-the-athlete-profile.md), [ADR 0116](0116-strava-integration-and-upload-targets.md) and [ADR 0126](0126-the-garage-as-a-studio.md).
 
 ## Context
 
