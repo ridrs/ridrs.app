@@ -52,7 +52,7 @@ export const de: Messages = {
   saveUploadsMany: (services: string) => `Speichern lädt die Fahrt zu ${services} hoch.`,
   saveKeepsAlone: 'Speichern behält die Fahrt auf diesem Gerät.',
   saveKeepsConnect: (services: string) =>
-    `Speichern behält die Fahrt auf diesem Gerät. Verbinde ${services} unter „Ich“, um Fahrten hochzuladen.`,
+    `Speichern behält die Fahrt auf diesem Gerät. Verbinde ${services} unter Einstellungen → Daten & Verbindungen, um Fahrten hochzuladen.`,
   deleteQuestion: 'Bist du sicher?',
   deleteWarning: 'Diese Fahrt wird unwiderruflich gelöscht.',
   yes: 'Ja',

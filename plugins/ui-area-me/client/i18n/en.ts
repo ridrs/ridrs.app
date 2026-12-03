@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import type { DataSourceStatus } from '@ridrs/contracts';
+
 /** The Me area's texts in English (ADR 0072): the shape of every language. */
 export const en = {
   title: 'Me',
@@ -14,7 +16,6 @@ export const en = {
   editProfile: 'Edit profile',
   editPowerZones: 'Edit power zones',
   editHeartRateZones: 'Edit heart rate zones',
-  manageConnections: 'Manage connections',
   noZones: 'No zones configured.',
   lower: (name: string) => `Lower ${name}`,
   raise: (name: string) => `Raise ${name}`,
@@ -26,8 +27,11 @@ export const en = {
   weight: 'Weight',
   maxHeartRate: 'Max HR',
   thisDevice: 'ridrs (this device)',
+  dataSource: 'Data source',
+  dataConnections: 'Data & connections',
+  sourceLocal: 'Local',
+  sourceStatus: { ready: 'Connected', offline: 'Offline', unavailable: 'Not connected', loading: 'Connecting…' } as Record<DataSourceStatus, string>,
   wattsPerKg: (ratio: string) => `${ratio} W/kg.`,
-  fromSource: (source: string) => `From ${source}.`,
   readOnly: (source: string) => `${source} cannot be changed here.`,
   weightOnlyWritable: (source: string) => `Only weight can be changed on ${source}.`,
   refused: (source: string, reason: 'read-only' | 'unreachable') =>
@@ -35,7 +39,6 @@ export const en = {
       ? `${source} cannot be changed here.`
       : `${source} could not be reached: the value stays as it was.`,
   rideUses: 'The next ride uses your weight; FTP sets your workout targets.',
-  connected: 'Connected services',
   zones: 'Training zones',
   powerZones: 'Power zones',
   heartRateZones: 'Heart rate zones',

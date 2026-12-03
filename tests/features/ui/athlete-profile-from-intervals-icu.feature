@@ -55,8 +55,8 @@ Feature: intervals.icu is a source of the athlete profile
     Given the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown
-    When I press "Profile"
-    And I press "Connect intervals.icu" in Me
+    When I open Data & connections in the settings
+    And I press "Connect intervals.icu" in the settings
     And the athlete approves the sign-in
     And ridrs restarted
     And I reload the UI
@@ -68,8 +68,8 @@ Feature: intervals.icu is a source of the athlete profile
     And the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown
-    When I press "Profile"
-    And I press "Connect intervals.icu" in Me
+    When I open Data & connections in the settings
+    And I press "Connect intervals.icu" in the settings
     And the athlete approves the sign-in
     And I press Back
     And I press "Settings"
@@ -80,7 +80,7 @@ Feature: intervals.icu is a source of the athlete profile
     And the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown
-    When I press "Profile"
+    When I open Data & connections in the settings
     And I press "Disconnect intervals.icu"
     Then the latest athlete handed to the next ride is from "ridrs" without values
 
@@ -132,8 +132,10 @@ Feature: intervals.icu is a source of the athlete profile
     And the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown
-    When I press "Profile"
+    When I open Data & connections in the settings
     And I press "Disconnect intervals.icu"
+    And I press Back
+    And I press "Profile"
     Then the FTP reads "–"
     And the weight reads "–"
     And the latest athlete handed to the next ride is from "intervals.icu" without values

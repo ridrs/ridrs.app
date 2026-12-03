@@ -11,6 +11,6 @@
   ],
   "screens": ["ride", "training", "briefing", "trash", "jobs"],
   "modals": ["briefing"],
-  "dialogs": ["search", "setup", "settings", "garage", "me", "workout-import"],
+  "dialogs": ["search", "setup", "settings", "settings-connections", "garage", "me", "workout-import"],
   "overlays": ["ui-file-drop/drop-layer"]
 }

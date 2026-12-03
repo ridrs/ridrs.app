@@ -702,93 +702,123 @@ Then(
   },
 );
 
-// ---- The account of intervals.icu in Me (ADR 0123) ---------------------------------------
+// ---- The accounts in Data & connections (ADR 0116, ADR 0123, ADR 0140) --------------------------
+
+const CONNECTIONS = '[data-testid="slot-settings-connection"]';
 
 /**
- * Runs `look` on the account of intervals.icu in the Me area: opened with "Profile" when it is not
- * shown, and closed again with Back afterwards, so the scenario goes on where it was.
+ * Runs `look` on the accounts on the Data & connections tab of the settings: opened with
+ * "Settings" and the tab when they are not shown, and closed again with Back afterwards, so the
+ * scenario goes on where it was.
  */
-async function inMe<T>(world: RidrsWorld, look: (account: HTMLElement) => Promise<T>): Promise<T> {
-  const shown = () => ui(world).querySelector<HTMLElement>('[data-testid="intervals-connection"]');
-  const opened = shown() === null;
-  if (opened) {
-    fireEvent.click(await within(ui(world)).findByRole('button', { name: 'Profile' }));
-    await world.settle();
-  }
-  const account = await waitFor(() => {
-    const found = shown();
-    assert.ok(found, 'No account of intervals.icu in the Me area');
+async function inConnections<T>(
+  world: RidrsWorld,
+  look: (accounts: HTMLElement) => Promise<T>,
+): Promise<T> {
+  const shown = () => ui(world).querySelector<HTMLElement>(CONNECTIONS);
+  // A press that opened them may still be on its way: navigation and the screens are deferred.
+  // Until then a dialog is open and the Settings button of the page is out of reach.
+  const reached = await waitFor(() => {
+    const found = shown() ?? within(ui(world)).queryByRole('button', { name: 'Settings' });
+    assert.ok(found, 'Neither Data & connections nor the Settings button is shown');
     return found;
   });
-  const result = await look(account);
+  const opened = shown() === null;
+  if (opened) {
+    fireEvent.click(reached);
+    await world.settle();
+    fireEvent.click(await within(ui(world)).findByRole('tab', { name: 'Data & connections' }));
+    await world.settle();
+  }
+  const accounts = await waitFor(() => {
+    const found = shown();
+    assert.ok(
+      found?.querySelector('[data-testid$="-connection"]'),
+      'No account in Data & connections',
+    );
+    return found as HTMLElement;
+  });
+  const result = await look(accounts);
   if (opened) await press(world, 'Escape');
   return result;
 }
 
+/** The account of intervals.icu among them. */
+async function intervalsAccount(accounts: HTMLElement): Promise<HTMLElement> {
+  return await waitFor(() => {
+    const found = accounts.querySelector<HTMLElement>('[data-testid="intervals-connection"]');
+    assert.ok(found, 'No account of intervals.icu in Data & connections');
+    return found;
+  });
+}
+
+When('I open Data & connections in the settings', async function (this: RidrsWorld) {
+  fireEvent.click(await within(ui(this)).findByRole('button', { name: 'Settings' }));
+  await this.settle();
+  fireEvent.click(await within(ui(this)).findByRole('tab', { name: 'Data & connections' }));
+  await this.settle();
+});
+
 Then(
-  'the intervals.icu account in Me shows {string}',
+  'the intervals.icu account in the settings shows {string}',
   async function (this: RidrsWorld, text: string) {
-    await inMe(this, () =>
-      waitFor(() => {
-        const account = ui(this).querySelector('[data-testid="intervals-connection"]');
-        assert.ok(account && textOf(account).includes(text), `"${account ? textOf(account) : ''}"`);
+    await inConnections(this, (accounts) =>
+      waitFor(async () => {
+        const account = await intervalsAccount(accounts);
+        assert.ok(textOf(account).includes(text), `"${textOf(account)}"`);
       }),
     );
   },
 );
 
 Then(
-  'the intervals.icu account in Me offers a {string} button',
+  'the intervals.icu account in the settings offers a {string} button',
   async function (this: RidrsWorld, label: string) {
-    await inMe(this, (account) => within(account).findByRole('button', { name: label }));
+    await inConnections(this, async (accounts) =>
+      within(await intervalsAccount(accounts)).findByRole('button', { name: label }),
+    );
   },
 );
 
 Then(
-  'the intervals.icu account in Me offers no {string} button',
+  'the intervals.icu account in the settings offers no {string} button',
   async function (this: RidrsWorld, label: string) {
-    await inMe(this, async (account) => {
+    await inConnections(this, async (accounts) => {
+      const account = await intervalsAccount(accounts);
       await this.settle();
       assert.equal(within(account).queryByRole('button', { name: label }), null);
     });
   },
 );
 
-When('I press {string} in Me', async function (this: RidrsWorld, name: string) {
-  await inMe(this, async (account) => {
-    fireEvent.click(await within(account).findByRole('button', { name }));
+When('I press {string} in the settings', async function (this: RidrsWorld, name: string) {
+  await inConnections(this, async (accounts) => {
+    fireEvent.click(await within(accounts).findByRole('button', { name }));
     await this.settle();
   });
 });
 
-When('I refresh the plan of intervals.icu in Me', async function (this: RidrsWorld) {
-  await inMe(this, async (account) => {
-    fireEvent.click(await within(account).findByRole('button', { name: 'Refresh' }));
+When('I refresh the plan of intervals.icu in the settings', async function (this: RidrsWorld) {
+  await inConnections(this, async (accounts) => {
+    fireEvent.click(
+      await within(await intervalsAccount(accounts)).findByRole('button', { name: 'Refresh' }),
+    );
     await this.settle();
   });
 });
 
-// ---- The account in the Me area ---------------------------------------------------------------
-
-/** The accounts in the Me area: every service's connection panel (intervals.icu, Strava; ADR 0116). */
-async function meConnection(world: RidrsWorld): Promise<HTMLElement> {
-  return await waitFor(() => {
-    const slot = ui(world).querySelector<HTMLElement>('[data-testid="slot-me-connection"]');
-    assert.ok(slot?.querySelector('[data-testid$="-connection"]'), 'No account in the Me area');
-    return slot as HTMLElement;
-  });
-}
-
-Then('the Me area shows {string}', async function (this: RidrsWorld, text: string) {
-  await waitFor(async () => {
-    const panel = await meConnection(this);
-    assert.ok(textOf(panel).includes(text), `"${textOf(panel)}"`);
-  });
+Then('Data & connections shows {string}', async function (this: RidrsWorld, text: string) {
+  await inConnections(this, (accounts) =>
+    waitFor(() => assert.ok(textOf(accounts).includes(text), `"${textOf(accounts)}"`)),
+  );
 });
 
-Then('the Me area offers a {string} button', async function (this: RidrsWorld, label: string) {
-  await within(await meConnection(this)).findByRole('button', { name: label });
-});
+Then(
+  'Data & connections offers a {string} button',
+  async function (this: RidrsWorld, label: string) {
+    await inConnections(this, (accounts) => within(accounts).findByRole('button', { name: label }));
+  },
+);
 
 Then(
   'the next ride shows the planned workout:',

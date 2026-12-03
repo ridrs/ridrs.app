@@ -20,9 +20,9 @@ Feature: The app keeps a socket to the relay and hears of changes at once
     And the local time is "2026-11-04 08:00"
     And the host has started
     And the ridrs UI is shown
-    When I press "Connect intervals.icu" in Me
+    When I press "Connect intervals.icu" in the settings
     And the athlete approves the sign-in
-    Then the intervals.icu account in Me shows "Connected as Alex Rider"
+    Then the intervals.icu account in the settings shows "Connected as Alex Rider"
     And the app holds a socket to the relay
     And the simulated intervals.icu forgets the requests so far
     And the relay forgets the requests so far
@@ -63,7 +63,7 @@ Feature: The app keeps a socket to the relay and hears of changes at once
     And the app holds a socket to the relay
 
   Scenario: Disconnecting closes the socket
-    When I press "Profile"
+    When I open Data & connections in the settings
     And I press "Disconnect intervals.icu"
     Then the app holds no socket to the relay
     And the relay forgot the device

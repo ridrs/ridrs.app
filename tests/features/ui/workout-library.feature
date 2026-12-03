@@ -92,7 +92,7 @@ Feature: The workout library lists the workouts of every provider
       | Endurance 90    | Base · 90 min · 65 TSS |
       | Sweet Spot 3x12 | Base · 75 min · 78 TSS |
     When I press Back
-    And I press "Profile"
+    And I open Data & connections in the settings
     And I press "Disconnect intervals.icu"
     And I press Back
     And I press "Training"

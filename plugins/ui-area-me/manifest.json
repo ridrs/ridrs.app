@@ -26,10 +26,7 @@
     "screens": [
       {
         "id": "me",
-        "export": "MeArea",
-        "extensionPoints": [
-          "me/connection"
-        ]
+        "export": "MeArea"
       }
     ],
     "contributions": [
@@ -47,6 +44,7 @@
       "app.language",
       "athlete.profile",
       "data.source",
+      "training.account",
       "training.history"
     ],
     "calls": [

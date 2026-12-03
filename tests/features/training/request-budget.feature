@@ -142,11 +142,11 @@ Feature: The reads and writes to intervals.icu keep to a budget
     Given intervals.icu asks for 120 seconds of rest
     And the host has started
     And the ridrs UI is shown
-    Then the intervals.icu account in Me shows "intervals.icu asks for a pause: too many requests."
+    Then the intervals.icu account in the settings shows "intervals.icu asks for a pause: too many requests."
 
   Scenario: The refresh button rests for a minute
     Given the host has started
     And the ridrs UI is shown
-    When I press "Profile"
+    When I open Data & connections in the settings
     And I press "Refresh"
     Then the button "Refresh" is disabled

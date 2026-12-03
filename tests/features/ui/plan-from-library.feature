@@ -101,7 +101,7 @@ Feature: A library workout is planned on a day in the chosen calendar
         ]
       }
       """
-    And I refresh the plan of intervals.icu in Me
+    And I refresh the plan of intervals.icu in the settings
     When I press "Training"
     And I drag the workout "Sweet Spot 3x12" onto "Thursday"
     Then the event created in intervals.icu has the workout document of the library workout "Sweet Spot 3x12"
@@ -110,7 +110,7 @@ Feature: A library workout is planned on a day in the chosen calendar
     Given intervals.icu plans:
       | date       | type | name         | duration | load |
       | 2026-11-05 | Ride | Threshold 20 | 1h       | 80   |
-    And I refresh the plan of intervals.icu in Me
+    And I refresh the plan of intervals.icu in the settings
     Then the next ride shows the planned workout:
       | name | Threshold 20 |
     When the rider moves the planned workout "Threshold 20" of "intervals.icu" to "2026-11-07"
@@ -123,7 +123,7 @@ Feature: A library workout is planned on a day in the chosen calendar
     Given intervals.icu plans:
       | date       | type | name         | duration | load |
       | 2026-11-05 | Ride | Threshold 20 | 1h       | 80   |
-    And I refresh the plan of intervals.icu in Me
+    And I refresh the plan of intervals.icu in the settings
     Then the next ride shows the planned workout:
       | name | Threshold 20 |
     When the rider removes the planned workout "Threshold 20" of "intervals.icu"
@@ -168,7 +168,7 @@ Feature: A library workout is planned on a day in the chosen calendar
     Given intervals.icu plans:
       | date       | type | name         | duration | load |
       | 2026-11-05 | Ride | Threshold 20 | 1h       | 80   |
-    And I refresh the plan of intervals.icu in Me
+    And I refresh the plan of intervals.icu in the settings
     When I press "Training"
     And I drag the planned workout "Threshold 20" onto "Saturday"
     Then intervals.icu received "PUT" for the event "Threshold 20" with the body:
@@ -178,7 +178,7 @@ Feature: A library workout is planned on a day in the chosen calendar
     Given intervals.icu plans:
       | date       | type | name         | duration | load |
       | 2026-11-10 | Ride | Threshold 20 | 1h       | 80   |
-    And I refresh the plan of intervals.icu in Me
+    And I refresh the plan of intervals.icu in the settings
     When I press "Training"
     And I press "Next week"
     Then the calendar day "Tuesday" lists "Threshold 20"

@@ -21,10 +21,10 @@ Feature: The relay's mailbox tells the app what changed on Strava
     And the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown
-    When I press "Profile"
+    When I open Data & connections in the settings
     And I press "Connect with Strava"
     And the athlete approves the Strava sign-in
-    Then the Me area shows "Strava · Connected as Alex Rider"
+    Then Data & connections shows "Strava · Connected as Alex Rider"
     When I press Back
     And I press "Training"
     Then the calendar day "Monday" shows "Sweet Spot" as done
@@ -61,8 +61,8 @@ Feature: The relay's mailbox tells the app what changed on Strava
     When the athlete deauthorizes ridrs on Strava
     And ridrs restarted
     And I reload the UI
-    And I press "Profile"
-    Then the Me area shows "Strava · Not connected"
+    And I open Data & connections in the settings
+    Then Data & connections shows "Strava · Not connected"
     And the secret store holds no Strava tokens
     And no app file holds what was read from Strava
     And the relay forgot the Strava device
@@ -72,8 +72,8 @@ Feature: The relay's mailbox tells the app what changed on Strava
 
   Scenario: Disconnecting deletes the registration at the relay
     When I press Back
-    And I press "Profile"
+    And I open Data & connections in the settings
     And I press "Disconnect Strava"
-    Then the Me area shows "Strava · Not connected"
+    Then Data & connections shows "Strava · Not connected"
     And the relay forgot the Strava device
     And the secret store holds no keys and no device id of the Strava mailbox

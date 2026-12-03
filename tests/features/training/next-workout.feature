@@ -4,12 +4,12 @@ Feature: The planned workout in the next ride on the Ride page
   cycling workout: today's in it, else the next one of the next 14 days. It shows the day, the
   name, the duration, the training load and, when intervals.icu has its steps, a chart of the
   workout. The keyboard reaches its Start (AGENTS.md rule 12). The plan loads at start, after a
-  saved ride and on Refresh in the Me area. Offline, the last plan is shown and marked as such.
+  saved ride and on Refresh in Data & connections. Offline, the last plan is shown and marked as such.
 
   Here intervals.icu, the browser and the secret store are simulated.
 
   Background:
-    Given the ridrs plugins "activity-session, ui-main-screen, planner-intervals-icu, ui-training-plan, ui-workout-chart, ui-next-ride, ui-area-me" together with the simulated intervals.icu
+    Given the ridrs plugins "activity-session, ui-main-screen, planner-intervals-icu, ui-training-plan, ui-workout-chart, ui-next-ride, ui-area-me, ui-settings" together with the simulated intervals.icu
     And intervals.icu knows the athlete "Alex Rider" with an FTP of 250 W and a weight of 72 kg
     And the secret store holds a token for intervals.icu
     And the local time is "2026-11-04 08:00"
@@ -122,7 +122,7 @@ Feature: The planned workout in the next ride on the Ride page
     And intervals.icu plans:
       | date       | type | name         | duration | load |
       | 2026-11-04 | Ride | Threshold 20 | 1h       | 80   |
-    When I refresh the plan of intervals.icu in Me
+    When I refresh the plan of intervals.icu in the settings
     Then the next ride shows the planned workout:
       | name | Threshold 20 |
 
@@ -149,4 +149,4 @@ Feature: The planned workout in the next ride on the Ride page
     When the ridrs UI is shown
     Then the next ride shows the planned workout:
       | name | Tempo 40 |
-    And the intervals.icu account in Me shows "Offline"
+    And the intervals.icu account in the settings shows "Offline"

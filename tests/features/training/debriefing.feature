@@ -181,7 +181,7 @@ Feature: The activity menu over a ride and saving or deleting a finished ride
     And I start a free ride
     And I press "Menu"
     And I press "Finish ride"
-    And the debriefing shows "Save keeps the ride on this device. Connect intervals.icu in Me to upload rides."
+    And the debriefing shows "Save keeps the ride on this device. Connect intervals.icu under Settings → Data & connections to upload rides."
     When I press "Save"
     Then the "main" screen is shown
     And intervals.icu received no upload

@@ -19,9 +19,9 @@ Feature: The relay's mailbox tells the app what changed in intervals.icu
     And the local time is "2026-11-04 08:00"
     And the host has started
     And the ridrs UI is shown
-    When I press "Connect intervals.icu" in Me
+    When I press "Connect intervals.icu" in the settings
     And the athlete approves the sign-in
-    Then the intervals.icu account in Me shows "Connected as Alex Rider"
+    Then the intervals.icu account in the settings shows "Connected as Alex Rider"
 
   Scenario: Signing in registers the device, with the token sent once and the keys kept secret
     Then the relay registered a device
@@ -132,12 +132,12 @@ Feature: The relay's mailbox tells the app what changed in intervals.icu
     Given the relay cannot be reached
     And ridrs restarted
     And I reload the UI
-    Then the intervals.icu account in Me shows "Connected as Alex Rider"
+    Then the intervals.icu account in the settings shows "Connected as Alex Rider"
     And the next ride shows the planned workout:
       | name | Threshold 20 |
 
   Scenario: Disconnecting tells the relay and drops the keys
-    When I press "Profile"
+    When I open Data & connections in the settings
     And I press "Disconnect intervals.icu"
     Then the relay forgot the device
     And the secret store holds no keys and no device id of the mailbox
@@ -163,7 +163,7 @@ Feature: The relay's mailbox tells the app what changed in intervals.icu
     And the relay forgets the requests so far
     And ridrs restarted
     And I reload the UI
-    Then the intervals.icu account in Me shows "Connected as Alex Rider"
+    Then the intervals.icu account in the settings shows "Connected as Alex Rider"
     And the relay received 2 requests "GET /updates"
     And the secret store still holds the keys and the device id of the mailbox
 
@@ -178,9 +178,9 @@ Feature: The relay's mailbox tells the app what changed in intervals.icu
     And the local time is "2026-11-04 10:00"
     And ridrs restarted
     And I reload the UI
-    And I press "Reconnect intervals.icu" in Me
+    And I press "Reconnect intervals.icu" in the settings
     When the athlete approves the sign-in
-    Then the intervals.icu account in Me shows "Connected as Alex Rider"
+    Then the intervals.icu account in the settings shows "Connected as Alex Rider"
     And the relay registered 2 devices
     And the relay deleted the noted device
     And the mailbox has other keys and another device id than noted

@@ -17,7 +17,7 @@ import { messages } from './i18n/index.ts';
 const SERVICE = 'strava';
 
 /**
- * Horizontal integration card in Connected services (ADR 0132); the connect button keeps Strava's
+ * Horizontal integration card on the Data & connections tab of the settings (ADR 0132, ADR 0140); the connect button keeps Strava's
  * brand orange (`#fc4c02`). Class names carry the plugin's prefix; plugins share no code.
  */
 const CSS = `

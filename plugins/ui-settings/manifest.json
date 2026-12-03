@@ -45,7 +45,17 @@
     "screens": [
       {
         "id": "settings",
-        "export": "SettingsScreen"
+        "export": "SettingsScreen",
+        "extensionPoints": [
+          "settings/connection"
+        ]
+      },
+      {
+        "id": "settings-connections",
+        "export": "SettingsConnectionsScreen",
+        "extensionPoints": [
+          "settings/connection"
+        ]
       }
     ],
     "contributions": [

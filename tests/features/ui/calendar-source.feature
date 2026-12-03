@@ -6,7 +6,7 @@ Feature: The rider chooses where the planned workouts come from
   has a row "Planned workouts" beside the athlete profile's, and the next ride on the Ride page
   follows the chosen source. Until the rider chooses, a service whose account they connected
   is the source, also when they connect it later; without one, ridrs on this device is, and the account
-  in the Me area still offers to connect the service.
+  in Data & connections still offers to connect the service.
 
   Here intervals.icu, the browser and the secret store are simulated. It is Wednesday 4 November
   2026; the Training area starts with workouts on Tuesday, Thursday and Saturday.
@@ -35,7 +35,7 @@ Feature: The rider chooses where the planned workouts come from
     And the ridrs UI is shown
     Then the next ride reads "No workout planned"
     And the next ride reads "ridrs (this device)"
-    And the intervals.icu account in Me offers a "Connect intervals.icu" button
+    And the intervals.icu account in the settings offers a "Connect intervals.icu" button
 
   Scenario: A workout the rider schedules in the Training area is the next workout
     Given the host has started
@@ -52,7 +52,7 @@ Feature: The rider chooses where the planned workouts come from
     Given the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown
-    When I press "Connect intervals.icu" in Me
+    When I press "Connect intervals.icu" in the settings
     And the athlete approves the sign-in
     Then the next ride shows the planned workout:
       | name | Threshold 20 |
@@ -80,7 +80,7 @@ Feature: The rider chooses where the planned workouts come from
     And I press the chip "ridrs (this device)" of the row "Planned workouts"
     And I press Back
     Then the next ride reads "No workout planned"
-    And the intervals.icu account in Me offers no "Connect intervals.icu" button
+    And the intervals.icu account in the settings offers no "Connect intervals.icu" button
     When I press "Settings"
     And I press the chip "intervals.icu" of the row "Planned workouts"
     And I press Back

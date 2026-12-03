@@ -54,7 +54,7 @@ Feature: The Training area shows the workouts that were done
     Then intervals.icu received the ride's FIT file as an activity with the session as its external id
     And the "main" screen is shown
     When intervals.icu has the uploaded ride as an activity named "Evening spin"
-    And I refresh the plan of intervals.icu in Me
+    And I refresh the plan of intervals.icu in the settings
     And I press "Training"
     Then the calendar day "Wednesday" shows 1 done ride
     And the calendar day "Wednesday" shows "Evening spin" as done
@@ -139,7 +139,7 @@ Feature: The Training area shows the workouts that were done
     Then intervals.icu received the ride's FIT file as an activity with the session as its external id
     And the "main" screen is shown
     When intervals.icu has the uploaded ride as an activity named "Evening spin"
-    And I refresh the plan of intervals.icu in Me
+    And I refresh the plan of intervals.icu in the settings
     And I press "Training"
     And the simulated intervals.icu forgets the requests so far
     And I drag the ride "Evening spin" into the bin

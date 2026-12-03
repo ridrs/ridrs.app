@@ -23,9 +23,9 @@ Feature: The Me area writes the athlete profile to intervals.icu
     And the ridrs UI is shown
 
   Scenario: Connecting asks for the scopes of the writes
-    When I press "Profile"
+    When I open Data & connections in the settings
     And I press "Disconnect intervals.icu"
-    And I press "Connect intervals.icu" in Me
+    And I press "Connect intervals.icu" in the settings
     Then the browser was opened at "https://intervals.icu/oauth/authorize" with:
       | scope | SETTINGS:WRITE,CALENDAR:WRITE,WELLNESS:WRITE,LIBRARY:READ,ACTIVITY:WRITE |
 
@@ -94,7 +94,10 @@ Feature: The Me area writes the athlete profile to intervals.icu
     And I press "Save"
     Then the FTP reads "250 W"
     And the weight reads "72.5 kg"
-    And the Me area offers a "Reconnect intervals.icu" button
+    And the Me header shows the data source "intervals.icu" as "Not connected"
+    When I press "Discard"
+    And I press Back
+    Then Data & connections offers a "Reconnect intervals.icu" button
     And the secret store holds no intervals.icu token
     And the latest athlete handed to the next ride is from "intervals.icu" with an FTP of 250 W and a weight of 72 kg
 
@@ -106,9 +109,13 @@ Feature: The Me area writes the athlete profile to intervals.icu
     And I press "Raise Weight"
     And I press "Save"
     And intervals.icu accepts writes
-    And I press "Reconnect intervals.icu" in Me
+    And I press "Data & connections"
+    And I press "Reconnect intervals.icu" in the settings
     And the athlete approves the sign-in
-    Then the Me area shows "Connected as Alex Rider"
+    Then Data & connections shows "Connected as Alex Rider"
+    When I press Back
+    And I press "Profile"
+    Then the weight reads "72.5 kg"
     And the button "Save" is enabled
     When I press "Save"
     Then the weight reads "72.5 kg"

@@ -30,7 +30,7 @@ Feature: The buttons of the controller, and where to change them
 
   Scenario: The settings have a tab for the controller with its default buttons
     When I press "Settings"
-    Then the settings offer the tabs "General, Controller"
+    Then the settings offer the tabs "General, Data & connections, Controller"
     When I open the tab "Controller"
     Then the controller bindings are:
       | command         | button |

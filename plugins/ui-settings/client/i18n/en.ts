@@ -112,7 +112,10 @@ export const en = {
     rest: 'Some media still lies in the place before. You can use it from there.',
     notConnected: 'Not connected. Connect the drive and restart ridrs.',
   },
-  tabs: { general: 'General', controller: 'Controller', plugins: 'Plugins' },
+  connections: 'Connected services',
+  connectionsIntro:
+    'Connect the services ridrs reads your profile, plan and rides from, and uploads finished rides to.',
+  tabs: { general: 'General', connections: 'Data & connections', controller: 'Controller', plugins: 'Plugins' },
   plugins: {
     intro: 'The plugins of ridrs and the ones you installed. Drag the ZIP of a plugin onto the window to install it.',
     bundled: 'part of ridrs',

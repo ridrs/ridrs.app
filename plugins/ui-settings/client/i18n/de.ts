@@ -114,7 +114,10 @@ export const de: Messages = {
     rest: 'Einige Medien liegen noch am vorigen Ort. Du kannst sie von dort weiter nutzen.',
     notConnected: 'Nicht verbunden. Schließ das Laufwerk an und starte ridrs neu.',
   },
-  tabs: { general: 'Allgemein', controller: 'Controller', plugins: 'Plugins' },
+  connections: 'Verbundene Dienste',
+  connectionsIntro:
+    'Verbinde die Dienste, aus denen ridrs Profil, Plan und Fahrten liest und an die es fertige Fahrten hochlädt.',
+  tabs: { general: 'Allgemein', connections: 'Daten & Verbindungen', controller: 'Controller', plugins: 'Plugins' },
   plugins: {
     intro: 'Die Plugins von ridrs und die, die du installiert hast. Zieh das ZIP eines Plugins auf das Fenster, um es zu installieren.',
     bundled: 'Teil von ridrs',

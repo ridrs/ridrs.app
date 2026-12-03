@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 /**
- * The training plan's connection card in Me (ADR 0132): horizontal navy card, brand mark, green
+ * The training plan's connection card in the settings (ADR 0132, ADR 0140): horizontal navy card, brand mark, green
  * status indicator, cyan for information, amber for warn. Class names carry the plugin's prefix.
  */
 export const COLORS = {

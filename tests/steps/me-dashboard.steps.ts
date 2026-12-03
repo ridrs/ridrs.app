@@ -112,3 +112,23 @@ Then(
     });
   },
 );
+
+Then(
+  'the Me header shows the data source {string} as {string}',
+  async function (this: RidrsWorld, provider: string, state: string) {
+    await waitFor(() => {
+      const header = shownScreen(this).querySelector<HTMLElement>('[data-testid="me-header"]');
+      assert.ok(header, 'Expected the Me profile header');
+      const source = within(header).getByRole('group', { name: /^(Data source|Datenquelle)$/ });
+      assert.equal(within(source).getByTestId('me-source-provider').textContent, provider);
+      assert.equal(within(source).getByTestId('me-source-state').textContent, state);
+    });
+  },
+);
+
+Then('the tab {string} is selected', async function (this: RidrsWorld, name: string) {
+  await waitFor(() => {
+    const tab = within(shownScreen(this)).getByRole('tab', { name });
+    assert.equal(tab.getAttribute('aria-selected'), 'true');
+  });
+});

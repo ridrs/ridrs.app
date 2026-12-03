@@ -52,7 +52,7 @@ export const en = {
   saveUploadsMany: (services: string) => `Save uploads the ride to ${services}.`,
   saveKeepsAlone: 'Save keeps the ride on this device.',
   saveKeepsConnect: (services: string) =>
-    `Save keeps the ride on this device. Connect ${services} in Me to upload rides.`,
+    `Save keeps the ride on this device. Connect ${services} under Settings → Data & connections to upload rides.`,
   deleteQuestion: 'Are you sure?',
   deleteWarning: 'This ride will be permanently deleted.',
   yes: 'Yes',

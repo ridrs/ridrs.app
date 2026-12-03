@@ -5,8 +5,9 @@ Feature: The Me page as a performance profile dashboard
   riding time; no distance, which the providers' rides do not carry) with the Progress and FTP
   panel (prominent FTP, weight, maximum heart rate and W/kg, no rating of the rider's level).
   Below it, Power zones and Heart rate zones stand side
-  by side as compact colour-coded tables until Edit opens their editors. At the bottom, Connected
-  services spans the full width with horizontal integration cards and Manage connections.
+  by side as compact colour-coded tables until Edit opens their editors. The page ends there: the
+  header names the profile's one data source and its state, and a cog opens Data & connections in
+  the settings, where the services are connected (ADR 0140).
 
   Background:
     Given the ridrs plugins "activity-session, recording-session, export-fit, history-ridrs, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-settings, ui-area-me, profile-local, planner-intervals-icu, ui-training-plan, planner-strava, ui-strava, ui-next-ride" together with the simulated intervals.icu and Strava
@@ -87,17 +88,44 @@ Feature: The Me page as a performance profile dashboard
     When I press "Save"
     Then the power zone overview row 3 reads "3", "Tempo" and "up to 230 W" with a zone colour
 
-  Scenario: Manage connections in Connected services opens Settings
+  Scenario: The header names the one data source of the profile, and its cog opens Data & connections
     Given the secret store holds valid Strava tokens
     And the secret store holds a token for intervals.icu
     And the host has started
+    And the athlete profile of "intervals.icu" is in use
     And the main screen is 1400 px wide
     And the ridrs UI is shown
     When I press "Profile"
-    Then the Me area shows "Strava · Connected as Alex Rider"
-    And the Me area shows "intervals.icu · Connected as Alex Rider"
-    When I press "Manage connections"
-    Then the "settings" screen is shown in a dialog over the "main" screen
+    Then the Me header shows the data source "intervals.icu" as "Connected"
+    And the page shows no "Strava"
+    And the page shows no "Connected services"
+    And the page shows no "Manage connections"
+    And the page shows no "sync"
+    And the page offers a "Data & connections" button
+    When I press "Data & connections"
+    Then the "settings-connections" screen is shown in a dialog over the "main" screen
+    And the tab "Data & connections" is selected
+    And Data & connections shows "Strava · Connected as Alex Rider"
+    And Data & connections shows "intervals.icu · Connected as Alex Rider"
+
+  Scenario: The header follows the chosen source, never a fixed service
+    Given the secret store holds valid Strava tokens
+    And the secret store holds a token for intervals.icu
+    And the rider chose the athlete profile of "strava"
+    And the host has started
+    And the athlete profile of "strava" is in use
+    And the main screen is 1400 px wide
+    And the ridrs UI is shown
+    When I press "Profile"
+    Then the Me header shows the data source "Strava" as "Connected"
+    And the page shows no "intervals.icu"
+
+  Scenario: Without an account the header shows the profile on this device
+    Given the host has started
+    And the main screen is 1400 px wide
+    And the ridrs UI is shown
+    When I press "Profile"
+    Then the Me header shows the data source "ridrs (this device)" as "Local"
 
   Scenario: The redesigned Me dashboard speaks German
     Given the athlete profile on this device holds an FTP of 250 W and an LTHR of 170 bpm
@@ -113,4 +141,5 @@ Feature: The Me page as a performance profile dashboard
     And the page offers a "Profil bearbeiten" button
     And the page offers a "Leistungszonen bearbeiten" button
     And the page offers a "Herzfrequenzzonen bearbeiten" button
-    And the page offers a "Verbindungen verwalten" button
+    And the page offers a "Daten & Verbindungen" button
+    And the Me header shows the data source "ridrs (dieses Gerät)" as "Lokal"

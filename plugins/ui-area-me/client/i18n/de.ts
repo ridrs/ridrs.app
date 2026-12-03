@@ -16,7 +16,6 @@ export const de: Messages = {
   editProfile: 'Profil bearbeiten',
   editPowerZones: 'Leistungszonen bearbeiten',
   editHeartRateZones: 'Herzfrequenzzonen bearbeiten',
-  manageConnections: 'Verbindungen verwalten',
   noZones: 'Keine Zonen konfiguriert.',
   lower: (name: string) => `${name} verringern`,
   raise: (name: string) => `${name} erhöhen`,
@@ -28,8 +27,11 @@ export const de: Messages = {
   weight: 'Gewicht',
   maxHeartRate: 'Max. HF',
   thisDevice: 'ridrs (dieses Gerät)',
+  dataSource: 'Datenquelle',
+  dataConnections: 'Daten & Verbindungen',
+  sourceLocal: 'Lokal',
+  sourceStatus: { ready: 'Verbunden', offline: 'Offline', unavailable: 'Nicht verbunden', loading: 'Verbinde…' },
   wattsPerKg: (ratio: string) => `${ratio} W/kg.`,
-  fromSource: (source: string) => `Von ${source}.`,
   readOnly: (source: string) => `${source} kann hier nicht geändert werden.`,
   weightOnlyWritable: (source: string) => `Auf ${source} kann nur das Gewicht geändert werden.`,
   refused: (source: string, reason: 'read-only' | 'unreachable') =>
@@ -37,7 +39,6 @@ export const de: Messages = {
       ? `${source} kann hier nicht geändert werden.`
       : `${source} war nicht erreichbar: Der Wert bleibt, wie er war.`,
   rideUses: 'Die nächste Fahrt nutzt dein Gewicht; die FTP bestimmt deine Trainingsziele.',
-  connected: 'Verbundene Dienste',
   zones: 'Trainingszonen',
   powerZones: 'Leistungszonen',
   heartRateZones: 'Herzfrequenzzonen',

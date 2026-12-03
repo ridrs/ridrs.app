@@ -486,7 +486,34 @@ function UploadTargetsRow({ ctx, name }: { readonly ctx: UiContext; readonly nam
 }
 
 /** The tabs of the settings, in this order. */
-const TABS = ['general', 'controller', 'plugins'] as const;
+const TABS = ['general', 'connections', 'controller', 'plugins'] as const;
+
+/**
+ * Where services such as Strava and intervals.icu are connected and disconnected (ADR 0140):
+ * other plugins contribute their account cards to the Data & connections tab.
+ */
+const CONNECTION_SLOT = 'settings/connection';
+
+const CONNECTIONS_CSS = `
+.st-connections { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+.st-connections > [data-contribution] { display: flex; min-width: 0; }
+.st-connections > [data-contribution] > * { flex: 1 1 auto; min-width: 0; }
+`;
+
+/** The services' account cards, mounted from the \`settings/connection\` extension point. */
+function ConnectionsTab({ ctx }: { readonly ctx: UiContext }) {
+  const text = useMessages(ctx, messages);
+  const slot = useRef<HTMLDivElement>(null);
+  useEffect(() => (slot.current ? ctx.slot(CONNECTION_SLOT, slot.current) : undefined), [ctx]);
+  return (
+    <section className="pv-section">
+      <style>{CONNECTIONS_CSS}</style>
+      <h2>{text.connections}</h2>
+      <p className="pv-muted">{text.connectionsIntro}</p>
+      <div ref={slot} className="st-connections" data-testid="slot-settings-connection" />
+    </section>
+  );
+}
 
 type Tab = (typeof TABS)[number];
 
@@ -523,7 +550,7 @@ function Tabs({
   );
 }
 
-function SettingsView({ ctx }: { readonly ctx: UiContext }) {
+function SettingsView({ ctx, initialTab = 'general' }: { readonly ctx: UiContext; readonly initialTab?: Tab }) {
   const text = useMessages(ctx, messages);
   const [state, change] = useSettings(ctx);
   const [advanced, setAdvanced] = useState(false);
@@ -532,7 +559,7 @@ function SettingsView({ ctx }: { readonly ctx: UiContext }) {
   const [licenses, setLicenses] = useState(false);
   const [chosen, setChosen] = useState<Chosen>();
   const riding = useRiding(ctx);
-  const [tab, setTab] = useState<Tab>('general');
+  const [tab, setTab] = useState<Tab>(initialTab);
   // The plugins page where the plugin manager lists plugins (ADR 0106).
   const plugins = useStateEntries(ctx, pluginsState).size > 0;
   const tabs = TABS.filter((each) => each !== 'plugins' || plugins);
@@ -677,6 +704,7 @@ function SettingsView({ ctx }: { readonly ctx: UiContext }) {
               <p className="pv-muted">{text.placeholder}</p>
           </>
         ) : null}
+        {tab === 'connections' ? <ConnectionsTab ctx={ctx} /> : null}
         {tab === 'controller' ? <ControllerTab ctx={ctx} backRef={tabBack} /> : null}
         {tab === 'plugins' ? <PluginsTab ctx={ctx} /> : null}
       </div>
@@ -701,6 +729,8 @@ function SettingsView({ ctx }: { readonly ctx: UiContext }) {
 }
 
 export const SettingsScreen = reactComponent((ctx) => <SettingsView ctx={ctx} />);
+/** The settings opened on Data & connections, as other screens link there (ADR 0140). */
+export const SettingsConnectionsScreen = reactComponent((ctx) => <SettingsView ctx={ctx} initialTab="connections" />);
 function SettingsActionView({ ctx }: { readonly ctx: UiContext }) {
   const text = useMessages(ctx, messages);
   return <ActionButton ctx={ctx} screen="settings" label={text.title} icon={SETTINGS} />;

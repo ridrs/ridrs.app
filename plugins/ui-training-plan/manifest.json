@@ -13,7 +13,7 @@
     "contributions": [
       {
         "id": "intervals-connection",
-        "extensionPoint": "me/connection",
+        "extensionPoint": "settings/connection",
         "export": "IntervalsConnection"
       }
     ],

@@ -90,7 +90,7 @@ function RefreshButton({ ctx, text }: { readonly ctx: UiContext; readonly text: 
 }
 
 /**
- * The account of intervals.icu in the Me area: horizontal integration card with its state,
+ * The account of intervals.icu on the Data & connections tab of the settings (ADR 0140): horizontal integration card with its state,
  * Connect or Reconnect, Refresh and Disconnect (ADR 0132).
  */
 function IntervalsConnectionView({ ctx }: { readonly ctx: UiContext }) {
