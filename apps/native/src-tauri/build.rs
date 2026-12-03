@@ -15,6 +15,9 @@ fn build_refine() {
     let arch = if target.starts_with("aarch64") { "arm64" } else { "x86_64" };
     std::fs::create_dir_all("binaries").expect("binaries/");
     let out = format!("binaries/ridrs-refine-{target}");
+    // For the tests that run the program (video_interpolate.rs).
+    let manifest = std::env::var("CARGO_MANIFEST_DIR").unwrap_or_default();
+    println!("cargo:rustc-env=RIDRS_REFINE_PROGRAM={manifest}/{out}");
     let fresh = Path::new(&out).metadata().and_then(|m| m.modified()).ok()
         > Path::new("helpers/ridrs-refine.swift").metadata().and_then(|m| m.modified()).ok();
     if fresh {

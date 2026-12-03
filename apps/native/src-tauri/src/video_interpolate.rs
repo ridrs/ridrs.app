@@ -145,4 +145,100 @@ mod tests {
         assert_eq!(reason("", Some(3)), "ridrs-refine ended with 3");
         assert_eq!(reason("", None), "ridrs-refine ended with a signal");
     }
+
+    /// The boxes in `data[from..to]`: type, payload start, end.
+    fn boxes(data: &[u8], from: usize, to: usize) -> Vec<([u8; 4], usize, usize)> {
+        let mut found = Vec::new();
+        let mut at = from;
+        while at + 8 <= to {
+            let size = u32::from_be_bytes(data[at..at + 4].try_into().unwrap()) as usize;
+            let kind: [u8; 4] = data[at + 4..at + 8].try_into().unwrap();
+            let (header, size) = match size {
+                1 => (16, u64::from_be_bytes(data[at + 8..at + 16].try_into().unwrap()) as usize),
+                0 => (8, to - at),
+                size => (8, size),
+            };
+            found.push((kind, at + header, at + size));
+            at += size;
+        }
+        found
+    }
+
+    /// Moves the `k`th fragment of a fragmented MP4 `k · gap` s later on its timeline (`tfdt`), as
+    /// the 1 ms that a 6.005 s fragment of YouTube's VP9 lacks on its 6.006 s, made larger.
+    fn spread_fragments(data: &mut [u8], gap: f64) {
+        let top = boxes(data, 0, data.len());
+        let moov = top.iter().find(|b| &b.0 == b"moov").unwrap();
+        let mdhd = [b"trak", b"mdia", b"mdhd"].iter().fold((moov.1, moov.2), |(from, to), kind| {
+            let child = boxes(data, from, to).into_iter().find(|b| &b.0 == *kind).unwrap();
+            (child.1, child.2)
+        });
+        let timescale_at = mdhd.0 + if data[mdhd.0] == 1 { 20 } else { 12 };
+        let timescale = u32::from_be_bytes(data[timescale_at..timescale_at + 4].try_into().unwrap());
+        let moofs: Vec<_> = top.iter().filter(|b| &b.0 == b"moof").map(|b| (b.1, b.2)).collect();
+        for (k, (from, to)) in moofs.into_iter().enumerate() {
+            for traf in boxes(data, from, to).into_iter().filter(|b| &b.0 == b"traf") {
+                for tfdt in boxes(data, traf.1, traf.2).into_iter().filter(|b| &b.0 == b"tfdt") {
+                    let shift = (k as f64 * gap * timescale as f64).round() as u64;
+                    let at = tfdt.1 + 4;
+                    if data[tfdt.1] == 1 {
+                        let time = u64::from_be_bytes(data[at..at + 8].try_into().unwrap()) + shift;
+                        data[at..at + 8].copy_from_slice(&time.to_be_bytes());
+                    } else {
+                        let time = u32::from_be_bytes(data[at..at + 4].try_into().unwrap()) + shift as u32;
+                        data[at..at + 4].copy_from_slice(&time.to_be_bytes());
+                    }
+                }
+            }
+        }
+    }
+
+    /// Real ffmpeg and frame rate conversion (skipped without them): the stretch's times are those
+    /// of the container's timeline, which a fragmented MP4 gives by each fragment's `tfdt`, as the
+    /// frame player reads it, not the sum of the sample durations before it, as AVFoundation does.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn the_stretch_has_the_times_of_the_fragments() {
+        let program = env!("RIDRS_REFINE_PROGRAM");
+        let folder = std::env::temp_dir().join(format!("ridrs-refine-tfdt-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        // Without B-frames: every sample is shown at its decode time, the first at 0.
+        for (name, codec) in [("h264", ["-c:v", "libx264", "-bf", "0"]), ("vp9", ["-c:v", "libvpx-vp9", "-row-mt", "1"])] {
+            let video = folder.join(format!("{name}.mp4"));
+            let made = Command::new("ffmpeg")
+                .args(["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=30", "-t", "5"])
+                .args(codec)
+                .args(["-g", "30", "-movflags", "frag_keyframe+empty_moov+default_base_moof"])
+                .arg(&video)
+                .status()
+                .is_ok_and(|status| status.success());
+            if !made {
+                eprintln!("skipped: ffmpeg cannot make the {name} video");
+                continue;
+            }
+            // Fragments of 1 s at 0, 1.5, 3, 4.5 and 6 s: 1 to 1.5 s, 2.5 to 3 s, … have no frames.
+            let mut bytes = std::fs::read(&video).unwrap();
+            spread_fragments(&mut bytes, 0.5);
+            std::fs::write(&video, bytes).unwrap();
+            let out = folder.join(format!("{name}-refined.mp4"));
+            let run = Command::new(program)
+                .args(["--video".as_ref(), video.as_os_str()])
+                .args(["--from", "2.6", "--to", "3.5", "--factor", "2", "--out"])
+                .arg(&out)
+                .output()
+                .unwrap();
+            let stderr = String::from_utf8_lossy(&run.stderr);
+            if stderr.contains("cannot compute in-between frames") {
+                eprintln!("skipped: {}", stderr.trim());
+                return;
+            }
+            assert!(run.status.success(), "{name}: {stderr}");
+            let done = String::from_utf8_lossy(&run.stdout).lines().rev().find_map(|line| serde_json::from_str::<Report>(line).ok());
+            let Some(Report::Done { from, to }) = done else { panic!("{name}: no stretch") };
+            // The first frame at or after 2.6 s is the third fragment's first, at 3 s.
+            assert!((from - 3.0).abs() < 0.002 && (to - 3.5).abs() < 0.002, "{name}: from {from}, to {to}");
+        }
+        let _ = std::fs::remove_dir_all(&folder);
+    }
 }
