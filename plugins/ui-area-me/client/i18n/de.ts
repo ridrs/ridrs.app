@@ -5,11 +5,8 @@ import type { Messages } from './en.ts';
 /** The Me area's texts in German (ADR 0072). */
 export const de: Messages = {
   title: 'Ich',
-  intro: 'Dein Profil, deine Zonen und deine Fahrten.',
+  intro: 'Dein Profil und deine Zonen.',
   profile: 'Profil',
-  rideStats: 'Fahrtenübersicht',
-  totalRides: 'Fahrten',
-  totalRidingTime: 'Fahrzeit',
   wkg: 'W/kg',
   noZones: 'Keine Zonen konfiguriert.',
   lower: (name: string) => `${name} verringern`,

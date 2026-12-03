@@ -37,34 +37,6 @@ Then(
   },
 );
 
-Then(
-  'the Me ride statistics show {string} rides and {string} riding time',
-  async function (this: RidrsWorld, rides: string, time: string) {
-    await waitFor(() => {
-      const screen = shownScreen(this);
-      assert.deepEqual(
-        [
-          within(screen).getByTestId('stat-rides').textContent,
-          within(screen).getByTestId('stat-time').textContent,
-        ],
-        [rides, time],
-      );
-    });
-  },
-);
-
-Then('the Me ride statistics show no distance', async function (this: RidrsWorld) {
-  await waitFor(() => {
-    const screen = shownScreen(this);
-    within(screen).getByTestId('stat-rides');
-    assert.equal(
-      within(screen).queryByTestId('stat-distance') === null,
-      true,
-      'Expected no distance statistic',
-    );
-  });
-});
-
 Then('the W\\/kg ratio reads {string}', async function (this: RidrsWorld, expected: string) {
   await waitFor(() => {
     assert.equal(within(shownScreen(this)).getByTestId('watts-per-kg').textContent, expected);

@@ -11,7 +11,6 @@ import {
   dataSourceState,
   type TrainingAccount,
   trainingAccountState,
-  trainingHistoryState,
 } from '@ridrs/contracts';
 import {
   ActionButton,
@@ -26,7 +25,6 @@ import { defaultHeartRateZones, defaultPowerZones } from '@ridrs/workout';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { messages } from './i18n/index.ts';
 import { MeIcon, type MeIconName } from './icons.tsx';
-import { summarizeRides } from './stats.ts';
 import { ZONES_CSS, ZonesEditor, zonesProblem } from './zones.tsx';
 
 /** From Lucide (ISC, see the folder's LICENSE), painted as a mask in the text colour. */
@@ -87,10 +85,6 @@ const CSS = `${ZONES_CSS}
 .me-source-cog:focus-visible { outline: 2px solid var(--ridrs-focus, var(--ridrs-accent)); outline-offset: 2px; }
 .me-source-cog .me-svg-icon { width: 17px; height: 17px; }
 
-.me-top-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 1.12fr);
-  gap: 18px; align-items: stretch; }
-@container me-page (max-width: 960px) { .me-top-grid { grid-template-columns: minmax(0, 1fr); } }
-
 .me-panel { position: relative; display: flex; flex-direction: column; gap: 14px; padding: 18px 20px;
   border-radius: var(--ridrs-radius); box-shadow: var(--ridrs-edge);
   background:
@@ -110,68 +104,59 @@ const CSS = `${ZONES_CSS}
 .me-icon-badge[data-tone="accent"] { background: rgb(204 255 0 / .11);
   box-shadow: inset 0 0 0 1px rgb(204 255 0 / .26); color: var(--ridrs-accent); }
 
-/* Left top panel: 2 prominent ride statistics */
-.me-stats-card { justify-content: space-between; }
-.me-stats-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0;
-  margin: auto 0; padding: 6px 0; }
-.me-stat-cell { display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
-  padding: 4px 16px; border-left: 1px solid rgb(255 255 255 / .1); min-width: 0; }
-.me-stat-cell:first-child { padding-left: 2px; border-left: 0; }
-.me-stat-cell:last-child { padding-right: 2px; }
-.me-stat-glyph { color: var(--ridrs-info); opacity: .9; }
-.me-stat-glyph .me-svg-icon { width: 20px; height: 20px; }
-.me-stat-num { font: 600 30px/1.05 var(--ridrs-font-display); font-style: italic;
-  color: var(--ridrs-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.me-stat-caption { font: 500 11px/1.2 var(--ridrs-font-mono); color: var(--ridrs-text-muted);
-  letter-spacing: .1em; text-transform: uppercase; }
-@container me-page (max-width: 480px) {
-  .me-stats-row { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .me-stat-cell { flex-direction: row; align-items: center; justify-content: space-between;
-    padding: 8px 0 0; border-left: 0; border-top: 1px solid rgb(255 255 255 / .08); }
-  .me-stat-cell:first-child { padding-top: 0; border-top: 0; }
-  .me-stat-num { margin-left: auto; font-size: 24px; }
-}
-
-/* Right top panel: FTP performance overview & steppers */
-.me-ftp-overview { display: flex; flex-direction: column; gap: 12px; }
-.me-ftp-main { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+/* Progress and FTP (ADR 0141): one panel over the full width, the FTP first and large, weight,
+   maximum heart rate and W/kg beside it. */
+.me-ftp-overview { display: grid; grid-template-columns: minmax(0, 1.35fr) repeat(3, minmax(0, 1fr));
+  align-items: center; }
+.me-ftp-overview > * { min-width: 0; padding: 4px 22px; border-left: 1px solid rgb(255 255 255 / .08); }
+.me-ftp-overview > :first-child { padding-left: 2px; border-left: 0; }
+.me-ftp-overview > :last-child { padding-right: 2px; }
 .me-ftp-hero { display: inline-flex; align-items: baseline; gap: 6px;
-  font: 600 44px/1 var(--ridrs-font-display); font-style: italic; color: var(--ridrs-text);
-  font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+  font: 600 48px/1 var(--ridrs-font-display); font-style: italic; color: var(--ridrs-text);
+  font-variant-numeric: tabular-nums; letter-spacing: -.01em; white-space: nowrap; }
 .me-ftp-unit { font-size: 22px; color: var(--ridrs-accent); font-weight: 500; }
-
-.me-perf-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-  padding-top: 10px; border-top: 1px solid rgb(255 255 255 / .08); }
-.me-perf-item { display: flex; flex-direction: column; gap: 3px; padding: 0 12px;
-  border-left: 1px solid rgb(255 255 255 / .08); min-width: 0; }
-.me-perf-item:first-child { padding-left: 0; border-left: 0; }
-.me-perf-item:last-child { padding-right: 0; }
+.me-perf-item { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .me-perf-key { font: 500 11px/1.2 var(--ridrs-font-mono); color: var(--ridrs-text-muted);
   letter-spacing: .1em; text-transform: uppercase; }
+.me-ftp-key { display: block; margin-bottom: 8px; }
 .me-perf-val { font: 600 17px/1.25 var(--ridrs-font-text); color: var(--ridrs-text);
   font-variant-numeric: tabular-nums; white-space: nowrap; }
+.me-perf-item > .me-perf-val { display: flex; align-items: center; min-height: 40px; }
 .me-perf-val[data-highlight-val] { color: var(--ridrs-accent); }
-
-/* Steppers in place (ADR 0141): the value reads as in a profile, the buttons beside it stay quiet. */
-.me-stepper { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
-.me-step-btn { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; padding: 0;
-  border: 0; border-radius: var(--ridrs-radius-sm); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1);
-  background: rgb(255 255 255 / .03); color: var(--ridrs-text-muted);
-  font: 400 17px/1 var(--ridrs-font-text); cursor: pointer;
-  transition: background var(--ridrs-ease), color var(--ridrs-ease), box-shadow var(--ridrs-ease); }
-.me-step-btn:not(:disabled):hover { background: rgb(204 255 0 / .1); color: var(--ridrs-accent);
-  box-shadow: inset 0 0 0 1px rgb(204 255 0 / .35); }
-.me-step-btn:focus-visible { outline: 2px solid var(--ridrs-focus, var(--ridrs-accent)); outline-offset: 2px; }
-.me-step-btn:disabled { opacity: .22; cursor: default; }
-.me-stepper[data-size="hero"] { gap: 14px; }
-.me-stepper[data-size="hero"] .me-step-btn { width: 36px; height: 36px; font-size: 21px; }
-.me-stepper[data-size="hero"] output { min-width: 4.2ch; text-align: center; }
-.me-stepper[data-size="compact"] output { min-width: 4.6ch; text-align: center; }
-@container me-page (max-width: 560px) {
-  .me-perf-strip { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-  .me-perf-item { flex-direction: row; align-items: center; justify-content: space-between;
-    padding: 0; border-left: 0; }
+@container me-page (max-width: 860px) {
+  .me-ftp-overview { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 16px; }
+  .me-ftp-overview > :first-child { grid-column: 1 / -1; padding: 0 2px 14px;
+    border-bottom: 1px solid rgb(255 255 255 / .08); }
+  .me-ftp-overview > :nth-child(2) { padding-left: 2px; border-left: 0; }
 }
+@container me-page (max-width: 560px) {
+  .me-ftp-overview { grid-template-columns: minmax(0, 1fr); }
+  .me-ftp-overview > * { padding: 0 2px; border-left: 0; }
+  .me-perf-item { flex-direction: row; align-items: center; justify-content: space-between; }
+}
+
+/* Steppers (ADR 0141): a capsule with round minus and plus buttons; the value stays the profile's. */
+.me-stepper { display: inline-flex; align-items: center; gap: 2px; min-width: 0; padding: 3px;
+  border-radius: 999px; background: rgb(6 10 18 / .55);
+  box-shadow: inset 0 0 0 1px rgb(150 180 230 / .14), inset 0 1px 2px rgb(0 0 0 / .35); }
+.me-stepper output { min-width: 5.2ch; padding: 0 6px; text-align: center; }
+.me-step-btn { display: inline-grid; place-items: center; flex: none; width: 32px; height: 32px; padding: 0;
+  border: 0; border-radius: 50%; background: transparent; color: var(--ridrs-text-muted); cursor: pointer;
+  transition: background var(--ridrs-ease), color var(--ridrs-ease), box-shadow var(--ridrs-ease),
+    transform 90ms ease-out; }
+.me-step-btn .me-svg-icon { width: 15px; height: 15px; stroke-width: 2.4; }
+.me-step-btn:not(:disabled):hover { background: rgb(204 255 0 / .14); color: var(--ridrs-accent);
+  box-shadow: 0 0 12px rgb(204 255 0 / .18); }
+.me-step-btn:not(:disabled):active { transform: scale(.9); background: rgb(204 255 0 / .24); }
+.me-step-btn:focus-visible { outline: 2px solid var(--ridrs-focus, var(--ridrs-accent)); outline-offset: 1px; }
+.me-step-btn:disabled { opacity: .28; cursor: default; }
+.me-stepper[data-disabled] { background: transparent; box-shadow: inset 0 0 0 1px rgb(150 180 230 / .07); }
+/* The FTP: its large figure stands alone, the capsule of the two buttons beside it. */
+.me-ftp-step { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.me-ftp-step .me-stepper { padding: 4px; gap: 0; }
+.me-ftp-step .me-step-btn { width: 38px; height: 38px; }
+.me-ftp-step .me-step-btn .me-svg-icon { width: 17px; height: 17px; }
+.me-step-divider { width: 1px; height: 20px; margin: 0 2px; background: rgb(150 180 230 / .16); }
 
 .me-profile-foot { display: flex; flex-direction: column; gap: 8px; margin-top: auto; }
 .me-meta-note { margin: 0; color: var(--ridrs-text-muted); font-size: 12.5px; line-height: 1.4; }
@@ -198,7 +183,9 @@ const CSS = `${ZONES_CSS}
 
 .me-zones-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px;
   align-items: start; }
-@container me-page (max-width: 960px) { .me-zones-grid { grid-template-columns: minmax(0, 1fr); } }
+/* Side by side as long as each table keeps its name, bound and watts (ADR 0141). */
+@container me-page (max-width: 680px) { .me-zones-grid { grid-template-columns: minmax(0, 1fr); } }
+.me-zone-card { container: me-zone-card / inline-size; gap: 10px; padding: 16px 16px 14px; }
 
 `;
 
@@ -345,8 +332,9 @@ function useAthleteProfile(ctx: UiContext) {
 }
 
 /**
- * A value changed in steps with two buttons beside it, usable with arrows and Enter alone. It reads
- * as the value of the profile; the buttons stay quiet (ADR 0141).
+ * A value changed in steps, usable with arrows and Enter alone (ADR 0141): a capsule of round minus
+ * and plus buttons around the value, or, for the large FTP, the value alone and the two buttons in a
+ * capsule beside it.
  */
 function Stepper({
   ctx,
@@ -368,53 +356,39 @@ function Stepper({
   readonly onStep: (direction: 1 | -1) => void;
 }) {
   const text = useMessages(ctx, messages);
-  return (
-    <div className="me-stepper" data-size={size}>
-      <button
-        type="button"
-        className="me-step-btn"
-        aria-label={text.lower(name)}
-        disabled={disabled}
-        onClick={() => onStep(-1)}
-      >
-        −
-      </button>
-      <output className={className} data-testid={testId} aria-label={name}>
-        {value}
-      </output>
-      <button
-        type="button"
-        className="me-step-btn"
-        aria-label={text.raise(name)}
-        disabled={disabled}
-        onClick={() => onStep(1)}
-      >
-        +
-      </button>
-    </div>
+  const button = (direction: 1 | -1) => (
+    <button
+      type="button"
+      className="me-step-btn"
+      aria-label={direction < 0 ? text.lower(name) : text.raise(name)}
+      disabled={disabled}
+      onClick={() => onStep(direction)}
+    >
+      <MeIcon name={direction < 0 ? 'minus' : 'plus'} />
+    </button>
   );
-}
-
-function StatCell({
-  icon,
-  value,
-  caption,
-  testId,
-}: {
-  readonly icon: MeIconName;
-  readonly value: string;
-  readonly caption: string;
-  readonly testId: string;
-}) {
+  const output = (
+    <output className={className} data-testid={testId} aria-label={name}>
+      {value}
+    </output>
+  );
+  if (size === 'hero') {
+    return (
+      <div className="me-ftp-step">
+        {output}
+        <div className="me-stepper" data-disabled={disabled ? '' : undefined}>
+          {button(-1)}
+          <span className="me-step-divider" aria-hidden="true" />
+          {button(1)}
+        </div>
+      </div>
+    );
+  }
   return (
-    <div className="me-stat-cell">
-      <span className="me-stat-glyph">
-        <MeIcon name={icon} />
-      </span>
-      <output className="me-stat-num" data-testid={testId} aria-label={caption}>
-        {value}
-      </output>
-      <span className="me-stat-caption">{caption}</span>
+    <div className="me-stepper" data-disabled={disabled ? '' : undefined}>
+      {button(-1)}
+      {output}
+      {button(1)}
     </div>
   );
 }
@@ -511,7 +485,6 @@ function SourceIndicator({
 function MeAreaView({ ctx }: { readonly ctx: UiContext }) {
   const text = useMessages(ctx, messages);
   const language = useLanguage(ctx);
-  const histories = useStateEntries(ctx, trainingHistoryState);
   const save = useRef<HTMLButtonElement>(null);
 
   const {
@@ -542,7 +515,6 @@ function MeAreaView({ ctx }: { readonly ctx: UiContext }) {
   const maxHeartRate = current('maxHeartRate');
   const powerZones = zones('powerZones');
   const heartRateZones = zones('heartRateZones');
-  const stats = summarizeRides(histories, language);
 
   const canWrite = (field: Stepped | ZoneField): boolean =>
     source === undefined ||
@@ -579,96 +551,85 @@ function MeAreaView({ ctx }: { readonly ctx: UiContext }) {
         <SourceIndicator ctx={ctx} provider={provider} source={source} />
       </header>
 
-      <div className="me-top-grid">
-        <section className="me-panel me-stats-card" aria-label={text.rideStats}>
-          <span data-label>{text.rideStats}</span>
-          <div className="me-stats-row">
-            <StatCell icon="bike" value={stats.rides} caption={text.totalRides} testId="stat-rides" />
-            <StatCell icon="clock" value={stats.ridingTime} caption={text.totalRidingTime} testId="stat-time" />
+      <section className="me-panel me-ftp-card">
+        <div className="me-card-bar">
+          <div className="me-card-heading">
+            <span className="me-icon-badge" data-tone="accent">
+              <MeIcon name="zap" />
+            </span>
+            <h2>{text.progress}</h2>
           </div>
-        </section>
+        </div>
 
-        <section className="me-panel me-ftp-card">
-          <div className="me-card-bar">
-            <div className="me-card-heading">
-              <span className="me-icon-badge" data-tone="accent">
-                <MeIcon name="zap" />
-              </span>
-              <h2>{text.progress}</h2>
-            </div>
+        <div className="me-ftp-overview">
+          <div className="me-ftp-main">
+            <span className="me-perf-key me-ftp-key">{text.ftp}</span>
+            <Stepper
+              ctx={ctx}
+              name={text.ftp}
+              testId="ftp"
+              size="hero"
+              className="me-ftp-hero"
+              value={
+                ftp === undefined ? (
+                  NOT_SET
+                ) : (
+                  <>
+                    <span>{ftp}</span>
+                    <span className="me-ftp-unit"> W</span>
+                  </>
+                )
+              }
+              disabled={!canWrite('ftp')}
+              onStep={(d) => update({ ftp: clamp((current('ftp') ?? FIRST_FTP) + 5 * d, 50, 600) })}
+            />
           </div>
+          <div className="me-perf-item">
+            <span className="me-perf-key">{text.weight}</span>
+            <Stepper
+              ctx={ctx}
+              name={text.weight}
+              testId="weight"
+              className="me-perf-val"
+              value={weightDisplay}
+              disabled={!canWrite('weight')}
+              onStep={(d) => update({ weight: clamp((current('weight') ?? FIRST_WEIGHT) + 0.5 * d, 30, 200) })}
+            />
+          </div>
+          <div className="me-perf-item">
+            <span className="me-perf-key">{text.maxHeartRate}</span>
+            <Stepper
+              ctx={ctx}
+              name={text.maxHeartRate}
+              testId="max-heart-rate"
+              className="me-perf-val"
+              value={maxHrDisplay}
+              disabled={!canWrite('maxHeartRate')}
+              onStep={(d) =>
+                update({ maxHeartRate: clamp((current('maxHeartRate') ?? FIRST_MAX_HEART_RATE) + d, 100, 230) })
+              }
+            />
+          </div>
+          <div className="me-perf-item">
+            <span className="me-perf-key">{text.wkg}</span>
+            <output
+              className="me-perf-val"
+              data-testid="watts-per-kg"
+              data-highlight-val={wattsPerKg ? '' : undefined}
+            >
+              {wkgDisplay}
+            </output>
+          </div>
+        </div>
 
-          <div className="me-ftp-overview">
-            <div className="me-ftp-main">
-              <Stepper
-                ctx={ctx}
-                name={text.ftp}
-                testId="ftp"
-                size="hero"
-                className="me-ftp-hero"
-                value={
-                  ftp === undefined ? (
-                    NOT_SET
-                  ) : (
-                    <>
-                      <span>{ftp}</span>
-                      <span className="me-ftp-unit"> W</span>
-                    </>
-                  )
-                }
-                disabled={!canWrite('ftp')}
-                onStep={(d) => update({ ftp: clamp((current('ftp') ?? FIRST_FTP) + 5 * d, 50, 600) })}
-              />
-            </div>
-            <div className="me-perf-strip">
-              <div className="me-perf-item">
-                <span className="me-perf-key">{text.weight}</span>
-                <Stepper
-                  ctx={ctx}
-                  name={text.weight}
-                  testId="weight"
-                  className="me-perf-val"
-                  value={weightDisplay}
-                  disabled={!canWrite('weight')}
-                  onStep={(d) => update({ weight: clamp((current('weight') ?? FIRST_WEIGHT) + 0.5 * d, 30, 200) })}
-                />
-              </div>
-              <div className="me-perf-item">
-                <span className="me-perf-key">{text.maxHeartRate}</span>
-                <Stepper
-                  ctx={ctx}
-                  name={text.maxHeartRate}
-                  testId="max-heart-rate"
-                  className="me-perf-val"
-                  value={maxHrDisplay}
-                  disabled={!canWrite('maxHeartRate')}
-                  onStep={(d) =>
-                    update({ maxHeartRate: clamp((current('maxHeartRate') ?? FIRST_MAX_HEART_RATE) + d, 100, 230) })
-                  }
-                />
-              </div>
-              <div className="me-perf-item">
-                <span className="me-perf-key">{text.wkg}</span>
-                <output
-                  className="me-perf-val"
-                  data-testid="watts-per-kg"
-                  data-highlight-val={wattsPerKg ? '' : undefined}
-                >
-                  {wkgDisplay}
-                </output>
-              </div>
-            </div>
-          </div>
-
-          <div className="me-profile-foot">
-            {source && (!source.writable || weightOnly) ? (
-              <p className="me-meta-note">
-                {!source.writable ? text.readOnly(sourceName ?? '') : text.weightOnlyWritable(sourceName ?? '')}
-              </p>
-            ) : null}
-          </div>
-        </section>
-      </div>
+        <div className="me-profile-foot">
+          {source && (!source.writable || weightOnly) ? (
+            <p className="me-meta-note">
+              {!source.writable ? text.readOnly(sourceName ?? '') : text.weightOnlyWritable(sourceName ?? '')}
+            </p>
+          ) : null}
+        </div>
+      </section>
 
       <section className="me-block">
         <div className="me-sec-bar">

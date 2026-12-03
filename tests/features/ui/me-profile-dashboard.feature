@@ -1,9 +1,8 @@
 @ui @training
 Feature: The Me page as a performance profile dashboard
   The Me dialog uses the wide studio frame (ADR 0132) without an avatar, personal name or sidebar.
-  Its top row pairs two ride statistics from the merged training history (total rides and total
-  riding time; no distance, which the providers' rides do not carry) with the Progress and FTP
-  panel (prominent FTP, weight, maximum heart rate and W/kg, no rating of the rider's level).
+  It opens with the Progress and FTP panel (prominent FTP, weight, maximum heart rate and W/kg, no
+  rating of the rider's level) and shows no ride statistics (ADR 0141).
   Below it, Power zones and Heart rate zones stand side
   by side as compact colour-coded rows. There is no edit mode (ADR 0141): every value is edited in
   place, in fields that read like the profile, and an open draft is saved or discarded in a bar
@@ -29,21 +28,24 @@ Feature: The Me page as a performance profile dashboard
     And the Me dialog uses the wide frame and shows no avatar or personal name in the profile header
     And the screen shows the heading "Me"
     And the screen is marked as a preview
-    And the page says "Your profile, your zones and your rides."
+    And the page says "Your profile and your zones."
     And the page shows no "Activities"
 
-  Scenario: The ride statistics count unique completed rides and sum their riding time, without a distance
+  Scenario: Me shows no ride statistics, even with rides done
     Given intervals.icu has done:
       | date       | type        | name        | duration | load |
       | 2026-11-01 | Ride        | Endurance   | 90m      | 80   |
       | 2026-11-03 | VirtualRide | Sweet Spot  | 1h       | 75   |
     And the secret store holds a token for intervals.icu
     And the host has started
+    And the athlete profile of "intervals.icu" is in use
     And the main screen is 1400 px wide
     And the ridrs UI is shown
     When I press "Profile"
-    Then the Me ride statistics show "2" rides and "2.5 h" riding time
-    And the Me ride statistics show no distance
+    Then the FTP reads "250 W"
+    And the page shows no "Ride overview"
+    And the page shows no "Total rides"
+    And the page shows no "Riding time"
 
   Scenario: Progress and FTP shows FTP, weight, max HR and W/kg and changes them in place
     Given the athlete profile on this device holds an FTP of 270 W, an LTHR of 170 bpm and a maximum heart rate of 190 bpm
@@ -138,7 +140,7 @@ Feature: The Me page as a performance profile dashboard
     And I press "Schließen"
     And I press "Profil"
     Then the screen shows the heading "Ich"
-    And the page says "Fahrtenübersicht"
+    And the page says "Leistungszonen"
     And the page offers a "FTP erhöhen" button
     And the page offers a "Leistungszone hinzufügen" button
     And the page offers a "Daten & Verbindungen" button

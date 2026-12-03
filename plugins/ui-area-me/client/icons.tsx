@@ -2,8 +2,8 @@
 
 /** Fine-line technical icons for the Me performance dashboard, drawn on a 24 × 24 grid. */
 const PATHS = {
-  bike: 'M5.5 17.5a3.5 3.5 0 1 0 0 .01M18.5 17.5a3.5 3.5 0 1 0 0 .01M15 6a1 1 0 1 0 0-.01M12 17.5V14l-3-3 4-3 2 3h3M5.5 17.5 9 11',
-  clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM12 7v5l3.5 2',
+  minus: 'M6 12h12',
+  plus: 'M12 6v12M6 12h12',
   zap: 'M13.5 2 5 13.5h6L10 22l9-12h-6.5z',
   bars: 'M4 20v-5M9.3 20v-9M14.7 20V7M20 20V4',
   heart:

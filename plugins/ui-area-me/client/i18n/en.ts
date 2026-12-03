@@ -5,11 +5,8 @@ import type { DataSourceStatus } from '@ridrs/contracts';
 /** The Me area's texts in English (ADR 0072): the shape of every language. */
 export const en = {
   title: 'Me',
-  intro: 'Your profile, your zones and your rides.',
+  intro: 'Your profile and your zones.',
   profile: 'Profile',
-  rideStats: 'Ride overview',
-  totalRides: 'Total rides',
-  totalRidingTime: 'Riding time',
   wkg: 'W/kg',
   noZones: 'No zones configured.',
   lower: (name: string) => `Lower ${name}`,

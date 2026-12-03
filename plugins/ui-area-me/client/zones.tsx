@@ -132,12 +132,11 @@ export const ZONES_CSS = `
 .me-zone-action:focus-visible { outline: 2px solid var(--ridrs-focus, var(--ridrs-accent)); outline-offset: 2px;
   border-radius: 3px; }
 .me-zone-action:disabled { opacity: .4; cursor: default; }
-@container me-page (max-width: 560px) {
-  .me-zone, .me-zones[data-kind="heartRate"] .me-zone { grid-template-columns: 18px 10px minmax(0, 1fr) 104px 22px; }
+/* The rows follow the width of their table, not of the page: a narrow table drops the watts. */
+@container me-zone-card (max-width: 400px) {
+  .me-zone { grid-template-columns: 18px 10px minmax(0, 1fr) 104px 22px; }
   .me-zone-absolute { display: none; }
 }
-[data-breakpoint="compact"] .me-zone { grid-template-columns: 18px 10px minmax(0, 1fr) 104px 22px; }
-[data-breakpoint="compact"] .me-zone-absolute { display: none; }
 `;
 
 /** The problem of a list of zones as the contract finds it, or undefined for a valid one. */
