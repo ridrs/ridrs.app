@@ -41,6 +41,7 @@ import {
   ZWIFT_RIDE_NOTIFY_CHARACTERISTIC_UUID,
   ZWIFT_TRAINER_RESPONSE_CHARACTERISTIC_UUID,
   ZWIFT_TRAINER_SERVICE_UUID,
+  workoutHaltChangedEvent,
 } from '@ridrs/contracts';
 import { CONTROL_DEFAULTS, FtmsTrainerControl } from './control.ts';
 import { encodeCommand } from './control-point.ts';
@@ -198,7 +199,23 @@ export default definePlugin({
     ctx.events.subscribe(activityEquipmentEvent, ({ payload }) => {
       frozen = payload;
     });
+    let session: string | undefined;
     ctx.events.subscribe(activityStateChangedEvent, ({ payload }) => {
+      if (payload.state === 'idle') {
+        session = undefined;
+        control.workoutHalted(false);
+        return;
+      }
+      if (payload.state === 'finished') {
+        session = undefined;
+        control.workoutHalted(false);
+        control.rideFinished();
+        return;
+      }
+      if (payload.sessionId !== session) {
+        session = payload.sessionId;
+        control.workoutHalted(false);
+      }
       if (payload.state === 'running') {
         const drivetrain =
           frozen?.sessionId === payload.sessionId ? frozen.bicycle.drivetrain : undefined;
@@ -209,8 +226,6 @@ export default definePlugin({
           },
         );
         control.rideStarted();
-      } else if (payload.state === 'finished') {
-        control.rideFinished();
       }
     });
     ctx.events.subscribe(trainerCompensationChosenEvent, ({ payload }) => {
@@ -221,6 +236,9 @@ export default definePlugin({
     });
     ctx.events.subscribe(trainerShiftingChosenEvent, ({ payload }) => {
       control.shiftingChosen(payload.mode);
+    });
+    ctx.events.subscribe(workoutHaltChangedEvent, ({ payload }) => {
+      control.workoutHalted(payload.state !== 'running');
     });
     ctx.events.subscribe(trainerTargetPowerEvent, ({ payload }) => {
       control.targetPower(payload.watts);

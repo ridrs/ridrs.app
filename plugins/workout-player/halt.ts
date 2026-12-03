@@ -7,9 +7,10 @@
  *
  * In ERG the trainer holds the power, so the torque at the crank grows as the cadence falls: who
  * stops pedalling at 350 W, or sinks below about 55 rpm, cannot get back in. Then the workout
- * halts: the step's time stands and the trainer rides on the gradient of the route. Pedalling at
- * 30 rpm or more for 2 s starts a countdown of 5 s, which counts only at 55 rpm or more, while the
- * target rises from the power pedalled to the step's; after its first 2 s it ends below 30 rpm.
+ * halts: the step's time stands and the trainer releases its brake. Pedalling at 25 W or more for
+ * 2 s starts a countdown of 5 s, which counts only at 55 rpm or more, while the target rises from
+ * at most `maxFromWatts` (and never above the step's target) to the step's; after its first 2 s,
+ * once the ramp raised the load, it ends below 30 rpm or with no power.
  *
  * Every decision waits longer than the chain measurement → trainer → rider takes (1 Hz reports,
  * about 1–2 s to the trainer), and the bands do not overlap (start 30, count 55), so the load never
@@ -31,9 +32,10 @@ export const HALT_DEFAULTS = Object.freeze({
   slopeMs: 3000,
   /** A trainer reports the last cadence for 2–3 s after the last pedal stroke: not trusted then. */
   staleMs: 3000,
-  /** The countdown starts at `startRpm` for `startMs`. */
+  /** The countdown starts at `stopWatts` for `startMs`, and its ramp starts at most at `maxFromWatts`. */
   startRpm: 30,
   startMs: 2000,
+  maxFromWatts: 100,
   countdownMs: 5000,
   /** It counts only at `countRpm` or more. */
   countRpm: 55,
@@ -126,21 +128,26 @@ export class WorkoutHalt {
       }
       case 'halted': {
         const fresh = at - this.haltedAt >= HALT_DEFAULTS.staleMs;
-        if (
-          this.dwell('start', fresh && rpm !== undefined && rpm >= HALT_DEFAULTS.startRpm, at, HALT_DEFAULTS.startMs)
-        ) {
+        // A trainer reports power on the first pedal strokes while its cadence estimate still lags
+        // at 0 rpm for 1–4 s; coasting at 0 W with stale cadence must not start the countdown.
+        const pedalling =
+          fresh && watts !== undefined && rpm !== undefined && watts >= HALT_DEFAULTS.stopWatts;
+        if (this.dwell('start', pedalling, at, HALT_DEFAULTS.startMs)) {
           this.state = 'countdown';
           this.countdownAt = at;
           this.counted = 0;
-          this.from = Math.max(0, watts ?? 0);
+          this.from = Math.min(goal, HALT_DEFAULTS.maxFromWatts, Math.max(0, watts ?? 0));
           this.clear();
         }
         break;
       }
       case 'countdown': {
-        const pedalling = rpm !== undefined && rpm >= HALT_DEFAULTS.abortRpm;
-        // Before the countdown raised the load, slow pedalling is little power: only the cadence
-        // ends it; once it did, no power ends it as well.
+        const pedalling =
+          rpm !== undefined &&
+          (rpm >= HALT_DEFAULTS.abortRpm ||
+            (this.counted === 0 && (watts ?? 0) >= HALT_DEFAULTS.stopWatts));
+        // Before the countdown raised the load, active power keeps it waiting while the trainer's
+        // cadence wakes up; once it raised the load, falling below `abortRpm` or losing power ends it.
         const stopped = this.dwell(
           'stop',
           this.counted > 0 && (watts ?? 0) < HALT_DEFAULTS.stopWatts,
@@ -202,12 +209,13 @@ export class WorkoutHalt {
     const left = Math.ceil((HALT_DEFAULTS.countdownMs - this.counted) / 1000);
     const share = this.counted / HALT_DEFAULTS.countdownMs;
     const latest = this.cadences.at(-1)?.rpm;
+    const from = Math.min(goal, this.from);
     return {
       state: 'countdown',
       secondsLeft: Math.max(1, left),
       waiting: latest === undefined || latest < HALT_DEFAULTS.countRpm,
       ceiling: this.ceiling,
-      ...(this.counted > 0 ? { rampWatts: Math.round(this.from + (goal - this.from) * share) } : {}),
+      ...(this.counted > 0 ? { rampWatts: Math.round(from + (goal - from) * share) } : {}),
     };
   }
 

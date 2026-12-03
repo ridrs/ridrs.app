@@ -100,4 +100,46 @@ describe('WorkoutHalt', () => {
     halt.resumed(65_000);
     expect(halt.current).toBe('halted');
   });
+
+  it('caps the countdown ramp at 100 W and never exceeds a lower target, even while waiting', () => {
+    const halt = new WorkoutHalt();
+    ride(halt, 0, 5000, 140, 85, 140);
+    ride(halt, 5250, 6250, 0, 0, 140); // halted at 6250, fresh from 9250
+    ride(halt, 6500, 11_250, 280, 80, 140); // countdown from 11250
+    const first = ride(halt, 11_500, 12_000, 280, 80, 140);
+    expect(first[0]).toMatchObject({ state: 'countdown', secondsLeft: 5, rampWatts: 102 });
+    const waiting = ride(halt, 12_250, 14_000, 260, 52, 140).at(-1);
+    expect(waiting).toMatchObject({ state: 'countdown', waiting: true, rampWatts: 106 });
+
+    const low = new WorkoutHalt();
+    ride(low, 0, 5000, 80, 80, 80);
+    ride(low, 5250, 6250, 0, 0, 80);
+    ride(low, 6500, 11_250, 250, 80, 80);
+    expect(ride(low, 11_500, 11_500, 250, 80, 80)[0]?.rampWatts).toBe(80);
+  });
+
+  it('starts and holds the countdown on power alone while the trainer still reports 0 rpm, but not on stale cadence at 0 W', () => {
+    const halt = new WorkoutHalt();
+    ride(halt, 0, 5000, 300, 90);
+    ride(halt, 5250, 6250, 0, 0); // halted at 6250, fresh from 9250
+    // Coasting at 0 W with stale cadence never starts the countdown.
+    expect(ride(halt, 9250, 12_000, 0, 85).at(-1)?.state).toBe('halted');
+    // Pedalling at 150 W while the trainer still reports 0 rpm starts the countdown after 2 s
+    // and keeps it waiting past the 2 s grace window until cadence locks on.
+    expect(ride(halt, 12_250, 14_250, 150, 0).at(-1)).toEqual({
+      state: 'countdown',
+      secondsLeft: 5,
+      waiting: true,
+      ceiling: 100,
+    });
+    expect(ride(halt, 14_500, 17_000, 150, 0).at(-1)).toEqual({
+      state: 'countdown',
+      secondsLeft: 5,
+      waiting: true,
+      ceiling: 100,
+    });
+    const ramp = ride(halt, 17_250, 22_000, 120, 75);
+    expect(ramp[0]).toMatchObject({ state: 'countdown', secondsLeft: 5, rampWatts: 110 });
+    expect(ramp.at(-1)).toEqual({ state: 'running', ceiling: 100 });
+  });
 });

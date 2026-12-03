@@ -358,7 +358,9 @@ Then(
 
 Then('the {word} gauge shows no gear', async function (this: RidrsWorld, kind: string) {
   const element = await gauge(this, kind);
-  await waitFor(() => assert.equal(within(element).queryByTestId('gear'), null));
+  await waitFor(() =>
+    assert.equal(within(element).queryByTestId('gear')?.textContent ?? null, null),
+  );
 });
 
 Then(

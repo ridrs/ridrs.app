@@ -74,6 +74,14 @@ export interface TrainerControlOutputs {
   trainerSpeed(device: TrainerDevice, metersPerSecond: number): void;
 }
 
+const ZERO_BRAKE_SIMULATION: TrainerCommand = Object.freeze({
+  kind: 'simulation',
+  windSpeed: 0,
+  gradient: 0,
+  crr: 0,
+  cw: 0,
+});
+
 function sameCommand(a: TrainerCommand | undefined, b: TrainerCommand): boolean {
   return a !== undefined && JSON.stringify(a) === JSON.stringify(b);
 }
@@ -95,6 +103,7 @@ export class FtmsTrainerControl {
   private powerRange: PowerRange | undefined;
   private control: TrainerControl | undefined;
   private riding = false;
+  private halted = false;
   private target: number | null = null;
   private load: TrainerLoadSample | undefined;
   /** The mode command sent last, resent after a reconnect. */
@@ -315,6 +324,7 @@ export class FtmsTrainerControl {
 
   rideFinished(): void {
     this.riding = false;
+    this.halted = false;
     this.target = null;
     const device = this.device;
     if (this.zwift.active && device && this.linkUp) {
@@ -350,6 +360,15 @@ export class FtmsTrainerControl {
       });
     }
     this.publish();
+  }
+
+  /** Whether the workout halted itself (ADR 0113): then without a target the brake lets go. */
+  workoutHalted(halted: boolean): void {
+    if (this.halted === halted) {
+      return;
+    }
+    this.halted = halted;
+    this.update(false);
   }
 
   targetPower(watts: number | null): void {
@@ -598,7 +617,20 @@ export class FtmsTrainerControl {
       }
       return;
     }
-    if (mode !== 'simulation' || !this.load) {
+    if (mode !== 'simulation') {
+      return;
+    }
+    if (this.halted) {
+      if (!force && sameCommand(this.lastSent, ZERO_BRAKE_SIMULATION)) {
+        return;
+      }
+      if (!force && now - this.lastSimulationAt < CONTROL_DEFAULTS.immediateIntervalMs) {
+        return;
+      }
+      this.sendMode(device, ZERO_BRAKE_SIMULATION);
+      return;
+    }
+    if (!this.load) {
       return;
     }
     const gear = this.load.virtualGear;
@@ -619,7 +651,8 @@ export class FtmsTrainerControl {
     });
     const shifted = gear?.ratio !== this.lastGearRatio;
     const fromErg = this.lastSent?.kind !== 'simulation';
-    const urgent = shifted || fromErg || freewheelUrgent(this.lastFreewheel, freewheel);
+    const fromHalt = sameCommand(this.lastSent, ZERO_BRAKE_SIMULATION);
+    const urgent = shifted || fromErg || fromHalt || freewheelUrgent(this.lastFreewheel, freewheel);
     if (
       !force &&
       !commandDue(!sameCommand(this.lastSent, command), urgent, now - this.lastSimulationAt, INTERVALS)

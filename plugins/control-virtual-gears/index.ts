@@ -14,6 +14,8 @@ import {
   type JsonValue,
   type PluginContext,
   type TemporalSeriesWriter,
+  trainerTargetPowerEvent,
+  workoutHaltChangedEvent,
 } from '@ridrs/contracts';
 import { Controls } from './controls.ts';
 import { drivetrainRatios, type GearPosition, ratioAt, type Shift, shiftDrivetrain, teethAt } from './drivetrain.ts';
@@ -120,10 +122,16 @@ export default definePlugin({
     if (!gears) {
       return;
     }
+    // An ERG target or a halted workout: the gear is hidden and stays.
+    let target: number | null = null;
+    let halted = false;
+    const ergActive = () => target !== null || halted;
+
     /** A shift of the bicycle's drivetrain; one gear of the 24 virtual ones without a bicycle. */
     const shift = (asked: Shift | undefined): void => {
       const drivetrain = gears.drivetrain;
-      if (!asked) {
+      // In ERG (and while a workout halts itself) the HUD hides the gear: shifts would be invisible.
+      if (!asked || ergActive()) {
         return;
       }
       if (drivetrain) {
@@ -153,11 +161,24 @@ export default definePlugin({
 
     // A resumed ride runs again in the same session and keeps its gear.
     let session: string | undefined;
+    ctx.events.subscribe(trainerTargetPowerEvent, ({ payload }) => {
+      target = payload.watts;
+    });
+    ctx.events.subscribe(workoutHaltChangedEvent, ({ payload }) => {
+      halted = payload.state !== 'running';
+    });
+
     ctx.events.subscribe(activityStateChangedEvent, ({ payload }) => {
+      if (payload.state === 'idle' || payload.state === 'finished') {
+        target = null;
+        halted = false;
+        return;
+      }
       if (payload.state !== 'running' || payload.sessionId === session) {
         return;
       }
       session = payload.sessionId;
+      halted = false;
       // A button pressed before the ride shifts nothing in it: a replay starts without that press.
       controls.reset();
       const drivetrain = frozen?.sessionId === session ? frozen.drivetrain : undefined;
@@ -181,7 +202,7 @@ export default definePlugin({
         return;
       }
       const by = shiftOf(before, payload.buttons);
-      if (by !== 0) {
+      if (by !== 0 && !ergActive()) {
         const gear = shifted(gears.gear, by, gears.ratios.length);
         if (gear !== gears.gear) {
           setGear(ctx, gears, gear);

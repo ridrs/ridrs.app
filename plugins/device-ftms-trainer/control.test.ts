@@ -166,6 +166,32 @@ describe('trainer control', () => {
     control.loaded(loadAt(0.05));
     expect(sent.slice(2)).toEqual([{ kind: 'target-power', watts: 1000 }]);
   });
+
+  it('sends zero-brake simulation at once while the workout is halted, then resumes the road load at once', () => {
+    control.loaded(loadAt(0.08, 20));
+    now = 300;
+    control.targetPower(130);
+    now = 600;
+    control.workoutHalted(true);
+    control.targetPower(null);
+    now = 800;
+    control.loaded(loadAt(0.08, 20));
+    now = 1000;
+    control.workoutHalted(false);
+    expect(sent.slice(2)).toEqual([
+      { kind: 'simulation', windSpeed: 0, gradient: 0.2, crr: 0.004, cw: 0.39 },
+      { kind: 'target-power', watts: 130 },
+      { kind: 'simulation', windSpeed: 0, gradient: 0, crr: 0, cw: 0 },
+      { kind: 'simulation', windSpeed: 0, gradient: 0.2, crr: 0.004, cw: 0.39 },
+    ]);
+  });
+
+  it('sends zero-brake simulation when halted even before the first physics load batch', () => {
+    control.workoutHalted(true);
+    expect(sent.slice(2)).toEqual([
+      { kind: 'simulation', windSpeed: 0, gradient: 0, crr: 0, cw: 0 },
+    ]);
+  });
 });
 
 describe('trainer-side virtual shifting (ADR 0134)', () => {

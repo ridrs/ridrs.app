@@ -198,7 +198,7 @@ export default definePlugin({
       ctx.events.publish(workoutHaltChangedEvent, payload);
     };
 
-    /** The workout halts: its time stands, the trainer rides the route. */
+    /** The workout halts: its time stands, the trainer releases its brake. */
     const freeze = (current: Ride): void => {
       if (current.since !== undefined) {
         progressOf(current);
@@ -249,6 +249,7 @@ export default definePlugin({
         },
         haltTarget(current, progress),
       );
+      publishHalt(current, view);
       if (before === 'running' && view.state !== 'running') {
         freeze(current);
       } else if (before !== 'running' && view.state === 'running') {
@@ -258,7 +259,6 @@ export default definePlugin({
       } else if (before === 'countdown' && view.state === 'halted') {
         setTarget(null);
       }
-      publishHalt(current, view);
     };
 
     const stopMonitor = (current: Ride): void => {
@@ -296,12 +296,34 @@ export default definePlugin({
       for (const step of began) {
         ctx.events.publish(workoutStepChangedEvent, { ...step, startedAt: at });
       }
+      const run = current.run;
       if (began.length > 0) {
         current.halt.stepBegan();
-        publishHalt(current, current.halt.peek());
+        if (
+          !run.finished &&
+          current.halt.current !== 'running' &&
+          haltTarget(current, progress) === null
+        ) {
+          current.halt.reset();
+          publishHalt(current, current.halt.peek());
+          if (current.haltedAtMeters !== undefined) {
+            current.haltedMeters += current.distance - current.haltedAtMeters;
+            current.haltedAtMeters = undefined;
+          }
+          if (current.monitor !== undefined && current.since === undefined) {
+            current.since = ctx.clock.now();
+            current.workAt = current.ridden;
+            schedule(current);
+          }
+        } else {
+          publishHalt(current, current.halt.peek());
+        }
       }
-      const run = current.run;
       if (run.finished) {
+        if (current.halt.current !== 'running') {
+          current.halt.reset();
+          publishHalt(current, current.halt.peek());
+        }
         setTarget(null);
         stop(current);
         stopMonitor(current);
@@ -385,6 +407,10 @@ export default definePlugin({
     ctx.events.subscribe(activityStateChangedEvent, ({ payload }) => {
       if (payload.state === 'idle') {
         if (ride) {
+          if (ride.halt.current !== 'running') {
+            ride.halt.reset();
+            publishHalt(ride, ride.halt.peek());
+          }
           stop(ride);
           stopMonitor(ride);
           ride = undefined;
@@ -402,6 +428,10 @@ export default definePlugin({
           waiting = undefined;
         }
         if (ride?.sessionId === payload.sessionId) {
+          if (ride.halt.current !== 'running') {
+            ride.halt.reset();
+            publishHalt(ride, ride.halt.peek());
+          }
           stop(ride);
           stopMonitor(ride);
           ride = undefined;
@@ -418,6 +448,10 @@ export default definePlugin({
       const nextKey = payload.workout ? JSON.stringify(payload.workout.workout) : undefined;
       if (newSession || nextKey !== workoutKey) {
         if (ride) {
+          if (!newSession && ride.halt.current !== 'running') {
+            ride.halt.reset();
+            publishHalt(ride, ride.halt.peek());
+          }
           stop(ride);
           stopMonitor(ride);
           ride = undefined;
@@ -462,8 +496,8 @@ export default definePlugin({
           valueOf(readers.watts) !== undefined && valueOf(readers.rpm) !== undefined;
         if (known && haltTarget(current, progressOf(current)) !== null) {
           current.halt.resumed(ctx.clock.now());
-          freeze(current);
           publishHalt(current, current.halt.peek());
+          freeze(current);
         } else if (current.halt.current === 'running' && current.since === undefined) {
           current.since = ctx.clock.now();
           schedule(current);
@@ -500,13 +534,13 @@ export default definePlugin({
       if (payload.change === 'leave' && !current.released) {
         if (current.run.target(progressOf(current), current.intensity) !== null) {
           current.released = true;
-          setTarget(null);
           // A halted workout runs on at the rider's own load.
           if (current.halt.current !== 'running') {
             current.halt.reset();
-            thaw(current);
             publishHalt(current, current.halt.peek());
+            thaw(current);
           }
+          setTarget(null);
         }
       } else if (payload.change === 'enter' && current.released) {
         current.released = false;

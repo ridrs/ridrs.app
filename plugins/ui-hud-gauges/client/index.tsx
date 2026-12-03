@@ -113,11 +113,12 @@ function isTextEntry(target: EventTarget | null): boolean {
  */
 function useTrainer(ctx: UiContext): {
   readonly gear: DrivetrainGearChangedPayload | undefined;
-  readonly target: number | undefined;
+  readonly erg: boolean;
   readonly shift: (change: 'up' | 'down') => void;
 } {
   const [gear, setGear] = useState<DrivetrainGearChangedPayload>();
   const [target, setTarget] = useState<number>();
+  const [halted, setHalted] = useState(false);
   useEffect(
     () => ctx.events.subscribe(drivetrainGearChangedEvent, ({ payload }) => setGear(payload)),
     [ctx],
@@ -127,7 +128,23 @@ function useTrainer(ctx: UiContext): {
       ctx.events.subscribe(trainerTargetPowerEvent, ({ payload }) => setTarget(payload.watts ?? undefined)),
     [ctx],
   );
-  const erg = target !== undefined;
+  useEffect(
+    () =>
+      ctx.events.subscribe(workoutHaltChangedEvent, ({ payload }) =>
+        setHalted(payload.state !== 'running'),
+      ),
+    [ctx],
+  );
+  useEffect(
+    () =>
+      ctx.events.subscribe(activityStateChangedEvent, ({ payload }) => {
+        if (payload.state === 'idle' || payload.state === 'finished') {
+          setHalted(false);
+        }
+      }),
+    [ctx],
+  );
+  const erg = target !== undefined || halted;
   const shifts = gear !== undefined && !erg;
   useEffect(() => {
     if (!shifts && !erg) {
@@ -157,7 +174,7 @@ function useTrainer(ctx: UiContext): {
   }, [ctx, shifts, erg]);
   return {
     gear,
-    target,
+    erg,
     shift: (change) => ctx.events.publish(drivetrainShiftRequestedEvent, { change }),
   };
 }
@@ -316,7 +333,7 @@ function TelemetryView({ ctx }: { readonly ctx: UiContext }) {
         capturing={capturing}
         language={language}
         target={workoutTargets.cadence}
-        {...(trainer.gear !== undefined && trainer.target === undefined
+        {...(trainer.gear !== undefined && !trainer.erg
           ? {
               gear: {
                 label: text.gear,

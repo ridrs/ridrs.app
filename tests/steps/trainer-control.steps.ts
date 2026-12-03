@@ -113,10 +113,11 @@ function contextOf(world: RidrsWorld, pluginId: string): PluginContext {
   return ctx;
 }
 
-/** The FTMS Indoor Bike Data packet of the fixtures, with this power: cadence 90 rpm. */
-function indoorBikeData(watts: number): string {
+/** The FTMS Indoor Bike Data packet of the fixtures, with this power and cadence. */
+function indoorBikeData(watts: number, rpm = 90): string {
+  const cadence = new Uint8Array(new Uint16Array([Math.round(rpm * 2)]).buffer);
   const power = new Uint8Array(new Int16Array([watts]).buffer);
-  return `45 00 b4 00 ${bytesToHex(power.subarray(0, 1))} ${bytesToHex(power.subarray(1, 2))}`;
+  return `45 00 ${bytesToHex(cadence.subarray(0, 1))} ${bytesToHex(cadence.subarray(1, 2))} ${bytesToHex(power.subarray(0, 1))} ${bytesToHex(power.subarray(1, 2))}`;
 }
 
 async function tick(world: RidrsWorld, ms: number): Promise<void> {
@@ -207,6 +208,30 @@ When(
     }
   },
 );
+
+When(
+  'the trainer {string} sends {int} W and {int} rpm every {float} s for {int} seconds',
+  async function (
+    this: RidrsWorld,
+    name: string,
+    watts: number,
+    rpm: number,
+    every: number,
+    seconds: number,
+  ) {
+    assert.equal(trainer(this).name, name);
+    const interval = Math.round(every * 1000);
+    for (let elapsed = interval; elapsed <= seconds * 1000; elapsed += interval) {
+      await tick(this, interval);
+      trainer(this).notifyIndoorBikeData(indoorBikeData(watts, rpm));
+      await this.settle();
+    }
+  },
+);
+
+Given('the memory storage is used', function (this: RidrsWorld) {
+  this.useMemoryStorage();
+});
 
 // ---- Setup ---------------------------------------------------------------------------------
 
@@ -574,6 +599,16 @@ Then(
     assert.deepEqual(latestCommand(this), { kind: 'target-power', watts });
   },
 );
+
+Then('the latest "trainer.command" is a zero-brake simulation', function (this: RidrsWorld) {
+  assert.deepEqual(latestCommand(this), {
+    kind: 'simulation',
+    windSpeed: 0,
+    gradient: 0,
+    crr: 0,
+    cw: 0,
+  });
+});
 
 // ---- Trainer load --------------------------------------------------------------------------
 

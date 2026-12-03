@@ -66,3 +66,11 @@ Feature: The gauge HUD shows the gear in the cadence gauge and takes the keys of
     When I move the focus to "ERG"
     And I press Enter
     Then eventually the cadence gauge shows the gear "12"
+
+  Scenario: While the workout halts itself, the cadence gauge shows no gear and + leaves the gear alone
+    Given eventually the cadence gauge shows the gear "12"
+    When the workout player reports the workout "halted"
+    Then the cadence gauge shows no gear
+    When I press the key "+"
+    And the workout player reports the workout "running"
+    Then eventually the cadence gauge shows the gear "12"

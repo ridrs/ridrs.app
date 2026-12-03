@@ -4,13 +4,13 @@ Feature: The workout halts while the rider cannot hold its power target
   stops pedalling at a high target cannot get back in (ADR 0113). So the workout halts itself
   when the rider stops pedalling (no power in two reports in a row) or the cadence spirals down
   (below 45 rpm for 3 s while the trainer cannot hold the target or the cadence falls). Only the
-  workout halts: the ride goes on, the trainer rides on the gradient of the route, the step's time
-  stands. Pedalling at 30 rpm or more for 2 s starts a countdown of 5 s, during which the target
-  rises from the power pedalled to the step's; it counts only at 55 rpm or more, and after its
-  first 2 s it ends below 30 rpm. Then the workout runs on where it stood. The player looks every
-  250 ms; a measurement arrives after the look of the same time. Without power and cadence the
-  workout never halts. A spiral within 60 s after a countdown lowers the step's target by 5 %,
-  down to 80 %, until the next step.
+  workout halts: the ride goes on, the trainer releases its brake, the step's time stands.
+  Pedalling at 25 W or more for 2 s starts a countdown of 5 s, during which the target rises from
+  at most 100 W (and never above the step's target) to the step's; it counts only at 55 rpm or
+  more, and after its first 2 s it ends below 30 rpm or with no power. Then the workout runs on
+  where it stood. The player looks every 250 ms; a measurement arrives after the look of the same
+  time. Without power and cadence the workout never halts. A spiral within 60 s after a countdown
+  lowers the step's target by 5 %, down to 80 %, until the next step.
 
   Background:
     Given the workout "Hard" for the workout player:
@@ -160,3 +160,56 @@ Feature: The workout halts while the rider cannot hold its power target
     When the rider switches the ride's workout to "Free"
     And "test-device" delivers power 0 W and cadence 0 rpm every 1 s for 10 more seconds
     Then the workout did not halt
+
+  Scenario: A strong restart in a recovery step ramps up from at most 100 W and never exceeds the step's target
+    Given the workout "Recovery" for the workout player:
+      | duration | target |
+      | 1 min    | 140 W  |
+    When the rider switches the ride's workout to "Recovery"
+    And "test-device" delivers power 140 W and cadence 85 rpm every 1 s for 10 seconds
+    And "test-device" delivers power 0 W and cadence 0 rpm every 1 s for 6 more seconds
+    And "test-device" delivers power 280 W and cadence 80 rpm every 1 s for 3 more seconds
+    And "test-device" delivers power 260 W and cadence 52 rpm every 1 s for 3 more seconds
+    And "test-device" delivers power 140 W and cadence 85 rpm every 1 s for 6 more seconds
+    Then the workout's halt was:
+      | at       | halt                |
+      | +12.25 s | halted              |
+      | +19.25 s | countdown 5         |
+      | +20.25 s | countdown 5 waiting |
+      | +23 s    | countdown 5 waiting |
+      | +23.25 s | countdown 4         |
+      | +27.25 s | running             |
+    And the workout's target power was:
+      | at       | target |
+      | +19.25 s | off    |
+      | +19.5 s  | 102 W  |
+      | +20 s    | 106 W  |
+      | +23 s    | 106 W  |
+      | +27.25 s | 140 W  |
+
+  Scenario: Pedalling power starts and holds the countdown while the trainer still reports 0 rpm
+    Given "test-device" delivered power 300 W and cadence 90 rpm every 1 s for 10 seconds
+    When "test-device" delivers power 0 W and cadence 0 rpm every 1 s for 6 more seconds
+    And "test-device" delivers power 180 W and cadence 0 rpm every 1 s for 5 more seconds
+    And "test-device" delivers power 120 W and cadence 75 rpm every 1 s for 6 more seconds
+    Then the workout's halt was:
+      | at       | halt                |
+      | +12.25 s | halted              |
+      | +19.25 s | countdown 5 waiting |
+      | +22 s    | countdown 5 waiting |
+      | +22.25 s | countdown 5         |
+      | +27 s    | running             |
+    And the workout's target power was:
+      | at       | target |
+      | +22 s    | off    |
+      | +22.25 s | 110 W  |
+      | +27 s    | 300 W  |
+
+  Scenario: Finishing a halted workout ride resets the halt
+    Given "test-device" delivered power 300 W and cadence 90 rpm every 1 s for 10 seconds
+    When "test-device" delivers power 0 W and cadence 0 rpm every 1 s for 6 more seconds
+    And "test-ui" publishes "activity.finish-requested"
+    Then the workout's halt was:
+      | at       | halt    |
+      | +12.25 s | halted  |
+      | +16 s    | running |
