@@ -5,7 +5,9 @@ Feature: A downloaded route is refined with in-between frames
   own file below `refine/`; `refine/refine.json` lists those done (ADR 0109), and the route's
   source offers them with the route's files (`route.refresh`). The route can be ridden all the
   while. A refinement waits while a ride runs and goes on after it, can be cancelled and started
-  again, and is not computed again once it is done.
+  again, and is not computed again once it is done. Each stretch records the revision of the
+  interpolator that computed it: a stretch of an earlier revision is computed again where the
+  interpolator says that the video's stretches would now come out differently, and kept otherwise.
 
   The simulated package's track runs a minute at 18 km/h up 4 %: a rider at 100 W rides it at
   under 10 km/h, so its 25 frames per second need 4 frames per frame throughout.
@@ -35,6 +37,27 @@ Feature: A downloaded route is refined with in-between frames
     When the host has started again
     Then the refinement of "video-source-scenic/vg-col-de-pennes" is done with 1 stretch
     And the test interpolator was asked for no stretch since
+    And the test interpolator was never asked whether stretches changed
+
+  Scenario: A stretch of an earlier revision that would now come out differently is computed again
+    Given the route "video-source-scenic/vg-col-de-pennes" was downloaded and refined
+    And the test interpolator now computes stretches of revision 2, which differ from those of revision 1
+    When the host has started again
+    Then the refinement of "video-source-scenic/vg-col-de-pennes" is done with 1 stretch
+    And the test interpolator was asked for 0 s to 60 s of "videos/video-source-scenic/vg-col-de-pennes/FR_Test.mp4" with 4 frames per frame
+    And the route "video-source-scenic/vg-col-de-pennes" has the refined stretch from 0 s to 60 s of revision 2
+
+  Scenario: A stretch of an earlier revision that would come out the same is kept
+    Given the route "video-source-scenic/vg-col-de-pennes" was downloaded and refined
+    And the test interpolator now computes stretches of revision 2, which equal those of revision 1
+    When the host has started again
+    Then the refinement of "video-source-scenic/vg-col-de-pennes" is done with 1 stretch
+    And the test interpolator was asked for no stretch since
+    And the test interpolator was asked whether the stretches of revision 1 of "videos/video-source-scenic/vg-col-de-pennes/FR_Test.mp4" changed
+    And the route "video-source-scenic/vg-col-de-pennes" has the refined stretch from 0 s to 60 s of revision 2
+    When the host has started again
+    Then the refinement of "video-source-scenic/vg-col-de-pennes" is done with 1 stretch
+    And the test interpolator was asked once whether stretches changed
 
   Scenario: A cancelled refinement keeps nothing half-done and starts again
     Given the test interpolator stops halfway

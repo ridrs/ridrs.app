@@ -22,6 +22,13 @@ describe('parseRefinement', () => {
     });
   });
 
+  it("reads a stretch's revision; a stretch without one is of revision 1", () => {
+    const { segments } = parseRefinement(
+      text([{ ...stretch(0, 5), revision: 2 }, stretch(5, 9, 'b.mp4')]),
+    );
+    expect(segments.map((segment) => segment.revision ?? 1)).toEqual([2, 1]);
+  });
+
   it('lets one stretch end where the next begins', () => {
     expect(parseRefinement(text([stretch(0, 5), stretch(5, 9, 'b.mp4')])).segments).toHaveLength(2);
   });
@@ -51,6 +58,16 @@ describe('parseRefinement', () => {
       'an absolute file',
       text([stretch(0, 5, '/etc/passwd')]),
       'stretch 1 names no file below refine/',
+    ],
+    [
+      'a revision of 0',
+      text([{ ...stretch(0, 5), revision: 0 }]),
+      'stretch 1 has no revision of 1 or more',
+    ],
+    [
+      'a revision that is no whole number',
+      text([{ ...stretch(0, 5), revision: 1.5 }]),
+      'stretch 1 has no revision of 1 or more',
     ],
     [
       'overlapping stretches',

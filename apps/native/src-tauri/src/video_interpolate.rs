@@ -117,6 +117,34 @@ pub fn video_interpolate(
     }
 }
 
+/// Whether the program now computes the stretches of `video` that its revision `revision`
+/// computed the same (`ridrs-refine --unchanged-since`).
+#[tauri::command(async)]
+pub fn video_interpolate_unchanged(app: AppHandle, video: String, revision: u32) -> Result<bool, String> {
+    let held = media::hold(&app, &video)?;
+    let video = resolve(held.root(), &video)?;
+    unchanged(&program()?, &video, revision)
+}
+
+/// Asks the program whether the stretches of `video` of `revision` would come out the same.
+fn unchanged(program: &std::path::Path, video: &std::path::Path, revision: u32) -> Result<bool, String> {
+    let run = Command::new(program)
+        .args(["--video".as_ref(), video.as_os_str()])
+        .args(["--unchanged-since", &revision.to_string()])
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|e| format!("ridrs-refine could not start: {e}"))?;
+    #[derive(Deserialize)]
+    struct Answer {
+        unchanged: bool,
+    }
+    let stdout = String::from_utf8_lossy(&run.stdout);
+    match stdout.lines().rev().find_map(|line| serde_json::from_str::<Answer>(line).ok()) {
+        Some(answer) if run.status.success() => Ok(answer.unchanged),
+        _ => Err(reason(&String::from_utf8_lossy(&run.stderr), run.status.code())),
+    }
+}
+
 /// Ends the program of the caller's id, if it runs.
 #[tauri::command]
 pub fn video_interpolate_cancel(state: State<'_, Interpolations>, id: String) -> Result<(), String> {
@@ -217,10 +245,15 @@ mod tests {
                 eprintln!("skipped: ffmpeg cannot make the {name} video");
                 continue;
             }
+            // As made, its fragments follow each other: AVFoundation's times are the container's.
+            assert_eq!(unchanged(program.as_ref(), &video, 1), Ok(true), "{name}");
             // Fragments of 1 s at 0, 1.5, 3, 4.5 and 6 s: 1 to 1.5 s, 2.5 to 3 s, … have no frames.
             let mut bytes = std::fs::read(&video).unwrap();
             spread_fragments(&mut bytes, 0.5);
             std::fs::write(&video, bytes).unwrap();
+            // Stretches of revision 1 had AVFoundation's times; those of revision 2 have these.
+            assert_eq!(unchanged(program.as_ref(), &video, 1), Ok(false), "{name}");
+            assert_eq!(unchanged(program.as_ref(), &video, 2), Ok(true), "{name}");
             let out = folder.join(format!("{name}-refined.mp4"));
             let run = Command::new(program)
                 .args(["--video".as_ref(), video.as_os_str()])

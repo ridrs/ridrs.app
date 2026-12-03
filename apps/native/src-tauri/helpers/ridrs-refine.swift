@@ -4,14 +4,19 @@
 // conversion (VTFrameProcessor, macOS 15.4+).
 //
 //   ridrs-refine --video <path> --from <s> --to <s> --factor <n> --out <path>
+//   ridrs-refine --video <path> --unchanged-since <revision>
 //
 // It decodes the video from its first frame at or after `from` to `to` (AVAssetReader), writes
 // each frame and `factor - 1` frames between it and the next (VTFrameRateConversion) as H.264 to
 // `out` (AVAssetWriter, MP4), its first frame a keyframe at time 0. It prints progress lines
 // `{"progress":0.42}` and, at the end, `{"from":…,"to":…,"frames":…}`: the times of its first
 // frame and of the frame after its last, s of the video. All times are the container's, as the
-// frame player reads them, also where AVFoundation's differ (a fragmented MP4). It exits with 0, or with 1 and the reason
-// on stderr. Cancelled, it is ended by a signal and leaves `out` half-written.
+// frame player reads them, also where AVFoundation's differ (a fragmented MP4). It exits with 0,
+// or with 1 and the reason on stderr. Cancelled, it is ended by a signal and leaves `out`
+// half-written.
+//
+// With `--unchanged-since` it prints `{"unchanged":true}` where the stretches of the video that
+// the program's revision `revision` computed would come out the same now, else `false`.
 
 import AVFoundation
 import CoreMedia
@@ -30,6 +35,10 @@ func say(_ json: String) {
     FileHandle.standardOutput.write((json + "\n").data(using: .utf8)!)
 }
 
+/// The revision of the stretches it computes (ADR 0110), as `video-interpolate-tauri` says it:
+/// 1 until 2026-12-03, 2 since the times of a fragmented MP4 follow its `tfdt`.
+let revision = 2
+
 // MARK: arguments
 
 var options: [String: String] = [:]
@@ -37,6 +46,10 @@ var arguments = CommandLine.arguments.dropFirst().makeIterator()
 while let name = arguments.next() {
     guard name.hasPrefix("--"), let value = arguments.next() else { fail("usage: ridrs-refine --video <path> --from <s> --to <s> --factor <n> --out <path>") }
     options[String(name.dropFirst(2))] = value
+}
+if let since = options["unchanged-since"].flatMap(Int.init), let videoPath = options["video"] {
+    say("{\"unchanged\":\(unchanged(videoPath: videoPath, since: since))}")
+    exit(0)
 }
 guard let videoPath = options["video"], let outPath = options["out"],
       let from = options["from"].flatMap(Double.init), let to = options["to"].flatMap(Double.init),
@@ -66,9 +79,11 @@ struct Fragment {
 /// A fragment's samples lie on the container's timeline from its `tfdt` on, which the frame player
 /// (mediabunny) and ffmpeg follow. AVFoundation instead adds up the sample durations of the
 /// fragments before it, which YouTube's VP9 makes 1 ms shorter than the 6.006 s from one `tfdt` to
-/// the next: 0.1 s off after 10 minutes. The fragments of the track to past `until` (container s),
-/// read from the boxes' headers and the `moof` boxes alone; none for an MP4 that is not fragmented.
-func fragments(path: String, track: CMPersistentTrackID, until: Double) -> [Fragment] {
+/// the next: 0.1 s off after 10 minutes. The fragments of the track (by default the first video
+/// track) to past `until` (container s),
+/// or to the first whose two times differ where `toDifference`, read from the boxes' headers and
+/// the `moof` boxes alone; none for an MP4 that is not fragmented.
+func fragments(path: String, track wanted: CMPersistentTrackID? = nil, until: Double, toDifference: Bool = false) -> [Fragment] {
     guard let file = FileHandle(forReadingAtPath: path) else { return [] }
     defer { try? file.close() }
     func read(_ offset: UInt64, _ length: Int) -> Data {
@@ -97,6 +112,7 @@ func fragments(path: String, track: CMPersistentTrackID, until: Double) -> [Frag
         path.reduce(Optional(data)) { data, type in data.flatMap { boxes($0).first { $0.type == type }?.payload } }
     }
 
+    var track: UInt64 = wanted.map { UInt64($0) } ?? 0
     var timescale: UInt64 = 0
     var trexDuration: UInt64 = 0
     var found: [Fragment] = []
@@ -113,16 +129,20 @@ func fragments(path: String, track: CMPersistentTrackID, until: Double) -> [Frag
         if type == "moov" {
             let moov = read(offset + 8, Int(size - 8))
             for trak in boxes(moov).filter({ $0.type == "trak" }) {
-                guard let tkhd = child(trak.payload, ["tkhd"]), u32(tkhd, tkhd.first == 1 ? 20 : 12) == UInt64(track),
-                      let mdhd = child(trak.payload, ["mdia", "mdhd"]) else { continue }
+                guard let tkhd = child(trak.payload, ["tkhd"]), let mdhd = child(trak.payload, ["mdia", "mdhd"]),
+                      let hdlr = child(trak.payload, ["mdia", "hdlr"]) else { continue }
+                let id = u32(tkhd, tkhd.first == 1 ? 20 : 12)
+                let video = hdlr.count >= 12 && String(decoding: hdlr[hdlr.startIndex + 8 ..< hdlr.startIndex + 12], as: UTF8.self) == "vide"
+                guard wanted == nil ? video && timescale == 0 : id == track else { continue }
+                track = id
                 timescale = u32(mdhd, mdhd.first == 1 ? 20 : 12)
             }
-            for trex in boxes(child(moov, ["mvex"]) ?? Data()).filter({ $0.type == "trex" }) where u32(trex.payload, 4) == UInt64(track) {
+            for trex in boxes(child(moov, ["mvex"]) ?? Data()).filter({ $0.type == "trex" }) where u32(trex.payload, 4) == track {
                 trexDuration = u32(trex.payload, 12)
             }
         } else if type == "moof", timescale > 0 {
             for traf in boxes(read(offset + 8, Int(size - 8))).filter({ $0.type == "traf" }) {
-                guard let tfhd = child(traf.payload, ["tfhd"]), u32(tfhd, 4) == UInt64(track),
+                guard let tfhd = child(traf.payload, ["tfhd"]), u32(tfhd, 4) == track,
                       let tfdt = child(traf.payload, ["tfdt"]) else { continue }
                 let time = tfdt.first == 1 ? u64(tfdt, 4) : u32(tfdt, 4)
                 // tfhd: base data offset (0x1), sample description index (0x2), default duration (0x8).
@@ -145,12 +165,24 @@ func fragments(path: String, track: CMPersistentTrackID, until: Double) -> [Frag
                         at += stride
                     }
                 }
-                if let last = found.last, last.container > until { return found }
+                if let last = found.last, last.container > until || (toDifference && differs(last)) { return found }
             }
         }
         offset += size
     }
     return found
+}
+
+/// Whether a fragment begins at different times on the two timelines, by half a millisecond or more.
+func differs(_ fragment: Fragment) -> Bool { abs(fragment.container - fragment.reader) >= 0.0005 }
+
+/// Whether the stretches of a video that revision `since` computed would come out the same now:
+/// those of revision 1 differ where the video's timelines differ, by a fragment's `tfdt`.
+/// The boxes alone: AVFoundation would walk every fragment of the file before it named a track.
+func unchanged(videoPath: String, since: Int) -> Bool {
+    guard since < revision else { return true }
+    guard FileManager.default.isReadableFile(atPath: videoPath) else { fail("The video cannot be read") }
+    return !fragments(path: videoPath, until: .infinity, toDifference: true).contains(where: differs)
 }
 
 /// The fragment that holds `time` on one of the two timelines.

@@ -23,6 +23,7 @@ The computed frames must reach the frame player without changing the package: a 
   - `video` is the control file's `video-file-path`.
   - `from` and `to` are in seconds of the video's time (the frame player's, from its first shown frame).
   - `file` is relative to `refine/`.
+  - `revision` (from 1, none: 1) is the revision of the interpolator that computed the stretch ([ADR 0110](0110-refining-a-route-after-its-download.md), 2026-12-03). The video world ignores it.
   - Stretches may touch but not overlap.
   - `parseRefinement` in `@ridrs/ride` reads the file.
   - Both the refinement and the stretches' files are entries of the route, so the offer names their URLs as for any file (ADR 0094). Incyclist ignores the folder.

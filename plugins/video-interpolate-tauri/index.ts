@@ -10,8 +10,20 @@ let next = 0;
  * `video.interpolate` in the native app (ADR 0110): the app's commands `video_interpolate` and
  * `video_interpolate_cancel` (apps/native/src-tauri/src/video_interpolate.rs) run its own program
  * `ridrs-refine`, Apple's frame rate conversion, for one stretch, and end it.
+ * `video_interpolate_unchanged` asks it whether the stretches of an earlier revision would come
+ * out the same.
  */
 const interpolator: VideoInterpolator = {
+  // As `ridrs-refine` says it: 2 since the times of a fragmented MP4 follow its `tfdt` (2026-12-03).
+  revision: 2,
+  async unchangedSince(video, revision) {
+    if (revision >= this.revision) return true;
+    try {
+      return await invoke<boolean>('video_interpolate_unchanged', { video, revision });
+    } catch (error) {
+      throw error instanceof Error ? error : new Error(String(error));
+    }
+  },
   async interpolate({ video, from, to, factor, target }, progress, signal) {
     signal.throwIfAborted();
     next += 1;

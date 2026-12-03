@@ -148,6 +148,7 @@ pub fn run() {
             process_run::process_cancel,
             video_interpolate::video_interpolate,
             video_interpolate::video_interpolate_cancel,
+            video_interpolate::video_interpolate_unchanged,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

@@ -64,6 +64,8 @@ interface Work {
   }[];
   /** The stretches computed before, those the plan no longer has too. */
   readonly before: readonly RefinedSegment[];
+  /** Whether the stretches computed before are as the plan has them, each of the revision it is kept at. */
+  readonly settled: boolean;
 }
 
 const decode = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
@@ -252,7 +254,7 @@ export class Refiner {
         const done = found.stretches.findIndex(({ kept }) => kept === undefined);
         if (done >= 0) {
           this.deps.toCompute?.(key, { done, of: found.stretches.length });
-        } else if (found.before.length === found.stretches.length) {
+        } else if (found.settled) {
           this.queue.splice(at, 1);
           this.set(key, { status: 'done', stretches: found.stretches.length });
         }
@@ -298,12 +300,27 @@ export class Refiner {
         // A refinement that does not parse is computed anew.
       }
     }
+    // A stretch of an earlier revision is kept where the interpolator says that the video's
+    // stretches of that revision would come out the same; it then counts as the current one's.
+    const current = interpolator.revision;
+    const unchanged = new Map<number, boolean>();
+    for (const revision of new Set(before.map((segment) => segment.revision ?? 1))) {
+      if (revision < current) unchanged.set(revision, await interpolator.unchangedSince(`${folder}/${videoPath}`, revision));
+    }
+    const upToDate = (segment: RefinedSegment | undefined): RefinedSegment | undefined => {
+      const revision = segment?.revision ?? 1;
+      if (!segment || revision >= current) return segment;
+      return unchanged.get(revision) ? { ...segment, revision: current } : undefined;
+    };
     const stretches = plan.stretches.map((stretch) => {
       const file = stretchFile(stretch);
       const inFolder = paths.includes(`${REFINE_FOLDER}/${file}`);
-      return { stretch, file, kept: inFolder ? before.find((segment) => segment.file === file) : undefined };
+      return { stretch, file, kept: inFolder ? upToDate(before.find((segment) => segment.file === file)) : undefined };
     });
-    return { folder, video: control.video, videoPath, stretches, before };
+    const settled =
+      before.length === stretches.length &&
+      stretches.every(({ kept }) => kept !== undefined && before.includes(kept));
+    return { folder, video: control.video, videoPath, stretches, before, settled };
   }
 
   /** Refines one route; resolves with how many stretches it has. */
@@ -345,7 +362,7 @@ export class Refiner {
           );
           signal.throwIfAborted();
           await media.move(part, target);
-          done.push({ from: made.from, to: made.to, factor: stretch.factor, file });
+          done.push({ from: made.from, to: made.to, factor: stretch.factor, file, revision: interpolator.revision });
         } catch (error) {
           // Cancelled or a ride began: the whole refinement stops. Any other failure leaves this
           // stretch out, and the next one is computed.
@@ -373,7 +390,9 @@ export class Refiner {
     for (const segment of before) {
       if (!done.some((kept) => kept.file === segment.file)) await media.remove(`${folder}/${REFINE_FOLDER}/${segment.file}`);
     }
-    if (done.length !== before.length || done.some((segment, i) => segment.file !== before[i]?.file)) {
+    const changed = (segment: RefinedSegment, i: number) =>
+      segment.file !== before[i]?.file || segment.revision !== before[i]?.revision;
+    if (done.length !== before.length || done.some(changed)) {
       await this.write(folder, video, done);
       await this.deps.refresh(key).catch((error: unknown) => this.deps.warn(`video-refine: "${key}" not offered anew`, error));
     }

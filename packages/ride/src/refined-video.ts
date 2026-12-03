@@ -19,6 +19,8 @@ export interface RefinedSegment {
   readonly factor: number;
   /** The stretch's video, relative to `refine/`. */
   readonly file: string;
+  /** The revision of the interpolator that computed it (ADR 0110); none: 1. */
+  readonly revision?: number;
 }
 
 export interface Refinement {
@@ -56,7 +58,7 @@ export function parseRefinement(text: string): Refinement {
   if (!Array.isArray(json.segments)) return fail('names no stretches');
   const segments = json.segments.map((value, i): RefinedSegment => {
     if (!isRecord(value)) return fail(`stretch ${i + 1} is no object`);
-    const { from, to, factor, file } = value;
+    const { from, to, factor, file, revision } = value;
     if (typeof from !== 'number' || typeof to !== 'number' || !(from >= 0) || !(to > from)) {
       return fail(`stretch ${i + 1} has no time from 0 on`);
     }
@@ -65,7 +67,11 @@ export function parseRefinement(text: string): Refinement {
     }
     if (typeof file !== 'string' || !isInnerPath(file))
       return fail(`stretch ${i + 1} names no file below refine/`);
-    return { from, to, factor, file };
+    if (revision === undefined) return { from, to, factor, file };
+    if (typeof revision !== 'number' || !Number.isInteger(revision) || revision < 1) {
+      return fail(`stretch ${i + 1} has no revision of 1 or more`);
+    }
+    return { from, to, factor, file, revision };
   });
   const sorted = [...segments].sort((a, b) => a.from - b.from);
   sorted.forEach((segment, i) => {

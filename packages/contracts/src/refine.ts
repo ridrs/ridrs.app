@@ -27,6 +27,16 @@ export interface VideoInterpolated {
 
 /** Computes in-between frames of a video (ADR 0110): on a Mac, Apple's frame rate conversion. */
 export interface VideoInterpolator {
+  /**
+   * The revision of the stretches it computes, from 1: raised where a stretch computed before
+   * may come out differently now.
+   */
+  readonly revision: number;
+  /**
+   * Whether the stretches of the video at the media path `video` that revision `revision`
+   * computed would come out the same now; true for the current revision.
+   */
+  unchangedSince(video: string, revision: number): Promise<boolean>;
   /** `progress` is called with the share done, 0 to 1; rejects when `signal` aborts. */
   interpolate(
     request: VideoInterpolation,

@@ -143,6 +143,29 @@ Then(
   },
 );
 
+Given(
+  /^the test interpolator now computes stretches of revision (\d+), which (differ from|equal) those of revision (\d+)$/,
+  function (this: RidrsWorld, revision: string, relation: string, earlier: string) {
+    const test = interpolator(this);
+    test.revision = Number(revision);
+    test.differFrom = relation === 'equal' ? Number(earlier) : Number(revision);
+  },
+);
+
+Then(
+  'the test interpolator was asked whether the stretches of revision {int} of {string} changed',
+  function (this: RidrsWorld, revision: number, video: string) {
+    assert.deepEqual(interpolator(this).checked.at(-1), { video, revision });
+  },
+);
+
+Then(
+  /^the test interpolator was (never asked|asked once) whether stretches changed$/,
+  function (this: RidrsWorld, times: string) {
+    assert.equal(interpolator(this).checked.length, times === 'never asked' ? 0 : 1);
+  },
+);
+
 /** The route's refinement as its folder has it. */
 const refinementFile = (key: string) =>
   parseRefinement(readFileSync(join(folderOf(key), ...REFINE_FILE.split('/')), 'utf8'));
@@ -168,6 +191,18 @@ Then(
     assert.ok(
       existsSync(join(folderOf(key), 'refine', segment?.file ?? '')),
       `No file ${segment?.file}`,
+    );
+  },
+);
+
+Then(
+  'the route {string} has the refined stretch from {int} s to {int} s of revision {int}',
+  function (this: RidrsWorld, key: string, from: number, to: number, revision: number) {
+    const [segment, ...more] = refinementFile(key).segments;
+    assert.equal(more.length, 0);
+    assert.deepEqual(
+      [Math.round(segment?.from ?? -1), Math.round(segment?.to ?? -1), segment?.revision ?? 1],
+      [from, to, revision],
     );
   },
 );
