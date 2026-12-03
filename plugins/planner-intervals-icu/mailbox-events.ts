@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import type { AthleteProfile } from '@ridrs/contracts';
 import type { MailboxEvent } from '@ridrs/remote-provider';
 import { z } from 'zod';
+import { ftpField, heartRateTop, toAthlete } from './intervals.ts';
 
 /**
  * What the events of the mailbox mean for the plan (ADR 0079). The payloads are the webhook bodies
@@ -40,14 +42,26 @@ const wellnessPayload = z.object({ oauth_client_id: id.optional() }).passthrough
 export interface Effects {
   /** Planned events to take over (full calendar events) and ids to remove. */
   readonly calendar: { readonly events: Array<Record<string, unknown>>; readonly deleted: string[] };
-  /** An FTP the payload carried, and the field of the Ride settings it came from. */
-  readonly ftp?: { readonly value: number; readonly field: 'indoor_ftp' | 'ftp' };
+  /**
+   * The Ride settings the payload carried (with an FTP): they replace the FTP, the zones, the LTHR
+   * and the maximum heart rate of the profile, and say which FTP field to write to.
+   */
+  readonly settings?: RideSettings;
   /** Read the athlete's settings again (one request): the payload did not carry the FTP. */
   readonly refreshSettings: boolean;
   /** Read the athlete and today's weight again. */
   readonly refreshAthlete: boolean;
   /** Read the plan and the rides done again. */
   readonly refreshEvents: boolean;
+}
+
+/** The fields of the profile that come from the Ride settings. */
+export const RIDE_FIELDS = ['ftp', 'powerZones', 'heartRateZones', 'lthr', 'maxHeartRate'] as const;
+
+export interface RideSettings {
+  readonly athlete: Pick<AthleteProfile, (typeof RIDE_FIELDS)[number]>;
+  readonly ftpField: 'indoor_ftp' | 'ftp';
+  readonly heartRateTop?: number;
 }
 
 /** What this client sent itself: its events come back through the webhook and are not news. */
@@ -74,7 +88,7 @@ const MAX_REMEMBERED = 500;
 /** Interprets events in cursor order; duplicates and older news about the same event change nothing. */
 export function interpret(events: readonly MailboxEvent[], own: Own, applied: Applied): Effects {
   const calendar = { events: new Map<string, Record<string, unknown>>(), deleted: new Set<string>() };
-  let ftp: Effects['ftp'];
+  let settings: RideSettings | undefined;
   let refreshSettings = false;
   let refreshAthlete = false;
   let refreshEvents = false;
@@ -124,10 +138,13 @@ export function interpret(events: readonly MailboxEvent[], own: Own, applied: Ap
       const ride = payload.data.sportSettings?.find(
         (entry) => Array.isArray(entry.types) && entry.types.includes('Ride'),
       );
-      const indoor = positive(ride?.indoor_ftp);
-      const outdoor = positive(ride?.ftp);
-      if (indoor !== undefined || outdoor !== undefined) {
-        ftp = indoor !== undefined ? { value: Math.round(indoor), field: 'indoor_ftp' } : { value: Math.round(outdoor as number), field: 'ftp' };
+      if (ride && (positive(ride.indoor_ftp) !== undefined || positive(ride.ftp) !== undefined)) {
+        // The whole Ride settings: a changed zone, LTHR or maximum heart rate comes with the FTP.
+        const body = { sportSettings: [ride] };
+        const { name: _name, weight: _weight, ...athlete } = toAthlete(body);
+        const top = heartRateTop(body);
+        settings = { athlete, ftpField: ftpField(body), ...(top !== undefined ? { heartRateTop: top } : {}) };
+        refreshSettings = false;
       } else {
         refreshSettings = true;
       }
@@ -151,8 +168,8 @@ export function interpret(events: readonly MailboxEvent[], own: Own, applied: Ap
   }
   return {
     calendar: { events: [...calendar.events.values()], deleted: [...calendar.deleted] },
-    ...(ftp ? { ftp } : {}),
-    refreshSettings: refreshSettings && ftp === undefined,
+    ...(settings ? { settings } : {}),
+    refreshSettings,
     refreshAthlete,
     refreshEvents,
   };

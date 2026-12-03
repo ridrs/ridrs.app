@@ -75,7 +75,7 @@ import {
   zoneSettings,
 } from './intervals.ts';
 import { contentSync, eventContent, eventHash, type Link, sourceHash, workoutOf } from './sync.ts';
-import { type Applied, interpret, newApplied } from './mailbox-events.ts';
+import { type Applied, interpret, newApplied, RIDE_FIELDS } from './mailbox-events.ts';
 
 /** The public OAuth client "Ridrs.APP" (ADR 0048): configuration, not a secret. */
 const CLIENT_ID = '1697';
@@ -646,9 +646,16 @@ async function applyMailbox(
           .sort((a, b) => a.date.localeCompare(b.date)),
       };
     }
-    if (effects.ftp) {
-      env.held.ftpField = effects.ftp.field;
-      next = { ...next, athlete: { ...next.athlete, ftp: effects.ftp.value }, ftpField: effects.ftp.field };
+    if (effects.settings) {
+      const { athlete, ftpField: field, heartRateTop: top } = effects.settings;
+      const rest = Object.fromEntries(
+        Object.entries(next.athlete).filter(([key]) => !(RIDE_FIELDS as readonly string[]).includes(key)),
+      );
+      env.held.ftpField = field;
+      if (top !== undefined) {
+        env.held.heartRateTop = top;
+      }
+      next = { ...next, athlete: { ...rest, ...athlete }, ftpField: field, ...(top !== undefined ? { heartRateTop: top } : {}) };
     }
     if (next !== cache) {
       await keep(env, next);

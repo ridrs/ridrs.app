@@ -50,11 +50,52 @@ describe('what a mailbox event means', () => {
       own,
       newApplied(),
     );
-    expect(withFtp.ftp).toEqual({ value: 242, field: 'indoor_ftp' });
+    expect(withFtp.settings).toEqual({ athlete: { ftp: 242 }, ftpField: 'indoor_ftp' });
     expect(withFtp.refreshSettings).toBe(false);
     const without = interpret([event('SPORT_SETTINGS_UPDATED', {})], own, newApplied());
-    expect(without.ftp).toBeUndefined();
+    expect(without.settings).toBeUndefined();
     expect(without.refreshSettings).toBe(true);
+  });
+
+  it('takes over changed zones, LTHR and maximum heart rate with the FTP', () => {
+    const effects = interpret(
+      [
+        event('SPORT_SETTINGS_UPDATED', {
+          sportSettings: [
+            { types: ['Run'], ftp: 300 },
+            {
+              types: ['Ride', 'VirtualRide'],
+              ftp: 250,
+              lthr: 165,
+              max_hr: 190,
+              power_zones: [56, 76, 91, 106, 999],
+              power_zone_names: ['Recovery', 'Endurance', 'Tempo', 'Threshold', 'VO2'],
+              hr_zones: [140, 160, 190],
+            },
+          ],
+        }),
+      ],
+      own,
+      newApplied(),
+    );
+    expect(effects.settings).toEqual({
+      athlete: {
+        ftp: 250,
+        lthr: 165,
+        maxHeartRate: 190,
+        powerZones: [
+          { name: 'Recovery', upTo: 56 },
+          { name: 'Endurance', upTo: 76 },
+          { name: 'Tempo', upTo: 91 },
+          { name: 'Threshold', upTo: 106 },
+          { name: 'VO2' },
+        ],
+        heartRateZones: [{ upTo: 140 }, { upTo: 160 }, {}],
+      },
+      ftpField: 'ftp',
+      heartRateTop: 190,
+    });
+    expect(effects.refreshSettings).toBe(false);
   });
 
   it('marks what to read again for wellness and activities, and drops what it does not know', () => {
