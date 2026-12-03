@@ -8,9 +8,15 @@ const HERO = { width: 2400, height: 1018, bytes: 700 * 1024 };
 const TILE = { width: 800, height: 450, bytes: 180 * 1024 };
 /** How the app crops the hero (anchored right), and the share of its width the next ride box covers. */
 const VIEWS = [{ name: 'Desktop', width: 1440, height: 630, box: 0.46 }, { name: 'Schmal', width: 390, height: 420, box: 0.66 }];
+const MODEL_KEY = 'scenic-admin-hero-model';
+/** OpenRouter's image models without data retention (GET pictures/models), once per page; the editor's last choice stays in this browser. */
+let models = null, loading = null;
+const remembered = () => { try { return localStorage.getItem(MODEL_KEY); } catch { return null; } };
+/** The model the hero is made with: the editor's choice when it is still offered, else the default. */
+const chosen = (state) => (models?.models.some((m) => m.id === state.model) ? state.model : models?.default ?? null);
 const usd = (n) => (n == null ? 'Kosten unbekannt' : `${n.toLocaleString('de-DE', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} $`);
 
-export const newPictureState = () => ({ facts: '', scene: null, prompt: '', generated: '', draft: null, shift: 100, busy: null });
+export const newPictureState = () => ({ facts: '', scene: null, prompt: '', generated: '', draft: null, shift: 100, busy: null, model: remembered() });
 
 export function pictureBox(state, pictures, esc) {
   if (!pictures?.configured) return `<section class="card" id="pictures"><h2>KI-Bilder</h2><p class="meta">Das Secret OPENROUTER_API_KEY ist nicht eingerichtet.</p></section>`;
@@ -23,9 +29,14 @@ export function pictureBox(state, pictures, esc) {
     ${scene?.signature.length ? `<p class="meta">Wofür der Ort steht: ${esc(scene.signature.join('; '))}. Bitte prüfen, das Textmodell kann sich irren.</p>` : ''}
     ${scene?.uncertain.length ? `<p class="hint-box warn">Unsicher, nicht im Prompt: ${esc(scene.uncertain.join('; '))}</p>` : ''}
     <label class="field"><span>Prompt für den Hero (Englisch, frei bearbeitbar)</span><textarea id="pic-text" rows="10" maxlength="8000" ${off}>${esc(state.prompt)}</textarea></label>
-    <p class="row"><button type="button" class="btn ${draft ? '' : 'btn-primary'}" id="pic-hero" ${off || (pictures.left ? '' : 'disabled')}>${busy === 'hero' ? 'Bild wird erzeugt, das kann über eine Minute dauern …' : 'Hero erzeugen (etwa 0,06 $)'}</button></p>
+    <label class="field"><span>Bildmodell (nur Anbieter, die keine Daten behalten)</span><select id="pic-model" ${off || (models ? '' : 'disabled')}>${models
+      ? models.models.map((m) => `<option value="${esc(m.id)}" ${m.id === chosen(state) ? 'selected' : ''}>${esc(m.name)}${m.id === models.default ? ' (Standard)' : ''}</option>`).join('')
+      : '<option>Modelle werden geladen …</option>'}</select></label>
+    ${models?.unavailable ? '<p class="hint-box warn">Die Modellliste von OpenRouter ist nicht erreichbar: nur das Standardmodell.</p>' : ''}
+    <p class="row"><button type="button" class="btn ${draft ? '' : 'btn-primary'}" id="pic-hero" ${off || (pictures.left && models ? '' : 'disabled')}>${busy === 'hero' ? 'Bild wird erzeugt, das kann über eine Minute dauern …'
+      : `Hero erzeugen (${!models || chosen(state) === models.default ? 'etwa 0,06 $' : 'Kosten je nach Modell'})`}</button></p>
     ${!draft ? '' : `<div id="pic-draft">
-      <p class="hint-box">Entwurf (${usd(draft.cost)}): Er liegt nur in diesem Fenster und ist beim Schließen oder Wechseln der Seite weg. Auf Ortstreue und Schriftzüge prüfen.${draft.odd ? ' <b>Das Bild ist nicht 21:9 und wurde beschnitten.</b>' : ''}</p>
+      <p class="hint-box">Entwurf (${esc(draft.model)}, ${usd(draft.cost)}): Er liegt nur in diesem Fenster und ist beim Schließen oder Wechseln der Seite weg. Auf Ortstreue und Schriftzüge prüfen.${draft.odd ? ' <b>Das Bild ist nicht 21:9 und wurde beschnitten.</b>' : ''}</p>
       ${VIEWS.map((v, i) => `<figure class="pic"><canvas data-view="${i}" width="${v.width}" height="${v.height}" role="img" aria-label="Hero, ${v.name}, mit Next-Ride-Box"></canvas><figcaption class="meta">${v.name}, mit nachgestellter Next-Ride-Box</figcaption></figure>`).join('')}
       <figure class="pic"><canvas id="pic-tile" width="${TILE.width}" height="${TILE.height}" role="img" aria-label="Kachel"></canvas><figcaption class="meta">Kachel, Ausschnitt aus dem Hero</figcaption></figure>
       <label class="field"><span>Ausschnitt der Kachel (ganz rechts = Standard)</span><input type="range" id="pic-shift" min="0" max="100" value="${state.shift}" ${off}></label>
@@ -78,6 +89,17 @@ export function bindPictures(box, { id, state, api, toast, guard, render, saved,
   const on = (sel, fn) => { const el = box.querySelector(sel); if (el) el.onclick = guard(fn); };
   box.querySelector('#pic-facts').oninput = (e) => { state.facts = e.target.value; };
   box.querySelector('#pic-text').oninput = (e) => { state.prompt = e.target.value; };
+  box.querySelector('#pic-model').onchange = (e) => {
+    state.model = e.target.value;
+    try { localStorage.setItem(MODEL_KEY, state.model); } catch { /* storage blocked */ }
+    render();
+  };
+  if (!models) {
+    // Drawn anew only when the list came: after a failure the section waits for the next editor, which asks again.
+    loading ??= api('GET', 'pictures/models').then((m) => { models = m; }, (e) => { toast(`Bildmodelle: ${e.message}`, true); })
+      .finally(() => { loading = null; });
+    loading.then(() => { if (models && open()) render(); });
+  }
   const work = async (kind, fn) => {
     if (state.busy) return;
     state.busy = kind; render();
@@ -102,10 +124,11 @@ export function bindPictures(box, { id, state, api, toast, guard, render, saved,
   on('#pic-vary', async () => { if (keepEdits()) { write(); render(); } });
   on('#pic-hero', async () => {
     if (!state.prompt.trim()) throw new Error('Zuerst einen Prompt erstellen oder schreiben');
-    if (state.draft && !confirm('Der jetzige Entwurf geht dabei verloren. Neues Bild erzeugen (etwa 0,06 $)?')) return;
+    if (state.draft && !confirm('Der jetzige Entwurf geht dabei verloren. Neues Bild erzeugen?')) return;
+    const model = chosen(state);
     await work('hero', async () => {
       const res = await fetch(`../api/admin/videos/${id}/pictures/hero`, { method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ prompt: state.prompt }) });
+        body: JSON.stringify({ prompt: state.prompt, model }) });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || `${res.status}`);
       const picture = data.data?.[0];
@@ -115,7 +138,7 @@ export function bindPictures(box, { id, state, api, toast, guard, render, saved,
       if (!open()) return bitmap.close();
       state.draft?.hero.close();
       state.shift = 100;
-      state.draft = { hero: bitmap, call: res.headers.get('x-picture-call'), cost: data.usage?.cost ?? null,
+      state.draft = { hero: bitmap, model, call: res.headers.get('x-picture-call'), cost: data.usage?.cost ?? null,
         odd: Math.abs(bitmap.width / bitmap.height / (21 / 9) - 1) > 0.03 };
       toast('Hero erzeugt: bitte prüfen');
     });

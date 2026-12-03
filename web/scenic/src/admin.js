@@ -9,7 +9,7 @@
 import { wishHandler, queue, topPriority, WISH_STATUS, REFINED } from './wishlist.js';
 import { basePath, VIDEO_ID } from './base.js';
 import { elevationOf } from './elevation.js';
-import { FORMATS, MAX_PROMPT, pictureState, requestHero, requestScene } from './pictures.js';
+import { FORMATS, heroModels, MAX_PROMPT, pictureState, requestHero, requestScene } from './pictures.js';
 import { requestNames } from './summit-names.js';
 import { allClimbs, climbsHandler, climbsOf, climbSource, keepNames } from './climbs.js';
 import { FTS_INSERT } from './search-index.js';
@@ -805,12 +805,13 @@ async function pictureScene(env, who, id, body, origin) {
   return requestScene(env, who, id, Object.fromEntries(Object.entries(facts).filter(([, x]) => x != null)), pictureFail);
 }
 
-/** „Hero erzeugen“: exactly the prompt the editor sees. */
+/** „Hero erzeugen“: exactly the prompt the editor sees, with the model the editor chose. */
 async function pictureHero(env, who, id, body) {
   const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
   if (!prompt || prompt.length > MAX_PROMPT) bad(`Prompt: 1 bis ${MAX_PROMPT} Zeichen`);
+  if (body.model != null && (typeof body.model !== 'string' || !/^[\w.-]+\/[\w.:-]+$/.test(body.model))) bad('Ungültiges Modell');
   if (!(await env.DB.prepare('SELECT 1 FROM video WHERE video_id = ?1').bind(id).first())) throw new HttpError(404, 'Video nicht gefunden');
-  return requestHero(env, who, id, prompt, pictureFail);
+  return requestHero(env, who, id, prompt, pictureFail, body.model ?? undefined);
 }
 
 /**
@@ -972,6 +973,7 @@ export async function handleAdmin(request, env, who, ctx) {
       images: !!env.IMAGES, pictures: await pictureState(env) });
   }
   if (a === 'videos' && !b && m === 'GET') return ajson(await listVideos(env, url));
+  if (a === 'pictures' && b === 'models' && !c && m === 'GET') return ajson(await heroModels());
   // Lines of the video map: every video, published or not (the public lines.json has the visible ones only).
   if (a === 'lines.json' && !b && m === 'GET') {
     const asset = await env.ASSETS?.fetch(new Request(`${origin}/lines.json`));

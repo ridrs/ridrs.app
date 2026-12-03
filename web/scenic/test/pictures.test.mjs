@@ -28,7 +28,9 @@ function setup(t, answer, vars = { OPENROUTER_API_KEY: KEY }) {
     channel_id: 'UCcccccccccccccccccccccc', channel_title: 'Test' }])), sync: new Map(), rides: [], today: '2026-11-21', at: 'x' }).sql.join('\n'));
   DB.raw.exec('UPDATE video SET site_published = 1');
   const requests = [], r2 = new Map();
-  t.mock.method(globalThis, 'fetch', async (url, init) => { requests.push({ url: String(url), init, body: JSON.parse(init.body) }); return answer(requests.length); });
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    requests.push({ url: String(url), init, body: init?.body ? JSON.parse(init.body) : null }); return answer(requests.length, String(url));
+  });
   const env = { DB, BASE_PATH: '/scenic', ADMIN_DEV_EMAIL: 'editor@example.org', ASSETS: { fetch: async () => new Response('', { status: 404 }) }, ...vars,
     IMAGES: { put: async (k, v) => { r2.set(k, v); }, get: async (k) => (r2.has(k) ? { body: r2.get(k) } : null), delete: async (k) => { r2.delete(k); } } };
   const raw = (path, init) => worker.fetch(new Request(`${BASE}/${path}`, init), env, null);
@@ -40,7 +42,7 @@ function setup(t, answer, vars = { OPENROUTER_API_KEY: KEY }) {
   };
   return { DB, env, r2, requests, admin, public: async (path) => (await raw(path)).json(),
     prompt: (facts = '') => admin('POST', `videos/${ID}/pictures/prompt`, { facts }),
-    hero: (prompt = 'A road.') => admin('POST', `videos/${ID}/pictures/hero`, { prompt }),
+    hero: (prompt = 'A road.', model = undefined) => admin('POST', `videos/${ID}/pictures/hero`, { prompt, model }),
     save(call, { id = ID, hero = jpeg(2400, 1018, 1), tile = jpeg(800, 450, 2) } = {}) {
       const form = new FormData();
       form.set('call', String(call));
@@ -52,6 +54,14 @@ function setup(t, answer, vars = { OPENROUTER_API_KEY: KEY }) {
 }
 const scene = (o = {}) => () => Response.json({ choices: [{ message: { content: JSON.stringify({ ...SCENE, ...o }) } }], usage: { cost: 0.0015 } });
 const picture = () => Response.json({ data: [{ b64_json: 'AAAA', media_type: 'image/png' }], usage: { cost: 0.06 } });
+const DEFAULT = 'google/gemini-nano-banana-2.1';
+/** OpenRouter's image models and its endpoints without data retention: GPT Image 2 has none, Acme makes no pictures. */
+const MODELS = { data: [{ id: 'openai/gpt-image-2', name: 'OpenAI: GPT Image 2', architecture: { output_modalities: ['image'] } },
+  { id: 'krea/krea-2-large', name: 'Krea: Krea 2 Large', architecture: { output_modalities: ['image'] } },
+  { id: DEFAULT, name: 'Google: Nano Banana 2.1', architecture: { output_modalities: ['image', 'text'] } },
+  { id: 'acme/words', name: 'Acme: Words', architecture: { output_modalities: ['text'] } }] };
+const ZDR = { data: [{ model_id: 'acme/words' }, { model_id: 'krea/krea-2-large' }, { model_id: 'krea/krea-2-large' }, { model_id: DEFAULT }] };
+const catalog = (_, url) => (url.includes('/models') ? Response.json(MODELS) : url.includes('/endpoints/zdr') ? Response.json(ZDR) : picture());
 
 test('hero prompt: the scene, what the place is famous for, the fixed rules and one variety', () => {
   const text = heroPrompt(SCENE, variety(seeded(5)));
@@ -116,6 +126,38 @@ test('hero: the edited prompt at 21:9 in 2K; the answer is passed on untouched, 
   assert.deepEqual(r.body, { model: 'google/gemini-nano-banana-2.1', prompt: 'My edited prompt', aspect_ratio: '21:9', resolution: '2K', n: 1,
     response_format: 'b64_json', provider: { data_collection: 'deny', zdr: true } });
   assert.deepEqual(s.calls(), [{ kind: 'hero', model: 'google/gemini-nano-banana-2.1', prompt: 'My edited prompt', who: 'editor@example.org' }]);
+});
+
+test('model: the editor chooses among image models with a private provider, the default first; call and pictures keep it', async (t) => {
+  const s = setup(t, catalog);
+  const { status, body } = await s.admin('GET', 'pictures/models');
+  assert.equal(status, 200);
+  assert.deepEqual(body, { default: DEFAULT, models: [{ id: DEFAULT, name: 'Google: Nano Banana 2.1' }, { id: 'krea/krea-2-large', name: 'Krea: Krea 2 Large' }] });
+  assert.deepEqual(s.requests.map((r) => [r.url, r.init?.headers?.authorization]).sort(), [
+    ['https://openrouter.ai/api/v1/endpoints/zdr', undefined], ['https://openrouter.ai/api/v1/models?output_modalities=image', undefined]], 'the list needs no key');
+
+  s.requests.length = 0;
+  const made = await s.hero('A Krea road.', 'krea/krea-2-large');
+  assert.equal(made.status, 200);
+  assert.equal(s.requests.at(-1).body.model, 'krea/krea-2-large');
+  assert.deepEqual(s.requests.at(-1).body.provider, { data_collection: 'deny', zdr: true });
+  assert.deepEqual(s.calls(), [{ kind: 'hero', model: 'krea/krea-2-large', prompt: 'A Krea road.', who: 'editor@example.org' }]);
+  await s.save(Number(made.headers.get('x-picture-call')));
+  assert.deepEqual(s.DB.raw.prepare('SELECT DISTINCT model FROM video_image').all().map((r) => r.model), ['krea/krea-2-large']);
+
+  for (const model of ['openai/gpt-image-2', 'acme/words', 'not a model', 42]) assert.equal((await s.hero('x', model)).status, 400, String(model));
+  assert.equal(s.calls().length, 1, 'a refused model is not counted');
+  s.requests.length = 0;
+  assert.equal((await s.hero('x', DEFAULT)).status, 200);
+  assert.deepEqual(s.requests.map((r) => r.url), ['https://openrouter.ai/api/v1/images'], 'the default needs no list');
+});
+
+test('model: without OpenRouter\'s list only the default is offered and only it can be used', async (t) => {
+  const s = setup(t, (_, url) => { if (!url.endsWith('/images')) throw new TypeError('network'); return picture(); });
+  assert.deepEqual((await s.admin('GET', 'pictures/models')).body, { default: DEFAULT, models: [{ id: DEFAULT, name: DEFAULT }], unavailable: true });
+  assert.equal((await s.hero('x', 'krea/krea-2-large')).status, 502);
+  assert.equal((await s.hero('x')).status, 200);
+  assert.deepEqual(s.calls().map((c) => c.model), [DEFAULT]);
 });
 
 test('nothing is sent without a key, a prompt or a known video; the key never reaches the browser', async (t) => {

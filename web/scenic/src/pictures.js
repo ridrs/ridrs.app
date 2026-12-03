@@ -5,7 +5,7 @@
 // The worker never decodes a picture (10 ms of CPU per request on the free plan): the admin page does, and uploads the approved
 // hero with its tile. The calls themselves, their limits and the version of the rules are in src/openrouter.js; a change of the
 // rules in SYSTEM or site/lib/picture-prompt.js needs a new VERSION there. `fail(status, message)` throws.
-import { askJson, call, LIMITS, today } from './openrouter.js';
+import { askJson, call, imageModels, LIMITS, MODEL, today } from './openrouter.js';
 
 export const MAX_PROMPT = 8000;
 /** What an approved pair must be: its size in pixels and at most so many bytes. */
@@ -49,10 +49,24 @@ export async function requestScene(env, who, id, facts, fail) {
   return { scene, cost };
 }
 
-/** The hero picture for `prompt`: OpenRouter's JSON, streamed on undecoded, with the call's number for its approval. */
-export async function requestHero(env, who, id, prompt, fail) {
+/** The models the editor can choose for the hero (src/openrouter.js imageModels); only the default when OpenRouter's list is out of reach. */
+export async function heroModels() {
+  const models = await imageModels();
+  return models ? { default: MODEL.hero, models } : { default: MODEL.hero, models: [{ id: MODEL.hero, name: MODEL.hero }], unavailable: true };
+}
+
+/**
+ * The hero picture for `prompt` from `model` (the default when not given; any other must be in heroModels): OpenRouter's JSON,
+ * streamed on undecoded, with the call's number for its approval.
+ */
+export async function requestHero(env, who, id, prompt, fail, model = MODEL.hero) {
+  if (model !== MODEL.hero) {
+    const models = await imageModels();
+    if (!models) fail(502, 'Die Modellliste von OpenRouter ist nicht erreichbar: später noch einmal versuchen oder das Standardmodell nehmen');
+    if (!models.some((m) => m.id === model)) fail(400, 'Dieses Modell macht keine Bilder oder hat keinen Anbieter, der keine Daten behält');
+  }
   const { number, res } = await call(env, who, id, 'hero', 'images',
-    { prompt, aspect_ratio: '21:9', resolution: '2K', n: 1, response_format: 'b64_json' }, fail);
+    { prompt, aspect_ratio: '21:9', resolution: '2K', n: 1, response_format: 'b64_json' }, fail, model);
   return new Response(res.body, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store',
     'x-robots-tag': 'noindex, nofollow', 'x-picture-call': String(number) } });
 }
