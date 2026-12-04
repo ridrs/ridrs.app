@@ -2,7 +2,7 @@
 
 # Manual Check: Recording, Replay and FIT Export
 
-What the feature does: [README](../../../README.md#recording-replay-and-fit-export).
+How the feature came about: [Phase 9 recording replay and fit export](../../history.md#phase-9-recording-replay-and-fit-export).
 
 On the Mac (and Android, pulling the files with `adb`):
 

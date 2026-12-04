@@ -2,9 +2,9 @@
 
 # Manual Check: Virtual Speed
 
-What the feature does: [README](../../../README.md#virtual-speed-the-physics-engine).
+How the feature came about: [Phase 5 virtual speed](../../history.md#phase-5-virtual-speed).
 
-Check (run the app with `tauri dev` or `tauri android dev`, see [the native app](../../../README.md#the-native-app-start-a-ride-and-see-power-and-cadence)) with a real smart trainer, or with the developer companion's simulated trainer (profile `steady`, 220 W) if none is at hand:
+Check (run the app with `tauri dev` or `tauri android dev`, see [getting started](../../guide/getting-started.md#the-native-app)) with a real smart trainer, or with the developer companion's simulated trainer (profile `steady`, 220 W) if none is at hand:
 
 - Ride at a steady 200 W: the speed rises and settles near 34 km/h within about a minute.
 - Stop pedalling: about 2 s later the speed starts to decay (stale power) and slowly reaches 0.0 km/h. The distance stops growing.

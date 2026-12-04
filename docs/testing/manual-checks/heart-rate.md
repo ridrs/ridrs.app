@@ -2,9 +2,9 @@
 
 # Manual Check: Heart Rate and Values at Different Rates
 
-What the feature does: [README](../../../README.md#heart-rate-and-values-at-different-rates).
+How the feature came about: [Phase 4 heart rate and values at different rates](../../history.md#phase-4-heart-rate-and-values-at-different-rates).
 
-Check with a real heart-rate sensor, on a phone or the Mac (run the app with `tauri dev` or `tauri android dev`, see [the native app](../../../README.md#the-native-app-start-a-ride-and-see-power-and-cadence)), with or without a trainer:
+Check with a real heart-rate sensor, on a phone or the Mac (run the app with `tauri dev` or `tauri android dev`, see [getting started](../../guide/getting-started.md#the-native-app)), with or without a trainer:
 
 - Without a trainer: heart rate appears; power shows `–`, the ratio `–` with "no source".
 - With a trainer: all four widgets show values. The ratio shows "warming up" for about 8 s, then a value.

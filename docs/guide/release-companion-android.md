@@ -2,7 +2,7 @@
 
 # Release Companion on an Android Phone
 
-How to build the release companion, sign it and install and launch it on an Android phone over `adb`. What the companion does: [README](../../README.md#the-companion-bridge-a-phone-holds-the-bluetooth-link).
+How to build the release companion, sign it and install and launch it on an Android phone over `adb`. How to use the companion and its developer build: [getting started](getting-started.md#a-phone-as-the-bluetooth-link).
 
 The release build (no dummy devices, not debuggable) is what riders use. Checked on a Pixel 8 over wireless debugging, 2026-11-04.
 

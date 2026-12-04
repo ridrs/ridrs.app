@@ -2,9 +2,9 @@
 
 # Manual Check: Smooth Rendering
 
-What the feature does: [README](../../../README.md#smooth-rendering-simulation-and-rendering-decoupled).
+How the feature came about: [Phase 7 smooth rendering](../../history.md#phase-7-smooth-rendering).
 
-Check (run the app with `tauri dev` or `tauri android dev`, see [the native app](../../../README.md#the-native-app-start-a-ride-and-see-power-and-cadence)) on the Mac and on an Android phone (e.g. a Pixel 8), with a real smart trainer or the developer companion's simulated trainer:
+Check (run the app with `tauri dev` or `tauri android dev`, see [getting started](../../guide/getting-started.md#the-native-app)) on the Mac and on an Android phone (e.g. a Pixel 8), with a real smart trainer or the developer companion's simulated trainer:
 
 - The road markings move smoothly from the first seconds of the ride. Riding faster makes them move faster; on the demo course's climb they slow down.
 - Hide the app and show it again: the markings continue at the right place, and speed and distance were not affected.

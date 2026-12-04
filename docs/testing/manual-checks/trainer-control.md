@@ -2,7 +2,7 @@
 
 # Manual Check: Trainer Control
 
-What the feature does: [README](../../../README.md#trainer-control-gradient-virtual-gears-and-erg).
+How the feature came about: [Phase 8 trainer control](../../history.md#phase-8-trainer-control).
 
 Decision D7 of Phase 8. A KICKR CORE with the Zwift Ride, on the Mac and on Android (directly and through the companion). Set the trainer's rider weight in the Wahoo app to about 75 kg (ridrs simulates 85 kg with the bike).
 

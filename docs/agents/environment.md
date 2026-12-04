@@ -20,7 +20,7 @@
 ## Android Phones and the Companion
 
 - Building, signing and installing the release companion over `adb`, step by step: [release-companion-android.md](../guide/release-companion-android.md).
-- Developer companion with dummy trainers, the emulator's mDNS limit and the probe: [README, the companion bridge](../../README.md#the-companion-bridge-a-phone-holds-the-bluetooth-link).
+- Developer companion with dummy trainers, the emulator's mDNS limit and the probe: [getting started](../guide/getting-started.md#a-phone-as-the-bluetooth-link).
 - `adb devices -l` must list the phone as `device`. If a phone paired for wireless debugging is missing, restart adb: `adb kill-server && adb start-server`.
 
 ## Tests
