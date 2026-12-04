@@ -153,28 +153,28 @@ Then(
 );
 
 Then(
-  'the workout HUD aligns its header, rows and footer on one padding grid without nested row boxes',
+  'the workout HUD aligns its header, entries and footer flush on one right edge without double outer padding',
   async function (this: RidrsWorld) {
     const widget = await within(ui(this)).findByTestId('widget-workout');
     await waitFor(() => {
       const head = widget.querySelector<HTMLElement>('.wk-head');
+      const list = within(widget).getByTestId('workout-segments');
       const foot = widget.querySelector<HTMLElement>('.wk-foot');
-      const coming = widget.querySelector<HTMLElement>('.wk-row[data-state="coming"]');
+      const block = widget.querySelector<HTMLElement>('.wk-block');
       const now = within(widget).getByTestId('workout-now');
-      assert.ok(head && foot && coming, 'Expected workout header, coming row and footer');
+      assert.ok(
+        head && foot && block && now,
+        'Expected workout header, repeat block, active step and footer',
+      );
       assert.equal(getComputedStyle(head).paddingLeft, '0px');
       assert.equal(getComputedStyle(head).paddingRight, '0px');
       assert.equal(getComputedStyle(foot).paddingLeft, '0px');
       assert.equal(getComputedStyle(foot).paddingRight, '0px');
-      assert.ok(
-        isFlatTransparent(getComputedStyle(coming).backgroundColor),
-        `Expected coming row to have no nested box background, got "${getComputedStyle(coming).backgroundColor}"`,
-      );
-      const nowRadius = getComputedStyle(now).borderRadius;
-      assert.ok(
-        nowRadius === '' || nowRadius === '0px' || nowRadius === '0',
-        `Expected active workout row to have no nested rounded card radius, got "${nowRadius}"`,
-      );
+      assert.equal(getComputedStyle(block).paddingRight, '0px');
+      assert.equal(getComputedStyle(block).paddingLeft, '8px');
+      assert.equal(getComputedStyle(list).marginLeft, '-10px');
+      assert.equal(getComputedStyle(list).marginRight, '-10px');
+      assert.equal(widget.querySelector('.wk-block .wk-block'), null);
     });
   },
 );

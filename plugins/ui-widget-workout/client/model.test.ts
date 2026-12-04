@@ -1,22 +1,23 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { WorkoutEffort } from '@ridrs/contracts';
-import type { TimelineSegment } from '@ridrs/workout';
+import type { Workout, WorkoutEffort } from '@ridrs/contracts';
+import { type TimelineSegment, workoutTimeline } from '@ridrs/workout';
 import { describe, expect, it } from 'vitest';
 import {
   cadenceOf,
   clock,
   countdownAt,
   cueAt,
-  inkOn,
   effortLevel,
   effortOf,
   elapsedSeconds,
+  inkOn,
   rangeText,
-  roundText,
+  repeatLabel,
   scaledEffort,
   spanOf,
   vivid,
+  workoutEntries,
   zoneColour,
 } from './model.ts';
 
@@ -182,32 +183,115 @@ describe('the colour of a zone', () => {
   });
 });
 
-describe('roundText', () => {
-  const segment = (repeats: TimelineSegment['repeats']): TimelineSegment => ({
-    index: 0,
-    stepId: 's',
-    repeats,
-    startSeconds: 0,
-    durationSeconds: 60,
-    estimated: false,
-    duration: { kind: 'time', seconds: 60 },
-    effort: { kind: 'free' },
-    cues: [],
+describe('repeatLabel and workoutEntries', () => {
+  const interval = (id: string, seconds: number, w: number) =>
+    ({
+      kind: 'interval',
+      id,
+      duration: { kind: 'time', seconds },
+      effort: watts(w),
+    }) as const;
+
+  const nested: Workout = {
+    format: 'ridrs-workout',
+    version: 1,
+    id: 'nested',
+    name: 'Nested',
+    sport: 'virtual-ride',
+    source: { kind: 'builtin' },
+    steps: [
+      {
+        kind: 'repeat',
+        id: 'outer',
+        until: { kind: 'count', reps: 2 },
+        steps: [
+          interval('over', 120, 238),
+          {
+            kind: 'repeat',
+            id: 'inner',
+            until: { kind: 'count', reps: 4 },
+            skipLastRest: true,
+            steps: [interval('on', 20, 350), interval('off', 10, 125)],
+          },
+          interval('rest', 120, 138),
+        ],
+      },
+      interval('cool', 240, 110),
+    ],
+  };
+
+  it('formats active rounds as n/m and upcoming or done repeats as m×', () => {
+    expect(repeatLabel(4, 3)).toBe('3/4');
+    expect(repeatLabel(4, undefined)).toBe('4×');
+    expect(repeatLabel(undefined, 2)).toBe('2');
+    expect(repeatLabel(undefined, undefined)).toBe('↻');
   });
 
-  it('says the round of the innermost repeat', () => {
+  it('unwraps outer repeats and backfills earlier done entries near the end of the workout', () => {
+    const { segments } = workoutTimeline(nested);
+    // Index 14 is outer round 2, inner round 3 ("on" 20 s); index 16 is inner round 4 ("on" 20 s, last rest skipped).
+    const inRound3 = workoutEntries(segments, 14, 10);
+    expect(inRound3.map((e) => `${e.kind}:${e.state}`)).toEqual([
+      'step:done',
+      'repeat:done',
+      'step:done',
+      'step:done',
+      'repeat:active',
+      'step:coming',
+      'step:coming',
+    ]);
+    const active = inRound3[4];
     expect(
-      roundText(
-        segment([
-          { repeatId: 'outer', iteration: 2, count: 3 },
-          { repeatId: 'inner', iteration: 4, count: 8 },
-        ]),
-      ),
-    ).toBe('4/8');
+      active?.kind === 'repeat' && {
+        round: active.round,
+        count: active.count,
+        durationSeconds: active.durationSeconds,
+        steps: active.steps.map((s) => `${s.segment.stepId}:${s.state}`),
+      },
+    ).toEqual({
+      round: 3,
+      count: 4,
+      durationSeconds: 110,
+      steps: ['on:current', 'off:coming'],
+    });
+
+    const inRound4 = workoutEntries(segments, 16, 10);
+    const lastRound = inRound4[4];
+    expect(lastRound?.kind === 'repeat' && lastRound.steps.map((s) => s.segment.stepId)).toEqual(['on']);
+
+    // Index 18 is the final cool-down step: earlier done blocks stay visible so the list does not shrink to 2 rows.
+    const atEnd = workoutEntries(segments, 18, 10);
+    expect(atEnd.map((e) => `${e.kind}:${e.state}`)).toEqual([
+      'step:done',
+      'repeat:done',
+      'step:done',
+      'step:done',
+      'repeat:done',
+      'step:done',
+      'step:current',
+    ]);
   });
 
-  it('says the round alone for a repeat without a count, and nothing outside repeats', () => {
-    expect(roundText(segment([{ repeatId: 'sets', iteration: 1 }]))).toBe('1');
-    expect(roundText(segment([]))).toBeUndefined();
+  it('keeps a finished repeat block expanded with its last round dimmed when moving to the next step', () => {
+    const { segments } = workoutTimeline(nested);
+    // Index 17 is outer round 2 "rest" right after the 4× inner block finished (round 4 skipped last rest).
+    const afterBlock = workoutEntries(segments, 17, 10);
+    const currentIdx = afterBlock.findIndex((e) => e.state === 'current');
+    const doneBlock = afterBlock[currentIdx - 1];
+    expect(
+      doneBlock?.kind === 'repeat' && {
+        state: doneBlock.state,
+        count: doneBlock.count,
+        steps: doneBlock.steps.map((s) => `${s.segment.stepId}:${s.state}`),
+      },
+    ).toEqual({
+      state: 'done',
+      count: 4,
+      steps: ['on:done'],
+    });
+    expect(afterBlock[currentIdx]).toMatchObject({
+      kind: 'step',
+      state: 'current',
+    });
   });
 });

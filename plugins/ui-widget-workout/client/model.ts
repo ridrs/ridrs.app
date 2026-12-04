@@ -251,9 +251,182 @@ export function inkOn(hex: string): string {
   return (luminance + 0.05) / 0.056 >= 0.96 / (luminance + 0.05) ? '#0b1220' : '#f2f5fa';
 }
 
-/** "3/5": the round of the innermost repeat a segment lies in; nothing outside repeats. */
-export function roundText(segment: TimelineSegment): string | undefined {
-  const repeat = segment.repeats.at(-1);
-  if (!repeat) return undefined;
-  return repeat.count === undefined ? `${repeat.iteration}` : `${repeat.iteration}/${repeat.count}`;
+/** A step inside the list or inside a 1-level repeat block. */
+export interface StepEntryRow {
+  readonly segment: TimelineSegment;
+  readonly state: 'done' | 'current' | 'coming';
+}
+
+/**
+ * One top-level entry of the HUD workout list: either a standalone step, or a 1-level repeat block
+ * (outer repeats that wrap inner repeats are unwrapped so blocks nest at most one level deep).
+ */
+export type WorkoutEntry =
+  | {
+      readonly kind: 'step';
+      readonly segment: TimelineSegment;
+      readonly state: 'done' | 'current' | 'coming';
+    }
+  | {
+      readonly kind: 'repeat';
+      readonly id: string;
+      readonly state: 'done' | 'active' | 'coming';
+      readonly count: number | undefined;
+      readonly round: number | undefined;
+      readonly durationSeconds: number;
+      readonly endSeconds: number;
+      /** One round's steps (the last ridden round once `state === 'done'`). */
+      readonly steps: readonly StepEntryRow[];
+    };
+
+/** "3/5" while riding a repeat, "5×" before or after it ("↻" without a fixed count). */
+export function repeatLabel(count: number | undefined, round: number | undefined): string {
+  if (round !== undefined) return count === undefined ? `${round}` : `${round}/${count}`;
+  return count === undefined ? '↻' : `${count}×`;
+}
+
+interface RawBlock {
+  readonly key?: string;
+  readonly count?: number;
+  readonly rounds: TimelineSegment[][];
+}
+
+function groupBlocks(segments: readonly TimelineSegment[]): RawBlock[] {
+  const outerIds = new Set<string>();
+  for (const segment of segments) {
+    for (let index = 0; index + 1 < segment.repeats.length; index++) {
+      const outer = segment.repeats[index];
+      if (outer) outerIds.add(outer.repeatId);
+    }
+  }
+
+  const blocks: RawBlock[] = [];
+  for (const segment of segments) {
+    const leaf = segment.repeats.at(-1);
+    if (!leaf || outerIds.has(leaf.repeatId)) {
+      blocks.push({ rounds: [[segment]] });
+      continue;
+    }
+    const prefix = segment.repeats
+      .slice(0, -1)
+      .map((position) => `${position.repeatId}:${position.iteration}`)
+      .join('/');
+    const key = `${prefix}#${leaf.repeatId}`;
+    const last = blocks.at(-1);
+    if (last?.key === key) {
+      if (last.rounds.length < leaf.iteration) last.rounds.push([]);
+      last.rounds.at(-1)?.push(segment);
+    } else {
+      blocks.push({
+        key,
+        ...(leaf.count === undefined ? {} : { count: leaf.count }),
+        rounds: [[segment]],
+      });
+    }
+  }
+  return blocks;
+}
+
+function blockTiming(block: RawBlock): { readonly durationSeconds: number; readonly endSeconds: number } {
+  const first = block.rounds[0]?.[0];
+  const last = block.rounds.at(-1)?.at(-1);
+  if (!first || !last) return { durationSeconds: 0, endSeconds: 0 };
+  const endSeconds = last.startSeconds + last.durationSeconds;
+  return { durationSeconds: endSeconds - first.startSeconds, endSeconds };
+}
+
+/**
+ * Builds the HUD workout list with outer repeats unwrapped and innermost repeats shown as 1-level
+ * blocks: one completed entry before the active one, the active entry, and upcoming entries up to
+ * `windowLines`; near the end of the workout, earlier completed entries are prepended so the list
+ * does not collapse to a couple of rows.
+ */
+export function workoutEntries(
+  segments: readonly TimelineSegment[],
+  current: number | undefined,
+  windowLines: number,
+): readonly WorkoutEntry[] {
+  const blocks = groupBlocks(segments);
+  const at =
+    current === undefined
+      ? -1
+      : blocks.findIndex((block) =>
+          block.rounds.some((round) => round.some((segment) => segment.index === current)),
+        );
+
+  const rowOf = (segment: TimelineSegment): StepEntryRow => ({
+    segment,
+    state:
+      current === undefined || segment.index > current
+        ? 'coming'
+        : segment.index < current
+          ? 'done'
+          : 'current',
+  });
+
+  const toEntry = (
+    block: RawBlock,
+    state: 'done' | 'active' | 'coming',
+    roundIndex?: number,
+  ): WorkoutEntry => {
+    if (block.key === undefined) {
+      const segment = block.rounds[0]?.[0] as TimelineSegment;
+      return {
+        kind: 'step',
+        segment,
+        state: state === 'active' ? 'current' : state,
+      };
+    }
+    const { durationSeconds, endSeconds } = blockTiming(block);
+    const chosenRound = state === 'done' ? block.rounds.at(-1) : block.rounds[roundIndex ?? 0];
+    const chosen = (chosenRound ?? []).map(rowOf);
+    return {
+      kind: 'repeat',
+      id: block.key,
+      state,
+      count: block.count,
+      round: state === 'active' && roundIndex !== undefined ? roundIndex + 1 : undefined,
+      durationSeconds,
+      endSeconds,
+      steps: chosen,
+    };
+  };
+
+  const linesOf = (entry: WorkoutEntry) => (entry.kind === 'repeat' ? 1 + entry.steps.length : 1);
+
+  const entries: WorkoutEntry[] = [];
+  let totalLines = 0;
+  if (at >= 0) {
+    const previous = blocks[at - 1];
+    if (previous) {
+      const done = toEntry(previous, 'done');
+      entries.push(done);
+      totalLines += linesOf(done);
+    }
+    const active = blocks[at] as RawBlock;
+    const ridingRound = active.rounds.findIndex((round) =>
+      round.some((segment) => segment.index === current),
+    );
+    const now = toEntry(active, 'active', Math.max(0, ridingRound));
+    entries.push(now);
+    totalLines += linesOf(now);
+  }
+
+  for (const block of blocks.slice(at + 1)) {
+    if (totalLines >= windowLines) break;
+    const next = toEntry(block, 'coming', 0);
+    entries.push(next);
+    totalLines += linesOf(next);
+  }
+
+  for (let index = at - 2; index >= 0; index--) {
+    const earlier = blocks[index];
+    if (!earlier) continue;
+    const done = toEntry(earlier, 'done');
+    const cost = linesOf(done);
+    if (totalLines + cost > windowLines && totalLines >= 6) break;
+    entries.unshift(done);
+    totalLines += cost;
+  }
+  return entries;
 }

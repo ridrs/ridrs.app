@@ -29,12 +29,14 @@ import {
   effortLevel,
   elapsedSeconds,
   inkOn,
+  repeatLabel,
   scaledEffort,
   spanOf,
-  roundText,
   type StepView,
   stepView,
   vivid,
+  type WorkoutEntry,
+  workoutEntries,
   zoneColour,
 } from './model.ts';
 
@@ -240,50 +242,73 @@ function lengthText(step: StepView, text: Messages): string {
   }
 }
 
-/** How many steps follow the one being ridden in the list. */
-const COMING = 8;
+/** Target visible line budget in the list, kept steady near the end by backfilling done entries. */
+const WINDOW_LINES = 10;
 
-/**
- * Flat, lean frosted HUD look matching `ui-hud-gauges` (`HUD_PANEL_GLASS`): one outer 11 px /
- * 14 px padding grid, no nested row cards. Every step is a one-line row bleeding to the panel's
- * left edge with its zone's line along its full height.
- */
 const WORKOUT_CSS = `
-.wk { box-sizing: border-box; display: flex; flex-direction: column; gap: 7px; padding: 11px 14px;
+.wk { box-sizing: border-box; display: flex; flex-direction: column; gap: 0; padding: 7px 10px;
   color: var(--ridrs-text, #f1f5f9); font-family: var(--ridrs-font-text); font-variant-numeric: tabular-nums;
   line-height: 1.15; dynamic-range-limit: no-limit; }
-.wk-head { display: flex; align-items: baseline; padding: 0; }
+.wk-head { display: flex; align-items: baseline; padding: 0 0 6px; }
 .wk-heading { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-size: 14px; font-weight: 500; line-height: 1.25; color: #f1f5f9; }
+  font-size: 15px; font-weight: 600; letter-spacing: -.015em; line-height: 1.2; color: #ffffff; }
 .wk-total { display: inline-flex; align-items: center; gap: 5px; font-family: var(--ridrs-font-mono);
-  font-size: 13px; font-weight: 500; color: var(--ridrs-text-muted, #b0bdd1); }
-.wk-total svg { width: 12px; height: 12px; opacity: .8; }
-.wk-list { list-style: none; margin: 0; padding: 3px 0; border-top: 1px solid rgb(255 255 255 / .08);
-  display: flex; flex-direction: column; gap: 2px; }
-.wk-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
-  column-gap: 8px; min-height: 25px; margin: 0 -14px; padding: 0 14px 0 11px; border-left: 3px solid var(--lit);
-  background: none; font-size: 13px; font-weight: 500; }
-.wk-row[data-state="done"] { opacity: .42; }
-.wk-len { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ridrs-text-muted, #b0bdd1); }
-.wk-target { white-space: nowrap; font-size: 13px; font-weight: 500; color: #e2e8f0; }
-/* The step being ridden: one line, larger, a band in its zone's hue and a 2 px progress line. */
-.wk-row[data-state="current"] { display: block; padding: 0; }
-.wk-cur { position: relative; padding: 6px 14px 8px 11px; border-radius: 0;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--hue) 20%, transparent) 0%, transparent 92%); }
-.wk-bar { position: absolute; left: 0; bottom: 0; height: 2px; width: calc(100% * var(--p, 0));
-  background: var(--lit); transition: width 1s linear; pointer-events: none; }
-.wk-layer { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline;
-  column-gap: 8px; color: #ffffff; }
-/* The round of the repeat the step lies in ("4/8"), right after its time left. */
-.wk-round { font-family: var(--ridrs-font-display, var(--ridrs-font-text)); font-style: italic; font-size: 13px;
-  font-weight: 600; letter-spacing: .02em; color: var(--ridrs-text-muted, #b0bdd1); }
-.wk-layer .wk-target { font-size: 20px; font-weight: 500; letter-spacing: -.015em; color: #ffffff; }
-.wk-clock { position: relative; font-size: 20px; font-weight: 500; letter-spacing: -.015em; line-height: 1.05; color: #ffffff; }
-.wk-countdown { position: absolute; left: 0; bottom: 0; font-family: var(--ridrs-font-display, var(--ridrs-font-text));
-  font-style: italic; font-size: 22px; font-weight: 600; color: var(--ridrs-accent, #ccff00); }
+  font-size: 14px; font-weight: 600; color: var(--ridrs-text-muted, #b0bdd1); }
+.wk-total svg { width: 13px; height: 13px; opacity: .85; }
+.wk-list { list-style: none; margin: 0 -10px; padding: 0; border-top: 1px solid rgb(148 163 184 / .14);
+  display: flex; flex-direction: column; gap: 0; }
+.wk-block .wk-list { margin: 0; border-top: 0; }
+.wk-block-item { list-style: none; margin: 0; padding: 0; }
+/* Repeat block: 1 level deep, flush right edge, continuous 6 px spine bar on the left. */
+.wk-block { position: relative; padding: 0 0 0 8px;
+  background: rgb(13 25 45 / .45); display: flex; flex-direction: column; gap: 0; }
+.wk-block[data-state="done"] { opacity: .45; }
+.wk-block[data-state="done"] .wk-step[data-state="done"] { opacity: 1; }
+.wk-block-spine { position: absolute; left: 0; top: 1px; bottom: 1px; width: 6px; border-radius: 2px;
+  background: linear-gradient(180deg, #64748b, #475569); pointer-events: none; }
+.wk-block[data-state="active"] .wk-block-spine {
+  background: linear-gradient(180deg, #fbbf24, #f59e0b);
+  box-shadow: 0 0 10px rgb(245 158 11 / .3); }
+.wk-block-head { display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  min-height: 26px; padding: 2px 10px 2px 5px; border-bottom: 1px solid rgb(148 163 184 / .13); }
+.wk-block-time { font-size: 13px; font-weight: 500; color: var(--ridrs-text-muted, #b0bdd1); white-space: nowrap; }
+.wk-block-head[data-state="active"] .wk-block-time { font-size: 15px; font-weight: 600;
+  letter-spacing: -.015em; color: #ffffff; }
+.wk-counter-pill { display: inline-flex; align-items: center; justify-content: center;
+  padding: 1.5px 8px; border-radius: 999px; background: rgb(148 163 184 / .18);
+  font-size: 11.5px; font-weight: 600; line-height: 1.15; letter-spacing: .02em; color: #e2e8f0; white-space: nowrap; }
+.wk-block-head[data-state="active"] .wk-counter-pill {
+  background: var(--ridrs-accent, #ccff00); color: var(--ridrs-on-accent, #07090e);
+  box-shadow: 0 0 10px rgb(204 255 0 / .25); }
+/* Step row: compact flush row with 1 px divider and 6 px left zone cap. */
+.wk-step { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+  column-gap: 8px; min-height: 26px; padding: 2px 10px 2px 13px;
+  border-bottom: 1px solid rgb(148 163 184 / .13); overflow: hidden; font-size: 13px; font-weight: 500; }
+.wk-step[data-state="done"] { opacity: .45; }
+.wk-zone-cap { position: absolute; left: 0; top: 1px; bottom: 1px; width: 6px; border-radius: 2px;
+  background: var(--lit); pointer-events: none; }
+.wk-len { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #cbd5e1; }
+.wk-target { white-space: nowrap; font-size: 14px; font-weight: 600; color: #f8fafc; }
+/* The step being ridden: compact zone-tinted row with left cap + bottom progress bar. */
+.wk-step[data-state="current"] { display: block; padding: 0; }
+.wk-cur { position: relative; padding: 8px 10px 7px 14px; overflow: hidden;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--hue) 46%, #16132b) 0%, color-mix(in srgb, var(--hue) 22%, #0e1424) 100%); }
+.wk-cur .wk-zone-cap { top: 1px; bottom: 0; width: 7px; border-radius: 2px 0 0 2px; }
+.wk-l-bar { position: absolute; left: 0; bottom: 0; height: 3.5px; width: max(7px, calc(100% * var(--p, 0)));
+  border-radius: 0 999px 999px 2px; background: var(--lit);
+  transition: width 1s linear; pointer-events: none; }
+.wk-layer { position: relative; display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; color: #ffffff; }
+.wk-layer .wk-target { font-size: 20px; font-weight: 600; letter-spacing: -.02em; line-height: 1; color: #ffffff; }
+.wk-clock { display: inline-grid; align-items: center; font-size: 21px; font-weight: 600;
+  letter-spacing: -.02em; line-height: 1; color: #ffffff; }
+.wk-left { grid-area: 1 / 1; }
+.wk-countdown { grid-area: 1 / 1; position: relative; top: 1.5px;
+  font-family: var(--ridrs-font-display, var(--ridrs-font-text));
+  font-style: italic; font-size: 22px; font-weight: 600; line-height: 1; color: var(--ridrs-accent, #ccff00); }
 .wk-countdown:empty { display: none; }
 .wk-cur[data-counting] .wk-left { visibility: hidden; }
-.wk-cur[data-counting] .wk-countdown { animation: wk-tick 1s ease-out infinite; transform-origin: left bottom; }
+.wk-cur[data-counting] .wk-countdown { animation: wk-tick 1s ease-out infinite; transform-origin: left center; }
 @keyframes wk-tick { from { transform: scale(1.25); } to { transform: scale(1); } }
 /* A cue: for its time in the middle of the screen, a flat frosted banner with zone edge. */
 .wk-cue { position: absolute; top: 40%; left: 50%; transform: translateX(-50%); box-sizing: border-box;
@@ -300,19 +325,18 @@ const WORKOUT_CSS = `
 @keyframes wk-cue-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
   .wk-cue-card { animation: none; }
-  .wk-bar { transition: none; }
+  .wk-l-bar { transition: none; }
   .wk-cur[data-counting] .wk-countdown { animation: none; }
 }
-.wk-done { padding: 6px 0; border-top: 1px solid rgb(255 255 255 / .08);
+.wk-done { padding: 6px 0; border-top: 1px solid rgb(148 163 184 / .14);
   font-family: var(--ridrs-font-display, var(--ridrs-font-text)); font-style: italic;
   font-size: 18px; font-weight: 600; color: var(--ridrs-accent, #ccff00); }
 /* The footer: the step the ride is in, the time left in the workout in the middle, the intensity. */
-.wk-foot { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 6px 0 0;
-  border-top: 1px solid rgb(255 255 255 / .08); }
-.wk-pos { justify-self: start; font-family: var(--ridrs-font-display, var(--ridrs-font-text)); font-style: italic; font-size: 14px;
+.wk-foot { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; padding: 6px 0 0; }
+.wk-pos { justify-self: start; font-family: var(--ridrs-font-display, var(--ridrs-font-text)); font-style: italic; font-size: 15.5px;
   font-weight: 600; letter-spacing: .02em; color: #ffffff; line-height: 1; }
-.wk-pos-of { font-size: 12px; font-weight: 500; color: var(--ridrs-text-muted, #b0bdd1); }
-.wk-int-val { justify-self: end; font-size: 13px; font-weight: 500; color: var(--ridrs-text-muted, #b0bdd1); }
+.wk-pos-of { font-size: 13.5px; font-weight: 500; color: var(--ridrs-text-muted, #b0bdd1); }
+.wk-int-val { justify-self: end; font-size: 14px; font-weight: 600; color: var(--ridrs-text-muted, #b0bdd1); }
 .wk-foot[data-changed] .wk-int-val { color: var(--ridrs-accent, #ccff00); }
 `;
 
@@ -338,15 +362,10 @@ interface Live {
   readonly remaining: number | undefined;
   readonly percent: number;
   readonly countdown: number | undefined;
-  /** "4/8": the round of the repeat the step lies in. */
-  readonly round: string | undefined;
 }
 
-/**
- * One step: its length and target; the one being ridden its time left, its round in a repeat and
- * its target, larger.
- */
-function Row({
+/** One step pill row: its length on the left and target on the right; larger when being ridden. */
+function StepRow({
   step,
   state,
   zone,
@@ -363,7 +382,8 @@ function Row({
 }) {
   if (!live) {
     return (
-      <li className="wk-row" data-state={state} style={zoneStyle(zone, zoneCount)}>
+      <li className="wk-step" data-entry="step" data-state={state} style={zoneStyle(zone, zoneCount)}>
+        <span className="wk-zone-cap" aria-hidden="true" />
         <span className="wk-len" data-part="length">
           {lengthText(step, text)}
         </span>{' '}
@@ -373,11 +393,12 @@ function Row({
       </li>
     );
   }
-  const { remaining, percent, countdown, round } = live;
+  const { remaining, percent, countdown } = live;
 
   return (
     <li
-      className="wk-row"
+      className="wk-step"
+      data-entry="step"
       data-state={state}
       data-testid="workout-step"
       {...(zone === undefined ? {} : { 'data-zone': String(zone) })}
@@ -399,6 +420,7 @@ function Row({
               'aria-valuetext': text.left(clock(remaining)),
             })}
       >
+        <span className="wk-zone-cap" aria-hidden="true" />
         <div className="wk-layer">
           <span className="wk-clock">
             <span className="wk-left" data-part="time" data-testid="workout-time-left" aria-hidden={true}>
@@ -413,14 +435,81 @@ function Row({
               {countdown}
             </span>
           </span>{' '}
-          <span className="wk-round" data-part="round" aria-label={round ? text.round(round) : undefined}>
-            {round ?? ''}
-          </span>{' '}
           <span className="wk-target" data-part="target">
             {targetText(step, text)}
           </span>
         </div>
-        <div className="wk-bar" aria-hidden="true" />
+        <span className="wk-l-bar" aria-hidden="true" />
+      </div>
+    </li>
+  );
+}
+
+function EntryItem({
+  entry,
+  ftp,
+  zones,
+  zoneCount,
+  current,
+  live,
+  progress,
+  text,
+}: {
+  readonly entry: WorkoutEntry;
+  readonly ftp: number | undefined;
+  readonly zones: readonly (number | undefined)[];
+  readonly zoneCount: number;
+  readonly current: TimelineSegment | undefined;
+  readonly live: Live | undefined;
+  readonly progress: number;
+  readonly text: Messages;
+}) {
+  if (entry.kind === 'step') {
+    const { segment, state } = entry;
+    return (
+      <StepRow
+        step={stepView(segment, ftp)}
+        state={state}
+        zone={zones[segment.index]}
+        zoneCount={zoneCount}
+        {...(segment === current && live ? { live } : {})}
+        text={text}
+      />
+    );
+  }
+
+  const label = repeatLabel(entry.count, entry.round);
+  const active = entry.state === 'active';
+  const blockLeft = Math.max(0, entry.endSeconds - progress);
+  return (
+    <li className="wk-block-item">
+      <div className="wk-block" data-state={entry.state}>
+        <span className="wk-block-spine" aria-hidden="true" />
+        <div className="wk-block-head" data-entry="repeat" data-state={entry.state}>
+          <span className="wk-block-time" data-part={active ? 'time' : 'length'}>
+            {active ? clock(blockLeft) : text.span(spanOf(entry.durationSeconds))}
+          </span>{' '}
+          <span
+            className="wk-counter-pill"
+            data-part="repeat"
+            aria-label={entry.round !== undefined ? text.round(label) : undefined}
+          >
+            {label}
+          </span>
+        </div>
+        <ol className="wk-list">
+          {entry.steps.map(({ segment, state }) => (
+            <StepRow
+              key={segment.index}
+              step={stepView(segment, ftp)}
+              state={state}
+              zone={zones[segment.index]}
+              zoneCount={zoneCount}
+              {...(segment === current && live ? { live } : {})}
+              text={text}
+            />
+          ))}
+        </ol>
       </div>
     </li>
   );
@@ -460,9 +549,7 @@ function WorkoutView({ ctx }: { readonly ctx: UiContext }) {
   const { segments } = timeline;
   const current: TimelineSegment | undefined = finished || !step ? undefined : segments[step.index];
   const at = finished ? segments.length : current ? current.index + 1 : 0;
-  // The step just ridden, the one being ridden and the next eight.
-  const first = current ? Math.max(0, current.index - 1) : at;
-  const shown = finished ? [] : segments.slice(first, at + COMING);
+  const shown = finished ? [] : workoutEntries(segments, current?.index, WINDOW_LINES);
 
   const currentZone = current ? zones[current.index] : undefined;
   const timed = current?.duration.kind === 'time';
@@ -478,7 +565,6 @@ function WorkoutView({ ctx }: { readonly ctx: UiContext }) {
         )
           ? undefined
           : countdownAt(remaining, current.index + 1 < segments.length),
-        round: roundText(current),
       }
     : undefined;
   // A cue shows for its time in the middle of the screen; a pause has that place to itself, and
@@ -505,14 +591,15 @@ function WorkoutView({ ctx }: { readonly ctx: UiContext }) {
           // Top left, below the window's title bar; at the top edge in fullscreen.
           top: 'var(--ridrs-hud-inset-top)',
           left: 16,
-          width: 'clamp(260px, 20vw, 296px)',
+          width: 'clamp(264px, 20vw, 296px)',
           maxHeight: 'calc(100% - var(--ridrs-hud-inset-top) - 16px)',
           overflow: 'hidden',
           borderRadius: 'var(--ridrs-radius)',
-          backgroundColor: 'rgb(8 13 22 / .72)',
-          backdropFilter: 'blur(16px) saturate(140%)',
-          WebkitBackdropFilter: 'blur(16px) saturate(140%)',
-          boxShadow: 'inset 0 0 0 1px rgb(255 255 255 / .1), 0 12px 28px -8px rgb(0 0 0 / .45)',
+          backgroundColor: 'rgb(8 15 29 / .86)',
+          backgroundImage: 'radial-gradient(110% 60% at 92% 0%, rgb(14 165 233 / .14), transparent 58%)',
+          backdropFilter: 'blur(18px) saturate(145%)',
+          WebkitBackdropFilter: 'blur(18px) saturate(145%)',
+          boxShadow: 'inset 0 0 0 1px rgb(148 163 184 / .12), 0 16px 36px -10px rgb(0 0 0 / .6)',
           pointerEvents: 'none',
         }}
       >
@@ -528,14 +615,16 @@ function WorkoutView({ ctx }: { readonly ctx: UiContext }) {
           </div>
         ) : (
           <ol className="wk-list" data-testid="workout-segments" aria-label={text.segmentsLabel}>
-            {shown.map((segment) => (
-              <Row
-                key={segment.index}
-                step={stepView(segment, ftp)}
-                state={segment === current ? 'current' : segment.index < at ? 'done' : 'coming'}
-                zone={zones[segment.index]}
+            {shown.map((entry) => (
+              <EntryItem
+                key={entry.kind === 'step' ? `s-${entry.segment.index}` : `r-${entry.id}`}
+                entry={entry}
+                ftp={ftp}
+                zones={zones}
                 zoneCount={zoneCount}
-                {...(segment === current && live ? { live } : {})}
+                current={current}
+                live={live}
+                progress={progress}
                 text={text}
               />
             ))}

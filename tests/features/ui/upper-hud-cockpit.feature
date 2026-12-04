@@ -28,7 +28,7 @@ Feature: The upper HUD forms a flat, lean frosted cockpit without nested boxes o
     And the upper HUD panel "ride-facts" is translucent glass with radius "var(--ridrs-radius)"
     And the upper HUD panel "route-box" is translucent glass with radius "var(--ridrs-radius)"
     And the route box bleeds its map and profile edge-to-edge with zero outer padding and no inner rounded frames
-    And the workout HUD aligns its header, rows and footer on one padding grid without nested row boxes
+    And the workout HUD aligns its header, entries and footer flush on one right edge without double outer padding
 
   Scenario: During a workout step every central segment column has its own readable label on a flat transparent section
     Given a ride with the workout "VO2max 5×4" on the route "hill" starts for an athlete with an FTP of 250 W
