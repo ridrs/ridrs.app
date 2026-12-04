@@ -2,7 +2,7 @@
 
 # One design language for ridrs (2026-11-15)
 
-Builds on [`../assessment/`](../assessment/README.md). The five mockups in `../concepts/` were not used.
+Builds on [`../../archive/design-assessment/`](../../archive/design-assessment/README.md). The five mockups in [`../../archive/design-concepts/`](../../archive/design-concepts/README.md) were not used.
 This is implemented in the real code, on the branch `docs/design-concepts` (merged up to `main` 901fc6d, which brought the route box).
 
 **The rule.** The language of the **route cards** (Ride) and of the **route box** (ride HUD, top right) is the language of the whole app: the navy gradient card with a light edge, 12 px corners, small tracked mono labels, tabular numbers, volt for the action and for progress, cyan for information and for the focus.

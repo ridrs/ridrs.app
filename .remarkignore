@@ -1,0 +1,8 @@
+# Markdown the documentation link check (ADR 0146) skips: copies, build output and vendored code.
+.claude/
+**/target/
+**/dist/
+**/build/
+**/.pytest_cache/
+**/gen/
+crates/vendor/

@@ -1,5 +1,7 @@
 <!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
 
+> **Archived** ([ADR 0145](../../decisions/0145-documentation-for-developers-and-for-agents.md)): later work replaced this draft, and it is not maintained. See the [archive](../README.md).
+
 # UI/UX draft: startup, onboarding, devices and companion
 
 Status: **draft for review**. Nothing here is implemented. This page records the decisions so far and the rules behind them. The clickable prototype starts at [index.html](index.html): open it in a browser, no build needed. Every page has a state switcher and a note explaining each state. The prototype is for discussion only. It is not app code and belongs to no package.
@@ -32,7 +34,7 @@ Status: **draft for review**. Nothing here is implemented. This page records the
 
 ## Companion phone: additive, merged, local first
 
-Today ([ble-bridge.md](../architecture/ble-bridge.md)) the rider chooses **either** this device's Bluetooth **or** the companion. `ble.central` has one provider, the other transport's plugins are disabled, and a switch restarts the WebView. The new concept drops that switch.
+Today ([ble-bridge.md](../../architecture/ble-bridge.md)) the rider chooses **either** this device's Bluetooth **or** the companion. `ble.central` has one provider, the other transport's plugins are disabled, and a switch restarts the WebView. The new concept drops that switch.
 
 **Terms**
 - **Route**: a link that can see and connect devices. This machine's Bluetooth is one route, and each paired companion is another.

@@ -21,7 +21,7 @@ Open-source, modular, headless-first indoor cycling platform.
 - `crates/`: Rust crates hosted by both Tauri apps: `ridrs-ble` (native BLE commands) and `ridrs-bridge` (mDNS and WebSocket of the companion bridge).
 - `packages/testing/`: Test harness: simulated Tauri bridge, simulated companion network (`@ridrs/testing`).
 - `tests/`: Executable Gherkin specifications (`tests/features/`), step definitions, test harness, and fixture plugins.
-- `docs/`: Architecture documentation (`docs/architecture/`), file formats (`docs/formats/`) and Architecture Decision Records (`docs/decisions/`).
+- `docs/`: Architecture documentation (`docs/architecture/`), file formats (`docs/formats/`), Architecture Decision Records (`docs/decisions/`), manual checks with hardware (`docs/testing/manual-checks/`) and replaced drafts (`docs/archive/`).
 - `web/`: Cloudflare Worker application serving the project web page ([ridrs.app](https://ridrs.app)).
 
 ## Running ridrs headless
@@ -71,7 +71,7 @@ pnpm --filter @ridrs/native tauri dev
 pnpm --filter @ridrs/native tauri android dev
 ```
 
-Manual check with a real FTMS trainer: press **Start ride**, pedal: power and cadence appear in the lower corners over the landscape. Switch the trainer off: both show `–` with "disconnected"; switch it on: values return. Press **Finish ride**: back to the main screen. The screen stays on while a ride runs. On Android the app asks for "Nearby devices" first. On macOS the app needs Bluetooth permission on first use.
+Manual check with hardware: [power and cadence in the native app](docs/testing/manual-checks/power-and-cadence.md).
 
 Without hardware the same composition runs in the tests with the simulated trainer (`tests/features/apps/ride-in-native-app.feature`). The frontend alone also runs in a browser (`pnpm --filter @ridrs/native build`, then `pnpm --filter @ridrs/native exec vite preview`): without Tauri there is no BLE, so the widgets show dashes.
 
@@ -79,51 +79,25 @@ Without hardware the same composition runs in the tests with the simulated train
 
 Since Phase 4 the app also connects to a Bluetooth heart-rate sensor (strap or band, Heart Rate Service `0x180D`) and shows four HUD widgets: power, cadence, heart rate and the power-to-heart-rate ratio (10 s averages, W/bpm). Each source is flagged "no signal" after a silence that fits its own rate: about 2 s for a 4 Hz trainer, 8–10 s for a heart-rate sensor. See `docs/architecture/temporal-data-layer.md`.
 
-Manual check with a real heart-rate sensor, on a phone or the Mac (`tauri dev` / `tauri android dev` as above), with or without a trainer:
-
-- Without a trainer: heart rate appears; power shows `–`, the ratio `–` with "no source".
-- With a trainer: all four widgets show values. The ratio shows "warming up" for about 8 s, then a value.
-- Take the sensor off (or move out of range): the heart-rate widget shows "no signal" or "disconnected" while power stays live, and the ratio follows.
-
-Record the sensor model, its notification interval (count the updates over 30 s) and the time from taking it off until "no signal". Without hardware the same composition runs in `tests/features/apps/ride-with-heart-rate.feature` with the `simulated-ride` fixture (`SIM KICKR` and `SIM HRM`).
+Manual check with hardware, and the scenario that runs without it: [heart rate and values at different rates](docs/testing/manual-checks/heart-rate.md).
 
 ## Virtual speed: the physics engine
 
 Since Phase 5 measured power moves a virtual rider (75 kg, bicycle 10 kg, flat road, still air). The HUD shows its speed (km/h) and distance (km) after the metric widgets. At a steady 200 W the speed reaches about 22 km/h after 10 s and settles near 34.2 km/h after about a minute. The physics runs at a fixed 100 Hz from the power the temporal data layer reports for each step time; it never invents power. See `docs/architecture/physics.md`.
 
-Manual check (`tauri dev` / `tauri android dev` as above) with a real smart trainer, or with the developer companion's simulated trainer (profile `steady`, 220 W) if none is at hand:
-
-- Ride at a steady 200 W: the speed rises and settles near 34 km/h within about a minute.
-- Stop pedalling: about 2 s later the speed starts to decay (stale power) and slowly reaches 0.0 km/h. The distance stops growing.
-- Without a trainer: 0.0 km/h and 0.00 km, power shows `–` with "no source".
-- Finish and start a new ride: speed and distance start again at zero.
-
-Record the platform, the power source, the time to reach 30 km/h at 200 W, and whether the speed display looks smooth enough at 4 updates per second (Phase 7 makes it fluid). Without hardware the same composition runs in `tests/features/apps/ride-with-virtual-speed.feature` with the `simulated-trainer` fixture.
+Manual check with hardware, and the scenario that runs without it: [virtual speed](docs/testing/manual-checks/virtual-speed.md).
 
 ## Climbs and descents: extended physics
 
 Since Phase 6 the virtual rider rides a built-in demo course: 2 km flat, 1 km at 5 %, 500 m flat, 1 km at −5 %, then flat. Since Phase 10 the landscape lives in the UI: `ui-landscape-demo` draws it and reports the terrain 20 m ahead of what it shows, sampled every metre; a driver (`world-driver-ui`) validates it and the spatial data layer (`@ridrs/spatial`) holds it for the physics, which keeps the distance itself (ADR 0044). The surface alternates every 500 m between asphalt and gravel, drawn in different colours. Gravel doubles the rolling resistance, so 200 W settle near 32.2 km/h there instead of 34.2 km/h. **Headless rides are always flat on asphalt:** without a UI no terrain arrives. Gravity opposes the rider uphill and pushes them downhill; air density comes from `physics-environment`. The HUD shows the current gradient after speed and distance. At a steady 200 W the speed settles near 34.2 km/h on the flat, about 14.9 km/h on the climb and about 57.9 km/h on the descent. Without pedalling the rider keeps rolling downhill but comes to rest on a climb and stays there (no rolling back). See `docs/architecture/physics.md` and ADR 0027.
 
-Manual check (`tauri dev` / `tauri android dev` as above) with a real smart trainer, or with the developer companion's simulated trainer, on the demo course:
-
-- At about 200 W the gradient shows 0.0 % for about 3.7 minutes, then **5.0 %**. Within a few seconds the speed drops from about 34 to about 15 km/h.
-- After the climb and 500 m of flat, the gradient shows **-5.0 %** and the speed rises towards about 58 km/h.
-- Stop pedalling on the descent: the rider keeps rolling. Stop on the climb: the rider comes to rest and stays there.
-- From 500 m the road turns to gravel (a lighter brown) and the speed on the flat drops by about 2 km/h; from 1 km it is asphalt again, and so on every 500 m. The climb and the descent cross gravel too.
-
-Record the platform and the power source, the speed on each segment, and whether the jump at the segment boundaries feels acceptable. Without hardware a short climb runs in `tests/features/apps/ride-a-climb.feature` with the `simulated-trainer` and `short-climb` fixtures.
+Manual check with hardware, and the scenario that runs without it: [climbs and descents](docs/testing/manual-checks/climbs-and-descents.md).
 
 ## Smooth rendering: simulation and rendering decoupled
 
 Since Phase 7 the GUI renders on its own clock at the display's refresh rate while the physics keeps its fixed 100 Hz. The engine streams every step in batches of five (50 ms); the landscape shows the physics 60 ms in the past, interpolated between the two neighbouring steps, so the road markings move smoothly. Rendering never drives or changes the simulation: speed, distance and gradient are exactly those of Phase 6, and the HUD numbers still update at 4 Hz. See `docs/architecture/presentation.md` and ADR 0028.
 
-Manual check (`tauri dev` / `tauri android dev` as above) on the Mac and on an Android phone (e.g. a Pixel 8), with a real smart trainer or the developer companion's simulated trainer:
-
-- The road markings move smoothly from the first seconds of the ride. Riding faster makes them move faster; on the demo course's climb they slow down.
-- Hide the app and show it again: the markings continue at the right place, and speed and distance were not affected.
-- At ride finish the landscape logs `Landscape presentation at ride finish: {frames, exact, interpolated, held, none}` (WebView developer tools console).
-
-Record the platform and its display refresh rate, the share of `held` frames at ride finish, visible stutter (yes/no), and frame drops from the WebView's developer tools, if available. This is the evidence for or against moving the physics to a Web Worker later. Without hardware the same composition runs in `tests/features/apps/ride-with-moving-road.feature` with the `simulated-trainer` fixture and a 60 FPS frame source.
+Manual check with hardware, and the scenario that runs without it: [smooth rendering](docs/testing/manual-checks/smooth-rendering.md).
 
 ## The companion bridge: a phone holds the Bluetooth link
 
@@ -221,14 +195,7 @@ pnpm --filter @ridrs/headless start recording export-fit <file.ridrs> -o ride.fi
 
 **Deterministic:** the host runs on logical time with one queue for external inputs, so a recording made on real timers (a real ride) replays identically ([time and scheduling](docs/architecture/time-and-scheduling.md)).
 
-**Manual check (with hardware).** On the Mac (and Android, pulling the files with `adb`):
-
-1. Ride about 10 minutes with a trainer (or the Phase 3b developer companion's simulated trainer) and a heart-rate sensor.
-2. Finish; note the "Ride saved" panel.
-3. Run `recording inspect` and `recording replay` on the file. Record whether the replay is identical (see the known limit above) and how long it took.
-4. Upload the FIT file to at least one platform (Garmin Connect, Strava or intervals.icu) and compare power, heart rate, distance and duration with ridrs.
-
-Record the file sizes (`.ridrs`, `.fit`) per 10 minutes, the replay duration, the platform that accepted the FIT file and any warnings.
+Manual check with hardware: [recording, replay and FIT export](docs/testing/manual-checks/recording-and-replay.md).
 
 The FIT files are written by ridrs' own encoder. The official Garmin FIT SDK (`@garmin/fitsdk`) is a test-only devDependency that validates every exported file; it is never bundled or distributed ([ADR 0034](docs/decisions/0034-fit-own-encoder-sdk-validation-only.md)). `pnpm check:native-bundle` builds the native app and checks that its bundle contains neither the SDK nor the Node storage provider.
 
@@ -242,15 +209,7 @@ With an FTMS trainer that offers a control point (a KICKR CORE, say), ridrs take
 - The trainer's details in the device setup show "Control: simulation", "ERG 150 W", "not supported", "refused" or "lost". A trainer without a control point stays a power and cadence sensor.
 - Through the companion, trainer control needs a companion app of bridge protocol 1.3 or later. On Android, ridrs uses a patched copy of `tauri-plugin-blec` that enables indications ([ADR 0052](docs/decisions/0052-ble-write-with-response-read-and-indications.md)).
 
-**Manual check (with hardware, D7).** A KICKR CORE with the Zwift Ride, on the Mac and on Android (directly and through the companion). Set the trainer's rider weight in the Wahoo app to about 75 kg (ridrs simulates 85 kg with the bike).
-
-1. Ride the demo landscape in free ride. Check that the resistance follows the gradient and that gravel feels heavier.
-2. Shift through all 24 gears at 90 rpm on the flat and note the power per gear (predicted: 81 W in gear 12, 163 W in gear 16, 342 W in gear 20; [ADR 0054](docs/decisions/0054-trainer-load-and-virtual-gear-formula.md)).
-3. ERG 150 → 250 W: the power settles within a few seconds at any cadence between 70 and 100 rpm.
-4. Switch the trainer off and on again: control comes back without a restart.
-5. Finish the ride and replay the recording: "identical".
-
-Record the power per gear, the ERG settle times and anything the KICKR CORE refused (the device details and the `trainer-command-failed` diagnostics).
+Manual check with hardware: [trainer control](docs/testing/manual-checks/trainer-control.md).
 
 ## Tests
 

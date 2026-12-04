@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "lint": "biome check . && pnpm depcruise",
+    "lint": "biome check . && pnpm depcruise && pnpm docs:check",
+    "docs:check": "remark . --quiet --frail --no-stdout",
     "format": "biome format --write .",
     "depcruise": "depcruise --config .dependency-cruiser.cjs apps packages plugins tests",
     "test:unit": "vitest run",
@@ -52,6 +53,8 @@
     "pino-pretty": "13.2.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "remark-cli": "12.0.1",
+    "remark-validate-links": "13.1.0",
     "semver": "7.8.5",
     "tsx": "4.23.15",
     "typescript": "6.0.3",

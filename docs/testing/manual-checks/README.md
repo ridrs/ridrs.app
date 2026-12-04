@@ -1,0 +1,13 @@
+<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
+
+# Manual Checks
+
+Checks with real hardware that the automated tests cannot cover: a real trainer, a real heart-rate sensor, a real display. Each page says what to do, what to record and which scenario runs the same composition without hardware.
+
+- [Power and Cadence in the Native App](power-and-cadence.md)
+- [Heart Rate and Values at Different Rates](heart-rate.md)
+- [Virtual Speed](virtual-speed.md)
+- [Climbs and Descents](climbs-and-descents.md)
+- [Smooth Rendering](smooth-rendering.md)
+- [Recording, Replay and FIT Export](recording-and-replay.md)
+- [Trainer Control](trainer-control.md)

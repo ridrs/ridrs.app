@@ -1,8 +1,10 @@
 <!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
 
+> **Archived** ([ADR 0145](../../decisions/0145-documentation-for-developers-and-for-agents.md)): later work replaced this draft, and it is not maintained. See the [archive](../README.md).
+
 # Design Assessment of the ridrs App (2026-11-14)
 
-What the app looks like today, where its look comes from in the code, and why it does not yet read as one product. It is the basis for the five redesign concepts in [`../concepts/`](../concepts/README.md).
+What the app looks like today, where its look comes from in the code, and why it does not yet read as one product. It is the basis for the five redesign concepts in [`../design-concepts/`](../design-concepts/README.md).
 
 **How it was made.** The Mac app ran from this worktree (`pnpm --filter @ridrs/native tauri dev`, main at `241b90b`), driven through the debug bridge (`pnpm debug:app eval`, `screenshot`, `layout`, `a11y`). Every screenshot below is the native `WKWebView` snapshot of the running app, scaled down to 1600 px. The desktop window was 1549 x 786 pt (the "wide" breakpoint). The **medium (900 pt) and compact (420 pt) shots are simulated**: the window could not be resized from the bridge, so the main screen's breakpoint state was set to `medium`/`compact` through React and `#ridrs` was narrowed to that width. These shots show the real CSS of those breakpoints. Effects that depend on the real viewport (`vw`/`vh`, media queries on width) can differ. Drags were simulated with synthetic `DragEvent`s carrying the app's typed `DataTransfer` payloads. Focus rings were made visible by copying every `:focus-visible` rule onto an attribute, because the window was in the background. The style inventory comes from a script over all `.ts`, `.tsx` and `.css` files in `apps/native/src`, `packages` and `plugins` (tests, i18n and node_modules excluded).
 

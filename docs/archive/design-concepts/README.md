@@ -1,8 +1,10 @@
 <!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
 
+> **Archived** ([ADR 0145](../../decisions/0145-documentation-for-developers-and-for-agents.md)): later work replaced this draft, and it is not maintained. See the [archive](../README.md).
+
 # Five Design Concepts for ridrs
 
-Five unified design languages for the whole app, written in answer to the [design assessment](../assessment/README.md). Each folder has a detailed draft (`README.md`), a self-contained mockup (`mockup.html`) and its rendering (`mockup.png`). Every mockup shows the same content: the main menu with the next ride and the trash, a workout card with its interval chart, a ride card, the trash in all six states, the power zones, the second theme and the in-ride HUD strip.
+Five unified design languages for the whole app, written in answer to the [design assessment](../design-assessment/README.md). Each folder has a detailed draft (`README.md`), a self-contained mockup (`mockup.html`) and its rendering (`mockup.png`). Every mockup shows the same content: the main menu with the next ride and the trash, a workout card with its interval chart, a ride card, the trash in all six states, the power zones, the second theme and the in-ride HUD strip.
 
 | | | |
 |---|---|---|
