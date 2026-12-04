@@ -35,7 +35,7 @@ Features are developed in parallel, each in its own Git worktree. The main check
    ```
    Use `feat/`, `fix/` or `docs/` as the branch prefix. If you are already in a feature worktree, keep working there.
 2. **Stay in it.** Read, edit, build, test and run apps (including `tauri dev`) only inside that worktree. Never change files of the main checkout or of another feature's worktree.
-3. **Done means all checks pass.** A feature is complete only when it meets the Standing Engineering Rules and, in its worktree, `pnpm typecheck`, `pnpm lint` and `pnpm test` all pass, with no skipped or weakened scenarios.
+3. **Done means all checks pass.** A feature is complete only when it meets the Standing Engineering Rules, its documentation is updated ([docs/agents/documentation.md](docs/agents/documentation.md)) and, in its worktree, `pnpm typecheck`, `pnpm lint` (including the link check of the documentation) and `pnpm test` all pass, with no skipped or weakened scenarios. `pnpm test` takes several minutes: run it in the background.
 4. **Then suggest, don't act.** When the feature is complete, report the check results and suggest committing and merging into `main`. Commit, merge or push only after the maintainer agrees. Before merging, rebase the branch onto the current `main` and run the checks again; merge with a fast-forward:
    ```bash
    git rebase main
@@ -43,31 +43,11 @@ Features are developed in parallel, each in its own Git worktree. The main check
    ```
 5. **Clean up after the merge.** Remove the worktree and the branch: `git worktree remove ../ridrs_app-worktrees/<name>` and `git branch -d feat/<name>`.
 
-## Debugging the Running Mac App
+## Handbook
 
-`pnpm --filter @ridrs/native tauri dev` also serves a debug bridge (`apps/native/debug-bridge/`): the dev server runs JavaScript in the real WebKit web view and returns what the page logged, as a browser pane does in a browser. It is only in the dev server (no build has it), off when the dev server is open to the network (`TAURI_DEV_HOST`), and needs the token of the run (`node_modules/.cache/ridrs-debug.json`) and no `Origin`.
+The details live in [`docs/agents/`](docs/agents/README.md). Read the page before the task it covers:
 
-```bash
-pnpm debug:app status                          # the page that is connected
-pnpm debug:app eval "return document.title"    # the code is an async function body; or pipe it on stdin
-pnpm debug:app logs [since]                    # console lines and uncaught errors, numbered
-pnpm debug:app layout [selector]               # geometry judged: cut-off text, overflow, overlap, zero size, targets under 24 px, contrast
-pnpm debug:app a11y [selector]                 # roles and names, as a screen reader finds them
-pnpm debug:app screenshot [out.png] [width]    # native snapshot of the web view, 800 pt wide by default
-```
-
-The screenshot is the `WKWebView`'s own snapshot (`debug_snapshot` in `apps/native/src-tauri/src/debug_snapshot.rs`, a command of debug builds on the Mac only): it needs no screen recording permission. A drag or a click made with `dispatchEvent` reaches the app's handlers but is not what the pointer does; native input is not part of the bridge. (`screencapture` is the fallback for a whole window, and needs the permission.)
-
-## Building and Installing the Apps
-
-How to build the release companion and install and launch it on an Android phone over `adb`, including the local environment pitfalls (no `cargo` on the `PATH`, OpenJ9 JDK, signing): [README, "Release companion on an Android phone"](README.md#release-companion-on-an-android-phone).
-
-The native app on the Mac runs only from the repository root with `pnpm --filter @ridrs/native tauri dev`, in the maintainer's terminal (an agent cannot start it, see below): it shows up as `ridrs-native`, with the current code and hot reload. Never open a bundled `ridrs.app` (`apps/native/src-tauri/target/{debug,release}/bundle/macos/`, also found by Spotlight and `open -a ridrs`): it holds the code of its last `tauri build`. Changes to the UI and TypeScript reach a running `tauri dev` by themselves; Rust changes rebuild and restart it.
-
-## Bluetooth Permission: Agents Do Not Start the Mac App
-
-macOS asks the *responsible process* for Bluetooth permission: for a command an agent runs, that is the agent's app (Claude, an IDE), not a terminal. It has no `NSBluetoothAlwaysUsageDescription`, so macOS kills `ridrs-native` as soon as it touches Bluetooth (`__TCC_CRASHING_DUE_TO_PRIVACY_VIOLATION__` in `~/Library/Logs/DiagnosticReports/ridrs-native-*.ips`). The agent's own terminal panel is the same. No workaround is known that keeps the app's real Bluetooth.
-
-- **The maintainer starts the app.** An agent asks the maintainer to run `pnpm --filter @ridrs/native tauri dev` in their own terminal (Terminal.app, iTerm) from the worktree, then works against it with `pnpm debug:app` (it needs no Bluetooth). Before asking, check whether it already runs, and from which worktree: `ps -eo pid,command | grep "tauri dev"` and the path of its `vite`.
-- **Tests need no Bluetooth.** No scenario loads `transport-ble-noble` without disabling it, and `RIDRS_BLE_NOBLE_FAIL_LOAD=1` keeps noble from starting at all (ADR 0009). A test run that an agent's shell sees end with exit code 137 and no output was killed (`SIGKILL`), most often for memory, not for Bluetooth. To find the scenario, run the profile with `--format message:<file>.ndjson` and read the last `testCaseStarted`; then run that scenario alone with `--name` and watch its memory (`ps -o rss= -p <pid>`). An `<img>` in a `@ui` scenario's DOM (happy-dom) once ran to 4.5 GB this way: a purely decorative picture is a CSS background.
-- **Never stop processes by name** (`pkill -f cucumber-js`, `pkill -f vitest`): other agents run tests in their own worktrees on the same machine. Stop your own background task by its id.
+- [Recipes](docs/agents/recipes.md): a new plugin, capability, event, state topic, service, scenario, ADR or library. A new contract must be listed in every host, or it fails quietly. ADR numbers are taken across all branches.
+- [Environment](docs/agents/environment.md): running the native app, prerequisites, Android and the companion. `tauri dev` started from an agent's shell crashes on Bluetooth: the maintainer starts it. Never open a bundled `ridrs.app`.
+- [Debugging](docs/agents/debugging.md): the debug bridge (`pnpm debug:app`) and WebKit's pitfalls (30 Hz in Low Power Mode, outlines cut off on screen but not in the snapshot).
+- [Documentation](docs/agents/documentation.md): which pages a feature updates, and their form.

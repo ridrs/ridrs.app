@@ -1,0 +1,31 @@
+<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
+
+# The Local Environment
+
+## The Native App on the Mac
+
+- The native app runs only with `pnpm --filter @ridrs/native tauri dev`, from the root of the worktree, in the maintainer's terminal (see below). It shows up as `ridrs-native`, with the current code and hot reload. Changes to the UI and TypeScript reach a running `tauri dev` by themselves; Rust changes rebuild and restart it.
+- **Never open a bundled `ridrs.app`** (`apps/native/src-tauri/target/{debug,release}/bundle/macos/`, also found by Spotlight and `open -a ridrs`): it holds the code of its last `tauri build`.
+- **Agents do not start the Mac app.** macOS asks the *responsible process* for Bluetooth permission: for a command an agent runs, that is the agent's app (Claude, an IDE), not a terminal. It has no `NSBluetoothAlwaysUsageDescription`, so macOS kills `ridrs-native` as soon as it touches Bluetooth (`__TCC_CRASHING_DUE_TO_PRIVACY_VIOLATION__` in `~/Library/Logs/DiagnosticReports/ridrs-native-*.ips`). The agent's own terminal panel is the same. No workaround is known that keeps the app's real Bluetooth.
+- **The maintainer starts the app.** Ask the maintainer to run `pnpm --filter @ridrs/native tauri dev` in their own terminal (Terminal.app, iTerm) from the worktree, then work against it with the [debug bridge](debugging.md) (it needs no Bluetooth). Before asking, check whether it already runs, and from which worktree: `ps -eo pid,command | grep "tauri dev"` and the path of its `vite`.
+- `screencapture` fails from an agent's process too (no screen recording permission). Use `pnpm debug:app screenshot`, or ask the maintainer to look.
+
+## Prerequisites
+
+- Rust through `rustup`. The shell may have no `cargo` on the `PATH` (Homebrew `rustup` without proxies): `export PATH="$HOME/.rustup/toolchains/stable-aarch64-apple-darwin/bin:$PATH"`.
+- Android: the Android SDK and NDK (`ANDROID_HOME`, `NDK_HOME`, `JAVA_HOME`) and the Rust target `aarch64-linux-android`. Use Android Studio's JDK: the lint step of release builds crashes on an OpenJ9 JDK.
+- iOS: Xcode, `xcodegen` and CocoaPods.
+- `pnpm typecheck`, `pnpm lint` and `pnpm test` need none of these.
+
+## Android Phones and the Companion
+
+- Building, signing and installing the release companion over `adb`, step by step: [release-companion-android.md](../guide/release-companion-android.md).
+- Developer companion with dummy trainers, the emulator's mDNS limit and the probe: [README, the companion bridge](../../README.md#the-companion-bridge-a-phone-holds-the-bluetooth-link).
+- `adb devices -l` must list the phone as `device`. If a phone paired for wireless debugging is missing, restart adb: `adb kill-server && adb start-server`.
+
+## Tests
+
+- `pnpm test` runs Vitest, then Cucumber twice: the Node scenarios, then the `@ui` scenarios (`--profile ui`). The `ui` profile takes about six minutes, longer than a shell's default timeout: run `pnpm test` in the background.
+- **Tests need no Bluetooth.** No scenario loads `transport-ble-noble` without disabling it, and `RIDRS_BLE_NOBLE_FAIL_LOAD=1` keeps noble from starting at all (ADR 0009). A test run that an agent's shell sees end with exit code 137 and no output was killed (`SIGKILL`), most often for memory, not for Bluetooth. To find the scenario, run the profile with `--format message:<file>.ndjson` and read the last `testCaseStarted`; then run that scenario alone with `--name` and watch its memory (`ps -o rss= -p <pid>`). An `<img>` in a `@ui` scenario's DOM (happy-dom) once ran to 4.5 GB this way: a purely decorative picture is a CSS background.
+- **Never stop processes by name** (`pkill -f cucumber-js`, `pkill -f vitest`): other agents run tests in their own worktrees on the same machine. Stop your own background task by its id.
+- `cargo test` in `crates/ridrs-ble`, `crates/ridrs-bridge` and `crates/ridrs-media` runs the Rust tests.
