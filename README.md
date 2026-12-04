@@ -12,12 +12,12 @@ An open-source indoor cycling platform: modular, headless first, deterministic. 
 - **Physics at a fixed 100 Hz, rendering at the display's rate.** Measured power moves a virtual rider through gravity, rolling resistance and air. The GUI interpolates between physics steps and never drives them ([more](docs/features/physics.md)).
 - **Values that arrive at their own rate.** A trainer reports several times a second, a heart-rate strap about once. Each source has its own freshness, and the physics asks for the value at each step time instead of waiting for events ([more](docs/features/data-layers.md)).
 - **Video routes, timed for the display.** Route videos are read far ahead in a worker and, on the Mac, shown by a native layer with HDR. In the measurement on the Mac, 99 % of the frames due were shown ([more](docs/features/video-routes.md)).
-- **The trainer follows the road.** Gradient and surface drive the trainer's resistance; 24 virtual gears with the Zwift Ride; ERG for workouts ([more](docs/features/trainer-control.md)).
+- **The trainer follows the road.** Gradient and surface drive the trainer's resistance; 24 virtual gears with the Zwift Ride; ERG for workouts; real drivetrains from the garage ([more](docs/features/trainer-control.md), [garage](docs/features/garage.md)).
 - **A phone as the Bluetooth link.** When the computer is too far from the bike, the companion app on a phone forwards the raw Bluetooth traffic over Wi-Fi, paired by QR code ([more](docs/features/companion-bridge.md)).
 - **A track for videos without GPS.** video2gpx turns a ride video into a GPX track with the video's time, from the motion in the picture and the road network ([more](docs/features/video2gpx.md)).
-- **Structured workouts without loss.** One canonical format reads ZWO, ERG, MRC, FIT, TCX and intervals.icu. Plans come from intervals.icu; rides go to intervals.icu and Strava as FIT files, written without Garmin's SDK ([workouts](docs/features/structured-workouts.md), [FIT](docs/features/fit-files.md)).
+- **Structured workouts without loss.** One canonical format reads ZWO, ERG, MRC, FIT, TCX and intervals.icu. Plans come from intervals.icu; rides go to intervals.icu and Strava as FIT files, written without Garmin's SDK ([workouts](docs/features/structured-workouts.md), [platforms](docs/features/training-platforms.md), [FIT](docs/features/fit-files.md)).
 - **Everything is a plugin.** The core knows no concrete plugin; plugins only talk through contracts, and the boundaries are checked on every lint ([more](docs/features/plugin-architecture.md)).
-- **No pointer needed on the bike.** Everything from pairing to saving the ride works with arrow keys, Enter and Back, or a controller ([ADR 0080](docs/decisions/0080-ride-path-and-workbench.md)).
+- **No pointer needed on the bike.** Everything from pairing to saving the ride works with arrow keys, Enter and Back, or a controller ([more](docs/features/keyboard-and-controller.md)).
 
 ## Quick Start
 
@@ -46,6 +46,7 @@ More, including Android, the companion phone and recordings: [getting started](d
 - [The documentation](docs/README.md): guides, architecture, decisions, formats.
 - [Repository map](docs/guide/repository-map.md): apps, packages, plugins and crates.
 - [How ridrs grew](docs/history.md): phase by phase.
+- [Quality you can check](docs/features/quality.md): how ridrs is tested and what the checks enforce.
 - Working with an AI agent: [AGENTS.md](AGENTS.md).
 
 ## License

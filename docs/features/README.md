@@ -16,3 +16,7 @@ What ridrs does, why it is hard and how it is solved, one feature per page. Each
 | [Structured workouts without loss](structured-workouts.md) | One canonical format for six workout formats, targets derived on replay, and a workout that halts and eases back in when the rider stops. |
 | [FIT without Garmin's SDK](fit-files.md) | An own FIT encoder and decoder, checked by the official SDK in tests only, so ridrs can stay open source. |
 | [Everything is a plugin](plugin-architecture.md) | 114 plugins that talk only through contracts, resolved and isolated by the core, with the boundaries checked on every lint. |
+| [intervals.icu and Strava, without waste](training-platforms.md) | Plans in, rides out, no secret in the app, a request budget by design, and changes pushed through a sealed mailbox. |
+| [No pointer needed on the bike](keyboard-and-controller.md) | The ride path works with arrows, Enter and Back or a controller, with spatial navigation and one visible focus. |
+| [A garage with real drivetrains](garage.md) | Eight groupset families shifted as the originals shift, frozen into each ride, with honest values for the gearing. |
+| [Quality you can check](quality.md) | Strict scenarios written first, simulated hardware and services, and rules enforced by code on every check. |
