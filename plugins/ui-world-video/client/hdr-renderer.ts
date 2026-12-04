@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { BT2020_TO_DISPLAY_P3, pqToNits, REFERENCE_WHITE_NITS, yuvToRgb } from './hdr.ts';
+import { BT2020_TO_DISPLAY_P3, frameFullRange, pqToNits, REFERENCE_WHITE_NITS, yuvToRgb } from './hdr.ts';
 import type { VideoColour } from './video-index.ts';
 
 /** Entries of the PQ lookup table: PQ signal 0 to 1 to luminance over SDR white. */
@@ -65,7 +65,7 @@ fn encode(x: f32) -> f32 {
 /**
  * Shows PQ video frames in HDR on a WebGPU canvas (ADR 0091). WebKit decodes to 8-bit NV12 and
  * converts to SDR wherever it turns a frame into pixels itself (a 2D canvas, `importExternalTexture`),
- * so the renderer copies the planes and does the conversion: the BT.2020 matrix, the PQ curve with
+ * so the renderer copies the planes and does the conversion: the BT.2020 matrix for the frame's range, the PQ curve with
  * BT.2408's 203 cd/m² as SDR white, BT.2020 to Display P3 on an `rgba16float` canvas with extended
  * tone mapping. Undefined where the platform has no such canvas; the 2D canvas shows the video then.
  */
@@ -108,7 +108,9 @@ export async function createHdrRenderer(canvas: HTMLCanvasElement, colour: Video
   // they are. The mat3x3f's columns are padded to four floats.
   const p3 = BT2020_TO_DISPLAY_P3;
   const uniformData = new Float32Array(24);
-  uniformData.set(yuvToRgb(colour.fullRange), 0);
+  /** The range the matrix in the uniform is for: each frame's own, as WebKit decoded it. */
+  let fullRange = colour.fullRange;
+  uniformData.set(yuvToRgb(fullRange), 0);
   [0, 1, 2].forEach((c) => uniformData.set(p3.slice(3 * c, 3 * c + 3), 12 + 4 * c));
   device.queue.writeBuffer(uniform, 0, uniformData);
 
@@ -155,6 +157,8 @@ export async function createHdrRenderer(canvas: HTMLCanvasElement, colour: Video
         return 'busy';
       }
       busy = true;
+      // A refined stretch (HEVC) may come in another range than the video (VP9) it stands in for.
+      const full = frameFullRange(frame.colorSpace, colour);
       const width = frame.visibleRect?.width ?? frame.codedWidth;
       const height = frame.visibleRect?.height ?? frame.codedHeight;
       const target = planesFor(width, height, frame.allocationSize());
@@ -165,6 +169,11 @@ export async function createHdrRenderer(canvas: HTMLCanvasElement, colour: Video
         .then((layout) => {
           if (destroyed) {
             return;
+          }
+          if (full !== fullRange) {
+            fullRange = full;
+            uniformData.set(yuvToRgb(fullRange), 0);
+            device.queue.writeBuffer(uniform, 0, uniformData);
           }
           const [y, uv] = layout;
           device.queue.writeTexture({ texture: target.luma }, target.bytes, { offset: y?.offset ?? 0, bytesPerRow: y?.stride ?? width }, [width, height]);

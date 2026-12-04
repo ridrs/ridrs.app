@@ -18,6 +18,14 @@ export function isPqBt2020(colour: VideoColour | undefined): colour is VideoColo
 }
 
 /**
+ * Whether a decoded frame is in full range: as the frame says where it names its range, else as the
+ * container says. WebKit decodes AV1 and HEVC to full range and says so, VP9 to limited range.
+ */
+export function frameFullRange(frame: { readonly fullRange?: boolean | null } | undefined, container: VideoColour): boolean {
+  return frame?.fullRange ?? container.fullRange;
+}
+
+/**
  * The 3 × 4 matrix, row by row, from the sampled 8-bit Y, Cb, Cr (0 to 1, as a texture gives them)
  * and 1 to the non-linear R'G'B' (0 to 1) of BT.2020 non-constant luminance.
  */

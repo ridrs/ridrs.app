@@ -19,7 +19,7 @@ import { messages } from './i18n/index.ts';
 import { loadDownloadedRoute, parseGpx, type VideoRoute } from './library.ts';
 import { buildVideoTime, VideoClock, type VideoTime } from './playback.ts';
 import { plausibleTrack, type Repair } from './plausible-track.ts';
-import { RefinedFramePlayer, shiftedSource } from './refined-player.ts';
+import { RefinedFramePlayer, stretchSource } from './refined-player.ts';
 import type { Track } from './track.ts';
 import { httpRangeReader } from './video-index.ts';
 import { openVideo, type VideoSource } from './video-source.ts';
@@ -189,8 +189,8 @@ function useVideoWorld(ctx: UiContext, route: VideoRoute, track: Track, videoTim
         ctx.events.publish(uiTerrainObservedEvent, { ...window, samples: [...samples] }),
       position: (position) => ctx.events.publish(uiPositionObservedEvent, position),
     });
-    // The refined stretches (ADR 0109) are SDR: an HDR video plays without them.
-    const refined = isPqBt2020(video.colour) ? [] : route.refined;
+    // The refined stretches (ADR 0109): in PQ for an HDR video, in SDR for an SDR one.
+    const refined = route.refined;
     const player = new RefinedFramePlayer(
       new FramePlayer(video, webCodecsDecoder(video)),
       refined.map((part) => ({
@@ -202,7 +202,7 @@ function useVideoWorld(ctx: UiContext, route: VideoRoute, track: Track, videoTim
           if (!(await VideoDecoder.isConfigSupported(decoderConfig(stretch))).supported) {
             throw new Error(`This system cannot decode ${stretch.codec} video`);
           }
-          return new FramePlayer(shiftedSource(stretch, part.from), webCodecsDecoder(stretch));
+          return new FramePlayer(stretchSource(stretch, part.from, video.colour), webCodecsDecoder(stretch));
         },
       })),
     );

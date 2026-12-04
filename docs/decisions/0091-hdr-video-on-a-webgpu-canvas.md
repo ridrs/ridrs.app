@@ -2,7 +2,7 @@
 
 # ADR 0091: HDR Video Routes on a WebGPU Canvas, Converted by the Video World
 
-Status: proposed on 2026-11-12.
+Status: proposed on 2026-11-12; the range per frame added on 2026-12-04.
 
 ## Context
 
@@ -16,6 +16,7 @@ The video world draws each decoded frame on a 2D canvas (ADR 0061). HDR routes (
 
 - **The colour comes from the container.** The video index reads the sample entry's `colr` box (nclx), else the fields of `vpcC`, as ISO/IEC 23091-2 code points (`VideoIndex.colour`).
 - **PQ with BT.2020 primaries and matrix is shown on a WebGPU canvas** (`client/hdr-renderer.ts`): the renderer copies the `NV12` planes into two textures and converts in a shader: the BT.2020 non-constant-luminance matrix for the declared range, the PQ curve from a lookup table with BT.2408's reference white (203 cd/m²) as SDR white, BT.2020 to Display P3 and the sRGB transfer function, extended above 1. The colour maths (`client/hdr.ts`) is plain TypeScript and tested headless.
+- **The range of each decoded frame (2026-12-04)** is the frame's own where it names one (`VideoFrame.colorSpace.fullRange`), else the container's (`frameFullRange`). Measured in a `WKWebView` on macOS 26 with 10-bit PQ keyframes: WebKit keeps VP9 in limited range and says `fullRange: false`; it stretches AV1, HEVC and H.264 to full range, `(v − 16) · 255 / 219`, and says `fullRange: true`. The values stay PQ: WebKit converts no colour, whatever primaries and transfer it names. Read with the container's limited range, an AV1 video or a refined H.264 stretch (ADR 0109) would be stretched twice.
 - **Everything else stays on the 2D canvas**: SDR videos, HLG, other primaries, a platform without an extended WebGPU canvas, and frames that are not `NV12`. The HDR canvas is a second `<canvas>`, because a canvas with a WebGPU context can have no 2D one.
 - One copy is in flight at a time; a frame that arrives while one is copied is offered again on the next render frame. The render clock still chooses the frame (ADR 0061).
 

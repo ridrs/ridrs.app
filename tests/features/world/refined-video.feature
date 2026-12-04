@@ -9,7 +9,8 @@ Feature: A route's video plays its refined stretches with their in-between frame
   file where one covers that time and from the video everywhere else. It opens a stretch shortly
   before the rider reaches it and decodes the video ahead before the stretch ends, so the change
   costs no picture. A refinement that names another video, does not parse or names a file the
-  route does not have is left out, and the video plays as it is.
+  route does not have is left out, and the video plays as it is. An HDR video (PQ with BT.2020)
+  plays stretches in PQ and an SDR video stretches in SDR; a stretch of the other kind is left out.
 
   Background:
     Given the test pattern as test-pattern.mp4, 30 frames per second
@@ -43,6 +44,25 @@ Feature: A route's video plays its refined stretches with their in-between frame
     When the video world shows the times from 0.9 s to 1.1 s in steps of 0.01 s
     Then it showed the frame at 1.0 s for the time 1.01 s
     And the video plays without a failure
+
+  Scenario: An HDR video plays its stretches in PQ
+    Given the test pattern as pq-test-pattern-2s.mp4, 30 frames per second
+    And a refined stretch from 0.5 s to 1.5 s with 4 frames per frame in pq-refined-segment.mp4
+    When the video world shows the times from 0.9 s to 1.1 s in steps of 0.01 s
+    Then it showed the frame at 1.008 s for the time 1.01 s
+    And it showed 21 different frames
+
+  Scenario: A stretch in SDR is left out of an HDR video
+    Given the test pattern as pq-test-pattern-2s.mp4, 30 frames per second
+    When the video world shows the times from 0.9 s to 1.1 s in steps of 0.01 s
+    Then it showed the frame at 1.0 s for the time 1.01 s
+    And the refined stretch is left out because "the stretch is SDR, the video HDR"
+
+  Scenario: A stretch in PQ is left out of an SDR video
+    Given a refined stretch from 0.5 s to 1.5 s with 4 frames per frame in pq-refined-segment.mp4
+    When the video world shows the times from 0.9 s to 1.1 s in steps of 0.01 s
+    Then it showed the frame at 1.0 s for the time 1.01 s
+    And the refined stretch is left out because "the stretch is HDR, the video SDR"
 
   Scenario Outline: A refinement <problem> is left out
     Given a route whose refinement <problem>

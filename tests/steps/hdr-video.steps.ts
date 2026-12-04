@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Given, Then, When } from '@cucumber/cucumber';
 import {
+  frameFullRange,
   isPqBt2020,
   pqToNits,
   REFERENCE_WHITE_NITS,
@@ -105,5 +106,16 @@ Then(
       [row(0), row(1), row(2)].map((v) => (Math.abs(v) < 5e-4 ? 0 : v).toFixed(3)),
       [r, g, b].map((v) => v.toFixed(3)),
     );
+  },
+);
+
+Then(
+  /^a decoded frame that says (full range|limited range|nothing of its range) is converted as (full|limited) range$/,
+  function (this: RidrsWorld, says: string, converted: string) {
+    const colour = scenario(this).video?.colour;
+    assert.ok(colour, 'Expected a video with colour information');
+    const frame =
+      says === 'nothing of its range' ? { fullRange: null } : { fullRange: says === 'full range' };
+    assert.equal(frameFullRange(frame, colour), converted === 'full');
   },
 );

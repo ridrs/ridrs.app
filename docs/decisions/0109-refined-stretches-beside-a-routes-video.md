@@ -2,7 +2,7 @@
 
 # ADR 0109: Refined Stretches beside a Route's Video
 
-Status: proposed on 2026-11-25 (plan `video-zwischenframes.md`, phase 2); the stretches' codec amended by ADR 0110 the same day. Extends [ADR 0094](0094-video-routes-stored-as-ride-packages.md) and [ADR 0061](0061-video-frames-chosen-by-the-render-clock.md).
+Status: proposed on 2026-11-25 (plan `video-zwischenframes.md`, phase 2); the stretches' codec amended by ADR 0110 the same day; HDR stretches since 2026-12-04 (plan Z9). Extends [ADR 0094](0094-video-routes-stored-as-ride-packages.md) and [ADR 0061](0061-video-frames-chosen-by-the-render-clock.md).
 
 ## Context
 
@@ -35,7 +35,7 @@ The computed frames must reach the frame player without changing the package: a 
   - Within a stretch, the video is decoded from the stretch's end 2 s before the rider gets there, unless another stretch begins there.
   - Stretches more than 2 s behind or ahead are closed.
 - **The frame player starts again at the keyframe when the time goes back behind the frames it closed**, also within one keyframe's run. A stretch has one keyframe for its whole length, so without this a step back would show nothing until the time caught up.
-- **HDR videos play without refined stretches** for now. The stretches are SDR, and a PQ path is not measured (plan Z9).
+- **An HDR video plays stretches in PQ, an SDR video stretches in SDR** (plan Z9, 2026-12-04; until then HDR videos played without stretches). A stretch whose container declares the other kind (PQ with BT.2020 or not, ADR 0091) is left out for the ride, and the video plays there (`stretchSource`). `ridrs-refine` keeps an HDR video's colour (ADR 0110), so its stretches are in PQ.
 - **The canvas counts the different frames it drew** (`data-frames-shown`), so the frames per second a rider sees can be measured in the running app through the debug bridge.
 
 ## Consequences

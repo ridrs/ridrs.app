@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type { DecodedFrame, FramePlayer } from './frame-player.ts';
+import { isPqBt2020 } from './hdr.ts';
+import type { VideoColour } from './video-index.ts';
 import type { SampleReader, VideoSource } from './video-source.ts';
 
 /**
@@ -20,6 +22,19 @@ export function shiftedSource(video: VideoSource, from: number): VideoSource {
       return async () => (await samples()).map((sample) => ({ ...sample, time: sample.time + from }));
     },
   };
+}
+
+/**
+ * A refined stretch's video as it stands in for the video's frames, on the video's time: an HDR
+ * video (PQ with BT.2020) takes stretches in PQ, an SDR video stretches in SDR. A stretch of the
+ * other kind is refused, and so left out.
+ */
+export function stretchSource(stretch: VideoSource, from: number, video: VideoColour | undefined): VideoSource {
+  const hdr = isPqBt2020(video);
+  if (isPqBt2020(stretch.colour) !== hdr) {
+    throw new Error(hdr ? 'The stretch is SDR, the video HDR' : 'The stretch is HDR, the video SDR');
+  }
+  return shiftedSource(stretch, from);
 }
 
 /** A refined stretch for the player: from `from` s to `to` s of the video, its frame player once opened. */

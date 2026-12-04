@@ -10,9 +10,10 @@ import {
 import { type RefinedPart, refinedParts } from '../../plugins/ui-world-video/client/library.ts';
 import {
   RefinedFramePlayer,
-  shiftedSource,
+  stretchSource,
 } from '../../plugins/ui-world-video/client/refined-player.ts';
-import { openVideo } from '../../plugins/ui-world-video/client/video-source.ts';
+import type { VideoColour } from '../../plugins/ui-world-video/client/video-index.ts';
+import { openVideo, type VideoSource } from '../../plugins/ui-world-video/client/video-source.ts';
 import type { RidrsWorld } from '../support/world.ts';
 
 /*
@@ -62,10 +63,10 @@ const fixture = (file: string) => new Uint8Array(readFileSync(new URL(file, FIXT
 const rangeOf = (bytes: Uint8Array) => async (offset: number, length: number) =>
   bytes.subarray(offset, Math.min(bytes.length, offset + length));
 
-/** A frame player of `bytes` whose decoder outputs every chunk at once. */
-async function playerOf(bytes: Uint8Array, from?: number): Promise<FramePlayer<Frame>> {
-  const opened = await openVideo(rangeOf(bytes), () => bytes.length);
-  const video = from === undefined ? opened : shiftedSource(opened, from);
+const opened = (bytes: Uint8Array) => openVideo(rangeOf(bytes), () => bytes.length);
+
+/** A frame player of `video` whose decoder outputs every chunk at once. */
+function playerOf(video: VideoSource): FramePlayer<Frame> {
   return new FramePlayer<Frame>(video, (output) => {
     const decoder: FrameDecoder = {
       decodeQueueSize: 0,
@@ -84,7 +85,9 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 async function player(s: Scenario): Promise<RefinedFramePlayer<Frame>> {
   if (!s.player) {
-    const video = await playerOf(s.video ?? new Uint8Array());
+    const source = await opened(s.video ?? new Uint8Array());
+    const colour: VideoColour | undefined = source.colour;
+    const video = playerOf(source);
     const stretch = s.stretch;
     s.player = new RefinedFramePlayer(
       video,
@@ -93,7 +96,8 @@ async function player(s: Scenario): Promise<RefinedFramePlayer<Frame>> {
             {
               from: stretch.from,
               to: stretch.to,
-              open: () => playerOf(stretch.bytes, stretch.from),
+              open: async () =>
+                playerOf(stretchSource(await opened(stretch.bytes), stretch.from, colour)),
             },
           ]
         : [],
@@ -189,6 +193,18 @@ Then('the video plays without a failure', async function (this: RidrsWorld) {
   assert.equal(shown.error, undefined);
   assert.equal(shown.takeFailures().length, 1, 'Expected the refined stretch to be left out');
 });
+
+Then(
+  'the refined stretch is left out because {string}',
+  async function (this: RidrsWorld, reason: string) {
+    const shown = await player(scenario(this));
+    assert.equal(shown.error, undefined);
+    const failures = shown.takeFailures();
+    assert.equal(failures.length, 1, 'Expected the refined stretch to be left out');
+    const said = String(failures[0]?.reason);
+    assert.ok(said.toLowerCase().includes(reason.toLowerCase()), `It was left out: ${said}`);
+  },
+);
 
 /** The files of a route with a control file, its video and two stretches' files, as URLs by path. */
 const ROUTE_FILES = {
