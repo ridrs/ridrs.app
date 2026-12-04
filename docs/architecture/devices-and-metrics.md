@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
 
-# Devices and Metrics (Phase 2)
+# Devices and Metrics
+
+How it grew: [phase 2](../history.md#phase-2-a-real-trainer), [phase 4](../history.md#phase-4-heart-rate-and-values-at-different-rates). What it gives riders: [values that arrive at their own rate](../features/data-layers.md), [a phone as the Bluetooth link](../features/companion-bridge.md).
 
 ```text
 transport-ble-noble  --ble.central-->  device-ftms-trainer
@@ -15,7 +17,7 @@ metric-*             --metric.power, metric.cadence (+ latest())-->  output-cons
 - **Metric plugins** know no device. The first delivering device is the active source; loss (`reconnecting`/`disconnected`) or 3 s of silence makes the metric `unavailable` - the last value is never kept. (Phase 4 replaces the fixed 3 s by a threshold that fits the source's rate; 3 s remains the fallback.)
 - **Testing**: `packages/testing` holds the in-process BLE simulator (importable from `tests/**` only). `tests/fixtures/plugins/simulated-trainer` provides `ble.central` from it and plays a scripted ride.
 
-## Phase 4: a second source, shared building blocks, derived metrics
+## Heart Rate, Shared Building Blocks and Derived Metrics
 
 ```text
 ble.central --> device-ftms-trainer --measurement.power, .cadence-->     metric-power, metric-cadence ─┐
@@ -37,10 +39,10 @@ A derived metric requires only metrics and reads their series; it never subscrib
 
 `metric-power-heart-rate-ratio` combines `metric.power` and `metric.heart-rate`. For each snapshot at `t`: if either input is unavailable at `t`, it publishes `unavailable` with the power reason if power is unavailable, else the heart-rate reason (`out-of-range` becomes `insufficient-data`); else it takes both 10 s time-weighted averages at `t`; below 80 % coverage it is `unavailable` / `insufficient-data` ("warming up"); else it publishes `average power / average heart rate` in W/bpm. When an input metric publishes `unavailable`, the ratio follows at once with that reason. Available readings are published once per snapshot; an unavailability only when it changes.
 
-## Phase 9: raw device data
+## Raw Device Data
 
-`@ridrs/ble-peripheral` accepts every notification as the input `device.raw-notification` `{ deviceId, deviceName, serviceUuid, characteristicUuid, data /* lowercase hex */, receivedAt }` (`ctx.inputs.accept`), malformed packets included, and decodes it in that input's turn; connection states are inputs too ([time-and-scheduling.md](time-and-scheduling.md)). The link runs in the device plugin's context, so `source` names the decoder that consumed the bytes. No device plugin publishes raw data itself, and decoding is unchanged. Recordings store these events; a replay feeds them through the current decoders ([recording-and-replay.md](recording-and-replay.md)). Phase 8 will add `device.raw-write` for control-point writes the same way.
+`@ridrs/ble-peripheral` accepts every notification as the input `device.raw-notification` `{ deviceId, deviceName, serviceUuid, characteristicUuid, data /* lowercase hex */, receivedAt }` (`ctx.inputs.accept`), malformed packets included, and decodes it in that input's turn; connection states are inputs too ([time-and-scheduling.md](time-and-scheduling.md)). The link runs in the device plugin's context, so `source` names the decoder that consumed the bytes. No device plugin publishes raw data itself, and decoding is unchanged. Recordings store these events; a replay feeds them through the current decoders ([recording-and-replay.md](recording-and-replay.md)). Trainer control adds `device.raw-write` for control-point writes the same way (below).
 
-## Phase 8: trainer control
+## Writes and Reads for Trainer Control
 
 `device-ftms-trainer` also controls the trainer when it offers a control point ([ADR 0056](../decisions/0056-ftms-trainer-control.md), [trainer-control.md](trainer-control.md)). The peripheral link gained what that needs ([ADR 0052](../decisions/0052-ble-write-with-response-read-and-indications.md)): `optionalSubscriptions` (the control point; `connected` names those subscribed in `characteristics`), `reads` on every connection (each result an input `device.raw-read`), and `write(device, target, data, { withResponse })`, which publishes `device.raw-write` in the turn and writes only while connected; a failed write is the input `device.raw-write-failed`. Notifications of the optional characteristics reach the plugin with their characteristic. A trainer without a control point stays a sensor exactly as before. `control-virtual-gears` shifts on `controller.buttons-changed` of any device.

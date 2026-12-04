@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
 
-# Spatial Data Layer (Phase 10)
+# Spatial Data Layer
+
+How it grew: [phase 10](../history.md#phase-10-the-landscape-as-a-sensor). What it gives riders: [values that arrive at their own rate](../features/data-layers.md).
 
 The temporal data layer holds quantities by time; the spatial data layer holds quantities by **distance along the path**, the physics odometer in metres. The first series is the terrain: gradient and surface. Decision: [ADR 0044](../decisions/0044-ui-landscape-as-world-sensor-and-spatial-layer.md) (amended 2026-11-04).
 

@@ -1,8 +1,10 @@
 <!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
 
-# Application Core Architecture
+# Application Core
 
-Phase 1 establishes the headless foundation of **ridrs**: a contract-driven plugin host and a typed in-memory event bus.
+How it grew: [phase 1](../history.md#phase-1-the-application-core). What it gives riders: [everything is a plugin](../features/plugin-architecture.md).
+
+The headless foundation of **ridrs**: a contract-driven plugin host and a typed in-memory event bus.
 
 ## Packages and Boundaries
 
@@ -37,7 +39,7 @@ Discovery goes through the `PluginSource` port, so the core stays runtime-neutra
 - Delivery uses RxJS `Subject` and `queueScheduler` to guarantee synchronous run-to-completion FIFO semantics: an event is delivered to all subscribers before any event published *during* a subscriber handler is dispatched.
 - Subscriber exceptions are isolated and reported as `event-handler-failure` diagnostics without affecting the publisher or other subscribers.
 
-## Host Observation and Description (Phase 9)
+## Host Observation and Description
 
 - **Permissions.** A manifest may declare `permissions`; the only value is `observe-host` (anything else: `invalid-manifest`). It grants `ctx.host`; without it every call throws `RidrsError('permission-denied')` ([ADR 0030](../decisions/0030-host-observation-permission.md)).
 - **`ctx.host.observe({ onEvent, onDiagnostic })`.** `onEvent` gets every envelope synchronously at publish time, after validation and before queued delivery: the one global publish order, nested publishes included. Observers are read-only (publishing from one throws), a throwing observer becomes one `event-handler-failure`, observations end when the plugin stops. Composition roots use the same tap as `PluginHost.observe(owner, observer)`.
@@ -54,6 +56,6 @@ Discovery goes through the `PluginSource` port, so the core stays runtime-neutra
 - **Envelopes** carry a global `seq`; ids and `ctx.ids` derive from the host's `runId` (in `describe()`).
 - Details and the ordering rules: [time-and-scheduling.md](time-and-scheduling.md).
 
-## Optional capabilities (Phase 8)
+## Optional Capabilities
 
 A manifest may list `optionalRequires`: the plugin starts after their providers when they are there and may access them (`ctx.capabilities.find` returns the provider or `undefined`; their series may be read), but a missing provider does not block it. `physics-engine` uses `physics.trainer-load` this way, `physics-trainer-load` the virtual gear ([ADR 0053](../decisions/0053-optional-capabilities.md)).

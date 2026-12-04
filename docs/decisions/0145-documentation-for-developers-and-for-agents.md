@@ -66,8 +66,14 @@ The documentation has two audiences with different needs. Developers want to kno
 - `docs/ideas/` stays where it is: several proposals there are still open, so they are not archived.
 - Code comments that point at `docs/design/unified` stay valid: that folder does not move.
 
+## The Numbers Used Twice
+
+ADRs 0052–0057, 0088 and 0098 each have two files. They **keep their numbers**: between 14 and 44 tracked files cite each of these numbers (`git grep "ADR 0054"`), many of them code comments that say "ADR 0054" without a title, and commit messages cite them too, which cannot be rewritten. Instead:
+- the ADR index marks the numbers and lists both ADRs of each;
+- a unit test (`tests/unit/adr-index.test.ts`) fails when the index misses an ADR or when a number is used twice beyond these eight;
+- a new ADR takes the next number not used on any branch ([recipes](../agents/recipes.md)).
+
 ## Open
 
-- The ADR numbers used twice (0052–0057, 0088, 0098): renumber or add a suffix. They are linked from many pages.
 - Whether `apps/video2gpx/docs/` stays on its own, with one feature page in `docs/features/`, or moves into `docs/`.
 - Which knowledge from agents' private notes moves to `docs/agents/`.

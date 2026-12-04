@@ -36,6 +36,7 @@ Search for an existing contract of the same kind (for example `metricCadenceCapa
 - File `docs/decisions/<NNNN>-<title-in-kebab-case>.md`, starting with `<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->`, then `# ADR <NNNN>: <Title>`, a `Status:` line (for example `proposed on <date>, on the maintainer's request`), then `## Context`, `## Decision`, `## Consequences` and, if needed, `## Open`.
 - **Take the next number across all branches**, not only `main`: several worktrees write ADRs in parallel, and numbers have collided before (0052–0057, 0088, 0098). List them with `git for-each-ref --format='%(refname:short)' refs/heads` and `git ls-tree --name-only <branch> docs/decisions/`.
 - An ADR becomes `accepted` only when the maintainer says so.
+- Add its line to [the ADR index](../decisions/README.md) in the same commit; `tests/unit/adr-index.test.ts` fails without it.
 
 ## A New Library
 

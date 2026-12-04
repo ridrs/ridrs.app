@@ -2,11 +2,13 @@
 
 # Activity and UI as Plugins
 
-Phase 3 use case: **I start a ride and see my power and cadence.** The GUI is not an application, it is a set of plugins: a *screen* declares *extension points*, independent plugins *contribute* to them, and the screen never knows its contributors. The HUD is painted **over** the landscape (layers), never beside it.
+How it grew: [phase 3](../history.md#phase-3-the-native-app). What it gives riders: [no pointer needed on the bike](../features/keyboard-and-controller.md).
+
+The GUI is not an application, it is a set of plugins: a *screen* declares *extension points*, independent plugins *contribute* to them, and the screen never knows its contributors. The HUD is painted **over** the landscape (layers), never beside it.
 
 ```text
 Smart trainer ──► transport-ble-tauri ──► device-ftms-trainer ──► metric-power / metric-cadence
-   (Rust ble.rs via tauri-plugin-blec)        (Phase 2, unchanged)      │ metric.power, metric.cadence
+   (Rust ble.rs via tauri-plugin-blec)                                  │ metric.power, metric.cadence
                                                                          ▼
 apps/native  (one process: the Tauri WebView)
   PluginHost (bundled plugins) ──► UI registry ──► in-process UiBridge ──► shell
@@ -139,19 +141,19 @@ Most content is a placeholder of the early alpha and marked "Preview" (`[data-pr
 - `transport-ble-tauri`: Cucumber against a simulated Tauri bridge (`@tauri-apps/api/mocks` + `BleSimulator`), plus Vitest unit tests.
 - Composition and the vertical use case: Cucumber `@ui` scenarios run the real host, bridge, shell and UI plugins in happy-dom (profile `ui`); `ride-in-native-app.feature` uses the native app's own composition root `startRidrsApp` with the simulated trainer.
 
-## Phase 4 widgets
+## Metric Widgets
 
 `ui-widget-heart-rate` (`widget-heart-rate`, bpm, order 2) and `ui-widget-power-heart-rate-ratio` (`widget-power-heart-rate-ratio`, W/bpm with two decimals, order 3) follow the Phase 3 widgets: same test ids (`value`, `unit`, `reason`, `data-status`), same display rules, one subscribed metric event each. `ride-with-heart-rate.feature` runs `startRidrsApp` with the `simulated-ride` fixture (trainer and heart-rate band).
 
-## Phase 5 widgets
+## Physics Widgets
 
 `ui-widget-virtual-speed` (`widget-virtual-speed`, km/h with one decimal, order 4) and `ui-widget-virtual-distance` (`widget-virtual-distance`, km with two decimals, order 5) show the virtual rider of the physics engine (see [physics.md](physics.md)). They subscribe to `physics.state` instead of a metric event, use the same test ids (`value`, `unit`, `data-status`) and show an en dash before the first state. Both round with `formatDecimal` from `@ridrs/ui-sdk`, the half-up formatter `describeMetricReading` uses too; no widget rounds on its own. The activity session starts and stops the simulation through `activity.state-changed`. `ride-with-virtual-speed.feature` runs `startRidrsApp` with the `simulated-trainer` fixture.
 
-## Phase 7: a frame-driven landscape
+## A Frame-Driven Landscape
 
 `ui-landscape-flat` (replaced by `ui-landscape-demo` in Phase 10) subscribes to `physics.state-batch` (and `activity.state-changed`, to log presentation stats at ride finish) instead of `physics.state`. It creates one presentation from `@ridrs/presentation` and moves its lane markings every frame of `ctx.frames` by the presented distance (dash period 8 m). Its SVG exposes `data-distance` and `data-basis`; the lane markings keep `data-position`. The HUD widgets stay on `physics.state` at 4 Hz. `ride-with-moving-road.feature` runs `startRidrsApp` with the `simulated-trainer` fixture and a 60 FPS timer frame source. See [presentation.md](presentation.md).
 
-## Phase 10: the landscape as the world's sensor
+## The Landscape as the World's Sensor
 
 The demo landscape lives in the UI: `ui-landscape-demo` owns its model (the course of ADR 0027 and the surface, alternating every 500 m between asphalt and gravel), draws it and tells the host what it shows ahead, so what the rider sees is what the physics rides ([ADR 0044](../decisions/0044-ui-landscape-as-world-sensor-and-spatial-layer.md), amended 2026-11-04).
 
@@ -170,6 +172,6 @@ The second line of a row is the device's name once one is known, else examples o
 
 A controller is optional gear: its row (after heart rate) appears only once a controller was found (its status has a device id), and a controller still searched for does not hold up "Everything is connected". While a device is connected, its status proves that it works, from the device of that row only: the power row shows the watts of `measurement.power` and the heart-rate row the bpm of `measurement.heart-rate` in place of "Connected". On the controller row, the buttons held down on the controller shown (`controller.buttons-changed` of its id; a pair is one device, ADR 0089) take the place of the check, one badge each with a symbol (arrows ← ↑ → ↓, A B Y Z, + − ⚡ ⏻) and its name for screen readers. The status is right-aligned with its icon last, so all icons stand in one column. `device-setup-proof.feature` covers it.
 
-## Phase 8 widgets and the trainer's control
+## Gear and ERG Widgets, and the Trainer's Control
 
 The ride is controlled with the keyboard alone until keys can be mapped in settings (`ride-controls-keyboard.feature`). The activity screen puts Pause and Finish ride first in reading order, so the first arrow of a ride focuses Pause, never a control that changes the ride. One place of the HUD shows what the rider steers with: `ui-widget-erg-dispatch` (`hud/widget`, order 7) mounts the contributions of `hud/erg-off` while ERG is off and those of `hud/erg-on` while it is on, following `trainer.target-power` and knowing neither widget. `ui-widget-virtual-gear` (in `hud/erg-off`) shows the gear ("12 / 24"; with a bicycle's drivetrain the gear large and "50 × 17" below, [ADR 0060](../decisions/0060-equipment-garage-and-the-frozen-bicycle.md); with one chainring the sprocket's position, "7", and only the sprocket focusable; on a single-speed the teeth alone and nothing to focus, [ADR 0128](../decisions/0128-choosing-the-drivetrain.md)) from `drivetrain.gear-changed`; once there is a gear it takes the focus (`role="spinbutton"`), and while it has it ↑ shifts one gear harder and ↓ one easier: it publishes `drivetrain.shift-requested`, which `control-virtual-gears` handles like a shift button. `ui-widget-target-power` contributes the ERG toggle (`aria-pressed`, `hud/widget`, order 8): Enter turns ERG on at 150 W and off again, and it says only "On" or "Off"; and the target power (in `hud/erg-on`, a `spinbutton` "Target power"): "150 W", ↑ and ↓ change it by 5 W while it has the focus, and Back leaves ERG while it has the focus (registered with `ctx.onBack` only then; otherwise the screen's Back holds). On both, ← and → still move the focus, and while one has the focus and takes ↑ and ↓ it shows them ("↑ ↓ shift", "↑ ↓ target"). Without the focus, + and - (and `=`, + without Shift) anywhere on the screen change the target in ERG and shift the gear otherwise; keys with Alt, Ctrl or ⌘ and keys in text fields are left alone. The ERG toggle and the target only ask: it publishes `trainer.erg-requested`, which the driver `control-erg` turns into the input `trainer.target-power`; it shows the target from that input. The details of a connected trainer in `ui-devices` show its control in one line from `trainer.control-changed` ([trainer-control.md](trainer-control.md)).

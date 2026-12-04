@@ -2,6 +2,8 @@
 
 # Time and Scheduling
 
+What it gives riders: [every ride replays identically](../features/deterministic-replay.md).
+
 The same recorded external inputs, in the same order, with the same configuration and code, give the same logical execution sequence and the same simulation states: live and on replay. This page defines how ([ADR 0039](../decisions/0039-deterministic-time-and-scheduling.md)).
 
 ## The clock

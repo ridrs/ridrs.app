@@ -1,8 +1,10 @@
 <!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
 
-# Temporal Data Layer (Phase 4)
+# Temporal Data Layer
 
-Phase 4 use case: **sensors update their values at different rates; the display still gets sensible, temporally consistent values.** A trainer sends about 4 times per second and a heart-rate band about once per second, yet power and heart rate are shown together. Each source goes "no signal" after a silence that fits its own rate, and the power-to-heart-rate ratio divides values taken at the **same** time.
+How it grew: [phase 4](../history.md#phase-4-heart-rate-and-values-at-different-rates). What it gives riders: [values that arrive at their own rate](../features/data-layers.md).
+
+**Sensors update their values at different rates; the display still gets sensible, temporally consistent values.** A trainer sends about 4 times per second and a heart-rate band about once per second, yet power and heart rate are shown together. Each source goes "no signal" after a silence that fits its own rate, and the power-to-heart-rate ratio divides values taken at the **same** time.
 
 ```text
 Smart trainer (≈4 Hz) ─► device-ftms-trainer ─► measurement.power / .cadence ─► metric-power / metric-cadence ─┐
@@ -139,12 +141,12 @@ One exception: a disconnect closes the stretch, so the **first measurement after
 
 `combine(readers, handler)` delivers **one** snapshot per accepted measurement of any of the series, at `t = measuredAt` of that measurement: the trigger series is `measured`, every other one is `valueAt(t)`, and an unavailable input is present with its reason. Never for late or duplicate measurements, never for estimates, never on timers, and nobody waits for the slower source. Two series measured at the same time give two snapshots, in recording order. Snapshots are built when the measurement is recorded and delivered like events: queued after the current handler, in subscription order, never re-entrant; a throwing handler becomes `event-handler-failure`. `snapshot(readers, t)` builds the same structure for any `t ≤ now`, without trigger and without side effects.
 
-## Consumers in Phase 4
+## Consumers
 
 - **Metric plugins** (`@ridrs/metric-source`): record every accepted measurement of the active source, `reset()` on a source change, `markUnavailable('disconnected')` when the device is lost, and publish `unavailable` / `stale` exactly once when their series turns `stale`. A 4 Hz trainer is therefore "no signal" after 2 s, a 1 Hz band after 8 s, and fewer than 4 measurements keep Phase 2's 3 s.
 - **`metric-power-heart-rate-ratio`**: see [devices-and-metrics.md](devices-and-metrics.md#derived-metrics).
 
-## How Phase 5 uses it
+## How the physics uses it
 
 `physics-powertrain` holds the one physics reader of `metric.power` and asks `valueAt(t)` for every state time `t = startedAt + 10·n`, always `t ≤ now` (see [physics.md](physics.md)). It gets measured values at packet times, interpolated values between packets (once the next packet arrived), and the damped trend after the last packet. Any available quality drives the virtual rider; any unavailability means no drive and the rider coasts. The `TemporalValue` is carried in `physics.state` unchanged.
 
@@ -154,6 +156,6 @@ The Phase 4 open questions are answered:
 - **Stale threshold:** the physics needs no strategy, horizon or threshold of its own. Two seconds of held power before coasting is acceptable for a rider who stops pedalling and rides through short BLE gaps. To be revisited with real rides.
 - A step observes its planned time and knows the inputs accepted before it, however late it runs ([time-and-scheduling.md](time-and-scheduling.md)): wake timing never changes its value. The physics never writes into a series. Writes into a series happen only inside a turn (`outside-turn` otherwise).
 
-## Phase 8: a series that never goes stale
+## A series that never goes stale
 
 A writer may ask for `stale: 'never'` (only with `hold`): the last value holds until the next one and the series stays `fresh`, without `delayed` or `stale`. It is for a state the rider sets, not for a sensor: the virtual gear (`drivetrain.virtual-gear`, written by `control-virtual-gears`, read by `physics-trainer-load`; [ADR 0055](../decisions/0055-virtual-gears-and-never-stale-series.md)). A disconnect break still applies. A series of an `optionalRequires` capability may be read; without a writer it answers `no-source`.

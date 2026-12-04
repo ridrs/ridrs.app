@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
 
-# FIT Export (Phase 9)
+# FIT Export
+
+How it grew: [phase 9](../history.md#phase-9-recording-replay-and-fit-export). What it gives riders: [FIT without Garmin's SDK](../features/fit-files.md).
 
 Every saved ride is exported as a FIT activity file next to its recording, by `export-fit`, which reconciles the app state `recording.ride` ([ADR 0069](../decisions/0069-recording-devices-and-bridge-beside-the-bus.md): a saved ride whose FIT file is not there yet is exported, a deleted ride's FIT file removed; a restart writes nothing again; the export is the app state `export.fit`) (and by `ridrs-headless recording export-fit`, byte-identical). ridrs writes FIT with its own encoder; the official Garmin FIT SDK only validates it in tests ([ADR 0034](../decisions/0034-fit-own-encoder-sdk-validation-only.md)).
 

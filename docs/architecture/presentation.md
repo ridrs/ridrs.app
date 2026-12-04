@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
 
-# Presentation and Render Clock (Phase 7)
+# Presentation and Render Clock
+
+How it grew: [phase 7](../history.md#phase-7-smooth-rendering). What it gives riders: [physics at 100 Hz, rendering at the display's rate](../features/physics.md).
 
 The GUI renders at the display's frame rate while the physics runs at 100 Hz. Rendering reads interpolated physics states and never drives or writes the simulation. Decisions: ADR 0028.
 

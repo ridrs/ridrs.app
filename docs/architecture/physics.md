@@ -1,12 +1,10 @@
 <!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
 
-# Physics Engine (Phases 5, 6 and 10)
+# Physics Engine
 
-Phase 5 use case: **I pedal 200 W and ridrs shows my virtual speed.** Measured rider power moves a virtual rider of 85 kg in still air. The HUD shows speed and distance next to power and cadence.
+How it grew: [phase 5](../history.md#phase-5-virtual-speed), [phase 6](../history.md#phase-6-climbs-and-descents), [phase 10](../history.md#phase-10-the-landscape-as-a-sensor). What it gives riders: [physics at 100 Hz](../features/physics.md).
 
-Phase 6 use case: **The same power gives a different speed on a climb than on the flat.** The rider rides a built-in demo course; gravity opposes them uphill and pushes them downhill. The HUD shows the gradient. The physics grew only by adding plugins behind the existing capabilities: `physics-engine` and `physics-total-resistance` are unchanged.
-
-Phase 10 use case: **the road the rider sees is the road the physics rides.** The demo landscape lives in the UI (`ui-landscape-demo`), which draws it and reports the terrain ahead; a driver turns that into an input, the spatial data layer holds it, and the physics reads it there. Gravel doubles the rolling resistance.
+Measured rider power moves a virtual rider (85 kg by default) through rolling resistance, air and gravity: the same power gives a different speed on a climb than on the flat. The road the rider sees is the road the physics rides: the world reports the terrain ahead, a driver turns it into an input, the spatial data layer holds it, and the physics reads it there. Gravel doubles the rolling resistance. Gravity and the road were added only as plugins behind the existing capabilities: `physics-engine` and `physics-total-resistance` did not change.
 
 ```text
 event-driven:  trainer ─► device-ftms-trainer ─► measurement.power ─► metric-power ─► series metric.power (damped-trend)
@@ -129,13 +127,13 @@ There is no configuration, persistence or settings UI.
 - Vitest: force formulas (gravity at ±5 % and 0, `cos θ` in rolling), the integrator step, `v_min`, the clamp, standstill on a climb for 10 000 steps, gradient validation, the course lookup at segment boundaries, the terrain window and its interpolation and gaps, the environment's ρ in aerodynamics, step times over 360 000 steps, catch-up chunks, determinism on the real host, that contributors publish nothing and subscribe to nothing, that every `plugins/physics-*` subscribes to `activity.*` only, that the environment computes no forces and gravity reads no provider, the surface factor.
 - e2e (`@ui`, real timers): `ride-with-virtual-speed.feature` with the `simulated-trainer` fixture; `ride-a-climb.feature` adds the `short-climb` fixture (`fixture-landscape-short-climb`: a UI landscape publishing one 2 km window when mounted, flat for 20 m, then 5 %, never bundled) in place of `ui-landscape-demo`.
 
-## What later phases extend
+## Extension points
 
-- **Later (plan):** wind with a real wind source (`physics-environment`, `v_rel` in `physics-aerodynamics`), other tyres and more surfaces, drafting, braking and reverse motion, extended powertrain models. Each is one more provider behind the existing capabilities.
-- **Phase 7 (done):** the engine also streams every step in `physics.state-batch` (batches of 5 steps); a UI-side presentation interpolates them per frame, 150 ms in the past (ADR 0124; 60 ms before). `physics.state` stays unchanged for the HUD and headless consumers. See [presentation.md](presentation.md) and ADR 0028. Whether the physics moves to a worker is decided from the Phase 7 manual check.
-- **Phase 8:** trainer control from the virtual state (resistance, ERG), e.g. the gradient of `physics.state.road`.
-- **Phase 10 (done):** the landscape moved to the UI as the world's sensor, with `world-driver-ui`, `@ridrs/spatial` and `spatial-terrain`; surfaces scale the rolling resistance. Route geometry later is another sensor and driver feeding the same `world.terrain-preview`.
+- **Planned, each one more provider behind the existing capabilities:** wind with a real wind source (`physics-environment`, `v_rel` in `physics-aerodynamics`), other tyres and more surfaces, drafting, braking and reverse motion, extended powertrain models.
+- **Rendering:** the engine also streams every step in `physics.state-batch` (batches of 5 steps); a UI-side presentation interpolates them per frame, 150 ms in the past (ADR 0124). `physics.state` stays for the HUD and headless consumers. See [presentation.md](presentation.md) and ADR 0028.
+- **Worlds:** the landscape is a sensor in the UI, with `world-driver-ui`, `@ridrs/spatial` and `spatial-terrain`; a route video is another sensor feeding the same `world.terrain-preview` ([world-plugins.md](world-plugins.md)).
+- **The trainer:** the load the trainer should feel is computed from the virtual state (below and [trainer-control.md](trainer-control.md)).
 
-## Phase 8: what the trainer should feel
+## What the trainer should feel
 
 `physics-trainer-load` provides `physics.trainer-load`: per step, the load of the virtual bike as FTMS simulation parameters (gradient, `Crr · surface factor`, `cw = ρ · CdA`, no wind) without the virtual gear (`resistance`) and with it (`resistanceWithVirtualGear`, an effective gradient, [ADR 0054](../decisions/0054-trainer-load-and-virtual-gear-formula.md)). The engine asks it once per step after the motion, when installed (`optionalRequires`), and puts it into `physics.state` and every `physics.state-batch` sample as `trainerLoad`; speeds and distances are bit-identical with and without it. The surface factors are a contract constant (`SURFACE_ROLLING_FACTORS`) shared with the rolling resistance. The virtual gear comes from the series `drivetrain.virtual-gear` through a reader; the physics never hears `drivetrain.gear-changed`. See [trainer-control.md](trainer-control.md).

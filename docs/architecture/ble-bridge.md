@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
 
-# The Companion Bridge (Phase 3b)
+# The Companion Bridge
+
+How it grew: [phase 3b](../history.md#phase-3b-the-companion-bridge). What it gives riders: [a phone as the Bluetooth link](../features/companion-bridge.md).
 
 A phone next to the bike holds the Bluetooth link; ridrs on another device in the same network receives the trainer's data. **The network is just another transport**: the companion is a remote `ble.central`. It forwards raw GATT traffic and never decodes payloads. `device-ftms-trainer`, the metrics, the activity and the UI widgets are unchanged.
 

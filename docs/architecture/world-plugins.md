@@ -2,7 +2,9 @@
 
 # Feeding the World: Sensors and Drivers
 
-A **world** knows the terrain; the **physics** knows how far the rider went. Since Phase 10 the world is not a host plugin that publishes events to the physics: it is a **sensor** whose observations a **driver** validates and turns into the input `world.terrain-preview`. The writer `spatial-terrain` puts every accepted window into the spatial data layer, where the physics reads it. This page is for developers who add a world: a route, a terrain, a test course. Decision records: [ADR 0044](../decisions/0044-ui-landscape-as-world-sensor-and-spatial-layer.md) (amended 2026-11-04), [ADR 0043](../decisions/0043-terrain-preview-by-event.md); the layer: [spatial.md](spatial.md); the physics side: [physics.md](physics.md).
+What it gives riders: [physics at 100 Hz](../features/physics.md); the reference world: [the video routes](../features/video-routes.md).
+
+A **world** knows the terrain; the **physics** knows how far the rider went. The world is not a host plugin that publishes events to the physics: it is a **sensor** whose observations a **driver** validates and turns into the input `world.terrain-preview`. The writer `spatial-terrain` puts every accepted window into the spatial data layer, where the physics reads it. This page is for developers who add a world: a route, a terrain, a test course. Decision records: [ADR 0044](../decisions/0044-ui-landscape-as-world-sensor-and-spatial-layer.md) (amended 2026-11-04), [ADR 0043](../decisions/0043-terrain-preview-by-event.md); the layer: [spatial.md](spatial.md); the physics side: [physics.md](physics.md).
 
 ```text
 sensor (e.g. ui-landscape-demo) ──► ui.terrain-observed ──► driver (world-driver-ui) ──► world.terrain-preview (input)

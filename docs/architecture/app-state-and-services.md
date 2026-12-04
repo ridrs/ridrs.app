@@ -2,6 +2,8 @@
 
 # App State and Services
 
+What it gives riders: [everything is a plugin](../features/plugin-architecture.md), [intervals.icu and Strava](../features/training-platforms.md).
+
 AGENTS.md rule 13: simulation on the bus, app state beside it. Two channels beside the simulation bus ([ADR 0068](../decisions/0068-app-state-and-services-beside-the-bus.md); the reasoning, references and alternatives: [the proposal](../ideas/app-state-and-services.md)). The bus carries the ride; app state carries the current value of the app's things by key; services carry the app's requests. Neither is recorded, replayed or re-executed when a ride continues.
 
 ## Which channel

@@ -16,7 +16,7 @@ Where to find what. The structure and its reasons are in [ADR 0145](decisions/01
 
 ## How It Works
 
-The [architecture](architecture/) pages, by topic:
+Start with the [architecture overview](architecture/overview.md): the layers of a ride, the two channels, the runtimes and the checked boundaries. The reference pages, by topic:
 
 | Topic | Pages |
 |---|---|
@@ -31,7 +31,7 @@ The [architecture](architecture/) pages, by topic:
 
 ## Reference
 
-- [Decisions](decisions/): every Architecture Decision Record, numbered.
+- [Decisions](decisions/README.md): every Architecture Decision Record, with its status.
 - [File formats](formats/): the [recording](formats/ridrs-recording-v1.md), the [ride package](formats/ridrs-ride-v1.md), the [workout](formats/ridrs-workout-v1.md) and the [Scenic catalogue](formats/scenic-ride-catalog-v1.md).
 - [Research](research/): the [freewheel parameter study](research/freewheel-parameter-study.md) and the [descent pedalling study](research/descent-pedalling-study.md).
 - [Manual checks](testing/manual-checks/README.md): what to check with real hardware, and what to record.

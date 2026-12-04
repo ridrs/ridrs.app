@@ -10,7 +10,8 @@ A feature is done only when its documentation is (rule "Done means all checks pa
 
 - **The architecture page** of its topic in `docs/architecture/`, by topic, not by phase.
 - **A manual check** in `docs/testing/manual-checks/` if the feature needs real hardware or a real display to be checked, with what to record. Link it from the index there.
-- **A new ADR** for every decision, and a line in the ADR index once it exists.
+- **A new ADR** for every decision, and a line in [the ADR index](../decisions/README.md) in the same commit (`tests/unit/adr-index.test.ts` fails without it).
+- **The feature page** in `docs/features/` when what riders get, the reasons or the numbers change; a new feature gets a page and a line in [the index](../features/README.md).
 - **The README** only if the quick start or the repository map changes. No feature sections, no phase sections, no manual checks there.
 - A new agent pitfall or recipe goes to `docs/agents/`, not only to an agent's private notes.
 

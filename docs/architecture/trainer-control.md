@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
 
-# Trainer Control (Phase 8)
+# Trainer Control
+
+How it grew: [phase 8](../history.md#phase-8-trainer-control). What it gives riders: [the trainer follows the road](../features/trainer-control.md), [a garage with real drivetrains](../features/garage.md).
 
 The virtual gradient and speed drive the trainer's resistance, the Zwift Ride shifts virtual gears, and in ERG the trainer holds a target power. **The physics computes what the trainer should feel; the device plugin decides how to tell its trainer.**
 
