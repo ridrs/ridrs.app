@@ -29,18 +29,6 @@ export function simulatedStrava(world: RidrsWorld): SimulatedStrava {
   return sim;
 }
 
-function ui(world: RidrsWorld): HTMLElement {
-  const view = world.uiViews[0];
-  assert.ok(view, 'Expected the ridrs UI to be shown');
-  return view.root;
-}
-
-function shownScreen(world: RidrsWorld): HTMLElement {
-  const screen = [...ui(world).querySelectorAll<HTMLElement>('[data-screen]')].at(-1);
-  assert.ok(screen, 'No screen is shown');
-  return screen;
-}
-
 Given(
   'the ridrs plugins {string} together with the simulated Strava',
   async function (this: RidrsWorld, pluginsCsv: string) {
@@ -287,50 +275,6 @@ Then(
     await waitFor(() => {
       assert.ok(sim.countRequests(call) >= 1, `Calls: ${sim.requestLines().join(', ')}`);
       assert.equal(sim.athlete.weight, weight);
-    });
-  },
-);
-
-Then(
-  'the Strava power zones in Me have upper bounds {string} % FTP and an open last zone',
-  async function (this: RidrsWorld, boundsCsv: string) {
-    const expected = splitCsv(boundsCsv);
-    await waitFor(() => {
-      const inputs = [
-        ...shownScreen(this).querySelectorAll<HTMLInputElement>(
-          '[data-testid="power-zones"] input[type="number"]',
-        ),
-      ];
-      assert.deepEqual(
-        inputs.map((i) => i.value),
-        expected,
-      );
-      assert.ok(
-        shownScreen(this).querySelector(`[data-testid="power-zone-${expected.length + 1}-bound"]`),
-      );
-    });
-  },
-);
-
-Then(
-  'the Strava heart rate zones in Me have upper bounds {string} bpm and an open last zone',
-  async function (this: RidrsWorld, boundsCsv: string) {
-    const expected = splitCsv(boundsCsv);
-    await waitFor(() => {
-      const inputs = [
-        ...shownScreen(this).querySelectorAll<HTMLInputElement>(
-          '[data-testid="heartRate-zones"] input[type="number"]',
-        ),
-      ];
-      assert.deepEqual(
-        inputs.map((i) => i.value),
-        expected,
-      );
-      assert.ok(
-        shownScreen(this).querySelector(
-          `[data-testid="heartRate-zone-${expected.length + 1}-bound"]`,
-        ),
-      );
     });
   },
 );

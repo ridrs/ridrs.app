@@ -1,57 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { HeartRateZones, PowerZones } from '@ridrs/contracts';
-
 /**
  * Training zones by their upper bounds, lowest first, the last one open (ADR 0082): the shape of
  * both `powerZones` (% FTP) and `heartRateZones` (bpm) of the athlete profile.
  */
 export type TrainingZones = readonly { readonly name?: string; readonly upTo?: number }[];
 
-/** Coggan's seven power zones, upper bounds in % FTP (Allen & Coggan, "Training and Racing with a Power Meter"). */
-const COGGAN: readonly (readonly [string, number | undefined])[] = [
-  ['Active Recovery', 55],
-  ['Endurance', 75],
-  ['Tempo', 90],
-  ['Threshold', 105],
-  ['VO2 Max', 120],
-  ['Anaerobic Capacity', 150],
-  ['Neuromuscular Power', undefined],
-];
-
-/**
- * Friel's seven heart rate zones for cycling, upper bounds in % of the lactate threshold heart
- * rate (Joe Friel, "Quick Guide to Setting Zones", TrainingPeaks): Z1 up to 81 %, Z2 89 %, Z3
- * 93 %, Z4 99 %, Z5a 102 %, Z5b 106 %, Z5c above. intervals.icu uses the same bounds.
- */
-const FRIEL: readonly (readonly [string, number | undefined])[] = [
-  ['Recovery', 81],
-  ['Aerobic', 89],
-  ['Tempo', 93],
-  ['SubThreshold', 99],
-  ['SuperThreshold', 102],
-  ['Aerobic Capacity', 106],
-  ['Anaerobic Capacity', undefined],
-];
-
-/** The default power zones of a local profile: Coggan's, in % FTP. */
-export function defaultPowerZones(): PowerZones {
-  return COGGAN.map(([name, upTo]) => (upTo === undefined ? { name } : { name, upTo }));
-}
-
-/**
- * The default heart rate zones of a local profile: Friel's bounds of the LTHR, in whole bpm. A
- * bound that rounds onto the one below moves up by 1 bpm, so that the bounds keep rising.
- */
-export function defaultHeartRateZones(lthr: number): HeartRateZones {
-  let previous = 0;
-  return FRIEL.map(([name, percent]) => {
-    if (percent === undefined) return { name };
-    const upTo = Math.max(Math.round((lthr * percent) / 100), previous + 1);
-    previous = upTo;
-    return { name, upTo };
-  });
-}
+export { defaultHeartRateZones, defaultPowerZones } from './zone-models.ts';
 
 /**
  * The 1-based zone a value lies in: the first whose upper bound it does not pass (bounds are

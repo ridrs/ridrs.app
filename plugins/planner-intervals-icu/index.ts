@@ -850,7 +850,7 @@ async function send(
 
 /**
  * Writes a change of the profile: the weight to today's wellness record, the FTP, the maximum heart
- * rate (`max_hr`) and the zones to the Ride settings (the FTP into the field it was read from; ADR
+ * rate (`max_hr`), the LTHR (`lthr`) and the zones to the Ride settings (the FTP into the field it was read from; ADR
  * 0082). `icu_weight` is never
  * written. A value the profile already has is not sent (ADR 0078): at most two requests, none for
  * no change.
@@ -876,6 +876,7 @@ async function writeProfile(
     ...(asked.maxHeartRate !== undefined && asked.maxHeartRate !== current?.maxHeartRate
       ? { maxHeartRate: asked.maxHeartRate }
       : {}),
+    ...(asked.lthr !== undefined && asked.lthr !== current?.lthr ? { lthr: asked.lthr } : {}),
     ...zones,
   };
   if (change.weight !== undefined) {
@@ -886,13 +887,19 @@ async function writeProfile(
       return sent;
     }
   }
-  if (change.ftp !== undefined || change.maxHeartRate !== undefined || Object.keys(zones).length > 0) {
+  if (
+    change.ftp !== undefined ||
+    change.maxHeartRate !== undefined ||
+    change.lthr !== undefined ||
+    Object.keys(zones).length > 0
+  ) {
     // The open last heart rate zone goes back with the bound intervals.icu had for it, else the
     // maximum heart rate; 220 bpm only when neither is known.
     const top = held.heartRateTop ?? current?.maxHeartRate ?? 220;
     const sent = await send(env, 'profile-write', 'PUT', '/api/v1/athlete/0/sport-settings/Ride', {
       ...(change.ftp !== undefined ? { [held.ftpField]: change.ftp } : {}),
       ...(change.maxHeartRate !== undefined ? { max_hr: change.maxHeartRate } : {}),
+      ...(change.lthr !== undefined ? { lthr: change.lthr } : {}),
       ...zoneSettings(zones, top),
     });
     if (!sent.ok) {

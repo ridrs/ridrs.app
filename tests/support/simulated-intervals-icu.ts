@@ -65,6 +65,8 @@ export class SimulatedIntervalsIcu {
   indoorFtp: number | undefined;
   /** The maximum heart rate of the Ride settings (`max_hr`). */
   maxHeartRate = 185;
+  /** The LTHR of the Ride settings (`lthr`). */
+  lthr = 165;
   /** The zones of the Ride settings (`power_zones`, `power_zone_names`, `hr_zones`, `hr_zone_names`), as `PUT sport-settings/Ride` keeps them. */
   rideZones: Record<string, unknown> = {};
   /** Wellness weights by date (`GET …/wellness/{date}`); a day without one answers 404. */
@@ -183,7 +185,7 @@ export class SimulatedIntervalsIcu {
               types: ['Ride', 'VirtualRide', 'GravelRide'],
               ftp: this.athlete.ftp,
               ...(this.indoorFtp === undefined ? {} : { indoor_ftp: this.indoorFtp }),
-              lthr: 165,
+              lthr: this.lthr,
               max_hr: this.maxHeartRate,
               ...this.rideZones,
             },
@@ -280,6 +282,7 @@ export class SimulatedIntervalsIcu {
       ftp?: number;
       indoor_ftp?: number;
       max_hr?: number;
+      lthr?: number;
     };
     if (wellness && typeof body.weight === 'number') {
       this.wellnessWeights.set(wellness[1] ?? '', body.weight);
@@ -292,6 +295,9 @@ export class SimulatedIntervalsIcu {
     }
     if (settings && typeof body.max_hr === 'number') {
       this.maxHeartRate = body.max_hr;
+    }
+    if (settings && typeof body.lthr === 'number') {
+      this.lthr = body.lthr;
     }
     if (settings) {
       for (const field of ['power_zones', 'power_zone_names', 'hr_zones', 'hr_zone_names']) {

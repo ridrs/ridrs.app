@@ -20,6 +20,8 @@ import {
 const C = 100;
 const ARC_RADIUS = 90.7;
 const ARC_WIDTH = 7.3;
+/** The gap between two zones drawn at full width, in degrees: the dial's background shows through. */
+const ZONE_GAP = 1.2;
 /** The part of the scale not lit yet: a thinner track along the middle of the lit one. */
 const TRACK_WIDTH = 3.3;
 const TICK_OUTER = 85.3;
@@ -103,8 +105,8 @@ export interface GaugeProps {
   readonly capturing?: boolean;
   /** The ride's average; absent: the gauge shows none. */
   readonly average?: { readonly label: string; readonly value: number | undefined };
-  /** The FTP, marked on the scale; absent: no mark. */
-  readonly ftp?: number | undefined;
+  /** The threshold marked on the scale in red: the FTP, or the LTHR in Me's preview; absent: no mark. */
+  readonly threshold?: number | undefined;
   /** The workout target on the scale; while present, the FTP and average marks on the scale hide. */
   readonly target?: GaugeTarget | undefined;
   /**
@@ -119,6 +121,27 @@ export interface GaugeProps {
     readonly onShift: (change: 'up' | 'down') => void;
   };
   readonly zoneName: (zone: number) => string;
+  /**
+   * How the zones are drawn: `track`, the ride's thin dimmed track that the value lights up; or
+   * `full`, every zone as the full-width bar in its lit colour and no value arc (the zone preview
+   * of Me, ADR 0142, where no value is measured).
+   */
+  readonly zones?: 'track' | 'full';
+  /**
+   * Where the lit arc ends when not at the value: the scale's end for the open last zone in Me's
+   * preview (ADR 0142), which has no end of its own. Absent: at the value, as in the ride.
+   */
+  readonly litTo?: number | undefined;
+  /**
+   * Whether the zone shown holds a little past its bounds, so that a wavering ride value does not
+   * flicker between two colours (default). Me's preview points at zone ends and turns it off.
+   */
+  readonly hysteresis?: boolean;
+  /**
+   * What the value at the centre is, written where the average's label stands (`FTP`, `LTHR`), in
+   * place of an average or gear; `threshold` draws it in the red of the threshold mark.
+   */
+  readonly caption?: { readonly text: string; readonly tone?: 'threshold' };
 }
 
 /**
@@ -139,11 +162,16 @@ export function Gauge({
   language,
   capturing = false,
   average,
-  ftp,
+  threshold,
   target,
   gear,
   zoneName,
+  zones = 'track',
+  litTo,
+  hysteresis = true,
+  caption,
 }: GaugeProps) {
+  const full = zones === 'full';
   const shownZone = useRef<number | undefined>(undefined);
   const svg = useRef<SVGSVGElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -153,14 +181,15 @@ export function Gauge({
   const live = value !== undefined;
   const valueText = live ? display.text : '0';
   const onHdr = drawsOnHdrCanvas(hdr !== undefined, capturing);
-  const band = value === undefined ? undefined : bandNear(scale, value, shownZone.current);
+  const band = value === undefined ? undefined : bandNear(scale, value, hysteresis ? shownZone.current : undefined);
   shownZone.current = band?.zone;
   const start = angleOf(scale, scale.min);
-  const angle = angleOf(scale, value ?? scale.min);
+  const lightsTo = value === undefined ? scale.min : (litTo ?? value);
+  const angle = angleOf(scale, lightsTo);
   const accent = lit(band?.colour ?? NEUTRAL);
   const averageValue = average?.value === undefined ? undefined : Math.round(average.value);
   const averageText = averageValue === undefined ? '–' : formatDecimal(averageValue, 0);
-  const lights = live && angle - start > 0.5;
+  const lights = !full && live && angle - start > 0.5;
   const targetSpan = target ? targetWindow(scale, target) : undefined;
   const targetAngles = targetSpan
     ? {
@@ -337,10 +366,14 @@ export function Gauge({
             data-zone={String(item.zone)}
             data-from={String(item.from)}
             data-to={String(item.to)}
-            d={arc(ARC_RADIUS, angleOf(scale, item.from), angleOf(scale, item.to))}
+            d={
+              full
+                ? arc(ARC_RADIUS, angleOf(scale, item.from) + ZONE_GAP / 2, angleOf(scale, item.to) - ZONE_GAP / 2)
+                : arc(ARC_RADIUS, angleOf(scale, item.from), angleOf(scale, item.to))
+            }
             fill="none"
-            stroke={dimmed(item.colour)}
-            strokeWidth={TRACK_WIDTH}
+            stroke={full ? lit(item.colour) : dimmed(item.colour)}
+            strokeWidth={full ? ARC_WIDTH : TRACK_WIDTH}
           >
             <title>{`${zoneName(item.zone)}${item.name ? ` · ${item.name}` : ''}`}</title>
           </path>
@@ -387,6 +420,7 @@ export function Gauge({
           <path
             data-testid="active-arc"
             data-value={valueText}
+            data-lit-to={String(Math.min(lightsTo, scale.max))}
             d={arc(ARC_RADIUS, start + CAP_ANGLE, Math.max(angle - CAP_ANGLE, start + CAP_ANGLE + 0.01))}
             fill="none"
             stroke={accent}
@@ -419,6 +453,21 @@ export function Gauge({
         >
           {unit}
         </text>
+        {caption && !(gear ?? average) ? (
+          <text
+            data-testid="caption"
+            x={C}
+            y={157}
+            textAnchor="middle"
+            dominantBaseline="central"
+            fontSize={SIZE.label}
+            fontWeight={WEIGHT.medium}
+            letterSpacing={1.1}
+            fill={caption.tone === 'threshold' ? FTP_RED : GREY_DARK}
+          >
+            {caption.text.toUpperCase()}
+          </text>
+        ) : null}
         {gear ?? average ? (
           <>
             <text
@@ -493,9 +542,13 @@ export function Gauge({
           </g>
         ) : null}
 
-        {/* The FTP: a red line across the scale and a red triangle inside it. */}
-        {ftp !== undefined && !target ? (
-          <g data-testid="ftp-marker" data-value={String(Math.round(ftp))} transform={towards(angleOf(scale, ftp))}>
+        {/* The threshold (FTP, LTHR): a red line across the scale and a red triangle inside it. */}
+        {threshold !== undefined && !target ? (
+          <g
+            data-testid={kind === 'power' ? 'ftp-marker' : 'threshold-marker'}
+            data-value={String(Math.round(threshold))}
+            transform={towards(angleOf(scale, threshold))}
+          >
             <line x1={C} y1={5.7} x2={C} y2={13} stroke={OUTLINE} strokeWidth={3.5} strokeLinecap="round" />
             <line
               x1={C}

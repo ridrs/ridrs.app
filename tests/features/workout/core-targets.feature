@@ -6,13 +6,14 @@ Feature: Targets are resolved with the athlete's profile, never stored converted
   they are. What cannot be resolved says why; nothing is guessed. Resolved values are whole watts
   and bpm.
 
-  Scenario: The default power zones are Coggan's seven
+  Scenario: The default power zones are Joe Friel's seven
     Then the default power zones end at 55, 75, 90, 105, 120 and 150 % FTP, the last one open
-    And the default power zones are named "Active Recovery, Endurance, Tempo, Threshold, VO2 Max, Anaerobic Capacity, Neuromuscular Power"
+    And the default power zones are named "Active Recovery, Endurance, Tempo, Threshold, VO2 Max, Anaerobic Capacity, Neuromuscular"
 
   Scenario: The default heart rate zones follow Friel's bounds from the LTHR
-    # 81, 89, 93, 99, 102 and 106 % of 170 bpm: 137.7, 151.3, 158.1, 168.3, 173.4, 180.2
-    Then the default heart rate zones for an LTHR of 170 bpm end at 138, 151, 158, 168, 173 and 180 bpm, the last one open
+    # Zones 2 to 6 start at 81, 90, 94, 100 and 103 % of 170 bpm, rounded up (138, 153, 160, 170,
+    # 176): each zone below ends one bpm under. Zone 7 starts above 106 % (180.2 bpm).
+    Then the default heart rate zones for an LTHR of 170 bpm end at 137, 152, 159, 169, 175 and 180 bpm, the last one open
 
   Scenario Outline: A value lies in the zone whose upper bound it does not pass
     Then <value> % FTP lies in default power zone <zone>
@@ -64,7 +65,7 @@ Feature: Targets are resolved with the athlete's profile, never stored converted
       | target      | resolved    |
       | 95 % LTHR   | 162 bpm     |
       | 80 % max HR | 152 bpm     |
-      | HR Z2       | 138–151 bpm |
+      | HR Z2       | 137–152 bpm |
       | 140 bpm     | 140 bpm     |
 
   Scenario: Without an LTHR a % LTHR target cannot be resolved

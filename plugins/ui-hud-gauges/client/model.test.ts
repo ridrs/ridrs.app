@@ -59,7 +59,7 @@ describe('heartRateScale', () => {
     const scale = heartRateScale(undefined, 170, undefined);
     expect(scale.min).toBe(100);
     expect(scale.max).toBe(200);
-    expect(scale.bands[0]).toMatchObject({ zone: 1, from: 100, to: 138 });
+    expect(scale.bands[0]).toMatchObject({ zone: 1, from: 100, to: 137 });
     expect(scale.bands).toHaveLength(7);
   });
 

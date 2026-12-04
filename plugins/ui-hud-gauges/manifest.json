@@ -67,6 +67,12 @@
       "data.source",
       "ride.screenshot-capture",
       "route.offer"
+    ],
+    "provides": [
+      {
+        "capability": "ui.zone-gauge",
+        "export": "ZoneGauge"
+      }
     ]
   }
 }

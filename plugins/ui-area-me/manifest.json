@@ -48,6 +48,9 @@
     ],
     "calls": [
       "athlete.profile.update"
+    ],
+    "uses": [
+      "ui.zone-gauge"
     ]
   }
 }

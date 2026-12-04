@@ -2,408 +2,31 @@
 
 import {
   type AthleteProfile,
-  athleteProfileState,
-  athleteProfileUpdateService,
   type DataSource,
   type DataSourceStatus,
   DEFAULT_PROVIDER,
-  type DataWriteResult,
-  dataSourceState,
   type TrainingAccount,
   trainingAccountState,
 } from '@ridrs/contracts';
-import {
-  ActionButton,
-  PREVIEW_CSS,
-  PreviewLabel,
-  reactComponent,
-  useBack,
-} from '@ridrs/ui-preview';
+import { ActionButton, PreviewLabel, reactComponent, useBack } from '@ridrs/ui-preview';
 import { localizeNumber, type UiContext } from '@ridrs/ui-sdk';
 import { useLanguage, useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
-import { defaultHeartRateZones, defaultPowerZones } from '@ridrs/workout';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, useId, useRef } from 'react';
 import { messages } from './i18n/index.ts';
-import { MeIcon, type MeIconName } from './icons.tsx';
-import { ZONES_CSS, ZonesEditor, zonesProblem } from './zones.tsx';
+import { MeIcon } from './icons.tsx';
+import { MePage, NOT_SET, Section } from './parts.tsx';
+import { PerformanceEditor } from './performance.tsx';
+import { type AthleteProfileAccess, useAthleteProfile } from './profile.ts';
+import { ZonesEditorPage, ZonesOverview } from './zones.tsx';
 
 /** From Lucide (ISC, see the folder's LICENSE), painted as a mask in the text colour. */
 const USER = new URL('./assets/icons/user.svg', import.meta.url).href;
 
+/** The power meter behind the overview's title and performance values (see the folder's README). */
+const PERFORMANCE_PICTURE = new URL('./assets/pictures/performance.webp', import.meta.url).href;
+
 /** Other plugins' screens, there or not: Data & connections in the settings, else the settings (ADR 0140). */
 const CONNECTIONS_SCREENS = ['settings-connections', 'settings'] as const;
-
-const CSS = `${ZONES_CSS}
-/* The Me performance profile (ADR 0132): Kinetic dark studio, angular navy panels, volt highlights.
-   Class names avoid endings Kinetic restyles unintentionally (-title, -name, -label). */
-.me-page { position: relative; isolation: isolate; container: me-page / inline-size; gap: 22px;
-  min-height: 100%; padding: 30px 36px 34px 40px;
-  background:
-    linear-gradient(115deg, transparent 0 58%, rgb(150 185 235 / .038) 58% 64%, transparent 64% 69%,
-      rgb(150 185 235 / .025) 69% 73%, transparent 73%),
-    radial-gradient(65% 55% at 88% 8%, rgb(0 240 255 / .08), transparent 70%),
-    linear-gradient(160deg, #0e1728 0%, #07090e 72%) #080c15; }
-.me-page::before { content: ""; position: absolute; top: 28px; left: 0; width: 3px; height: 92px;
-  border-radius: 0 2px 2px 0; background: var(--ridrs-accent); box-shadow: 0 0 14px rgb(204 255 0 / .5); }
-[data-breakpoint="compact"] .me-page { padding: 18px 16px 24px 20px; gap: 18px; }
-
-.me-svg-icon { flex: none; width: 18px; height: 18px; display: block; }
-
-.me-head { position: relative; display: flex; align-items: center; justify-content: space-between;
-  flex-wrap: wrap; gap: 10px 20px;
-  padding: 0 52px 14px 0; border-bottom: 1px solid rgb(255 255 255 / .08); }
-.me-head-text { display: flex; flex-direction: column; gap: 6px; flex: 1 1 260px; min-width: 0; }
-.me-head::after { content: ""; position: absolute; left: 0; bottom: -1px; width: 48px; height: 2px;
-  background: var(--ridrs-accent); }
-.me-head-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.me-head h1 { margin: 0; font-size: 40px; line-height: 1; letter-spacing: .02em; }
-.me-intro { margin: 0; color: var(--ridrs-text-muted); font-size: 15px; }
-[data-breakpoint="compact"] .me-head h1 { font-size: 30px; }
-
-/* The athlete data source, beside the title (ADR 0140): secondary to it, part of the header. */
-.me-source { display: inline-flex; align-items: center; gap: 10px; flex: 0 1 auto; min-width: 0;
-  margin-left: auto; color: var(--ridrs-text-muted); font: 500 13px/1.2 var(--ridrs-font-text); }
-.me-source-mark { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px;
-  border-radius: var(--ridrs-radius-sm); background: rgb(0 240 255 / .08);
-  box-shadow: inset 0 0 0 1px rgb(0 240 255 / .18); color: var(--ridrs-info); }
-.me-source-mark .me-svg-icon { width: 15px; height: 15px; }
-.me-source-mark[data-provider="strava"] { background: rgb(252 76 2 / .12);
-  box-shadow: inset 0 0 0 1px rgb(252 76 2 / .3); color: #fc4c02; }
-.me-source-text { display: inline-flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
-.me-source-provider { overflow: hidden; text-overflow: ellipsis; color: var(--ridrs-text); font-weight: 600; }
-.me-source-state { display: inline-flex; align-items: center; gap: 6px; flex: none; }
-.me-source-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; background: rgb(176 189 209 / .45); }
-.me-source-state[data-tone="ok"] .me-source-dot { background: var(--ridrs-ok); box-shadow: 0 0 8px rgb(61 220 132 / .6); }
-.me-source-state[data-tone="local"] .me-source-dot { background: var(--ridrs-info); box-shadow: 0 0 8px rgb(0 240 255 / .45); }
-.me-source-state[data-tone="warn"] { color: var(--ridrs-warn); }
-.me-source-state[data-tone="warn"] .me-source-dot { background: var(--ridrs-warn); }
-.me-source-divider { flex: none; width: 1px; height: 22px; background: rgb(255 255 255 / .12); }
-.me-source-cog { display: inline-grid; place-items: center; flex: none; width: 32px; height: 32px; padding: 0;
-  border: 0; border-radius: var(--ridrs-radius-sm); background: transparent; color: var(--ridrs-text-muted);
-  cursor: pointer; transition: background var(--ridrs-ease), color var(--ridrs-ease); }
-.me-source-cog:hover { background: rgb(0 240 255 / .1); color: var(--ridrs-info); }
-.me-source-cog:focus-visible { outline: 2px solid var(--ridrs-focus, var(--ridrs-accent)); outline-offset: 2px; }
-.me-source-cog .me-svg-icon { width: 17px; height: 17px; }
-
-.me-panel { position: relative; display: flex; flex-direction: column; gap: 14px; padding: 18px 20px;
-  border-radius: var(--ridrs-radius); box-shadow: var(--ridrs-edge);
-  background:
-    radial-gradient(120% 90% at 92% 0%, rgb(42 74 120 / .28), transparent 58%),
-    linear-gradient(160deg, #15233c, #0c1424) #0f192c; }
-.me-ftp-card { background:
-    radial-gradient(75% 85% at 10% 0%, rgb(204 255 0 / .09), transparent 62%),
-    radial-gradient(110% 85% at 95% 0%, rgb(42 74 120 / .32), transparent 58%),
-    linear-gradient(160deg, #172742, #0c1424) #101b30; }
-
-.me-card-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.me-card-heading { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
-.me-card-heading h2, .me-card-heading h3 { margin: 0; font-size: 17px; letter-spacing: .03em; }
-.me-icon-badge { display: inline-grid; place-items: center; flex: none; width: 32px; height: 32px;
-  border-radius: var(--ridrs-radius-sm); background: rgb(0 240 255 / .09);
-  box-shadow: inset 0 0 0 1px rgb(0 240 255 / .2); color: var(--ridrs-info); }
-.me-icon-badge[data-tone="accent"] { background: rgb(204 255 0 / .11);
-  box-shadow: inset 0 0 0 1px rgb(204 255 0 / .26); color: var(--ridrs-accent); }
-
-/* Progress and FTP (ADR 0141): one panel over the full width, the FTP first and large, weight,
-   maximum heart rate and W/kg beside it. */
-.me-ftp-overview { display: grid; grid-template-columns: minmax(0, 1.35fr) repeat(3, minmax(0, 1fr));
-  align-items: center; }
-.me-ftp-overview > * { min-width: 0; padding: 4px 22px; border-left: 1px solid rgb(255 255 255 / .08); }
-.me-ftp-overview > :first-child { padding-left: 2px; border-left: 0; }
-.me-ftp-overview > :last-child { padding-right: 2px; }
-.me-ftp-hero { display: inline-flex; align-items: baseline; gap: 6px;
-  font: 600 48px/1 var(--ridrs-font-display); font-style: italic; color: var(--ridrs-text);
-  font-variant-numeric: tabular-nums; letter-spacing: -.01em; white-space: nowrap; }
-.me-ftp-unit { font-size: 22px; color: var(--ridrs-accent); font-weight: 500; }
-.me-perf-item { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
-.me-perf-key { font: 500 11px/1.2 var(--ridrs-font-mono); color: var(--ridrs-text-muted);
-  letter-spacing: .1em; text-transform: uppercase; }
-.me-ftp-key { display: block; margin-bottom: 8px; }
-.me-perf-val { font: 600 17px/1.25 var(--ridrs-font-text); color: var(--ridrs-text);
-  font-variant-numeric: tabular-nums; white-space: nowrap; }
-.me-perf-item > .me-perf-val { display: flex; align-items: center; min-height: 40px; }
-.me-perf-val[data-highlight-val] { color: var(--ridrs-accent); }
-@container me-page (max-width: 860px) {
-  .me-ftp-overview { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 16px; }
-  .me-ftp-overview > :first-child { grid-column: 1 / -1; padding: 0 2px 14px;
-    border-bottom: 1px solid rgb(255 255 255 / .08); }
-  .me-ftp-overview > :nth-child(2) { padding-left: 2px; border-left: 0; }
-}
-@container me-page (max-width: 560px) {
-  .me-ftp-overview { grid-template-columns: minmax(0, 1fr); }
-  .me-ftp-overview > * { padding: 0 2px; border-left: 0; }
-  .me-perf-item { flex-direction: row; align-items: center; justify-content: space-between; }
-}
-
-/* Steppers (ADR 0141): a capsule with round minus and plus buttons; the value stays the profile's. */
-.me-stepper { display: inline-flex; align-items: center; gap: 2px; min-width: 0; padding: 3px;
-  border-radius: 999px; background: rgb(6 10 18 / .55);
-  box-shadow: inset 0 0 0 1px rgb(150 180 230 / .14), inset 0 1px 2px rgb(0 0 0 / .35); }
-.me-stepper output { min-width: 5.2ch; padding: 0 6px; text-align: center; }
-.me-step-btn { display: inline-grid; place-items: center; flex: none; width: 32px; height: 32px; padding: 0;
-  border: 0; border-radius: 50%; background: transparent; color: var(--ridrs-text-muted); cursor: pointer;
-  transition: background var(--ridrs-ease), color var(--ridrs-ease), box-shadow var(--ridrs-ease),
-    transform 90ms ease-out; }
-.me-step-btn .me-svg-icon { width: 15px; height: 15px; stroke-width: 2.4; }
-.me-step-btn:not(:disabled):hover { background: rgb(204 255 0 / .14); color: var(--ridrs-accent);
-  box-shadow: 0 0 12px rgb(204 255 0 / .18); }
-.me-step-btn:not(:disabled):active { transform: scale(.9); background: rgb(204 255 0 / .24); }
-.me-step-btn:focus-visible { outline: 2px solid var(--ridrs-focus, var(--ridrs-accent)); outline-offset: 1px; }
-.me-step-btn:disabled { opacity: .28; cursor: default; }
-.me-stepper[data-disabled] { background: transparent; box-shadow: inset 0 0 0 1px rgb(150 180 230 / .07); }
-/* The FTP: its large figure stands alone, the capsule of the two buttons beside it. */
-.me-ftp-step { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
-.me-ftp-step .me-stepper { padding: 4px; gap: 0; }
-.me-ftp-step .me-step-btn { width: 38px; height: 38px; }
-.me-ftp-step .me-step-btn .me-svg-icon { width: 17px; height: 17px; }
-.me-step-divider { width: 1px; height: 20px; margin: 0 2px; background: rgb(150 180 230 / .16); }
-
-.me-profile-foot { display: flex; flex-direction: column; gap: 8px; margin-top: auto; }
-.me-meta-note { margin: 0; color: var(--ridrs-text-muted); font-size: 12.5px; line-height: 1.4; }
-.me-warn-note { margin: 0; color: var(--ridrs-warn); font-size: 13px; }
-.me-sub-btn { min-height: 36px; padding: 6px 13px; font-size: 13px; border-radius: var(--ridrs-radius-sm); }
-/* The Save bar (ADR 0141): sticks to the bottom of the page while it scrolls, as in the garage. */
-.me-foot { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center;
-  gap: 10px 12px; margin: auto -36px -34px -40px; padding: 16px 36px 20px 40px;
-  border-top: 1px solid rgb(150 180 230 / .14);
-  background: linear-gradient(to bottom, rgb(9 13 23 / .92), #070a12); }
-.me-foot .me-foot-spacer { flex: 1; }
-.me-foot[data-dirty] { border-top-color: rgb(204 255 0 / .35); }
-.me-foot-note { display: inline-flex; align-items: center; gap: 8px; color: var(--ridrs-text-muted); font-size: 13px; }
-.me-foot-note::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ridrs-accent);
-  box-shadow: 0 0 8px rgb(204 255 0 / .5); }
-[data-breakpoint="compact"] .me-foot { margin: auto -16px -24px -20px; padding: 12px 16px 16px 20px; }
-
-/* Section: Training Zones */
-.me-block { display: flex; flex-direction: column; gap: 12px; }
-.me-sec-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.me-sec-heading { display: inline-flex; align-items: center; gap: 10px; }
-.me-sec-heading h2 { margin: 0; font-size: 19px; letter-spacing: .03em; }
-.me-sec-slash { font: 600 18px/1 var(--ridrs-font-display); color: var(--ridrs-accent); }
-
-.me-zones-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px;
-  align-items: start; }
-/* Side by side as long as each table keeps its name, bound and watts (ADR 0141). */
-@container me-page (max-width: 680px) { .me-zones-grid { grid-template-columns: minmax(0, 1fr); } }
-.me-zone-card { container: me-zone-card / inline-size; gap: 10px; padding: 16px 16px 14px; }
-
-`;
-
-type Zones = NonNullable<AthleteProfile['powerZones']>;
-type ZoneField = 'powerZones' | 'heartRateZones';
-const ZONE_FIELDS: readonly ZoneField[] = ['powerZones', 'heartRateZones'];
-/** The values of the profile changed in steps. */
-const STEPPED = ['ftp', 'weight', 'maxHeartRate'] as const;
-type Stepped = (typeof STEPPED)[number];
-interface Draft {
-  ftp?: number;
-  weight?: number;
-  maxHeartRate?: number;
-  powerZones?: Zones;
-  heartRateZones?: Zones;
-}
-const sameZones = (a: Zones | undefined, b: Zones | undefined) => JSON.stringify(a) === JSON.stringify(b);
-
-/**
- * Open drafts by provider, held while Me is closed (ADR 0140): the rider who goes to Settings to
- * connect again finds the draft on return. Keyed on the host's settings access, which is the same
- * object for all components of the plugin while the host runs, so a draft lives as long as the host.
- */
-const heldDrafts = new WeakMap<object, Map<string, Draft>>();
-function draftsOf(ctx: UiContext): Map<string, Draft> {
-  let drafts = heldDrafts.get(ctx.settings);
-  if (drafts === undefined) {
-    drafts = new Map();
-    heldDrafts.set(ctx.settings, drafts);
-  }
-  return drafts;
-}
-
-/** Where the first step of an unset FTP, weight or maximum heart rate starts. */
-const FIRST_FTP = 200;
-const FIRST_WEIGHT = 75;
-const FIRST_MAX_HEART_RATE = 185;
-
-/**
- * The athlete profile of the chosen data source (ADR 0075): its FTP, weight and maximum heart rate,
- * whether it can be changed, and a call that changes them through `athlete.profile.update`.
- */
-function useAthleteProfile(ctx: UiContext) {
-  const providers = useStateEntries(ctx, athleteProfileState);
-  const chosen = useStateEntries(ctx, dataSourceState).get('athlete.profile')?.provider;
-  const provider = chosen ?? DEFAULT_PROVIDER;
-  const source = providers.get(provider);
-  const remote = source?.remote === true;
-  const held = draftsOf(ctx);
-  // The open draft belongs to one provider. The chosen provider may arrive after the first render:
-  // its held draft comes with it at once, in the same render, so a change made right after the
-  // switch is never thrown away by a reset that runs later.
-  const [open, setOpen] = useState<{ readonly provider: string; readonly draft: Draft }>(() => ({
-    provider,
-    draft: held.get(provider) ?? {},
-  }));
-  const draft = open.provider === provider ? open.draft : (held.get(provider) ?? {});
-  const setDraft = (next: Draft | ((open: Draft) => Draft)) =>
-    setOpen((current) => {
-      const base = current.provider === provider ? current.draft : (held.get(provider) ?? {});
-      const value = typeof next === 'function' ? next(base) : next;
-      if (Object.keys(value).length === 0) held.delete(provider);
-      else held.set(provider, value);
-      return { provider, draft: value };
-    });
-  const [saving, setSaving] = useState(false);
-  const [refusal, setRefusal] = useState<DataWriteResult & { ok: false }>();
-  const asked = useRef<Draft>({});
-  useEffect(() => {
-    for (const name of STEPPED) {
-      if (source?.data?.[name] === asked.current[name]) {
-        delete asked.current[name];
-      }
-    }
-  }, [source]);
-  const send = (change: Draft): Promise<boolean> => {
-    asked.current = { ...asked.current, ...change };
-    return ctx.call(athleteProfileUpdateService, { key: provider, ...change }).then(
-      (answer) => {
-        setRefusal(answer.ok ? undefined : answer);
-        if (!answer.ok) asked.current = {};
-        return answer.ok;
-      },
-      (error: unknown) => {
-        asked.current = {};
-        ctx.logger.warn(`Could not change the athlete profile: ${String(error)}`);
-        return false;
-      },
-    );
-  };
-  const update = (change: Partial<Record<Stepped, number>>) => {
-    if (!remote) {
-      void send(change);
-      return;
-    }
-    setDraft((open) => {
-      const next = { ...open, ...change };
-      for (const name of STEPPED) {
-        if (next[name] === source?.data?.[name]) delete next[name];
-      }
-      return next;
-    });
-  };
-  const changed: Draft = {
-    ...Object.fromEntries(
-      STEPPED.filter((name) => draft[name] !== undefined && draft[name] !== source?.data?.[name]).map((name) => [
-        name,
-        draft[name],
-      ]),
-    ),
-    ...Object.fromEntries(
-      ZONE_FIELDS.filter((name) => draft[name] !== undefined && !sameZones(draft[name], source?.data?.[name])).map(
-        (name) => [name, draft[name]],
-      ),
-    ),
-  };
-  const dirty = Object.keys(changed).length > 0;
-  const zonesProblems = ZONE_FIELDS.some((name) => draft[name] !== undefined && zonesProblem(draft[name]) !== undefined);
-  return {
-    provider,
-    source,
-    update,
-    refusal,
-    remote,
-    dirty,
-    invalid: zonesProblems,
-    zones: (name: ZoneField) => draft[name] ?? source?.data?.[name],
-    setZones: (name: ZoneField, zones: Zones) => setDraft((open) => ({ ...open, [name]: zones })),
-    saving,
-    save: () => {
-      if (!dirty || saving || zonesProblems) return;
-      setSaving(true);
-      void send(changed).then((ok) => {
-        if (ok) setDraft({});
-        setSaving(false);
-      });
-    },
-    discard: () => {
-      setDraft({});
-      setRefusal(undefined);
-    },
-    current: (name: Stepped) => draft[name] ?? asked.current[name] ?? source?.data?.[name],
-  };
-}
-
-/**
- * A value changed in steps, usable with arrows and Enter alone (ADR 0141): a capsule of round minus
- * and plus buttons around the value, or, for the large FTP, the value alone and the two buttons in a
- * capsule beside it.
- */
-function Stepper({
-  ctx,
-  name,
-  value,
-  testId,
-  size = 'compact',
-  className,
-  disabled = false,
-  onStep,
-}: {
-  readonly ctx: UiContext;
-  readonly name: string;
-  readonly value: ReactNode;
-  readonly testId: string;
-  readonly size?: 'hero' | 'compact';
-  readonly className?: string;
-  readonly disabled?: boolean;
-  readonly onStep: (direction: 1 | -1) => void;
-}) {
-  const text = useMessages(ctx, messages);
-  const button = (direction: 1 | -1) => (
-    <button
-      type="button"
-      className="me-step-btn"
-      aria-label={direction < 0 ? text.lower(name) : text.raise(name)}
-      disabled={disabled}
-      onClick={() => onStep(direction)}
-    >
-      <MeIcon name={direction < 0 ? 'minus' : 'plus'} />
-    </button>
-  );
-  const output = (
-    <output className={className} data-testid={testId} aria-label={name}>
-      {value}
-    </output>
-  );
-  if (size === 'hero') {
-    return (
-      <div className="me-ftp-step">
-        {output}
-        <div className="me-stepper" data-disabled={disabled ? '' : undefined}>
-          {button(-1)}
-          <span className="me-step-divider" aria-hidden="true" />
-          {button(1)}
-        </div>
-      </div>
-    );
-  }
-  return (
-    <div className="me-stepper" data-disabled={disabled ? '' : undefined}>
-      {button(-1)}
-      {output}
-      {button(1)}
-    </div>
-  );
-}
-
-/** What an unset FTP, weight or maximum heart rate shows. */
-const NOT_SET = '–';
-
-const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
-
-/** The mark of a provider: neutral marks, not the services' logos (ADR 0132). */
-const PROVIDER_MARKS: Record<string, MeIconName> = {
-  [DEFAULT_PROVIDER]: 'device',
-  strava: 'pulse',
-  'intervals.icu': 'bars',
-};
 
 type SourceTone = 'ok' | 'local' | 'warn' | 'off';
 type SourceState = DataSourceStatus | 'local';
@@ -430,8 +53,9 @@ function sourceState(
 }
 
 /**
- * The one data source of the athlete profile, in the header (ADR 0140): its mark, its name, its
- * state, and a cog to Data & connections in the settings. It never shows when it last synced.
+ * The one data source of the athlete profile, in the header (ADR 0140): its name and its state with
+ * one dot. Where Data & connections is there, the whole oval is the button to it, the cog at its
+ * end only a sign. It never shows when it last synced.
  */
 function SourceIndicator({
   ctx,
@@ -449,282 +73,212 @@ function SourceIndicator({
   const { state: shown, tone } = sourceState(local, source?.status ?? 'loading', account);
   const state = shown === 'local' ? text.sourceLocal : text.sourceStatus[shown];
   const target = CONNECTIONS_SCREENS.find((screen) => ctx.hasScreen(screen));
+  const describedBy = useId();
+  const content = (
+    <span className="me-source-text" id={describedBy}>
+      <span className="me-source-provider" data-testid="me-source-provider">
+        {name}
+      </span>
+      <span className="me-source-state" data-tone={tone} data-testid="me-source-state">
+        <span className="me-source-dot" aria-hidden="true" />
+        {state}
+      </span>
+    </span>
+  );
+  if (!target) {
+    return (
+      <div className="me-source" role="group" aria-label={text.dataSource} data-testid="me-source">
+        {content}
+      </div>
+    );
+  }
   return (
-    <div className="me-source" role="group" aria-label={text.dataSource} data-testid="me-source">
-      <span className="me-source-mark" data-provider={provider} aria-hidden="true">
-        <MeIcon name={PROVIDER_MARKS[provider] ?? 'link'} />
+    <button
+      type="button"
+      className="me-source"
+      aria-label={text.dataConnections}
+      aria-describedby={describedBy}
+      title={text.dataConnections}
+      data-testid="me-source"
+      onClick={() => ctx.navigate(target)}
+    >
+      {content}
+      <span className="me-source-cog" aria-hidden="true">
+        <MeIcon name="cog" />
       </span>
-      <span className="me-source-text">
-        <span className="me-source-provider" data-testid="me-source-provider">
-          {name}
-        </span>
-        <span aria-hidden="true">·</span>
-        <span className="me-source-state" data-tone={tone} data-testid="me-source-state">
-          <span className="me-source-dot" aria-hidden="true" />
-          {state}
-        </span>
-      </span>
-      {target ? (
-        <>
-          <span className="me-source-divider" aria-hidden="true" />
-          <button
-            type="button"
-            className="me-source-cog"
-            aria-label={text.dataConnections}
-            title={text.dataConnections}
-            onClick={() => ctx.navigate(target)}
-          >
-            <MeIcon name="cog" />
-          </button>
-        </>
-      ) : null}
+    </button>
+  );
+}
+
+/**
+ * Performance on the overview (ADR 0142), one translucent row: the FTP large, W/kg beside it in volt,
+ * then weight, LTHR and maximum heart rate; read only, Edit performance at its end.
+ */
+function PerformanceOverview({
+  ctx,
+  profile,
+  note,
+  onEdit,
+}: {
+  readonly ctx: UiContext;
+  readonly profile: AthleteProfile | undefined;
+  readonly note: string | undefined;
+  readonly onEdit: () => void;
+}) {
+  const text = useMessages(ctx, messages);
+  const language = useLanguage(ctx);
+  const { ftp, weight, lthr, maxHeartRate } = profile ?? {};
+  const wattsPerKg = ftp !== undefined && weight !== undefined ? localizeNumber((ftp / weight).toFixed(2), language) : undefined;
+  const item = (key: string, value: string | undefined, testId: string) => (
+    <div className="me-perf-item">
+      <span className="me-perf-key">{key}</span>
+      <output className="me-perf-val" data-testid={testId} data-missing={value === undefined ? '' : undefined}>
+        {value ?? NOT_SET}
+      </output>
     </div>
+  );
+  return (
+    <Section testId="performance-overview">
+      <div className="me-perf">
+        <div className="me-perf-ftp">
+          <span className="me-perf-key">{text.ftp}</span>
+          <output className="me-hero" data-testid="ftp">
+            {ftp === undefined ? (
+              NOT_SET
+            ) : (
+              <>
+                <span>{ftp}</span>
+                <span className="me-hero-unit"> W</span>
+              </>
+            )}
+          </output>
+        </div>
+        <div className="me-perf-wkg">
+          <span className="me-perf-key">{text.wkg}</span>
+          <output className="me-wkg" data-missing={wattsPerKg ? undefined : ''} data-testid="watts-per-kg">
+            {wattsPerKg ? (
+              <>
+                <span>{wattsPerKg}</span>
+                <span className="me-wkg-unit"> W/kg</span>
+              </>
+            ) : (
+              NOT_SET
+            )}
+          </output>
+        </div>
+        {item(text.weight, weight === undefined ? undefined : `${localizeNumber(weight.toFixed(1), language)} kg`, 'weight')}
+        {item(text.lthr, lthr === undefined ? undefined : `${lthr} bpm`, 'lthr')}
+        {item(text.maxHeartRate, maxHeartRate === undefined ? undefined : `${maxHeartRate} bpm`, 'max-heart-rate')}
+        <div className="me-perf-edit">
+          <button type="button" className="me-button me-small me-edit" onClick={onEdit}>
+            <MeIcon name="pencil" />
+            {text.editPerformance}
+          </button>
+        </div>
+      </div>
+      {note ? <p className="me-note">{note}</p> : null}
+    </Section>
+  );
+}
+
+/** Why a save was refused, and the way to Data & connections where the rider connects again. */
+function RefusalNote({ ctx, access }: { readonly ctx: UiContext; readonly access: AthleteProfileAccess }) {
+  const text = useMessages(ctx, messages);
+  if (!access.refusal) return null;
+  const name = access.provider === DEFAULT_PROVIDER ? text.thisDevice : (access.source?.label ?? '');
+  const target = CONNECTIONS_SCREENS.find((screen) => ctx.hasScreen(screen));
+  return (
+    <>
+      {text.refused(name, access.refusal.reason)}{' '}
+      {target ? (
+        <button type="button" className="me-button me-small" onClick={() => ctx.navigate(target)}>
+          {text.dataConnections}
+        </button>
+      ) : null}
+    </>
   );
 }
 
 function MeAreaView({ ctx }: { readonly ctx: UiContext }) {
   const text = useMessages(ctx, messages);
-  const language = useLanguage(ctx);
+  const access = useAthleteProfile(ctx);
+  const { provider, source, profile, editor, dirty } = access;
   const save = useRef<HTMLButtonElement>(null);
 
-  const {
-    provider,
-    source,
-    update,
-    refusal,
-    remote,
-    dirty,
-    invalid,
-    saving,
-    save: saveDraft,
-    discard,
-    current,
-    zones,
-    setZones,
-  } = useAthleteProfile(ctx);
-
-  // Back never throws an open draft away, and never sends it: it offers Save (ADR 0078).
+  // Back leaves an editor for the overview. A changed draft is never thrown away by Back and never
+  // sent: Back goes to Save changes instead (ADR 0078); Cancel throws it away.
   useBack(ctx, () => {
-    if (!dirty) return false;
-    save.current?.focus();
+    if (editor.view === 'overview') return false;
+    if (dirty) save.current?.focus();
+    else access.close();
     return true;
   });
 
-  const ftp = current('ftp');
-  const weight = current('weight');
-  const maxHeartRate = current('maxHeartRate');
-  const powerZones = zones('powerZones');
-  const heartRateZones = zones('heartRateZones');
-
-  const canWrite = (field: Stepped | ZoneField): boolean =>
-    source === undefined ||
-    (source.writable && (source.writableFields === undefined || source.writableFields.includes(field)));
-  const weightOnly =
-    source !== undefined &&
-    source.writable &&
-    source.writableFields?.length === 1 &&
-    source.writableFields[0] === 'weight';
   const sourceName = source?.provider === DEFAULT_PROVIDER ? text.thisDevice : source?.label;
-  const wattsPerKg =
-    ftp !== undefined && weight !== undefined
-      ? localizeNumber((ftp / weight).toFixed(2), language)
-      : undefined;
+  const refusal = <RefusalNote ctx={ctx} access={access} />;
 
-  const weightDisplay = weight === undefined ? NOT_SET : `${localizeNumber(weight.toFixed(1), language)} kg`;
-  const maxHrDisplay = maxHeartRate === undefined ? NOT_SET : `${maxHeartRate} bpm`;
-  const wkgDisplay = wattsPerKg ? `${wattsPerKg} W/kg` : NOT_SET;
-  const showDraftBar = (remote && source?.writable) || dirty;
+  if (editor.view === 'performance') {
+    return <PerformanceEditor ctx={ctx} access={access} saveRef={save} refusalNote={access.refusal ? refusal : undefined} />;
+  }
+  if (editor.view === 'power' || editor.view === 'heartRate') {
+    return (
+      <ZonesEditorPage
+        // A new kind of zones is a new editor, with its own focus.
+        key={editor.view}
+        ctx={ctx}
+        kind={editor.view}
+        access={access}
+        saveRef={save}
+        onEnterReference={() => access.open('performance')}
+      />
+    );
+  }
+
+  const note =
+    source && !source.writable
+      ? text.readOnly(sourceName ?? '')
+      : access.weightOnly
+        ? text.weightOnlyWritable(sourceName ?? '')
+        : undefined;
 
   return (
-    <div className="pv-page me-page" data-dialog-wide>
-      <style>{PREVIEW_CSS}</style>
-      <style>{CSS}</style>
-
-      <header className="me-head" data-testid="me-header">
-        <div className="me-head-text">
-          <div className="me-head-top">
-            <h1>{text.title}</h1>
-            <PreviewLabel />
-          </div>
-          <p className="me-intro">{text.intro}</p>
-        </div>
-        <SourceIndicator ctx={ctx} provider={provider} source={source} />
-      </header>
-
-      <section className="me-panel me-ftp-card">
-        <div className="me-card-bar">
-          <div className="me-card-heading">
-            <span className="me-icon-badge" data-tone="accent">
-              <MeIcon name="zap" />
-            </span>
-            <h2>{text.progress}</h2>
-          </div>
-        </div>
-
-        <div className="me-ftp-overview">
-          <div className="me-ftp-main">
-            <span className="me-perf-key me-ftp-key">{text.ftp}</span>
-            <Stepper
-              ctx={ctx}
-              name={text.ftp}
-              testId="ftp"
-              size="hero"
-              className="me-ftp-hero"
-              value={
-                ftp === undefined ? (
-                  NOT_SET
-                ) : (
-                  <>
-                    <span>{ftp}</span>
-                    <span className="me-ftp-unit"> W</span>
-                  </>
-                )
-              }
-              disabled={!canWrite('ftp')}
-              onStep={(d) => update({ ftp: clamp((current('ftp') ?? FIRST_FTP) + 5 * d, 50, 600) })}
-            />
-          </div>
-          <div className="me-perf-item">
-            <span className="me-perf-key">{text.weight}</span>
-            <Stepper
-              ctx={ctx}
-              name={text.weight}
-              testId="weight"
-              className="me-perf-val"
-              value={weightDisplay}
-              disabled={!canWrite('weight')}
-              onStep={(d) => update({ weight: clamp((current('weight') ?? FIRST_WEIGHT) + 0.5 * d, 30, 200) })}
-            />
-          </div>
-          <div className="me-perf-item">
-            <span className="me-perf-key">{text.maxHeartRate}</span>
-            <Stepper
-              ctx={ctx}
-              name={text.maxHeartRate}
-              testId="max-heart-rate"
-              className="me-perf-val"
-              value={maxHrDisplay}
-              disabled={!canWrite('maxHeartRate')}
-              onStep={(d) =>
-                update({ maxHeartRate: clamp((current('maxHeartRate') ?? FIRST_MAX_HEART_RATE) + d, 100, 230) })
-              }
-            />
-          </div>
-          <div className="me-perf-item">
-            <span className="me-perf-key">{text.wkg}</span>
-            <output
-              className="me-perf-val"
-              data-testid="watts-per-kg"
-              data-highlight-val={wattsPerKg ? '' : undefined}
-            >
-              {wkgDisplay}
-            </output>
-          </div>
-        </div>
-
-        <div className="me-profile-foot">
-          {source && (!source.writable || weightOnly) ? (
-            <p className="me-meta-note">
-              {!source.writable ? text.readOnly(sourceName ?? '') : text.weightOnlyWritable(sourceName ?? '')}
-            </p>
-          ) : null}
-        </div>
-      </section>
-
-      <section className="me-block">
-        <div className="me-sec-bar">
-          <div className="me-sec-heading">
-            <span className="me-sec-slash" aria-hidden="true">
-              /
-            </span>
-            <h2>{text.zones}</h2>
-          </div>
-        </div>
-
-        <div className="me-zones-grid">
-          <div className="me-panel me-zone-card">
-            <div className="me-card-bar">
-              <div className="me-card-heading">
-                <span className="me-icon-badge">
-                  <MeIcon name="bars" />
-                </span>
-                <h3>{text.powerZones}</h3>
-              </div>
+    <MePage>
+      {/* The title and the performance values share one picture, which ends above the zones. */}
+      <div className="me-top">
+        {/* A background, not an <img>: decoration only, and no image load in a headless DOM. */}
+        <div
+          className="me-top-backdrop"
+          aria-hidden="true"
+          data-testid="me-top-picture"
+          style={{ '--me-top-picture': `url("${PERFORMANCE_PICTURE}")` } as CSSProperties}
+        />
+        <header className="me-head me-head-overview" data-testid="me-header">
+          <div className="me-head-text">
+            <div className="me-head-top">
+              <h1>{text.title}</h1>
+              <PreviewLabel />
             </div>
-            {powerZones ? (
-              <>
-                <ZonesEditor
-                  ctx={ctx}
-                  kind="power"
-                  zones={powerZones}
-                  ftp={ftp}
-                  readOnly={!canWrite('powerZones')}
-                  defaults={defaultPowerZones()}
-                  onChange={(next) => setZones('powerZones', next)}
-                />
-                {ftp === undefined ? (
-                  <p className="me-meta-note" data-testid="zones-need-ftp">
-                    {text.zonesNeedFtp}
-                  </p>
-                ) : null}
-              </>
-            ) : (
-              <p className="me-meta-note">{text.noZones}</p>
-            )}
           </div>
-
-          <div className="me-panel me-zone-card">
-            <div className="me-card-bar">
-              <div className="me-card-heading">
-                <span className="me-icon-badge">
-                  <MeIcon name="heart" />
-                </span>
-                <h3>{text.heartRateZones}</h3>
-              </div>
-            </div>
-            {heartRateZones ? (
-              <ZonesEditor
-                ctx={ctx}
-                kind="heartRate"
-                zones={heartRateZones}
-                readOnly={!canWrite('heartRateZones')}
-                defaults={source?.data?.lthr ? defaultHeartRateZones(source.data.lthr) : undefined}
-                onChange={(next) => setZones('heartRateZones', next)}
-              />
-            ) : (
-              <p className="me-meta-note" data-testid="zones-need-lthr">
-                {text.zonesNeedLthr}
-              </p>
-            )}
-          </div>
-        </div>
-      </section>
-
-      {showDraftBar ? (
-        <footer className="me-foot" data-testid="profile-draft" data-dirty={dirty ? '' : undefined}>
-          {refusal ? (
-            <p className="me-warn-note" role="status">
-              {text.refused(sourceName ?? '', refusal.reason)}
-            </p>
-          ) : dirty ? (
-            <span className="me-foot-note">{text.unsaved}</span>
-          ) : null}
-          <span className="me-foot-spacer" />
-          <button type="button" className="pv-button me-sub-btn" disabled={!dirty || saving} onClick={discard}>
-            {text.discard}
-          </button>
-          <button
-            ref={save}
-            type="button"
-            className={`pv-button me-sub-btn${dirty && !invalid ? ' pv-primary' : ''}`}
-            disabled={!dirty || saving || invalid}
-            onClick={saveDraft}
-          >
-            {text.save}
-          </button>
-        </footer>
-      ) : null}
-    </div>
+          <SourceIndicator ctx={ctx} provider={provider} source={source} />
+        </header>
+        <PerformanceOverview ctx={ctx} profile={profile} note={note} onEdit={() => access.open('performance')} />
+      </div>
+      <h2 className="me-visually-hidden">{text.zones}</h2>
+      <ZonesOverview
+        ctx={ctx}
+        kind="power"
+        profile={profile}
+        onEdit={() => access.open('power')}
+        onEnterReference={() => access.open('performance')}
+      />
+      <ZonesOverview
+        ctx={ctx}
+        kind="heartRate"
+        profile={profile}
+        onEdit={() => access.open('heartRate')}
+        onEnterReference={() => access.open('performance')}
+      />
+    </MePage>
   );
 }
 

@@ -144,7 +144,7 @@ Feature: An alternative HUD shows power, heart rate and cadence as analogue gaug
   Scenario: The heart rate scale shows the heart rate zones in bpm
     When I start a free ride
     Then the heart-rate gauge has 7 zones on its scale
-    And zone 2 of the heart-rate gauge runs from 138 to 151
+    And zone 2 of the heart-rate gauge runs from 137 to 152
 
   # The rider's maximum heart rate is where the dial ends, rounded up to the next 10 bpm.
   Scenario Outline: The heart rate scale ends at the maximum heart rate, rounded up to the next 10
@@ -153,7 +153,7 @@ Feature: An alternative HUD shows power, heart rate and cadence as analogue gaug
     And I reload the UI
     When I start a free ride
     Then the heart-rate gauge's scale ends at <end>
-    And zone 2 of the heart-rate gauge runs from 138 to 151
+    And zone 2 of the heart-rate gauge runs from 137 to 152
 
     Examples:
       | max | end |

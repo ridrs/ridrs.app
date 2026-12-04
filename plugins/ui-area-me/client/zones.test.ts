@@ -4,11 +4,13 @@ import { defaultHeartRateZones, defaultPowerZones } from '@ridrs/workout';
 import { describe, expect, it } from 'vitest';
 import { en } from './i18n/en.ts';
 import {
-  formatZoneOverviewLimit,
   withAddedZone,
   withoutZone,
+  withSplitZone,
   ZONE_COLORS,
   zoneColorOf,
+  zoneRange,
+  zoneViewOf,
   zonesProblem,
 } from './zones.tsx';
 
@@ -29,6 +31,25 @@ describe('zone editing and overview', () => {
     expect(zones).toHaveLength(10);
   });
 
+  it('splits a zone in its middle, the lower half keeping the name', () => {
+    const power = withSplitZone(defaultPowerZones(), 2, 'power', 10, 100);
+    expect(power.map((zone) => zone.upTo)).toEqual([55, 75, 82.5, 90, 105, 120, 150, undefined]);
+    expect(power[2]?.name).toBe(defaultPowerZones()[2]?.name);
+    expect(power[3]?.name).toBeUndefined();
+    expect(zonesProblem(power)).toBeUndefined();
+
+    const open = withSplitZone(defaultPowerZones(), 6, 'power', 10, 100);
+    expect(open.map((zone) => zone.upTo)).toEqual([55, 75, 90, 105, 120, 150, 160, undefined]);
+
+    const hr = withSplitZone(defaultHeartRateZones(170), 1, 'heartRate', 5, 150);
+    expect(hr.map((zone) => zone.upTo).slice(0, 4)).toEqual([137, 145, 152, 159]);
+
+    expect(withSplitZone([{ upTo: 100 }, { upTo: 101 }, {}], 1, 'heartRate', 5, 150)).toHaveLength(3);
+    let full = defaultPowerZones();
+    for (let i = 0; i < 3; i++) full = withSplitZone(full, 0, 'power', 10, 100);
+    expect(withSplitZone(full, 0, 'power', 10, 100)).toBe(full);
+  });
+
   it('removes a zone and keeps the last one open', () => {
     const zones = defaultPowerZones();
     expect(withoutZone(zones, 6).at(-1)?.upTo).toBeUndefined();
@@ -44,15 +65,22 @@ describe('zone editing and overview', () => {
     expect(zoneColorOf(4, 7)).not.toBe(first);
   });
 
-  it('formats power limits in watts with FTP and heart rate ranges in bpm', () => {
-    const power = defaultPowerZones();
-    expect(formatZoneOverviewLimit('power', power, 0, 250, en)).toBe('up to 138 W');
-    expect(formatZoneOverviewLimit('power', power, 6, 250, en)).toBe('above 375 W');
-    expect(formatZoneOverviewLimit('power', power, 0, undefined, en)).toBe('up to 55 % FTP');
+  it('shows each zone as a range of whole watts or bpm, gapless', () => {
+    const power = zoneViewOf('power', defaultPowerZones(), { ftp: 250 });
+    expect(zoneRange(power, 0, en, 'en')).toBe('up to 137 W');
+    expect(zoneRange(power, 1, en, 'en')).toBe('138–187 W');
+    expect(zoneRange(power, 6, en, 'en')).toBe('from 376 W');
+    expect(power.recognized.status).toBe('original');
 
-    const hr = defaultHeartRateZones(170);
-    expect(formatZoneOverviewLimit('heartRate', hr, 0, undefined, en)).toBe('up to 138 bpm');
-    expect(formatZoneOverviewLimit('heartRate', hr, 1, undefined, en)).toBe('139–151 bpm');
-    expect(formatZoneOverviewLimit('heartRate', hr, 6, undefined, en)).toBe('above 180 bpm');
+    const percent = zoneViewOf('power', defaultPowerZones(), {});
+    expect(percent.absolute).toBe(false);
+    expect(zoneRange(percent, 0, en, 'en')).toBe('up to 55 % FTP');
+    expect(zoneRange(percent, 6, en, 'en')).toBe('above 150 % FTP');
+
+    const hr = zoneViewOf('heartRate', defaultHeartRateZones(170), { lthr: 170 });
+    expect(zoneRange(hr, 0, en, 'en')).toBe('up to 137 bpm');
+    expect(zoneRange(hr, 1, en, 'en')).toBe('138–152 bpm');
+    expect(zoneRange(hr, 6, en, 'en')).toBe('from 181 bpm');
+    expect(hr.scale.map((zone) => zone.label)).toEqual(['Z1', 'Z2', 'Z3', 'Z4', 'Z5a', 'Z5b', 'Z5c']);
   });
 });

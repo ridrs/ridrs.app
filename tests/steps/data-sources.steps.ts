@@ -170,6 +170,12 @@ Then('the weight reads {string}', async function (this: RidrsWorld, value: strin
   );
 });
 
+Then('the LTHR reads {string}', async function (this: RidrsWorld, value: string) {
+  await waitFor(() =>
+    assert.equal(within(shownScreen(this)).getByTestId('lthr').textContent, value),
+  );
+});
+
 Then('the maximum heart rate reads {string}', async function (this: RidrsWorld, value: string) {
   await waitFor(() =>
     assert.equal(within(shownScreen(this)).getByTestId('max-heart-rate').textContent, value),

@@ -27,9 +27,18 @@ import {
   workoutHaltChangedEvent,
   workoutIntensityChangedEvent,
   workoutStepChangedEvent,
+  type UiCapabilityInput,
+  zoneGaugeCapability,
 } from '@ridrs/contracts';
-import { formatDecimal, localizeNumber, type UiComponent, type UiContext } from '@ridrs/ui-sdk';
+import {
+  formatDecimal,
+  localizeNumber,
+  type UiCapabilityComponent,
+  type UiComponent,
+  type UiContext,
+} from '@ridrs/ui-sdk';
 import { useLanguage, useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
+import { defaultHeartRateZones, defaultPowerZones } from '@ridrs/workout';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { CurrentSegmentView, useWorkoutSegment, WorkoutProgressRing } from './current-segment.tsx';
@@ -309,7 +318,7 @@ function TelemetryView({ ctx }: { readonly ctx: UiContext }) {
         capturing={capturing}
         language={language}
         average={{ label: text.average, value: power.average }}
-        ftp={ftp}
+        threshold={ftp}
         target={workoutTargets.power}
         zoneName={text.zone}
       />
@@ -542,4 +551,73 @@ export const RouteBox: UiComponent = (container, ctx) => {
   const root = createRoot(container);
   root.render(<RouteBoxView ctx={ctx} />);
   return () => root.unmount();
+};
+
+type ZoneGaugeInput = UiCapabilityInput<typeof zoneGaugeCapability>;
+
+/**
+ * The power or heart rate dial of the ride as a preview (ADR 0142): the same scale and zone colours
+ * as the HUD. Without a value every zone is drawn at full width and the FTP or LTHR stands at the
+ * centre, named where the average's label stands; with a value (a zone pointed at) the dial looks
+ * as in the ride: the thin track, lit up to the value in its zone's colour. No average, no target.
+ */
+function ZoneGaugeView({ ctx, input }: { readonly ctx: UiContext; readonly input: ZoneGaugeInput }) {
+  const text = useMessages(ctx, messages);
+  const language = useLanguage(ctx);
+  const { ftp, lthr, maxHeartRate, powerZones, heartRateZones } = input.athlete;
+  const power = input.kind === 'power';
+  const scale = power ? powerScale(ftp, powerZones) : heartRateScale(heartRateZones, lthr, maxHeartRate);
+  const value = input.value ?? (power ? ftp : lthr);
+  // A value in the open last zone lights the whole scale: that zone has no end of its own.
+  const zones = power
+    ? (powerZones ?? defaultPowerZones())
+    : (heartRateZones ?? (lthr === undefined ? undefined : defaultHeartRateZones(lthr)));
+  const open = zones !== undefined && zones.length > 0 && zones[zones.length - 1]?.upTo === undefined;
+  const last = scale.bands[scale.bands.length - 1];
+  const litTo = input.value !== undefined && open && last && input.value > last.from ? scale.max : undefined;
+  const unit = power ? 'W' : 'bpm';
+  const reading: MetricReading | undefined =
+    value === undefined
+      ? undefined
+      : { status: 'available', value, unit, deviceId: 'preview', measuredAt: 0, receivedAt: 0 };
+  return (
+    <div data-testid={`zone-gauge-${input.kind}`} style={{ display: 'flex', justifyContent: 'center' }}>
+      <Gauge
+        kind={power ? 'power' : 'heart-rate'}
+        label={power ? text.power : text.heartRate}
+        unit={unit}
+        reading={reading}
+        scale={scale}
+        language={language}
+        threshold={power ? ftp : lthr}
+        zoneName={text.zone}
+        zones={input.value === undefined ? 'full' : 'track'}
+        litTo={litTo}
+        hysteresis={false}
+        {...(input.value === undefined
+          ? { caption: { text: power ? text.ftp : text.lthr, tone: 'threshold' as const } }
+          : {})}
+      />
+    </div>
+  );
+}
+
+export const ZoneGauge: UiCapabilityComponent<typeof zoneGaugeCapability> = (container, ctx, input) => {
+  // React's own element inside the container: the shell empties the container on release.
+  const host = document.createElement('div');
+  container.append(host);
+  const root = createRoot(host);
+  let shown = JSON.stringify(input);
+  root.render(<ZoneGaugeView ctx={ctx} input={input} />);
+  return {
+    update(next) {
+      const key = JSON.stringify(next);
+      if (key === shown) return;
+      shown = key;
+      root.render(<ZoneGaugeView ctx={ctx} input={next} />);
+    },
+    release() {
+      root.unmount();
+    },
+  };
 };

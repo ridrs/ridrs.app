@@ -43,45 +43,35 @@ Then('the W\\/kg ratio reads {string}', async function (this: RidrsWorld, expect
   });
 });
 
-Then('every power zone row shows its number and a zone colour', async function (this: RidrsWorld) {
-  await waitFor(() => {
-    const rows = [
-      ...shownScreen(this).querySelectorAll<HTMLElement>('[data-testid="power-zones"] .me-zone'),
-    ];
-    assert.ok(rows.length > 0, 'Expected power zone rows');
-    rows.forEach((row, index) => {
-      assert.equal(row.querySelector('.me-zone-number')?.textContent, String(index + 1));
-      const swatch = row.querySelector<HTMLElement>('.me-zone-swatch');
-      assert.ok(swatch?.getAttribute('style')?.includes('--zone-color'), 'Expected a zone colour');
-    });
-  });
-});
-
-Then(
-  'the Save bar is the last part of the Me page, below the zones',
-  async function (this: RidrsWorld) {
-    await waitFor(() => {
-      const page = shownScreen(this).querySelector<HTMLElement>('.me-page');
-      assert.ok(page, 'Expected the Me page');
-      const bar = page.querySelector<HTMLElement>('[data-testid="profile-draft"]');
-      assert.ok(bar, 'Expected the Save bar');
-      assert.equal(bar.parentElement, page, 'Expected the Save bar directly in the page');
-      assert.equal(page.lastElementChild, bar, 'Expected the Save bar last');
-      assert.ok(within(bar).getByRole('button', { name: 'Save' }));
-      assert.ok(within(bar).getByRole('button', { name: 'Discard' }));
-    });
-  },
-);
-
 Then(
   'the Me header shows the data source {string} as {string}',
   async function (this: RidrsWorld, provider: string, state: string) {
     await waitFor(() => {
       const header = shownScreen(this).querySelector<HTMLElement>('[data-testid="me-header"]');
       assert.ok(header, 'Expected the Me profile header');
-      const source = within(header).getByRole('group', { name: /^(Data source|Datenquelle)$/ });
+      const source = within(header).getByTestId('me-source');
       assert.equal(within(source).getByTestId('me-source-provider').textContent, provider);
       assert.equal(within(source).getByTestId('me-source-state').textContent, state);
+    });
+  },
+);
+
+Then(
+  'the data source in the Me header is one button with no mark and one dot',
+  async function (this: RidrsWorld) {
+    await waitFor(() => {
+      const header = shownScreen(this).querySelector<HTMLElement>('[data-testid="me-header"]');
+      assert.ok(header, 'Expected the Me profile header');
+      const source = within(header).getByTestId('me-source');
+      assert.equal(source.tagName, 'BUTTON', 'The whole oval is not the button');
+      assert.equal(source.querySelectorAll('button').length, 0, 'A second button sits in the oval');
+      assert.equal(source.querySelector('.me-source-mark'), null, 'The oval still shows a mark');
+      // The state's dot only: no separator dot between the name and the state.
+      assert.ok(
+        !(source.textContent ?? '').includes('·'),
+        'A separator dot stands before the state',
+      );
+      assert.equal(source.querySelectorAll('.me-source-dot').length, 1);
     });
   },
 );

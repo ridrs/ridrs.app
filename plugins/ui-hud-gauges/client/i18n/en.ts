@@ -24,6 +24,8 @@ export const en = {
     category === 'HC' ? 'HC' : `Cat ${category}`,
   /** Countdown to summit, e.g. `7 s`. */
   secondsShort: (seconds: number) => `${seconds} s`,
+  ftp: 'FTP',
+  lthr: 'LTHR',
 };
 
 export type Messages = typeof en;

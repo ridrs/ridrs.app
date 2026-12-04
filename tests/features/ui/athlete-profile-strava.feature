@@ -2,8 +2,9 @@
 Feature: Strava as a source of the athlete profile, zones, and weight updates
   Strava offers the athlete profile (name, FTP, weight, heart rate zones in bpm, and power zones
   converted from watts to % FTP), while Planned workouts and the Workout library do not list Strava
-  (ADR 0116). Because Strava's PUT /api/v3/athlete updates only weight, the Me area enables the
-  weight stepper with draft Save/Discard while keeping FTP, maximum heart rate and zones read-only.
+  (ADR 0116). Because Strava's PUT /api/v3/athlete updates only weight, the performance editor
+  enables only the weight stepper (ADR 0142), while FTP, LTHR, maximum heart rate and zones stay
+  read-only.
 
   Background:
     Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-settings, ui-area-me, ui-area-training, library-ridrs, profile-local, planner-strava, ui-strava" together with the simulated Strava
@@ -26,8 +27,8 @@ Feature: Strava as a source of the athlete profile, zones, and weight updates
     And I press "Profile"
     Then the FTP reads "250 W"
     And the weight reads "72.0 kg"
-    Then the Strava power zones in Me have upper bounds "55, 75, 90, 105, 120" % FTP and an open last zone
-    And the Strava heart rate zones in Me have upper bounds "120, 145, 162, 178" bpm and an open last zone
+    And the power zones end at "137, 187, 225, 262, 300"
+    And the heart rate zones end at "120, 145, 162, 178"
 
   Scenario: Changing weight in Me saves to Strava while FTP and zones stay read-only
     Given the secret store holds valid Strava tokens
@@ -35,13 +36,19 @@ Feature: Strava as a source of the athlete profile, zones, and weight updates
     And the main screen is 1400 px wide
     And the ridrs UI is shown
     When I press "Profile"
+    Then the page says "Only weight can be changed on Strava."
+    When I press "Edit power zones"
+    Then the button "Add Power zone" is disabled
+    And the zone model list is disabled
+    When I press "Cancel"
+    And I press "Edit performance"
     Then the button "Raise FTP" is disabled
     And the button "Raise Max HR" is disabled
-    And the button "Add Power zone" is disabled
+    And the button "Raise LTHR" is disabled
     And the button "Raise Weight" is enabled
     And the page says "Only weight can be changed on Strava."
     When I press "Raise Weight"
-    And I press "Save"
+    And I press "Save changes"
     Then Strava received "PUT /api/v3/athlete" with a weight of 72.5 kg
     And the weight reads "72.5 kg"
     And the latest athlete handed to the next ride is from "strava" with an FTP of 250 W and a weight of 72.5 kg
@@ -55,8 +62,9 @@ Feature: Strava as a source of the athlete profile, zones, and weight updates
     When I press "Profile"
     Then the FTP reads "250 W"
     And the weight reads "72.0 kg"
-    And the button "Raise Weight" is disabled
     And the page says "Strava cannot be changed here."
+    When I press "Edit performance"
+    Then the button "Raise Weight" is disabled
 
   Scenario: Offline, the cached Strava profile stands in
     Given the secret store holds valid Strava tokens

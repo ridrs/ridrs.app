@@ -3,6 +3,7 @@
 import { z } from 'zod';
 import { defineDataType, providerIdSchema } from './data-sources.ts';
 import { defineEvent } from './events.ts';
+import { defineUiCapability } from './ui-capabilities.ts';
 
 /**
  * Training zones by their upper bounds, lowest first (ADR 0082): every zone but the last has
@@ -116,3 +117,21 @@ export const activityAthleteEvent = defineEvent(
 );
 
 export type ActivityAthletePayload = z.infer<typeof activityAthleteEvent.schema>;
+
+/**
+ * One zone gauge as the ride shows it (ADR 0142): the power or heart rate dial of the HUD with these
+ * zones over its whole scale, for a preview off the ride. `value` is shown at its centre (the FTP or
+ * LTHR by default) and lights the scale up to it, as in the ride; a value in the open last zone
+ * lights the whole scale. Nothing is read from the bus.
+ */
+export const zoneGaugeCapability = defineUiCapability('ui.zone-gauge', {
+  input: z
+    .object({
+      kind: z.enum(['power', 'heartRate']),
+      athlete: athleteProfileSchema
+        .pick({ ftp: true, lthr: true, maxHeartRate: true, powerZones: true, heartRateZones: true })
+        .partial(),
+      value: z.number().nonnegative().optional(),
+    })
+    .strict(),
+});

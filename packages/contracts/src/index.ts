@@ -38,6 +38,7 @@ export {
   powerZonesSchema,
   type RideAthlete,
   rideAthleteSchema,
+  zoneGaugeCapability,
 } from './athlete.ts';
 export {
   authBrowserSignInCapability,

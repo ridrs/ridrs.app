@@ -36,12 +36,13 @@ function isTextEntry(element: Element): boolean {
   return element instanceof HTMLTextAreaElement || (element as HTMLElement).isContentEditable;
 }
 
-/** Elements that use all arrow keys themselves. */
+/** Elements that use all arrow keys themselves: an ARIA slider too (the handles of a zone scale). */
 function ownsArrows(element: Element): boolean {
   return (
     element instanceof HTMLSelectElement ||
     element instanceof HTMLTextAreaElement ||
-    (element instanceof HTMLInputElement && element.type === 'range')
+    (element instanceof HTMLInputElement && element.type === 'range') ||
+    element.getAttribute('role') === 'slider'
   );
 }
 

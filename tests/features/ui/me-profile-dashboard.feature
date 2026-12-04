@@ -1,14 +1,13 @@
 @ui @training
 Feature: The Me page as a performance profile dashboard
   The Me dialog uses the wide studio frame (ADR 0132) without an avatar, personal name or sidebar.
-  It opens with the Progress and FTP panel (prominent FTP, weight, maximum heart rate and W/kg, no
-  rating of the rider's level) and shows no ride statistics (ADR 0141).
-  Below it, Power zones and Heart rate zones stand side
-  by side as compact colour-coded rows. There is no edit mode (ADR 0141): every value is edited in
-  place, in fields that read like the profile, and an open draft is saved or discarded in a bar
-  that sticks to the bottom of the page. The header names the profile's one data source and its
-  state, and a cog opens Data & connections in the settings, where the services are connected
-  (ADR 0140).
+  It is read only (ADR 0142): the performance values in one row without a heading (the FTP large, W/kg beside it,
+  weight, LTHR and maximum heart rate beside them, no rating of the rider's level), then the
+  sections Power zones and Heart rate zones (each with the ride's dial and the zones as a table).
+  Each Edit opens its editor, a
+  page of its own with Reset, Cancel and Save changes at its foot. Me shows no ride statistics
+  (ADR 0141). The header names the profile's one data source and its state in an oval that opens Data &
+  connections in the settings, where the services are connected (ADR 0140).
 
   Background:
     Given the ridrs plugins "activity-session, recording-session, export-fit, history-ridrs, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-settings, ui-area-me, profile-local, planner-intervals-icu, ui-training-plan, planner-strava, ui-strava, ui-next-ride" together with the simulated intervals.icu and Strava
@@ -28,7 +27,7 @@ Feature: The Me page as a performance profile dashboard
     And the Me dialog uses the wide frame and shows no avatar or personal name in the profile header
     And the screen shows the heading "Me"
     And the screen is marked as a preview
-    And the page says "Your profile and your zones."
+    And the page shows no "Your profile and your zones."
     And the page shows no "Activities"
 
   Scenario: Me shows no ride statistics, even with rides done
@@ -47,7 +46,7 @@ Feature: The Me page as a performance profile dashboard
     And the page shows no "Total rides"
     And the page shows no "Riding time"
 
-  Scenario: Progress and FTP shows FTP, weight, max HR and W/kg and changes them in place
+  Scenario: Performance shows FTP, W/kg, weight, LTHR and max HR, read only, and Edit changes them
     Given the athlete profile on this device holds an FTP of 270 W, an LTHR of 170 bpm and a maximum heart rate of 190 bpm
     And the host has started
     And the rider changes the weight in the athlete profile on this device to 75 kg
@@ -56,14 +55,25 @@ Feature: The Me page as a performance profile dashboard
     When I press "Profile"
     Then the FTP reads "270 W"
     And the weight reads "75.0 kg"
+    And the LTHR reads "170 bpm"
     And the maximum heart rate reads "190 bpm"
     And the W/kg ratio reads "3.60 W/kg"
-    And the page offers no "Edit profile" button
+    And the page offers no "Raise FTP" button
+    And the page offers no "Save changes" button
+    When I press "Edit performance"
+    Then the page offers a "Back to Me" button
+    And the page offers a "Reset to saved values" button
+    And the page offers a "Cancel" button
     When I press "Raise FTP"
     Then the FTP reads "275 W"
     And the W/kg ratio reads "3.67 W/kg"
+    And the page says "W/kg is calculated again."
+    When I press "Save changes"
+    Then the "me" screen is shown
+    And the FTP reads "275 W"
+    And the W/kg ratio reads "3.67 W/kg"
 
-  Scenario: The zones are edited in place in colour-coded rows and saved from the bar at the bottom
+  Scenario: The zones of intervals.icu are shown on one scale each, and edited in their editor
     Given intervals.icu keeps the Ride zones:
       | field            | values                                                                                       |
       | power_zones      | 55, 75, 90, 105, 120, 150, 999                                                               |
@@ -76,22 +86,24 @@ Feature: The Me page as a performance profile dashboard
     And the main screen is 1400 px wide
     And the ridrs UI is shown
     When I press "Profile"
-    Then the page offers no "Edit power zones" button
-    And the page offers no "Edit heart rate zones" button
-    And every power zone row shows its number and a zone colour
-    And power zone 1 reads "Active Recovery", "55" and "up to 138 W"
-    And the last power zone reads "Neuromuscular Power" and "above 150 % FTP"
-    And the Save bar is the last part of the Me page, below the zones
-    And the button "Save" is disabled
-    When I set the bound of power zone 3 to "92"
+    Then the power zones end at "137, 187, 225, 262, 300, 375"
+    And the heart rate zones end at "138, 151, 160, 170, 175, 180"
+    And the LTHR on Me reads "165 bpm"
+    When I press "Edit power zones"
+    Then the "me" screen is shown
+    And the power zone model is "Custom zones", "Custom"
+    And the page says "FTP 250 W"
+    And power zone 1 reads "Active Recovery" and "up to 137 W"
+    And the last power zone reads "Neuromuscular Power" and "from 376 W"
+    And the button "Save changes" is disabled
+    When I set the bound of power zone 3 to "230"
     Then the page says "Not saved yet."
-    And the button "Save" is enabled
-    When I press "Save"
+    And the button "Save changes" is enabled
+    When I press "Save changes"
     Then intervals.icu received 1 requests "PUT /api/v1/athlete/0/sport-settings/Ride"
-    And power zone 3 reads "Tempo", "92" and "up to 230 W"
-    And the button "Save" is disabled
+    And the power zones end at "137, 187, 230, 262, 300, 375"
 
-  Scenario: The header names the one data source of the profile, and its cog opens Data & connections
+  Scenario: The header names the one data source of the profile, and the whole oval opens Data & connections
     Given the secret store holds valid Strava tokens
     And the secret store holds a token for intervals.icu
     And the host has started
@@ -105,6 +117,7 @@ Feature: The Me page as a performance profile dashboard
     And the page shows no "Manage connections"
     And the page shows no "sync"
     And the page offers a "Data & connections" button
+    And the data source in the Me header is one button with no mark and one dot
     When I press "Data & connections"
     Then the "settings-connections" screen is shown in a dialog over the "main" screen
     And the tab "Data & connections" is selected
@@ -141,7 +154,10 @@ Feature: The Me page as a performance profile dashboard
     And I press "Profil"
     Then the screen shows the heading "Ich"
     And the page says "Leistungszonen"
-    And the page offers a "FTP erhöhen" button
-    And the page offers a "Leistungszone hinzufügen" button
+    And the page says "Herzfrequenzzonen"
+    And the page offers a "Leistung bearbeiten" button
     And the page offers a "Daten & Verbindungen" button
     And the Me header shows the data source "ridrs (dieses Gerät)" as "Lokal"
+    When I press "Leistung bearbeiten"
+    Then the page offers a "FTP erhöhen" button
+    And the page offers a "Änderungen speichern" button

@@ -20,4 +20,6 @@ export const de: Messages = {
   zone: (zone: number) => `Zone ${zone}`,
   climbCategory: (category) => (category === 'HC' ? 'HC' : `Kat. ${category}`),
   secondsShort: (seconds) => `${seconds} s`,
+  ftp: 'FTP',
+  lthr: 'LTHF',
 };

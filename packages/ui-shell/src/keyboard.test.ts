@@ -56,6 +56,18 @@ describe('keyboardNavigation', () => {
     expect(back).toHaveBeenCalledOnce();
   });
 
+  it('leaves all arrows to an ARIA slider, but not Escape', () => {
+    const slider = root.insertBefore(document.createElement('div'), last);
+    slider.setAttribute('role', 'slider');
+    slider.tabIndex = 0;
+    slider.focus();
+    expect(press(slider, 'ArrowRight')).toBe(false);
+    expect(press(slider, 'ArrowDown')).toBe(false);
+    expect(document.activeElement).toBe(slider);
+    press(slider, 'Escape');
+    expect(back).toHaveBeenCalledOnce();
+  });
+
   it('leaves all arrows to a select', () => {
     choice.focus();
     expect(press(choice, 'ArrowDown')).toBe(false);

@@ -1,9 +1,9 @@
 @ui
 Feature: The Me area shows and changes the chosen source's athlete profile
-  FTP, weight and maximum heart rate in the Me area are the chosen data source's (ADR 0075), not a preview of the
-  area: they are read from the profile of the source and changed through "athlete.profile.update",
-  which the host routes to the provider. A change is kept at once, handed to the next ride and
-  still there when ridrs restarts. Values the Me area kept in its own preview document before the
+  FTP, weight, LTHR and maximum heart rate in the Me area are the chosen data source's (ADR 0075), not a preview of the
+  area: they are read from the profile of the source and changed in the performance editor through
+  "athlete.profile.update", which the host routes to the provider. A change is kept once it is
+  saved (ADR 0142), handed to the next ride and still there when ridrs restarts. Values the Me area kept in its own preview document before the
   athlete profile existed are handed to the profile on this device once.
 
   Background:
@@ -13,20 +13,26 @@ Feature: The Me area shows and changes the chosen source's athlete profile
     And the main screen is 1400 px wide
     And the ridrs UI is shown
 
-  Scenario: Without values Me shows none and the first step starts from the usual ones
+  Scenario: Without values Me shows none, asks for them, and the first step starts from the usual ones
     When I press "Profile"
     Then the FTP reads "–"
     And the weight reads "–"
-    When I press "Raise FTP"
+    And the LTHR reads "–"
+    And the page says "Enter your FTP to see and set the power zones in watts."
+    And the page says "Enter your lactate threshold heart rate (LTHR)"
+    When I press "Enter LTHR"
+    And I press "Raise FTP"
     And I press "Raise Weight"
     Then the FTP reads "205 W"
     And the weight reads "75.5 kg"
 
-  Scenario: A change is kept in the profile on this device and handed to the next ride
+  Scenario: A saved change is kept in the profile on this device and handed to the next ride
     When I press "Profile"
+    And I press "Edit performance"
     And I press "Raise FTP"
     And I press "Raise Weight"
     And I press "Raise Weight"
+    And I press "Save changes"
     Then the latest athlete handed to the next ride is from "ridrs" with an FTP of 205 W and a weight of 76 kg
     When ridrs restarted
     And I reload the UI
@@ -38,12 +44,15 @@ Feature: The Me area shows and changes the chosen source's athlete profile
   Scenario: The maximum heart rate is changed in steps of 1 bpm and kept
     When I press "Profile"
     Then the maximum heart rate reads "–"
-    When I press "Raise Max HR"
+    When I press "Edit performance"
+    And I press "Raise Max HR"
     Then the maximum heart rate reads "186 bpm"
     When I press "Lower Max HR"
     And I press "Lower Max HR"
     Then the maximum heart rate reads "184 bpm"
-    And the athlete profile on this device keeps a maximum heart rate of 184 bpm
+    And the page says "The maximum heart rate changes no zones."
+    When I press "Save changes"
+    Then the athlete profile on this device keeps a maximum heart rate of 184 bpm
     When ridrs restarted
     And I reload the UI
     And I press "Profile"
@@ -58,7 +67,9 @@ Feature: The Me area shows and changes the chosen source's athlete profile
     And the weight reads "80.5 kg"
     And the latest athlete handed to the next ride is from "ridrs" with an FTP of 230 W and a weight of 80.5 kg
     And the Me area keeps no FTP and no weight of its own any more
-    When I press "Raise FTP"
+    When I press "Edit performance"
+    And I press "Raise FTP"
+    And I press "Save changes"
     And ridrs restarted
     And I reload the UI
     And I press "Profile"
@@ -100,9 +111,12 @@ Feature: The Me area shows and changes the chosen source's athlete profile
     And I press "Profile"
     Then the FTP reads "250 W"
     And the weight reads "90.0 kg"
-    And the button "Raise FTP" is disabled
+    And the page says "Fixture cloud cannot be changed here."
+    When I press "Edit performance"
+    Then the button "Raise FTP" is disabled
     And the button "Lower Weight" is disabled
     And the button "Raise Max HR" is disabled
+    And the button "Raise LTHR" is disabled
     And the page says "Fixture cloud cannot be changed here."
 
   Scenario: A source that cannot be read shows no values
@@ -114,7 +128,8 @@ Feature: The Me area shows and changes the chosen source's athlete profile
     And I press "Close"
     And I press "Profile"
     Then the FTP reads "–"
-    And the button "Raise FTP" is disabled
+    When I press "Edit performance"
+    Then the button "Raise FTP" is disabled
 
   Scenario: A remote source that only writes weight enables only the weight stepper and saves a draft
     Given the test data source writes only the weight
@@ -126,15 +141,17 @@ Feature: The Me area shows and changes the chosen source's athlete profile
     And I press "Profile"
     Then the FTP reads "250 W"
     And the weight reads "90.0 kg"
-    And the button "Raise FTP" is disabled
+    And the page says "Only weight can be changed on Fixture cloud."
+    When I press "Edit performance"
+    Then the button "Raise FTP" is disabled
     And the button "Raise Max HR" is disabled
-    And the button "Add Power zone" is disabled
     And the button "Raise Weight" is enabled
     And the button "Lower Weight" is enabled
     And the page says "Only weight can be changed on Fixture cloud."
     When I press "Raise Weight"
-    And I press "Save"
-    Then the weight reads "90.5 kg"
+    And I press "Save changes"
+    Then the "me" screen is shown
+    And the weight reads "90.5 kg"
     And the latest athlete handed to the next ride is from "fixture-cloud" with an FTP of 250 W and a weight of 90.5 kg
     When I press Back
     And I press "Settings"

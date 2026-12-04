@@ -69,6 +69,29 @@ export {
 } from './timeline.ts';
 export { MAX_PERCENT_FTP, MAX_REPEATS, validateWorkout } from './validate.ts';
 export {
+  boundOfEnd,
+  heartRateZonesForLthr,
+  type RecognizedZones,
+  recognizeZones,
+  replacesOwnBounds,
+  withZoneEnd,
+  withZoneShare,
+  ZONE_MODELS,
+  type ZoneKind,
+  type ZoneModel,
+  type ZoneModelId,
+  type ZoneModelStatus,
+  type ZoneModelZone,
+  type ZoneReference,
+  type ZoneTransition,
+  zoneEndRange,
+  zoneEndShare,
+  zoneEnds,
+  zoneModel,
+  zoneModelsOf,
+  zonesOfModel,
+} from './zone-models.ts';
+export {
   defaultHeartRateZones,
   defaultPowerZones,
   type TrainingZones,

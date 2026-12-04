@@ -37,7 +37,7 @@ Feature: The details of a workout
       | Z4 Threshold         | –           |
       | Z5 VO2 Max           | –           |
       | Z6 Anaerobic Capacity  | –         |
-      | Z7 Neuromuscular Power | –         |
+      | Z7 Neuromuscular       | –         |
     And the workout chart draws "Sweet Spot 3x12" in the variant "full" with an FTP of 250 W
 
   Scenario: The arrows step through the steps and the chart follows
