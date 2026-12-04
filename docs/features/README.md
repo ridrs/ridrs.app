@@ -11,3 +11,8 @@ What ridrs does, why it is hard and how it is solved, one feature per page. Each
 | [video2gpx](video2gpx.md) | A GPX track with the video's time for ride videos that have no GPS, from optical flow and the road network. |
 | [The trainer follows the road](trainer-control.md) | Gradient, surface, virtual gears and ERG on FTMS and Zwift trainers, from one closed formula and without feeding back into the physics. |
 | [A phone as the Bluetooth link](companion-bridge.md) | The companion app forwards raw Bluetooth traffic over Wi-Fi, paired by QR code, with both sides always agreeing on the state. |
+| [Physics at 100 Hz, rendering at the display's rate](physics.md) | Measured power moves a virtual rider in fixed logical steps, one plugin per force, and every display frame reads an interpolated state without driving it. |
+| [Values that arrive at their own rate](data-layers.md) | Every sensor's rate and freshness is learned, values are asked for at a time or a distance, and all estimation lives in two pure layers. |
+| [Structured workouts without loss](structured-workouts.md) | One canonical format for six workout formats, targets derived on replay, and a workout that halts and eases back in when the rider stops. |
+| [FIT without Garmin's SDK](fit-files.md) | An own FIT encoder and decoder, checked by the official SDK in tests only, so ridrs can stay open source. |
+| [Everything is a plugin](plugin-architecture.md) | 114 plugins that talk only through contracts, resolved and isolated by the core, with the boundaries checked on every lint. |

@@ -12,7 +12,7 @@ Where to find what. The structure and its reasons are in [ADR 0145](decisions/01
 
 ## What ridrs Does
 
-[Features](features/README.md), one page each: [deterministic replay](features/deterministic-replay.md), [video routes](features/video-routes.md), [video2gpx](features/video2gpx.md), [trainer control](features/trainer-control.md) and [the companion bridge](features/companion-bridge.md).
+[Features](features/README.md), one page each: [deterministic replay](features/deterministic-replay.md), [video routes](features/video-routes.md), [video2gpx](features/video2gpx.md), [trainer control](features/trainer-control.md), [the companion bridge](features/companion-bridge.md), [physics](features/physics.md), [the data layers](features/data-layers.md), [structured workouts](features/structured-workouts.md), [FIT files](features/fit-files.md) and [the plugin architecture](features/plugin-architecture.md).
 
 ## How It Works
 
