@@ -4,7 +4,7 @@
 
 ## What Riders Get
 
-- **An app that grows without breaking.** Devices, physics models, worlds, training platforms, screens and widgets are all plugins: 114 of them today. A new trainer protocol, a new resistance or a new platform is one more plugin, not a change to the rest.
+- **An app that grows without breaking.** Devices, physics models, worlds, training platforms, screens and widgets are all plugins: more than a hundred. A new trainer protocol, a new resistance or a new platform is one more plugin, not a change to the rest.
 - **Plugins the rider controls.** Settings › Plugins lists every plugin with a switch. A plugin packed as a ZIP is installed by dropping it onto the window, and the drop shows what it asks for before the rider lets go.
 - **One broken plugin does not take the app down.** It fails alone; what depends on it is blocked, everything else keeps running.
 - **The same core everywhere.** The headless app, the Mac and Android app and the replay run the same core and the same plugins, composed differently.
@@ -20,7 +20,7 @@
 
 **Contracts, not imports** ([core](../architecture/core.md), [AGENTS.md](../../AGENTS.md), rule 5):
 - A plugin is a folder with a `manifest.json` and an entry. The manifest is authoritative: id, version, types, the capabilities it `provides` and `requires`, `optionalRequires`, permissions, state and services. It is validated strictly with zod and semver.
-- Plugins talk only through **events** on a typed bus and **capabilities** in a registry, both defined in `@ridrs/contracts` (Apache-2.0, so anyone can write a plugin under any licence).
+- Plugins talk only through **events** on a typed bus and **capabilities** in a registry, both defined in `@ridrs/contracts` (Apache-2.0; independently developed plugins may choose their own licence where legally permissible, [LICENSING.md](../../LICENSING.md)).
 - The core knows no concrete plugin, event or file. Composition roots register the contracts and choose the plugins.
 
 **Resolution and lifecycle:**
@@ -52,7 +52,7 @@ Biome forbids wall-clock time and timers in simulation code. What import rules c
 
 ## Measured
 
-- **114 plugins,** composed into the headless app, the native app and the replay. A unit test reads every manifest and checks that no simulation plugin declares app state or services (`tests/unit/app-channels.test.ts`).
+- **More than a hundred plugins,** composed into the headless app, the native app and the replay. A unit test reads every manifest and checks that no simulation plugin declares app state or services (`tests/unit/app-channels.test.ts`).
 - **55 `dependency-cruiser` rules,** run with Biome and the link check on every `pnpm lint`.
 - **The core's guarantees have scenarios** in `tests/features/core/`: discovery, manifest validation, capability resolution, lifecycle and failure isolation, the event bus, subscriptions, settings, app state and services.
 - **Extension without change:** Phase 6 added gravity, the road and the environment as new plugins behind existing capabilities; `physics-engine` and `physics-total-resistance` were not changed ([physics](physics.md)).
