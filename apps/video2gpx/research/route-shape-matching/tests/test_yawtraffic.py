@@ -156,3 +156,22 @@ def test_wide_reference_when_suspects_take_out_the_near_pairs(tmp_path):
     st = M.pick_alternatives(str(f), suspects=sus)
     out = _read(f)
     assert out[300]["pick"] == "1" and st["replaced"] == 1
+
+
+def test_wide_reference_follows_a_braking_inside_the_suspects(tmp_path):
+    """A38: Amalfi 2493 s. Clean pairs at s before a 4 s suspect run and at 0.7 s after it; in the middle the road fit reads 0.3 s (many inliers) and
+    the vehicle's candidate reads 0.8 s, close to the line between the two sides. The road fit wins; a candidate the speed cannot reach (3 s) does not."""
+    s = 1.0e-4
+    rows = [_row(i, s if i <= 300 else 0.7 * s) for i in range(1, 601)]
+    road, car = M._alt_text([0.3 * s, 0, 0.1, 0, 0], 45, 0.3), M._alt_text([0.8 * s, 0, 0.1, 0, 0], 20, 0.35)
+    rows[300] = _row(301, 0.3 * s, rms=0.3, alts=";".join([road, car]))
+    rows[301] = _row(302, 3 * s, rms=0.35, alts=";".join([M._alt_text([3 * s, 0, 0.1, 0, 0], 50, 0.35), M._alt_text([2.9 * s, 0, 0.1, 0, 0], 30, 0.3)]))
+    f = tmp_path / "motion.csv"
+    _write(f, rows)
+    t = np.array([float(r[1]) for r in rows])
+    sus = np.abs(t - t[300]) <= 2.0
+    st = M.pick_alternatives(str(f), suspects=sus)
+    out = _read(f)
+    assert out[300]["pick"] == "0" and abs(float(out[300]["rel_speed"]) - 0.3 * s / DT) < 1e-9
+    assert out[301]["pick"] == "-2" and out[301]["rel_speed"] == ""
+    assert st["tube"] == 2

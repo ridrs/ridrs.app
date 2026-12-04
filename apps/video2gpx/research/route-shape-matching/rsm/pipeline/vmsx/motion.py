@@ -96,9 +96,16 @@ ALT_TOL = 0.3
 #: A run of suspects (`suspects` of `pick_alternatives`, A37) takes the clean pairs out of the reference; with fewer than 5 of them on both sides
 #: within ALT_REF_S the reference is looked for within ALT_REF_S_WIDE instead. Before, such a pair kept its plain fit (`pick` -1), and in a suspect
 #: run that is the vehicle: Amalfi LnUHU2pJVjA 1877.3-1878.3 s, a car passing close on the left, read 1.1-1.4 x the median instead of 0.45-0.5.
-#: Known cost: a reference over +-4 s smooths a real short braking too (Amalfi 2828, 2493, 4883 s: dips during oncoming traffic lifted; at 2828 s
-#: the frames show steady motion, the other two are unclear).
+#: A suspect pair that needed the wide reference is not matched to it (A38, 2026-12-04): a line interpolated over 4+ s cannot follow a real braking
+#: in between, and the vehicle's fit, close to the old speed, won while the road fit was dropped as the vehicle (Amalfi LnUHU2pJVjA frame 149453,
+#: 2493 s: braking into a tunnel with oncoming traffic, the portal arch grows 135 -> 200 -> 285 -> 380 px in 3 s, read flat at 7 m/s). Instead each
+#: side's clean pairs bound the speed: within ALT_TOL x the side's median plus ALT_TUBE_ACC x the video median per second from their median time;
+#: among the candidates inside both bounds (rms at most the pick's rms limit) the one with the most inliers wins; none inside: `pick` -2. Bounds that
+#: do not meet: the interpolated reference as before. Amalfi: 4 stretches move, 7.5 s; 2493, 2828 and 4883 s read the braking the frames show
+#: (4883 s: the camera stands at a corner while a van passes), the A37 pickup moves by 2 pairs (1-s speed 0.14 -> 0.17 x median). ALT_TUBE_ACC
+#: 0.25-0.6 give the same result there.
 ALT_REF_S_WIDE = 4.0
+ALT_TUBE_ACC = 0.3
 
 #: Running horizon (2026-11-20). On pass roads filmed from a car the camera holds level while the road tilts: the road's horizon wanders with the
 #: grade (Gotthard WBai5dLao38: focus of expansion −300 rows per unit grade, r −0.74, about 21 rows at 7 %), and the one calibrated row read the
@@ -662,12 +669,33 @@ def write_plain(src: str, dst: str, scale: float = 1.0) -> None:
         w.writerows(rows)
 
 
+def _tube_pick(al: list, s_rel: np.ndarray, tk: float, tc: np.ndarray, vc: np.ndarray, bi: np.ndarray, ai: np.ndarray, vmed: float, rms_lim: float):
+    """A38: the candidate of a suspect pair at time `tk` whose reference had to come from ALT_REF_S_WIDE. Each side with at least 5 clean pairs
+    (indices `bi` before, `ai` after into tc / vc) bounds the speed by ALT_TOL x its median + ALT_TUBE_ACC x `vmed` per second from its median time;
+    the candidate inside every bound with rms at most `rms_lim` and the most inliers. -> its index, None (no candidate inside: the vehicle), or
+    False (the bounds do not meet: the caller uses the interpolated reference)"""
+    lo, hi = -np.inf, np.inf
+    for idx in (bi[-5:] if len(bi) >= 5 else None, ai[:5] if len(ai) >= 5 else None):
+        if idx is None:
+            continue
+        v0, t0 = float(np.median(vc[idx])), float(np.median(tc[idx]))
+        w = ALT_TOL * max(abs(v0), 0.1 * vmed) + ALT_TUBE_ACC * vmed * abs(tk - t0)
+        lo, hi = max(lo, v0 - w), min(hi, v0 + w)
+    if lo > hi:
+        return False
+    inl = np.array([int(x[5]) for x in al])
+    rms = np.array([float(x[6]) for x in al])
+    ok = np.flatnonzero((s_rel >= lo) & (s_rel <= hi) & (rms <= rms_lim))
+    return int(ok[np.argmax(inl[ok])]) if len(ok) else None
+
+
 def pick_alternatives(csv_path: str, scale: float = 1.0, suspects: np.ndarray | None = None) -> dict:
     """rewrite `csv_path` in place: every pair with candidates (column `alts`) gets the candidate closest to the road speed around it (see ALT_REF_*),
     or keeps its plain fit (`pick` 0 / -1). A pair whose plain fit is not worse than the video's own level (ALT_TRIGGER_REL) keeps its plain fit
     (`pick` 0, counted as kept) and counts as clean. `scale`: frame height / 360, as for ALT_TRIGGER. A csv without the column is left as it is.
     `suspects` (bool per row, A37): traffic suspects, never clean pairs of the reference and never quiet; one whose candidates all miss the road
-    speed gets `pick` -2 and loses its fit. An earlier pick is undone first (`restore_plain`), so the result does not depend on it.
+    speed gets `pick` -2 and loses its fit; one that needed ALT_REF_S_WIDE is picked by `_tube_pick` (A38). An earlier pick is undone first
+    (`restore_plain`), so the result does not depend on it.
     -> counts (+ `trigger`, the rms limit in px, when it follows the video)"""
     with open(csv_path, newline='') as fh:
         rd = csv.reader(fh)
@@ -694,15 +722,17 @@ def pick_alternatives(csv_path: str, scale: float = 1.0, suspects: np.ndarray | 
     vmed = float(np.median(vc[vc > 0])) if (vc > 0).any() else 0.0
     out = dict(candidates=int(has.sum()), replaced=0, kept=int(quiet.sum()), none=0)
     if suspects is not None:
-        out.update(suspects=int(sus.sum()), vehicle=0)
+        out.update(suspects=int(sus.sum()), vehicle=0, tube=0)
     if restored:
         out['restored'] = restored
     if quiet.any():
         out['trigger'] = round(trig, 4)
         for k in np.flatnonzero(quiet):
             rows[k][ip] = '0'
+    rms_lim = max(ALT_TRIGGER * scale, trig)
     for k in np.flatnonzero(has & ~quiet):
         j = int(np.searchsorted(tc, t[k]))
+        wide = False
         for span in (ALT_REF_S, ALT_REF_S_WIDE):
             bi = np.arange(max(0, j - ALT_REF_N), j)
             bi = bi[tc[bi] >= t[k] - span]
@@ -710,22 +740,29 @@ def pick_alternatives(csv_path: str, scale: float = 1.0, suspects: np.ndarray | 
             ai = ai[tc[ai] <= t[k] + span]
             if len(bi) >= 5 or len(ai) >= 5:
                 break
+            wide = True
         r = rows[k]
         if len(bi) < 5 and len(ai) < 5:
             r[ip] = '-1'
             out['none'] += 1
             continue
-        if len(bi) >= 5 and len(ai) >= 5:
-            tb, ta = float(np.median(tc[bi])), float(np.median(tc[ai]))
-            vb, va = float(np.median(vc[bi])), float(np.median(vc[ai]))
-            ref = vb + (va - vb) * (t[k] - tb) / (ta - tb) if ta > tb else 0.5 * (va + vb)
-        else:
-            ref = float(np.median(vc[bi if len(bi) >= 5 else ai]))
         al = [x.split() for x in r[ia].split(';')]
         s_rel = np.array([float(x[0]) for x in al]) / dt_pair
-        err = np.abs(s_rel - ref)
-        best = int(np.argmin(err))
-        if err[best] > ALT_TOL * max(abs(ref), 0.1 * vmed):
+        best = _tube_pick(al, s_rel, t[k], tc, vc, bi, ai, vmed, rms_lim) if (wide and sus[k]) else False
+        if best is False:
+            if len(bi) >= 5 and len(ai) >= 5:
+                tb, ta = float(np.median(tc[bi])), float(np.median(tc[ai]))
+                vb, va = float(np.median(vc[bi])), float(np.median(vc[ai]))
+                ref = vb + (va - vb) * (t[k] - tb) / (ta - tb) if ta > tb else 0.5 * (va + vb)
+            else:
+                ref = float(np.median(vc[bi if len(bi) >= 5 else ai]))
+            err = np.abs(s_rel - ref)
+            best = int(np.argmin(err))
+            if err[best] > ALT_TOL * max(abs(ref), 0.1 * vmed):
+                best = None
+        else:
+            out['tube'] += 1
+        if best is None:
             if sus[k]:                  # the plain fit is the vehicle: no fit for gating; the candidates stay for the overlay
                 r[ip] = '-2'
                 for name in ('s', 'c', 'yaw', 'pitch', 'roll', 'rel_speed'):

@@ -177,7 +177,7 @@ class Run:
         # route_search: the U-turn rules of every grid and decode (C.UTURN, C.UTURN_PAR, DECISIONS A31/A32) are part of its hash: before 2026-11-27 they were not,
         # and a run with --resume after A32 reused the old route search and refine (Bregenzerwald TSI28rKLfec, Doren still 1.4 km off). Later steps follow by the chain.
         parts = dict(motion=[file_sig(P["video"]), C.VMS, C.F360, "motion3-pts", "pick_rel1", M_ALT.ALT_TRIGGER_REL, "alt_thr_rel1", M_ALT.ALT_NOISE_REF, M_ALT.ALT_THR_SLOPE,
-                             ["hz_run1", M_ALT.HZ_EVERY, M_ALT.HZ_WINDOW, M_ALT.HZ_SPAN, M_ALT.HZ_MIN_FOES, M_ALT.HZ_MAX_DEV], ["hz_gate1", M_ALT.HZ_GATE_SPAN], ["ref_wide1", M_ALT.ALT_REF_S_WIDE],
+                             ["hz_run1", M_ALT.HZ_EVERY, M_ALT.HZ_WINDOW, M_ALT.HZ_SPAN, M_ALT.HZ_MIN_FOES, M_ALT.HZ_MAX_DEV], ["hz_gate1", M_ALT.HZ_GATE_SPAN], ["ref_wide2", M_ALT.ALT_REF_S_WIDE, M_ALT.ALT_TUBE_ACC],
                              *([["extract1", EX_ALT.VERSION, EX_ALT.params(), VI_ALT.params()]] if C.MOTION_FROM_EXTRACT else []),
                              *([["hz_fixed1"], ["hz_spread1", C.HZ_SPREAD_IQR]] if P.get("horizon", "running") != "running" else [])],
                      rotation=[C.FAR, C.F_FAR, C.F_REF, "rotation3-pair-midpoints", C.ROT_BAND_OFF_VMS,
@@ -192,7 +192,7 @@ class Run:
                                    C.CUT_HARD_WIN_S, C.CUT_HARD_MIN_DIFF, C.CUT_HARD_IMP_MED, C.CUT_HARD_IMP_MAX, C.CUT_FADE_MAX_STD, C.CUT_FADE_DARK_MEAN, C.CUT_FADE_BRIGHT_MEAN,
                                    C.CUT_DISS_MIN_DIFF, C.CUT_DISS_MAX_EDIP, C.CUT_DISS_MAX_DEVC, C.CUT_DISS_MAX_DEVA, C.CUT_DISS_MIN_CGCOS, C.CUT_DISS_MIN_BOTHP,
                                    C.CUT_DISS_MAX_AIQR, C.CUT_DISS_MAX_PAN_PX, C.CUT_DISS_MIN_BIDIR, C.CUT_DISS_MIN_MEAN]] if (C.CUT_ON and C.CUT_TRANS_ON) else []), *still,
-                               *([["yawtraffic1", YT_ALT.DEV_PX, YT_ALT.REL, YT_ALT.FLOOR_PX, YT_ALT.MIN_RUN, YT_ALT.EXTEND_S, M_ALT.ALT_REF_S_WIDE]] if C.TRAFFIC_YAW_ON else [])],
+                               *([["yawtraffic1", YT_ALT.DEV_PX, YT_ALT.REL, YT_ALT.FLOOR_PX, YT_ALT.MIN_RUN, YT_ALT.EXTEND_S, M_ALT.ALT_REF_S_WIDE, "tube1", M_ALT.ALT_TUBE_ACC]] if C.TRAFFIC_YAW_ON else [])],
                      map=[P["bbox"], file_sig(P["pbf"]), P["vehicle"], C.CLASSES_BIKE, C.CLASSES_MOTOR, C.HMM_CAP_GB, "map1", *hint_map, *paths_map, *decoy_map],
                      route_search=[C.F_GRID, C.K_GRID, C.REFINE_K, C.REFINE_F, C.H, "search1", ["road4", C.ROAD_CONF_M, C.ROAD_CONF_CELLS, C.ROAD_CONF_DEG], C.CUT_PRIOR_SD_M, ["uturn1", C.UTURN, C.UTURN_PAR], *(["free_jump1"] if C.CUT_FREE_JUMP else []), *cons, *bike_cal, *odo, *bridge, *AN.hash_part(P), *HI_COST(P), *HI_FRAMES(P)],
                      plausibility=[C.N_FOREIGN, C.N_SHUFFLE, C.SEED0, C.VERDICT_CONFIDENT_MARGIN, P["decoys"], "plaus1"],
