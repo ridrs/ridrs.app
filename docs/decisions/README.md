@@ -159,6 +159,7 @@ How the decisions fit together, phase by phase and workstream by workstream: [ho
 | 0138 | [Gear Suitability in the Drivetrain Editor](0138-gear-suitability-in-the-drivetrain-editor.md) | proposed |
 | 0140 | [The Data Source in the Me Header, Connections in the Settings](0140-the-data-source-in-the-me-header-and-connections-in-the-settings.md) | proposed |
 | 0141 | [The Me Page Edited in Place, Saved from a Sticky Bar](0141-the-me-page-edited-in-place.md) | proposed |
+| 0142 | [Zone Models, One Zone Scale, and the Editors of Me](0142-zone-models-and-the-me-editors.md) | proposed |
 | 0143 | [A Route's Video Read Far Ahead in a Worker, and Frames Timed for the Display](0143-route-video-read-ahead-in-a-worker-and-frames-timed-for-the-display.md) | accepted |
 | 0144 | [A Route's Video Shown by a Native Layer on the Mac](0144-route-video-shown-by-a-native-layer-on-the-mac.md) | accepted |
 | 0145 | [Documentation for Developers and for Agents](0145-documentation-for-developers-and-for-agents.md) | proposed |

@@ -48,6 +48,6 @@ Features are developed in parallel, each in its own Git worktree. The main check
 The details live in [`docs/agents/`](docs/agents/README.md). Read the page before the task it covers:
 
 - [Recipes](docs/agents/recipes.md): a new plugin, capability, event, state topic, service, scenario, ADR or library. A new contract must be listed in every host, or it fails quietly. ADR numbers are taken across all branches.
-- [Environment](docs/agents/environment.md): running the native app, prerequisites, Android and the companion. `tauri dev` started from an agent's shell crashes on Bluetooth: the maintainer starts it. Never open a bundled `ridrs.app`.
+- [Environment](docs/agents/environment.md): running the native app, prerequisites, Android and the companion. Agents do not start the Mac app (macOS kills it on Bluetooth): the maintainer starts `tauri dev`. Never open a bundled `ridrs.app`. A silent exit 137 in a test run is a SIGKILL, mostly memory. Never stop processes by name.
 - [Debugging](docs/agents/debugging.md): the debug bridge (`pnpm debug:app`) and WebKit's pitfalls (30 Hz in Low Power Mode, outlines cut off on screen but not in the snapshot).
 - [Documentation](docs/agents/documentation.md): which pages a feature updates, and their form.
