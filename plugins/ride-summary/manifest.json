@@ -1,0 +1,16 @@
+{
+  "id": "ride-summary",
+  "name": "Ride Summary",
+  "version": "0.1.0",
+  "types": [
+    "recording"
+  ],
+  "provides": [],
+  "requires": [],
+  "entry": "index.ts",
+  "state": {
+    "owns": [
+      "ride.summary"
+    ]
+  }
+}

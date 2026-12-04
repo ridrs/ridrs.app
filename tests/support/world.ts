@@ -137,6 +137,7 @@ import {
   rideBriefingState,
   rideScreenshotCaptureState,
   rideScreenshotService,
+  rideSummaryState,
   routeCancelService,
   routeDownloaderCapability,
   routeDownloadOptionsService,
@@ -372,6 +373,7 @@ const TEST_STATES: readonly StateDefinition[] = [
   trainingUploadState,
   appLinkState,
   rideScreenshotCaptureState,
+  rideSummaryState,
   testOfferState,
   defineState('test.other', testOfferSchema),
 ];

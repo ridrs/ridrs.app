@@ -35,22 +35,11 @@ import { useLanguage, useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { messages } from './i18n/index.ts';
-import {
-  availableWorkouts,
-  offerOf,
-  type Refusal,
-  resolveAthlete,
-  resolveWorkoutForRide,
-  sameRideWorkout,
-  sameWorld,
-} from './menu-choice.ts';
+import { RideMenu } from './ride-menu.tsx';
 
 /** The screens this plugin moves between. */
 const MAIN = 'main';
 const ACTIVITY = 'activity';
-/** Screens of other plugins the activity menu opens, when they are there (ADR 0098, ADR 0108). */
-const SETTINGS = 'settings';
-const DEVICES = 'setup';
 
 /** The unified look (docs/design/unified), as tokens. Plugins share no code. */
 const COLORS = {
@@ -132,13 +121,6 @@ function durationLabel(ms: number): string {
   return hours > 0 ? `${hours}:${String(minutes).padStart(2, '0')}:${seconds}` : `${minutes}:${seconds}`;
 }
 
-/** Local civil date `YYYY-MM-DD` for filtering planned calendar entries from today onwards. */
-function localDate(now: number): string {
-  const at = new Date(now);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
-}
-
 /** A ride of the app state as the debriefing shows it; a deleted ride is none. */
 function recordingOf(key: string, ride: RecordingRide): [string, Recording][] {
   if (ride.state === 'failed') {
@@ -159,53 +141,6 @@ function recordingOf(key: string, ride: RecordingRide): [string, Recording][] {
     : [];
 }
 
-function ChoiceOption({
-  chosen,
-  disabled,
-  detail,
-  onPick,
-  children,
-}: {
-  readonly chosen: boolean;
-  readonly disabled?: boolean;
-  readonly detail?: string;
-  readonly onPick: () => void;
-  readonly children: string;
-}) {
-  return (
-    <li>
-      <button
-        type="button"
-        className="db-option"
-        aria-pressed={chosen}
-        aria-label={children}
-        aria-description={detail}
-        disabled={disabled}
-        onClick={onPick}
-      >
-        <span aria-hidden="true">{children}</span>
-        {detail ? <small aria-hidden="true">{detail}</small> : null}
-      </button>
-    </li>
-  );
-}
-
-function PickerList({
-  id,
-  label,
-  children,
-}: {
-  readonly id: 'workout' | 'route';
-  readonly label: string;
-  readonly children: ReactNode;
-}) {
-  return (
-    <ul className="db-options" data-picker={id} aria-label={label}>
-      {children}
-    </ul>
-  );
-}
-
 /**
  * The ride's session and everything the host reports about it. A component that mounts later
  * gets every ride of the run and the latest activity state, so values of an earlier ride are
@@ -213,7 +148,7 @@ function PickerList({
  */
 function useDebriefing(ctx: UiContext) {
   const [sessionId, setSessionId] = useState<string>();
-  // The ride is not ended yet: Menu paused it and opened the activity menu over it (ADR 0108).
+  // The ride is not ended yet: Menu opened the ride menu over it, and it goes on (ADR 0147).
   const [open, setOpen] = useState(false);
   const [world, setWorld] = useState<RideWorld>();
   const [workout, setWorkout] = useState<RideWorkout>();
@@ -288,252 +223,6 @@ function useDebriefing(ctx: UiContext) {
   };
 }
 
-function ActivityMenuBody({
-  ctx,
-  world,
-  workout,
-  rideFtp,
-  onFinish,
-}: {
-  readonly ctx: UiContext;
-  readonly world: RideWorld | undefined;
-  readonly workout: RideWorkout | undefined;
-  readonly rideFtp: number | undefined;
-  readonly onFinish: () => void;
-}) {
-  const text = useMessages(ctx, messages);
-  const language = useLanguage(ctx);
-  const offers = useStateEntries(ctx, routeOfferState);
-  const libraries = useStateEntries(ctx, trainingLibraryState);
-  const calendars = useStateEntries(ctx, trainingCalendarState);
-  const profiles = useStateEntries(ctx, athleteProfileState);
-  const choices = useStateEntries(ctx, dataSourceState);
-  const bin = useStateEntries(ctx, trashItemState);
-
-  const root = useRef<HTMLElement>(null);
-  const continueButton = useRef<HTMLButtonElement>(null);
-  const focusNext = useRef<'continue' | 'workout-trigger' | 'route-trigger' | 'pick-workout' | 'pick-route'>(
-    undefined,
-  );
-  const [editing, setEditing] = useState<'workout' | 'route'>();
-  const [problem, setProblem] = useState<Refusal>();
-
-  const back = useRef(() => {});
-  back.current = () => {
-    if (editing) {
-      focusNext.current = editing === 'workout' ? 'workout-trigger' : 'route-trigger';
-      setEditing(undefined);
-      setProblem(undefined);
-      return;
-    }
-    ctx.leave();
-  };
-  useEffect(() => ctx.onBack(() => back.current()), [ctx]);
-
-  useEffect(() => {
-    const next = focusNext.current;
-    focusNext.current = undefined;
-    if (next === 'continue' || next === undefined) {
-      if (!editing) continueButton.current?.focus();
-      return;
-    }
-    const section = root.current;
-    if (next === 'workout-trigger' || next === 'route-trigger') {
-      section?.querySelector<HTMLElement>(`[data-focus="${next}"]`)?.focus();
-      return;
-    }
-    const picker = next === 'pick-workout' ? 'workout' : 'route';
-    const target =
-      section?.querySelector<HTMLElement>(`[data-picker="${picker}"] [aria-pressed="true"]:not(:disabled)`) ??
-      section?.querySelector<HTMLElement>(`[data-picker="${picker}"] button:not(:disabled)`);
-    target?.focus();
-  });
-
-  const athlete = useMemo(
-    () => resolveAthlete(profiles, choices, rideFtp),
-    [profiles, choices, rideFtp],
-  );
-  const workoutChoices = useMemo(
-    () => availableWorkouts(libraries, withoutBinned(calendars, bin), localDate(Date.now())),
-    [libraries, calendars, bin],
-  );
-  const sortedOffers = useMemo(
-    () => [...offers.values()].sort((a, b) => a.title.localeCompare(b.title)),
-    [offers],
-  );
-  const activeOffer = useMemo(() => offerOf(world, offers.values()), [world, offers]);
-
-  const onPickWorkout = (choice: RideWorkout | undefined) => {
-    if (!choice) {
-      setProblem(undefined);
-      setEditing(undefined);
-      focusNext.current = 'continue';
-      ctx.events.publish(activityWorkoutRequestedEvent, {});
-      return;
-    }
-    const resolved = resolveWorkoutForRide(choice, athlete);
-    if (!resolved.ok) {
-      setProblem(resolved.refusal);
-      return;
-    }
-    setProblem(undefined);
-    setEditing(undefined);
-    focusNext.current = 'continue';
-    ctx.events.publish(activityWorkoutRequestedEvent, { workout: resolved.ride });
-  };
-
-  const onPickWorld = (next: RideWorld | undefined) => {
-    setEditing(undefined);
-    focusNext.current = 'continue';
-    ctx.events.publish(activityWorldRequestedEvent, next ? { world: next } : {});
-  };
-
-  const workoutName = workout?.workout.name ?? text.noWorkout;
-  const routeName = world ? (activeOffer?.title ?? world.route ?? text.freeRide) : text.freeRide;
-
-  return (
-    <main ref={root} className="db-screen" data-testid="debriefing">
-      <style>{CSS}</style>
-      <h1>{text.menuTitle}</h1>
-
-      <div className="db-actions">
-        <button
-          ref={continueButton}
-          type="button"
-          className="db-button db-primary"
-          onClick={() => ctx.leave()}
-        >
-          {text.continueRide}
-        </button>
-        <button type="button" className="db-button" onClick={onFinish}>
-          {text.finishRide}
-        </button>
-      </div>
-
-      <section className="db-section" aria-label={text.workout} data-testid="activity-menu-workout">
-        <div className="db-section-head">
-          <div className="db-section-info">
-            <span className="db-section-label">{text.workout}</span>
-            <p className="db-section-value">{workoutName}</p>
-          </div>
-          <button
-            type="button"
-            className="db-button"
-            data-focus="workout-trigger"
-            onClick={() => {
-              const next = editing === 'workout' ? undefined : 'workout';
-              setEditing(next);
-              setProblem(undefined);
-              focusNext.current = next ? 'pick-workout' : 'workout-trigger';
-            }}
-          >
-            {workout ? text.changeWorkout : text.loadWorkout}
-          </button>
-        </div>
-        {problem ? (
-          <p className="db-note db-warn" role="alert">
-            {text.refusal[problem]}
-          </p>
-        ) : null}
-        {editing === 'workout' ? (
-          <PickerList id="workout" label={text.workout}>
-            <ChoiceOption chosen={workout === undefined} onPick={() => onPickWorkout(undefined)}>
-              {text.noWorkout}
-            </ChoiceOption>
-            {workoutChoices.planned.length > 0 ? (
-              <li className="db-group" aria-hidden="true">
-                {text.planned}
-              </li>
-            ) : null}
-            {workoutChoices.planned.map((each) => (
-              <ChoiceOption
-                key={each.key}
-                chosen={sameRideWorkout(workout, each.ride)}
-                detail={each.date}
-                onPick={() => onPickWorkout(each.ride)}
-              >
-                {each.name}
-              </ChoiceOption>
-            ))}
-            {workoutChoices.library.length > 0 ? (
-              <li className="db-group" aria-hidden="true">
-                {text.library}
-              </li>
-            ) : null}
-            {workoutChoices.library.map((each) => (
-              <ChoiceOption
-                key={each.key}
-                chosen={sameRideWorkout(workout, each.ride)}
-                onPick={() => onPickWorkout(each.ride)}
-              >
-                {each.name}
-              </ChoiceOption>
-            ))}
-          </PickerList>
-        ) : null}
-      </section>
-
-      <section className="db-section" aria-label={text.route} data-testid="activity-menu-route">
-        <div className="db-section-head">
-          <div className="db-section-info">
-            <span className="db-section-label">{text.route}</span>
-            <p className="db-section-value">{routeName}</p>
-          </div>
-          <button
-            type="button"
-            className="db-button"
-            data-focus="route-trigger"
-            onClick={() => {
-              const next = editing === 'route' ? undefined : 'route';
-              setEditing(next);
-              focusNext.current = next ? 'pick-route' : 'route-trigger';
-            }}
-          >
-            {text.changeRoute}
-          </button>
-        </div>
-        {editing === 'route' ? (
-          <PickerList id="route" label={text.route}>
-            <ChoiceOption chosen={world === undefined} onPick={() => onPickWorld(undefined)}>
-              {text.freeRide}
-            </ChoiceOption>
-            {sortedOffers.map((each) => {
-              const ready = each.availability.state === 'ready';
-              const km = `${localizeNumber((each.distance / 1000).toFixed(1), language)} km`;
-              return (
-                <ChoiceOption
-                  key={each.id}
-                  chosen={sameWorld(world, each.world)}
-                  disabled={!ready}
-                  detail={ready ? km : `${km} · ${text.notDownloaded}`}
-                  onPick={() => onPickWorld(each.world)}
-                >
-                  {each.title}
-                </ChoiceOption>
-              );
-            })}
-          </PickerList>
-        ) : null}
-      </section>
-
-      {ctx.hasScreen(SETTINGS) || ctx.hasScreen(DEVICES) ? (
-        <nav className="db-more" aria-label={text.more}>
-          {ctx.hasScreen(DEVICES) ? (
-            <button type="button" className="db-button db-quiet" onClick={() => ctx.navigate(DEVICES)}>
-              {text.devices}
-            </button>
-          ) : null}
-          {ctx.hasScreen(SETTINGS) ? (
-            <button type="button" className="db-button db-quiet" onClick={() => ctx.navigate(SETTINGS)}>
-              {text.settings}
-            </button>
-          ) : null}
-        </nav>
-      ) : null}
-    </main>
-  );
-}
-
 function DebriefingView({ ctx }: { readonly ctx: UiContext }) {
   const text = useMessages(ctx, messages);
   const language = useLanguage(ctx);
@@ -569,7 +258,7 @@ function DebriefingView({ ctx }: { readonly ctx: UiContext }) {
   );
   const labelOf = (account: TrainingAccount): string => account.label ?? account.service;
 
-  // Ends the ride once, when Finish ride in the activity menu transitions to Ride finished (ADR 0108).
+  // Ends the ride once, when Finish ride in the ride menu transitions to Ride finished (ADR 0108).
   const [ended, setEnded] = useState(false);
   const going = open && !ended;
 
@@ -674,13 +363,7 @@ function DebriefingView({ ctx }: { readonly ctx: UiContext }) {
 
   if (going) {
     return (
-      <ActivityMenuBody
-        ctx={ctx}
-        world={world}
-        workout={workout}
-        rideFtp={rideFtp}
-        onFinish={endRide}
-      />
+      <RideMenu ctx={ctx} sessionId={sessionId} world={world} workout={workout} rideFtp={rideFtp} onFinish={endRide} />
     );
   }
 

@@ -72,6 +72,7 @@ The recorder observes the bus ([recording-and-replay.md](recording-and-replay.md
 | `recording-session` | `recording.ride`, `recording.recoverable` (session) | `recording.finish` (`recording.recoverable`), `recording.delete` (`recording.ride`) | `ui-debriefing`, `ui-ride-recovery`, `export-fit`, `planner-intervals-icu` |
 | native composition root | — | `recording.continue` (`provideService`) | `ui-ride-recovery` |
 | `export-fit` | `export.fit` (session); watches `recording.ride` | — | `ui-debriefing` |
+| `ride-summary` | `ride.summary` (session, ADR 0147): the ride so far, from its events; only the latest session | — | `ui-debriefing` |
 | device plugins (`@ridrs/ble-peripheral`) | `device.status` (`<plugin id>/<kind>/<n>`) | `device.connect`, `device.forget`, `device.discover` (`device.status`) | `ui-devices` |
 | `transport-ble-bridge` | `bridge.state`, `bridge.companions`, `bridge.pairing` (plugin id) | `bridge.pair`, `bridge.connect`, `bridge.disconnect`, `bridge.forget` | `ui-devices`, `ui-bridge-pairing` |
 | `ui-next-ride` | `ride.next` (`next`, ADR 0096, ADR 0123); kept as the user document `next-ride`, cleared by a finished ride that rode it, its workout filled and let go by the plan; watches `data.source`, `training.calendar`, `training.history`, `trash.item` | `ride.next-set` (`ride.next`) | `ui-next-ride`, `ui-workout-details` |

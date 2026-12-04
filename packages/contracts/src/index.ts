@@ -530,6 +530,7 @@ export {
   videoRefinementState,
   videoRefineService,
 } from './refine.ts';
+export { type RideSummary, rideSummarySchema, rideSummaryState } from './ride-summary.ts';
 export {
   cardPicture,
   type RouteDownload,

@@ -9,7 +9,7 @@ import {
 } from '@ridrs/contracts';
 import type { UiComponent, UiContext } from '@ridrs/ui-sdk';
 import { useMessages } from '@ridrs/ui-sdk/react';
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { type BridgeStatus, describeDevices, overall, type Readings } from './devices.ts';
 import { messages } from './i18n/index.ts';
@@ -90,11 +90,21 @@ function StatusAction({ ctx }: { readonly ctx: UiContext }) {
 }
 
 function Setup({ ctx }: { readonly ctx: UiContext }) {
-  // A ride started elsewhere (a second window) leads into the ride, as on the main screen.
+  // The page beneath: the ride itself when the ride menu opened the devices over it (ADR 0147).
+  const page = useRef<string>(undefined);
+  useEffect(
+    () =>
+      ctx.onNavigated((_, beneath) => {
+        page.current = beneath;
+      }),
+    [ctx],
+  );
+  // A ride started elsewhere (a second window) leads into the ride, as on the main screen; over
+  // the ride, the devices stay until the rider goes back to the ride menu.
   useEffect(
     () =>
       ctx.events.subscribe(activityStateChangedEvent, ({ payload }) => {
-        if (payload.state === 'running') {
+        if (payload.state === 'running' && page.current !== 'activity') {
           ctx.navigate('activity');
         }
       }),

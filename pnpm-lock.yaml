@@ -904,6 +904,15 @@ importers:
         specifier: workspace:*
         version: link:../../packages/recording
 
+  plugins/ride-summary:
+    dependencies:
+      '@ridrs/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@ridrs/workout':
+        specifier: workspace:*
+        version: link:../../packages/workout
+
   plugins/route-download-jobs:
     dependencies:
       '@ridrs/contracts':

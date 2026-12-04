@@ -2,7 +2,7 @@
 
 # ADR 0108: Activity Menu over the Ride and Two-Step Finish
 
-Status: accepted on 2026-11-24. Amends [ADR 0098](0098-debriefing-in-a-dialog-over-the-ride.md) and [ADR 0064](0064-ride-debriefing-and-activity-upload.md).
+Status: accepted on 2026-11-24; the menu no longer pauses the ride and became a live dashboard with [ADR 0147](0147-the-ride-menu-as-a-live-dashboard.md). Amends [ADR 0098](0098-debriefing-in-a-dialog-over-the-ride.md) and [ADR 0064](0064-ride-debriefing-and-activity-upload.md).
 
 ## Context
 

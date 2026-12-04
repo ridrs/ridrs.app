@@ -45,6 +45,9 @@ Feature: Start a ride and see power and cadence
     When I start a free ride
     Then the app keeps the screen awake
     When I press "Menu"
+    Then the app keeps the screen awake
+    When I press "Back to ride"
+    And I press "Pause"
     Then the app lets the screen sleep
 
   Scenario: The platform's back button goes back, like Escape

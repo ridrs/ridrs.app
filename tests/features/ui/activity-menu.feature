@@ -1,15 +1,15 @@
 @ui @training @structured-workouts @fake-timers
 Feature: Loading and switching workouts and routes in the activity menu
-  During a ride the rider opens the activity menu with Menu to load a workout into a free ride,
+  During a ride the rider opens the ride menu with Menu to load a workout into a free ride,
   switch to another workout, clear the active workout, or switch to another downloaded route
-  (ADR 0108). Every choice enters the simulation bus as a ride input, so the HUD and trainer targets
+  (ADR 0108). The workout and the route are one card each that opens its choice (ADR 0147). Every choice enters the simulation bus as a ride input, so the HUD and trainer targets
   follow at once and a replay of the recorded ride reproduces the exact targets and states.
 
   Here intervals.icu, the browser and the secret store are simulated. It is Wednesday 4 November
   2026.
 
   Background:
-    Given the ridrs plugins "activity-session, recording-session, export-fit, workout-player, control-erg, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-briefing, ui-route-profile, ui-activity-screen, ui-debriefing, ui-hud, ui-widget-workout, ui-workout-chart, ui-settings, ui-area-me, profile-local, planner-intervals-icu, ui-training-plan, ui-next-ride" together with the simulated intervals.icu
+    Given the ridrs plugins "activity-session, recording-session, export-fit, workout-player, control-erg, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-briefing, ui-route-profile, ui-activity-screen, ui-debriefing, ride-summary, ui-hud, ui-widget-workout, ui-workout-chart, ui-settings, ui-area-me, profile-local, planner-intervals-icu, ui-training-plan, ui-next-ride" together with the simulated intervals.icu
     And the briefing fixture routes are installed
     And a test device plugin "test-device"
     And intervals.icu knows the athlete "Alex Rider" with an FTP of 250 W and a weight of 72 kg
@@ -32,28 +32,28 @@ Feature: Loading and switching workouts and routes in the activity menu
     And "test-device" delivers only power 200 W every 0.25 s for 10 seconds
     And I press "Menu"
     Then the debriefing shows "No workout"
-    And the debriefing offers "Load workout"
-    When I press "Load workout"
+    When I press "Workout"
     And I press "Sweet Spot 2x5"
     Then the debriefing shows "Sweet Spot 2x5"
-    And the debriefing offers "Change workout"
-    When I press "Continue ride"
+    And the focus is on "Workout"
+    When I press "Back to ride"
     Then the workout HUD shows the name "Sweet Spot 2x5"
     And the latest target power is 125 W
     When "test-device" delivers only power 200 W every 0.25 s for 65 seconds
     Then the workout HUD shows the step "2/2"
     And the latest target power is 225 W
     When I press "Menu"
-    And I press "Change workout"
+    Then the ride performance chart draws "target power"
+    When I press "Workout"
     And I press "Tempo Spin"
-    And I press "Continue ride"
+    And I press "Back to ride"
     Then the workout HUD shows the name "Tempo Spin"
     And the workout HUD shows the step "1/1"
     And the latest target power is 200 W
     When I press "Menu"
-    And I press "Change workout"
+    And I press "Workout"
     And I press "No workout"
-    And I press "Continue ride"
+    And I press "Back to ride"
     Then the workout HUD is not shown
     And the latest target power is off
     When I press "Menu"
@@ -71,22 +71,21 @@ Feature: Loading and switching workouts and routes in the activity menu
     When I start a free ride
     And I press "Menu"
     Then the debriefing shows "Free ride"
-    And the debriefing offers "Change route"
-    When I press "Change route"
+    When I press "Route"
     Then the route choice "Not here yet" in the activity menu is disabled
     When I press "Short loop"
     Then the debriefing shows "Short loop"
-    When I press "Continue ride"
+    When I press "Back to ride"
     Then the ride takes place on the landscape "fixture-briefing/landscape" along the route "short-loop"
     When I press "Menu"
-    And I press "Change route"
+    And I press "Route"
     And I press "Long coast"
-    And I press "Continue ride"
+    And I press "Back to ride"
     Then the ride takes place on the landscape "fixture-briefing/landscape" along the route "long-coast"
     When I press "Menu"
-    And I press "Change route"
+    And I press "Route"
     And I press "Free ride"
-    And I press "Continue ride"
+    And I press "Back to ride"
     Then the ride has no world
     When I press "Menu"
     And I press "Finish ride"
@@ -104,7 +103,9 @@ Feature: Loading and switching workouts and routes in the activity menu
     And I start a free ride
     And I press "Menu"
     Then the debriefing shows "Aktivitätsmenü"
-    And the debriefing offers "Weiterfahren", "Fahrt beenden", "Workout laden" and "Strecke wechseln"
+    And the debriefing offers "Zurück zur Fahrt" and "Fahrt beenden"
+    And the page offers a "Workout" button
+    And the page offers a "Strecke" button
     When I press "Fahrt beenden"
     Then the debriefing shows "Fahrt beendet"
     And the debriefing offers "Speichern" and "Löschen"

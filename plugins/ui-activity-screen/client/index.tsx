@@ -87,11 +87,12 @@ const CONTROLS_CSS = `
 .as-dialog { position: absolute; inset: 0; display: grid; place-items: center; padding: 40px;
   background: rgb(4 8 16 / .66); backdrop-filter: blur(6px); }
 .as-dialog[hidden] { display: none; }
-.as-dialog-panel { position: relative; display: flex; flex-direction: column; width: min(960px, 100%);
-  max-height: 100%; overflow: hidden; border: 1px solid var(--ridrs-line); border-radius: var(--ridrs-radius-lg);
+/* One frame for the ride menu and the screens it opens, so it keeps its size between them. */
+.as-dialog-panel { position: relative; display: flex; flex-direction: column; width: min(1400px, 100%);
+  height: min(880px, 100%); max-height: 100%; overflow: hidden; border: 1px solid var(--ridrs-line); border-radius: var(--ridrs-radius-lg);
   background: var(--ridrs-bg); box-shadow: var(--ridrs-edge), 0 24px 64px rgb(0 0 0 / .5); }
 .as-dialog-panel:focus { outline: none; }
-.as-dialog-body { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; overflow: auto; }
+.as-dialog-body { flex: 1 1 auto; display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; overflow: auto; }
 .as-dialog-close { position: absolute; top: 16px; right: 16px; z-index: 1; width: 40px; height: 40px;
   padding: 0; border: 0; box-shadow: var(--ridrs-edge); border-radius: 50%; background: var(--ridrs-card-quiet);
   color: var(--ridrs-text); cursor: pointer; }
@@ -162,7 +163,7 @@ function Control({
  * The dialog over the ride. While it is open the ride beneath it is inert, so the arrows stay in
  * the dialog (AGENTS.md rule 12). It takes the focus unless the screen in it already took it (the
  * debriefing focuses Save) and gives it back to Finish ride once it closes. The debriefing has its
- * own way back to the ride (Continue ride); the settings and the devices get Close.
+ * own way back to the ride (Back to ride, and its own Close); the settings and the devices get Close.
  */
 function Dialog({
   ctx,
@@ -226,8 +227,6 @@ function ActivityScreenView({ ctx }: { readonly ctx: UiContext }) {
   // The screen in the dialog over the ride, if one is open.
   const [over, setOver] = useState<string>();
   const state = useRef<string>(undefined);
-  // Finish ride paused a running ride for its debriefing: going back to the ride resumes it.
-  const pausedForDebriefing = useRef(false);
 
   // Back never ends a ride by accident: it offers Finish ride, which Enter then confirms.
   useEffect(() => ctx.onBack(() => finish.current?.focus()), [ctx]);
@@ -275,8 +274,8 @@ function ActivityScreenView({ ctx }: { readonly ctx: UiContext }) {
   );
 
   // Leaving the settings or the devices leads back to the debriefing; leaving the debriefing
-  // leads back to the ride, which goes on if Finish ride paused it. A ride that is ended has no
-  // way back: it stays in its debriefing.
+  // leads back to the ride, which never stopped (ADR 0147). A ride that is ended has no way back:
+  // it stays in its debriefing.
   useLayoutEffect(() => {
     let previous: string | undefined;
     let fromDebriefing = false;
@@ -302,29 +301,21 @@ function ActivityScreenView({ ctx }: { readonly ctx: UiContext }) {
         queueMicrotask(() => ctx.navigate(DEBRIEFING));
         return;
       }
-      if (before === DEBRIEFING && pausedForDebriefing.current && state.current === 'paused') {
-        ctx.events.publish(activityResumeRequestedEvent, {});
-      }
-      pausedForDebriefing.current = false;
       fromDebriefing = false;
     });
   }, [ctx]);
 
-  // Finish ride stops the ride where it is and asks what becomes of it: the debriefing ends it
-  // (Save or Delete) or leads back to it. Without a debriefing the ride ends at once.
+  // Menu opens the ride menu over the ride, which goes on (ADR 0147): it is no pause menu. Without
+  // a debriefing, Finish ride ends the ride at once.
   const onFinish = () => {
     if (!ctx.hasScreen(DEBRIEFING)) {
       ctx.events.publish(activityFinishRequestedEvent, {});
       return;
     }
-    if (state.current === 'running') {
-      pausedForDebriefing.current = true;
-      ctx.events.publish(activityPauseRequestedEvent, {});
-    }
     ctx.navigate(DEBRIEFING);
   };
 
-  // At commit as well: Finish ride needs to know whether the ride runs.
+  // At commit as well: a ride that ends while the menu is closed goes to its debriefing.
   useLayoutEffect(
     () =>
       ctx.events.subscribe(activityStateChangedEvent, ({ payload }) => {

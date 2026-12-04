@@ -121,6 +121,7 @@ import {
   rideBriefingState,
   rideScreenshotCaptureState,
   rideScreenshotService,
+  rideSummaryState,
   routeCancelService,
   routeDownloaderCapability,
   routeDownloadOptionsService,
@@ -333,6 +334,7 @@ const STATES: readonly StateDefinition[] = [
   trainingUploadState,
   appLinkState,
   rideScreenshotCaptureState,
+  rideSummaryState,
   videoViewState,
 ];
 

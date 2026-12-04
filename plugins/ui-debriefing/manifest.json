@@ -19,7 +19,9 @@
     "events": {
       "subscribe": [
         "activity.athlete",
-        "activity.state-changed"
+        "activity.state-changed",
+        "metric.heart-rate",
+        "metric.power"
       ],
       "publish": [
         "activity.finish-requested",
@@ -35,6 +37,7 @@
       "data.upload-targets",
       "export.fit",
       "recording.ride",
+      "ride.summary",
       "route.offer",
       "training.account",
       "training.calendar",
@@ -46,6 +49,10 @@
       "recording.delete",
       "training.connect",
       "training.upload"
+    ],
+    "uses": [
+      "ui.route-profile",
+      "ui.workout-chart"
     ]
   }
 }
