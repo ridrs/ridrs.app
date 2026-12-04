@@ -790,7 +790,8 @@ async function uploadActivity(env: Env, sessionId: string, file: string): Promis
   form.append('data_type', 'fit');
   // The relay's links name a ride by this form of the session id (ADR 0079).
   form.append('external_id', linkIdOf(sessionId));
-  form.append('trainer', '1');
+  // No `trainer` flag: Strava would take the ride for one without GPS and hide its route and
+  // elevation; `sport_type` alone marks it as virtual (ADR 0116, amendment of 2026-12-04).
   form.append('sport_type', 'VirtualRide');
   // The platform encodes the multipart body and its boundary.
   const encoded = new Request(SITE, { method: 'POST', body: form });

@@ -42,7 +42,7 @@ Strava's API v3 differs from `intervals.icu` in four architectural ways:
 - **`training.upload` keys** become `uploadKey(service, sessionId)` (`${service}:${sessionId}`) so multiple plugins report upload progress for the same `sessionId` without ownership conflict; `TrainingAccount` gains optional `label`.
 - **Upload target choice.** `dataUploadTargetsState` (`data.upload-targets`, key `'targets'`, `{ disabled: ProviderId[] }`) and `dataToggleUploadService` (`data.toggle-upload`), owned by `ui-settings` and persisted in `data-sources`, let the rider toggle upload providers in a **"Ride uploads"** row of chips on the Settings page. Every account in `training.account` defaults to enabled unless unchecked.
 - **Debriefing.** `ui-debriefing` uploads to all enabled connected targets in parallel once the FIT file is ready, closes to `main` when all enabled targets reach `uploaded`, retries only un-uploaded targets on **Try again**, and offers per-service **Reconnect \<label\>** on `token-rejected`.
-- **Async Strava upload.** `planner-strava` posts FIT `multipart/form-data` (`file`, `data_type: 'fit'`, `external_id: linkIdOf(sessionId)`, `trainer: '1'`, `sport_type: 'VirtualRide'`) to `POST /api/v3/uploads` and polls `GET /api/v3/uploads/{id_str}` until `activity_id` is assigned (`uploaded`), Strava reports a duplicate of an existing activity (`uploaded`), or processing fails (`rejected`).
+- **Async Strava upload.** `planner-strava` posts FIT `multipart/form-data` (`file`, `data_type: 'fit'`, `external_id: linkIdOf(sessionId)`, `sport_type: 'VirtualRide'`; no `trainer` flag, see the amendment) to `POST /api/v3/uploads` and polls `GET /api/v3/uploads/{id_str}` until `activity_id` is assigned (`uploaded`), Strava reports a duplicate of an existing activity (`uploaded`), or processing fails (`rejected`).
 
 ### 5. Completed Rides, Branding, Request Budget & Relay Webhooks
 
@@ -64,3 +64,11 @@ The decision ships in two steps, each with its scenarios first (AGENTS.md rules 
 2. **History and webhook delivery** (follow-up): `training.history` from Strava with the cross-provider merge in the calendar, the device registration with the relay, and the pickup of `STRAVA_ACTIVITY_*` and `STRAVA_DEAUTHORIZED` events.
 
 The Strava API application of ridrs has the client id `301316` (`CLIENT_ID` in `planner-strava`, `STRAVA_CLIENT_ID` in `web/wrangler.toml`).
+
+## Amendment (decided by the maintainer on 2026-12-04)
+
+**No trainer flag on the Strava upload.** Changes "Async Strava upload" in section 4.
+
+- *Context.* Rides uploaded with `trainer: '1'` showed neither the route nor the elevation on Strava, although their FIT files hold a position and an altitude every second (checked on a 58 km ride on the Amalfi coast). Strava reads the flag as a ride on a trainer without GPS; the developer forum reports the map hidden with it and shown without it. A FIT file Zwift uploaded has the same sport (cycling), sub-sport (virtual activity), positions and altitude as ridrs', and its rides keep their map and elevation on Strava.
+- *Decision.* `planner-strava` posts `file`, `data_type: 'fit'`, `external_id` and `sport_type: 'VirtualRide'`, without `trainer`. `sport_type` alone marks the ride as virtual. `upload-to-strava.feature` checks that the flag is absent.
+- *Consequences.* Rides uploaded before keep the flag; on Strava they are fixed by deleting the activity and uploading its FIT file again.

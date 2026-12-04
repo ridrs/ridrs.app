@@ -297,7 +297,7 @@ Given('Strava cannot process uploaded files', function (this: RidrsWorld) {
 });
 
 Then(
-  "Strava received the ride's FIT file as a virtual trainer ride with the session as its external id",
+  "Strava received the ride's FIT file as a virtual ride without the trainer flag, with the session as its external id",
   async function (this: RidrsWorld) {
     const sim = simulatedStrava(this);
     const { fit } = await rideFiles(this);
@@ -307,7 +307,7 @@ Then(
     const session = this.stateValues<{ sessionId: string }>(exportFitState.id).at(-1);
     assert.equal(upload?.externalId, linkIdOf(session?.sessionId ?? ''));
     assert.equal(upload?.dataType, 'fit');
-    assert.equal(upload?.trainer, '1');
+    assert.equal(upload?.trainer, null);
     assert.equal(upload?.sportType, 'VirtualRide');
     assert.equal(upload?.fileName, fit.slice(fit.lastIndexOf('/') + 1));
     assert.deepEqual(upload?.bytes, this.memoryFiles?.files.get(fit));

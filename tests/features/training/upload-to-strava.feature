@@ -3,7 +3,9 @@ Feature: Finished rides go to Strava
   Save in the debriefing uploads the ride's FIT file to Strava (ADR 0116). Strava answers the
   upload at once and processes the file afterwards, so ridrs asks how the upload goes until the
   activity is there. A file Strava already has is a duplicate there: the ride is on Strava, so the
-  upload counts as done. A file Strava cannot process stays on this device.
+  upload counts as done. A file Strava cannot process stays on this device. The ride goes up as a
+  virtual ride without Strava's trainer flag: with it Strava takes the ride for one without GPS and
+  shows neither the route nor the elevation of the FIT file.
 
   Background:
     Given the ridrs plugins "activity-session, recording-session, export-fit, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-activity-screen, ui-debriefing, ui-settings, planner-strava, ui-strava" together with the simulated Strava
@@ -22,7 +24,7 @@ Feature: Finished rides go to Strava
     And I press "Finish ride"
     Then the debriefing shows "Save uploads the ride to Strava as Alex Rider."
     When I press "Save"
-    Then Strava received the ride's FIT file as a virtual trainer ride with the session as its external id
+    Then Strava received the ride's FIT file as a virtual ride without the trainer flag, with the session as its external id
     And Strava was asked 2 times how the upload goes
     And the "main" screen is shown
 
