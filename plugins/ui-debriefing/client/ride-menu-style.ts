@@ -52,7 +52,7 @@ export const RIDE_MENU_CSS = `
 
 .rm-body { display: grid; grid-template-columns: minmax(280px, 28fr) minmax(0, 72fr); gap: 18px; min-height: 0; }
 
-/* The controls, top to bottom; Back to ride and Finish ride side by side, set apart at the foot. */
+/* The controls, top to bottom; Back to ride above Finish ride, set apart at the foot. */
 .rm-controls { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: hidden auto; padding: 3px; }
 .rm-primary { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 56px; padding: 0 18px; border: 0;
   border-radius: var(--ridrs-radius); background: var(--ridrs-accent); color: var(--ridrs-accent-text);
@@ -76,7 +76,7 @@ export const RIDE_MENU_CSS = `
   border: var(--rm-edge); border-radius: var(--ridrs-radius); background: var(--rm-panel); color: inherit;
   font: 600 17px var(--ridrs-font-text); text-align: left; cursor: pointer; }
 .rm-row > span:not(.rm-icon) { flex: 1; }
-.rm-finish-area { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 10px;
+.rm-finish-area { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px;
   margin-top: auto; padding-top: 14px; border-top: 1px solid var(--ridrs-line); }
 .rm-finish { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 56px; padding: 0 16px;
   border: 1px solid rgb(255 90 110 / .55); border-radius: var(--ridrs-radius);

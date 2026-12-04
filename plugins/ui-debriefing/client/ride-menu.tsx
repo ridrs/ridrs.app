@@ -308,8 +308,8 @@ interface ControlsProps {
 }
 
 /**
- * The left column: everything the rider does from here. Back to ride and Finish ride sit side by side
- * at its foot, where the keys reach them from the rows above. It does not follow the live numbers.
+ * The left column: everything the rider does from here. Back to ride and Finish ride sit one above the
+ * other at its foot, where the keys reach them from the rows above. It does not follow the live numbers.
  */
 const Controls = memo(function Controls({
   ctx,

@@ -7,7 +7,7 @@ Feature: The ride menu as a live dashboard over a ride that goes on
   of the time at each value, over bands of the athlete's zones, with the maximum and the average),
   the power, heart rate and target power of the ride so far in one chart, and the ride's stats.
   The left side holds the controls: the workout and the route as one card each, Devices, Settings
-  and, set apart at its foot side by side, Back to ride (focused) and Finish ride. The header has the
+  and, set apart at its foot one above the other, Back to ride (focused) and Finish ride. The header has the
   form of the garage's: glyph, title and the sentence beneath, no logo.
 
   The ride summary is app state of the plugin `ride-summary`, derived from the ride's events.
@@ -36,7 +36,7 @@ Feature: The ride menu as a live dashboard over a ride that goes on
     And the ride menu shows the time "0:40"
     And the focus is on "Back to ride"
 
-  Scenario: Back to ride sits at the foot of the controls, next to Finish ride
+  Scenario: Back to ride sits at the foot of the controls, above Finish ride
     Given the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown
@@ -47,9 +47,9 @@ Feature: The ride menu as a live dashboard over a ride that goes on
     Then the focus is on "Settings"
     When I press the arrow key "Down"
     Then the focus is on "Back to ride"
-    When I press the arrow key "Right"
+    When I press the arrow key "Down"
     Then the focus is on "Finish ride"
-    When I press the arrow key "Left"
+    When I press the arrow key "Up"
     Then the focus is on "Back to ride"
 
   Scenario: The ride menu shows the stats and the chart of the ride so far
