@@ -10,6 +10,10 @@ Where to find what. The structure and its reasons are in [ADR 0145](decisions/01
 - [Repository map](guide/repository-map.md): what every app, package, plugin and crate is.
 - [How ridrs grew](history.md): the phases and the workstreams after them, with their decisions.
 
+## What ridrs Does
+
+[Features](features/README.md), one page each: [deterministic replay](features/deterministic-replay.md), [video routes](features/video-routes.md), [video2gpx](features/video2gpx.md), [trainer control](features/trainer-control.md) and [the companion bridge](features/companion-bridge.md).
+
 ## How It Works
 
 The [architecture](architecture/) pages, by topic:

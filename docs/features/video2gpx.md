@@ -1,0 +1,87 @@
+<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
+
+# video2gpx: A Track for a Video Without GPS
+
+## What Riders Get
+
+Most ride videos have no GPS: a YouTube ride, a helmet camera, a motorcycle tour. Without a track there is no gradient, no map and no distance, so the trainer cannot follow the road.
+
+**video2gpx** is a desktop app (beta, macOS, also runs on Linux). It turns such a video into a **GPX file whose timestamps are the video's time**, with an elevation profile. It can also export an Incyclist package that ridrs rides as a [video route](video-routes.md) ([ADR 0090](../decisions/0090-own-video-packages-picked-in-rust.md)).
+
+Its interface is in German. It runs locally and offline. Only the map tiles, the place search and the optional map download use the network, and each only on the user's click.
+
+## Why It Is Hard
+
+Only two things are available:
+- the motion in the picture;
+- the OpenStreetMap road network.
+
+Neither is easy to use:
+- **The scale is unknown.** For a random video the camera's focal length and its height above the road are unknown. Motion alone gives turning angles and distances only up to a factor.
+- **Many roads look alike.** A curve–straight–curve pattern fits many roads. Matching such signatures against OSM was the first idea, and it failed: the proof of concept was negative.
+- **Videos are messy.** Scene cuts, darkness, standstills, traffic ahead, a sun flash taken for a cut, a motorcycle leaning into a bend.
+- **No AI.** The method has to be classical, and it has to run on a laptop.
+
+## How It Works
+
+The pipeline (`rsm.pipeline`, Python, bundled into the app) works in steps ([HISTORY.md](../../apps/video2gpx/docs/HISTORY.md)):
+
+1. **Motion from the picture.** Frame-pair Lucas–Kanade optical flow on a trapezoid of road, with a ground-plane flow model, gives the turning rate and the relative speed per frame pair. Points near the horizon move almost only by rotation; a rotation-only fit on them gives a cleaner heading, especially for motorcycles.
+2. **Tracks.** The motion becomes continuous pieces of heading over distance, on a 4 m grid. Cuts, darkness and standstills split them.
+3. **Scanning the unknown scale.** The pipeline scans the focal scale and the distance scale in two dimensions and keeps the calibration that explains the motion best.
+4. **A dense hidden Markov model over the road network.** Each step of the track is matched to OSM road edges. Heading, curvature and distance drive the costs, with priors for road class, hints and U-turns. This was the breakthrough of the research: fed with the video's own motion, it found the correct edges for 99.9 % of one route and 99.5 % of another.
+5. **Refinement.** Anchors at curves set per-segment scale factors, and an RTS smoother aligns the timing. A local pass adds the residential streets that the coarse search map lacks.
+6. **Decoys.** The same track is matched against deliberately wrong regions. A route that wins against its decoys is reported as *confident*; otherwise as *uncertain* or *no route*.
+7. **Elevation.** The heights come from regional elevation models (for example IGN RGE ALTI in France) with a robust road-height estimator, not from the noisy track.
+
+The user can help where a video is hard:
+- a search frame;
+- start and end frames;
+- a route hint as a corridor.
+
+The **Analyse** stage shows why a weak stretch is weak:
+- tracked points over the video;
+- the video's curvature against the map's;
+- rotation, speed, quality.
+
+## Measured
+
+Results as of 2026-11-12. The research notebook has every number.
+
+| Video | Kind | Result |
+|---|---|---|
+| Pontaix–Chamaloc, blind test | bike | confident, 100 % correct road, along-track 9.6–13.9 m, cross-track 2.5 m |
+| Roanne (Van Gestel, with GPS) | bike | 100 % correct road, along-track median 3.6 m, p90 8.6 m |
+| Amalfi (YouTube, no GPS) | motorcycle | the right coast road, first against its decoys; 20–40 m along-track on straights, checked in Street View |
+| Madone (YouTube, 4K HDR, 51 min) | motorcycle | needs a start frame, then confident (0.94) |
+
+**Where the truth comes from.** Videos without GPS were checked against landmarks in the frames, geocoded and compared in Street View. On Menton, a timing study against landmarks brought the mean lateness at turns from 8.8 s to 2.7 s.
+
+**Elevation.** The Incyclist export of Roanne gives 66 m of ascent against 67 m in the reference.
+
+**Faster extraction.** The image extraction went from 341 s to 143 s for 10 minutes of video, with bit-identical data.
+
+Of the Van Gestel tracks, only Pontaix's GPS is verified; the others are coarse and are not used for tuning.
+
+**Open:** Madone still fails without hints. A roundabout passed straight still lags. On Lahntal the image odometry measures about a third of the real speed.
+
+## Try It
+
+```sh
+cd apps/video2gpx
+pnpm install
+pnpm dev                 # the UI in a browser with a mocked Tauri layer and demo scenarios
+pnpm tauri dev           # the real app with the Rust command layer and the pipeline
+```
+
+Setup, the Linux steps and the build: [video2gpx README](../../apps/video2gpx/README.md).
+
+## Further
+
+- [The documentation of video2gpx](../../apps/video2gpx/docs/README.md):
+  - [DECISIONS.md](../../apps/video2gpx/docs/DECISIONS.md): every decision with its reason;
+  - [HISTORY.md](../../apps/video2gpx/docs/HISTORY.md): the research arc;
+  - [CONCEPT_test_strategy.md](../../apps/video2gpx/docs/CONCEPT_test_strategy.md);
+  - [ELEVATION_STRATEGY.md](../../apps/video2gpx/docs/ELEVATION_STRATEGY.md).
+- The research package and the pipeline contract: [route-shape-matching](../../apps/video2gpx/research/route-shape-matching/README.md), [PIPELINE_CLI.md](../../apps/video2gpx/research/route-shape-matching/PIPELINE_CLI.md).
+- How ridrs rides the result: [video routes](video-routes.md).

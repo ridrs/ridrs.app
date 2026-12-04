@@ -1,0 +1,106 @@
+<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
+
+# Video Routes, Timed for the Display
+
+## What Riders Get
+
+- **Real roads on video:** the climbs of the Vercors, the Amalfi coast, valleys in Germany. The routes come from [ridrs Scenic](../../web/scenic/README.md), from the rider's own Incyclist packages, or from a video download.
+- **The video follows the rider exactly.** It moves as far as the rider moved, not at the camera's speed. Fast or slow, the picture never runs away and never lags behind.
+- **The trainer follows the road:** the video's track sets gradient and surface ([trainer control](trainer-control.md)).
+- **Smooth where riders are slow.** Where a rider would see few different frames (a steep climb filmed from a car), ridrs computes the frames in between after the download.
+- **HDR as mastered,** on displays that can show it.
+
+## Why It Is Hard
+
+A video player plays at a rate. A rider does not ride at a rate: they speed up, stop, sprint, and their speed changes with every pedal stroke. Every layer of the usual approach breaks:
+
+- **Driving a `<video>` element by its playback rate fails.** In the first version the rate was rewritten 169 times in 10 s and stepped by 11–25 % at every GPX point. Above the 4× cap the video fell behind, and every seek decodes from the last keyframe, up to 8.3 s back. In the Tauri window that gave about one picture every 2 s ([ADR 0061](../decisions/0061-video-frames-chosen-by-the-render-clock.md)).
+- **GPX tracks are jagged.** Linear between two points, the implied camera speed jumps at every point: by up to 754 % on one route with a 1-second track ([ADR 0062](../decisions/0062-smooth-video-time-from-the-gpx-track.md)).
+- **Slow riders see few frames.** A rider at 100 W on 6 % behind a car filmed at 40 km/h sees 5 of the video's 30 frames per second ([ADR 0109](../decisions/0109-refined-stretches-beside-a-routes-video.md)).
+- **Files are huge, and storage hangs.** One route is a fragmented MP4 of 6.5 GB on a network share. Read packet by packet it took 362 requests of about 14 KB for 6 s of video, and twice in 90 s a read hung for about 5.5 s ([ADR 0143](../decisions/0143-route-video-read-ahead-in-a-worker-and-frames-timed-for-the-display.md)).
+- **The browser engine paces itself.** WebKit holds rendering near 60 updates per second even on a 120 Hz display, and near 30 in Low Power Mode. A page can only pick the next refresh, so video frames land on the display unevenly ([ADR 0144](../decisions/0144-route-video-shown-by-a-native-layer-on-the-mac.md)).
+
+## How ridrs Solves It
+
+**1. The distance chooses the frame.** There is no playback rate.
+- Each render frame shows the decoded frame for the video time of the *presented distance*: the physics' distance, interpolated for that frame ([presentation](../architecture/presentation.md)).
+- WebCodecs decodes on demand. `mp4box.js` reads only the sample table (`moov`); Matroska and WebM are read by their cues ([ADR 0101](../decisions/0101-matroska-and-webm-videos-read-by-their-cues.md)).
+- Standing still shows the same frame. Riding faster than the decoder can follow skips to keyframes instead of falling behind.
+
+**2. The video time is smoothed once per route.**
+- The track's distance over time is sampled every 0.5 s and convolved with a Gaussian of σ = 4 s. Both ends are extended first, so the speed does not sag there.
+- The result is monotone by construction: the video can never run backwards.
+- Position, gradient, the recording and the FIT export still come from the raw track. Only the choice of the frame moves.
+
+**3. In-between frames are computed after the download.**
+- `planRefinement` finds the stretches where a rider at 100 W would see fewer than 30 frames per second.
+- On the Mac, `ridrs-refine`, a small Swift program in the app's bundle, computes them with Apple's frame rate conversion (`VTFrameProcessor`). It writes each stretch as its own H.264 file beside the route ([ADR 0110](../decisions/0110-refining-a-route-after-its-download.md)).
+- The package itself never changes; deleting `refine/` loses nothing.
+- During a ride, a second frame player takes over inside a stretch. It opens 2 s before the rider gets there.
+
+**4. Read far ahead, off the render thread.**
+- One worker per video opens the file, demuxes it and reads ahead in 4 MB blocks, keeping 60 s of video ahead, at most 256 MB.
+- A keyframe lookup is read as asked, not in blocks. Read in blocks, one lookup read 3.4 GB in 42 s; read as asked, it reads 3 MB.
+- The render thread only asks for keyframes and batches of samples.
+
+**5. Frames timed for the moment they are seen.**
+- The frame clock adds the lead from the start of the rendering update until the frame is on the display, so a frame's time is when it is seen.
+- On the Mac the app lets the web view render at the display's refresh rate.
+
+**6. A native video layer on the Mac** ([ADR 0144](../decisions/0144-route-video-shown-by-a-native-layer-on-the-mac.md)):
+- An `AVSampleBufferDisplayLayer` sits *below* the transparent web view. It decodes the samples the worker already demuxed and shows each frame when its timebase reaches the frame's time.
+- The video world sends it a **timetable**: the video time and rate at every display time as far as the presented state is known, merged into segments within 2 ms. So the frame times are computed in one place, in TypeScript, and the layer only follows them.
+- The HUD and every control stay in the page, above the video. Android, the web and a failing layer use the canvas path.
+
+**7. HDR as mastered.**
+- PQ video with BT.2020 is converted in a WebGPU shader on the canvas path ([ADR 0091](../decisions/0091-hdr-video-on-a-webgpu-canvas.md)).
+- On the native layer it is shown with EDR, with the mastering display and light levels from the container.
+- Refined stretches of an HDR video keep the PQ signal.
+
+**8. Rendering never drives the ride.** The video is a picture of the presented state (rule 10). A replay redraws it from the same state.
+
+## Measured
+
+| What | Before | After |
+|---|---|---|
+| Largest jump of the picture's speed across a GPX point (three routes) | 61 %, 754 %, 111 % | 3.4 %, 6.3 %, 3.9 % |
+| p95 change of the picture's speed per second | 15–33 % | 2.3–3.0 % |
+| Frames shown on time, Amalfi (VP9 PQ-HDR, 1080p60) on a 120 Hz display, mains power | web view paced near 60 Hz | 2918 of 2946 (99 %), native layer |
+| Video decoding on the native layer | | 2.7 ms per frame (median), 8–15 % of a core |
+| EDR headroom on Amalfi | | 8–10 |
+| A share that hangs for 5.5 s | picture freezes | covered while the read-ahead lasts (up to 60 s of video) |
+
+**Low Power Mode caps the gain.** There, and on 60 Hz displays, every path presents at 60 Hz at most, and WebKit renders the page at 30 Hz. The gain of the native layer is small there.
+
+**Every ride measures itself.** Every minute the video world logs:
+- render frames per second and their intervals;
+- different pictures drawn per second;
+- stalls;
+- decoder restarts;
+- megabytes read ahead.
+
+## Try It
+
+The video world runs in the native app: `pnpm --filter @ridrs/native tauri dev` ([getting started](../guide/getting-started.md#the-native-app)), then pick a route from Scenic on the Ride page.
+
+Without a display, the scenarios run on fixtures with a decoder standing in for WebCodecs. They cover:
+- the frame choice;
+- the stretches;
+- the timetable and the feeding of the native layer;
+- the choice between canvas and layer.
+
+## Further
+
+- Architecture: [presentation](../architecture/presentation.md), [world plugins](../architecture/world-plugins.md).
+- Format: [the `.ride` package](../formats/ridrs-ride-v1.md), [the Scenic catalogue](../formats/scenic-ride-catalog-v1.md).
+- Decisions:
+  - [ADR 0061](../decisions/0061-video-frames-chosen-by-the-render-clock.md): frames chosen by the render clock;
+  - [ADR 0062](../decisions/0062-smooth-video-time-from-the-gpx-track.md): smooth video time;
+  - [ADR 0091](../decisions/0091-hdr-video-on-a-webgpu-canvas.md): HDR;
+  - [ADR 0094](../decisions/0094-video-routes-stored-as-ride-packages.md): `.ride` packages;
+  - [ADR 0103](../decisions/0103-video-routes-from-ridrs-scenic.md): Scenic;
+  - [ADR 0109](../decisions/0109-refined-stretches-beside-a-routes-video.md) and [ADR 0110](../decisions/0110-refining-a-route-after-its-download.md): refined stretches;
+  - [ADR 0143](../decisions/0143-route-video-read-ahead-in-a-worker-and-frames-timed-for-the-display.md): read-ahead and frame timing;
+  - [ADR 0144](../decisions/0144-route-video-shown-by-a-native-layer-on-the-mac.md): the native layer.
+- Tracks for videos that have none: [video2gpx](video2gpx.md).
+- Code: `plugins/ui-world-video/`, `plugins/video-refine/`, `plugins/world-video-view-tauri/`, `packages/ride/`, `apps/native/src-tauri/helpers/`.
