@@ -2,7 +2,7 @@
 
 # ADR 0147: The Ride Menu as a Live Dashboard over a Ride That Goes On
 
-Status: proposed on 2026-12-04. Amends [ADR 0108](0108-activity-menu-over-the-ride.md).
+Status: accepted on 2026-12-04 by the maintainer. Amends [ADR 0108](0108-activity-menu-over-the-ride.md).
 
 ## Context
 
