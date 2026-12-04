@@ -4,8 +4,9 @@ Feature: The trainer shifts the virtual gears itself over the Zwift protocol
   told the plain road and the gear ratio, and applies the gear itself (ADR 0134). The rider
   chooses who shifts, ridrs over FTMS (the default) or the trainer, between rides and during a
   ride. A trainer without the Zwift service, or one that does not answer the "RideOn" handshake,
-  leaves ridrs shifting, and the control says so. In the trainer's mode the speed of the ride is
-  the speed of the trainer's wheel.
+  leaves ridrs shifting, and the control says so. The speed of the ride always comes from the
+  rider's power and the road (ADR 0149): the trainer's wheel speed is read and shown, but not
+  followed, in simulation as in ERG, where the trainer's wheel knows nothing of the road.
 
   Background:
     Given a simulated BLE environment with an FTMS trainer "SIM KICKR" that supports simulation and target power and offers the Zwift service
@@ -48,17 +49,30 @@ Feature: The trainer shifts the virtual gears itself over the Zwift protocol
     When "test-ride" presses "shift-up-right" once
     Then the Zwift service holds the gear ratio of the virtual gear and the mass of the trainer load
 
-  Scenario: The speed of the ride is the speed of the trainer's wheel
+  Scenario: The speed of the ride comes from the power, not from the trainer's wheel
     Given a mock world "test-road" feeds the terrain ahead with a constant gradient of 5 % when the ride starts
     And the host has started
     And "test-ride" chooses "trainer" to shift the virtual gears
     And "test-ui" published "activity.start-requested"
-    When the Zwift service of the trainer sends riding data of 36 km/h every 0.5 s for 6 seconds
+    When the trainer "SIM KICKR" sends 150 W at 85 rpm and its Zwift service a wheel speed of 36 km/h every 0.5 s for 30 seconds
     Then the latest "trainer.zwift-data" event is "riding-data" with the wheel speed 10 m/s read as "km/h"
-    And the virtual speed is 10 m/s
+    And the virtual speed is below 5 m/s
+
+  # The ride of 2026-12-03: in ERG a Zwift Hub reported 9.6 m/s for 40 minutes, climbs included,
+  # and the ride followed it at 34.6 km/h up 8 % at 165 W.
+  Scenario: In ERG the speed of the ride comes from the power, not from the trainer's wheel
+    Given a mock world "test-road" feeds the terrain ahead with a constant gradient of 8 % when the ride starts
+    And the host has started
+    And "test-ride" chooses "trainer" to shift the virtual gears
+    And "test-ui" published "activity.start-requested"
+    And "test-ui" set the target power to 165 W
+    When the trainer "SIM KICKR" sends 165 W at 90 rpm and its Zwift service a wheel speed of 34.56 km/h every 0.5 s for 30 seconds
+    Then the latest "trainer.control-changed" event has the mode "erg"
+    And the latest "trainer.zwift-data" event is "riding-data" with the wheel speed 9.6 m/s read as "km/h"
+    And the virtual speed is below 4 m/s
 
   # Field 3 of the riding data has no known unit (ADR 0134): it is read by what fits the cadence
-  # and the gear, and a value that fits nothing, or 0 while pedalling, leaves the speed integrated.
+  # and the gear; a value that fits nothing, or 0 while pedalling, is not trusted.
   Scenario: A speed of 0 while pedalling is not trusted, the ride integrates the power
     Given a mock world "test-road" feeds the terrain ahead with a constant gradient of 5 % when the ride starts
     And the host has started

@@ -27,9 +27,9 @@ export const en = {
   rideOnAnswered: 'RideOn answered',
   riding: (power: number, cadence: number, raw: number | undefined) =>
     `trainer ${power} W · ${cadence} rpm · raw speed ${raw ?? '–'}`,
-  sourceRow: 'Speed source',
+  sourceRow: 'Trainer speed',
   fromZwift: (unit: string, note: string) => `Zwift, read as ${unit} (${note})`,
-  integrated: (note: string) => `integrated from power (${note})`,
+  notTrusted: (note: string) => `not trusted (${note})`,
   unknownPacket: (opCode: number, data: string, reason?: string) =>
     `packet 0x${opCode.toString(16)} ${data}${reason ? ` (${reason})` : ''}`,
   speeds: (virtual: string, trainer: string) => `ride ${virtual} · trainer ${trainer} km/h`,

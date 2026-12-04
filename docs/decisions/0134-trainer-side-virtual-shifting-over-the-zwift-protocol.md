@@ -52,6 +52,8 @@ The gear ratio is the virtual ratio itself (chainring over cog of the virtual ge
 
 ### The motion state: where the virtual speed comes from
 
+**Superseded by [ADR 0149](0149-the-ride-speed-always-from-the-physics.md) (2026-12-04):** the ride no longer follows the trainer's wheel; its speed always comes from the power and the road. The trainer's speed is still read and shown in the debug HUD.
+
 The trainer's wheel is the one inertia, so in trainer mode the virtual speed **is** the trainer's wheel speed:
 
 - `device-ftms-trainer` publishes `measurement.trainer-speed` (m/s) only while `active: trainer` **and** the speed of the Zwift riding data (op code `0x03`, field 3) is trusted. The FTMS Indoor Bike Data speed is **not** used: the KICKR's FTMS speed is a pure flywheel quantity (about 1.218 × cadence × 34/14 × 2.105 m / 60), not the virtual wheel with the gear.

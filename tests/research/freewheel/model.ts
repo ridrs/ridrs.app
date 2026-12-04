@@ -18,9 +18,10 @@ import { dampedDistance } from '../../../packages/temporal/src/damping.ts';
  * telemetry at 1 Hz (averaged over the second, late) and a command latency. `brakeBias` and the
  * rider's power surges are calibrated to the recording (calibration.ts).
  *
- * The app is not re-implemented: it calls the production functions (`integrate`, `followWheel`,
+ * The app is not re-implemented: it calls the production functions (`integrate`,
  * `advanceWithFreewheel`, `loadWithVirtualGear`, `blendedGradient`, `freewheelUrgent` and, for the
- * trainer's speed in mode 2, `judgeZwiftSpeed`).
+ * trainer's speed in mode 2, `judgeZwiftSpeed`). Only `followWheel`, the mode 2 "off" variant
+ * from before ADR 0149, is kept here (`follow-wheel.ts`).
  */
 import {
   blendedGradient,
@@ -42,11 +43,8 @@ import {
   type FreewheelParams,
   type FreewheelState,
 } from '../../../plugins/physics-virtual-speed/freewheel.ts';
-import {
-  followWheel,
-  integrate,
-  wheelRampSeconds,
-} from '../../../plugins/physics-virtual-speed/integrator.ts';
+import { integrate } from '../../../plugins/physics-virtual-speed/integrator.ts';
+import { followWheel, wheelRampSeconds } from './follow-wheel.ts';
 
 export const GRAVITY = 9.80665;
 export const CIRCUMFERENCE = 2.105;

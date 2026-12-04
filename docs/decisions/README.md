@@ -165,5 +165,6 @@ How the decisions fit together, phase by phase and workstream by workstream: [ho
 | 0145 | [Documentation for Developers and for Agents](0145-documentation-for-developers-and-for-agents.md) | proposed |
 | 0146 | [Documentation Link Check (`remark-cli` & `remark-validate-links`)](0146-documentation-link-check-remark.md) | proposed |
 | 0147 | [The Ride Menu as a Live Dashboard over a Ride That Goes On](0147-the-ride-menu-as-a-live-dashboard.md) | accepted |
+| 0149 | [The Ride's Speed Always Comes from the Physics, Not from the Trainer's Wheel](0149-the-ride-speed-always-from-the-physics.md) | accepted |
 
 ★ The number is used twice; see above.

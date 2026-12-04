@@ -43,7 +43,7 @@
   - sends gear changes and ERG targets at once, at most four a second;
   - reports refusals and lost control ([ADR 0056](../decisions/0056-ftms-trainer-control.md)).
 - **Trainer-side shifting over the Zwift protocol** ([ADR 0134](../decisions/0134-trainer-side-virtual-shifting-over-the-zwift-protocol.md)):
-  - ridrs sends the plain road, the gear ratio and the masses, and follows the trainer's wheel speed where it is plausible.
+  - ridrs sends the plain road, the gear ratio and the masses. The speed on the screen still comes from ridrs' physics, also in ERG ([ADR 0149](../decisions/0149-the-ride-speed-always-from-the-physics.md)).
   - Without an answer to the handshake, or after three failed writes, it falls back to FTMS and says so.
 - **A virtual freewheel** (optional, with trainer-side shifting). When the pedals are slower than the bike, the rider coasts: gravity, rolling and air resistance only, at the lowest load. The real load comes back over 3 s once the pedals catch up ([ADR 0135](../decisions/0135-virtual-freewheel-and-its-parameters.md)).
 - **Workouts that wait for the rider.** When the rider cannot hold a step's target, the workout halts and the trainer is released to a zero-brake simulation. Then a countdown ramps the target back up ([ADR 0113](../decisions/0113-the-workout-halts-while-the-rider-cannot-hold-its-target.md)).

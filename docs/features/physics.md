@@ -4,7 +4,7 @@
 
 ## What Riders Get
 
-- **A speed that follows from the rider's power.** ridrs computes the speed from the measured watts, the mass of the rider and the bicycle, gravity, rolling resistance and air. The speed does not come from the trainer's flywheel.
+- **A speed that follows from the rider's power.** ridrs computes the speed from the measured watts, the mass of the rider and the bicycle, gravity, rolling resistance and air. The speed does not come from the trainer's flywheel, also not in ERG or when the trainer shifts by itself ([ADR 0149](../decisions/0149-the-ride-speed-always-from-the-physics.md)).
 - **Climbs that feel like climbs.** 200 W gives about 34 km/h on flat asphalt, 32 km/h on flat gravel and 15 km/h on a 5 % climb. Downhill without pedalling, the rider rolls to about 50 km/h on −5 %.
 - **The rider's own bicycle and weight.** The bicycle chosen in the garage and the athlete's weight are frozen when the ride starts and recorded with it.
 - **Smooth motion on any display.** The road, the video and the speed move once per display frame, at 60 Hz or 144 Hz. The frame rate never changes the ride: the same power gives the same speed and distance.

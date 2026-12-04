@@ -29,9 +29,9 @@ export const de: Messages = {
   rideOnAnswered: 'RideOn beantwortet',
   riding: (power: number, cadence: number, raw: number | undefined) =>
     `Trainer ${power} W · ${cadence} U/min · Rohtempo ${raw ?? '–'}`,
-  sourceRow: 'Tempoquelle',
+  sourceRow: 'Trainertempo',
   fromZwift: (unit: string, note: string) => `Zwift, gelesen als ${unit} (${note})`,
-  integrated: (note: string) => `aus Leistung integriert (${note})`,
+  notTrusted: (note: string) => `nicht vertraut (${note})`,
   unknownPacket: (opCode: number, data: string, reason?: string) =>
     `Paket 0x${opCode.toString(16)} ${data}${reason ? ` (${reason})` : ''}`,
   speeds: (virtual: string, trainer: string) => `Fahrt ${virtual} · Trainer ${trainer} km/h`,

@@ -76,13 +76,16 @@ function describeZwift(
   return parts.length > 0 ? parts.join(' · ') : EN_DASH;
 }
 
-/** Where the ride's speed comes from, and why: the trainer's wheel or the integrated power. */
+/**
+ * How the trainer's own wheel speed was read, or why it is not trusted. The ride does not follow it
+ * (ADR 0149): it is shown next to the ride's speed for comparison.
+ */
 function describeSpeedSource(data: TrainerZwiftDataPayload | undefined, text: Messages): string {
   if (data?.kind !== 'riding-data') {
     return EN_DASH;
   }
   return data.speed === undefined
-    ? text.integrated(data.speedNote ?? '')
+    ? text.notTrusted(data.speedNote ?? '')
     : text.fromZwift(data.speedUnit ?? '', data.speedNote ?? '');
 }
 

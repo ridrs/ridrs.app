@@ -7,7 +7,6 @@ import {
   metricCadenceCapability,
   drivetrainFreewheelCapability,
   drivetrainVirtualGearCapability,
-  metricTrainerSpeedCapability,
   type MotionResult,
   type MotionState,
   type PhysicsParameter,
@@ -38,8 +37,6 @@ import {
 } from './freewheel.ts';
 import {
   driveForce,
-  followWheel,
-  wheelRampSeconds,
   integrate,
   isPedalling,
   isValidGradient,
@@ -73,20 +70,12 @@ const terrains = new WeakMap<PluginContext, Terrain>();
 interface Start {
   /** Cadence, when a plugin provides it; without one, power alone starts the ride. */
   readonly cadence: TemporalSeriesReader;
-  /**
-   * The trainer's own wheel speed, present while the trainer shifts by itself (ADR 0134): then it
-   * is the ride's one motion state. Without values the ride integrates the power as before.
-   */
-  readonly trainerSpeed: TemporalSeriesReader;
   /** The virtual freewheel (ADR 0135): the option, the gear the pedal speed is judged in, its state. */
   readonly freewheelOption: TemporalSeriesReader;
   readonly gears: TemporalSeriesReader;
   freewheel: FreewheelState;
   /** The parameters of the last step with the option on: the ramp out of it uses them. */
   freewheelParams: FreewheelParams;
-  /** Whether the last step followed the trainer's wheel, and the seconds left of the ramp onto it. */
-  following: boolean;
-  rampLeft: number;
   /** Whether the rider pedalled in this ride: until then the rider stays at rest. */
   rolling: boolean;
   /** Whether the ride has a world, which is ready with its first window of the ride. */
@@ -281,13 +270,10 @@ export default definePlugin({
     });
     starts.set(ctx, {
       cadence: ctx.temporal.reader(metricCadenceCapability),
-      trainerSpeed: ctx.temporal.reader(metricTrainerSpeedCapability),
       freewheelOption: ctx.temporal.reader(drivetrainFreewheelCapability),
       gears: ctx.temporal.reader(drivetrainVirtualGearCapability),
       freewheel: FREEWHEEL_START,
       freewheelParams: FREEWHEEL_DEFAULTS.appShifting,
-      following: false,
-      rampLeft: 0,
       rolling: false,
       awaitsWorld: false,
     });
@@ -304,9 +290,7 @@ export default definePlugin({
         terrain.started = false;
         terrain.inGap = false;
         startOf(ctx).rolling = false;
-        startOf(ctx).following = false;
         startOf(ctx).freewheel = FREEWHEEL_START;
-        startOf(ctx).rampLeft = 0;
         const { mass, power, road, resistance } = forcesAt(ctx, at, 0, 0);
         return {
           at,
@@ -335,16 +319,13 @@ export default definePlugin({
         // a world that still loads. Once it rolls, it rolls on, pedalling or not.
         const start = startOf(ctx);
         const ready = !start.awaitsWorld || terrainOf(ctx).started;
-        // With the virtual freewheel on, the app owns the virtual speed (ADR 0135): the trainer's
-        // wheel is not followed.
-        // The series says who shifts while it is on: 1 ridrs (mode 1), 2 the trainer (mode 2).
+        // The speed always comes from the power and the road, whoever shifts (ADR 0149): the
+        // trainer's own wheel speed is not followed. The freewheel series says who shifts while
+        // the option is on: 1 ridrs (mode 1), 2 the trainer (mode 2).
         const option = valueOf(start.freewheelOption.valueAt(at)) ?? 0;
         const freewheelOn = option === 1 || option === 2;
-        const wheelSpeed = freewheelOn ? undefined : valueOf(start.trainerSpeed.valueAt(at));
         start.rolling ||=
-          ready &&
-          (isPedalling(valueOf(power.riderPower), valueOf(start.cadence.valueAt(at))) ||
-            (wheelSpeed ?? 0) > 0);
+          ready && isPedalling(valueOf(power.riderPower), valueOf(start.cadence.valueAt(at)));
         if (!start.rolling) {
           return {
             at,
@@ -363,9 +344,6 @@ export default definePlugin({
         // The engine's fixed step; times are whole ms, so this is exact.
         const dt = (at - previous.at) / 1000;
         if (freewheelOn) {
-          // Whatever followed the trainer's wheel before does not any more: switching the option
-          // off later starts the ramp onto the wheel again.
-          start.following = false;
           return freewheelStep({
             ctx,
             start,
@@ -384,31 +362,14 @@ export default definePlugin({
         start.freewheel = rampingOut
           ? rampOut(start.freewheelParams, start.freewheel, dt)
           : FREEWHEEL_START;
-        // Starting to follow the wheel is a ramp of about a second, not a jump of the speed.
-        if (wheelSpeed !== undefined && !start.following) {
-          start.rampLeft = wheelRampSeconds(wheelSpeed - previous.speed);
-        }
-        start.following = wheelSpeed !== undefined;
-        const rampLeft = start.rampLeft;
-        start.rampLeft = Math.max(0, rampLeft - dt);
-        const next =
-          wheelSpeed === undefined
-            ? integrate({
-                speed: previous.speed,
-                distance: previous.distance,
-                mass,
-                wheelPower: power.wheelPower,
-                resistance: resistance.total,
-                dt,
-              })
-            : followWheel({
-                speed: previous.speed,
-                distance: previous.distance,
-                wheelSpeed,
-                wheelPower: power.wheelPower,
-                rampLeft,
-                dt,
-              });
+        const next = integrate({
+          speed: previous.speed,
+          distance: previous.distance,
+          mass,
+          wheelPower: power.wheelPower,
+          resistance: resistance.total,
+          dt,
+        });
         return {
           at,
           speed: assertFinite(ctx, 'speed', next.speed),

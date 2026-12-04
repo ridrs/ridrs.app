@@ -65,7 +65,7 @@ Feature: A debug HUD of the trainer's control during a ride
     And "test-device" sent its trainer the Zwift gear ratio 2.4286 and the masses 75 kg and 10 kg
     And "test-device" heard Zwift riding data of 180 W, 90 rpm and the raw speed 2754 read as "km/h" from its trainer
     Then the trainer debug HUD shows "Zwift" "sent ratio 2.4286 · 85.0 kg · trainer 180 W · 90 rpm · raw speed 2754"
-    And the trainer debug HUD shows "Speed source" "Zwift, read as km/h (read as km/h, estimate 7.6 m/s)"
+    And the trainer debug HUD shows "Trainer speed" "Zwift, read as km/h (read as km/h, estimate 7.6 m/s)"
 
   Scenario: The debug HUD shows a packet it does not know, with its bytes
     When "test-device" reported the control "granted" of its trainer in the mode "zwift-simulation" with the shifting chosen "trainer", active "trainer" and Zwift "ready"

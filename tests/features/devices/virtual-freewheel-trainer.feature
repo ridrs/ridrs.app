@@ -62,20 +62,21 @@ Feature: The virtual freewheel tells the trainer
     When the Zwift service of the trainer sends riding data with the raw speed 3600 every 0.5 s for 6 seconds
     Then the virtual speed is 0 m/s
 
+  # Since ADR 0149 the trainer's wheel is not followed with the option off either: switching it
+  # neither jumps the speed nor pulls it onto the wheel's.
   Scenario: The virtual speed stays continuous when the option is switched on and off with the trainer shifting
     Given a mock world "test-road" feeds the terrain ahead with a constant gradient of 0 % when the ride starts
     And the host has started
     And "test-ride" chooses "trainer" to shift the virtual gears
     And "test-ui" published "activity.start-requested"
-    When the Zwift service of the trainer sends riding data with the raw speed 3600 every 0.5 s for 6 seconds
-    Then the virtual speed is 10 m/s
-    When the continuity of the virtual speed is watched from here
+    When the trainer "SIM KICKR" sends 150 W at 85 rpm and its Zwift service a wheel speed of 36 km/h every 0.5 s for 6 seconds
+    And the continuity of the virtual speed is watched from here
     And "test-ride" switches the virtual freewheel "on"
-    And the Zwift service of the trainer sends riding data with the raw speed 3600 every 0.5 s for 6 seconds
+    And the trainer "SIM KICKR" sends 150 W at 85 rpm and its Zwift service a wheel speed of 36 km/h every 0.5 s for 6 seconds
     And "test-ride" switches the virtual freewheel "off"
-    And the Zwift service of the trainer sends riding data with the raw speed 3600 every 0.5 s for 6 seconds
+    And the trainer "SIM KICKR" sends 150 W at 85 rpm and its Zwift service a wheel speed of 36 km/h every 0.5 s for 6 seconds
     Then the virtual speed never changed by more than 0.1 m/s in one step
-    And the virtual speed is 10 m/s
+    And the virtual speed is not the trainer speed of 10 m/s
 
   Scenario: Chosen trainer shifting without a Zwift service, the freewheel is inactive and ridrs shifts as always
     Given the trainer "SIM KICKR" has no Zwift service

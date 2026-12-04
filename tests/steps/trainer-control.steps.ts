@@ -1058,6 +1058,15 @@ Then('the virtual speed is {float} m\\/s', function (this: RidrsWorld, speed: nu
   assert.ok(Math.abs(state.speed - speed) <= 0.3, `virtual speed ${state.speed} vs ${speed}`);
 });
 
+Then('the virtual speed is below {float} m\\/s', function (this: RidrsWorld, speed: number) {
+  const state = tappedPayloads<{ speed: number }>(this, 'physics.state').at(-1);
+  assert.ok(state, 'Expected a physics state');
+  assert.ok(
+    state.speed > 0 && state.speed < speed,
+    `virtual speed ${state.speed}, expected 0 … ${speed}`,
+  );
+});
+
 Then(
   'the virtual speed is not the trainer speed of {float} m\\/s',
   function (this: RidrsWorld, speed: number) {
@@ -1196,6 +1205,28 @@ When(
     for (let elapsed = interval; elapsed <= seconds * 1000; elapsed += interval) {
       await tick(this, interval);
       trainer(this).notifyIndoorBikeData(indoorBikeDataAt(watts, rpm));
+      await this.settle();
+    }
+  },
+);
+
+When(
+  'the trainer {string} sends {int} W at {int} rpm and its Zwift service a wheel speed of {float} km\\/h every {float} s for {int} seconds',
+  async function (
+    this: RidrsWorld,
+    name: string,
+    watts: number,
+    rpm: number,
+    speedKmh: number,
+    every: number,
+    seconds: number,
+  ) {
+    assert.equal(trainer(this).name, name);
+    const interval = Math.round(every * 1000);
+    for (let elapsed = interval; elapsed <= seconds * 1000; elapsed += interval) {
+      await tick(this, interval);
+      trainer(this).notifyIndoorBikeData(indoorBikeDataAt(watts, rpm));
+      zwiftTrainer(this).notifyRidingData({ power: watts, cadence: rpm, speedKmh });
       await this.settle();
     }
   },

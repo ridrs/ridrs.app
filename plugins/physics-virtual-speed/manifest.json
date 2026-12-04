@@ -18,7 +18,6 @@
   ],
   "optionalRequires": [
     "metric.cadence",
-    "metric.trainer-speed",
     "drivetrain.virtual-gear",
     "drivetrain.freewheel"
   ],

@@ -29,23 +29,23 @@ The rider chooses in the settings who applies the gear; the choice is the input 
 |---|---|---|
 | Trainer protocol | FTMS Indoor Bike Simulation (0x11) | Zwift service `00000001-19ca-…`: "RideOn", then HubCommands (op code 0x04) |
 | Load sent | `resistanceWithVirtualGear` (gradient with the gear transform) | `resistance` (the plain road), gear ratio, rider and bike mass |
-| Virtual speed | integrated from the power, 91 kg | the trainer's wheel speed (`measurement.trainer-speed` → `metric.trainer-speed` → `physics-virtual-speed`) |
+| Virtual speed | integrated from the power, 91 kg | integrated from the power as well ([ADR 0149](../decisions/0149-the-ride-speed-always-from-the-physics.md)); the trainer's wheel speed (`measurement.trainer-speed` → `metric.trainer-speed`) is shown in the debug HUD only |
 | Without the Zwift service, without an answer to "RideOn", or after 3 failed Zwift writes | | falls back to the left column; settings, device details and debug HUD say so |
 
 ```text
 trainer shifts:  physics-trainer-load ──resistance + virtualGear.ratio + mass──► device-ftms-trainer ──► Zwift control point …0003
                  trainer wheel speed ◄── Zwift riding data …0002, only if plausible (cadence × ratio × circumference) ──┘
-                 └─► measurement.trainer-speed ─► metric-trainer-speed ─► series ─► physics-virtual-speed (followWheel)
+                 └─► measurement.trainer-speed ─► metric-trainer-speed ─► series ─► debug HUD (not the physics, ADR 0149)
 ```
 
 ## The virtual freewheel (ADR 0135)
 
-An option next to the choice of who shifts, off by default; recommended, provisionally, with the trainer shifting itself, **not offered with ridrs shifting** (once the one scenario that decided mode 1 is scored fairly the study finds no gain there without the Amalfi windows; ADR 0135). The settings plugin hands it to the ride as the input `trainer.freewheel-chosen` as `chosen && shifting === 'trainer'`, so a stored "on" has no effect in mode 1; the settings offer the option only while the trainer's shifting is active (not merely chosen); `control-freewheel` writes it as the series `drivetrain.freewheel` (0 inactive, 2 on while the trainer's own shifting is active; 0 in ERG and in every fallback to ridrs shifting; the mode-1 value 1 is known to the physics but never written); `physics-virtual-speed` reads it. With it on, the app owns the virtual speed (the trainer's wheel is not followed):
+An option next to the choice of who shifts, off by default; recommended, provisionally, with the trainer shifting itself, **not offered with ridrs shifting** (once the one scenario that decided mode 1 is scored fairly the study finds no gain there without the Amalfi windows; ADR 0135). The settings plugin hands it to the ride as the input `trainer.freewheel-chosen` as `chosen && shifting === 'trainer'`, so a stored "on" has no effect in mode 1; the settings offer the option only while the trainer's shifting is active (not merely chosen); `control-freewheel` writes it as the series `drivetrain.freewheel` (0 inactive, 2 on while the trainer's own shifting is active; 0 in ERG and in every fallback to ridrs shifting; the mode-1 value 1 is known to the physics but never written); `physics-virtual-speed` reads it. The app owns the virtual speed with it on or off (ADR 0149); with it on:
 
 - pedal speed = cadence × virtual gear ratio × 2.105 m;
 - **freewheel** while the pedals are slower than the bike by more than a relative margin (mode 1: engages within the larger of 3 m/s and 50 % of the virtual speed, lets go the larger of 1.5 m/s and 5 % further back; mode 2: engages from 50 %, lets go below 45 % of the virtual speed; no alignment in either; a cadence-report dropout is detected from telemetry and the old ratio is held 1.5 s after a gear change; inactive in mode 2 means the speed is integrated): the rider's power does not drive the bike (gravity, rolling and air resistance only) and `trainerLoad.freewheel` asks the device plugin for the lowest load;
 - **engaged** once they are within the margin: the power counts again and the real load comes back over 3 s (no alignment of the speed to the pedals is chosen in either mode; the code still has it, off);
-- **inactive** without a cadence, and for a cadence below 20 rpm with at least 30 W after a cadence of 40 rpm or more (a dropout of the report); switched off in a ride, the load ramps out, and the speed closes a gap to the trainer's wheel at about 2 m/s² at most.
+- **inactive** without a cadence, and for a cadence below 20 rpm with at least 30 W after a cadence of 40 rpm or more (a dropout of the report); switched off in a ride, the load ramps out and the speed goes on from where it was.
 
 `device-ftms-trainer` blends the command by the load (`freewheel-command.ts`): mode 1 sends the gradient from −10 % (the clamp) to the geared one, mode 2 the incline from −10 % to the road's with the real gear ratio unchanged. A transition or a ramp step goes out at once (at most 4 per second), like a shift. The parameters are the result of the scenario study ([docs/research/freewheel-parameter-study.md](../research/freewheel-parameter-study.md)); the debug HUD shows state, pedals against ride and the command.
 
@@ -104,7 +104,7 @@ An experimental option, off by default and offered only with the trainer shiftin
 - `tests/features/physics/virtual-freewheel.feature`, `tests/features/devices/virtual-freewheel-trainer.feature` (the freewheel's physics, the commands in both modes, replay in `trainer-control-replay.feature`);
 - `tests/research/freewheel/` (the reference simulation and the regression tests of the study);
 - `tests/features/apps/ride-with-trainer-control.feature` (the e2e with the simulated trainer and Zwift Ride);
-- Vitest: the Zwift wire format (`zwift.test.ts`, with the bytes of SHIFTR's sample), the handshake and the commands in `control.test.ts`, `followWheel`; control-point encoding and decoding, the Feature parser, the rate limiter, the gear table and the load-with-gear invariant.
+- Vitest: the Zwift wire format (`zwift.test.ts`, with the bytes of SHIFTR's sample), the handshake and the commands in `control.test.ts`; control-point encoding and decoding, the Feature parser, the rate limiter, the gear table and the load-with-gear invariant.
 
 `BleSimulator.addFtmsTrainer(name, { zwift })` adds a `SimulatedZwiftTrainer`: it answers "RideOn" (`any`, only the 8-byte form, or never), decodes the HubCommands and sends riding data.
 
