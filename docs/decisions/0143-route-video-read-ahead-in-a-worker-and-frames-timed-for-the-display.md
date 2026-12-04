@@ -2,6 +2,8 @@
 
 # ADR 0143: A Route's Video Read Far Ahead in a Worker, and Frames Timed for the Display
 
+Status: accepted on 2026-12-04 by the maintainer (plan video-streaming, phases 1 and 2), after rides on the Amalfi route from the share.
+
 ## Context
 
 On a ride on 3 December 2026, the Amalfi route (VP9 PQ-HDR, 1080p60, fragmented MP4 of 6.5 GB, keyframes every 6 s) froze for about a second again and again. The video lay on the rider's SMB share (ADR 0131). Measured that day:
