@@ -22,11 +22,11 @@ Feature: The performance editor saves the athlete profile of intervals.icu once
     And the ridrs UI is shown
     And I press "Profile"
     And the FTP reads "250 W"
-    And I press "Edit performance"
+    And I press "Edit profile"
     And the simulated intervals.icu forgets the requests so far
 
   Scenario: Ten clicks and one save are one request
-    When I press "Raise FTP" 10 times
+    When I step the FTP up 10 times
     Then the FTP reads "300 W"
     And intervals.icu received 0 requests
     And the button "Save changes" is enabled
@@ -37,18 +37,18 @@ Feature: The performance editor saves the athlete profile of intervals.icu once
     And the FTP reads "300 W"
 
   Scenario: A value changed and changed back is no change
-    When I press "Raise FTP"
-    And I press "Raise FTP"
-    And I press "Lower FTP"
-    And I press "Lower FTP"
+    When I step the FTP up
+    And I step the FTP up
+    And I step the FTP down
+    And I step the FTP down
     Then the FTP reads "250 W"
     And the button "Save changes" is disabled
     And the button "Reset to saved values" is disabled
     And intervals.icu received 0 requests
 
   Scenario: Saving FTP and weight together sends one request for each
-    When I press "Raise FTP"
-    And I press "Raise Weight"
+    When I step the FTP up
+    And I step the weight up
     And I press "Save changes"
     Then intervals.icu received 1 requests "PUT /api/v1/athlete/0/wellness/*"
     And intervals.icu received 1 requests "PUT /api/v1/athlete/0/sport-settings/Ride"
@@ -57,22 +57,22 @@ Feature: The performance editor saves the athlete profile of intervals.icu once
     And the weight reads "72.5 kg"
 
   Scenario: Only the value that changed is sent
-    When I press "Raise Weight"
-    And I press "Raise FTP"
-    And I press "Lower FTP"
+    When I step the weight up
+    And I step the FTP up
+    And I step the FTP down
     And I press "Save changes"
     Then intervals.icu received 1 requests
     And intervals.icu received 1 requests "PUT /api/v1/athlete/0/wellness/*"
 
   Scenario: The draft is not shown to the next ride before it is saved
-    When I press "Raise FTP"
+    When I step the FTP up
     Then the latest athlete handed to the next ride is from "intervals.icu" with an FTP of 250 W and a weight of 72 kg
     When I press "Save changes"
     Then the latest athlete handed to the next ride is from "intervals.icu" with an FTP of 255 W and a weight of 72 kg
 
   Scenario: A refused save keeps the draft and says why
     Given intervals.icu cannot be reached for writes
-    When I press "Raise Weight"
+    When I step the weight up
     And I press "Save changes"
     Then the page says "intervals.icu could not be reached: the value stays as it was."
     And the weight reads "72.5 kg"
@@ -85,7 +85,7 @@ Feature: The performance editor saves the athlete profile of intervals.icu once
     And the weight reads "72.5 kg"
 
   Scenario: Back with an open draft sends nothing and moves the focus to Save changes
-    When I press "Raise Weight"
+    When I step the weight up
     And I press Back
     Then the focus is on "Save changes"
     And the weight reads "72.5 kg"
@@ -93,8 +93,8 @@ Feature: The performance editor saves the athlete profile of intervals.icu once
     And intervals.icu received 0 requests
 
   Scenario: Reset to saved values puts the loaded values back and keeps the editor open
-    When I press "Raise Weight"
-    And I press "Raise FTP"
+    When I step the weight up
+    And I step the FTP up
     And I press "Reset to saved values"
     Then the weight reads "72.0 kg"
     And the FTP reads "250 W"
@@ -102,17 +102,17 @@ Feature: The performance editor saves the athlete profile of intervals.icu once
     And intervals.icu received 0 requests
 
   Scenario: Cancel throws the draft away and returns to Me
-    When I press "Raise Weight"
+    When I step the weight up
     And I press "Cancel"
     Then the "me" screen is shown
     And the weight reads "72.0 kg"
     And intervals.icu received 0 requests
-    When I press "Edit performance"
+    When I press "Edit profile"
     Then the weight reads "72.0 kg"
 
   Scenario: Back without a draft returns to Me, and Back on Me leaves
     When I press Back
     Then the "me" screen is shown
-    And the page offers a "Edit performance" button
+    And the page offers a "Edit profile" button
     When I press Back
     Then the "main" screen is shown

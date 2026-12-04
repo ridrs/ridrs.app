@@ -1,10 +1,10 @@
 @ui @training
 Feature: The Me page as a performance profile dashboard
-  The Me dialog uses the wide studio frame (ADR 0132) without an avatar, personal name or sidebar.
+  The Me dialog uses the studio frame (ADR 0132), narrow on the overview, without an avatar, personal name or sidebar.
   It is read only (ADR 0142): the performance values in one row without a heading (the FTP large, W/kg beside it,
   weight, LTHR and maximum heart rate beside them, no rating of the rider's level), then the
   sections Power zones and Heart rate zones (each with the ride's dial and the zones as a table).
-  Each Edit opens its editor, a
+  The one Edit in the header opens the editor of all values, a
   page of its own with Reset, Cancel and Save changes at its foot. Me shows no ride statistics
   (ADR 0141). The header names the profile's one data source and its state in an oval that opens Data &
   connections in the settings, where the services are connected (ADR 0140).
@@ -16,7 +16,7 @@ Feature: The Me page as a performance profile dashboard
     And Strava knows the athlete "Alex" "Rider" with an FTP of 250 W and a weight of 72 kg
     And the local time is "2026-11-04 08:00"
 
-  Scenario: Me opens in a wide dialog without an avatar, personal name in the header, or Activities placeholder
+  Scenario: Me opens in a narrow dialog without an avatar, personal name in the header, or Activities placeholder
     Given the secret store holds a token for intervals.icu
     And the host has started
     And the athlete profile of "intervals.icu" is in use
@@ -24,7 +24,7 @@ Feature: The Me page as a performance profile dashboard
     And the ridrs UI is shown
     When I press "Profile"
     Then the "me" screen is shown in a dialog over the "main" screen
-    And the Me dialog uses the wide frame and shows no avatar or personal name in the profile header
+    And the Me dialog uses the narrow frame and shows no avatar or personal name in the profile header
     And the screen shows the heading "Me"
     And the screen is marked as a preview
     And the page shows no "Your profile and your zones."
@@ -58,13 +58,13 @@ Feature: The Me page as a performance profile dashboard
     And the LTHR reads "170 bpm"
     And the maximum heart rate reads "190 bpm"
     And the W/kg ratio reads "3.60 W/kg"
-    And the page offers no "Raise FTP" button
+    And the page offers no FTP field
     And the page offers no "Save changes" button
-    When I press "Edit performance"
+    When I press "Edit profile"
     Then the page offers a "Back to Me" button
     And the page offers a "Reset to saved values" button
     And the page offers a "Cancel" button
-    When I press "Raise FTP"
+    When I step the FTP up
     Then the FTP reads "275 W"
     And the W/kg ratio reads "3.67 W/kg"
     And the page says "W/kg is calculated again."
@@ -73,7 +73,7 @@ Feature: The Me page as a performance profile dashboard
     And the FTP reads "275 W"
     And the W/kg ratio reads "3.67 W/kg"
 
-  Scenario: The zones of intervals.icu are shown on one scale each, and edited in their editor
+  Scenario: The zones of intervals.icu are shown on one scale each, and edited in the editor
     Given intervals.icu keeps the Ride zones:
       | field            | values                                                                                       |
       | power_zones      | 55, 75, 90, 105, 120, 150, 999                                                               |
@@ -89,7 +89,7 @@ Feature: The Me page as a performance profile dashboard
     Then the power zones end at "137, 187, 225, 262, 300, 375"
     And the heart rate zones end at "138, 151, 160, 170, 175, 180"
     And the LTHR on Me reads "165 bpm"
-    When I press "Edit power zones"
+    When I press "Edit profile"
     Then the "me" screen is shown
     And the power zone model is "Custom zones", "Custom"
     And the page says "FTP 250 W"
@@ -155,9 +155,9 @@ Feature: The Me page as a performance profile dashboard
     Then the screen shows the heading "Ich"
     And the page says "Leistungszonen"
     And the page says "Herzfrequenzzonen"
-    And the page offers a "Leistung bearbeiten" button
+    And the page offers a "Profil bearbeiten" button
     And the page offers a "Daten & Verbindungen" button
     And the Me header shows the data source "ridrs (dieses Gerät)" as "Lokal"
-    When I press "Leistung bearbeiten"
-    Then the page offers a "FTP erhöhen" button
+    When I press "Profil bearbeiten"
+    Then the page offers the FTP field
     And the page offers a "Änderungen speichern" button

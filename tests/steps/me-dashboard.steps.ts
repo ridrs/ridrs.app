@@ -14,13 +14,18 @@ function shownScreen(world: RidrsWorld): HTMLElement {
 }
 
 Then(
-  'the Me dialog uses the wide frame and shows no avatar or personal name in the profile header',
+  'the Me dialog uses the narrow frame and shows no avatar or personal name in the profile header',
   async function (this: RidrsWorld) {
     await waitFor(() => {
       const screen = shownScreen(this);
       assert.ok(
+        screen.querySelector('[data-dialog-narrow]'),
+        'Expected data-dialog-narrow on the Me overview',
+      );
+      assert.equal(
         screen.querySelector('[data-dialog-wide]'),
-        'Expected data-dialog-wide on the Me page',
+        null,
+        'The Me overview asks for no wide dialog',
       );
       assert.equal(
         screen.querySelector('img'),
