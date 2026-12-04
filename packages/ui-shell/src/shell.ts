@@ -51,11 +51,34 @@ export interface ShellOptions {
   readonly titleBar?: number;
 }
 
-/** Frames at the display's refresh rate; the WebView pauses them while it is hidden. */
-function animationFrameSource(view: Window): FrameSource {
+/**
+ * Frames at the display's refresh rate; the WebView pauses them while it is hidden. A frame is
+ * on the display one refresh after the time its callback gets (the start of the rendering
+ * update), whenever within that refresh the callback runs: the lead tells the frame clock how far
+ * that is from now, so a frame's time is when it is seen, not when its handler happened to run.
+ */
+export function animationFrameSource(
+  view: Pick<Window, 'requestAnimationFrame' | 'cancelAnimationFrame' | 'performance'>,
+): FrameSource {
+  /** The refresh interval (ms), from the last callbacks' times; 60 Hz until measured. */
+  const intervals: number[] = [];
+  let previous: number | undefined;
+  const refresh = () => {
+    const sorted = [...intervals].sort((a, b) => a - b);
+    return sorted[sorted.length >> 1] ?? 1000 / 60;
+  };
   return {
     request(callback) {
-      const id = view.requestAnimationFrame(() => callback());
+      const id = view.requestAnimationFrame((timestamp) => {
+        if (previous !== undefined && timestamp > previous) {
+          intervals.push(Math.min(100, timestamp - previous));
+          if (intervals.length > 30) {
+            intervals.shift();
+          }
+        }
+        previous = timestamp;
+        callback(Math.max(0, timestamp + refresh() - view.performance.now()));
+      });
       return () => view.cancelAnimationFrame(id);
     },
   };

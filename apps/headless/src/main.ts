@@ -208,6 +208,8 @@ const PLUGINS_FOR_OTHER_RUNTIMES = [
   'process-run-tauri',
   // In-between frames by the app's own program on a Mac (ADR 0110); headless computes none.
   'video-interpolate-tauri',
+  // The route video's native layer on the Mac (ADR 0144); the headless app shows no video.
+  'world-video-view-tauri',
   // The system's open dialog for own video packages; the headless app has none.
   'data-pick-tauri',
   // Files dragged onto the window (ADR 0093); the headless app has no window.

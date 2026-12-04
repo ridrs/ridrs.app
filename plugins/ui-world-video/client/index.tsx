@@ -3,11 +3,18 @@
 import {
   type ActivityState,
   activityStateChangedEvent,
+  physicsStateBatchEvent,
   routeOfferState,
   uiPositionObservedEvent,
   uiTerrainObservedEvent,
+  videoViewCloseService,
+  videoViewFlushService,
+  videoViewOpenService,
+  videoViewSamplesService,
+  videoViewState,
+  videoViewTimetableService,
 } from '@ridrs/contracts';
-import { createPhysicsPresentation } from '@ridrs/presentation';
+import { createPhysicsPresentation, PRESENTATION_DEFAULTS } from '@ridrs/presentation';
 import type { UiComponent, UiContext } from '@ridrs/ui-sdk';
 import { useMessages } from '@ridrs/ui-sdk/react';
 import { useEffect, useRef, useState } from 'react';
@@ -17,13 +24,41 @@ import { isPqBt2020 } from './hdr.ts';
 import { createHdrRenderer, type HdrRenderer } from './hdr-renderer.ts';
 import { messages } from './i18n/index.ts';
 import { loadDownloadedRoute, parseGpx, type VideoRoute } from './library.ts';
+import { NativeVideoFeed } from './native-feed.ts';
 import { buildVideoTime, VideoClock, type VideoTime } from './playback.ts';
 import { plausibleTrack, type Repair } from './plausible-track.ts';
+import { openRouteVideo } from './open-video.ts';
+import { describePacing, FramePacing } from './pacing.ts';
 import { RefinedFramePlayer, stretchSource } from './refined-player.ts';
+import { buildTimetable } from './timetable.ts';
 import type { Track } from './track.ts';
-import { httpRangeReader } from './video-index.ts';
-import { openVideo, type VideoSource } from './video-source.ts';
+import type { RemoteVideo } from './video-channel.ts';
+import { VideoOutput } from './video-output.ts';
+import type { VideoSource } from './video-source.ts';
 import { WorldPublisher } from './world-publisher.ts';
+
+/** ms between the physics' samples: the timetable asks the video time at each (ADR 0144). */
+const PHYSICS_STEP_MS = 10;
+
+/** The page clock as the host has it: epoch ms (`@ridrs/core`'s clock). */
+const hostNow = () => performance.timeOrigin + performance.now();
+
+/**
+ * Makes `element` and everything round it transparent, so the native layer under the web view
+ * shows there (ADR 0144, as for Godot in ADR 0100); gives back what it changed.
+ */
+function seeThrough(element: HTMLElement): () => void {
+  const changed: [HTMLElement, string][] = [];
+  for (let at: HTMLElement | null = element; at; at = at.parentElement) {
+    changed.push([at, at.style.background]);
+    at.style.background = 'transparent';
+  }
+  return () => {
+    for (const [at, background] of changed) {
+      at.style.background = background;
+    }
+  };
+}
 
 /** The contribution id of the landscape in the manifest: a ride's world names it. */
 const LANDSCAPE = 'landscape';
@@ -43,7 +78,7 @@ type Loaded =
       readonly route: VideoRoute;
       readonly track: Track;
       readonly videoTime: VideoTime;
-      readonly video: VideoSource;
+      readonly video: RemoteVideo;
     };
 
 /** The WebCodecs decoder configuration of a video. */
@@ -77,17 +112,18 @@ function webCodecsDecoder(video: VideoSource) {
 async function loadRoute(
   id: string,
   files: Readonly<Record<string, string>> | undefined,
-): Promise<{ route: VideoRoute; track: Track; repairs: readonly Repair[]; videoTime: VideoTime; video: VideoSource }> {
+): Promise<{ route: VideoRoute; track: Track; repairs: readonly Repair[]; videoTime: VideoTime; video: RemoteVideo }> {
   if (!files) {
     throw new Error(`The route "${id}" is not downloaded`);
   }
   const route = await loadDownloadedRoute(id, files);
-  const read = httpRangeReader(route.videoUrl);
+  // Read far ahead and demuxed in a worker: the render thread never waits for the file.
   const [{ track, repairs }, video] = await Promise.all([
     fetch(route.gpxUrl).then(async (response) => plausibleTrack(parseGpx(await response.text()))),
-    openVideo(read, read.size),
+    openRouteVideo(route.videoUrl),
   ]);
   if (typeof VideoDecoder === 'undefined' || !(await VideoDecoder.isConfigSupported(decoderConfig(video))).supported) {
+    video.close();
     throw new Error(`This system cannot decode ${video.codec} video`);
   }
   return { route, track, repairs, videoTime: buildVideoTime(track), video };
@@ -140,9 +176,15 @@ function useRoute(ctx: UiContext): { readonly id: string | undefined; readonly l
       return undefined;
     }
     let current = true;
+    let opened: RemoteVideo | undefined;
     setLoaded({ status: 'loading' });
     loadRoute(id, routeFiles.files).then(
       ({ repairs, ...route }) => {
+        opened = route.video;
+        if (!current) {
+          route.video.close();
+          return;
+        }
         if (repairs.length > 0) {
           ctx.logger.info(`Video route "${id}": ${repairs.length} implausible GPS points repaired`, repairs);
         }
@@ -162,6 +204,7 @@ function useRoute(ctx: UiContext): { readonly id: string | undefined; readonly l
     );
     return () => {
       current = false;
+      opened?.close();
     };
   }, [ctx, id, routeFiles]);
   return { id, loaded };
@@ -172,13 +215,17 @@ function useRoute(ctx: UiContext): { readonly id: string | undefined; readonly l
  * render clock it shows the video frame at the presented distance (ADR 0061) and tells the host
  * the terrain ahead and where the rider is, all from the route's GPX track.
  */
-function useVideoWorld(ctx: UiContext, route: VideoRoute, track: Track, videoTime: VideoTime, video: VideoSource) {
+function useVideoWorld(ctx: UiContext, route: VideoRoute, track: Track, videoTime: VideoTime, video: RemoteVideo) {
   const canvas = useRef<HTMLCanvasElement>(null);
   /** A canvas of its own: once it has a WebGPU context it can have no 2D one (ADR 0091). */
   const hdrCanvas = useRef<HTMLCanvasElement>(null);
   const [finished, setFinished] = useState(false);
   const [hdr, setHdr] = useState(false);
   const [intro, setIntro] = useState(false);
+  /** Whether the native layer under the page shows the video (ADR 0144). */
+  const [native, setNative] = useState(false);
+  /** The video world's area: where the native layer is placed. */
+  const area = useRef<HTMLDivElement>(null);
   /** "Skip intro" of the clock of the current video; a no-op before it exists. */
   const skip = useRef<() => void>(() => {});
 
@@ -197,17 +244,47 @@ function useVideoWorld(ctx: UiContext, route: VideoRoute, track: Track, videoTim
         from: part.from,
         to: part.to,
         open: async () => {
-          const read = httpRangeReader(part.url);
-          const stretch = await openVideo(read, read.size);
+          const stretch = await openRouteVideo(part.url);
           if (!(await VideoDecoder.isConfigSupported(decoderConfig(stretch))).supported) {
+            stretch.close();
             throw new Error(`This system cannot decode ${stretch.codec} video`);
           }
-          return new FramePlayer(stretchSource(stretch, part.from, video.colour), webCodecsDecoder(stretch));
+          const stretchPlayer = new FramePlayer(
+            stretchSource(stretch, part.from, video.colour),
+            webCodecsDecoder(stretch),
+          );
+          // The stretch's worker ends with its player.
+          const closePlayer = stretchPlayer.close.bind(stretchPlayer);
+          stretchPlayer.close = () => {
+            closePlayer();
+            stretch.close();
+          };
+          return stretchPlayer;
         },
       })),
     );
     /** How many different frames were drawn: the rider's frames per second over time (plan phase 2). */
     let framesShown = 0;
+    /** How evenly the frames came and where the picture lagged the rider, logged every minute (plan video-streaming, phase 2). */
+    const pacing = new FramePacing();
+    let pacingFrom: number | undefined;
+    let restartsLogged = 0;
+    const logPacing = () => {
+      if (output.output === 'layer') {
+        ctx.logger.info(`Video "${route.id}": the native layer showed ${layerFrames - layerFramesLogged} frames`);
+        layerFramesLogged = layerFrames;
+        return;
+      }
+      const summary = pacing.take();
+      if (summary) {
+        const restarts = player.restarts - restartsLogged;
+        restartsLogged = player.restarts;
+        const ahead = (video.readAhead.bytesAhead / 2 ** 20).toFixed(0);
+        ctx.logger.info(
+          `Video "${route.id}" over ${summary.seconds.toFixed(0)} s: ${describePacing(summary)}, ${restarts} restarts, ${ahead} MB read ahead`,
+        );
+      }
+    };
     const clock = new VideoClock(videoTime, (route.startFrame - 1) / route.framerate);
     skip.current = () => {
       clock.skip();
@@ -216,6 +293,7 @@ function useVideoWorld(ctx: UiContext, route: VideoRoute, track: Track, videoTim
     /** The presented distance of this ride; undefined before its first presented state. */
     let distance: number | undefined;
     let drawn: VideoFrame | undefined;
+    let drawnTime: number | undefined;
     let disposed = false;
     // An HDR video is shown on the HDR canvas when the platform has one, else on the 2D canvas.
     let renderer: HdrRenderer | undefined;
@@ -256,6 +334,83 @@ function useVideoWorld(ctx: UiContext, route: VideoRoute, track: Track, videoTim
       initial.status === 'available' && initial.sessionId === session ? initial.distance : 0;
     publisher.mount(startDistance);
 
+    /** The distance from the route's start a presented state gives, as the canvas follows it: else `held` holds. */
+    const routeDistanceOf = (shown: ReturnType<typeof presentation.at>, held: number | undefined) => {
+      const at = shown.status === 'available' && shown.sessionId === session ? shown.distance : held;
+      return at === undefined ? undefined : Math.max(0, at - startDistance);
+    };
+
+    // The native layer below the page, where the app has one (ADR 0144). A route with refined
+    // stretches stays in the canvas: switching sources in the layer is not built yet.
+    let feed: NativeVideoFeed | undefined;
+    let opened = false;
+    let layerFrames = 0;
+    let layerFramesLogged = 0;
+    const output = new VideoOutput((reason) => {
+      ctx.logger.warn(`The native video layer of "${route.id}" failed; the canvas shows the video`, reason);
+      feed?.close();
+      feed = undefined;
+      void ctx.call(videoViewCloseService, {}).catch(() => undefined);
+      drawn = undefined;
+      setNative(false);
+    });
+    const layerFailed = (error: unknown) => output.view({ status: 'failed', reason: String(error) });
+    const stopView = ctx.state.watch(videoViewState, ({ entries }) => {
+      const view = entries.get('view');
+      if (view?.status === 'idle' && !opened && refined.length === 0) {
+        opened = true;
+        ctx
+          .call(videoViewOpenService, {
+            codec: video.codec,
+            width: video.width,
+            height: video.height,
+            ...(video.description ? { description: video.description } : {}),
+            ...(video.colour ? { colour: video.colour } : {}),
+            ...(video.mastering ? { mastering: video.mastering } : {}),
+            ...(video.contentLight ? { contentLight: video.contentLight } : {}),
+          })
+          .then(() => {
+            if (!disposed) {
+              feed = new NativeVideoFeed(video, {
+                samples: (batch) => void ctx.call(videoViewSamplesService, batch).catch(layerFailed),
+                flush: () => void ctx.call(videoViewFlushService, {}).catch(layerFailed),
+              });
+            }
+          }, layerFailed);
+      }
+      if (view?.status === 'shown') {
+        layerFrames = view.frames;
+      }
+      output.view(view);
+      setNative(output.output === 'layer');
+    });
+    // With every physics batch the layer gets the video time as far as the presented state is known.
+    const stopBatches = ctx.events.subscribe(physicsStateBatchEvent, ({ payload }) => {
+      const newest = payload.samples.at(-1)?.at;
+      const element = area.current;
+      if (!feed || newest === undefined || !element) {
+        return;
+      }
+      const sent = hostNow();
+      const to = newest + PRESENTATION_DEFAULTS.renderDelayMs;
+      const held = distance;
+      const table = buildTimetable(
+        (time) => clock.peek(time, routeDistanceOf(presentation.at(time), held)),
+        Math.min(sent, to),
+        to,
+        PHYSICS_STEP_MS,
+      );
+      const box = element.getBoundingClientRect();
+      void ctx
+        .call(videoViewTimetableService, {
+          sent,
+          segments: [...table.segments],
+          to: table.to,
+          frame: { x: box.left, y: box.top, width: box.width, height: box.height },
+        })
+        .catch(layerFailed);
+    });
+
     const stopFrames = ctx.frames.onFrame((frame) => {
       const shown = presentation.at(frame.time);
       publisher.frame(shown);
@@ -268,7 +423,20 @@ function useVideoWorld(ctx: UiContext, route: VideoRoute, track: Track, videoTim
       // A route later in its video plays up to its start until the rider rolls (VideoClock).
       const time = clock.at(frame.time, routeDistance);
       setIntro(clock.intro);
-      const picture = player.frameAt(time);
+      // The layer is fed while it starts and while it shows the video; the canvas draws meanwhile.
+      feed?.show(time);
+      const onLayer = output.output === 'layer';
+      const picture = onLayer ? undefined : player.frameAt(time);
+      // A drawn frame may be closed by now: its time is kept apart.
+      const shownTime = picture?.timestamp ?? drawnTime;
+      if (!onLayer) {
+        pacing.frame(frame.time, time, shownTime === undefined ? undefined : shownTime / 1e6, !clock.intro && (routeDistance ?? 0) > 0 && shown.status === 'available' && shown.speed > 0);
+      }
+      pacingFrom ??= frame.time;
+      if (frame.time - pacingFrom >= 60_000) {
+        pacingFrom = frame.time;
+        logPacing();
+      }
       const element = renderer ? hdrCanvas.current : canvas.current;
       if (picture && picture !== drawn && element) {
         const result = renderer ? renderer.draw(picture) : undefined;
@@ -280,6 +448,7 @@ function useVideoWorld(ctx: UiContext, route: VideoRoute, track: Track, videoTim
             element.getContext('2d')?.drawImage(picture, 0, 0, element.width, element.height);
           }
           drawn = picture;
+          drawnTime = picture.timestamp;
           framesShown += 1;
           element.dataset.frameTime = (picture.timestamp / 1e6).toFixed(3);
           element.dataset.framesShown = String(framesShown);
@@ -289,6 +458,8 @@ function useVideoWorld(ctx: UiContext, route: VideoRoute, track: Track, videoTim
         element.dataset.distance = (routeDistance ?? 0).toFixed(2);
         element.dataset.time = time.toFixed(3);
         element.dataset.restarts = String(player.restarts);
+        element.dataset.readAhead = String(video.readAhead.bytesAhead);
+        element.dataset.output = output.output;
       }
       for (const keyframe of player.takeSkipped()) {
         ctx.logger.warn(
@@ -310,16 +481,26 @@ function useVideoWorld(ctx: UiContext, route: VideoRoute, track: Track, videoTim
     });
     return () => {
       disposed = true;
+      logPacing();
       skip.current = () => {};
       stopFrames();
       stopWatching();
+      stopView();
+      stopBatches();
+      feed?.close();
+      if (opened) {
+        void ctx.call(videoViewCloseService, {}).catch(() => undefined);
+      }
       presentation.dispose();
       player.close();
       renderer?.destroy();
     };
   }, [ctx, route, track, videoTime, video]);
 
-  return { canvas, hdrCanvas, hdr, finished, intro, skipIntro: () => skip.current() };
+  // Where the layer shows the video, the page is transparent down to it.
+  useEffect(() => (native && area.current ? seeThrough(area.current) : undefined), [native]);
+
+  return { area, canvas, hdrCanvas, hdr, native, finished, intro, skipIntro: () => skip.current() };
 }
 
 const OVERLAY = {
@@ -356,19 +537,25 @@ function VideoWorld({
   readonly route: VideoRoute;
   readonly track: Track;
   readonly videoTime: VideoTime;
-  readonly video: VideoSource;
+  readonly video: RemoteVideo;
 }) {
   const text = useMessages(ctx, messages);
-  const { canvas, hdrCanvas, hdr, finished, intro, skipIntro } = useVideoWorld(ctx, route, track, videoTime, video);
+  const { area, canvas, hdrCanvas, hdr, native, finished, intro, skipIntro } = useVideoWorld(ctx, route, track, videoTime, video);
   const shown = { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' } as const;
   return (
-    <div data-testid="video-world" data-route={route.id} style={{ position: 'absolute', inset: 0, background: '#000' }}>
+    <div
+      ref={area}
+      data-testid="video-world"
+      data-route={route.id}
+      data-output={native ? 'layer' : 'canvas'}
+      style={{ position: 'absolute', inset: 0, background: native ? 'transparent' : '#000' }}
+    >
       <canvas
         ref={canvas}
         data-testid={hdr ? undefined : 'route-video'}
         width={video.width}
         height={video.height}
-        style={{ ...shown, display: hdr ? 'none' : 'block' }}
+        style={{ ...shown, display: hdr || native ? 'none' : 'block' }}
       />
       <canvas
         ref={hdrCanvas}
@@ -376,7 +563,7 @@ function VideoWorld({
         data-dynamic-range={hdr ? 'high' : undefined}
         width={video.width}
         height={video.height}
-        style={{ ...shown, display: hdr ? 'block' : 'none' }}
+        style={{ ...shown, display: hdr && !native ? 'block' : 'none' }}
       />
       {intro ? (
         <>

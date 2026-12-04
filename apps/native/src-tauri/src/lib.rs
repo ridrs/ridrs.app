@@ -3,12 +3,15 @@
 mod app_files;
 #[cfg(all(debug_assertions, target_os = "macos"))]
 mod debug_snapshot;
+#[cfg(target_os = "macos")]
+mod frame_rate;
 mod keep_awake;
 mod media_drop;
 mod media_pick;
 mod media_place;
 mod process_run;
 mod video_interpolate;
+mod video_view;
 mod ride_screenshot;
 #[cfg(target_os = "macos")]
 mod web_snapshot;
@@ -81,6 +84,9 @@ pub fn run() {
                 // Escape over a drag is heard: the system ends it without a leave (ADR 0093).
                 #[cfg(target_os = "macos")]
                 media_drop::tell_ended_drags(&window)?;
+                // Rendering at the display's rate, not near 60 or 30 fps (plan video-streaming).
+                #[cfg(target_os = "macos")]
+                frame_rate::render_at_display_rate(&window)?;
             }
             Ok(())
         })
@@ -91,6 +97,7 @@ pub fn run() {
         .manage(media_drop::DropState::default())
         .manage(process_run::Processes::default())
         .manage(video_interpolate::Interpolations::default())
+        .manage(video_view::VideoView::default())
         .invoke_handler(tauri::generate_handler![
             ble::ble_check_permissions,
             ble::ble_adapter_state,
@@ -147,6 +154,12 @@ pub fn run() {
             process_run::process_attach,
             process_run::process_cancel,
             video_interpolate::video_interpolate,
+            video_view::video_view_available,
+            video_view::video_view_open,
+            video_view::video_view_samples,
+            video_view::video_view_timetable,
+            video_view::video_view_flush,
+            video_view::video_view_close,
             video_interpolate::video_interpolate_cancel,
             video_interpolate::video_interpolate_unchanged,
         ])

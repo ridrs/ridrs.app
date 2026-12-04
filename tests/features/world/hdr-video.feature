@@ -5,12 +5,25 @@ Feature: An HDR video route is shown in HDR
   the HDR canvas, where the video world converts it itself; BT.2408's reference white (203 cd/m²)
   is shown as SDR white and brighter light above it (ADR 0091). WebKit decodes AV1 and HEVC to full
   range and says so in the frame, VP9 to limited range: the range comes from the frame where it
-  names one, else from the container.
+  names one, else from the container. The display the video was mastered on and its light levels
+  come along, for the native layer on the Mac to map the video as its maker saw it (ADR 0144).
 
   Scenario: A PQ video is recognised from its container
     Given the test video tagged as PQ with BT.2020 primaries and matrix
     When the video world reads its index
     Then it shows the video on the HDR canvas
+
+  Scenario: The mastering display and light levels of a PQ video are read from its container
+    Given the test video tagged as PQ with a mastering display and light levels
+    When the video world reads its index
+    Then its mastering display has red at 0.68, 0.32, green at 0.265, 0.69, blue at 0.15, 0.06 and white at 0.3127, 0.329
+    And its mastering display reaches from 0.005 to 1000 cd/m²
+    And its brightest pixel has 1000 cd/m² and its brightest frame 400 cd/m² on average
+
+  Scenario: A PQ video without mastering information has none
+    Given the test video tagged as PQ with BT.2020 primaries and matrix
+    When the video world reads its index
+    Then it has no mastering display and no light levels
 
   Scenario: A video without colour information stays SDR
     Given the test video without colour information

@@ -154,3 +154,21 @@ describe('timerFrameSource', () => {
     expect(fake.countTimers()).toBe(1);
   });
 });
+
+describe('FrameClock on a source that knows when a frame is seen', () => {
+  it('gives a frame the time it will be on the display', () => {
+    let fire: ((lead?: number) => void) | undefined;
+    const source: FrameSource = {
+      request(callback) {
+        fire = callback;
+        return () => undefined;
+      },
+    };
+    const frames: UiFrame[] = [];
+    const clock = new FrameClock({ source, now: () => T0, onError: () => undefined });
+    clock.onFrame((frame) => frames.push(frame));
+    fire?.(12.5);
+    fire?.();
+    expect(frames.map((frame) => frame.time)).toEqual([T0 + 12.5, T0]);
+  });
+});

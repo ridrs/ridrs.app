@@ -58,6 +58,13 @@ Given('the test video tagged as PQ with BT.2020 primaries and matrix', function 
   scenario(this).file = readFileSync(new URL('pq-test-pattern.mp4', FIXTURES));
 });
 
+Given(
+  'the test video tagged as PQ with a mastering display and light levels',
+  function (this: RidrsWorld) {
+    scenario(this).file = readFileSync(new URL('pq-mastering-test-pattern.mp4', FIXTURES));
+  },
+);
+
 Given('the test video without colour information', function (this: RidrsWorld) {
   scenario(this).file = readFileSync(new URL('test-pattern.mp4', FIXTURES));
 });
@@ -119,3 +126,59 @@ Then(
     assert.equal(frameFullRange(frame, colour), converted === 'full');
   },
 );
+
+function indexed(world: RidrsWorld): VideoIndex {
+  const video = scenario(world).video;
+  assert.ok(video, 'The index was not read');
+  return video;
+}
+
+Then(
+  'its mastering display has red at {float}, {float}, green at {float}, {float}, blue at {float}, {float} and white at {float}, {float}',
+  function (
+    this: RidrsWorld,
+    rx: number,
+    ry: number,
+    gx: number,
+    gy: number,
+    bx: number,
+    by: number,
+    wx: number,
+    wy: number,
+  ) {
+    const mastering = indexed(this).mastering;
+    assert.ok(mastering, 'No mastering display');
+    const near = (actual: readonly [number, number], x: number, y: number) =>
+      assert.deepEqual(
+        actual.map((v) => v.toFixed(4)),
+        [x, y].map((v) => v.toFixed(4)),
+      );
+    near(mastering.red, rx, ry);
+    near(mastering.green, gx, gy);
+    near(mastering.blue, bx, by);
+    near(mastering.white, wx, wy);
+  },
+);
+
+Then(
+  'its mastering display reaches from {float} to {int} cd\\/m²',
+  function (this: RidrsWorld, min: number, max: number) {
+    const mastering = indexed(this).mastering;
+    assert.ok(mastering, 'No mastering display');
+    assert.equal(mastering.minLuminance, min);
+    assert.equal(mastering.maxLuminance, max);
+  },
+);
+
+Then(
+  'its brightest pixel has {int} cd\\/m² and its brightest frame {int} cd\\/m² on average',
+  function (this: RidrsWorld, maxCll: number, maxFall: number) {
+    assert.deepEqual(indexed(this).contentLight, { maxCll, maxFall });
+  },
+);
+
+Then('it has no mastering display and no light levels', function (this: RidrsWorld) {
+  const video = indexed(this);
+  assert.equal(video.mastering, undefined);
+  assert.equal(video.contentLight, undefined);
+});

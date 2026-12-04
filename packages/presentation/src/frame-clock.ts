@@ -4,8 +4,11 @@ import type { UiFrame, Unsubscribe } from '@ridrs/ui-sdk';
 
 /** Port to whatever paces frames: requestAnimationFrame in the shell, timers in tests. */
 export interface FrameSource {
-  /** Calls `callback` once at the next frame; returns a function that cancels that call. */
-  request(callback: () => void): () => void;
+  /**
+   * Calls `callback` once at the next frame; returns a function that cancels that call. A source
+   * that knows when the frame will be on the display passes how long from now that is (ms).
+   */
+  request(callback: (lead?: number) => void): () => void;
 }
 
 export interface FrameClockOptions {
@@ -37,7 +40,7 @@ export class FrameClock {
   onFrame(handler: (frame: UiFrame) => void, owner?: string): Unsubscribe {
     const subscriber: Subscriber = { handler, owner, failed: false };
     this.subscribers.push(subscriber);
-    this.cancel ??= this.options.source.request(() => this.tick());
+    this.cancel ??= this.options.source.request((lead) => this.tick(lead));
     return () => {
       const at = this.subscribers.indexOf(subscriber);
       if (at < 0) {
@@ -56,9 +59,10 @@ export class FrameClock {
     return this.cancel !== undefined;
   }
 
-  private tick(): void {
+  /** A frame's time is when it will be on the display, where the source knows it, else now. */
+  private tick(lead = 0): void {
     this.cancel = undefined;
-    const frame: UiFrame = Object.freeze({ index: this.index, time: this.options.now() });
+    const frame: UiFrame = Object.freeze({ index: this.index, time: this.options.now() + lead });
     this.index += 1;
     for (const subscriber of [...this.subscribers]) {
       if (!this.subscribers.includes(subscriber)) {
@@ -74,7 +78,7 @@ export class FrameClock {
       }
     }
     if (this.subscribers.length > 0 && !this.cancel) {
-      this.cancel = this.options.source.request(() => this.tick());
+      this.cancel = this.options.source.request((lead) => this.tick(lead));
     }
   }
 }

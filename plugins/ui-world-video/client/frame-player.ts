@@ -19,8 +19,14 @@ export interface DecodedFrame {
 }
 
 export const FRAME_PLAYER = Object.freeze({
-  /** Decoded frames kept ahead of the shown one, plus those in the decoder: about 1 s at 30 fps. */
-  bufferAhead: 30,
+  /**
+   * Decoded frames kept ahead of the shown one, plus those in the decoder, for a video of 1080p or
+   * less: 1 s at 60 fps. The encoded samples lie read ahead in memory (read-ahead.ts), so this
+   * buffer only bridges the decoder's own pace.
+   */
+  bufferAhead: 60,
+  /** Decoded frames ahead at least, for a larger video: a 4K frame takes four times the memory. */
+  minBufferAhead: 24,
   /** s a frame may lie after the shown time and still count as at it: rounding of µs timestamps. */
   tolerance: 1e-4,
   /** Decoder errors in a row without a frame in between after which the video stops for the ride. */
@@ -72,11 +78,18 @@ export class FramePlayer<F extends DecodedFrame> {
   private failure: unknown;
   /** How often the decoder started again at a keyframe: a measure of how far it fell behind. */
   restarts = 0;
+  /** Decoded frames ahead at most: `bufferAhead` scaled to the video's size. */
+  private readonly ahead: number;
 
   constructor(
     private readonly video: VideoSource,
     private readonly createDecoder: (output: (frame: F) => void, error: (error: unknown) => void) => FrameDecoder,
   ) {
+    const scale = (1920 * 1080) / Math.max(1, video.width * video.height);
+    this.ahead = Math.max(
+      FRAME_PLAYER.minBufferAhead,
+      Math.min(FRAME_PLAYER.bufferAhead, Math.round(FRAME_PLAYER.bufferAhead * scale)),
+    );
     this.decoder = this.newDecoder();
   }
 
@@ -130,6 +143,11 @@ export class FramePlayer<F extends DecodedFrame> {
     }
     this.pump();
     return shown >= 0 ? this.buffer[0] : undefined;
+  }
+
+  /** How many decoded frames lie ahead of the shown one now. */
+  get framesAhead(): number {
+    return Math.max(0, this.buffer.length - 1);
   }
 
   close(): void {
@@ -241,7 +259,7 @@ export class FramePlayer<F extends DecodedFrame> {
     if (this.fetching || this.flushed || samples === undefined || this.decodeError !== undefined) {
       return;
     }
-    if (this.buffer.length + this.decoder.decodeQueueSize >= FRAME_PLAYER.bufferAhead) {
+    if (this.buffer.length + this.decoder.decodeQueueSize >= this.ahead) {
       return;
     }
     const generation = this.generation;

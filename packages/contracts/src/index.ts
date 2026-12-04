@@ -751,6 +751,15 @@ export {
   videoRouteSchema,
 } from './video.ts';
 export {
+  type VideoView,
+  videoViewCloseService,
+  videoViewFlushService,
+  videoViewOpenService,
+  videoViewSamplesService,
+  videoViewState,
+  videoViewTimetableService,
+} from './video-view.ts';
+export {
   type RideBriefing,
   rideBriefingSchema,
   rideBriefingSetService,

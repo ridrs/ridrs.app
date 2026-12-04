@@ -11,7 +11,14 @@ import {
   StreamSource,
   WEBM,
 } from 'mediabunny';
-import { type RangeReader, readVideoIndex, type VideoColour, type VideoIndex } from './video-index.ts';
+import {
+  type ContentLight,
+  type MasteringDisplay,
+  type RangeReader,
+  readVideoIndex,
+  type VideoColour,
+  type VideoIndex,
+} from './video-index.ts';
 
 /** An encoded sample as the decoder takes it: s from the first shown frame. */
 export interface VideoSample {
@@ -36,6 +43,9 @@ export interface VideoSource {
   readonly description?: Uint8Array;
   /** The colour the container declares; none when it declares none (ADR 0091). */
   readonly colour?: VideoColour;
+  /** The display an HDR video was mastered on, and its light levels; none when the container does not say (ADR 0144). */
+  readonly mastering?: MasteringDisplay;
+  readonly contentLight?: ContentLight;
   /**
    * The time of the last keyframe at or before `time` (the first one before it); a promise when
    * the container must be read for it.
@@ -127,6 +137,8 @@ export function indexSource(video: VideoIndex, read: RangeReader): VideoSource {
     height: video.height,
     ...(video.description ? { description: video.description } : {}),
     ...(video.colour ? { colour: video.colour } : {}),
+    ...(video.mastering ? { mastering: video.mastering } : {}),
+    ...(video.contentLight ? { contentLight: video.contentLight } : {}),
     keyframeAt: (time) => video.times[keyframeAtOrBefore(video, sampleAt(video, time))] ?? 0,
     samplesFrom: (keyframe) => {
       let next = keyframeAtOrBefore(video, sampleAt(video, keyframe));

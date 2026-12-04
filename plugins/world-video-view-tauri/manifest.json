@@ -1,0 +1,21 @@
+{
+  "id": "world-video-view-tauri",
+  "name": "Route video shown natively on the Mac (Tauri)",
+  "version": "0.1.0",
+  "types": ["transport"],
+  "provides": [],
+  "requires": [],
+  "entry": "index.ts",
+  "state": {
+    "owns": ["world.video-view"]
+  },
+  "services": {
+    "provides": [
+      "world.video-view.open",
+      "world.video-view.samples",
+      "world.video-view.timetable",
+      "world.video-view.flush",
+      "world.video-view.close"
+    ]
+  }
+}

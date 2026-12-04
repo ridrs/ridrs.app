@@ -30,19 +30,29 @@ export class VideoClock {
   /** The video time (s) at render time `time` (ms) for the presented `distance` (m). */
   at(time: number, distance: number | undefined): number {
     this.rolled ||= distance !== undefined && distance > 0;
-    this.playing = false;
-    if (this.rolled) {
+    if (!this.rolled && distance !== undefined) {
+      this.leadInFrom ??= time;
+    }
+    const shown = this.peek(time, distance);
+    this.playing = !this.rolled && distance !== undefined && !this.skipped && shown < this.offset;
+    return shown;
+  }
+
+  /**
+   * The video time `at` would give at render time `time` (ms) for `distance` (m), without moving
+   * the clock: for a timetable ahead of the shown frame (ADR 0144).
+   */
+  peek(time: number, distance: number | undefined): number {
+    if (this.rolled || (distance !== undefined && distance > 0)) {
       return videoTimeAt(this.table, distance ?? 0, this.offset);
     }
     if (distance === undefined) {
       return 0;
     }
-    this.leadInFrom ??= time;
     if (this.skipped) {
       return this.offset;
     }
-    const lead = Math.max(0, (time - this.leadInFrom) / 1000);
-    this.playing = lead < this.offset;
+    const lead = Math.max(0, (time - (this.leadInFrom ?? time)) / 1000);
     return Math.min(this.offset, lead);
   }
 

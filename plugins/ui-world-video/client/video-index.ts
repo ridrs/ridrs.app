@@ -15,6 +15,10 @@ export interface VideoIndex {
   readonly description?: Uint8Array;
   /** The colour the container declares (`colr` nclx, else `vpcC`); none when it declares none. */
   readonly colour?: VideoColour;
+  /** The display the video was mastered on (`mdcv` or `SmDm`); none when the container does not say. */
+  readonly mastering?: MasteringDisplay;
+  /** The video's light levels (`clli` or `CoLL`); none when the container does not say. */
+  readonly contentLight?: ContentLight;
   /** Byte offset in the file, per sample in decode order. */
   readonly offsets: Float64Array;
   readonly sizes: Uint32Array;
@@ -35,6 +39,22 @@ export interface VideoColour {
   readonly transfer: number;
   readonly matrix: number;
   readonly fullRange: boolean;
+}
+
+/** The display an HDR video was mastered on (SMPTE ST 2086): CIE 1931 xy chromaticities and cd/m². */
+export interface MasteringDisplay {
+  readonly red: readonly [number, number];
+  readonly green: readonly [number, number];
+  readonly blue: readonly [number, number];
+  readonly white: readonly [number, number];
+  readonly maxLuminance: number;
+  readonly minLuminance: number;
+}
+
+/** An HDR video's light levels (CTA-861.3), cd/m²: its brightest pixel and its brightest frame on average. */
+export interface ContentLight {
+  readonly maxCll: number;
+  readonly maxFall: number;
 }
 
 /** Fetches `length` bytes of the file from `offset`. */
@@ -145,6 +165,54 @@ function descriptionOf(entry: Record<string, unknown>): Uint8Array | undefined {
   return new Uint8Array(stream.buffer, 8);
 }
 
+type Point = { readonly x: number; readonly y: number };
+/** Chromaticity steps of 0.00002 and luminance steps of 0.0001 cd/m², as ST 2086 counts them. */
+const xy = (point: Point | undefined): [number, number] => [(point?.x ?? 0) / 50_000, (point?.y ?? 0) / 50_000];
+
+/**
+ * The mastering display of a sample entry: an `mdcv` box (ISO/IEC 23001-8; green, blue, red) or,
+ * in VP9's binding, an `SmDm` box (red, green, blue in 0.16 fixed point, luminance in 24.8 and 18.14).
+ */
+function masteringOf(entry: Record<string, unknown>): MasteringDisplay | undefined {
+  const mdcv = entry.mdcv as
+    | { display_primaries?: Point[]; white_point?: Point; max_display_mastering_luminance?: number; min_display_mastering_luminance?: number }
+    | undefined;
+  if (mdcv?.display_primaries && mdcv.max_display_mastering_luminance !== undefined) {
+    const [green, blue, red] = mdcv.display_primaries;
+    return {
+      red: xy(red),
+      green: xy(green),
+      blue: xy(blue),
+      white: xy(mdcv.white_point),
+      maxLuminance: mdcv.max_display_mastering_luminance / 10_000,
+      minLuminance: (mdcv.min_display_mastering_luminance ?? 0) / 10_000,
+    };
+  }
+  const smdm = entry.SmDm as Record<string, number> | undefined;
+  if (smdm?.luminanceMax !== undefined) {
+    const point = (x: string, y: string): [number, number] => [(smdm[x] ?? 0) / 65_536, (smdm[y] ?? 0) / 65_536];
+    return {
+      red: point('primaryRChromaticity_x', 'primaryRChromaticity_y'),
+      green: point('primaryGChromaticity_x', 'primaryGChromaticity_y'),
+      blue: point('primaryBChromaticity_x', 'primaryBChromaticity_y'),
+      white: point('whitePointChromaticity_x', 'whitePointChromaticity_y'),
+      maxLuminance: smdm.luminanceMax / 256,
+      minLuminance: (smdm.luminanceMin ?? 0) / 16_384,
+    };
+  }
+  return undefined;
+}
+
+/** The light levels of a sample entry: its `clli` box, or `CoLL` in VP9's binding. */
+function contentLightOf(entry: Record<string, unknown>): ContentLight | undefined {
+  const clli = entry.clli as { max_content_light_level?: number; max_pic_average_light_level?: number } | undefined;
+  if (clli?.max_content_light_level !== undefined) {
+    return { maxCll: clli.max_content_light_level, maxFall: clli.max_pic_average_light_level ?? 0 };
+  }
+  const coll = entry.CoLL as { maxCLL?: number; maxFALL?: number } | undefined;
+  return coll?.maxCLL === undefined ? undefined : { maxCll: coll.maxCLL, maxFall: coll.maxFALL ?? 0 };
+}
+
 /** The colour of a sample entry: its `colr` box of type nclx, else the fields of its `vpcC`. */
 function colourOf(entry: Record<string, unknown>): VideoColour | undefined {
   const colr = entry.colr as
@@ -222,6 +290,8 @@ export async function readVideoIndex(read: RangeReader): Promise<VideoIndex> {
     height: track.video?.height ?? track.track_height,
     description: entry ? descriptionOf(entry) : undefined,
     colour: entry ? colourOf(entry) : undefined,
+    mastering: entry ? masteringOf(entry) : undefined,
+    contentLight: entry ? contentLightOf(entry) : undefined,
     offsets,
     sizes,
     times,

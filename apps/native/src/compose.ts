@@ -183,6 +183,12 @@ import {
   videoInterpolatorCapability,
   videoRefinementState,
   videoRefineService,
+  videoViewCloseService,
+  videoViewFlushService,
+  videoViewOpenService,
+  videoViewSamplesService,
+  videoViewState,
+  videoViewTimetableService,
   workoutFinishedEvent,
   workoutHaltChangedEvent,
   workoutIntensityChangedEvent,
@@ -327,10 +333,16 @@ const STATES: readonly StateDefinition[] = [
   trainingUploadState,
   appLinkState,
   rideScreenshotCaptureState,
+  videoViewState,
 ];
 
 /** Every service the host knows (ADR 0068): provided and called beside the bus. */
 const SERVICES: readonly ServiceDefinition[] = [
+  videoViewOpenService,
+  videoViewSamplesService,
+  videoViewTimetableService,
+  videoViewFlushService,
+  videoViewCloseService,
   appLanguageSetService,
   trainerShiftingSetService,
   trainerFreewheelSetService,
