@@ -224,7 +224,8 @@ async function zoneReads(
     assert.deepEqual(
       [
         (within(zone).getByLabelText(/name$|Name$/) as HTMLInputElement).value,
-        zone.querySelector('.me-zone-range')?.textContent ?? '',
+        // The range with the field of the zone's end: the whole range, as the cell gives it.
+        zone.querySelector<HTMLElement>('.me-zone-range')?.dataset.range ?? '',
       ],
       [name, range],
     );
@@ -246,6 +247,47 @@ Then(
 );
 
 Then(
+  'the last heart rate zone reads {string} and {string}',
+  async function (this: RidrsWorld, name: string, range: string) {
+    await zoneReads(this, 'heart rate', 'last', name, range);
+  },
+);
+
+/** The field of the number of zones of one kind in the editor. */
+async function countField(world: RidrsWorld, kind: string): Promise<HTMLInputElement> {
+  const name =
+    kind === 'power'
+      ? '(Number of power zones|Anzahl Leistungszonen)'
+      : '(Number of heart rate zones|Anzahl Herzfrequenzzonen)';
+  return (await within(screen(world)).findByLabelText(new RegExp(`^${name}$`))) as HTMLInputElement;
+}
+
+When(
+  /^I set the number of (power|heart rate) zones to (\d+)$/,
+  async function (this: RidrsWorld, kind: string, count: number) {
+    const field = await countField(this, kind);
+    field.focus();
+    fireEvent.change(field, { target: { value: String(count) } });
+    fireEvent.focusOut(field);
+    fireEvent.blur(field);
+    await this.settle();
+  },
+);
+
+Then(
+  /^the number of (power|heart rate) zones field is (disabled|enabled)$/,
+  async function (this: RidrsWorld, kind: string, state: string) {
+    await waitFor(async () =>
+      assert.equal((await countField(this, kind)).disabled, state === 'disabled'),
+    );
+  },
+);
+
+Then('the page offers the field {string}', async function (this: RidrsWorld, name: string) {
+  assert.ok(await within(screen(this)).findByLabelText(name));
+});
+
+Then(
   'heart rate zone {int} reads {string} and {string}',
   async function (this: RidrsWorld, n: number, name: string, range: string) {
     await zoneReads(this, 'heart rate', n, name, range);
@@ -265,35 +307,33 @@ Then('the power zones number {int}', async function (this: RidrsWorld, count: nu
 
 const kindId = (kind: string) => (kind === 'power' ? 'power' : 'heartRate');
 
-/** Where each zone but the last ends, as the scale of the shown page has it (overview or editor). */
+/** Where each zone but the last ends, as the shown page has it: the editor's fields or Me's table. */
 Then(
   /^the (power|heart rate) zones end at "([^"]*)"$/,
   async function (this: RidrsWorld, kind: string, ends: string) {
     await waitFor(() => {
-      // The editor's bar, whose handles carry the end of the zone below them; on Me, the table's rows.
       const page = within(screen(this));
-      const scale = page.queryByTestId(`${kindId(kind)}-scale`);
-      if (!scale) {
+      const overview = page.queryByTestId(`${kindId(kind)}-zones-overview`);
+      if (overview) {
         const rows = [
-          ...page
-            .getByTestId(`${kindId(kind)}-zones-overview`)
-            .querySelectorAll<HTMLElement>('.me-zone:not(.me-zone-unconfigured)'),
+          ...overview.querySelectorAll<HTMLElement>('.me-zone:not(.me-zone-unconfigured)'),
         ];
         assert.equal(rows.map((row) => row.dataset.end ?? 'open').join(', '), `${ends}, open`);
         return;
       }
-      const shown = [...scale.querySelectorAll<HTMLElement>('.zs-handle')].map(
-        (handle) => handle.dataset.end ?? '',
+      // The editor: the field of each zone's end; the last zone is open.
+      const rows = [
+        ...page
+          .getByTestId(`${kindId(kind)}-zones`)
+          .querySelectorAll<HTMLElement>('.me-zone:not(.me-zone-unconfigured)'),
+      ];
+      const shown = rows.map(
+        (row) =>
+          row.querySelector<HTMLInputElement>(
+            'input[aria-label*="upper bound ("], input[aria-label*="Obergrenze ("]',
+          )?.value ?? 'open',
       );
-      assert.equal(shown.join(', '), ends);
-      // The last zone is open: one zone more than ends.
-      assert.ok(
-        scale.querySelector(`[data-testid="${kindId(kind)}-scale-zone-${shown.length + 1}"]`),
-      );
-      assert.equal(
-        scale.querySelector(`[data-testid="${kindId(kind)}-scale-zone-${shown.length + 2}"]`),
-        null,
-      );
+      assert.equal(shown.join(', '), `${ends}, open`);
     });
   },
 );
@@ -303,65 +343,42 @@ Then(
   async function (this: RidrsWorld, kind: string, title: string, status: string) {
     await waitFor(() => {
       const page = within(screen(this));
-      assert.equal(page.getByTestId(`${kindId(kind)}-model-title`).textContent, title);
+      const list = page.getByRole('combobox', {
+        name: new RegExp(
+          `^(${kind === 'power' ? 'Power zones|Leistungszonen' : 'Heart rate zones|Herzfrequenzzonen'}): `,
+        ),
+      }) as HTMLSelectElement;
+      assert.equal(list.selectedOptions[0]?.textContent, title);
       assert.equal(page.getByTestId(`${kindId(kind)}-model-status`).textContent, status);
     });
   },
 );
 
-function handle(world: RidrsWorld, kind: string, n: number): Promise<HTMLElement> {
-  return within(screen(world)).findByRole('slider', {
-    name: new RegExp(
-      `^(${kind === 'power' ? 'Power zone|Leistungszone' : 'Heart rate zone|Herzfrequenzzone'}) ${n} `,
-    ),
-  });
+/** The field of a zone's end in the editor's table. */
+async function boundField(world: RidrsWorld, kind: string, n: number): Promise<HTMLInputElement> {
+  const name =
+    kind === 'power' ? '(Power zone|Leistungszone)' : '(Heart rate zone|Herzfrequenzzone)';
+  return (await within(screen(world)).findByLabelText(
+    new RegExp(`^${name} ${n} (upper bound|Obergrenze) \\(`),
+  )) as HTMLInputElement;
 }
 
 When(
-  /^I press "([^"]*)" on the handle of (power|heart rate) zone (\d+)$/,
+  /^I press "([^"]*)" on the bound of (power|heart rate) zone (\d+)$/,
   async function (this: RidrsWorld, key: string, kind: string, n: string) {
-    fireEvent.keyDown(await handle(this, kind, Number(n)), { key });
+    const field = await boundField(this, kind, Number(n));
+    field.focus();
+    fireEvent.keyDown(field, { key });
     await this.settle();
   },
 );
 
 Then(
-  /^the handle of (power|heart rate) zone (\d+) is at (\d+)$/,
+  /^the bound of (power|heart rate) zone (\d+) is at (\d+)$/,
   async function (this: RidrsWorld, kind: string, n: string, value: string) {
     await waitFor(async () =>
-      assert.equal(
-        (await handle(this, kind, Number(n))).getAttribute('aria-valuenow'),
-        String(value),
-      ),
+      assert.equal((await boundField(this, kind, Number(n))).value, String(value)),
     );
-  },
-);
-
-When(
-  /^I move the focus to the bound of (power|heart rate) zone (\d+)$/,
-  async function (this: RidrsWorld, kind: string, n: string) {
-    const name =
-      kind === 'power' ? '(Power zone|Leistungszone)' : '(Heart rate zone|Herzfrequenzzone)';
-    const field = (
-      await within(screen(this)).findAllByLabelText(
-        new RegExp(`^${name} ${n} (upper bound|Obergrenze) \\(`),
-      )
-    ).find((element) => element instanceof HTMLInputElement);
-    assert.ok(field, 'No field for the bound');
-    field.focus();
-    fireEvent.focusIn(field);
-    await this.settle();
-  },
-);
-
-/** The value at the centre of the ride's dial beside a zone editor. */
-Then(
-  /^the ride's (power|heart rate) dial shows (\d+)$/,
-  async function (this: RidrsWorld, kind: string, value: number) {
-    await waitFor(() => {
-      const dial = within(screen(this)).getByTestId(`${kindId(kind)}-ride-gauge`);
-      assert.equal(within(dial).getByTestId('value').textContent, String(value));
-    });
   },
 );
 
@@ -436,17 +453,30 @@ Then('the zones on Me offer no field', async function (this: RidrsWorld) {
   });
 });
 
-/** The zone model list of the editor shown. */
-async function modelList(world: RidrsWorld): Promise<HTMLSelectElement> {
+/** The zone model list of one kind in the editor shown. */
+async function modelList(world: RidrsWorld, kind: string): Promise<HTMLSelectElement> {
+  const heading =
+    kind === 'power' ? '(Power zones|Leistungszonen)' : '(Heart rate zones|Herzfrequenzzonen)';
   return (await within(screen(world)).findByRole('combobox', {
-    name: /^(Zone model|Zonenmodell)$/,
+    name: new RegExp(`^${heading}: (zone model|Zonenmodell)$`),
   })) as HTMLSelectElement;
 }
 
+/** Both zone model lists of the editor shown. */
+async function modelLists(world: RidrsWorld): Promise<HTMLSelectElement[]> {
+  return (await within(screen(world)).findAllByRole('combobox', {
+    name: /: (zone model|Zonenmodell)$/,
+  })) as HTMLSelectElement[];
+}
+
 When('I choose the zone model {string}', async function (this: RidrsWorld, title: string) {
-  // The list can be chosen from once the profile is there.
+  // The list can be chosen from once the profile is there; the model's name says its kind.
   const { list, option } = await waitFor(async () => {
-    const list = await modelList(this);
+    const lists = await modelLists(this);
+    const list = lists.find((candidate) =>
+      [...candidate.options].some((option) => option.textContent === title),
+    );
+    assert.ok(list, `No zone model "${title}"`);
     const option = [...list.options].find((candidate) => candidate.textContent === title);
     assert.ok(option, `No zone model "${title}"`);
     assert.equal(
@@ -460,26 +490,34 @@ When('I choose the zone model {string}', async function (this: RidrsWorld, title
   await this.settle();
 });
 
-Then('the zone model list offers {string}', async function (this: RidrsWorld, titles: string) {
-  const list = await modelList(this);
-  assert.equal(
-    [...list.options]
-      .filter((option) => !option.disabled)
-      .map((option) => option.textContent)
-      .join(', '),
-    titles,
-  );
-});
+Then(
+  /^the (power|heart rate) zone model list offers "([^"]*)"$/,
+  async function (this: RidrsWorld, kind: string, titles: string) {
+    const list = await modelList(this, kind);
+    assert.equal(
+      [...list.options]
+        .filter((option) => !option.disabled)
+        .map((option) => option.textContent)
+        .join(', '),
+      titles,
+    );
+  },
+);
 
-Then('the zone model list shows {string}', async function (this: RidrsWorld, title: string) {
-  await waitFor(async () => {
-    const list = await modelList(this);
-    assert.equal(list.selectedOptions[0]?.textContent, title);
-  });
-});
+Then(
+  /^the (power|heart rate) zone model list shows "([^"]*)"$/,
+  async function (this: RidrsWorld, kind: string, title: string) {
+    await waitFor(async () => {
+      const list = await modelList(this, kind);
+      assert.equal(list.selectedOptions[0]?.textContent, title);
+    });
+  },
+);
 
-Then('the zone model list is disabled', async function (this: RidrsWorld) {
-  assert.equal((await modelList(this)).disabled, true);
+Then('every zone model list is disabled', async function (this: RidrsWorld) {
+  const lists = await modelLists(this);
+  assert.equal(lists.length, 2);
+  for (const list of lists) assert.equal(list.disabled, true);
 });
 
 Then('the page offers a {string} list', async function (this: RidrsWorld, name: string) {
@@ -572,16 +610,21 @@ Then(
 );
 
 Then(
-  'Me offers the buttons {string}, each with a pencil',
-  async function (this: RidrsWorld, names: string) {
+  'Me offers one Edit, {string}, in its header, with a pencil',
+  async function (this: RidrsWorld, name: string) {
     await waitFor(() => {
       const page = screen(this);
-      for (const name of names.split(', ')) {
-        const button = within(page).getByRole('button', { name });
-        // The name is the button's own text, with the pencil beside it.
-        assert.equal(button.textContent?.trim(), name);
-        assert.ok(button.querySelector('[data-icon="pencil"]'), `${name} has no pencil`);
-      }
+      const edits = within(page).getAllByRole('button', { name: /^Edit|bearbeiten$/ });
+      assert.deepEqual(
+        edits.map((button) => button.getAttribute('aria-label') ?? button.textContent?.trim()),
+        [name],
+      );
+      const button = within(page).getByRole('button', { name });
+      assert.ok(
+        within(page).getByTestId('me-header').contains(button),
+        'Edit is not in the header',
+      );
+      assert.ok(button.querySelector('[data-icon="pencil"]'), `${name} has no pencil`);
     });
   },
 );

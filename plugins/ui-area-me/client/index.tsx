@@ -15,9 +15,9 @@ import { type CSSProperties, useId, useRef } from 'react';
 import { messages } from './i18n/index.ts';
 import { MeIcon } from './icons.tsx';
 import { MePage, NOT_SET, Section } from './parts.tsx';
-import { PerformanceEditor } from './performance.tsx';
+import { ProfileEditor } from './editor.tsx';
 import { type AthleteProfileAccess, useAthleteProfile } from './profile.ts';
-import { ZonesEditorPage, ZonesOverview } from './zones.tsx';
+import { ZonesOverview } from './zones.tsx';
 
 /** From Lucide (ISC, see the folder's LICENSE), painted as a mask in the text colour. */
 const USER = new URL('./assets/icons/user.svg', import.meta.url).href;
@@ -112,18 +112,16 @@ function SourceIndicator({
 
 /**
  * Performance on the overview (ADR 0142), one translucent row: the FTP large, W/kg beside it in volt,
- * then weight, LTHR and maximum heart rate; read only, Edit performance at its end.
+ * then weight, LTHR and maximum heart rate; read only.
  */
 function PerformanceOverview({
   ctx,
   profile,
   note,
-  onEdit,
 }: {
   readonly ctx: UiContext;
   readonly profile: AthleteProfile | undefined;
   readonly note: string | undefined;
-  readonly onEdit: () => void;
 }) {
   const text = useMessages(ctx, messages);
   const language = useLanguage(ctx);
@@ -169,12 +167,6 @@ function PerformanceOverview({
         {item(text.weight, weight === undefined ? undefined : `${localizeNumber(weight.toFixed(1), language)} kg`, 'weight')}
         {item(text.lthr, lthr === undefined ? undefined : `${lthr} bpm`, 'lthr')}
         {item(text.maxHeartRate, maxHeartRate === undefined ? undefined : `${maxHeartRate} bpm`, 'max-heart-rate')}
-        <div className="me-perf-edit">
-          <button type="button" className="me-button me-small me-edit" onClick={onEdit}>
-            <MeIcon name="pencil" />
-            {text.editPerformance}
-          </button>
-        </div>
       </div>
       {note ? <p className="me-note">{note}</p> : null}
     </Section>
@@ -217,21 +209,8 @@ function MeAreaView({ ctx }: { readonly ctx: UiContext }) {
   const sourceName = source?.provider === DEFAULT_PROVIDER ? text.thisDevice : source?.label;
   const refusal = <RefusalNote ctx={ctx} access={access} />;
 
-  if (editor.view === 'performance') {
-    return <PerformanceEditor ctx={ctx} access={access} saveRef={save} refusalNote={access.refusal ? refusal : undefined} />;
-  }
-  if (editor.view === 'power' || editor.view === 'heartRate') {
-    return (
-      <ZonesEditorPage
-        // A new kind of zones is a new editor, with its own focus.
-        key={editor.view}
-        ctx={ctx}
-        kind={editor.view}
-        access={access}
-        saveRef={save}
-        onEnterReference={() => access.open('performance')}
-      />
-    );
+  if (editor.view === 'edit') {
+    return <ProfileEditor ctx={ctx} access={access} saveRef={save} refusalNote={access.refusal ? refusal : undefined} />;
   }
 
   const note =
@@ -259,25 +238,26 @@ function MeAreaView({ ctx }: { readonly ctx: UiContext }) {
               <PreviewLabel />
             </div>
           </div>
-          <SourceIndicator ctx={ctx} provider={provider} source={source} />
+          <div className="me-head-actions">
+            <button
+              type="button"
+              className="me-head-edit"
+              aria-label={text.editProfile}
+              title={text.editProfile}
+              data-testid="me-edit"
+              onClick={() => access.open('edit')}
+            >
+              <MeIcon name="pencil" />
+              <span>{text.edit}</span>
+            </button>
+            <SourceIndicator ctx={ctx} provider={provider} source={source} />
+          </div>
         </header>
-        <PerformanceOverview ctx={ctx} profile={profile} note={note} onEdit={() => access.open('performance')} />
+        <PerformanceOverview ctx={ctx} profile={profile} note={note} />
       </div>
       <h2 className="me-visually-hidden">{text.zones}</h2>
-      <ZonesOverview
-        ctx={ctx}
-        kind="power"
-        profile={profile}
-        onEdit={() => access.open('power')}
-        onEnterReference={() => access.open('performance')}
-      />
-      <ZonesOverview
-        ctx={ctx}
-        kind="heartRate"
-        profile={profile}
-        onEdit={() => access.open('heartRate')}
-        onEnterReference={() => access.open('performance')}
-      />
+      <ZonesOverview ctx={ctx} kind="power" profile={profile} onEnterReference={() => access.open('edit')} />
+      <ZonesOverview ctx={ctx} kind="heartRate" profile={profile} onEnterReference={() => access.open('edit')} />
     </MePage>
   );
 }

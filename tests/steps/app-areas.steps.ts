@@ -702,12 +702,6 @@ Then(
   },
 );
 
-Then('the FTP reads {string}', async function (this: RidrsWorld, value: string) {
-  await waitFor(() =>
-    assert.equal(within(shownScreen(this)).getByTestId('ftp').textContent, value),
-  );
-});
-
 When(
   'I type {string} into {string}',
   async function (this: RidrsWorld, text: string, name: string) {

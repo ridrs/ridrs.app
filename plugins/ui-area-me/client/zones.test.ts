@@ -6,7 +6,7 @@ import { en } from './i18n/en.ts';
 import {
   withAddedZone,
   withoutZone,
-  withSplitZone,
+  withZoneCount,
   ZONE_COLORS,
   zoneColorOf,
   zoneRange,
@@ -31,23 +31,15 @@ describe('zone editing and overview', () => {
     expect(zones).toHaveLength(10);
   });
 
-  it('splits a zone in its middle, the lower half keeping the name', () => {
-    const power = withSplitZone(defaultPowerZones(), 2, 'power', 10, 100);
-    expect(power.map((zone) => zone.upTo)).toEqual([55, 75, 82.5, 90, 105, 120, 150, undefined]);
-    expect(power[2]?.name).toBe(defaultPowerZones()[2]?.name);
-    expect(power[3]?.name).toBeUndefined();
-    expect(zonesProblem(power)).toBeUndefined();
-
-    const open = withSplitZone(defaultPowerZones(), 6, 'power', 10, 100);
-    expect(open.map((zone) => zone.upTo)).toEqual([55, 75, 90, 105, 120, 150, 160, undefined]);
-
-    const hr = withSplitZone(defaultHeartRateZones(170), 1, 'heartRate', 5, 150);
-    expect(hr.map((zone) => zone.upTo).slice(0, 4)).toEqual([137, 145, 152, 159]);
-
-    expect(withSplitZone([{ upTo: 100 }, { upTo: 101 }, {}], 1, 'heartRate', 5, 150)).toHaveLength(3);
-    let full = defaultPowerZones();
-    for (let i = 0; i < 3; i++) full = withSplitZone(full, 0, 'power', 10, 100);
-    expect(withSplitZone(full, 0, 'power', 10, 100)).toBe(full);
+  it('sets the number of zones: more are added above, fewer drop the highest', () => {
+    const more = withZoneCount(defaultPowerZones(), 9, 10, 100);
+    expect(more.map((zone) => zone.upTo)).toEqual([55, 75, 90, 105, 120, 150, 160, 170, undefined]);
+    expect(zonesProblem(more)).toBeUndefined();
+    const fewer = withZoneCount(defaultPowerZones(), 5, 10, 100);
+    expect(fewer.map((zone) => zone.upTo)).toEqual([55, 75, 90, 105, undefined]);
+    expect(fewer[4]?.name).toBe(defaultPowerZones()[4]?.name);
+    expect(withZoneCount(defaultPowerZones(), 40, 10, 100)).toHaveLength(10);
+    expect(withZoneCount(defaultPowerZones(), 0, 10, 100)).toHaveLength(2);
   });
 
   it('removes a zone and keeps the last one open', () => {

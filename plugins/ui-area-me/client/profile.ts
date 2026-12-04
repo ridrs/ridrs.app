@@ -18,8 +18,8 @@ export type ProfileChange = Partial<Omit<AthleteProfile, 'name'>>;
 export type ProfileField = keyof ProfileChange;
 export type Zones = NonNullable<AthleteProfile['powerZones']>;
 
-/** Me's views (ADR 0142): the read-only overview and its three editors. */
-export type MeView = 'overview' | 'performance' | 'power' | 'heartRate';
+/** Me's views (ADR 0142): the read-only overview and the one editor of all its values. */
+export type MeView = 'overview' | 'edit';
 
 /** An open editor: its view and its draft, the changed fields only. */
 export interface OpenEditor {

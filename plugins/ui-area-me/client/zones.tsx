@@ -22,13 +22,12 @@ import {
   zoneModelsOf,
   zonesOfModel,
 } from '@ridrs/workout';
-import { type CSSProperties, type RefObject, useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import type { Messages } from './i18n/en.ts';
 import { messages } from './i18n/index.ts';
-import { MeIcon } from './icons.tsx';
-import { EditorFrame, Panel, Section } from './parts.tsx';
+import { Section } from './parts.tsx';
 import type { AthleteProfileAccess } from './profile.ts';
-import { EndField, type ScaleZone, ShareField, ZoneScale } from './zone-scale.tsx';
+import { EndField, NumberField, ShareField } from './fields.tsx';
 
 type Zones = PowerZones | HeartRateZones;
 type Language = Parameters<typeof localizeNumber>[1];
@@ -83,27 +82,6 @@ export function withAddedZone(zones: Zones, step: number, first: number): Zones 
   return [...zones.slice(0, -1), { ...last, upTo: Math.round(bound) }, {}];
 }
 
-/**
- * A zone split in two in its middle (ADR 0142): the lower half keeps the zone's name and colour
- * slot, the upper half follows unnamed with the old end. The open last zone gets a bound `step`
- * above the zone below it (`first` without one), and a new open zone follows. Power bounds are % FTP
- * to one decimal, heart rate bounds whole bpm; a zone too narrow to split stays as it is.
- */
-export function withSplitZone(zones: Zones, index: number, kind: ZoneKind, step: number, first: number): Zones {
-  const zone = zones[index];
-  if (!zone || zones.length >= MAX_ZONES) return zones;
-  const below = zones[index - 1]?.upTo;
-  const round = (value: number) => (kind === 'power' ? Math.round(value * 10) / 10 : Math.round(value));
-  if (zone.upTo === undefined) {
-    const bound = round(below === undefined ? first : below + step);
-    return [...zones.slice(0, index), { ...zone, upTo: bound }, {}];
-  }
-  const low = below ?? (kind === 'power' ? 0 : zone.upTo - 2 * step);
-  const middle = round((low + zone.upTo) / 2);
-  if (middle <= low || middle >= zone.upTo) return zones;
-  return [...zones.slice(0, index), { ...zone, upTo: middle }, { upTo: zone.upTo }, ...zones.slice(index + 1)];
-}
-
 /** One zone less; the zone below a removed last one becomes the open one. */
 export function withoutZone(zones: Zones, index: number): Zones {
   if (zones.length <= 1) return zones;
@@ -113,10 +91,31 @@ export function withoutZone(zones: Zones, index: number): Zones {
   return [...rest.slice(0, -1), open];
 }
 
+/** The fewest zones a list may have, so that one has a bound. */
+export const MIN_ZONES = 2;
+
+/**
+ * The zones set to `count` (ADR 0142): more zones are added above, each `step` over the bound below
+ * (`first` without one); fewer drop the highest, and the one below them becomes the open one.
+ */
+export function withZoneCount(zones: Zones, count: number, step: number, first: number): Zones {
+  const wanted = Math.min(MAX_ZONES, Math.max(MIN_ZONES, Math.round(count)));
+  let next = zones;
+  while (next.length < wanted) next = withAddedZone(next, step, first);
+  while (next.length > wanted) next = withoutZone(next, next.length - 1);
+  return next;
+}
+
+/** A zone as shown: its label (Z1, Z5a) and its colour. */
+export interface ScaleZone {
+  readonly label: string;
+  readonly color: string;
+}
+
 /**
  * How a list of zones is shown: its model, the label and colour of each zone, and where each zone
  * but the last ends, in watts or bpm. Power zones without an FTP have no watts: their ends are
- * shown in % FTP and cannot be dragged.
+ * shown in % FTP and cannot be typed.
  */
 export interface ZoneView {
   readonly kind: ZoneKind;
@@ -125,7 +124,7 @@ export interface ZoneView {
   readonly scale: readonly ScaleZone[];
   readonly ends: readonly number[];
   readonly unit: string;
-  /** Whether the ends are whole watts or bpm, which the scale can move. */
+  /** Whether the ends are whole watts or bpm, which can be typed. */
   readonly absolute: boolean;
   /** Where the model's zones are defined: from the FTP or LTHR of the profile. */
   readonly reference: number | undefined;
@@ -177,54 +176,6 @@ export function zoneRange(view: ZoneView, index: number, text: Messages, languag
   }
   if (below === undefined) return text.zoneUpTo(`${fmt(end)} ${view.unit}`);
   return view.absolute ? text.zoneRangeOf(fmt(below + 1), fmt(end), view.unit) : text.zoneUpTo(`${fmt(end)} ${view.unit}`);
-}
-
-/** The model of the zones in one line: its name, its state, the number of zones and the reference. */
-export function ModelSummary({
-  ctx,
-  view,
-  large = false,
-}: {
-  readonly ctx: UiContext;
-  readonly view: Pick<ZoneView, 'kind' | 'recognized' | 'reference' | 'zones'>;
-  readonly large?: boolean;
-}) {
-  const text = useMessages(ctx, messages);
-  const shown = view.recognized.model;
-  const status = view.recognized.status;
-  const referenceName = view.kind === 'power' ? text.ftp : text.lthr;
-  const reference =
-    view.reference === undefined
-      ? text.referenceMissing(referenceName)
-      : text.referenceOf(referenceName, `${view.reference} ${view.kind === 'power' ? 'W' : 'bpm'}`);
-  const count = view.zones.length;
-  return (
-    <div className="me-model-text" data-testid={`${view.kind}-model`}>
-      {large ? (
-        <p className="me-model-title" data-testid={`${view.kind}-model-title`}>
-          {shown?.title ?? text.customModel}
-        </p>
-      ) : null}
-      <p className={large ? 'me-model-meta' : 'me-model-line'}>
-        {large ? null : <strong data-testid={`${view.kind}-model-title`}>{shown?.title ?? text.customModel}</strong>}
-        {status ? (
-          <span className="me-chip" data-status={status} data-testid={`${view.kind}-model-status`}>
-            {text.modelStatus[status]}
-          </span>
-        ) : null}
-        {shown?.isDefault ? (
-          <span className="me-chip" data-tone="muted">
-            {text.defaultModel}
-          </span>
-        ) : null}
-        <span>{text.zoneCount(count)}</span>
-        <span className="me-dot-sep" data-testid={`${view.kind}-reference`}>
-          {reference}
-        </span>
-        {large && shown ? <span className="me-dot-sep">{text.modelSource(shown.source)}</span> : null}
-      </p>
-    </div>
-  );
 }
 
 /**
@@ -291,24 +242,21 @@ export function RideGauge({
 }
 
 /**
- * The zones of one kind on the overview (ADR 0142), in three columns: the ride's dial, the zones as
- * a read-only table, and Edit.
+ * The zones of one kind on the overview (ADR 0142), in two columns: the ride's dial and the zones as
+ * a read-only table. The one Edit of Me sits in its header.
  */
 export function ZonesOverview({
   ctx,
   kind,
   profile,
-  onEdit,
   onEnterReference,
 }: {
   readonly ctx: UiContext;
   readonly kind: ZoneKind;
   readonly profile: AthleteProfile | undefined;
-  readonly onEdit: () => void;
   readonly onEnterReference: () => void;
 }) {
   const text = useMessages(ctx, messages);
-  const language = useLanguage(ctx);
   const power = kind === 'power';
   const zones = power ? profile?.powerZones : profile?.heartRateZones;
   const heading = power ? text.powerZones : text.heartRateZones;
@@ -317,14 +265,8 @@ export function ZonesOverview({
   // The row pointed at: where the dial's needle points.
   const [pointed, setPointed] = useState<number>();
   const active = zones && pointed !== undefined && pointed < zones.length ? pointed : undefined;
-  const edit = (
-    <button type="button" className="me-button me-small me-edit" onClick={onEdit}>
-      <MeIcon name="pencil" />
-      {power ? text.editPowerZones : text.editHeartRateZones}
-    </button>
-  );
   return (
-    <Section heading={heading} testId={`${kind}-zones-overview`} action={view && zones ? undefined : edit}>
+    <Section heading={heading} testId={`${kind}-zones-overview`}>
       {view && zones ? (
         <div className="me-zone-overview">
           <RideGauge
@@ -337,7 +279,6 @@ export function ZonesOverview({
           <div className="me-zone-overview-table">
             <ZoneTableView ctx={ctx} view={view} active={active} onActive={setPointed} />
           </div>
-          <div className="me-zone-overview-edit">{edit}</div>
         </div>
       ) : null}
       {missing ? (
@@ -436,6 +377,7 @@ function ZoneTableView({
 function ModelSelect({
   ctx,
   kind,
+  label,
   view,
   profile,
   disabled,
@@ -443,6 +385,7 @@ function ModelSelect({
 }: {
   readonly ctx: UiContext;
   readonly kind: ZoneKind;
+  readonly label: string;
   readonly view: ZoneView | undefined;
   readonly profile: AthleteProfile | undefined;
   readonly disabled: boolean;
@@ -454,7 +397,7 @@ function ModelSelect({
   return (
     <span className="me-model-select">
       <select
-        aria-label={text.zoneModel}
+        aria-label={label}
         value={current}
         disabled={disabled}
         onChange={(event) => {
@@ -480,42 +423,50 @@ function ModelSelect({
 }
 
 /**
- * A zone editor (ADR 0142), its own page: the zone model on top with Load zone model, the zones on
- * one scale whose handles set where each zone ends, and the zones as a list with their names.
- * Reset to default puts the recognized model's own bounds back, never another model's.
+ * The zones of one kind in the editor of Me (ADR 0142), kept plain: the heading with the model's
+ * state, the zone model as a list with the number of zones and the reference beside it, and the
+ * zones as a table of plain fields: name, the range with the field of where the zone ends, and
+ * that end's share of the FTP or LTHR. The number of zones is a field beside the model. `zones` are the zones shown: the draft's, else the saved ones moved with a
+ * new LTHR in the draft. Reset to default puts the recognized model's own bounds back, never another
+ * model's.
  */
-export function ZonesEditorPage({
+export function ZonesEditorSection({
   ctx,
   kind,
   access,
-  saveRef,
+  profile,
+  zones,
   onEnterReference,
 }: {
   readonly ctx: UiContext;
   readonly kind: ZoneKind;
   readonly access: AthleteProfileAccess;
-  readonly saveRef: RefObject<HTMLButtonElement | null>;
+  /** The profile with the draft's values, so that watts and bpm follow a changed FTP or LTHR. */
+  readonly profile: AthleteProfile | undefined;
+  readonly zones: Zones | undefined;
   readonly onEnterReference: () => void;
 }) {
   const text = useMessages(ctx, messages);
   const language = useLanguage(ctx);
-  const { profile, editor, canWrite, change, reset, close, save, dirty, saving, refusal } = access;
+  const { canWrite, change } = access;
   const power = kind === 'power';
   const field = power ? 'powerZones' : 'heartRateZones';
   const heading = power ? text.powerZones : text.heartRateZones;
   const label = power ? text.powerZoneLabel : text.heartRateZoneLabel;
-  const zones = (editor.draft[field] ?? profile?.[field]) as Zones | undefined;
   const writable = canWrite(field);
   const view = zones ? zoneViewOf(kind, zones, profile) : undefined;
   const model = view?.recognized.model;
+  const status = view?.recognized.status;
   const defaults = model ? zonesOfModel(model, profile?.lthr) : undefined;
   const problem = zones ? zonesProblem(zones) : undefined;
   const set = (next: Zones) => change({ [field]: next });
   const missing = power ? profile?.ftp === undefined : profile?.lthr === undefined;
   const referenceName = power ? text.ftp : text.lthr;
-  // The zone the rider is at in the table: marked on the bar, and where the dial's needle points.
-  const [pointed, setActive] = useState<number>();
-  const active = pointed !== undefined && zones && pointed < zones.length ? pointed : undefined;
+  const reference =
+    view?.reference === undefined
+      ? text.referenceMissing(referenceName)
+      : text.referenceOf(referenceName, `${view.reference} ${power ? 'W' : 'bpm'}`);
+  const shares = view !== undefined && view.absolute && view.reference !== undefined;
 
   const rename = (index: number, name: string) =>
     zones &&
@@ -528,268 +479,191 @@ export function ZonesEditorPage({
     );
 
   return (
-    <EditorFrame
-      ctx={ctx}
-      eyebrow={`${text.title} / ${text.zones}`}
-      heading={heading}
-      intro={power ? text.powerZonesIntro : text.heartRateZonesIntro}
-      dirty={dirty}
-      saving={saving}
-      invalid={problem !== undefined}
-      readOnlyNote={writable ? undefined : text.readOnly(access.source?.label ?? '')}
-      refusalNote={refusal ? text.refused(access.source?.label ?? '', refusal.reason) : undefined}
-      resetLabel={text.resetToDefault}
-      resetDisabled={!writable || !defaults || JSON.stringify(defaults) === JSON.stringify(zones)}
-      saveRef={saveRef}
-      onReset={() => defaults && set(defaults)}
-      onCancel={close}
-      onSave={() => save()}
-      testId={`${kind}-zones-editor`}
-    >
-      {missing ? (
-        <div className="me-prompt" data-testid={power ? 'zones-need-ftp' : 'zones-need-lthr'}>
-          <p>{power ? text.powerZonesNeedFtp : text.heartRateZonesNeedLthr}</p>
-          <button type="button" className="me-button me-small" onClick={onEnterReference}>
-            {power ? text.enterFtp : text.enterLthr}
-          </button>
-        </div>
-      ) : null}
-
-      <div className="me-zones-layout">
-        <Panel
-          heading={text.zoneModel}
-          className="me-zones-table-panel"
-          testId="zone-model"
-          action={
-            <ModelSelect
-              ctx={ctx}
-              kind={kind}
-              view={view}
-              profile={profile}
-              disabled={!writable || !zones}
-              onChoose={set}
-            />
-          }
-        >
-          {view ? <ModelSummary ctx={ctx} view={view} large /> : <p className="me-note">{text.noZones}</p>}
-          {writable && replacesOwnBounds(kind, zones, profile?.lthr) ? (
-            <p className="me-note" data-testid="replaces-own">
-              {text.replacesOwn}
-            </p>
-          ) : null}
-
-          {view && zones ? (
-            <>
-              {view.absolute ? (
-                <ZoneScale
-                  zones={view.scale}
-                  ends={view.ends}
-                  unit={view.unit}
-                  fromZero={power}
-                  name={text.scale(heading)}
-                  disabled={!writable}
-                  fields={false}
-                  active={active}
-                  boundLabel={(i) => text.zoneBound(label, i + 1, view.unit)}
-                  onEnd={(i, end) => set(withZoneEnd(kind, zones, i, end, profile?.ftp))}
-                  testId={`${kind}-scale`}
-                />
-              ) : null}
-
-              <div
-                className="me-zone-table"
-                role="table"
-                aria-label={text.zoneList}
-                data-testid={`${kind}-zones`}
-                data-columns={!view.absolute ? 'range' : view.reference !== undefined ? 'shares' : 'ends'}
-                onPointerLeave={() => setActive(undefined)}
-                onBlur={(event) => {
-                  if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setActive(undefined);
-                }}
-              >
-                <div className="me-zone-head" role="row">
-                  <span role="columnheader" className="me-zone-col-zone">
-                    {text.columnZone}
-                  </span>
-                  <span role="columnheader">{text.columnName}</span>
-                  <span role="columnheader" className="me-zone-col-range">
-                    {text.columnRange}
-                  </span>
-                  {view.absolute ? (
-                    <span role="columnheader" className="me-zone-col-end">
-                      {text.columnEnd}
-                    </span>
-                  ) : null}
-                  {view.absolute && view.reference !== undefined ? (
-                    <span role="columnheader" className="me-zone-col-share">
-                      {text.columnShare(referenceName)}
-                    </span>
-                  ) : null}
-                  <span role="columnheader" aria-hidden="true" />
-                </div>
-                {zones.map((zone, index) => {
-                  const n = index + 1;
-                  const swatch = { '--zone-color': view.scale[index]?.color } as CSSProperties;
-                  const end = view.ends[index];
-                  const share = zoneEndShare(kind, zones, index, view.reference);
-                  return (
-                    <div
-                      // The list is edited in place and has no ids: the position is the identity.
-                      // biome-ignore lint/suspicious/noArrayIndexKey: see above
-                      key={index}
-                      className="me-zone"
-                      role="row"
-                      style={swatch}
-                      data-active={active === index ? '' : undefined}
-                      data-testid={`${kind}-zone-${n}`}
-                      onPointerEnter={() => setActive(index)}
-                      onFocus={() => setActive(index)}
-                    >
-                      <span role="cell" className="me-zone-col-zone">
-                        <span className="me-zone-swatch" aria-hidden="true" />
-                        <span className="me-zone-number">{view.scale[index]?.label}</span>
-                      </span>
-                      <span role="cell">
-                        <input
-                          className="me-zone-field"
-                          aria-label={text.zoneName(label, n)}
-                          placeholder={text.zoneDefaultName(n)}
-                          maxLength={40}
-                          value={zone.name ?? ''}
-                          disabled={!writable}
-                          onChange={(event) => rename(index, event.target.value)}
-                        />
-                      </span>
-                      <span role="cell" className="me-zone-range me-zone-col-range" data-testid={`${kind}-zone-${n}-range`}>
-                        {zoneRange(view, index, text, language)}
-                      </span>
-                      {view.absolute ? (
-                        <span role="cell" className="me-zone-col-end">
-                          {end === undefined ? (
-                            <span className="me-zone-open">{text.openEnd}</span>
-                          ) : (
-                            <EndField
-                              end={end}
-                              range={zoneEndRange(view.ends, index)}
-                              unit={view.unit}
-                              label={text.zoneBound(label, n, view.unit)}
-                              disabled={!writable}
-                              onCommit={(value) => set(withZoneEnd(kind, zones, index, value, profile?.ftp))}
-                            />
-                          )}
-                        </span>
-                      ) : null}
-                      {view.absolute && view.reference !== undefined ? (
-                        <span role="cell" className="me-zone-col-share">
-                          {end === undefined || share === undefined ? (
-                            <span className="me-zone-open">–</span>
-                          ) : (
-                            <ShareField
-                              value={share}
-                              unit="%"
-                              title={`% ${referenceName}`}
-                              label={text.zoneShare(label, n, referenceName)}
-                              disabled={!writable}
-                              onCommit={(percent) => set(withZoneShare(kind, zones, index, percent, view.reference))}
-                            />
-                          )}
-                        </span>
-                      ) : null}
-                      <span role="cell" className="me-zone-tools">
-                        <button
-                          type="button"
-                          className="me-zone-tool"
-                          aria-label={text.splitZone(label, n)}
-                          title={text.splitZone(label, n)}
-                          disabled={!writable || zones.length >= MAX_ZONES}
-                          onClick={() => set(withSplitZone(zones, index, kind, power ? 10 : 5, power ? 100 : 150))}
-                        >
-                          <MeIcon name="split" />
-                        </button>
-                        <button
-                          type="button"
-                          title={text.removeZone(label, n)}
-                          className="me-zone-remove"
-                          aria-label={text.removeZone(label, n)}
-                          disabled={!writable || zones.length <= 2}
-                          onClick={() => set(withoutZone(zones, index))}
-                        >
-                          ×
-                        </button>
-                      </span>
-                    </div>
-                  );
-                })}
-                {model?.unconfigured ? (
-                  <div className="me-zone me-zone-unconfigured" role="row" data-testid={`${kind}-zone-unconfigured`}>
-                    <span role="cell" className="me-zone-col-zone">
-                      <span className="me-zone-swatch" aria-hidden="true" />
-                      <span className="me-zone-number">{model.unconfigured.label}</span>
-                    </span>
-                    <span role="cell" className="me-zone-plain">
-                      {model.unconfigured.name}
-                    </span>
-                    <span role="cell" className="me-zone-range me-zone-col-range">
-                      {model.unconfigured.range}
-                    </span>
-                    <span role="cell" className="me-zone-unconfigured-note">
-                      {text.notConfigured}
-                    </span>
-                  </div>
-                ) : null}
-              </div>
-              {model?.unconfigured ? (
-                <p className="me-note">{text.unconfiguredZone(model.unconfigured.label, model.unconfigured.name)}</p>
-              ) : null}
-              {problem !== undefined ? (
-                <p className="me-warn-note" role="status">
-                  {text.zonesInvalid(label, text.zoneReasons[problem] ?? text.zoneReasonFallback)}
-                </p>
-              ) : null}
-              <div className="me-zone-actions">
-                <button
-                  type="button"
-                  className="me-button me-small"
-                  disabled={!writable || zones.length >= MAX_ZONES}
-                  onClick={() => set(withAddedZone(zones, power ? 10 : 5, power ? 100 : 150))}
-                >
-                  <span aria-hidden="true">+</span>
-                  {text.addZone(label)}
-                </button>
-              </div>
-            </>
-          ) : null}
-        </Panel>
-
-        {zones && view ? (
-          <Panel heading={text.inRide} className="me-ride-panel">
-            <RideGauge
-              ctx={ctx}
-              kind={kind}
-              zones={zones}
-              profile={profile}
-              value={active === undefined ? undefined : needleOf(view, active)}
-            />
-            <div className="me-ride-zone" aria-live="polite">
-              {active !== undefined ? (
-                <>
-                  <span
-                    className="me-zone-swatch"
-                    style={{ '--zone-color': view.scale[active]?.color } as CSSProperties}
-                    aria-hidden="true"
-                  />
-                  <strong>{view.scale[active]?.label}</strong>
-                  <span>{zones[active]?.name ?? text.zoneDefaultName(active + 1)}</span>
-                  <span className="me-zone-range">{zoneRange(view, active, text, language)}</span>
-                </>
-              ) : (
-                <span className="me-note">{text.previewHint}</span>
-              )}
-            </div>
-          </Panel>
+    <section className="me-ed-section" data-testid={`${kind}-zones-editor`}>
+      <div className="me-ed-section-head">
+        <h2 className="me-ed-h">{heading}</h2>
+        {status ? (
+          <span className="me-chip" data-status={status} data-testid={`${kind}-model-status`}>
+            {text.modelStatus[status]}
+          </span>
         ) : null}
       </div>
+      <div className="me-ed-model" data-testid={`${kind}-model`}>
+        <ModelSelect
+          ctx={ctx}
+          kind={kind}
+          label={text.zoneModelOf(heading)}
+          view={view}
+          profile={profile}
+          disabled={!writable || !zones}
+          onChoose={set}
+        />
+        {zones ? (
+          <span className="me-ed-count">
+            <NumberField
+              value={zones.length}
+              unit={text.zonesUnit}
+              label={text.zoneCountOf(heading)}
+              step={1}
+              first={zones.length}
+              min={MIN_ZONES}
+              max={MAX_ZONES}
+              disabled={!writable}
+              testId={`${kind}-zone-count`}
+              onChange={(count) => set(withZoneCount(zones, count, power ? 10 : 5, power ? 100 : 150))}
+            />
+          </span>
+        ) : null}
+        {view ? (
+          <span className="me-ed-model-meta" data-testid={`${kind}-reference`}>
+            {reference}
+          </span>
+        ) : null}
+      </div>
+      {missing ? (
+        <p className="me-ed-hint" data-testid={power ? 'zones-need-ftp' : 'zones-need-lthr'}>
+          {power ? text.powerZonesNeedFtp : text.heartRateZonesNeedLthr}{' '}
+          <button type="button" className="me-ed-link" onClick={onEnterReference}>
+            {power ? text.enterFtp : text.enterLthr}
+          </button>
+        </p>
+      ) : null}
+      {writable && replacesOwnBounds(kind, zones, profile?.lthr) ? (
+        <p className="me-ed-hint" data-testid="replaces-own">
+          {text.replacesOwn}
+        </p>
+      ) : null}
 
-    </EditorFrame>
+      {view && zones ? (
+        <>
+          <div
+            className="me-ed-zones"
+            role="table"
+            aria-label={text.zoneList}
+            data-testid={`${kind}-zones`}
+            data-shares={shares ? '' : undefined}
+          >
+            <div className="me-ed-zone me-ed-zone-head" role="row">
+              <span role="columnheader">{text.columnZone}</span>
+              <span role="columnheader">{text.columnName}</span>
+              <span role="columnheader" className="me-ed-num-col">
+                {text.columnRangeIn(view.unit)}
+              </span>
+              {shares ? (
+                <span role="columnheader" className="me-ed-num-col">
+                  {text.columnShare(referenceName)}
+                </span>
+              ) : null}
+            </div>
+            {zones.map((zone, index) => {
+              const n = index + 1;
+              const end = view.ends[index];
+              const share = zoneEndShare(kind, zones, index, view.reference);
+              return (
+                <div
+                  // The list is edited in place and has no ids: the position is the identity.
+                  // biome-ignore lint/suspicious/noArrayIndexKey: see above
+                  key={index}
+                  className="me-zone me-ed-zone"
+                  role="row"
+                  style={{ '--zone-color': view.scale[index]?.color } as CSSProperties}
+                  data-testid={`${kind}-zone-${n}`}
+                >
+                  <span role="cell" className="me-ed-zone-label">
+                    <span className="me-zone-swatch" aria-hidden="true" />
+                    {view.scale[index]?.label}
+                  </span>
+                  <span role="cell">
+                    <input
+                      className="me-ed-text"
+                      aria-label={text.zoneName(label, n)}
+                      placeholder={text.zoneDefaultName(n)}
+                      maxLength={40}
+                      value={zone.name ?? ''}
+                      disabled={!writable}
+                      onChange={(event) => rename(index, event.target.value)}
+                    />
+                  </span>
+                  <span
+                    role="cell"
+                    className="me-zone-range me-ed-num-col me-ed-range"
+                    data-testid={`${kind}-zone-${n}-range`}
+                    data-range={zoneRange(view, index, text, language)}
+                  >
+                    {view.absolute && end !== undefined ? (
+                      <>
+                        <span className="me-ed-range-from">
+                          {view.ends[index - 1] === undefined ? text.upTo : `${(view.ends[index - 1] ?? 0) + 1} –`}
+                        </span>
+                        <EndField
+                          end={end}
+                          range={zoneEndRange(view.ends, index)}
+                          unit={view.unit}
+                          label={text.zoneBound(label, n, view.unit)}
+                          disabled={!writable}
+                          onCommit={(value) => set(withZoneEnd(kind, zones, index, value, profile?.ftp))}
+                        />
+                      </>
+                    ) : (
+                      zoneRange(view, index, text, language)
+                    )}
+                  </span>
+                  {shares ? (
+                    <span role="cell" className="me-ed-num-col">
+                      {end === undefined || share === undefined ? (
+                        <span className="me-ed-open">–</span>
+                      ) : (
+                        <ShareField
+                          value={share}
+                          label={text.zoneShare(label, n, referenceName)}
+                          disabled={!writable}
+                          onCommit={(percent) => set(withZoneShare(kind, zones, index, percent, view.reference))}
+                        />
+                      )}
+                    </span>
+                  ) : null}
+                </div>
+              );
+            })}
+            {model?.unconfigured ? (
+              <div className="me-zone me-ed-zone me-zone-unconfigured" role="row" data-testid={`${kind}-zone-unconfigured`}>
+                <span role="cell" className="me-ed-zone-label">
+                  <span className="me-zone-swatch" aria-hidden="true" />
+                  {model.unconfigured.label}
+                </span>
+                <span role="cell" className="me-ed-plain">
+                  {model.unconfigured.name}
+                </span>
+                <span role="cell" className="me-ed-num-col me-ed-open">
+                  {text.notConfigured}
+                </span>
+              </div>
+            ) : null}
+          </div>
+          {model?.unconfigured ? (
+            <p className="me-ed-hint">{text.unconfiguredZone(model.unconfigured.label, model.unconfigured.name)}</p>
+          ) : null}
+          {problem !== undefined ? (
+            <p className="me-warn-note" role="status">
+              {text.zonesInvalid(label, text.zoneReasons[problem] ?? text.zoneReasonFallback)}
+            </p>
+          ) : null}
+          <div className="me-ed-zone-actions">
+            <button
+              type="button"
+              className="me-button me-small"
+              aria-label={text.resetZonesToDefault(heading)}
+              disabled={!writable || !defaults || JSON.stringify(defaults) === JSON.stringify(zones)}
+              onClick={() => defaults && set(defaults)}
+            >
+              <span aria-hidden="true">↺</span>
+              {text.resetToDefault}
+            </button>
+          </div>
+        </>
+      ) : (
+        <p className="me-ed-hint">{text.noZones}</p>
+      )}
+    </section>
   );
 }

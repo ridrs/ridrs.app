@@ -21,17 +21,17 @@ Feature: The Me area shows and changes the chosen source's athlete profile
     And the page says "Enter your FTP to see and set the power zones in watts."
     And the page says "Enter your lactate threshold heart rate (LTHR)"
     When I press "Enter LTHR"
-    And I press "Raise FTP"
-    And I press "Raise Weight"
+    And I step the FTP up
+    And I step the weight up
     Then the FTP reads "205 W"
     And the weight reads "75.5 kg"
 
   Scenario: A saved change is kept in the profile on this device and handed to the next ride
     When I press "Profile"
-    And I press "Edit performance"
-    And I press "Raise FTP"
-    And I press "Raise Weight"
-    And I press "Raise Weight"
+    And I press "Edit profile"
+    And I step the FTP up
+    And I step the weight up
+    And I step the weight up
     And I press "Save changes"
     Then the latest athlete handed to the next ride is from "ridrs" with an FTP of 205 W and a weight of 76 kg
     When ridrs restarted
@@ -44,11 +44,11 @@ Feature: The Me area shows and changes the chosen source's athlete profile
   Scenario: The maximum heart rate is changed in steps of 1 bpm and kept
     When I press "Profile"
     Then the maximum heart rate reads "–"
-    When I press "Edit performance"
-    And I press "Raise Max HR"
+    When I press "Edit profile"
+    And I step the maximum heart rate up
     Then the maximum heart rate reads "186 bpm"
-    When I press "Lower Max HR"
-    And I press "Lower Max HR"
+    When I step the maximum heart rate down
+    And I step the maximum heart rate down
     Then the maximum heart rate reads "184 bpm"
     And the page says "The maximum heart rate changes no zones."
     When I press "Save changes"
@@ -67,8 +67,8 @@ Feature: The Me area shows and changes the chosen source's athlete profile
     And the weight reads "80.5 kg"
     And the latest athlete handed to the next ride is from "ridrs" with an FTP of 230 W and a weight of 80.5 kg
     And the Me area keeps no FTP and no weight of its own any more
-    When I press "Edit performance"
-    And I press "Raise FTP"
+    When I press "Edit profile"
+    And I step the FTP up
     And I press "Save changes"
     And ridrs restarted
     And I reload the UI
@@ -112,11 +112,11 @@ Feature: The Me area shows and changes the chosen source's athlete profile
     Then the FTP reads "250 W"
     And the weight reads "90.0 kg"
     And the page says "Fixture cloud cannot be changed here."
-    When I press "Edit performance"
-    Then the button "Raise FTP" is disabled
-    And the button "Lower Weight" is disabled
-    And the button "Raise Max HR" is disabled
-    And the button "Raise LTHR" is disabled
+    When I press "Edit profile"
+    Then the FTP field is disabled
+    And the weight field is disabled
+    And the maximum heart rate field is disabled
+    And the LTHR field is disabled
     And the page says "Fixture cloud cannot be changed here."
 
   Scenario: A source that cannot be read shows no values
@@ -128,8 +128,8 @@ Feature: The Me area shows and changes the chosen source's athlete profile
     And I press "Close"
     And I press "Profile"
     Then the FTP reads "–"
-    When I press "Edit performance"
-    Then the button "Raise FTP" is disabled
+    When I press "Edit profile"
+    Then the FTP field is disabled
 
   Scenario: A remote source that only writes weight enables only the weight stepper and saves a draft
     Given the test data source writes only the weight
@@ -142,13 +142,13 @@ Feature: The Me area shows and changes the chosen source's athlete profile
     Then the FTP reads "250 W"
     And the weight reads "90.0 kg"
     And the page says "Only weight can be changed on Fixture cloud."
-    When I press "Edit performance"
-    Then the button "Raise FTP" is disabled
-    And the button "Raise Max HR" is disabled
-    And the button "Raise Weight" is enabled
-    And the button "Lower Weight" is enabled
+    When I press "Edit profile"
+    Then the FTP field is disabled
+    And the maximum heart rate field is disabled
+    And the weight field is enabled
+    And the weight field is enabled
     And the page says "Only weight can be changed on Fixture cloud."
-    When I press "Raise Weight"
+    When I step the weight up
     And I press "Save changes"
     Then the "me" screen is shown
     And the weight reads "90.5 kg"

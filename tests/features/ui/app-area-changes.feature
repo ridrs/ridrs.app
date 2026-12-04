@@ -118,9 +118,9 @@ Feature: Changes in the app's areas take effect at once and are kept
 
   Scenario: The FTP is changed in steps and kept
     When I press "Profile"
-    And I press "Edit performance"
-    And I press "Raise FTP"
-    And I press "Raise FTP"
+    And I press "Edit profile"
+    And I step the FTP up
+    And I step the FTP up
     Then the FTP reads "210 W"
     When I press "Save changes"
     Then the FTP reads "210 W"

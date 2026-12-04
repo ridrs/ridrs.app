@@ -14,68 +14,9 @@ export const NOT_SET = '–';
 export const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
 /**
- * A value changed in steps, usable with arrows and Enter alone (ADR 0141): a capsule of round minus
- * and plus buttons around the value, or, for the large FTP, the value alone and the two buttons in a
- * capsule beside it.
+ * The page frame of Me and its editor: the studio background and the shared styles. Both ask the
+ * dialog for the same narrow width, so that the editor opens as wide as the overview.
  */
-export function Stepper({
-  ctx,
-  name,
-  value,
-  testId,
-  size = 'compact',
-  className,
-  disabled = false,
-  onStep,
-}: {
-  readonly ctx: UiContext;
-  readonly name: string;
-  readonly value: ReactNode;
-  readonly testId: string;
-  readonly size?: 'hero' | 'compact';
-  readonly className?: string;
-  readonly disabled?: boolean;
-  readonly onStep: (direction: 1 | -1) => void;
-}) {
-  const text = useMessages(ctx, messages);
-  const button = (direction: 1 | -1) => (
-    <button
-      type="button"
-      className="me-step-btn"
-      aria-label={direction < 0 ? text.lower(name) : text.raise(name)}
-      disabled={disabled}
-      onClick={() => onStep(direction)}
-    >
-      <MeIcon name={direction < 0 ? 'minus' : 'plus'} />
-    </button>
-  );
-  const output = (
-    <output className={className} data-testid={testId} aria-label={name}>
-      {value}
-    </output>
-  );
-  if (size === 'hero') {
-    return (
-      <div className="me-ftp-step">
-        {output}
-        <div className="me-stepper" data-disabled={disabled ? '' : undefined}>
-          {button(-1)}
-          <span className="me-step-divider" aria-hidden="true" />
-          {button(1)}
-        </div>
-      </div>
-    );
-  }
-  return (
-    <div className="me-stepper" data-disabled={disabled ? '' : undefined}>
-      {button(-1)}
-      {output}
-      {button(1)}
-    </div>
-  );
-}
-
-/** The page frame of Me and its editors: the studio background and the shared styles. */
 export function MePage({
   editor = false,
   children,
@@ -84,7 +25,7 @@ export function MePage({
   readonly children: ReactNode;
 }) {
   return (
-    <div className={`pv-page me-page${editor ? ' me-editor' : ''}`} data-dialog-wide>
+    <div className={`pv-page me-page${editor ? ' me-editor' : ''}`} data-dialog-narrow>
       <style>{PREVIEW_CSS}</style>
       <style>{CSS}</style>
       {children}
@@ -93,15 +34,14 @@ export function MePage({
 }
 
 /**
- * An editor of Me (ADR 0142): a page of its own with Back to Me on top and, at its foot, Reset on
- * the left, Cancel and Save changes on the right, as the garage's drivetrain editor has them.
+ * The editor of Me (ADR 0142): a page of its own with Back to Me and its title in one row on top
+ * and, at its foot, Reset on the left, Cancel and Save changes on the right, as the garage's
+ * drivetrain editor has them.
  * Nothing is kept before Save; Cancel and Back to Me throw the draft away.
  */
 export function EditorFrame({
   ctx,
-  eyebrow,
   heading,
-  intro,
   children,
   dirty,
   saving,
@@ -117,9 +57,7 @@ export function EditorFrame({
   testId,
 }: {
   readonly ctx: UiContext;
-  readonly eyebrow: string;
   readonly heading: string;
-  readonly intro: string;
   readonly children: ReactNode;
   readonly dirty: boolean;
   readonly saving: boolean;
@@ -139,23 +77,15 @@ export function EditorFrame({
   useEffect(() => back.current?.focus(), []);
   return (
     <MePage editor>
-      <header className="me-head" data-testid={testId}>
-        <div className="me-head-text">
-          <div className="me-crumbs">
-            <button ref={back} type="button" className="me-button" aria-label={text.backToMe} onClick={onCancel}>
-              <span aria-hidden="true">‹</span>
-              {text.title}
-            </button>
-            <p className="me-eyebrow">{eyebrow}</p>
-          </div>
-          <div className="me-head-top">
-            <h1>{heading}</h1>
-            <PreviewLabel />
-          </div>
-          <p className="me-intro">{intro}</p>
-        </div>
+      <header className="me-ed-head" data-testid={testId}>
+        <button ref={back} type="button" className="me-button me-small" aria-label={text.backToMe} onClick={onCancel}>
+          <span aria-hidden="true">‹</span>
+          {text.title}
+        </button>
+        <h1>{heading}</h1>
+        <PreviewLabel />
       </header>
-      {readOnlyNote ? <p className="me-note">{readOnlyNote}</p> : null}
+      {readOnlyNote ? <p className="me-ed-hint">{readOnlyNote}</p> : null}
       <div className="me-editor-body">{children}</div>
       <footer className="me-foot" data-testid="editor-actions" data-dirty={dirty ? '' : undefined}>
         <button type="button" className="me-button" disabled={resetDisabled || saving} onClick={onReset}>
@@ -211,39 +141,6 @@ export function Section({
           {action}
         </div>
       ) : null}
-      {children}
-    </section>
-  );
-}
-
-/** A panel of an editor, its heading numbered or with an icon badge. */
-export function Panel({
-  index,
-  heading,
-  icon,
-  action,
-  className = '',
-  children,
-  testId,
-}: {
-  readonly index?: string;
-  readonly heading: string;
-  readonly icon?: ReactNode;
-  readonly action?: ReactNode;
-  readonly className?: string;
-  readonly children: ReactNode;
-  readonly testId?: string;
-}) {
-  return (
-    <section className={`me-panel ${className}`} data-testid={testId}>
-      <div className="me-panel-head">
-        <div className="me-card-heading">
-          {index ? <span className="me-sec-index">{index}</span> : null}
-          {icon}
-          <h2>{heading}</h2>
-        </div>
-        {action}
-      </div>
       {children}
     </section>
   );
