@@ -27,6 +27,7 @@ export default defineConfig({
       '@ridrs/temporal': resolve(import.meta.dirname, 'packages/temporal/src/index.ts'),
       '@ridrs/ui-sdk/react': resolve(import.meta.dirname, 'packages/ui-sdk/src/react.ts'),
       '@ridrs/ui-sdk': resolve(import.meta.dirname, 'packages/ui-sdk/src/index.ts'),
+      '@ridrs/ui-selection': resolve(import.meta.dirname, 'packages/ui-selection/src/index.ts'),
       '@ridrs/ui-shell': resolve(import.meta.dirname, 'packages/ui-shell/src/index.ts'),
     },
   },

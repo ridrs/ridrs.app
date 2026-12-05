@@ -4,6 +4,7 @@ import {
   activityAthleteEvent,
   activityWorkoutRequestedEvent,
   activityWorldRequestedEvent,
+  cardPicture,
   athleteProfileState,
   dataSourceState,
   type EventDefinition,
@@ -26,7 +27,8 @@ import {
 } from '@ridrs/contracts';
 import type { UiCapabilityHandle, UiContext } from '@ridrs/ui-sdk';
 import { useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
-import type { TrainingZones } from '@ridrs/workout';
+import { type SelectionFilter, type SelectionItem, SELECTION_CSS, SelectionView } from '@ridrs/ui-selection';
+import { type TrainingZones, type WorkoutAthlete, workoutMetrics } from '@ridrs/workout';
 import {
   type CSSProperties,
   memo,
@@ -209,7 +211,15 @@ const withUnit = (value: string, unit: string) => (
 type ChartInput = UiCapabilityInput<typeof workoutChartCapability>;
 
 /** The workout's structure through `ui.workout-chart` (ADR 0083), variant `micro`. */
-function WorkoutProfile({ ctx, input }: { readonly ctx: UiContext; readonly input: ChartInput }) {
+function WorkoutProfile({
+  ctx,
+  input,
+  className = 'rm-card-graphic',
+}: {
+  readonly ctx: UiContext;
+  readonly input: ChartInput;
+  readonly className?: string;
+}) {
   const place = useRef<HTMLDivElement>(null);
   const handle = useRef<UiCapabilityHandle<typeof workoutChartCapability>>(undefined);
   const drawn = useRef(input);
@@ -228,14 +238,24 @@ function WorkoutProfile({ ctx, input }: { readonly ctx: UiContext; readonly inpu
     drawn.current = input;
     handle.current?.update(input);
   }, [input]);
-  return <div ref={place} className="rm-card-graphic" data-testid="ride-menu-workout-chart" />;
+  return <div ref={place} className={className} data-testid="ride-menu-workout-chart" />;
 }
 
-/** The route's elevation through `ui.route-profile` (ADR 0083), variant `card`. */
-function RouteProfile({ ctx, route }: { readonly ctx: UiContext; readonly route: string }) {
+/** The route's elevation through `ui.route-profile` (ADR 0083): variant `card` on the dashboard, `panel` in the list. */
+function RouteProfile({
+  ctx,
+  route,
+  variant = 'card',
+  className = 'rm-card-graphic',
+}: {
+  readonly ctx: UiContext;
+  readonly route: string;
+  readonly variant?: 'card' | 'panel';
+  readonly className?: string;
+}) {
   const place = useRef<HTMLDivElement>(null);
   const handle = useRef<UiCapabilityHandle<typeof routeProfileCapability>>(undefined);
-  const drawn = useRef({ route, variant: 'card' as const });
+  const drawn = useRef<{ route: string; variant: 'card' | 'panel' }>({ route, variant });
   useEffect(() => {
     const element = place.current;
     if (!element) return undefined;
@@ -247,11 +267,11 @@ function RouteProfile({ ctx, route }: { readonly ctx: UiContext; readonly route:
     };
   }, [ctx]);
   useEffect(() => {
-    if (drawn.current.route === route) return;
-    drawn.current = { route, variant: 'card' };
+    if (drawn.current.route === route && drawn.current.variant === variant) return;
+    drawn.current = { route, variant };
     handle.current?.update(drawn.current);
-  }, [route]);
-  return <div ref={place} className="rm-card-graphic" data-testid="ride-menu-route-profile" />;
+  }, [route, variant]);
+  return <div ref={place} className={className} data-testid="ride-menu-route-profile" />;
 }
 
 /** One card that shows what the ride has and opens the choice of another. */
@@ -809,48 +829,46 @@ function Analysis({ ctx, sessionId }: { readonly ctx: UiContext; readonly sessio
   );
 }
 
-// ---- The choice of a workout or a route -----------------------------------------------------
+// ---- The choice of a workout or a route ----------------------------------------------------
 
-function ChoiceOption({
-  chosen,
-  disabled,
-  detail,
-  onPick,
-  children,
-}: {
-  readonly chosen: boolean;
-  readonly disabled?: boolean;
-  readonly detail?: string;
-  readonly onPick: () => void;
-  readonly children: string;
-}) {
-  return (
-    <li>
-      <button
-        type="button"
-        className="db-option"
-        aria-pressed={chosen}
-        aria-label={children}
-        aria-description={detail}
-        disabled={disabled}
-        onClick={onPick}
-      >
-        <span aria-hidden="true">{children}</span>
-        {detail ? <small aria-hidden="true">{detail}</small> : null}
-      </button>
-    </li>
-  );
+/** The key of riding on without a workout or without a route. */
+const NONE = 'none';
+const FREE_RIDE = 'free-ride';
+const ON_DEVICE = 'on-device';
+
+/** "1 h 3 min", "45 min", "30 s". */
+function durationText(seconds: number): string {
+  const total = Math.round(seconds);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  if (h > 0) return m > 0 ? `${h} h ${m} min` : `${h} h`;
+  if (m > 0) return total % 60 > 0 ? `${m} min ${total % 60} s` : `${m} min`;
+  return `${total} s`;
 }
 
+/** Only the filters that some, but not all, of the items belong to: the others change nothing. */
+function useful(items: readonly SelectionItem[], filters: readonly SelectionFilter[]): readonly SelectionFilter[] {
+  const filtered = items.filter((item) => item.filters);
+  return filters.filter(({ id }) => {
+    const count = filtered.filter((item) => item.filters?.includes(id)).length;
+    return count > 0 && count < filtered.length;
+  });
+}
+
+/** The workouts on offer, in the briefing's list (ADR 0130); Confirm asks the ride for the change. */
 function WorkoutChoice({
   ctx,
   workout,
+  athlete,
   problem,
+  onCancel,
   onPick,
 }: {
   readonly ctx: UiContext;
   readonly workout: RideWorkout | undefined;
+  readonly athlete: WorkoutAthlete;
   readonly problem: Refusal | undefined;
+  readonly onCancel: () => void;
   readonly onPick: (choice: RideWorkout | undefined) => void;
 }) {
   const text = useMessages(ctx, messages);
@@ -861,85 +879,132 @@ function WorkoutChoice({
     () => availableWorkouts(libraries, withoutBinned(calendars, bin), localDate(Date.now())),
     [libraries, calendars, bin],
   );
+  const all = useMemo(() => [...choices.planned, ...choices.library], [choices]);
+  const items = useMemo<readonly SelectionItem[]>(
+    () => [
+      { key: NONE, name: text.noWorkout, content: () => ({ facts: [text.withoutWorkout] }) },
+      ...all.map((each) => ({
+        key: each.key,
+        name: each.name,
+        filters: [each.date === undefined ? 'library' : 'planned', ...(each.folder ? [`folder/${each.folder}`] : [])],
+        content: () => {
+          const { durationSeconds, trainingLoad } = workoutMetrics(each.ride.workout, athlete);
+          return {
+            facts: [
+              durationText(durationSeconds),
+              ...(trainingLoad === undefined ? [] : [`${text.trainingLoad} ${Math.round(trainingLoad)}`]),
+              ...(each.date ? [`${text.planned} ${each.date}`] : []),
+              ...(each.folder ? [each.folder] : []),
+            ],
+            preview: (
+              <WorkoutProfile
+                ctx={ctx}
+                className="br-chart"
+                input={{ workout: each.ride.workout, athlete, variant: 'micro' }}
+              />
+            ),
+          };
+        },
+      })),
+    ],
+    [ctx, all, athlete, text],
+  );
+  const filters = useful(items, [
+    { id: 'planned', label: text.planned },
+    { id: 'library', label: text.library },
+    ...[...new Set(choices.library.flatMap(({ folder }) => folder ?? []))]
+      .sort((a, b) => a.localeCompare(b))
+      .map((folder) => ({ id: `folder/${folder}`, label: folder })),
+  ]);
+  const committed =
+    workout === undefined ? NONE : all.find((each) => sameRideWorkout(workout, each.ride))?.key;
   return (
-    <section className="rm-choice" aria-label={text.chooseWorkout}>
-      <h2>{text.chooseWorkout}</h2>
-      {problem ? (
-        <p className="db-note db-warn" role="alert">
-          {text.refusal[problem]}
-        </p>
-      ) : null}
-      <ul className="db-options" data-picker="workout" aria-label={text.workout}>
-        <ChoiceOption chosen={workout === undefined} onPick={() => onPick(undefined)}>
-          {text.noWorkout}
-        </ChoiceOption>
-        {choices.planned.length > 0 ? (
-          <li className="db-group" aria-hidden="true">
-            {text.planned}
-          </li>
-        ) : null}
-        {choices.planned.map((each) => (
-          <ChoiceOption
-            key={each.key}
-            chosen={sameRideWorkout(workout, each.ride)}
-            detail={each.date}
-            onPick={() => onPick(each.ride)}
-          >
-            {each.name}
-          </ChoiceOption>
-        ))}
-        {choices.library.length > 0 ? (
-          <li className="db-group" aria-hidden="true">
-            {text.library}
-          </li>
-        ) : null}
-        {choices.library.map((each) => (
-          <ChoiceOption key={each.key} chosen={sameRideWorkout(workout, each.ride)} onPick={() => onPick(each.ride)}>
-            {each.name}
-          </ChoiceOption>
-        ))}
-      </ul>
-    </section>
+    <div className="rm-select">
+      <SelectionView
+        kind="workout"
+        text={text}
+        hint={problem ? text.refusal[problem] : undefined}
+        items={items}
+        filters={filters}
+        committed={committed}
+        credits={[]}
+        cancelLabel={text.cancel}
+        onCancel={onCancel}
+        onConfirm={(key) => onPick(key === NONE ? undefined : all.find((each) => each.key === key)?.ride)}
+      />
+    </div>
   );
 }
 
+/** The routes on offer, in the briefing's list (ADR 0130); one not on this device is shown but not taken. */
 function RouteChoice({
   ctx,
   world,
   offers,
+  onCancel,
   onPick,
 }: {
   readonly ctx: UiContext;
   readonly world: RideWorld | undefined;
   readonly offers: readonly RouteOffer[];
+  readonly onCancel: () => void;
   readonly onPick: (world: RideWorld | undefined) => void;
 }) {
   const text = useMessages(ctx, messages);
   const numbers = useNumbers(text);
+  const items = useMemo<readonly SelectionItem[]>(
+    () => [
+      { key: FREE_RIDE, name: text.freeRide, content: () => ({ facts: [text.withoutRoute] }) },
+      ...offers.map((each) => {
+        const ready = each.availability.state === 'ready';
+        return {
+          key: each.id,
+          name: each.title,
+          ...cardPicture(each),
+          disabled: !ready,
+          filters: ready ? [ON_DEVICE] : [],
+          content: () => ({
+            facts: [
+              `${numbers.one.format(each.distance / 1000)} km`,
+              `${numbers.whole.format(each.ascent)} m`,
+              ...(each.duration === undefined ? [] : [durationText(each.duration)]),
+              ...(ready ? [] : [text.notDownloaded]),
+            ],
+            preview: each.sparkline ? <RouteProfile ctx={ctx} route={each.id} variant="panel" className="br-profile" /> : undefined,
+          }),
+        };
+      }),
+    ],
+    [ctx, offers, numbers, text],
+  );
+  const filters = useful(items, [{ id: ON_DEVICE, label: text.onDevice }]);
+  const credits = useMemo(
+    () => [
+      ...new Set(offers.flatMap(({ credits }) => (credits ? [`${credits.author} · ${credits.source} · ${credits.license}`] : []))),
+      ...(offers.some((each) => cardPicture(each).generated) ? [text.aiExplained] : []),
+    ],
+    [offers, text],
+  );
+  const committed = world === undefined ? FREE_RIDE : offers.find((each) => sameWorld(world, each.world))?.id;
   return (
-    <section className="rm-choice" aria-label={text.chooseRoute}>
-      <h2>{text.chooseRoute}</h2>
-      <ul className="db-options" data-picker="route" aria-label={text.route}>
-        <ChoiceOption chosen={world === undefined} onPick={() => onPick(undefined)}>
-          {text.freeRide}
-        </ChoiceOption>
-        {offers.map((each) => {
-          const ready = each.availability.state === 'ready';
-          const km = `${numbers.one.format(each.distance / 1000)} km`;
-          return (
-            <ChoiceOption
-              key={each.id}
-              chosen={sameWorld(world, each.world)}
-              disabled={!ready}
-              detail={ready ? km : `${km} · ${text.notDownloaded}`}
-              onPick={() => onPick(each.world)}
-            >
-              {each.title}
-            </ChoiceOption>
-          );
-        })}
-      </ul>
-    </section>
+    <div className="rm-select">
+      <SelectionView
+        kind="route"
+        text={text}
+        hint={undefined}
+        items={items}
+        filters={filters}
+        committed={committed}
+        credits={credits}
+        cancelLabel={text.cancel}
+        onCancel={onCancel}
+        onConfirm={(key) => {
+          if (key === FREE_RIDE) return onPick(undefined);
+          const picked = offers.find((each) => each.id === key);
+          if (picked && picked.availability.state === 'ready') onPick(picked.world);
+        }}
+      />
+    </div>
   );
 }
 
@@ -1057,6 +1122,7 @@ export function RideMenu({
 
   return (
     <main ref={root} className="rm" data-testid="debriefing">
+      <style>{SELECTION_CSS}</style>
       <style>{RIDE_MENU_CSS}</style>
       <header className="rm-head">
         <Icon src={ICONS.menu} className="rm-head-icon" />
@@ -1082,9 +1148,22 @@ export function RideMenu({
           <Analysis ctx={ctx} sessionId={sessionId} />
         </div>
       ) : view === 'workout' ? (
-        <WorkoutChoice ctx={ctx} workout={workout} problem={problem} onPick={onPickWorkout} />
+        <WorkoutChoice
+          ctx={ctx}
+          workout={workout}
+          athlete={choiceAthlete}
+          problem={problem}
+          onCancel={() => back.current()}
+          onPick={onPickWorkout}
+        />
       ) : (
-        <RouteChoice ctx={ctx} world={world} offers={sortedOffers} onPick={onPickWorld} />
+        <RouteChoice
+          ctx={ctx}
+          world={world}
+          offers={sortedOffers}
+          onCancel={() => back.current()}
+          onPick={onPickWorld}
+        />
       )}
     </main>
   );

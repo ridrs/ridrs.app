@@ -30,6 +30,26 @@ export const de: Messages = {
   freeRide: 'Freie Fahrt',
   chooseRoute: 'Strecke wählen',
   notDownloaded: 'Nicht auf diesem Gerät',
+  cancel: 'Abbrechen',
+  confirm: 'Bestätigen',
+  selected: 'Ausgewählt:',
+  filter: 'Filter',
+  all: 'Alle',
+  onDevice: 'Auf diesem Gerät',
+  nothingMatches: 'Nichts passt zu deiner Suche.',
+  selection: {
+    route: { title: 'Strecke wählen', subtitle: 'Deine Fahrt geht mit der gewählten Route weiter.', search: 'Routen suchen' },
+    workout: {
+      title: 'Workout wählen',
+      subtitle: 'Deine Fahrt geht mit dem gewählten Workout weiter.',
+      search: 'Workouts suchen',
+    },
+  },
+  withoutRoute: 'Ohne Route fahren',
+  withoutWorkout: 'Ohne Trainingsvorgabe fahren',
+  aiMark: 'KI',
+  aiPictureShort: 'KI-Bild',
+  aiExplained: 'KI: KI-generiertes Bild, kein Foto der Strecke',
   refusal: {
     'no-ftp':
       'Dieses Workout ist in % deiner FTP angegeben, und in deinem Profil steht noch keine FTP. Trage zuerst deine FTP im Profil ein.',

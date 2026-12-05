@@ -454,6 +454,18 @@ importers:
         specifier: 19.3.1
         version: 19.3.1
 
+  packages/ui-selection:
+    devDependencies:
+      '@types/react':
+        specifier: 19.3.0
+        version: 19.3.0
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
+
   packages/ui-shell:
     dependencies:
       '@ridrs/contracts':
@@ -1129,6 +1141,9 @@ importers:
       '@ridrs/ui-sdk':
         specifier: workspace:*
         version: link:../../packages/ui-sdk
+      '@ridrs/ui-selection':
+        specifier: workspace:*
+        version: link:../../packages/ui-selection
       '@ridrs/workout':
         specifier: workspace:*
         version: link:../../packages/workout
@@ -1147,6 +1162,9 @@ importers:
       '@ridrs/ui-sdk':
         specifier: workspace:*
         version: link:../../packages/ui-sdk
+      '@ridrs/ui-selection':
+        specifier: workspace:*
+        version: link:../../packages/ui-selection
       '@ridrs/workout':
         specifier: workspace:*
         version: link:../../packages/workout

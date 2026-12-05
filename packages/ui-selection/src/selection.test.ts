@@ -3,8 +3,22 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { en } from './i18n/en.ts';
-import { type SelectionFilter, SelectionView } from './selection.tsx';
+import { type SelectionFilter, type SelectionMessages, SelectionView } from './selection.tsx';
+
+const en: SelectionMessages = {
+  locale: 'en',
+  confirm: 'Confirm',
+  selected: 'Selected:',
+  filter: 'Filter',
+  all: 'All',
+  nothingMatches: 'Nothing matches your search.',
+  aiMark: 'AI',
+  aiPictureShort: 'AI picture',
+  selection: {
+    route: { title: 'Select route', subtitle: 'Choose a road.', search: 'Search routes' },
+    workout: { title: 'Select workout', subtitle: 'Choose a training.', search: 'Search workouts' },
+  },
+};
 
 const html = (filters: readonly SelectionFilter[]) =>
   renderToStaticMarkup(
@@ -16,7 +30,7 @@ const html = (filters: readonly SelectionFilter[]) =>
       filters,
       committed: undefined,
       credits: [],
-      cancelLabel: en.cancel,
+      cancelLabel: 'Cancel',
       onCancel: () => {},
       onConfirm: () => {},
     }),

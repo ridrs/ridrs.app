@@ -28,6 +28,27 @@ export const en = {
   freeRide: 'Free ride',
   chooseRoute: 'Choose a route',
   notDownloaded: 'Not on this device',
+  /** The choice of a workout or a route, drawn as in the briefing (ADR 0130). */
+  cancel: 'Cancel',
+  confirm: 'Confirm',
+  selected: 'Selected:',
+  filter: 'Filter',
+  all: 'All',
+  onDevice: 'On this device',
+  nothingMatches: 'Nothing matches your search.',
+  selection: {
+    route: { title: 'Choose a route', subtitle: 'Your ride goes on with the route you choose.', search: 'Search routes' },
+    workout: {
+      title: 'Choose a workout',
+      subtitle: 'Your ride goes on with the workout you choose.',
+      search: 'Search workouts',
+    },
+  },
+  withoutRoute: 'Ride without a route',
+  withoutWorkout: 'Ride without a training target',
+  aiMark: 'AI',
+  aiPictureShort: 'AI picture',
+  aiExplained: 'AI: AI-generated picture, not a photo of the route',
   refusal: {
     'no-ftp':
       'This workout is set in % of your FTP, and your profile has no FTP yet. Set your FTP in your profile first.',

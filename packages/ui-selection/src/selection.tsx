@@ -1,8 +1,25 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import type { Messages } from './i18n/index.ts';
-import { Icon } from './icons.tsx';
+import { SelectionIcon as Icon } from './icons.tsx';
+
+/** The texts a selection shows; a plugin's own messages carry them. */
+export interface SelectionMessages {
+  readonly locale: string;
+  readonly confirm: string;
+  readonly selected: string;
+  readonly filter: string;
+  readonly all: string;
+  readonly nothingMatches: string;
+  readonly aiMark: string;
+  readonly aiPictureShort: string;
+  readonly selection: Readonly<
+    Record<
+      'route' | 'workout',
+      { readonly title: string; readonly subtitle: string; readonly search: string }
+    >
+  >;
+}
 
 /** What a row shows beside its name. */
 export interface ItemContent {
@@ -18,6 +35,8 @@ export interface SelectionItem {
   readonly image?: string | undefined;
   /** Whether AI made the picture (ADR 0133): a mark on it says so, explained below the list. */
   readonly generated?: boolean;
+  /** Shown, but not to be selected, such as a route that is not on this device during a ride. */
+  readonly disabled?: boolean;
   /** The filters it belongs to. An item without any (a free ride, no workout) is always offered. */
   readonly filters?: readonly string[];
   /** Its facts and preview, asked for once the row comes near the visible part of the list. */
@@ -60,7 +79,7 @@ function Row({
   onConfirm,
 }: {
   readonly item: SelectionItem;
-  readonly text: Messages;
+  readonly text: SelectionMessages;
   readonly icon: 'route' | 'workout';
   readonly selected: boolean;
   readonly onSelect: (byKey: boolean) => void;
@@ -76,6 +95,7 @@ function Row({
         className="br-item"
         data-highlight="delegate"
         aria-pressed={selected}
+        disabled={item.disabled}
         aria-label={item.name}
         aria-description={
           [...facts, ...(item.generated ? [text.aiPictureShort] : [])].join(', ') || undefined
@@ -85,7 +105,11 @@ function Row({
         onDoubleClick={onConfirm}
       >
         <span className="br-item-picture" aria-hidden="true">
-          {item.image ? <img src={item.image} alt="" loading="lazy" decoding="async" /> : <Icon name={icon} />}
+          {item.image ? (
+            <img src={item.image} alt="" loading="lazy" decoding="async" />
+          ) : (
+            <Icon name={icon} />
+          )}
           {item.generated ? (
             <span className="br-item-ai" data-generated>
               {text.aiMark}
@@ -131,7 +155,7 @@ export function SelectionView({
   onConfirm,
 }: {
   readonly kind: 'route' | 'workout';
-  readonly text: Messages;
+  readonly text: SelectionMessages;
   /** Why something must be selected anew, in place of the subtitle. */
   readonly hint: string | undefined;
   readonly items: readonly SelectionItem[];
@@ -179,7 +203,13 @@ export function SelectionView({
         <div className="br-select-head">
           <div>
             <h2 className="br-select-title">{title}</h2>
-            <p className="br-hint">{hint ?? subtitle}</p>
+            <p
+              className="br-hint"
+              data-warn={hint === undefined ? undefined : true}
+              role={hint === undefined ? undefined : 'alert'}
+            >
+              {hint ?? subtitle}
+            </p>
           </div>
           <div className="br-search">
             <Icon name="search" />
@@ -192,6 +222,7 @@ export function SelectionView({
             />
           </div>
           {filters.length > 0 ? (
+            // biome-ignore lint/a11y/useSemanticElements: a row of toggle buttons beside the search, not a form part; a fieldset brings a frame and a legend of its own.
             <div className="br-filters" role="group" aria-label={text.filter}>
               {[{ id: undefined, label: text.all }, ...filters].map(({ id, label }) => (
                 <button

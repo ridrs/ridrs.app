@@ -24,6 +24,8 @@ export interface WorkoutChoice {
   readonly key: string;
   readonly name: string;
   readonly date?: string;
+  /** The folder of a library workout, where its library has folders. */
+  readonly folder?: string;
   readonly ride: RideWorkout;
 }
 
@@ -114,6 +116,7 @@ export function availableWorkouts(
           (entry): WorkoutChoice => ({
             key: `library/${from}/${entry.id}`,
             name: entry.name,
+            ...(entry.folder ? { folder: entry.folder } : {}),
             ride: {
               workout: entry.workout ?? fromEntry(entry),
               library: { from, workoutId: entry.id },

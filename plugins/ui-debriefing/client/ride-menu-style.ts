@@ -13,6 +13,9 @@ export const RIDE_MENU_CSS = `
   background: radial-gradient(60% 40% at 90% 100%, rgb(204 255 0 / .05), transparent), #0a101c;
   color: var(--ridrs-text); font: 500 15px/1.3 var(--ridrs-font-text); }
 .rm *, .rm *::before, .rm *::after { box-sizing: border-box; }
+/* The activity screen's dialog body sizes its row by the content; the ride menu takes the body's
+   height instead, so a long list of workouts scrolls inside the frame and Confirm stays in view. */
+.as-dialog-body:has(> [data-screen="debriefing"] > .rm) { grid-template-rows: minmax(0, 1fr); }
 .rm-icon { flex: none; width: 22px; height: 22px; background: currentColor;
   mask: var(--icon) center / contain no-repeat; -webkit-mask: var(--icon) center / contain no-repeat; }
 .rm-num { font-variant-numeric: tabular-nums; }
@@ -137,11 +140,10 @@ export const RIDE_MENU_CSS = `
   letter-spacing: .04em; }
 .rm-stats dd { margin: 0; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
 
-/* The choice of a workout or a route, in place of the dashboard. */
-.rm-choice { display: flex; flex-direction: column; gap: 12px; min-height: 0; max-width: 760px; width: 100%;
-  margin: 0 auto; }
-.rm-choice h2 { margin: 0; font: italic 700 22px var(--ridrs-font-display); text-transform: uppercase; }
-.rm-choice .db-options { max-height: none; flex: 1; min-height: 0; }
+/* The choice of a workout or a route, in place of the dashboard: the briefing's list (ui-selection,
+   ADR 0130), its head and rows, Cancel and Confirm beneath, in the same frame. */
+.rm-select { --br-x: 0px; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: var(--rm-gap); min-height: 0; }
+.rm-select .br-select { padding-top: 0; }
 
 @media (max-width: 1100px) {
   /* Stacked: everything at its own height, the dialog scrolls. */
@@ -154,5 +156,7 @@ export const RIDE_MENU_CSS = `
   .rm-chart { flex: none; height: 220px; }
   .rm-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 10px; }
   .rm-strip > div:nth-child(4) { border-left: 0; }
+  /* The choice keeps its frame: the list scrolls, Cancel and Confirm stay in view. */
+  .rm:has(> .rm-select) { grid-template-rows: auto auto minmax(0, 1fr); height: 100%; overflow: hidden; }
 }
 `;

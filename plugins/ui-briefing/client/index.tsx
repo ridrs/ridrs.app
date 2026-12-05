@@ -58,7 +58,7 @@ import {
 } from './choice.ts';
 import { type Messages, messages } from './i18n/index.ts';
 import { Icon } from './icons.tsx';
-import { type SelectionFilter, type SelectionItem, SelectionView } from './selection.tsx';
+import { type SelectionFilter, type SelectionItem, SelectionView } from '@ridrs/ui-selection';
 import { BriefingStyles } from './theme.tsx';
 
 /** The ridrs wordmark, and ridrs' own picture of a mountain road (see its folder's README). */
