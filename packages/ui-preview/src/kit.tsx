@@ -5,7 +5,7 @@
  * A plugin that cannot use a part (a native element it must keep, a test that selects by class)
  * may set the classes itself; the values live in one place either way.
  */
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
 import { iconStyle } from './parts.tsx';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'link';
@@ -29,6 +29,7 @@ export function buttonClass(
 
 type NativeButton = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'type'> & {
   readonly type?: 'button' | 'submit' | 'reset';
+  readonly ref?: Ref<HTMLButtonElement>;
 };
 
 export type ButtonProps = NativeButton & {
@@ -106,8 +107,8 @@ export function Chip({ pressed, className, type = 'button', ...rest }: ChipProps
   return (
     <button
       type={type}
-      aria-pressed={pressed}
       className={['pv-chip', className].filter(Boolean).join(' ')}
+      aria-pressed={pressed}
       {...rest}
     />
   );

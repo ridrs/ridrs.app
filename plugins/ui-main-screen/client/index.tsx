@@ -79,12 +79,9 @@ const CSS = `
 .ms-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--ridrs-gap); }
 .ms-grid > [data-tile] > [data-contribution] { height: 100%; }
 /* A screen in a dialog (ADR 0071) floats over the page, which stays as it is beneath it. */
-.ms-dialog { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 40px;
-  background: rgb(4 8 16 / .66); backdrop-filter: blur(6px); }
+.ms-dialog { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 40px; }
 .ms-dialog[hidden] { display: none; }
-.ms-dialog-panel { position: relative; display: flex; flex-direction: column; width: min(960px, 100%);
-  max-height: 100%; overflow: hidden; border: 1px solid var(--ridrs-line); border-radius: var(--ridrs-radius-lg);
-  background: var(--ridrs-bg); box-shadow: var(--ridrs-edge), 0 24px 64px rgb(0 0 0 / .5); }
+.ms-dialog-panel { display: flex; flex-direction: column; width: min(960px, 100%); max-height: 100%; }
 /* A screen that lays out in columns asks for a wider dialog with data-dialog-wide (ADR 0126). */
 .ms-dialog-panel:has([data-dialog-wide]) { width: min(1040px, 100%); }
 /* A screen of one narrow column asks for a narrower dialog with data-dialog-narrow, of one fixed
@@ -98,13 +95,6 @@ const CSS = `
   grid-template-rows: minmax(0, 1fr); }
 .ms-dialog-panel:focus { outline: none; }
 .ms-dialog-body { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; overflow: auto; }
-.ms-dialog-close { position: absolute; top: 16px; right: 16px; z-index: 1; width: 40px; height: 40px;
-  padding: 0; border: 0; box-shadow: var(--ridrs-edge); border-radius: 50%; background: var(--ridrs-card-quiet);
-  color: var(--ridrs-text); cursor: pointer; }
-.ms-dialog-close::before, .ms-dialog-close::after { content: ""; position: absolute; top: 50%; left: 50%;
-  width: 16px; height: 2px; border-radius: 1px; background: currentColor; }
-.ms-dialog-close::before { transform: translate(-50%, -50%) rotate(45deg); }
-.ms-dialog-close::after { transform: translate(-50%, -50%) rotate(-45deg); }
 .ms-root[data-breakpoint="compact"] .ms-dialog { padding: 0; }
 .ms-root[data-breakpoint="compact"] .ms-dialog-panel { width: 100%; height: 100%; border: 0;
   border-radius: 0; }
@@ -306,7 +296,7 @@ function Dialog({
   return (
     // The backdrop is a pointer's way out; keys leave with Back.
     <div
-      className="ms-dialog"
+      className="ms-dialog pv-dialog-backdrop"
       role="dialog"
       aria-modal="true"
       hidden={!open}
@@ -315,9 +305,9 @@ function Dialog({
         if (event.target === event.currentTarget) ctx.leave();
       }}
     >
-      <div ref={panel} className="ms-dialog-panel" tabIndex={-1}>
+      <div ref={panel} className="ms-dialog-panel pv-dialog-frame" tabIndex={-1}>
         {open ? (
-          <button type="button" className="ms-dialog-close" aria-label={text.close} onClick={() => ctx.leave()} />
+          <button type="button" className="ms-dialog-close pv-dialog-close" aria-label={text.close} onClick={() => ctx.leave()} />
         ) : null}
         <div ref={container} className="ms-dialog-body" />
       </div>

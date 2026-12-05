@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { Button, Chip } from '@ridrs/ui-preview';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { SelectionIcon as Icon } from './icons.tsx';
 
@@ -228,15 +229,9 @@ export function SelectionView({
             // biome-ignore lint/a11y/useSemanticElements: a row of toggle buttons beside the search, not a form part; a fieldset brings a frame and a legend of its own.
             <div className="br-filters" role="group" aria-label={text.filter}>
               {[{ id: undefined, label: text.all }, ...filters].map(({ id, label }) => (
-                <button
-                  key={id ?? ''}
-                  type="button"
-                  className="br-filter"
-                  aria-pressed={active === id}
-                  onClick={() => setFilter(id)}
-                >
+                <Chip key={id ?? ''} pressed={active === id} onClick={() => setFilter(id)}>
                   {label}
-                </button>
+                </Chip>
               ))}
             </div>
           ) : null}
@@ -267,11 +262,11 @@ export function SelectionView({
           ))}
         </div>
       </section>
-      <footer className="br-footer">
-        <button type="button" className="br-button br-back" onClick={onCancel}>
+      <footer className="br-footer pv-dialog-foot">
+        <Button size="lg" onClick={onCancel}>
           <Icon name="chevron-left" />
           {cancelLabel}
-        </button>
+        </Button>
         {/* What Confirm takes, also while a search or a filter hides its row. */}
         <p className="br-picked" title={selected?.name}>
           {selected ? (
@@ -280,16 +275,18 @@ export function SelectionView({
             </>
           ) : null}
         </p>
-        <button
-          ref={confirm}
-          type="button"
-          className="br-button br-primary"
-          disabled={!selected}
-          onClick={() => selected && onConfirm(selected.key)}
-        >
-          <Icon name="check" />
-          {text.confirm}
-        </button>
+        <div className="pv-dialog-foot-end">
+          <Button
+            ref={confirm}
+            variant="primary"
+            size="lg"
+            disabled={!selected}
+            onClick={() => selected && onConfirm(selected.key)}
+          >
+            <Icon name="check" />
+            {text.confirm}
+          </Button>
+        </div>
       </footer>
     </>
   );

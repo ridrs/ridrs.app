@@ -9,7 +9,8 @@
  * text face 500 at the body size. Primary is volt; secondary the raised surface with the edge;
  * danger the secondary with danger text. Chips and the back pill are pills.
  *
- * Dialogs: the content insets 40 px (`--pv-inset-x`), the header has a 40 px display title (28 px
+ * Dialogs: one backdrop, one frame (r16, line, edge and shadow) and one round 40 px close 16 px from
+ * the corner, wherever the dialog comes from. The content insets 40 px (`--pv-inset-x`), the header has a 40 px display title (28 px
  * for a view inside a dialog) over a 52 × 3 volt bar and keeps clear of the close button; the
  * footer sticks to the bottom over the whole width, with a line on top, the tertiary action
  * (Reset) at the start and Cancel and the primary at the end.
@@ -39,6 +40,17 @@ export const KIT_CSS = `
 .pv-icon[aria-pressed="true"] .pv-glyph { background: currentColor; }
 .pv-favourite[aria-pressed="true"] .pv-glyph { background: var(--ridrs-favourite); }
 
+.pv-dialog-backdrop { background: rgb(4 8 16 / .66); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.pv-dialog-frame { position: relative; overflow: hidden; border: 1px solid var(--ridrs-line);
+  border-radius: var(--ridrs-radius-lg); background: var(--ridrs-bg); box-shadow: var(--ridrs-edge), 0 24px 64px rgb(0 0 0 / .5); }
+.pv-dialog-close { position: absolute; top: 16px; right: 16px; z-index: 1; width: var(--ridrs-control);
+  height: var(--ridrs-control); padding: 0; border: 0; border-radius: 50%; box-shadow: var(--ridrs-edge);
+  background: var(--ridrs-card-quiet); color: var(--ridrs-text); cursor: pointer; }
+.pv-dialog-close::before, .pv-dialog-close::after { content: ""; position: absolute; top: 50%; left: 50%;
+  width: 16px; height: 2px; border-radius: 1px; background: currentColor; }
+.pv-dialog-close::before { transform: translate(-50%, -50%) rotate(45deg); }
+.pv-dialog-close::after { transform: translate(-50%, -50%) rotate(-45deg); }
+
 .pv-dialog-content { --pv-inset-x: var(--ridrs-space-6); --pv-inset-top: 32px; --pv-inset-bottom: var(--ridrs-space-5);
   display: flex; flex-direction: column; gap: var(--ridrs-space-5); min-height: 100%;
   padding: var(--pv-inset-top) var(--pv-inset-x) var(--pv-inset-bottom); }
@@ -60,9 +72,11 @@ export const KIT_CSS = `
 .pv-dialog-intro { flex: 1 0 100%; margin: 0; color: var(--ridrs-text-muted); }
 [data-breakpoint="compact"] .pv-dialog-head > h1 { font-size: 32px; }
 [data-breakpoint="compact"] .pv-dialog-head[data-sub] > h1 { font-size: 24px; }
-.pv-dialog-foot { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center;
-  gap: var(--ridrs-space-3); margin: auto calc(-1 * var(--pv-inset-x, 40px)) calc(-1 * var(--pv-inset-bottom, 24px));
+.pv-dialog-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ridrs-space-3);
   padding: var(--ridrs-space-4) var(--pv-inset-x, 40px) 20px; border-top: 1px solid var(--ridrs-line);
   background: linear-gradient(to bottom, rgb(9 13 23 / .92), #070a12); }
+/* In scrolling content the footer sticks to the bottom and reaches over the content's padding. */
+.pv-dialog-content > .pv-dialog-foot { position: sticky; bottom: 0; z-index: 2;
+  margin: auto calc(-1 * var(--pv-inset-x, 40px)) calc(-1 * var(--pv-inset-bottom, 24px)); }
 .pv-dialog-foot-end { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ridrs-space-3); margin-left: auto; }
 `;

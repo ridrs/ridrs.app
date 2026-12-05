@@ -32,6 +32,7 @@ import {
   trashItemState,
   withoutBinned,
 } from '@ridrs/contracts';
+import { Button, buttonClass, DialogHeader } from '@ridrs/ui-preview';
 import { localizeNumber, type UiCapabilityHandle, type UiComponent, type UiContext } from '@ridrs/ui-sdk';
 import { useLanguage, useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
 import { type WorkoutAthlete, type WorkoutMetrics, workoutMetrics } from '@ridrs/workout';
@@ -582,7 +583,7 @@ function Loaded({
           <span>{connected ? text.connected(link?.deviceName ?? '') : text.notConnected}</span>
         </span>
         {connected || !ctx.hasScreen(SETUP) ? null : (
-          <button type="button" className="br-button" aria-label={pairLabel} onClick={() => ctx.navigate(SETUP)}>
+          <button type="button" className={buttonClass('secondary', 'sm')} aria-label={pairLabel} onClick={() => ctx.navigate(SETUP)}>
             {text.pair}
           </button>
         )}
@@ -595,20 +596,18 @@ function Loaded({
   const routeName = answers.world ? (offer?.title ?? '') : text.freeRide;
 
   return (
-    <main className="br-stage" data-testid="briefing" ref={root}>
+    <main className="br-stage pv-dialog-backdrop" data-testid="briefing" ref={root}>
       <BriefingStyles />
-      <div className="br-dialog" role="dialog" aria-modal="true" aria-label={text.title} {...wholeDoubleClicks}>
-      <header className="br-header">
+      <div className="br-dialog pv-dialog-frame" role="dialog" aria-modal="true" aria-label={text.title} {...wholeDoubleClicks}>
+      <div className="br-header">
         <div className="br-picture" aria-hidden="true">
           <img src={PICTURE} alt="" decoding="async" />
         </div>
-        <img className="br-logo" src={LOGO} alt="" aria-hidden="true" />
-        <h1 className="br-title">{text.title}</h1>
-        <p className="br-subtitle">{text.subtitle}</p>
-        <button type="button" className="br-close" aria-label={text.close} onClick={leave}>
-          <Icon name="close" />
-        </button>
-      </header>
+        <DialogHeader title={text.title} intro={text.subtitle}>
+          <img className="br-logo" src={LOGO} alt="" aria-hidden="true" />
+        </DialogHeader>
+        <button type="button" className="pv-dialog-close" aria-label={text.close} onClick={leave} />
+      </div>
       {selecting ? (
         // A selection of its own for each kind: a draft never outlives the one it was made in.
         <SelectionView
@@ -718,11 +717,11 @@ function Loaded({
         </p>
       ) : null}
       </div>
-      <footer className="br-footer">
-      <button type="button" className="br-button br-back" onClick={leave}>
+      <footer className="br-footer pv-dialog-foot">
+      <Button size="lg" onClick={leave}>
         <Icon name="chevron-left" />
         {text.back}
-      </button>
+      </Button>
       <section className="br-ready" aria-label={text.ready} data-testid="briefing-ready">
         {pair(trainer, text.trainer, text.pairTrainer, 'trainer')}
         {pair(heartRate, text.heartRate, text.pairHeartRate, 'heart-rate')}
@@ -737,7 +736,7 @@ function Loaded({
             ) : downloadable && asked?.phase === 'failed' ? (
               <span className="br-choices">
                 <span role="alert">{text.qualitiesFailed(asked.reason)}</span>
-                <button ref={recommendedQuality} type="button" className="br-button" onClick={() => download(offer.id)}>
+                <button ref={recommendedQuality} type="button" className={buttonClass('secondary', 'sm')} onClick={() => download(offer.id)}>
                   {text.tryAgain}
                 </button>
               </span>
@@ -748,7 +747,7 @@ function Loaded({
                     key={option.id}
                     ref={option === recommended ? recommendedQuality : undefined}
                     type="button"
-                    className="br-button"
+                    className={buttonClass('secondary', 'sm')}
                     title={option.label}
                     onClick={() => {
                       setQuality(undefined);
@@ -760,7 +759,7 @@ function Loaded({
                 ))}
               </div>
             ) : downloadable ? (
-              <button type="button" className="br-button" aria-label={text.downloadRoute} onClick={() => download(offer.id)}>
+              <button type="button" className={buttonClass('secondary', 'sm')} aria-label={text.downloadRoute} onClick={() => download(offer.id)}>
                 {text.download}
               </button>
             ) : null}
@@ -768,17 +767,19 @@ function Loaded({
         ) : null}
       </section>
 
-      <button
-        type="button"
-        className="br-button br-primary"
-        data-focus="start"
-        data-testid="briefing-start"
-        disabled={!routeReady || loadingWorkout}
-        onClick={start}
-      >
-        <Icon name="play" />
-        {text.start}
-      </button>
+      <div className="pv-dialog-foot-end">
+        <Button
+          variant="primary"
+          size="lg"
+          data-focus="start"
+          data-testid="briefing-start"
+          disabled={!routeReady || loadingWorkout}
+          onClick={start}
+        >
+          <Icon name="play" />
+          {text.start}
+        </Button>
+      </div>
       </footer>
       </>
       )}
@@ -809,7 +810,7 @@ function BriefingView({ ctx }: { readonly ctx: UiContext }) {
   // the rider's choices under them.
   if (!briefing || !offers || !libraries || !calendars || !profiles || !choices || !devices) {
     return (
-      <main className="br-stage" data-testid="briefing-loading">
+      <main className="br-stage pv-dialog-backdrop" data-testid="briefing-loading">
         <BriefingStyles />
         <p className="br-hint">{text.loading}</p>
       </main>

@@ -14,13 +14,6 @@ export const SELECTION_CSS = `
 
 .br-hint { margin: 0; color: var(--ridrs-text-muted); font-size: 14px; }
 
-.br-button { display: inline-flex; align-items: center; justify-content: center; gap: 12px; padding: 8px 14px;
-  border: 1px solid rgb(148 170 205 / .25); border-radius: var(--ridrs-radius); background: #17233a;
-  color: inherit; font: inherit; font-size: 14px; cursor: pointer; white-space: nowrap;
-  transition: background var(--ridrs-ease), filter var(--ridrs-ease); }
-${POINTER} .br-button:hover:not(:disabled) { background: #213353; }
-.br-button:disabled { opacity: .5; cursor: default; }
-
 :root[data-input-mode="keyboard"] .br-item:focus { outline: var(--ridrs-focus-ring); outline-offset: 2px; }
 
 /* Selecting a route or a workout: the head stands, as high with filters as without, the list scrolls,
@@ -43,11 +36,7 @@ ${POINTER} .br-button:hover:not(:disabled) { background: #213353; }
 .br-search input::placeholder { color: var(--ridrs-text-muted); }
 .br-search { grid-column: 3; grid-row: 1; }
 .br-filters { grid-column: 2; grid-row: 1; min-width: 0; display: flex; gap: 8px; overflow-x: auto; margin: -5px; padding: 5px; }
-.br-filter { flex: none; padding: 5px 14px; border: 1px solid rgb(148 170 205 / .25);
-  border-radius: var(--ridrs-radius-sm); background: transparent; color: var(--ridrs-text-muted); font: inherit;
-  font-size: 13px; cursor: pointer; }
-${POINTER} .br-filter:not([aria-pressed="true"]):hover { background: #17233a; color: var(--ridrs-text); }
-.br-filter[aria-pressed="true"] { border-color: var(--ridrs-text); background: var(--ridrs-text); color: var(--ridrs-accent-text); }
+.br-filters .pv-chip { flex: none; }
 .br-list { flex: 1; min-height: 0; overflow: hidden auto; scrollbar-gutter: stable; overscroll-behavior: contain;
   padding: 8px; border: 1px solid rgb(148 170 205 / .2); border-top: 0;
   border-radius: 0 0 var(--ridrs-radius-lg) var(--ridrs-radius-lg); background: rgb(7 11 20 / .72); }
@@ -89,36 +78,23 @@ ${POINTER} .br-item[aria-pressed="true"]:hover { border-color: var(--ridrs-accen
   text-align: center; text-overflow: ellipsis; white-space: nowrap; }
 .br-picked strong { color: var(--ridrs-text); font-weight: 500; }
 
-.br-footer { min-height: 0; display: flex; align-items: center; justify-content: space-between; gap: 20px;
-  padding: 0 var(--br-x); }
-.br-back { justify-content: flex-start; gap: 28px; min-width: 174px; min-height: 64px; padding: 0 30px;
-  border-radius: var(--ridrs-radius-lg); font-size: 18px; }
-.br-primary { min-width: 276px; min-height: 64px; padding: 0 32px; border: 0; border-radius: var(--ridrs-radius-lg);
-  background: var(--ridrs-accent); color: var(--ridrs-accent-text); font-size: 22px;
-  box-shadow: 0 8px 36px rgb(204 255 0 / .2); }
-${POINTER} .br-primary:hover:not(:disabled) { background: var(--ridrs-accent); filter: brightness(1.1); }
-.br-primary .br-icon { width: 26px; height: 26px; }
+/* The footer is the kit's dialog footer (pv-dialog-foot) with its lg buttons (ADR 0152). */
+.br-footer .pv-button { white-space: nowrap; }
 
-@media (max-height: 860px) {
-  .br-back, .br-primary { min-height: 54px; }
-}
 @media (max-width: 1100px) {
-  .br-select-head { grid-template: auto 32px / minmax(0, 1fr) minmax(180px, 300px); align-content: center; height: 112px; }
+  .br-select-head { grid-template: auto var(--ridrs-control) / minmax(0, 1fr) minmax(180px, 300px); align-content: center; height: 120px; }
   .br-search { grid-column: 2; }
   .br-filters { grid-column: 1 / -1; grid-row: 2; }
-  .br-back { min-width: 0; gap: 12px; padding: 0 20px; }
-  .br-primary { min-width: 0; }
 }
 @media (max-width: 767px) {
-  .br-select-head { grid-template: auto 42px 32px / minmax(0, 1fr); height: 160px; padding: 10px 14px; }
+  .br-select-head { grid-template: auto 42px var(--ridrs-control) / minmax(0, 1fr); height: 168px; padding: 10px 14px; }
   .br-search { grid-column: 1; grid-row: 2; }
   .br-filters { grid-row: 3; }
   .br-item { grid-template-columns: 54px minmax(0, 1fr) 26px; gap: 12px; }
   .br-item-picture { width: 54px; }
   .br-item-preview { display: none; }
-  .br-footer { flex-wrap: wrap; align-content: center; gap: 8px; }
   .br-picked { order: -1; flex: 1 0 100%; max-height: 72px; }
-  .br-primary { flex: 1; }
+  .br-footer .pv-dialog-foot-end, .br-footer .pv-dialog-foot-end .pv-primary { flex: 1; }
 }
-@media (prefers-reduced-motion: reduce) { .br-button, .br-item { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .br-item { transition: none; } }
 `;

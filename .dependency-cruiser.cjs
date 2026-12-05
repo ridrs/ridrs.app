@@ -282,9 +282,10 @@ module.exports = {
     },
     {
       name: 'only-ui-clients-use-the-preview-kit',
-      comment: 'Only the client modules of UI plugins draw with packages/ui-preview (ADR 0059).',
+      comment:
+        'Only the client modules of UI plugins draw with packages/ui-preview (ADR 0059), and the selection list they share (packages/ui-selection), which uses its buttons and chips (ADR 0152).',
       severity: 'error',
-      from: { pathNot: '^(plugins/ui-[^/]+/client/|packages/ui-preview/)' },
+      from: { pathNot: '^(plugins/ui-[^/]+/client/|packages/ui-preview/|packages/ui-selection/)' },
       to: { path: '^packages/ui-preview/' },
     },
     {

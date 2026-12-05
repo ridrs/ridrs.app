@@ -44,6 +44,15 @@ describe('SelectionView', () => {
     expect(markup).toContain('aria-pressed="false">Here<');
   });
 
+  it('draws the filters as the shared chips and the footer with the shared buttons', () => {
+    const markup = html([{ id: 'here', label: 'Here' }]);
+    expect(markup).toContain('class="pv-chip" aria-pressed="false">Here<');
+    expect(markup).toContain('class="br-footer pv-dialog-foot"');
+    expect(markup).toMatch(/class="pv-button pv-lg"[^>]*>.*Cancel</);
+    expect(markup).toMatch(/class="pv-button pv-primary pv-lg"[^>]*disabled/);
+    expect(markup).not.toMatch(/br-(filter|button|back|primary)"/);
+  });
+
   it('opens with the default filter on, where it is offered', () => {
     const markup = html([{ id: 'here', label: 'Here' }], 'here');
     expect(markup).toContain('aria-pressed="false">All<');

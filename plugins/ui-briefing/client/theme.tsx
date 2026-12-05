@@ -19,23 +19,20 @@ const CSS = `${SELECTION_CSS}
 .br-stage { position: fixed; inset: 0; z-index: 5; --br-top: max(24px, var(--ridrs-title-bar, 0px));
   display: grid; place-items: center; grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   padding: var(--br-top) 40px 24px;
-  background: rgb(4 8 16 / .66); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
   color: var(--ridrs-text); font: 500 16px/1.3 var(--ridrs-font-text); }
 /* The frame's size comes from the window alone, never from what it shows: the header and the footer
    have their heights, the content takes the rest and scrolls inside it. So the panels and the
    selections swap in one and the same place. */
-.br-dialog { --br-x: 38px; --br-gap: 12px; --br-foot: 102px;
+.br-dialog { --br-x: var(--ridrs-space-6); --pv-inset-x: var(--br-x); --br-gap: 12px;
   --br-h: min(782px, 100vh - var(--br-top) - 24px); --br-head: clamp(140px, var(--br-h) * .26, 204px);
   position: relative; isolation: isolate; display: grid;
-  grid-template: var(--br-head) minmax(0, 1fr) var(--br-foot) / minmax(0, 1fr);
-  width: min(1328px, 100%); height: var(--br-h); overflow: hidden;
-  border: 1px solid rgb(148 170 205 / .42); border-radius: var(--ridrs-radius-lg);
-  background: radial-gradient(60% 40% at 90% 100%, rgb(204 255 0 / .07), transparent), #0a101c;
-  box-shadow: 0 24px 80px rgb(0 0 0 / .6); }
+  grid-template: var(--br-head) minmax(0, 1fr) auto / minmax(0, 1fr);
+  width: min(1328px, 100%); height: var(--br-h);
+  background: radial-gradient(60% 40% at 90% 100%, rgb(204 255 0 / .07), transparent), var(--ridrs-bg); }
 
-/* The header: the picture reaches a little under the first panel and fades out there. */
-.br-header { display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
-  padding: 0 90px 0 calc(var(--br-x) + 22px); }
+/* The header: the picture reaches a little under the first panel and fades out there. The title,
+   the bar under it and the line below are the dialog header of every dialog. */
+.br-header { display: flex; flex-direction: column; justify-content: center; padding: 0 var(--br-x); }
 .br-picture { position: absolute; z-index: -1; top: 0; left: 0; right: 0; height: calc(var(--br-head) + 50px);
   mask-image: linear-gradient(#000 70%, transparent); -webkit-mask-image: linear-gradient(#000 70%, transparent); }
 .br-picture img { position: absolute; top: 0; right: 0; width: 72%; height: 100%; object-fit: cover;
@@ -43,14 +40,7 @@ const CSS = `${SELECTION_CSS}
 .br-picture::after { content: ""; position: absolute; inset: 0; background:
   linear-gradient(115deg, transparent 33%, rgb(16 28 50 / .6) 33% 36%, transparent 36% 39%, rgb(16 28 50 / .6) 39% 42%, transparent 42%),
   linear-gradient(90deg, #101c33 28%, rgb(16 28 51 / .75) 42%, transparent 66%); }
-.br-logo { width: 126px; height: auto; margin-bottom: 12px; }
-.br-title { margin: 0; font-size: clamp(34px, 4.8vh, 46px); line-height: 1; letter-spacing: -.01em; }
-.br-title::after { content: ""; display: block; width: 72%; height: 2px; margin-top: 7px;
-  background: linear-gradient(90deg, transparent, var(--ridrs-accent), transparent); }
-.br-subtitle { margin: 6px 0 0; color: var(--ridrs-text-muted); font-size: clamp(15px, 2.2vh, 21px);
-  font-style: italic; font-weight: 400; }
-.br-close { position: absolute; top: 18px; right: 20px; display: grid; place-items: center; width: 50px; height: 50px;
-  padding: 0; border: 0; border-radius: 50%; background: #101c33; color: inherit; cursor: pointer; }
+.br-logo { width: 126px; height: auto; }
 
 .br-body { display: flex; flex-direction: column; gap: var(--br-gap); min-height: 0;
   padding: 4px var(--br-x); overflow: hidden auto; }
@@ -85,6 +75,7 @@ const CSS = `${SELECTION_CSS}
 .br-problem { margin: 0; padding: 10px 14px; border-left: 3px solid var(--ridrs-danger);
   background: var(--ridrs-surface-raised); border-radius: var(--ridrs-radius-sm); color: var(--ridrs-danger); font-size: 14px; }
 
+.br-dialog .pv-button { white-space: nowrap; }
 /* A quiet label and a chevron: the row itself is what is pressed, through the button's ::after. */
 .br-change { display: flex; align-items: center; justify-content: flex-end; gap: 12px; min-height: 48px; padding: 0;
   border: 0; background: none; color: var(--ridrs-text-muted); font: inherit; font-size: 16px; cursor: pointer;
@@ -134,17 +125,16 @@ ${POINTER} .br-remove:hover {
 .br-status::before { content: ''; position: absolute; left: 0; width: 9px; height: 9px; border-radius: 50%;
   background: var(--ridrs-accent); }
 .br-status[data-ok="false"]::before { background: transparent; box-shadow: inset 0 0 0 2px var(--ridrs-text-muted); }
-.br-ready .br-button { padding: 5px 12px; font-size: 13px; }
 
 @media (max-height: 860px) {
-  .br-dialog { --br-gap: 10px; --br-foot: 78px; }
+  .br-dialog { --br-gap: 10px; }
   .br-profile { height: 84px; }
   .br-chart { --wc-micro-height: 56px; }
   .br-summary dl { padding: 11px 0; }
 }
 @media (max-width: 1100px) {
   .br-stage { padding-inline: 16px; }
-  .br-dialog { --br-x: 18px; }
+  .br-dialog { --br-x: var(--ridrs-space-4); }
   .br-section { grid-template-columns: 40px minmax(0, 1.3fr) minmax(0, 1fr) 168px 44px; column-gap: 14px; padding-left: 16px; }
   .br-section > .br-icon { width: 38px; height: 38px; }
   .br-change { font-size: 15px; }
@@ -159,9 +149,7 @@ ${POINTER} .br-remove:hover {
 }
 @media (max-width: 767px) {
   .br-stage { padding: 0; }
-  .br-dialog { --br-h: 100vh; --br-head: 140px; --br-foot: 152px; width: 100%; border: 0; border-radius: 0; }
-  .br-header { padding-left: 18px; padding-right: 76px; }
-  .br-title { font-size: 30px; }
+  .br-dialog { --br-h: 100vh; --br-head: 140px; width: 100%; border: 0; border-radius: 0; }
   .br-section { grid-template-columns: 34px minmax(0, 1fr) 44px; grid-template-rows: none; row-gap: 2px; }
   .br-section > h2 { grid-row: 1; }
   .br-section > .br-value { grid-row: 2; }
