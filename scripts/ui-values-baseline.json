@@ -41,7 +41,7 @@
   },
   "ui-devices": {
     "hex": 0,
-    "fontSize": 18,
+    "fontSize": 16,
     "radius": 6
   },
   "ui-file-drop": {

@@ -29,6 +29,8 @@ Step 1 is on the branch `feat/ui-unification-briefing` (2026-12-05). The frame, 
 
 Step 2 is on the branch `feat/ui-unification-editors`, from step 1 (2026-12-05). Garage and Me are both `pv-dialog-content` pages now. Their editors (Drivetrain editor, Edit profile) share `DialogHeader sub` with a `BackPill` and `DialogFooter` with Reset on the left. `DialogHeader` and `DialogFooter` pass other attributes through (`data-testid`, `data-dirty`), and a footer with `data-dirty` gets a volt top line, as Edit profile had. Me's Edit and source pills are 40 px with 14 px text. The `me-ed-link` inline links stay as they are: they are text links inside a sentence, not buttons.
 
+Step 3 is on the branch `feat/ui-unification-menus`, from step 2 (2026-12-05). Search and Settings have `DialogHeader` (40 px display title, the preview label at the end, the intro under it); Search no longer uses the page layout `AreaPage`. The licenses page inside Settings is a sub-view: 28 px title with Back as a `BackPill` above it. Settings' text links (`st-link`) are the kit's link button, which now has the underline. Devices keeps its centred setup layout and the round Back of its details; its title is 40 px and Close / Done is the lg primary (56, r12, 17 px). The round 44 px top-bar button is one rule in the kit, `topBarActionCss(selector)`, used by the main screen's actions and the menu's footer; the top bar's greeting is a page title and stays as it is.
+
 Each step is one branch, needs only step 0, and touches only its plugins, so steps 1–4 can run in parallel.
 
 | Step | Plugins | What changes |

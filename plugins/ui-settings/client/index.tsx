@@ -18,7 +18,17 @@ import {
   TRAINER_SHIFTING_KEY,
   pluginsState,
 } from '@ridrs/contracts';
-import { ActionButton, PREVIEW_CSS, PreviewLabel, reactComponent, Toggle, useBack, userDocument } from '@ridrs/ui-preview';
+import {
+  ActionButton,
+  buttonClass,
+  DialogHeader,
+  PREVIEW_CSS,
+  PreviewLabel,
+  reactComponent,
+  Toggle,
+  useBack,
+  userDocument,
+} from '@ridrs/ui-preview';
 import type { UiContext } from '@ridrs/ui-sdk';
 import { useLanguage, useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
 import { useRef, useState } from 'react';
@@ -387,7 +397,8 @@ function Tabs({
 const SETTINGS_CSS = `
 .st-settings { display: grid; grid-template-columns: 248px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr);
   height: 100%; min-height: 0; color: var(--ridrs-text); font: var(--ridrs-size-body)/1.4 var(--ridrs-font-text); }
-.st-head { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; padding: 28px 88px 20px 40px; }
+.st-settings { --pv-inset-x: var(--ridrs-space-6); --pv-inset-top: 32px; }
+.st-head { grid-column: 1 / -1; margin: var(--pv-inset-top) var(--pv-inset-x) var(--ridrs-space-5); }
 .st-menu { display: flex; flex-direction: column; gap: 20px; min-height: 0; overflow-y: auto;
   padding: 6px 16px 24px 32px; }
 .st-tabs { display: flex; flex-direction: column; gap: 4px; }
@@ -402,14 +413,12 @@ const SETTINGS_CSS = `
 .st-about h2 { margin: 0 0 4px; }
 .st-about p { margin: 0; }
 .st-about strong { color: var(--ridrs-text); font-weight: 500; }
-.st-link { display: inline-flex; align-items: center; min-height: 28px; padding: 0; border: 0; background: none;
-  color: var(--ridrs-text-muted); font: 500 13px var(--ridrs-font-text); text-decoration: underline;
-  text-underline-offset: 3px; cursor: pointer; }
 .st-panel { display: flex; flex-direction: column; gap: 28px; min-height: 0; min-width: 0; overflow: auto;
   padding: 6px 40px 40px 24px; }
 .st-licenses { height: 100%; min-height: 0; overflow: auto; }
 [data-breakpoint="compact"] .st-settings { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); }
-[data-breakpoint="compact"] .st-head { padding: 16px 72px 8px 16px; }
+[data-breakpoint="compact"] .st-settings { --pv-inset-x: var(--ridrs-space-4); --pv-inset-top: var(--ridrs-space-4); }
+[data-breakpoint="compact"] .st-head { margin-bottom: var(--ridrs-space-2); }
 [data-breakpoint="compact"] .st-menu { overflow: visible; padding: 0 16px; }
 [data-breakpoint="compact"] .st-tabs { flex-direction: row; flex-wrap: wrap; }
 [data-breakpoint="compact"] .st-tab { width: auto; }
@@ -472,13 +481,7 @@ function SettingsView({ ctx, initialTab = 'general' }: { readonly ctx: UiContext
       <style>{PREVIEW_CSS}</style>
       <style>{SETTINGS_CSS}</style>
       <style>{MATRIX_CSS}</style>
-      <header className="st-head">
-        <div className="pv-title">
-          <h1>{text.title}</h1>
-          <PreviewLabel />
-        </div>
-        <p className="pv-muted">{text.intro}</p>
-      </header>
+      <DialogHeader className="st-head" title={text.title} actions={<PreviewLabel />} intro={text.intro} />
       <nav className="st-menu" data-settings-menu aria-label={text.title}>
         <Tabs tab={tab} tabs={tabs} names={text.tabs} label={text.title} onChoose={setTab} />
         {/* About ends the menu, so the settings end with it on every tab. */}
@@ -488,10 +491,10 @@ function SettingsView({ ctx, initialTab = 'general' }: { readonly ctx: UiContext
             <strong>{text.appName}</strong> · {text.version(appVersion)}
           </p>
           <p>{text.licensedUnder}</p>
-          <a className="st-link" href={SOURCE_CODE_URL} target="_blank" rel="noopener noreferrer">
+          <a className={buttonClass('link')} href={SOURCE_CODE_URL} target="_blank" rel="noopener noreferrer">
             {text.sourceCode}
           </a>
-          <button type="button" className="st-link" onClick={() => setLicenses(true)}>
+          <button type="button" className={buttonClass('link')} onClick={() => setLicenses(true)}>
             {text.licensesAndCredits}
           </button>
         </section>

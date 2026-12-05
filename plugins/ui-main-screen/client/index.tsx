@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { activityStateChangedEvent, appLinkState } from '@ridrs/contracts';
+import { topBarActionCss } from '@ridrs/ui-preview';
 import type { UiComponent, UiContext } from '@ridrs/ui-sdk';
 import { useMessages } from '@ridrs/ui-sdk/react';
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -60,11 +61,7 @@ const CSS = `
 .ms-root[data-breakpoint="compact"] .ms-backdrop { height: var(--ms-hero, clamp(280px, 44vh, 400px)); }
 .ms-root[data-breakpoint="compact"] .ms-head { padding: 12px 16px 0; }
 .ms-actions [data-contribution] { display: contents; }
-.ms-actions [data-action] { position: relative; display: grid; place-items: center; width: 44px;
-  height: 44px; padding: 0; border: 0; border-radius: 50%;
-  background: var(--ridrs-card-quiet); box-shadow: var(--ridrs-edge); color: var(--ridrs-text); cursor: pointer; }
-.ms-actions [data-action][aria-current="page"] { background: var(--ridrs-surface-raised);
-  color: var(--ridrs-accent); }
+${topBarActionCss('.ms-actions [data-action]')}
 .ms-actions [data-action-icon] { width: 20px; height: 20px; background: currentColor;
   mask: var(--icon) center / contain no-repeat; -webkit-mask: var(--icon) center / contain no-repeat; }
 .ms-actions [data-action-tone] { position: absolute; top: 2px; right: 2px; width: 11px; height: 11px;

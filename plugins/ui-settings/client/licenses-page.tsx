@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { PREVIEW_CSS } from '@ridrs/ui-preview';
+import { BackPill, DialogContent, DialogHeader, PREVIEW_CSS } from '@ridrs/ui-preview';
 import { useEffect, useState } from 'react';
 import type { LicenseData } from './licenses.ts';
 
@@ -73,23 +73,24 @@ export function LicensesPage({
   readonly onBack: () => void;
 }) {
   const data = useLicenseData();
-  const heading = (title: string) => (
-    <header className="pv-title">
-      <h1>{title}</h1>
-    </header>
-  );
-  const back = (
-    <button type="button" className="pv-button" onClick={onBack}>
-      {text.back}
-    </button>
+  // A view inside the settings: its title is a sub-view's, Back to where it came from above it.
+  const heading = (title: string, back = true) => (
+    <DialogHeader title={title} sub>
+      {back ? (
+        <BackPill onClick={onBack}>
+          <span aria-hidden="true">‹</span>
+          {text.back}
+        </BackPill>
+      ) : null}
+    </DialogHeader>
   );
   if (!data) {
     return (
-      <div className="pv-page">
+      <DialogContent>
         <style>{PREVIEW_CSS}</style>
-        {heading(text.licensesAndCredits)}
+        {heading(text.licensesAndCredits, false)}
         <p className="pv-muted">{text.loading}</p>
-      </div>
+      </DialogContent>
     );
   }
   if (chosen) {
@@ -97,26 +98,24 @@ export function LicensesPage({
     const component = data.components.find((c) => c.name === chosen.name);
     const texts = isApp ? [data.appText] : (component?.texts ?? []);
     return (
-      <div className="pv-page">
+      <DialogContent>
         <style>{PREVIEW_CSS}</style>
         <style>{STYLE}</style>
         {heading(isApp ? text.appName : chosen.name)}
-        <div className="pv-row">{back}</div>
         <p className="pv-muted">
           {text.licenseName(isApp ? data.appLicense : (component?.license ?? ''))}
           {component?.version ? ` · ${component.version}` : isApp ? ` · ${data.appVersion}` : ''}
         </p>
         <LicenseText texts={texts} data={data} />
-      </div>
+      </DialogContent>
     );
   }
   return (
-    <div className="pv-page">
+    <DialogContent>
       <style>{PREVIEW_CSS}</style>
       <style>{STYLE}</style>
       {heading(text.licensesAndCredits)}
       <p className="pv-muted">{text.licensesIntro}</p>
-      <div className="pv-row">{back}</div>
       <section className="pv-section">
         <h2>{text.appName}</h2>
         <button
@@ -159,6 +158,6 @@ export function LicensesPage({
           ))}
         </div>
       </section>
-    </div>
+    </DialogContent>
   );
 }

@@ -1,6 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { ActionButton, AreaPage, reactComponent, Toggle, useBack, userDocument } from '@ridrs/ui-preview';
+import {
+  ActionButton,
+  DialogContent,
+  DialogHeader,
+  PREVIEW_CSS,
+  PreviewLabel,
+  reactComponent,
+  Toggle,
+  useBack,
+  userDocument,
+} from '@ridrs/ui-preview';
 import type { UiContext } from '@ridrs/ui-sdk';
 import { useMessages } from '@ridrs/ui-sdk/react';
 import { useEffect, useRef, useState } from 'react';
@@ -49,8 +59,10 @@ function SearchView({ ctx }: { readonly ctx: UiContext }) {
   };
 
   return (
-    <AreaPage title={text.title} intro={text.intro}>
+    <DialogContent>
+      <style>{PREVIEW_CSS}</style>
       <style>{CSS}</style>
+      <DialogHeader title={text.title} actions={<PreviewLabel />} intro={text.intro} />
       <input
         ref={field}
         type="search"
@@ -102,7 +114,7 @@ function SearchView({ ctx }: { readonly ctx: UiContext }) {
           </div>
         </section>
       ) : null}
-    </AreaPage>
+    </DialogContent>
   );
 }
 

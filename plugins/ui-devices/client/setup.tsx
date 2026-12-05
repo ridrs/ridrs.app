@@ -11,6 +11,7 @@ import {
   type TrainerControlChangedPayload,
   trainerControlChangedEvent,
 } from '@ridrs/contracts';
+import { buttonClass } from '@ridrs/ui-preview';
 import type { UiContext } from '@ridrs/ui-sdk';
 import { useMessages } from '@ridrs/ui-sdk/react';
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
@@ -1100,7 +1101,8 @@ function CompanionDetails({
   );
 }
 
-const TITLE = { textAlign: 'center', fontSize: 34, fontWeight: 500, margin: '14px 0 6px' } as const;
+/** A dialog's title: the shared 40 px display size (docs/design/unification). */
+const TITLE = { textAlign: 'center', fontSize: 'var(--ridrs-size-hero)', margin: '14px 0 6px' } as const;
 
 const SUBTITLE = {
   textAlign: 'center',
@@ -1326,19 +1328,10 @@ export function DeviceSetupView({
         {!details && (
           <button
             type="button"
-            className="rd-continue"
+            className={buttonClass('primary', 'lg', 'rd-continue')}
             data-testid="setup-leave"
             onClick={() => ctx.leave()}
-            style={{
-              marginTop: 22,
-              padding: '14px 18px',
-              fontSize: 17,
-              fontWeight: 500,
-              color: 'var(--ridrs-accent-text)',
-              background: 'var(--ridrs-accent)',
-              border: 0,
-              borderRadius: 'var(--ridrs-radius)',
-            }}
+            style={{ marginTop: 22 }}
           >
             {summary.settled ? text.done : text.close}{' '}
             <span aria-hidden>»</span>

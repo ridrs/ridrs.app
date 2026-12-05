@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { topBarActionCss } from '@ridrs/ui-preview';
 import type { UiComponent, UiContext } from '@ridrs/ui-sdk';
 import { useMessages } from '@ridrs/ui-sdk/react';
 import { useEffect, useRef } from 'react';
@@ -48,11 +49,8 @@ const CSS = `
 .mm-nav [data-menu-icon] { flex: none; width: 20px; height: 20px; background: currentColor;
   mask: var(--icon) center / contain no-repeat; -webkit-mask: var(--icon) center / contain no-repeat; }
 
-/* The footer's entries: round like the global actions, with their count at the top right. */
-.mm-footer [data-menu-item] { position: relative; display: grid; place-items: center; width: 44px; height: 44px;
-  padding: 0; border: 0; border-radius: 50%; background: var(--ridrs-card-quiet); box-shadow: var(--ridrs-edge);
-  color: var(--ridrs-text); cursor: pointer; }
-.mm-footer [data-menu-item][aria-current="page"] { background: var(--ridrs-surface-raised); color: var(--mm-volt); }
+/* The footer's entries: round like the global actions (one rule in the kit); their counts are their own. */
+${topBarActionCss('.mm-footer [data-menu-item]')}
 .mm-footer [data-menu-label] { position: absolute; width: 1px; height: 1px; overflow: hidden;
   clip-path: inset(50%); white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .mm-nav [data-menu-item] { transition: none; } }

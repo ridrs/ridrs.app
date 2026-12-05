@@ -24,7 +24,8 @@ export const KIT_CSS = `
 .pv-primary { background: var(--ridrs-accent); box-shadow: none; color: var(--ridrs-accent-text); }
 .pv-danger { color: var(--ridrs-danger); }
 .pv-link { min-height: 28px; padding: 0; border-radius: 0; background: none; box-shadow: none;
-  color: var(--ridrs-text-muted); font-size: var(--ridrs-size-small); }
+  color: var(--ridrs-text-muted); font-size: var(--ridrs-size-small); text-decoration: underline;
+  text-underline-offset: 3px; }
 .pv-sm { min-height: var(--ridrs-control-sm); padding: 6px 12px; font-size: var(--ridrs-size-small); }
 .pv-lg { min-height: var(--ridrs-control-lg); padding: 0 24px; font-size: 17px; }
 .pv-chip { border-radius: var(--ridrs-radius-pill); font-size: 14px; }
@@ -82,3 +83,15 @@ export const KIT_CSS = `
 .pv-dialog-foot[data-dirty] { border-top-color: rgb(204 255 0 / .35); }
 .pv-dialog-foot-end { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ridrs-space-3); margin-left: auto; }
 `;
+
+/**
+ * A round action of the top bar, 44 px: the main screen's global actions and the entries in the
+ * menu's footer (the jobs, the bin). Each host scopes it to its own contract (`selector`); the
+ * page that is open shows its action raised, in volt.
+ */
+export function topBarActionCss(selector: string): string {
+  return `${selector} { position: relative; display: grid; place-items: center; width: 44px; height: 44px;
+  padding: 0; border: 0; border-radius: 50%; background: var(--ridrs-card-quiet); box-shadow: var(--ridrs-edge);
+  color: var(--ridrs-text); cursor: pointer; }
+${selector}[aria-current="page"] { background: var(--ridrs-surface-raised); color: var(--ridrs-accent); }`;
+}
