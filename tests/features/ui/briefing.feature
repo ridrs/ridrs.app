@@ -319,6 +319,7 @@ Feature: The briefing before every ride
     And I press "No workout"
     And I press "Confirm"
     And I press "Change route"
+    And I press "All"
     And I press "Not here yet"
     And I press "Confirm"
     And I press "Download route"
@@ -327,12 +328,13 @@ Feature: The briefing before every ride
     And I press "Cancel"
     Then the briefing shows the route "Not here yet"
     When I press "Change route"
+    And I press "All"
     And I press "Not here either"
     And I press "Confirm"
     Then the briefing shows the route "Not here either"
     And the page offers a "Download route" button
 
-  Scenario: A filter narrows the routes to those on this device
+  Scenario: The routes open filtered to those on this device, and All shows the rest
     Given the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown
@@ -342,8 +344,9 @@ Feature: The briefing before every ride
     And I press "No workout"
     And I press "Confirm"
     And I press "Change route"
-    And I press "On this device"
     Then the selection offers "Free ride, Demo course, Long coast, Short loop, Trainer test course"
+    When I press "All"
+    Then the selection offers "Free ride, Demo course, Long coast, Not here either, Not here yet, Short loop, Trainer test course"
 
   Scenario: The briefing is a dialog and the menu behind it is out of reach
     Given the host has started
@@ -408,6 +411,7 @@ Feature: The briefing before every ride
     And I move the focus to "Sweet Spot 3×12"
     And I press Enter
     And I press "Ride Sweet Spot 3×12"
+    And I press "All"
     And I move the focus to "Not here yet"
     And I press Enter
     And I press Enter
@@ -422,6 +426,7 @@ Feature: The briefing before every ride
     And I move the focus to "Sweet Spot 3×12"
     And I press Enter
     And I press "Ride Sweet Spot 3×12"
+    And I press "All"
     And I move the focus to "Not here yet"
     And I press Enter
     And I press Enter

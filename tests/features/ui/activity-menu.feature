@@ -75,6 +75,7 @@ Feature: Loading and switching workouts and routes in the activity menu
     And I press "Menu"
     Then the debriefing shows "Free ride"
     When I press "Route"
+    And I press "All"
     Then the route choice "Not here yet" in the activity menu is disabled
     When I press "Short loop"
     And I press "Confirm"

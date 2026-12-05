@@ -623,6 +623,7 @@ function Loaded({
                 hint: routeMissing ? text.routeMissing : undefined,
                 items: routeItems,
                 filters: routeFilters,
+                defaultFilter: ON_DEVICE,
                 committed: answers.world === null ? FREE_RIDE : offer?.id,
                 credits: routeCredits,
                 onConfirm: confirmRoute,

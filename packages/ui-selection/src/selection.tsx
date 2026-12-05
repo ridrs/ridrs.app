@@ -148,6 +148,7 @@ export function SelectionView({
   hint,
   items,
   filters,
+  defaultFilter,
   committed,
   credits,
   cancelLabel,
@@ -160,6 +161,8 @@ export function SelectionView({
   readonly hint: string | undefined;
   readonly items: readonly SelectionItem[];
   readonly filters: readonly SelectionFilter[];
+  /** The filter that is on when the selection opens, where it is offered; All otherwise. */
+  readonly defaultFilter?: string;
   /** The key of what is chosen now, where it still is on offer. */
   readonly committed: string | undefined;
   readonly credits: readonly string[];
@@ -169,7 +172,7 @@ export function SelectionView({
 }) {
   const [draft, setDraft] = useState(committed);
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<string>();
+  const [filter, setFilter] = useState(defaultFilter);
   const confirm = useRef<HTMLButtonElement>(null);
   const moveOn = useRef(false);
   // After the render that enables Confirm.

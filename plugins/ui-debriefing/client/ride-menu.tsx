@@ -994,6 +994,7 @@ function RouteChoice({
         hint={undefined}
         items={items}
         filters={filters}
+        defaultFilter={ON_DEVICE}
         committed={committed}
         credits={credits}
         cancelLabel={text.cancel}

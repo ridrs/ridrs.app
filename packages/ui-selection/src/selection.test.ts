@@ -20,7 +20,7 @@ const en: SelectionMessages = {
   },
 };
 
-const html = (filters: readonly SelectionFilter[]) =>
+const html = (filters: readonly SelectionFilter[], defaultFilter?: string) =>
   renderToStaticMarkup(
     createElement(SelectionView, {
       kind: 'route',
@@ -28,6 +28,7 @@ const html = (filters: readonly SelectionFilter[]) =>
       hint: undefined,
       items: [{ key: 'a', name: 'A', filters: ['here'], content: () => ({ facts: ['1 km'] }) }],
       filters,
+      ...(defaultFilter ? { defaultFilter } : {}),
       committed: undefined,
       credits: [],
       cancelLabel: 'Cancel',
@@ -41,6 +42,16 @@ describe('SelectionView', () => {
     const markup = html([{ id: 'here', label: 'Here' }]);
     expect(markup).toContain('aria-pressed="true">All<');
     expect(markup).toContain('aria-pressed="false">Here<');
+  });
+
+  it('opens with the default filter on, where it is offered', () => {
+    const markup = html([{ id: 'here', label: 'Here' }], 'here');
+    expect(markup).toContain('aria-pressed="false">All<');
+    expect(markup).toContain('aria-pressed="true">Here<');
+  });
+
+  it('opens with All where the default filter is not offered', () => {
+    expect(html([], 'here')).not.toContain('br-filters');
   });
 
   it('offers no filters where none is useful', () => {
