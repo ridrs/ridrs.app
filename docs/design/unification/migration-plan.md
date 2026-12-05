@@ -1,0 +1,58 @@
+<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
+
+# UI unification: migration plan (2026-12-05)
+
+Brings every plugin onto the values in [`README.md`](README.md). **No redesign:** nothing gets a new look; each element takes the value most screens already have. A step is done when its screens measure the same as the table in the README, not when they "look right".
+
+## Where the shared parts live
+
+`packages/ui-preview` is already the shared UI package: 12 plugins use its `pv-button`, `pv-chip`, `pv-icon` and `PREVIEW_CSS`, and dependency-cruiser keeps it to contracts, SDK and React. It becomes the one home of the components; no new package and no third-party library is needed for this step.
+
+The tokens stay CSS custom properties (every plugin renders inside `.ms-root`, so they already reach everyone). Only their **source** moves: `TOKENS` goes from `plugins/ui-main-screen/client/kinetic.tsx` to `packages/ui-preview`, and `ui-main-screen` imports it from there.
+
+## Step 0: foundation (one branch, first, nothing else starts before it is merged)
+
+1. Tokens: add `--ridrs-space-1…6` (4, 8, 12, 16, 24, 40) and `--ridrs-control-sm / -control / -control-lg` (32, 40, 56); give `#141d2e` its existing equivalent `--ridrs-surface-raised`. Move `TOKENS` into `ui-preview`.
+2. Components in `ui-preview`, each a thin React part over a `pv-` class, so plugins can take the class alone where a component does not fit:
+   - `Button`: `variant` primary, secondary, danger, link; `size` sm, md, lg (lg = the one hero action). `pv-button` keeps its name and already has the md values.
+   - `IconButton` (40 square r12), `BackPill` (40 pill), `Chip` (existing `pv-chip`).
+   - `DialogHeader`: title (40 px, or 28 px with `sub`), optional icon, accent bar 52×3, actions slot, right padding that clears the close.
+   - `DialogFooter`: `start` slot (Reset) and `end` slot (Cancel, primary), border-top line, padding 16 40 20, gap 12.
+3. `kinetic.tsx`: remove the `HERO` exception (Search and Settings titles become caps display) and the `!important` copy of the `.pv-chip[aria-pressed]` rule.
+4. Measurement page: commit the audit page as a dev-only entry (`apps/native/ui-audit.html`, served by `native-web-dev`, not in the build; `check-native-bundle` stays green) plus a small script that prints the measured values per dialog. Every later step runs it before and after.
+5. Guardrail: `scripts/check-ui-values.ts` in `pnpm lint` counts, per `ui-*` plugin, literal hex colours, `font-size: Npx`, `border-radius: Npx` and `height` on buttons outside `ui-preview`. A committed baseline may only go down; a step lowers it for its plugins.
+6. ADR (next free number, after checking all branches and worktrees for numbers in use): "one value per UI role, from `ui-preview`".
+
+## Steps 1–4: plugins, largest drift first
+
+Each step is one branch, needs only step 0, and touches only its plugins, so steps 1–4 can run in parallel.
+
+| Step | Plugins | What changes |
+|---|---|---|
+| 1. Before you ride | `ui-briefing` | own frame `br-dialog` onto the shared dialog frame; close 50 → 40; Confirm 64 px r16 22 px → lg (56, r12, 17 px); Back → secondary; filters `br-filter` (29 px r8) → `Chip`; header and footer → `DialogHeader` / `DialogFooter` |
+| 2. The editor twins | `ui-garage`, `ui-area-me` | Garage title 46 → 40; Drivetrain editor and Edit profile share `DialogHeader sub` + `DialogFooter`; pill buttons (46 / 40 / 34 px, weight 600, glow) → `Button` md/sm r12; `ga-option` selected → light fill; me-head accent bar 48×2 → 52×3; `me-head-edit` literal gradient → token |
+| 3. Main-menu dialogs | `ui-devices`, `ui-settings`, `ui-search`, `ui-main-menu`, `ui-main-top-bar` | Devices title 34 → 40, Continue 50 px → lg; Settings header padding 28 88 20 40 → shared; `st-link` → link button; `mm-footer` = `ms-actions` (exact copy) → one rule |
+| 4. Training and library | `ui-workout-editor`, `ui-workout-export`, `ui-workout-import`, `ui-workout-details`, `ui-training-plan`, `ui-area-training`, `ui-recycle-bin`, `ui-jobs`, `ui-next-ride` | `we-primary` gets the accent fill; workout-page pills with 1.5 px border → secondary; `ui-workout-export` gets its own prefix (clashes with the editor's `we-page`); `tw-nav` = `pv-icon` → `IconButton`; `sv-*` = `rt-*` → one rule; footer gaps 8 → 12 |
+
+## Step 5: ride screens
+
+`ui-debriefing`, `ui-ride-recovery`, the ride-quality dialog, `ui-hud-gauges` controls (Pause, ERG, Finish). These need a running ride: verify with the BLE simulator or a replay, not only the audit page. The HUD icon sizes (56 round) stay as they are; only literal colours, the danger style (`rm-finish` tinted fill → danger text) and the dialog parts change.
+
+## Step 6: close out
+
+- Guardrail baseline to zero for the roles covered (buttons, dialog headers and footers, frames); the check then fails on any new literal.
+- Remove the class rules no plugin uses any more.
+- Run the measurement page over every dialog and update the README table to "all one value".
+
+## Each branch, before merge
+
+- The audit page values before and after, for the dialogs of that step, in the PR description; a screenshot pair only where the change is visible.
+- `pnpm lint` (with the guardrail), `pnpm typecheck`, `pnpm test` including the UI profile. Tests that select by class name are updated in the same branch.
+- Controller and keyboard: the focus ring still shows on every changed button, and spatial navigation reaches every button in the new header and footer.
+
+After the parallel steps are merged, run the full test suite and the measurement page once more on `main`.
+
+## What this plan does not do
+
+- No new colours, fonts, layouts or screens; no third-party component library. That choice can come later and will be easier, because there will be one `Button` and one dialog header to replace instead of eleven.
+- Inline styles that position things (charts, HUD placement) stay; only inline styles that set a role's size or colour move to the components.

@@ -1348,6 +1348,9 @@ importers:
       '@ridrs/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@ridrs/ui-preview':
+        specifier: workspace:*
+        version: link:../../packages/ui-preview
       '@ridrs/ui-sdk':
         specifier: workspace:*
         version: link:../../packages/ui-sdk

@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+/**
+ * The shared controls of ridrs: one value per role (docs/design/unification). The main screen puts
+ * this on the document once (`kinetic.tsx`), so a plugin that draws a dialog without a preview page
+ * gets it too; the preview's pages carry it in `PREVIEW_CSS` as well.
+ *
+ * Buttons: 40 px (`--ridrs-control`), 32 px small, 56 px for the one main action of a screen; r12,
+ * text face 500 at the body size. Primary is volt; secondary the raised surface with the edge;
+ * danger the secondary with danger text. Chips and the back pill are pills.
+ *
+ * Dialogs: the content insets 40 px (`--pv-inset-x`), the header has a 40 px display title (28 px
+ * for a view inside a dialog) over a 52 × 3 volt bar and keeps clear of the close button; the
+ * footer sticks to the bottom over the whole width, with a line on top, the tertiary action
+ * (Reset) at the start and Cancel and the primary at the end.
+ */
+export const KIT_CSS = `
+.pv-button, .pv-chip, .pv-icon { display: inline-flex; align-items: center; justify-content: center;
+  gap: var(--ridrs-space-2); min-height: var(--ridrs-control); padding: 8px 14px; border: 0;
+  border-radius: var(--ridrs-radius); background: var(--ridrs-surface-raised); box-shadow: var(--ridrs-edge);
+  color: var(--ridrs-text); font: 500 var(--ridrs-size-body)/1.2 var(--ridrs-font-text); cursor: pointer; }
+.pv-button:disabled, .pv-icon:disabled, .pv-chip:disabled { opacity: .45; cursor: default; }
+.pv-primary { background: var(--ridrs-accent); box-shadow: none; color: var(--ridrs-accent-text); }
+.pv-danger { color: var(--ridrs-danger); }
+.pv-link { min-height: 28px; padding: 0; border-radius: 0; background: none; box-shadow: none;
+  color: var(--ridrs-text-muted); font-size: var(--ridrs-size-small); }
+.pv-sm { min-height: var(--ridrs-control-sm); padding: 6px 12px; font-size: var(--ridrs-size-small); }
+.pv-lg { min-height: var(--ridrs-control-lg); padding: 0 24px; font-size: 17px; }
+.pv-chip { border-radius: var(--ridrs-radius-pill); font-size: 14px; }
+.pv-chip[aria-pressed="true"] { background: var(--ridrs-text); box-shadow: none; color: var(--ridrs-accent-text); }
+.pv-back-pill { padding: 0 16px 0 12px; border-radius: var(--ridrs-radius-pill); background: var(--ridrs-card-quiet);
+  font-size: 14px; }
+.pv-icon { width: var(--ridrs-control); padding: 0; }
+.pv-icon[aria-pressed="true"] { color: var(--ridrs-warn); }
+.pv-favourite[aria-pressed="true"] { background: var(--ridrs-surface-raised);
+  color: var(--ridrs-text); }
+.pv-glyph { flex: none; width: 18px; height: 18px; background: currentColor;
+  mask: var(--icon) center / contain no-repeat; -webkit-mask: var(--icon) center / contain no-repeat; }
+.pv-icon[aria-pressed="true"] .pv-glyph { background: currentColor; }
+.pv-favourite[aria-pressed="true"] .pv-glyph { background: var(--ridrs-favourite); }
+
+.pv-dialog-content { --pv-inset-x: var(--ridrs-space-6); --pv-inset-top: 32px; --pv-inset-bottom: var(--ridrs-space-5);
+  display: flex; flex-direction: column; gap: var(--ridrs-space-5); min-height: 100%;
+  padding: var(--pv-inset-top) var(--pv-inset-x) var(--pv-inset-bottom); }
+[data-breakpoint="compact"] .pv-dialog-content { --pv-inset-x: var(--ridrs-space-4);
+  --pv-inset-top: var(--ridrs-space-4); --pv-inset-bottom: var(--ridrs-space-4); }
+/* The close button sits 16 px from the dialog's corner and is a control wide: the header keeps
+   clear of it, whatever the inset. */
+.pv-dialog-head { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px;
+  padding: 0 max(0px, calc(16px + var(--ridrs-control) + var(--ridrs-space-2) - var(--pv-inset-x, 40px))) 18px 0; }
+.pv-dialog-head::after { content: ""; position: absolute; left: 0; bottom: 0; width: 52px; height: 3px;
+  background: var(--ridrs-accent); }
+.pv-dialog-head > .pv-glyph { width: 40px; height: 40px; }
+.pv-dialog-head > h1 { flex: 1 1 auto; min-width: 0; margin: 0; font-size: var(--ridrs-size-hero); line-height: 1;
+  letter-spacing: .01em; }
+.pv-dialog-head[data-sub] > h1 { font-size: var(--ridrs-size-value); }
+.pv-dialog-head[data-sub] > .pv-glyph { width: 28px; height: 28px; }
+.pv-dialog-over { display: flex; flex: 1 0 100%; align-items: center; gap: var(--ridrs-space-3); margin-bottom: 10px; }
+.pv-dialog-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ridrs-space-3); }
+.pv-dialog-intro { flex: 1 0 100%; margin: 0; color: var(--ridrs-text-muted); }
+[data-breakpoint="compact"] .pv-dialog-head > h1 { font-size: 32px; }
+[data-breakpoint="compact"] .pv-dialog-head[data-sub] > h1 { font-size: 24px; }
+.pv-dialog-foot { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center;
+  gap: var(--ridrs-space-3); margin: auto calc(-1 * var(--pv-inset-x, 40px)) calc(-1 * var(--pv-inset-bottom, 24px));
+  padding: var(--ridrs-space-4) var(--pv-inset-x, 40px) 20px; border-top: 1px solid var(--ridrs-line);
+  background: linear-gradient(to bottom, rgb(9 13 23 / .92), #070a12); }
+.pv-dialog-foot-end { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ridrs-space-3); margin-left: auto; }
+`;

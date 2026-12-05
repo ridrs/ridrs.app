@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "lint": "biome check . && pnpm depcruise && pnpm docs:check",
+    "lint": "biome check . && pnpm depcruise && pnpm check:ui-values && pnpm docs:check",
     "docs:check": "remark . --quiet --frail --no-stdout",
     "format": "biome format --write .",
     "depcruise": "depcruise --config .dependency-cruiser.cjs apps packages plugins tests",
@@ -15,6 +15,7 @@
     "test": "pnpm test:unit && pnpm test:bdd",
     "generate:licenses": "tsx scripts/generate-licenses.ts",
     "check:video-routes": "tsx scripts/check-video-routes.ts",
+    "check:ui-values": "tsx scripts/check-ui-values.ts",
     "report:refinement": "NODE_OPTIONS=--max-old-space-size=1024 tsx scripts/refinement-report.ts",
     "fetch:video-catalog": "tsx scripts/fetch-video-catalog.ts",
     "workouts:convert": "tsx scripts/convert-workouts.ts",

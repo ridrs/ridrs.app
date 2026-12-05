@@ -5,6 +5,7 @@ import { getVersion } from '@tauri-apps/api/app';
 import { suppressBrowserChrome } from './browser-chrome.ts';
 import { bundledPlugins } from './bundled-plugins.ts';
 import { startRidrsApp } from './compose.ts';
+import { DISABLED_IN_APP } from './disabled-plugins.ts';
 import { createInstalledPluginSource, readPluginChoices } from './installed-plugins.ts';
 import {
   androidBackButton,
@@ -13,29 +14,6 @@ import {
   ensureBluetoothPermission,
 } from './platform.ts';
 import { enableOverlayTitleBar, hasOverlayTitleBar, NATIVE_TITLE_BAR_HEIGHT } from './title-bar.ts';
-
-/**
- * Plugins that are bundled but not started in the app: the console output is for headless use;
- * the gauge HUD (`ui-hud-gauges`) takes the place of the plain HUD and shows power, heart rate,
- * cadence, speed, distance and the gradient itself, so the plain HUD and those widgets would
- * only repeat it. It also shows the virtual gear in its cadence gauge and shifts with the keys, in
- * place of the gear widget, and takes the ERG target's keys; the target power is not shown (the
- * dispatching widget that shows the gear or the target is not started; the target power plugin
- * still gives the ERG button), nor is the power-to-heart-rate ratio.
- */
-const DISABLED_IN_APP = [
-  'output-console',
-  'ui-hud',
-  'ui-widget-power',
-  'ui-widget-heart-rate',
-  'ui-widget-cadence',
-  'ui-widget-virtual-speed',
-  'ui-widget-virtual-distance',
-  'ui-widget-gradient',
-  'ui-widget-virtual-gear',
-  'ui-widget-erg-dispatch',
-  'ui-widget-power-heart-rate-ratio',
-];
 
 /**
  * The rider's screenshot of a ride takes the native snapshot of the web view, which only the Mac

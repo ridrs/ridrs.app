@@ -8,9 +8,10 @@
  * fall back to them and the app reads lighter (no faux bold).
  *
  * One outlined headline per page: the page's own title (the greeting on Today, an area's title).
- * Hero titles ("Ready to ride?") are solid Plus Jakarta Sans, and so are titles in a dialog, which
- * stands over a page that has its own.
+ * Hero titles ("Ready to ride?") are solid Plus Jakarta Sans. A dialog's title is a headline like
+ * every other one (docs/design/unification).
  */
+import { KIT_CSS, TOKENS } from '@ridrs/ui-preview';
 import { useEffect } from 'react';
 
 /**
@@ -25,38 +26,14 @@ const HEAD = `:is(h1, h2, h3, [class$="-title"], [class*="-title "], [class$="-g
 /** The page titles that are outlined. */
 const OUTLINED = `:is(.tb-greeting, .pv-title h1):not(.ms-dialog *)`;
 /** Hero titles: big, solid, in the text face. */
-const HERO = `:is(.rs-title, .pv-hero-text h2, .ms-dialog .pv-title h1)`;
+const HERO = `:is(.rs-title, .pv-hero-text h2)`;
 
-/**
- * The design tokens of ridrs, one set (docs/design/unified): the language of the route cards on Ride
- * and of the route box in the ride. A surface is the navy card (gradient and light edge), shapes
- * are 8 / 12 / 16 px or a pill, a label is small mono capitals, a number is tabular, volt marks the
- * action and the progress, cyan the focus and the information. Plugins draw with these names only.
- */
-export const TOKENS = `
-  --ridrs-bg: #07090e; --ridrs-surface: #0e1523; --ridrs-surface-raised: #17233a;
-  --ridrs-card-glow: #2a4a78; --ridrs-card-top: #1b2d4d; --ridrs-card-bottom: #0d1626;
-  --ridrs-card: radial-gradient(120% 90% at 85% 0%, var(--ridrs-card-glow) 0%, transparent 60%), linear-gradient(160deg, var(--ridrs-card-top), var(--ridrs-card-bottom));
-  --ridrs-card-quiet: linear-gradient(160deg, #15233b, #0d1626);
-  --ridrs-edge: inset 0 0 0 1px rgb(255 255 255 / .12);
-  --ridrs-shadow: 0 10px 28px rgb(0 0 0 / .38);
-  --ridrs-line: rgb(255 255 255 / .14);
-  --ridrs-text: #f1f5f9; --ridrs-text-muted: #b0bdd1;
-  --ridrs-accent: #ccff00; --ridrs-accent-text: #07090e; --ridrs-on-accent: #07090e;
-  --ridrs-info: #00f0ff; --ridrs-ok: #3ddc84; --ridrs-warn: #ffb62e; --ridrs-danger: #ff5a6e;
-  --ridrs-favourite: #ccff00; --ridrs-focus: #00f0ff;
-  --ridrs-radius-sm: 8px; --ridrs-radius: 12px; --ridrs-radius-lg: 16px; --ridrs-radius-pill: 999px;
-  --ridrs-gap: 16px; --ridrs-gap-sm: 8px;
-  --ridrs-font-text: 'Plus Jakarta Sans', sans-serif; --ridrs-font-display: 'Chakra Petch', sans-serif;
-  --ridrs-font-mono: 'JetBrains Mono', monospace;
-  --ridrs-size-label: 11px; --ridrs-size-small: 13px; --ridrs-size-body: 15px; --ridrs-size-title: 19px;
-  --ridrs-size-value: 28px; --ridrs-size-hero: 40px;
-  --ridrs-ease: .15s ease;
-  --ridrs-focus-ring: 3px solid var(--ridrs-focus);
-`;
+/** The design tokens, now kept with the shared controls in `@ridrs/ui-preview`. */
+export { TOKENS };
 
 const CSS = `
 :root, :root .ms-root { ${TOKENS} }
+${KIT_CSS}
 :root body { background: var(--ridrs-bg); }
 :root body { font-family: var(--ridrs-font-text); font-synthesis: none; }
 /* Controls take the page's face, but a plugin's own font (a label, a display title) still wins. */
@@ -70,9 +47,6 @@ const CSS = `
 :root ${HERO} { font-family: var(--ridrs-font-text) !important; font-style: normal;
   text-transform: none; font-weight: 500 !important; letter-spacing: -.025em; line-height: 1.05; }
 :root .rs-title { font-size: 40px; }
-/* A selected chip is filled light, never cyan: cyan is the focus ring, and selected is not focused. */
-:root .pv-chip[aria-pressed="true"] {
-  background: var(--ridrs-text) !important; color: var(--ridrs-accent-text) !important; }
 :root :is(.pv-teaser-title, [data-tile] :is(h2, h3, [class$="-title"]):not(.rs-title)) {
   font-weight: 400 !important; font-size: var(--ridrs-size-title); line-height: 1.05; letter-spacing: -.02em; }
 :root ${LABEL} { font-family: var(--ridrs-font-mono) !important; color: var(--ridrs-info) !important;

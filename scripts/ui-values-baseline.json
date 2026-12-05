@@ -1,0 +1,227 @@
+{
+  "ui-activity-screen": {
+    "hex": 0,
+    "fontSize": 0,
+    "radius": 2
+  },
+  "ui-area-me": {
+    "hex": 29,
+    "fontSize": 28,
+    "radius": 4
+  },
+  "ui-area-ride": {
+    "hex": 2,
+    "fontSize": 5,
+    "radius": 1
+  },
+  "ui-area-training": {
+    "hex": 0,
+    "fontSize": 9,
+    "radius": 1
+  },
+  "ui-bridge-pairing": {
+    "hex": 1,
+    "fontSize": 4,
+    "radius": 0
+  },
+  "ui-briefing": {
+    "hex": 16,
+    "fontSize": 24,
+    "radius": 2
+  },
+  "ui-debriefing": {
+    "hex": 20,
+    "fontSize": 19,
+    "radius": 1
+  },
+  "ui-debug-trainer": {
+    "hex": 0,
+    "fontSize": 1,
+    "radius": 0
+  },
+  "ui-devices": {
+    "hex": 0,
+    "fontSize": 18,
+    "radius": 6
+  },
+  "ui-file-drop": {
+    "hex": 0,
+    "fontSize": 3,
+    "radius": 0
+  },
+  "ui-garage": {
+    "hex": 18,
+    "fontSize": 11,
+    "radius": 3
+  },
+  "ui-hud": {
+    "hex": 0,
+    "fontSize": 0,
+    "radius": 0
+  },
+  "ui-hud-gauges": {
+    "hex": 48,
+    "fontSize": 9,
+    "radius": 1
+  },
+  "ui-jobs": {
+    "hex": 0,
+    "fontSize": 0,
+    "radius": 0
+  },
+  "ui-landscape-demo": {
+    "hex": 7,
+    "fontSize": 2,
+    "radius": 1
+  },
+  "ui-main-menu": {
+    "hex": 0,
+    "fontSize": 0,
+    "radius": 1
+  },
+  "ui-main-screen": {
+    "hex": 2,
+    "fontSize": 2,
+    "radius": 1
+  },
+  "ui-main-top-bar": {
+    "hex": 1,
+    "fontSize": 0,
+    "radius": 1
+  },
+  "ui-next-ride": {
+    "hex": 4,
+    "fontSize": 4,
+    "radius": 0
+  },
+  "ui-recycle-bin": {
+    "hex": 0,
+    "fontSize": 0,
+    "radius": 0
+  },
+  "ui-ride-recovery": {
+    "hex": 0,
+    "fontSize": 1,
+    "radius": 0
+  },
+  "ui-ride-screenshot": {
+    "hex": 0,
+    "fontSize": 0,
+    "radius": 1
+  },
+  "ui-route-profile": {
+    "hex": 12,
+    "fontSize": 1,
+    "radius": 3
+  },
+  "ui-search": {
+    "hex": 0,
+    "fontSize": 0,
+    "radius": 0
+  },
+  "ui-settings": {
+    "hex": 6,
+    "fontSize": 9,
+    "radius": 2
+  },
+  "ui-strava": {
+    "hex": 7,
+    "fontSize": 3,
+    "radius": 1
+  },
+  "ui-training-plan": {
+    "hex": 1,
+    "fontSize": 3,
+    "radius": 1
+  },
+  "ui-widget-cadence": {
+    "hex": 0,
+    "fontSize": 3,
+    "radius": 0
+  },
+  "ui-widget-erg-dispatch": {
+    "hex": 0,
+    "fontSize": 0,
+    "radius": 0
+  },
+  "ui-widget-gradient": {
+    "hex": 0,
+    "fontSize": 2,
+    "radius": 0
+  },
+  "ui-widget-heart-rate": {
+    "hex": 0,
+    "fontSize": 3,
+    "radius": 0
+  },
+  "ui-widget-music": {
+    "hex": 6,
+    "fontSize": 0,
+    "radius": 0
+  },
+  "ui-widget-power": {
+    "hex": 0,
+    "fontSize": 3,
+    "radius": 0
+  },
+  "ui-widget-power-heart-rate-ratio": {
+    "hex": 0,
+    "fontSize": 3,
+    "radius": 0
+  },
+  "ui-widget-target-power": {
+    "hex": 0,
+    "fontSize": 3,
+    "radius": 1
+  },
+  "ui-widget-virtual-distance": {
+    "hex": 0,
+    "fontSize": 2,
+    "radius": 0
+  },
+  "ui-widget-virtual-gear": {
+    "hex": 0,
+    "fontSize": 6,
+    "radius": 0
+  },
+  "ui-widget-virtual-speed": {
+    "hex": 0,
+    "fontSize": 2,
+    "radius": 0
+  },
+  "ui-widget-workout": {
+    "hex": 41,
+    "fontSize": 14,
+    "radius": 4
+  },
+  "ui-workout-chart": {
+    "hex": 41,
+    "fontSize": 4,
+    "radius": 0
+  },
+  "ui-workout-details": {
+    "hex": 0,
+    "fontSize": 6,
+    "radius": 0
+  },
+  "ui-workout-editor": {
+    "hex": 0,
+    "fontSize": 9,
+    "radius": 0
+  },
+  "ui-workout-export": {
+    "hex": 0,
+    "fontSize": 4,
+    "radius": 0
+  },
+  "ui-workout-import": {
+    "hex": 0,
+    "fontSize": 7,
+    "radius": 0
+  },
+  "ui-world-video": {
+    "hex": 1,
+    "fontSize": 1,
+    "radius": 1
+  }
+}

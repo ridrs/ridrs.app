@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { KIT_CSS } from './kit-style.ts';
+
 /**
  * The look of the preview's pages and cards, drawn with the main screen's tokens (ADR 0058) and
  * fallbacks. Controls show their focus only when they have it (AGENTS.md rule 12); a pressed
  * toggle is filled, never outlined, so it never looks focused.
  */
-export const PREVIEW_CSS = `
+export const PREVIEW_CSS = `${KIT_CSS}
 .pv-page { display: flex; flex-direction: column; gap: 28px; padding: 24px 40px 40px;
   color: var(--ridrs-text); font: var(--ridrs-size-body)/1.4 var(--ridrs-font-text); }
 [data-breakpoint="compact"] .pv-page { padding: 16px; }
@@ -51,22 +53,6 @@ export const PREVIEW_CSS = `
   background: var(--ridrs-card-quiet); }
 .pv-card h3 { margin: 0; font-size: 16px; }
 .pv-card .pv-row:last-child { margin-top: auto; }
-.pv-button, .pv-chip, .pv-icon { display: inline-flex; align-items: center; justify-content: center;
-  gap: 8px; min-height: 40px; padding: 8px 14px; border: 0; border-radius: var(--ridrs-radius);
-  background: var(--ridrs-surface-raised); box-shadow: var(--ridrs-edge); color: var(--ridrs-text);
-  font: 500 14px var(--ridrs-font-text); cursor: pointer; }
-.pv-button:disabled { opacity: .45; cursor: default; }
-.pv-primary { background: var(--ridrs-accent); box-shadow: none; color: var(--ridrs-accent-text); }
-.pv-chip { border-radius: var(--ridrs-radius-pill); }
-.pv-chip[aria-pressed="true"] { background: var(--ridrs-text); box-shadow: none; color: var(--ridrs-accent-text); }
-.pv-icon { width: 40px; padding: 0; }
-.pv-icon[aria-pressed="true"] { color: var(--ridrs-warn); }
-.pv-favourite[aria-pressed="true"] { background: var(--ridrs-surface-raised);
-  color: var(--ridrs-text); }
-.pv-glyph { flex: none; width: 18px; height: 18px; background: currentColor;
-  mask: var(--icon) center / contain no-repeat; -webkit-mask: var(--icon) center / contain no-repeat; }
-.pv-icon[aria-pressed="true"] .pv-glyph { background: currentColor; }
-.pv-favourite[aria-pressed="true"] .pv-glyph { background: var(--ridrs-favourite); }
 .pv-open { display: flex; flex-direction: column; gap: 4px; padding: 0; border: 0;
   background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .pv-open strong { font-size: 16px; }

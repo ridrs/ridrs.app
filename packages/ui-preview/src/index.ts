@@ -1,5 +1,24 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+export {
+  BackPill,
+  type BackPillProps,
+  Button,
+  type ButtonProps,
+  type ButtonSize,
+  type ButtonVariant,
+  buttonClass,
+  Chip,
+  type ChipProps,
+  DialogContent,
+  DialogFooter,
+  type DialogFooterProps,
+  DialogHeader,
+  type DialogHeaderProps,
+  IconButton,
+  type IconButtonProps,
+} from './kit.tsx';
+export { KIT_CSS } from './kit-style.ts';
 /**
  * The clickable preview of the app's areas in the early alpha (ADR 0059): what the area plugins
  * share, so that none of them imports another.
@@ -22,4 +41,5 @@ export {
   useShownScreen,
 } from './parts.tsx';
 export { PREVIEW_CSS } from './style.ts';
+export { TOKENS } from './tokens.ts';
 export { type UseUserDocument, userDocument } from './user-document.ts';
