@@ -46,7 +46,6 @@ export const CSS = `
 .me-head.me-head-overview > .me-head-actions { margin-top: calc(16px - var(--me-top-pad-top)); }
 @container me-page (max-width: 620px) { .me-head.me-head-overview > .me-head-actions { margin-top: 0; } }
 .me-head-overview::after { display: none; }
-.me-intro { margin: 0; color: var(--ridrs-text-muted); font-size: 15px; }
 [data-breakpoint="compact"] .me-head h1 { font-size: 30px; }
 
 /* The athlete data source, beside the title (ADR 0140): secondary to it, part of the header. */
@@ -84,10 +83,6 @@ button.me-source:focus-visible { outline: 0;
 .me-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* The overview (ADR 0142): read only, three numbered sections. */
-.me-sec-index { font: 600 12px var(--ridrs-font-mono); color: var(--ridrs-accent); letter-spacing: .12em; }
-.me-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.me-panel-head .me-card-heading { gap: 12px; }
-.me-panel-head h2 { margin: 0; font-size: 18px; letter-spacing: .04em; text-transform: uppercase; }
 /* The performance values (ADR 0142): one translucent row without a heading, as the drivetrain
    editor's panels: the FTP large, W/kg in volt beside it, the rest quieter, Edit at its end. */
 .me-perf { display: flex; align-items: stretch; flex-wrap: wrap; row-gap: 14px; padding: 14px 20px 14px 24px;
@@ -142,7 +137,7 @@ button.me-source:focus-visible { outline: 0;
 .me-zone[data-active] { background: color-mix(in srgb, var(--zone-color) 12%, transparent); }
 .me-zone-head { min-height: 30px; box-shadow: inset 0 -1px 0 rgb(150 180 230 / .16);
   font: 600 10.5px var(--ridrs-font-mono); color: var(--ridrs-text-muted); letter-spacing: .1em; text-transform: uppercase; }
-.me-zone-col-range, .me-zone-col-end, .me-zone-col-share { text-align: right; justify-self: end; }
+.me-zone-col-range { text-align: right; justify-self: end; }
 .me-zone-col-zone { display: inline-flex; align-items: center; gap: 9px; }
 .me-zone-swatch { flex: none; width: 10px; height: 10px; border-radius: 3px; background: var(--zone-color);
   box-shadow: 0 0 8px color-mix(in srgb, var(--zone-color) 60%, transparent); }
@@ -157,12 +152,6 @@ button.me-source:focus-visible { outline: 0;
 .me-ride-gauge { display: flex; justify-content: center; min-height: 0; }
 .me-ride-gauge[data-available="false"] { display: none; }
 .me-ride-gauge > div { width: 230px; }
-.me-ride-zone { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 52px; padding: 10px 12px;
-  border-radius: var(--ridrs-radius-sm); background: rgb(6 10 18 / .4); box-shadow: inset 0 0 0 1px rgb(150 180 230 / .1);
-  font-size: 13.5px; }
-.me-ride-zone strong { font: 700 13px var(--ridrs-font-mono); }
-.me-ride-zone .me-zone-range { flex-basis: 100%; }
-.me-ride-zone .me-note { font-size: 12px; }
 
 /* The overview's sections (ADR 0142), as the garage has them: a heading after a volt slash, no box. */
 .me-page:not(.me-editor) { gap: 14px; }

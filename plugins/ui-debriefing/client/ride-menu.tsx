@@ -83,7 +83,6 @@ const ICONS = {
   settings: icon('settings'),
   finish: icon('flag'),
   chevron: icon('chevron-right'),
-  close: icon('x'),
   chart: icon('chart-column'),
   menu: icon('menu'),
 } as const;
@@ -1130,10 +1129,9 @@ export function RideMenu({
         <Icon src={ICONS.menu} className="rm-head-icon" />
         <h1>{text.menuTitle}</h1>
         <p className="rm-intro">{text.menuSubtitle}</p>
-        <button type="button" className="rm-close" aria-label={text.close} onClick={() => ctx.leave()}>
-          <Icon src={ICONS.close} />
-        </button>
       </header>
+      {/* The dialog's close, 16 px from its corner like every dialog's (the kit's). */}
+      <button type="button" className="pv-dialog-close" aria-label={text.close} onClick={() => ctx.leave()} />
       <LiveSummary ctx={ctx} sessionId={sessionId} />
       {view === 'dashboard' ? (
         <div className="rm-body">

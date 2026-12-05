@@ -27,6 +27,28 @@ Drivetrain editor and Edit profile are the clearest case: the same layout (back 
 
 Two global rules change what the plugin CSS renders: `kinetic.tsx` forces display face, italic, caps and weight 600 on every `h1–h3` and `*-title`, except `.ms-dialog .pv-title h1` (Search, Settings), which gets the text face. That is why two dialog title styles exist.
 
+## 1a. After the migration (steps 0–6, measured 2026-12-05)
+
+Measured on the audit page (`apps/native/ui-audit.html`, `ridrsAudit.measure()`), branch `feat/ui-unification-closeout`. Every frame is `pv-dialog-frame` (r16), every close the 40 px `pv-dialog-close` 16 px from the corner (17 with the frame's border).
+
+| Dialog | Title (h1) | Header | Footer | Primary button |
+|---|---|---|---|---|
+| Search | 40 px caps | `DialogHeader` | none | none |
+| Devices | 40 px caps, centred, icon above (kept) | own, centred | no bar | 56, r12, 17 / 500 |
+| Settings | 40 px caps | `DialogHeader` | none | none |
+| Settings › Licenses | 28 px caps | `DialogHeader sub`, `BackPill` | none | none |
+| Garage | 40 px caps | `DialogHeader` | none | none |
+| Drivetrain editor | 28 px caps | `DialogHeader sub`, `BackPill` | 16 40 20, gap 12 | 40, r12, 15 / 500 |
+| Me | 40 px caps over its picture (kept), bar 52×3 | own | none | none |
+| Edit profile | 28 px caps | `DialogHeader sub`, `BackPill` | 16 40 20, gap 12 | 40, r12, 15 / 500 |
+| Import workouts | 40 px caps | `DialogHeader` | 16 40 20, gap 12 | 40, r12, 15 / 500 |
+| Before you ride | 40 px caps (step 1) | `DialogHeader` | 16 40 20, gap 12 | 56, r12, 17 / 500 |
+| Ride menu | 40 px caps | own grid (kept) | none | 56, r12, 17 / 500; Finish the lg danger |
+
+Not yet: the workout editor and the workout details (they wait for `feat/workout-editor-tree`, ADR 0151). The ride menu, the debriefing and the ride recovery were checked by the scenarios, not seen: a ride does not start on the audit page.
+
+**Guardrail:** `pnpm check:ui-values` (part of `pnpm lint`) counts, besides the literal colours, font sizes and radii, the **role rules**: a plugin rule whose selector ends in its own button, close, dialog frame or dialog footer class and sets a height, padding, radius or font in px. The baseline is 0 for every plugin but the two that wait; any new one fails lint.
+
 ## 2. Proposed canonical values
 
 ### Dialog

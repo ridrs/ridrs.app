@@ -18,11 +18,10 @@ export const RIDE_MENU_CSS = `
 .as-dialog-body:has(> [data-screen="debriefing"] > .rm) { grid-template-rows: minmax(0, 1fr); }
 .rm-icon { flex: none; width: 22px; height: 22px; background: currentColor;
   mask: var(--icon) center / contain no-repeat; -webkit-mask: var(--icon) center / contain no-repeat; }
-.rm-num { font-variant-numeric: tabular-nums; }
 
 /* The header in the garage's form (ui-garage, ADR 0126): glyph and title on one line, the sentence that
    says the ride goes on beneath the title, a short accent under it, and the accent at the dialog's
-   edge. Close is drawn like the main screen's dialog close. */
+   edge. Close is the kit's dialog close. */
 .rm::before { content: ""; position: absolute; top: 22px; left: 0; width: 3px; height: 92px;
   border-radius: 0 2px 2px 0; background: var(--ridrs-accent); box-shadow: 0 0 14px rgb(204 255 0 / .55); }
 .rm-head { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center;
@@ -32,10 +31,6 @@ export const RIDE_MENU_CSS = `
 .rm-head .rm-head-icon { width: 40px; height: 40px; }
 .rm-head h1 { margin: 0; font-size: var(--ridrs-size-hero); line-height: 1; letter-spacing: .01em; }
 .rm-intro { grid-column: 2; margin: 0; color: var(--ridrs-text-muted); }
-.rm-close { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 40px; height: 40px;
-  padding: 0; border: 0; border-radius: 50%; background: var(--ridrs-card-quiet); box-shadow: var(--ridrs-edge);
-  color: var(--ridrs-text); cursor: pointer; }
-.rm-close .rm-icon { width: 18px; height: 18px; }
 [data-breakpoint="compact"] .rm-head .rm-head-icon { width: 32px; height: 32px; }
 [data-breakpoint="compact"] .rm-head h1 { font-size: 32px; }
 
@@ -58,8 +53,7 @@ export const RIDE_MENU_CSS = `
 /* The controls, top to bottom; Back to ride above Finish ride, set apart at the foot. */
 .rm-controls { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: hidden auto; padding: 3px; }
 /* Back to ride and Finish ride are the kit's lg buttons (primary, danger), their icon and words at the start. */
-.rm-primary, .rm-finish { justify-content: flex-start; gap: 12px; min-width: 0; padding: 0 18px; text-align: left;
-  white-space: nowrap; }
+.rm-primary, .rm-finish { justify-content: flex-start; gap: 12px; min-width: 0; text-align: left; white-space: nowrap; }
 .rm-card { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr) 20px; column-gap: 14px;
   align-items: start; width: 100%; padding: 14px 14px 12px 16px; border: var(--rm-edge);
   border-radius: var(--ridrs-radius); background: var(--rm-panel); color: inherit; font: inherit;

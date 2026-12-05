@@ -141,7 +141,6 @@ const CSS = `
 .ga-editor .ga-options { gap: 8px; }
 .ga-editor .ga-step { width: 38px; height: 38px; font-size: 20px; }
 .ga-editor .ga-value { min-width: 72px; font-size: 20px; }
-.ga-editor .ga-about { font-size: var(--ridrs-size-small); line-height: 1.45; }
 /* Chainrings and cassette in smaller pills, so three options fit in one line of each column. */
 .ga-editor .ga-gears { column-gap: 20px; }
 .ga-editor .ga-gears > .ga-stack + .ga-stack { padding-left: 20px; }
@@ -183,8 +182,6 @@ const CSS = `
 .ga-options { display: flex; flex-wrap: wrap; gap: 10px; }
 .ga-choice { align-items: start; }
 .ga-choice > span { padding-top: 13px; }
-.ga-about { display: flex; align-items: flex-start; gap: 10px; margin: 0; color: var(--ridrs-text-muted); }
-.ga-about .pv-glyph { margin-top: 2px; color: var(--ridrs-info); }
 
 /* The bicycle: a picture that fades into the page on its left and at its foot, no frame. */
 .ga-bike { position: relative; min-height: 420px;

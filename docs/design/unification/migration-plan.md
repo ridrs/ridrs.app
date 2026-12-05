@@ -35,6 +35,8 @@ Step 4 is on the branch `feat/ui-unification-training`, from step 3 (2026-12-05)
 
 Step 5 is on the branch `feat/ui-unification-ride`, from step 4 (2026-12-05). The ride's dialog (`as-dialog`) uses the kit's backdrop, frame and close and keeps only its size. In the ride menu the title is 40 px (was 46), Back to ride is the lg primary (17 px / 500, was 18 / 700) and Finish ride the lg danger button (danger text on the raised surface, was a tinted fill with a red border). The debriefing's buttons are the kit's: Save the lg primary, Delete the link button, Yes the danger button; the unused `db-quiet` is gone. Ride recovery's two buttons are the kit's. Left as they are: the HUD's round 56 px controls, the ride menu's list rows (`rm-row`) and close, the debriefing's option rows (`db-option`, a list, not chips) and its 32 px title (a screen, not a dialog). Not seen in the browser: a ride does not start on the audit page; the scenarios cover the markup, a ride with the BLE simulator the look.
 
+Step 6 is on the branch `feat/ui-unification-closeout`, from step 5 (2026-12-05). The guardrail counts role rules (ADR 0152), baseline 0 everywhere but `ui-workout-editor` and `ui-workout-details` (1 each, until `feat/workout-editor-tree` is merged and they move). The ride menu's close is the kit's dialog close, 16 px from the corner (it sat at the header's corner). Rules no markup uses are gone (`me-panel-head`, `me-ride-zone`, `me-sec-index`, `db-section*`, `db-more`, `ga-about`, `rm-num` and others) and so is the unused `x.svg` of the debriefing. The README has the measured table after the migration.
+
 Each step is one branch, needs only step 0, and touches only its plugins, so steps 1–4 can run in parallel.
 
 | Step | Plugins | What changes |

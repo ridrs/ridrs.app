@@ -2,226 +2,271 @@
   "ui-activity-screen": {
     "hex": 0,
     "fontSize": 0,
-    "radius": 1
+    "radius": 1,
+    "role": 0
   },
   "ui-area-me": {
     "hex": 18,
-    "fontSize": 26,
-    "radius": 2
+    "fontSize": 22,
+    "radius": 2,
+    "role": 0
   },
   "ui-area-ride": {
     "hex": 2,
     "fontSize": 5,
-    "radius": 1
+    "radius": 1,
+    "role": 0
   },
   "ui-area-training": {
     "hex": 0,
     "fontSize": 9,
-    "radius": 1
+    "radius": 1,
+    "role": 0
   },
   "ui-bridge-pairing": {
     "hex": 1,
     "fontSize": 4,
-    "radius": 0
+    "radius": 0,
+    "role": 0
   },
   "ui-briefing": {
     "hex": 11,
     "fontSize": 18,
-    "radius": 2
+    "radius": 2,
+    "role": 0
   },
   "ui-debriefing": {
     "hex": 20,
-    "fontSize": 15,
-    "radius": 1
+    "fontSize": 14,
+    "radius": 1,
+    "role": 0
   },
   "ui-debug-trainer": {
     "hex": 0,
     "fontSize": 1,
-    "radius": 0
+    "radius": 0,
+    "role": 0
   },
   "ui-devices": {
     "hex": 0,
     "fontSize": 16,
-    "radius": 6
+    "radius": 6,
+    "role": 0
   },
   "ui-file-drop": {
     "hex": 0,
     "fontSize": 3,
-    "radius": 0
+    "radius": 0,
+    "role": 0
   },
   "ui-garage": {
     "hex": 15,
     "fontSize": 7,
-    "radius": 3
+    "radius": 3,
+    "role": 0
   },
   "ui-hud": {
     "hex": 0,
     "fontSize": 0,
-    "radius": 0
+    "radius": 0,
+    "role": 0
   },
   "ui-hud-gauges": {
     "hex": 48,
     "fontSize": 9,
-    "radius": 1
+    "radius": 1,
+    "role": 0
   },
   "ui-jobs": {
     "hex": 0,
     "fontSize": 0,
-    "radius": 0
+    "radius": 0,
+    "role": 0
   },
   "ui-landscape-demo": {
     "hex": 7,
     "fontSize": 2,
-    "radius": 1
+    "radius": 1,
+    "role": 0
   },
   "ui-main-menu": {
     "hex": 0,
     "fontSize": 0,
-    "radius": 1
+    "radius": 1,
+    "role": 0
   },
   "ui-main-screen": {
     "hex": 2,
     "fontSize": 2,
-    "radius": 0
+    "radius": 0,
+    "role": 0
   },
   "ui-main-top-bar": {
     "hex": 1,
     "fontSize": 0,
-    "radius": 1
+    "radius": 1,
+    "role": 0
   },
   "ui-next-ride": {
     "hex": 4,
     "fontSize": 4,
-    "radius": 0
+    "radius": 0,
+    "role": 0
   },
   "ui-recycle-bin": {
     "hex": 0,
     "fontSize": 0,
-    "radius": 0
+    "radius": 0,
+    "role": 0
   },
   "ui-ride-recovery": {
     "hex": 0,
     "fontSize": 1,
-    "radius": 0
+    "radius": 0,
+    "role": 0
   },
   "ui-ride-screenshot": {
     "hex": 0,
     "fontSize": 0,
-    "radius": 1
+    "radius": 1,
+    "role": 0
   },
   "ui-route-profile": {
     "hex": 12,
     "fontSize": 1,
-    "radius": 3
+    "radius": 3,
+    "role": 0
   },
   "ui-search": {
     "hex": 0,
     "fontSize": 0,
-    "radius": 0
+    "radius": 0,
+    "role": 0
   },
   "ui-settings": {
     "hex": 6,
     "fontSize": 9,
-    "radius": 2
+    "radius": 2,
+    "role": 0
   },
   "ui-strava": {
     "hex": 7,
     "fontSize": 3,
-    "radius": 1
+    "radius": 1,
+    "role": 0
   },
   "ui-training-plan": {
     "hex": 1,
     "fontSize": 3,
-    "radius": 1
+    "radius": 1,
+    "role": 0
   },
   "ui-widget-cadence": {
     "hex": 0,
     "fontSize": 3,
-    "radius": 0
+    "radius": 0,
+    "role": 0
   },
   "ui-widget-erg-dispatch": {
     "hex": 0,
     "fontSize": 0,
-    "radius": 0
+    "radius": 0,
+    "role": 0
   },
   "ui-widget-gradient": {
     "hex": 0,
     "fontSize": 2,
-    "radius": 0
+    "radius": 0,
+    "role": 0
   },
   "ui-widget-heart-rate": {
     "hex": 0,
     "fontSize": 3,
-    "radius": 0
+    "radius": 0,
+    "role": 0
   },
   "ui-widget-music": {
     "hex": 6,
     "fontSize": 0,
-    "radius": 0
+    "radius": 0,
+    "role": 0
   },
   "ui-widget-power": {
     "hex": 0,
     "fontSize": 3,
-    "radius": 0
+    "radius": 0,
+    "role": 0
   },
   "ui-widget-power-heart-rate-ratio": {
     "hex": 0,
     "fontSize": 3,
-    "radius": 0
+    "radius": 0,
+    "role": 0
   },
   "ui-widget-target-power": {
     "hex": 0,
     "fontSize": 3,
-    "radius": 1
+    "radius": 1,
+    "role": 0
   },
   "ui-widget-virtual-distance": {
     "hex": 0,
     "fontSize": 2,
-    "radius": 0
+    "radius": 0,
+    "role": 0
   },
   "ui-widget-virtual-gear": {
     "hex": 0,
     "fontSize": 6,
-    "radius": 0
+    "radius": 0,
+    "role": 0
   },
   "ui-widget-virtual-speed": {
     "hex": 0,
     "fontSize": 2,
-    "radius": 0
+    "radius": 0,
+    "role": 0
   },
   "ui-widget-workout": {
     "hex": 41,
     "fontSize": 14,
-    "radius": 4
+    "radius": 4,
+    "role": 0
   },
   "ui-workout-chart": {
     "hex": 41,
     "fontSize": 4,
-    "radius": 0
+    "radius": 0,
+    "role": 0
   },
   "ui-workout-details": {
     "hex": 0,
     "fontSize": 6,
-    "radius": 0
+    "radius": 0,
+    "role": 1
   },
   "ui-workout-editor": {
     "hex": 0,
     "fontSize": 9,
-    "radius": 0
+    "radius": 0,
+    "role": 1
   },
   "ui-workout-export": {
     "hex": 0,
     "fontSize": 4,
-    "radius": 0
+    "radius": 0,
+    "role": 0
   },
   "ui-workout-import": {
     "hex": 0,
     "fontSize": 6,
-    "radius": 0
+    "radius": 0,
+    "role": 0
   },
   "ui-world-video": {
     "hex": 1,
     "fontSize": 1,
-    "radius": 1
+    "radius": 1,
+    "role": 0
   }
 }

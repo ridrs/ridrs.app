@@ -69,13 +69,6 @@ const CSS = `
 .db-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .db-save-hero { min-width: min(280px, 100%); }
 .db-delete-row { display: flex; justify-content: flex-start; padding-top: 8px; border-top: 1px solid ${COLORS.line}; }
-.db-section { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px;
-  border-radius: var(--ridrs-radius-lg); background: var(--ridrs-card); box-shadow: var(--ridrs-edge); }
-.db-section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
-.db-section-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.db-section-label { color: ${COLORS.cyan}; font: 500 var(--ridrs-size-label) var(--ridrs-font-mono);
-  letter-spacing: .12em; text-transform: uppercase; }
-.db-section-value { margin: 0; font-size: 17px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
 .db-options { list-style: none; display: flex; flex-direction: column; gap: 6px; margin: 4px 0 0; padding: 0;
   max-height: 240px; overflow-y: auto; }
 .db-group { margin-top: 6px; color: ${COLORS.muted}; font: 600 11px var(--ridrs-font-mono);
@@ -90,7 +83,6 @@ const CSS = `
 .db-confirm { display: flex; flex-direction: column; gap: 12px; padding: 16px 18px;
   border-radius: var(--ridrs-radius-lg); background: var(--ridrs-card); box-shadow: var(--ridrs-edge); }
 .db-confirm-title { margin: 0; font-size: 18px; font-weight: 600; color: var(--ridrs-text); }
-.db-more { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 14px; border-top: 1px solid ${COLORS.line}; }
 .db-spin { display: inline-block; width: 14px; height: 14px; border-radius: 50%;
   border: 2px solid rgb(255 255 255 / .2); border-top-color: ${COLORS.cyan}; animation: db-spin 1s linear infinite; }
 @keyframes db-spin { to { transform: rotate(360deg); } }

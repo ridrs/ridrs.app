@@ -6,6 +6,12 @@
 // baseline. A plugin that drops below it tightens the baseline with `--update`, so the count only
 // ever goes down.
 //
+// `role` counts the rules that draw a role the kit owns once more: a rule whose selector ends in a
+// button, close, dialog frame or dialog footer class of the plugin (`.xx-button`, `.xx-primary`,
+// `.xx-close`, `.xx-dialog-panel`, …) and that sets a height, padding, radius or font in px. Those
+// come from `buttonClass`, `pv-dialog-close`, `pv-dialog-frame` and `DialogFooter`. A dialog's
+// size (`min(…px, 100%)`) is its own and is not counted.
+//
 //   pnpm check:ui-values [--update]
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
@@ -20,7 +26,22 @@ const PATTERNS = {
   radius: /border-radius:\s*[1-9]\d*px|borderRadius:\s*['"]?[1-9]/g,
 } as const;
 
-type Metric = keyof typeof PATTERNS;
+/** The last compound of a selector names a role the kit owns. */
+const ROLE_SELECTOR =
+  /\.[a-z]{2,4}-(?:[a-z]+-)*(?:button|primary|secondary|danger|close|back|save|start|continue|cta|finish|dialog-panel|dialog-close|dialog-foot)(?![\w-])[^\s>+~]*$/;
+/** A declaration that sets what the role's control gives: a size, a padding, a radius or a font in px. */
+const ROLE_VALUE = /(?:^|;)\s*(?:min-height|height|border-radius|font-size|padding|font)\s*:(?![^;]*min\()[^;]*\b\d+(?:\.\d+)?px/;
+
+function roleRules(text: string): number {
+  let found = 0;
+  for (const rule of text.matchAll(/([^{}`]+)\{([^{}]*)\}/g)) {
+    const selectors = (rule[1] ?? '').split(',').map((part) => part.trim().split('\n').pop() ?? '');
+    if (selectors.some((selector) => ROLE_SELECTOR.test(selector)) && ROLE_VALUE.test(rule[2] ?? '')) found += 1;
+  }
+  return found;
+}
+
+type Metric = keyof typeof PATTERNS | 'role';
 type Counts = Record<Metric, number>;
 type Baseline = Record<string, Counts>;
 
@@ -34,7 +55,7 @@ function sources(dir: string): string[] {
 }
 
 function count(plugin: string): Counts {
-  const counts: Counts = { hex: 0, fontSize: 0, radius: 0 };
+  const counts: Counts = { hex: 0, fontSize: 0, radius: 0, role: 0 };
   const client = join(root, 'plugins', plugin, 'client');
   let files: string[];
   try {
@@ -44,9 +65,10 @@ function count(plugin: string): Counts {
   }
   for (const file of files) {
     const text = readFileSync(file, 'utf8');
-    for (const metric of Object.keys(PATTERNS) as Metric[]) {
+    for (const metric of Object.keys(PATTERNS) as (keyof typeof PATTERNS)[]) {
       counts[metric] += text.match(PATTERNS[metric])?.length ?? 0;
     }
+    counts.role += roleRules(text);
   }
   return counts;
 }
@@ -66,10 +88,11 @@ const baseline = JSON.parse(readFileSync(baselinePath, 'utf8')) as Baseline;
 const over: string[] = [];
 const under: string[] = [];
 for (const plugin of plugins) {
-  const allowed = baseline[plugin] ?? { hex: 0, fontSize: 0, radius: 0 };
-  for (const metric of Object.keys(PATTERNS) as Metric[]) {
+  const allowed = { hex: 0, fontSize: 0, radius: 0, role: 0, ...baseline[plugin] };
+  for (const metric of ['hex', 'fontSize', 'radius', 'role'] as const) {
     const found = now[plugin]?.[metric] ?? 0;
-    if (found > allowed[metric]) over.push(`${plugin}: ${found} ${metric} literals, baseline ${allowed[metric]}`);
+    if (found > allowed[metric])
+      over.push(`${plugin}: ${found} ${metric === 'role' ? 'role rules' : `${metric} literals`}, baseline ${allowed[metric]}`);
     if (found < allowed[metric]) under.push(`${plugin}: ${metric} ${allowed[metric]} → ${found}`);
   }
 }
