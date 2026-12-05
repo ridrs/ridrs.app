@@ -64,7 +64,10 @@ export const workoutHaltChangedEvent = defineEvent(
       state: z.enum(['running', 'halted', 'countdown']),
       secondsLeft: z.number().int().min(1).max(5).optional(),
       waiting: z.boolean().optional(),
-      /** % of the step's target the workout holds after a repeated halt; absent at 100 %. */
+      /**
+       * No longer published: the halt never lowers the step's target (ADR 0113, 2026-12-03). Kept
+       * so recordings made before can still be read.
+       */
       ceiling: z.number().int().min(50).max(99).optional(),
     })
     .strict(),

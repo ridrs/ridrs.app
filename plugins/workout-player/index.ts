@@ -167,7 +167,7 @@ export default definePlugin({
       }
     };
 
-    /** The step's target at the ride's intensity, before the halt's ceiling; null without one. */
+    /** The step's target at the ride's intensity; null without one. The halt never lowers it. */
     const stepTarget = (current: Ride, progress: Progress): number | null =>
       current.released ? null : current.run.target(progress, current.intensity);
 
@@ -175,19 +175,12 @@ export default definePlugin({
     const haltTarget = (current: Ride, progress: Progress): number | null =>
       current.run.withSong ? null : stepTarget(current, progress);
 
-    /** The target the trainer gets while the workout runs: the step's, under the halt's ceiling. */
-    const runningTarget = (current: Ride, progress: Progress): number | null => {
-      const erg = stepTarget(current, progress);
-      const ceiling = current.halt.peek().ceiling;
-      return erg === null || ceiling === 100 ? erg : Math.round((erg * ceiling) / 100);
-    };
 
     const publishHalt = (current: Ride, view: HaltView): void => {
       const payload: WorkoutHaltChangedPayload = {
         state: view.state,
         ...(view.secondsLeft === undefined ? {} : { secondsLeft: view.secondsLeft }),
         ...(view.waiting ? { waiting: true } : {}),
-        ...(view.ceiling < 100 ? { ceiling: view.ceiling } : {}),
       };
       const key = JSON.stringify(payload);
       // Nothing to say while the workout runs as it always did.
@@ -221,7 +214,7 @@ export default definePlugin({
         current.workAt = current.ridden;
         schedule(current);
       }
-      const erg = runningTarget(current, progressOf(current));
+      const erg = stepTarget(current, progressOf(current));
       if (erg !== null) {
         setTarget(erg);
       }
@@ -298,7 +291,6 @@ export default definePlugin({
       }
       const run = current.run;
       if (began.length > 0) {
-        current.halt.stepBegan();
         if (
           !run.finished &&
           current.halt.current !== 'running' &&
@@ -336,7 +328,7 @@ export default definePlugin({
       if (current.released || current.halt.current !== 'running') {
         return;
       }
-      const erg = runningTarget(current, progress);
+      const erg = stepTarget(current, progress);
       if (erg !== null || began.length > 0) {
         setTarget(erg);
       }
@@ -517,7 +509,7 @@ export default definePlugin({
         return;
       }
       // A step with a power target takes the new intensity at once; one without stays as it is.
-      const erg = runningTarget(current, progressOf(current));
+      const erg = stepTarget(current, progressOf(current));
       if (erg !== null) {
         setTarget(erg);
       }
@@ -544,7 +536,7 @@ export default definePlugin({
         }
       } else if (payload.change === 'enter' && current.released) {
         current.released = false;
-        const erg = runningTarget(current, progressOf(current));
+        const erg = stepTarget(current, progressOf(current));
         if (erg !== null) {
           setTarget(erg);
         }

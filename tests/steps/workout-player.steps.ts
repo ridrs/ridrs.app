@@ -757,9 +757,6 @@ function haltText(payload: WorkoutHaltChangedPayload | undefined): string {
   if (payload.waiting) {
     parts.push('waiting');
   }
-  if (payload.ceiling !== undefined) {
-    parts.push(`at ${payload.ceiling} %`);
-  }
   return parts.join(' ');
 }
 

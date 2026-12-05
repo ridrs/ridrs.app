@@ -82,6 +82,15 @@ const ZERO_BRAKE_SIMULATION: TrainerCommand = Object.freeze({
   cw: 0,
 });
 
+/** The Zwift protocol's road while the workout halts: flat, nothing to push against. */
+const ZERO_BRAKE_ZWIFT_SIMULATION: TrainerCommand = Object.freeze({
+  kind: 'zwift-simulation',
+  windSpeed: 0,
+  gradient: 0,
+  crr: 0,
+  cw: 0,
+});
+
 function sameCommand(a: TrainerCommand | undefined, b: TrainerCommand): boolean {
   return a !== undefined && JSON.stringify(a) === JSON.stringify(b);
 }
@@ -597,7 +606,7 @@ export class FtmsTrainerControl {
     const now = this.outputs.now();
     const mode = this.mode();
     if (mode === 'zwift-simulation') {
-      if (this.load) {
+      if (this.load || this.halted) {
         this.updateZwift(device, force, now);
       }
       return;
@@ -671,14 +680,28 @@ export class FtmsTrainerControl {
    * a second and when it changes; a shift or a new mass at once, at most 4 per second.
    */
   private updateZwift(device: TrainerDevice, force: boolean, now: number): void {
-    const load = this.load;
-    if (!load) {
-      return;
-    }
     // Leaving ERG: both are sent again.
     if (this.lastSent?.kind === 'target-power') {
       this.lastZwiftSimulation = undefined;
       this.lastZwiftPhysical = undefined;
+    }
+    // The workout halted itself (ADR 0113): the brake lets go at once, as over FTMS.
+    if (this.halted) {
+      if (
+        force ||
+        (!sameCommand(this.lastZwiftSimulation, ZERO_BRAKE_ZWIFT_SIMULATION) &&
+          now - this.lastZwiftSimulationAt >= CONTROL_DEFAULTS.immediateIntervalMs)
+      ) {
+        this.sendZwift(device, ZERO_BRAKE_ZWIFT_SIMULATION);
+      }
+      if (this.lastSent?.kind !== 'simulation') {
+        this.lastSent = undefined;
+      }
+      return;
+    }
+    const load = this.load;
+    if (!load) {
+      return;
     }
     // The masses come from the physics state; without one nothing is known to be told.
     const physical =
@@ -721,6 +744,8 @@ export class FtmsTrainerControl {
       commandDue(
         !sameCommand(this.lastZwiftSimulation, simulation),
         freewheelUrgent(this.lastFreewheel, load.freewheel) ||
+          // Back from a halt: the road at once.
+          sameCommand(this.lastZwiftSimulation, ZERO_BRAKE_ZWIFT_SIMULATION) ||
           // The assist starts, ends or moves by half a per cent: at once, like a shift.
           Math.abs(this.catchUpAdded - this.catchUpSent) >= 0.005 ||
           (this.catchUpAdded > 0) !== (this.catchUpSent > 0),

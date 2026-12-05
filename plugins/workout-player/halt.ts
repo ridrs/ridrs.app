@@ -42,10 +42,6 @@ export const HALT_DEFAULTS = Object.freeze({
   /** After its first `graceMs` it ends below `abortRpm`. */
   graceMs: 2000,
   abortRpm: 30,
-  /** A spiral within `ceilingWindowMs` after a countdown lowers the step's target by `ceilingStep` %. */
-  ceilingWindowMs: 60_000,
-  ceilingStep: 5,
-  ceilingMin: 80,
 });
 
 export type HaltState = 'running' | 'halted' | 'countdown';
@@ -64,8 +60,6 @@ export interface HaltView {
   readonly secondsLeft?: number;
   /** The countdown waits for the cadence. */
   readonly waiting?: boolean;
-  /** % of the step's target, below 100 after a repeated halt. */
-  readonly ceiling: number;
   /**
    * The target the trainer gets during the countdown: undefined while it has not counted yet (the
    * trainer still rides the route), else the ramp's watts.
@@ -81,16 +75,14 @@ export class WorkoutHalt {
   private countdownAt = 0;
   private counted = 0;
   private from = 0;
-  private resumedAt: number | undefined;
-  private ceiling = 100;
 
   get current(): HaltState {
     return this.state;
   }
 
   /**
-   * One look. `target` is the step's target in watts at 100 % of the ceiling (the workout's
-   * intensity included), or null where the workout holds none: then the workout runs.
+   * One look. `target` is the step's target in watts (the workout's intensity included), or null
+   * where the workout holds none: then the workout runs. The halt never lowers it.
    */
   look(reading: Reading, target: number | null): HaltView {
     const { at, watts, rpm } = reading;
@@ -102,7 +94,7 @@ export class WorkoutHalt {
       this.reset();
       return this.view();
     }
-    const goal = (target * this.ceiling) / 100;
+    const goal = target;
     switch (this.state) {
       case 'running': {
         // Without both power and cadence the workout cannot tell, and would not know when to go on.
@@ -115,13 +107,6 @@ export class WorkoutHalt {
         const spiral =
           low && (watts < HALT_DEFAULTS.deficit * goal || this.slope() <= HALT_DEFAULTS.fallingRpmPerSecond);
         if (stopped || spiral) {
-          if (
-            spiral &&
-            this.resumedAt !== undefined &&
-            at - this.resumedAt <= HALT_DEFAULTS.ceilingWindowMs
-          ) {
-            this.ceiling = Math.max(HALT_DEFAULTS.ceilingMin, this.ceiling - HALT_DEFAULTS.ceilingStep);
-          }
           this.halt(at);
         }
         break;
@@ -163,7 +148,6 @@ export class WorkoutHalt {
         }
         if (this.counted >= HALT_DEFAULTS.countdownMs) {
           this.state = 'running';
-          this.resumedAt = at;
           this.clear();
         }
         break;
@@ -184,12 +168,6 @@ export class WorkoutHalt {
     }
   }
 
-  /** A new step began: the ceiling of the step before is gone. */
-  stepBegan(): void {
-    this.ceiling = 100;
-    this.resumedAt = undefined;
-  }
-
   /** The workout holds no target any more (released, free ride, over): it runs. */
   reset(): void {
     this.state = 'running';
@@ -204,7 +182,7 @@ export class WorkoutHalt {
 
   private view(goal = 0): HaltView {
     if (this.state !== 'countdown') {
-      return { state: this.state, ceiling: this.ceiling };
+      return { state: this.state };
     }
     const left = Math.ceil((HALT_DEFAULTS.countdownMs - this.counted) / 1000);
     const share = this.counted / HALT_DEFAULTS.countdownMs;
@@ -214,7 +192,6 @@ export class WorkoutHalt {
       state: 'countdown',
       secondsLeft: Math.max(1, left),
       waiting: latest === undefined || latest < HALT_DEFAULTS.countRpm,
-      ceiling: this.ceiling,
       ...(this.counted > 0 ? { rampWatts: Math.round(from + (goal - from) * share) } : {}),
     };
   }

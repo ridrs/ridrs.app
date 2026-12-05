@@ -157,3 +157,21 @@ Feature: The trainer shifts the virtual gears itself over the Zwift protocol
     Then the Zwift service holds the gear ratio 0
     And the latest "trainer.command" is a simulation with the gradient of the trainer load with virtual gear
     And the trainer received 1 connection attempt
+
+  Scenario: A halted workout releases the trainer's brake over the Zwift protocol too
+    Given the plugins "metric-cadence, workout-player" are loaded as well
+    And the workout "Cool" for the workout player:
+      | duration | target |
+      | 2 min    | 130 W  |
+    And a mock world "test-road" feeds the terrain ahead with a constant gradient of 8 % when the ride starts
+    And the host has started
+    And "test-ride" chooses "trainer" to shift the virtual gears
+    When the rider starts a ride with the workout "Cool"
+    And the trainer "SIM KICKR" sends 130 W and 85 rpm every 1 s for 10 seconds
+    Then the latest "trainer.command" is a target power of 130 W
+    When the trainer "SIM KICKR" sends 0 W and 0 rpm every 1 s for 4 seconds
+    Then the Zwift service holds the simulation incline 0 %, Crr 0 and CWa 0 kg/m
+    And the trainer received no FTMS simulation command
+    When the rider asks ERG for "leave"
+    And 1 s pass
+    Then the Zwift service holds the simulation incline 8 %, Crr 0.004 and CWa 0.392 kg/m

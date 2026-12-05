@@ -59,7 +59,7 @@ describe('WorkoutHalt', () => {
     ride(halt, 5250, 6250, 0, 0); // halted at 6250
     expect(ride(halt, 6500, 10_000, 100, 40).at(-1)?.state).toBe('halted'); // counts from 9250
     const view = ride(halt, 10_250, 11_250, 100, 40).at(-1);
-    expect(view).toEqual({ state: 'countdown', secondsLeft: 5, waiting: true, ceiling: 100 });
+    expect(view).toEqual({ state: 'countdown', secondsLeft: 5, waiting: true });
   });
 
   it('counts only at 55 rpm and ramps from the power pedalled to the target', () => {
@@ -70,7 +70,7 @@ describe('WorkoutHalt', () => {
     const ramp = ride(halt, 11_500, 16_250, 100, 90);
     expect(ramp[0]).toMatchObject({ state: 'countdown', secondsLeft: 5, rampWatts: 110 });
     expect(ramp.at(-2)).toMatchObject({ state: 'countdown', secondsLeft: 1, rampWatts: 290 });
-    expect(ramp.at(-1)).toEqual({ state: 'running', ceiling: 100 });
+    expect(ramp.at(-1)).toEqual({ state: 'running' });
   });
 
   it('ends the countdown below 30 rpm, but not in its first 2 s', () => {
@@ -82,16 +82,17 @@ describe('WorkoutHalt', () => {
     expect(ride(halt, 13_250, 13_250, 10, 20).at(-1)?.state).toBe('halted');
   });
 
-  it('lowers the ceiling by 5 % for a spiral within 60 s of a countdown, until the next step', () => {
+  it('never lowers the target, however soon the rider spirals again after a countdown', () => {
     const halt = new WorkoutHalt();
     ride(halt, 0, 5000, 300, 90);
     ride(halt, 5250, 6250, 0, 0);
     ride(halt, 6500, 16_250, 100, 90); // countdown from 11250, running from 16250
     expect(halt.current).toBe('running');
-    const spiral = ride(halt, 16_500, 25_000, 240, 40).find((v) => v.state === 'halted');
-    expect(spiral?.ceiling).toBe(95);
-    halt.stepBegan();
-    expect(halt.peek().ceiling).toBe(100);
+    expect(ride(halt, 16_500, 25_000, 240, 40).some((v) => v.state === 'halted')).toBe(true);
+    const ramp = ride(halt, 25_250, 40_000, 100, 90);
+    expect(ramp.at(-1)).toEqual({ state: 'running' });
+    // The ramp rises to the step's full 300 W, not to 95 % of it.
+    expect(Math.max(...ramp.map((v) => v.rampWatts ?? 0))).toBeGreaterThan(285);
   });
 
   it('waits for the first pedal strokes after the rider resumes', () => {
@@ -130,16 +131,14 @@ describe('WorkoutHalt', () => {
       state: 'countdown',
       secondsLeft: 5,
       waiting: true,
-      ceiling: 100,
     });
     expect(ride(halt, 14_500, 17_000, 150, 0).at(-1)).toEqual({
       state: 'countdown',
       secondsLeft: 5,
       waiting: true,
-      ceiling: 100,
     });
     const ramp = ride(halt, 17_250, 22_000, 120, 75);
     expect(ramp[0]).toMatchObject({ state: 'countdown', secondsLeft: 5, rampWatts: 110 });
-    expect(ramp.at(-1)).toEqual({ state: 'running', ceiling: 100 });
+    expect(ramp.at(-1)).toEqual({ state: 'running' });
   });
 });

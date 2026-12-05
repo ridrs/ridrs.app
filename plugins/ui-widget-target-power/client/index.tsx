@@ -41,10 +41,8 @@ function useTarget(ctx: UiContext): number | null {
 function useHalt(ctx: UiContext): {
   halt?: WorkoutHaltChangedPayload;
   resumeWatts?: number;
-  ceiling?: number;
 } {
   const [halt, setHalt] = useState<WorkoutHaltChangedPayload>();
-  const [ceiling, setCeiling] = useState<number>();
   const [resumeWatts, setResumeWatts] = useState<number>();
   const halting = useRef(false);
   useEffect(() => {
@@ -56,7 +54,6 @@ function useHalt(ctx: UiContext): {
     const stopHalt = ctx.events.subscribe(workoutHaltChangedEvent, ({ payload }) => {
       halting.current = payload.state !== 'running';
       setHalt(halting.current ? payload : undefined);
-      setCeiling(payload.ceiling);
     });
     return () => {
       stopTarget();
@@ -66,7 +63,6 @@ function useHalt(ctx: UiContext): {
   return {
     ...(halt ? { halt } : {}),
     ...(resumeWatts === undefined ? {} : { resumeWatts }),
-    ...(ceiling === undefined ? {} : { ceiling }),
   };
 }
 
@@ -125,7 +121,7 @@ function ErgToggleView({ ctx }: { readonly ctx: UiContext }) {
 function TargetPowerView({ ctx }: { readonly ctx: UiContext }) {
   const text = useMessages(ctx, messages);
   const target = useTarget(ctx);
-  const { halt, resumeWatts, ceiling } = useHalt(ctx);
+  const { halt, resumeWatts } = useHalt(ctx);
   const [focused, setFocused] = useState(false);
   // While the workout halts, the trainer rides the route: the widget shows the target the rider
   // goes back to, and how.
@@ -209,11 +205,6 @@ function TargetPowerView({ ctx }: { readonly ctx: UiContext }) {
       <div data-testid="value" style={{ fontSize: 44, fontWeight: 500, lineHeight: 1.1, opacity: halt?.state === 'halted' ? 0.6 : 1 }}>
         {watts === null ? '–' : text.watts(watts)}
       </div>
-      {ceiling !== undefined && (
-        <div data-testid="ceiling" style={{ fontSize: 13, opacity: 0.8 }}>
-          {text.ceiling(ceiling)}
-        </div>
-      )}
       {focused && (
         <div data-testid="keys" style={{ fontSize: 13, opacity: 0.8 }}>
           {text.keys}

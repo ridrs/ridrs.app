@@ -9,8 +9,8 @@ Feature: The workout halts while the rider cannot hold its power target
   at most 100 W (and never above the step's target) to the step's; it counts only at 55 rpm or
   more, and after its first 2 s it ends below 30 rpm or with no power. Then the workout runs on
   where it stood. The player looks every 250 ms; a measurement arrives after the look of the same
-  time. Without power and cadence the workout never halts. A spiral within 60 s after a countdown
-  lowers the step's target by 5 %, down to 80 %, until the next step.
+  time. Without power and cadence the workout never halts. The step's target is never lowered,
+  however often the workout halts.
 
   Background:
     Given the workout "Hard" for the workout player:
@@ -136,7 +136,7 @@ Feature: The workout halts while the rider cannot hold its power target
       | at    | target |
       | +60 s | off    |
 
-  Scenario: A spiral soon after a countdown lowers the step's target by 5 %, until the next step
+  Scenario: A spiral soon after a countdown keeps the step's full target
     Given "test-device" delivered power 300 W and cadence 90 rpm every 1 s for 20 seconds
     When "test-device" delivers power 0 W and cadence 0 rpm every 1 s for 10 more seconds
     And "test-device" delivers power 100 W and cadence 90 rpm every 1 s for 20 more seconds
@@ -144,12 +144,11 @@ Feature: The workout halts while the rider cannot hold its power target
     And "test-device" delivers power 300 W and cadence 90 rpm every 1 s for 15 more seconds
     Then the workout's halt was:
       | at       | halt               |
-      | +54.25 s | halted at 95 %     |
-      | +64.25 s | running at 95 %    |
-      | +66 s    | running            |
+      | +54.25 s | halted             |
+      | +64.25 s | running            |
     And the workout's target power was:
       | at       | target |
-      | +64.25 s | 285 W  |
+      | +64.25 s | 300 W  |
       | +66 s    | 150 W  |
 
   Scenario: A step without a power target never halts
