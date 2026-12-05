@@ -83,23 +83,14 @@ const CONTROLS_CSS = `
   color: var(--ridrs-text); cursor: pointer; }
 .as-control-icon { width: 24px; height: 24px; background: currentColor;
   mask: var(--icon) center / contain no-repeat; -webkit-mask: var(--icon) center / contain no-repeat; }
-/* A screen in a dialog over the ride (ADR 0098), drawn like the dialogs of the main screen. */
-.as-dialog { position: absolute; inset: 0; display: grid; place-items: center; padding: 40px;
-  background: rgb(4 8 16 / .66); backdrop-filter: blur(6px); }
+/* A screen in a dialog over the ride (ADR 0098): the kit's backdrop, frame and close (pv-dialog-*),
+   one size for the ride menu and the screens it opens, so it keeps its size between them. */
+.as-dialog { position: absolute; inset: 0; display: grid; place-items: center; padding: 40px; }
 .as-dialog[hidden] { display: none; }
-/* One frame for the ride menu and the screens it opens, so it keeps its size between them. */
-.as-dialog-panel { position: relative; display: flex; flex-direction: column; width: min(1400px, 100%);
-  height: min(880px, 100%); max-height: 100%; overflow: hidden; border: 1px solid var(--ridrs-line); border-radius: var(--ridrs-radius-lg);
-  background: var(--ridrs-bg); box-shadow: var(--ridrs-edge), 0 24px 64px rgb(0 0 0 / .5); }
+.as-dialog-panel { display: flex; flex-direction: column; width: min(1400px, 100%); height: min(880px, 100%);
+  max-height: 100%; }
 .as-dialog-panel:focus { outline: none; }
 .as-dialog-body { flex: 1 1 auto; display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; overflow: auto; }
-.as-dialog-close { position: absolute; top: 16px; right: 16px; z-index: 1; width: 40px; height: 40px;
-  padding: 0; border: 0; box-shadow: var(--ridrs-edge); border-radius: 50%; background: var(--ridrs-card-quiet);
-  color: var(--ridrs-text); cursor: pointer; }
-.as-dialog-close::before, .as-dialog-close::after { content: ""; position: absolute; top: 50%; left: 50%;
-  width: 16px; height: 2px; border-radius: 1px; background: currentColor; }
-.as-dialog-close::before { transform: translate(-50%, -50%) rotate(45deg); }
-.as-dialog-close::after { transform: translate(-50%, -50%) rotate(-45deg); }
 @media (max-width: 599px) {
   .as-dialog { padding: 0; }
   .as-dialog-panel { width: 100%; height: 100%; border: 0; border-radius: 0; }
@@ -192,7 +183,7 @@ function Dialog({
   return (
     // The backdrop is a pointer's way out of the settings and the devices; keys leave with Back.
     <div
-      className="as-dialog"
+      className="as-dialog pv-dialog-backdrop"
       role="dialog"
       aria-modal="true"
       hidden={!open}
@@ -202,9 +193,9 @@ function Dialog({
         if (closable && event.target === event.currentTarget) ctx.leave();
       }}
     >
-      <div ref={panel} className="as-dialog-panel" tabIndex={-1}>
+      <div ref={panel} className="as-dialog-panel pv-dialog-frame" tabIndex={-1}>
         {closable ? (
-          <button type="button" className="as-dialog-close" aria-label="Close" onClick={() => ctx.leave()} />
+          <button type="button" className="as-dialog-close pv-dialog-close" aria-label="Close" onClick={() => ctx.leave()} />
         ) : null}
         <div ref={container} className="as-dialog-body" />
       </div>

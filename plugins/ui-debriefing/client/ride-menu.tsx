@@ -25,6 +25,7 @@ import {
   workoutChartCapability,
   withoutBinned,
 } from '@ridrs/contracts';
+import { buttonClass } from '@ridrs/ui-preview';
 import type { UiCapabilityHandle, UiContext } from '@ridrs/ui-sdk';
 import { useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
 import { type SelectionFilter, type SelectionItem, SELECTION_CSS, SelectionView } from '@ridrs/ui-selection';
@@ -393,14 +394,14 @@ const Controls = memo(function Controls({
         <button
           ref={backButton}
           type="button"
-          className="rm-primary"
+          className={buttonClass('primary', 'lg', 'rm-primary')}
           data-focus="back"
           onClick={() => ctx.leave()}
         >
           <Icon src={ICONS.play} />
           {text.backToRide}
         </button>
-        <button type="button" className="rm-finish" onClick={onFinish}>
+        <button type="button" className={buttonClass('danger', 'lg', 'rm-finish')} onClick={onFinish}>
           <Icon src={ICONS.finish} />
           {text.finishRide}
         </button>

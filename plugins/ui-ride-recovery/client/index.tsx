@@ -7,6 +7,7 @@ import {
   recordingFinishService,
   recordingRecoverableState,
 } from '@ridrs/contracts';
+import { buttonClass } from '@ridrs/ui-preview';
 import { localizeNumber, type UiComponent, type UiContext } from '@ridrs/ui-sdk';
 import { useLanguage, useMessages } from '@ridrs/ui-sdk/react';
 import { useLayoutEffect, useRef, useState } from 'react';
@@ -21,9 +22,6 @@ const CSS = `
 .rr-title { font-size: 18px; font-weight: 500; }
 .rr-facts { color: var(--ridrs-text-muted); }
 .rr-actions { display: flex; gap: 12px; }
-.rr-button { padding: 10px 20px; border: 0; border-radius: var(--ridrs-radius); box-shadow: var(--ridrs-edge);
-  background: var(--ridrs-surface-raised); color: var(--ridrs-text); font: 500 var(--ridrs-size-body) var(--ridrs-font-text); cursor: pointer; }
-.rr-button.rr-primary { background: var(--ridrs-accent); box-shadow: none; color: var(--ridrs-accent-text); }
 `;
 
 function facts(ride: RecoverableRide, text: Messages, language: Language): string {
@@ -77,7 +75,7 @@ function InterruptedRideView({ ctx }: { readonly ctx: UiContext }) {
         <button
           ref={continueButton}
           type="button"
-          className="rr-button rr-primary"
+          className={buttonClass('primary')}
           disabled={asked}
           onClick={() => ask(() => ctx.call(recordingContinueService, { sessionId: ride.sessionId }))}
         >
@@ -85,7 +83,7 @@ function InterruptedRideView({ ctx }: { readonly ctx: UiContext }) {
         </button>
         <button
           type="button"
-          className="rr-button"
+          className={buttonClass()}
           disabled={asked}
           onClick={() => ask(() => ctx.call(recordingFinishService, { key: ride.sessionId }))}
         >

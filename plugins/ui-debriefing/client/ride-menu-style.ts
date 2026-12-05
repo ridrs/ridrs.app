@@ -29,8 +29,8 @@ export const RIDE_MENU_CSS = `
   column-gap: 20px; row-gap: 6px; padding: 0 56px 18px 0; }
 .rm-head::after { content: ""; position: absolute; left: 0; bottom: 0; width: 52px; height: 3px;
   background: var(--ridrs-accent); }
-.rm-head .rm-head-icon { width: 46px; height: 46px; }
-.rm-head h1 { margin: 0; font-size: 46px; line-height: 1; letter-spacing: .01em; }
+.rm-head .rm-head-icon { width: 40px; height: 40px; }
+.rm-head h1 { margin: 0; font-size: var(--ridrs-size-hero); line-height: 1; letter-spacing: .01em; }
 .rm-intro { grid-column: 2; margin: 0; color: var(--ridrs-text-muted); }
 .rm-close { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 40px; height: 40px;
   padding: 0; border: 0; border-radius: 50%; background: var(--ridrs-card-quiet); box-shadow: var(--ridrs-edge);
@@ -57,9 +57,9 @@ export const RIDE_MENU_CSS = `
 
 /* The controls, top to bottom; Back to ride above Finish ride, set apart at the foot. */
 .rm-controls { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: hidden auto; padding: 3px; }
-.rm-primary { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 56px; padding: 0 18px; border: 0;
-  border-radius: var(--ridrs-radius); background: var(--ridrs-accent); color: var(--ridrs-accent-text);
-  font: 700 18px var(--ridrs-font-text); white-space: nowrap; cursor: pointer; }
+/* Back to ride and Finish ride are the kit's lg buttons (primary, danger), their icon and words at the start. */
+.rm-primary, .rm-finish { justify-content: flex-start; gap: 12px; min-width: 0; padding: 0 18px; text-align: left;
+  white-space: nowrap; }
 .rm-card { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr) 20px; column-gap: 14px;
   align-items: start; width: 100%; padding: 14px 14px 12px 16px; border: var(--rm-edge);
   border-radius: var(--ridrs-radius); background: var(--rm-panel); color: inherit; font: inherit;
@@ -81,10 +81,6 @@ export const RIDE_MENU_CSS = `
 .rm-row > span:not(.rm-icon) { flex: 1; }
 .rm-finish-area { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px;
   margin-top: auto; padding-top: 14px; border-top: 1px solid var(--ridrs-line); }
-.rm-finish { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 56px; padding: 0 16px;
-  border: 1px solid rgb(255 90 110 / .55); border-radius: var(--ridrs-radius);
-  background: rgb(255 90 110 / .06); color: var(--ridrs-danger); font: 600 17px var(--ridrs-font-text);
-  text-align: left; white-space: nowrap; cursor: pointer; }
 
 /* The analysis: two zone panels side by side, then the chart and the stats (65 : 35). */
 .rm-analysis { display: grid; grid-template-rows: minmax(0, 1fr) minmax(0, 1.15fr); gap: 14px; min-height: 0; }

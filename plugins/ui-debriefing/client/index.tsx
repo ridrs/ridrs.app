@@ -30,6 +30,7 @@ import {
   uploadKey,
   withoutBinned,
 } from '@ridrs/contracts';
+import { buttonClass } from '@ridrs/ui-preview';
 import { localizeNumber, type UiComponent, type UiContext } from '@ridrs/ui-sdk';
 import { useLanguage, useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -66,16 +67,8 @@ const CSS = `
 .db-note { display: inline-flex; align-items: center; gap: 8px; margin: 0; color: ${COLORS.muted}; }
 .db-warn { color: ${COLORS.amber}; }
 .db-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-.db-button { padding: 12px 26px; border: 0; border-radius: var(--ridrs-radius);
-  background: var(--ridrs-surface-raised); box-shadow: var(--ridrs-edge); color: var(--ridrs-text);
-  font: 500 var(--ridrs-size-body) var(--ridrs-font-text); cursor: pointer; }
-.db-primary { background: ${COLORS.lime}; box-shadow: none; color: var(--ridrs-accent-text); font-weight: 600; }
-.db-save-hero { min-width: min(280px, 100%); min-height: 54px; padding: 15px 40px; font-size: 18px; font-weight: 600; }
-.db-delete { color: ${COLORS.red}; }
+.db-save-hero { min-width: min(280px, 100%); }
 .db-delete-row { display: flex; justify-content: flex-start; padding-top: 8px; border-top: 1px solid ${COLORS.line}; }
-.db-delete-small { padding: 6px 12px; background: transparent; box-shadow: none; color: ${COLORS.muted};
-  font-size: 13px; }
-.db-button:disabled { opacity: .5; cursor: default; }
 .db-section { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px;
   border-radius: var(--ridrs-radius-lg); background: var(--ridrs-card); box-shadow: var(--ridrs-edge); }
 .db-section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
@@ -98,8 +91,6 @@ const CSS = `
   border-radius: var(--ridrs-radius-lg); background: var(--ridrs-card); box-shadow: var(--ridrs-edge); }
 .db-confirm-title { margin: 0; font-size: 18px; font-weight: 600; color: var(--ridrs-text); }
 .db-more { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 14px; border-top: 1px solid ${COLORS.line}; }
-.db-quiet { padding: 8px 18px; background: transparent; box-shadow: var(--ridrs-edge); color: ${COLORS.muted};
-  font-size: 14px; }
 .db-spin { display: inline-block; width: 14px; height: 14px; border-radius: 50%;
   border: 2px solid rgb(255 255 255 / .2); border-top-color: ${COLORS.cyan}; animation: db-spin 1s linear infinite; }
 @keyframes db-spin { to { transform: rotate(360deg); } }
@@ -425,13 +416,13 @@ function DebriefingView({ ctx }: { readonly ctx: UiContext }) {
           <p className="db-confirm-title">{text.deleteQuestion}</p>
           <p className="db-note db-warn">{text.deleteWarning}</p>
           <div className="db-actions">
-            <button type="button" className="db-button db-delete" onClick={onDelete}>
+            <button type="button" className={buttonClass('danger')} onClick={onDelete}>
               {text.yes}
             </button>
             <button
               ref={noButton}
               type="button"
-              className="db-button"
+              className={buttonClass()}
               onClick={() => setConfirmDelete(false)}
             >
               {text.no}
@@ -444,7 +435,7 @@ function DebriefingView({ ctx }: { readonly ctx: UiContext }) {
             <button
               ref={save}
               type="button"
-              className="db-button db-primary db-save-hero"
+              className={buttonClass('primary', 'lg', 'db-save-hero')}
               disabled={saveDisabled}
               onClick={onSave}
             >
@@ -454,7 +445,7 @@ function DebriefingView({ ctx }: { readonly ctx: UiContext }) {
               <button
                 key={target.service}
                 type="button"
-                className="db-button"
+                className={buttonClass()}
                 disabled={target.state === 'connecting'}
                 onClick={() =>
                   ctx
@@ -470,7 +461,7 @@ function DebriefingView({ ctx }: { readonly ctx: UiContext }) {
               </button>
             ))}
             {tryAgain ? (
-              <button type="button" className="db-button" onClick={() => ctx.navigate(MAIN)}>
+              <button type="button" className={buttonClass()} onClick={() => ctx.navigate(MAIN)}>
                 {text.withoutUpload}
               </button>
             ) : null}
@@ -478,7 +469,7 @@ function DebriefingView({ ctx }: { readonly ctx: UiContext }) {
           <div className="db-delete-row">
             <button
               type="button"
-              className="db-button db-delete db-delete-small"
+              className={buttonClass('link', 'md', 'db-delete-small')}
               disabled={uploading || deleting}
               onClick={() => setConfirmDelete(true)}
             >
