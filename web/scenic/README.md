@@ -32,7 +32,7 @@ Cloudflare Worker with static assets and D1, as planned in `CLOUDFLARE-KONZEPT.m
 | `scripts/build.mjs` | `dist/` = site + MapLibre + ridrs fonts (`vendor/fonts`, from `@fontsource`, self-hosted, no Google Fonts) + `gpx/` (from `../export/routes`) + `sync/` (time-synced tracks) |
 | `scripts/lib/vangestel.mjs` | reads the Van Gestel catalog (`content/vangestel` of the repository) |
 | `scripts/lib/thumbnails.mjs` | web versions (640 and 1280 px JPEG) of a ride's big overlay picture |
-| `scripts/import.mjs` | `../export/` and the Van Gestel catalog → D1 upsert (SQL from `scripts/lib/import-sql.mjs`). Never touches editorial fields, manual fields or verified localizations; `--dry-run` only writes `build/import.sql` |
+| `scripts/import.mjs` | `../export/` and the Van Gestel catalog → D1 upsert (SQL from `scripts/lib/import-sql.mjs`). Never touches editorial fields, manual fields or verified localizations. Reads the video ids in D1 first and writes only rows that changed (D1's free plan allows 100,000 row writes a day; an unchanged re-import writes one row); `--dry-run` only writes `build/import.sql` |
 | `test/` | `node --test test/` (`pnpm test`): filters, URL, speed; route sync and level rules; import protection (node:sqlite with the migrations); JWT and dev bypass; admin API; Incyclist; video2gpx job and upload (`test/fixtures/video2gpx/`, shared with ridrs_app `apps/video2gpx/tests/atlas/fixtures/`) |
 | `scripts/lib/sync-sources.mjs` | Time-synced tracks; for now the video2gpx tracks of `catalog-web`, matched by YouTube id |
 

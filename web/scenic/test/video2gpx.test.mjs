@@ -268,3 +268,13 @@ test('track elevation: ascent, descent, range, steepest climb over 200 m and a p
   assert.ok(Math.abs(el.max_gradient - 5) < 0.2, String(el.max_gradient));
   assert.equal(trackElevation({ t: [0, 1], c: [[7, 45], [7.0001, 45]] }), null, 'no heights, no block');
 });
+
+test('a full D1 day (free plan row limit) answers 503 with a readable message, not "internal error"', async () => {
+  const { default: worker } = await import('../src/worker.js');
+  const limit = { prepare() { throw new Error("D1_ERROR: Your account has exceeded D1's free tier daily row write limit. Upgrade to a paid plan or wait until tomorrow (midnight UTC) to continue."); } };
+  const env = { DB: limit, BASE_PATH: '/scenic', ADMIN_DEV_EMAIL: 'editor@example.org' };
+  const res = await worker.fetch(new Request('http://localhost:8787/scenic/api/admin/videos/biFnJ3nC5XU/video2gpx', {
+    method: 'POST', headers: { origin: 'http://localhost:8787', 'content-type': 'application/json' }, body: '{}' }), env, null);
+  assert.equal(res.status, 503);
+  assert.match((await res.json()).error, /Tageslimit.*Mitternacht UTC/);
+});

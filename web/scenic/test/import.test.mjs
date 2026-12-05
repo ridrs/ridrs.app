@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildImportSql, MANUAL_VIDEO_COLS } from '../scripts/lib/import-sql.mjs';
 import { makeD1 } from './d1-shim.mjs';
+import { FTS_INSERT } from '../src/search-index.js';
 
 const video = (id, o = {}) => ({ video_id: id, channel_id: 'UCaaaaaaaaaaaaaaaaaaaaaa', region: 'Alps', place: 'Bormio', lat: 46.5, lon: 10.4,
   position_exact: true, country: 'IT', country_name: 'Italien', footage: 'real', topics: [], tech: null, exported_at: '2026-11-18',
@@ -12,10 +13,14 @@ const video = (id, o = {}) => ({ video_id: id, channel_id: 'UCaaaaaaaaaaaaaaaaaa
   route: { distance_km: 20, method: 'osrm_waypoints', line: [[46.5, 10.4], [46.6, 10.5]], creator_links: [], check: null,
     elevation: { ascent_m: 100, descent_m: 50, profile: [[0, 1200], [20, 1300]], source: 'copernicus_glo30' }, roads: { class_share: { primary: 1 }, surface_share: { asphalt: 1 } } },
   ...o });
-const run = (db, videos, sync = new Map()) => {
-  const { sql } = buildImportSql({ videos, yt: new Map(), sync, today: '2026-11-18', at: 'x' });
+// `existing`: the videos already in D1, as scripts/import.mjs reads them before it builds the SQL.
+const run = (db, videos, sync = new Map(), today = '2026-11-18') => {
+  const existing = db.raw.prepare('SELECT video_id, source FROM video').all().map((r) => ({ ...r }));
+  const { sql } = buildImportSql({ videos, yt: new Map(), sync, existing, today, at: 'x' });
   db.raw.exec(sql.join('\n'));
 };
+/** Rows the import wrote (D1 bills every row written; the free plan allows 100,000 a day). */
+const writes = (db, f) => { const n = () => row(db, 'SELECT total_changes() n').n; const a = n(); f(); return n() - a; };
 const row = (db, sql, ...a) => db.raw.prepare(sql).get(...a);
 
 test('import keeps manual fields, editorial fields, manual routes and localizations', () => {
@@ -81,4 +86,36 @@ test('every manual video column is protected', () => {
   run(db, [video('AAAAAAAAAAA', { region: 'Y', country: 'AT', country_name: 'Österreich' })]);
   const a = row(db, "SELECT region, country, country_name FROM video WHERE video_id = 'AAAAAAAAAAA'");
   assert.deepEqual({ ...a }, { region: 'X', country: 'CH', country_name: 'Schweiz' });
+});
+
+test('an import of unchanged data writes nothing but its own run row, even on a later day', () => {
+  const db = makeD1();
+  const all = ['AAAAAAAAAAA', 'BBBBBBBBBBB', 'CCCCCCCCCCC'].map((id) => video(id, { tech: { max_height: 2160, fps: 60, codecs: ['vp9'] } }));
+  run(db, all, new Map([['BBBBBBBBBBB', { method: 'video2gpx', tStart: 1, tEnd: 99, hash: 'h' }]]));
+  // a manual place as the admin sets it (src/admin.js): value, manual_field row, search row
+  db.raw.exec(`INSERT INTO manual_field (video_id, field) VALUES ('AAAAAAAAAAA', 'place'); UPDATE video SET place = 'Hand' WHERE video_id = 'AAAAAAAAAAA';
+    DELETE FROM video_fts WHERE video_id = 'AAAAAAAAAAA'; ${FTS_INSERT} WHERE v.video_id = 'AAAAAAAAAAA';`);
+  const n = writes(db, () => run(db, all, new Map([['BBBBBBBBBBB', { method: 'video2gpx', tStart: 1, tEnd: 99, hash: 'h' }]]), '2026-11-19'));
+  assert.equal(n, 1, 'only the import_run row');
+  assert.equal(row(db, "SELECT place FROM video WHERE video_id = 'AAAAAAAAAAA'").place, 'Hand');
+});
+
+test('an import writes only the rows that changed and keeps the search index right', () => {
+  const db = makeD1();
+  const all = ['AAAAAAAAAAA', 'BBBBBBBBBBB', 'CCCCCCCCCCC'].map((id) => video(id));
+  const full = writes(db, () => run(db, all));
+  const next = [video('AAAAAAAAAAA', { place: 'Gavia' }), all[1], video('CCCCCCCCCCC', { route: { ...all[2].route, roads: { class_share: { primary: 0.5, secondary: 0.5 }, surface_share: { asphalt: 1 } } } })];
+  const n = writes(db, () => run(db, next, new Map(), '2026-11-19'));
+  // video A, its search row (FTS5 writes a few internal rows), C's road shares (primary updated, secondary inserted), import_run
+  assert.ok(n < full && n > 1, `${n} rows written, the first import wrote ${full}`);
+  assert.equal(row(db, "SELECT count(*) n FROM video_fts WHERE video_fts MATCH 'Gavia'").n, 1);
+  assert.equal(row(db, "SELECT count(*) n FROM video_fts WHERE video_fts MATCH 'Bormio'").n, 2);
+  assert.equal(row(db, 'SELECT count(*) n FROM video_fts').n, 3);
+  assert.equal(row(db, "SELECT updated_at FROM video WHERE video_id = 'AAAAAAAAAAA'").updated_at, '2026-11-19');
+  assert.equal(row(db, "SELECT updated_at FROM video WHERE video_id = 'BBBBBBBBBBB'").updated_at, '2026-11-18');
+  assert.deepEqual(db.raw.prepare("SELECT value, share FROM route_road WHERE video_id = 'CCCCCCCCCCC' AND dim = 'class' ORDER BY value").all().map((r) => ({ ...r })),
+    [{ value: 'primary', share: 0.5 }, { value: 'secondary', share: 0.5 }]);
+  // a road class that left the route is removed
+  writes(db, () => run(db, [next[0], next[1], all[2]], new Map(), '2026-11-20'));
+  assert.equal(row(db, "SELECT count(*) n FROM route_road WHERE video_id = 'CCCCCCCCCCC' AND dim = 'class'").n, 1);
 });

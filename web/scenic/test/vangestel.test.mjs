@@ -24,8 +24,9 @@ const yt = (id) => ({ video_id: id, channel_id: 'UCcccccccccccccccccccccc', regi
   country: 'IT', country_name: 'Italien', footage: 'real', topics: [], tech: null, exported_at: '2026-11-21',
   localization: { level: 2, key: 'anchored', rules_version: 0 },
   route: { distance_km: 1, method: 'osrm_waypoints', line: [[45, 7], [45, 7.01]], creator_links: [], check: null, elevation: null, roads: null } });
-const importSql = ({ videos = [yt(YT)], rides = loadVanGestel(VG) } = {}) =>
-  buildImportSql({ videos, yt: new Map(), sync: new Map(), rides, today: '2026-11-21', at: 'x' }).sql.join('\n');
+// `DB`: the videos it holds are the `existing` that scripts/import.mjs reads before an import.
+const importSql = ({ videos = [yt(YT)], rides = loadVanGestel(VG), DB = null } = {}) => buildImportSql({ videos, yt: new Map(), sync: new Map(), rides,
+  existing: DB ? DB.raw.prepare('SELECT video_id, source FROM video').all() : [], today: '2026-11-21', at: 'x' }).sql.join('\n');
 
 // Static assets as wrangler serves them from dist/scenic: vg/<slug>/… from the test catalog.
 const ASSETS = { fetch: async (req) => {
@@ -97,9 +98,9 @@ test('import: a Van Gestel route becomes a video of its source with route, ride 
 
 test('import: without the catalog folder the Van Gestel rows stay; a route that left the catalog goes', () => {
   const { DB, row } = setup();
-  DB.raw.exec(importSql({ rides: null }));
+  DB.raw.exec(importSql({ rides: null, DB }));
   assert.equal(row('SELECT site_published FROM video WHERE video_id = ?', ID).site_published, 1);
-  DB.raw.exec(importSql({ rides: [] }));
+  DB.raw.exec(importSql({ rides: [], DB }));
   assert.equal(row('SELECT count(*) n FROM video WHERE video_id = ?', ID).n, 0);
   assert.equal(row('SELECT count(*) n FROM ride_package').n, 0);
   assert.equal(row('SELECT count(*) n FROM video WHERE video_id = ?', YT).n, 1);

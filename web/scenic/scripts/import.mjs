@@ -6,7 +6,9 @@
 // upserted; editorial fields (stars, editor_note, editors_pick, hidden), every field set by hand in the
 // admin (manual_field: place, region, pin, country, route, localization, sync) and a localization that a
 // person verified (verified_at set) are never overwritten. The SQL is built in lib/import-sql.mjs.
-//   node scripts/import.mjs --dry-run  -> only writes build/import.sql
+//   node scripts/import.mjs --dry-run  -> only writes build/import.sql (without reading D1: videos that left are not removed)
+// It reads the video ids D1 holds first, so the SQL removes the ones that left the export without a scratch table, and it
+// writes only rows that changed (D1's free plan allows 100,000 row writes a day; a full rewrite took most of them).
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,7 +29,18 @@ const sync = new Map(loadSyncTracks(RIDRS).map((t) => [t.videoId, t]));
 const rides = loadVanGestel(VANGESTEL); // null without the folder: the Van Gestel rows stay as they are
 console.log(rides ? `Van Gestel: ${rides.length} rides from ${VANGESTEL}` : `Van Gestel: no catalog in ${VANGESTEL}, rides left as they are`);
 
-const { sql, routes, channels: channelCount, countries } = buildImportSql({ videos, yt, sync, rides, today });
+const target = remote ? ['--remote'] : ['--local', '--persist-to', STATE];
+const dryRun = process.argv.includes('--dry-run');
+/** The videos D1 holds now ([{video_id, source}]): a read, no write. */
+const readExisting = () => {
+  const out = execFileSync('npx', ['wrangler', 'd1', 'execute', 'ridrs-scenic', ...target, '--json', '--command', 'SELECT video_id, source FROM video'],
+    { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'inherit'] });
+  return JSON.parse(out.slice(out.indexOf('[')))[0].results;
+};
+const existing = dryRun ? [] : readExisting();
+console.log(dryRun ? 'dry run: D1 not read' : `D1 holds ${existing.length} videos`);
+
+const { sql, routes, channels: channelCount, countries } = buildImportSql({ videos, yt, sync, existing, rides, today });
 
 mkdirSync(join(ROOT, 'build'), { recursive: true });
 const file = join(ROOT, 'build/import.sql');
@@ -36,5 +49,5 @@ console.log(`build/import.sql: ${videos.length} videos, ${routes} routes, ${chan
 const withCountry = videos.length - (countries.get(null) ?? 0);
 console.log(`country: ${withCountry} of ${videos.length} videos (${(100 * withCountry / videos.length).toFixed(1)} %), ${countries.size - (countries.has(null) ? 1 : 0)} countries; top: ${
   [...countries].filter(([c]) => c).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([c, n]) => `${c} ${n}`).join(', ')}`);
-if (process.argv.includes('--dry-run')) process.exit(0);
-execFileSync('npx', ['wrangler', 'd1', 'execute', 'ridrs-scenic', ...(remote ? ['--remote'] : ['--local', '--persist-to', STATE]), '--file', file, '--yes'], { cwd: ROOT, stdio: 'inherit' });
+if (dryRun) process.exit(0);
+execFileSync('npx', ['wrangler', 'd1', 'execute', 'ridrs-scenic', ...target, '--file', file, '--yes'], { cwd: ROOT, stdio: 'inherit' });

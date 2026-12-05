@@ -434,6 +434,10 @@ export default {
     } catch (err) {
       if (err instanceof HttpError) return ajson({ ...err.extra, error: err.message }, err.status);
       console.error(err);
+      // D1's free plan: 100,000 row writes (and 5 million reads) a day, reset at midnight UTC. Say so instead of "internal error".
+      if (/D1.*daily row (write|read) limit/i.test(String(err?.message))) {
+        return ajson({ error: 'Das Tageslimit der Datenbank (Cloudflare D1, kostenloser Plan) ist erreicht. Ab Mitternacht UTC geht es wieder.', code: 'd1_daily_limit' }, 503);
+      }
       return json({ error: 'internal error' }, { status: 500, maxAge: 0 });
     }
     return env.ASSETS.fetch(request);
