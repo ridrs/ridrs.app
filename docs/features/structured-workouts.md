@@ -6,7 +6,7 @@
 
 - **Workouts from anywhere.** ridrs imports ZWO, ERG, MRC, FIT, TCX and intervals.icu workouts, by drag and drop or from the intervals.icu plan, and exports them to the same formats.
 - **Nothing is lost on the way.** A workout in watts stays in watts, a zone target stays a zone, a range stays a range and a ramp stays a ramp. Exporting to the format it came from gives back what the source held.
-- **A built-in catalogue** of 16 workouts, from recovery to VO2max and openers, licensed CC-BY-SA-4.0. The rider's own workouts live beside them, made in an editor with a live chart.
+- **A built-in catalogue** of 16 workouts, from recovery to VO2max and openers, licensed CC-BY-SA-4.0. The rider's own workouts live beside them, made in an editor with a live chart: the steps as a compact tree with blocks inside blocks, the selected step or block edited beside it, walked and rearranged by mouse or keyboard ([ADR 0151](../decisions/0151-workout-editor-tree-and-inspector.md)).
 - **ERG that knows the workout.** The trainer holds each step's target. A ramp ramps, % FTP and zones become watts from the athlete profile of the moment the ride starts.
 - **A workout that waits.** A rider who stops pedalling in ERG, to drink or because the interval was too hard, is not left facing a wall of resistance. The workout halts, the trainer lets go, and a countdown eases back into the step.
 - **Tabata to music.** A tabata step can carry a song, and the workout follows the song's beat.

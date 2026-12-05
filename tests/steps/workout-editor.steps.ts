@@ -26,22 +26,19 @@ const editor = (world: RidrsWorld) => within(ui(world)).getByTestId('workout-edi
 const details = (world: RidrsWorld) => within(ui(world)).getByTestId('workout-details');
 const plain = (text: string | null | undefined) => (text ?? '').replace(/\s+/g, ' ').trim();
 
-/** The `li` of every step of the editor, in the order of the list (a block before its steps). */
+/** The `li` of every step of the tree, in the order of the tree (a block before its steps). */
 const items = (world: RidrsWorld) => [
   ...editor(world).querySelectorAll<HTMLElement>('[data-testid="workout-editor-step"]'),
 ];
+/** The row of a step: its tree item, without the steps of a block. */
 const rowOf = (item: HTMLElement) => item.firstElementChild as HTMLElement;
 const input = (row: Element, field: string) =>
   row.querySelector<HTMLInputElement>(`[data-field="${field}"]`);
+const shown = (row: Element, field: string) =>
+  plain(row.querySelector(`[data-field="${field}"]`)?.textContent);
 
-/** The name a step goes by: a block's heading, a step's name or what its field suggests. */
-function titleOf(item: HTMLElement): string {
-  const row = rowOf(item);
-  const block = row.querySelector('[data-field="block"]');
-  if (block) return plain(block.textContent);
-  const name = input(row, 'name');
-  return name?.value || name?.placeholder || '';
-}
+/** The name a step goes by in the tree: a block's heading, a step's name or its kind. */
+const titleOf = (item: HTMLElement): string => shown(rowOf(item), 'title');
 
 function listed(world: RidrsWorld, title: string): HTMLElement {
   const found = items(world).find((item) => titleOf(item) === title);
@@ -56,12 +53,57 @@ function listed(world: RidrsWorld, title: string): HTMLElement {
 const itemTitled = (world: RidrsWorld, title: string): Promise<HTMLElement> =>
   waitFor(() => listed(world, title));
 
-/** The target of a row: the numbers of its power fields, "50–75" for a ramp, "100" for a steady step. */
+/** The numbers of a step's target: "50–75" for a ramp or a range, "100" for a steady step. */
 const targetOf = (row: Element) =>
-  [...row.querySelectorAll<HTMLInputElement>('[data-field^="power-"]')]
-    .map((each) => each.value)
-    .join('–');
-const durationOf = (row: Element) => input(row, 'duration')?.value ?? '';
+  row.querySelector('[data-field="target"]')?.getAttribute('data-numbers') ?? '';
+const durationOf = (row: Element) => shown(row, 'duration');
+/** What a row says about its length and its target: a step's own, or a block's over its rounds. */
+const lengthOf = (row: Element) => shown(row, 'duration') || shown(row, 'block-duration');
+const targetTextOf = (row: Element) => shown(row, 'target') || shown(row, 'block-target');
+
+const inspector = (world: RidrsWorld) =>
+  within(editor(world)).getByTestId('workout-editor-inspector');
+
+/** Selects a step by a click on its row, as a pointer does. */
+async function select(world: RidrsWorld, title: string): Promise<HTMLElement> {
+  const row = rowOf(await itemTitled(world, title));
+  fireEvent.click(row);
+  await world.settle();
+  return row;
+}
+
+/** A field of the inspector, set as a person sets it: typed, chosen or pressed. */
+function setField(world: RidrsWorld, field: string, value: string) {
+  const control = editor(world).querySelector<HTMLElement>(
+    `[data-testid="workout-editor-inspector"] [data-field="${field}"]`,
+  );
+  assert.ok(control, `The inspector has no field "${field}"`);
+  if (control.getAttribute('role') === 'radiogroup') {
+    const option = control.querySelector<HTMLElement>(`[data-value="${value}"]`);
+    assert.ok(option, `The field "${field}" has no choice "${value}"`);
+    fireEvent.click(option);
+    return;
+  }
+  fireEvent.change(control, { target: { value } });
+}
+
+/** A button of a row, or else an entry of the row's menu, by its text or its label. */
+async function pressOnRow(world: RidrsWorld, row: HTMLElement, label: string, title: string) {
+  const named = (each: Element) =>
+    plain(each.textContent) === label ||
+    (each.getAttribute('aria-label') ?? '').startsWith(`${label}:`);
+  const direct = [...row.querySelectorAll('button')].find(named);
+  if (direct) {
+    fireEvent.click(direct);
+    return;
+  }
+  const opener = within(row).getByTestId('workout-editor-menu');
+  fireEvent.click(opener);
+  await world.settle();
+  const entry = [...row.querySelectorAll('[role="menuitem"]')].find(named);
+  assert.ok(entry, `The step "${title}" has no button or menu entry "${label}"`);
+  fireEvent.click(entry);
+}
 
 Given(
   'the ridrs plugins {string} with the workout editor fixtures',
@@ -141,9 +183,8 @@ When(
 When(
   'I set {string} of the step {string} to {string} in the workout editor',
   async function (this: RidrsWorld, field: string, title: string, value: string) {
-    const control = input(rowOf(await itemTitled(this, title)), field);
-    assert.ok(control, `The step "${title}" has no field "${field}"`);
-    fireEvent.change(control, { target: { value } });
+    await select(this, title);
+    setField(this, field, value);
     await this.settle();
   },
 );
@@ -151,14 +192,7 @@ When(
 When(
   'I press {string} on the step {string} in the workout editor',
   async function (this: RidrsWorld, label: string, title: string) {
-    const row = rowOf(await itemTitled(this, title));
-    const button = [...row.querySelectorAll('button')].find(
-      (each) =>
-        plain(each.textContent) === label ||
-        (each.getAttribute('aria-label') ?? '').startsWith(`${label}:`),
-    );
-    assert.ok(button, `The step "${title}" has no button "${label}"`);
-    fireEvent.click(button);
+    await pressOnRow(this, rowOf(await itemTitled(this, title)), label, title);
     await this.settle();
   },
 );
@@ -439,3 +473,135 @@ Then(
     );
   },
 );
+
+When(
+  'I select the step {string} in the workout editor',
+  async function (this: RidrsWorld, title: string) {
+    await select(this, title);
+  },
+);
+
+When(
+  'I press Alt+{word} on the step {string} in the workout editor',
+  async function (this: RidrsWorld, key: string, title: string) {
+    const row = await select(this, title);
+    fireEvent.keyDown(row, { key, altKey: true });
+    await this.settle();
+  },
+);
+
+When(
+  'I press {word} in the step tree of the workout editor',
+  async function (this: RidrsWorld, key: string) {
+    const tree = within(editor(this)).getByTestId('workout-editor-steps');
+    const active = document.activeElement;
+    const target =
+      active instanceof HTMLElement && tree.contains(active)
+        ? active
+        : tree.querySelector<HTMLElement>('[role="treeitem"][aria-selected="true"]');
+    assert.ok(target, 'No step of the tree is focused or selected');
+    fireEvent.keyDown(target, { key });
+    await this.settle();
+  },
+);
+
+Then(
+  'the step {string} is selected and focused in the workout editor',
+  async function (this: RidrsWorld, title: string) {
+    await waitFor(() => {
+      const row = rowOf(listed(this, title));
+      assert.equal(row.getAttribute('aria-selected'), 'true', `"${title}" is not selected`);
+      assert.equal(document.activeElement, row, `"${title}" does not have the focus`);
+    });
+  },
+);
+
+Then('the workout editor shows the rows:', async function (this: RidrsWorld, table: DataTable) {
+  await waitFor(() => {
+    const rows = items(this).map((item) => {
+      const row = rowOf(item);
+      return {
+        number: shown(row, 'number'),
+        step: titleOf(item),
+        length: lengthOf(row),
+        target: targetTextOf(row),
+      };
+    });
+    assert.deepEqual(rows, table.hashes());
+  });
+});
+
+Then(
+  'the workout editor shows the row {string} with the target {string}',
+  async function (this: RidrsWorld, title: string, target: string) {
+    await waitFor(() => assert.equal(targetTextOf(rowOf(listed(this, title))), target));
+  },
+);
+
+Then(
+  'the workout editor lists the steps in the order {string}',
+  async function (this: RidrsWorld, titles: string) {
+    await waitFor(() =>
+      assert.deepEqual(
+        items(this).map(titleOf),
+        titles.split(',').map((each) => each.trim()),
+      ),
+    );
+  },
+);
+
+Then(
+  'the step {string} is numbered {string} in the workout editor',
+  async function (this: RidrsWorld, title: string, number: string) {
+    await waitFor(() => assert.equal(shown(rowOf(listed(this, title)), 'number'), number));
+  },
+);
+
+Then(
+  'the step tree of the workout editor holds no input fields',
+  async function (this: RidrsWorld) {
+    const tree = within(editor(this)).getByTestId('workout-editor-steps');
+    assert.equal(tree.querySelectorAll('input, select, textarea').length, 0);
+  },
+);
+
+/** The fields the inspector offers, by their `data-field`. */
+const fieldsOf = (world: RidrsWorld) =>
+  [...inspector(world).querySelectorAll('[data-field]')]
+    .map((each) => each.getAttribute('data-field') ?? '')
+    .filter((field) => field !== 'inspector-title');
+
+Then(
+  'the inspector of the workout editor shows the workout with the fields {string}',
+  async function (this: RidrsWorld, fields: string) {
+    await waitFor(() => {
+      assert.equal(inspector(this).getAttribute('data-subject'), 'workout');
+      assert.deepEqual(
+        fieldsOf(this),
+        fields.split(',').map((each) => each.trim()),
+      );
+    });
+  },
+);
+
+Then(
+  'the inspector of the workout editor shows {string} with the fields {string}',
+  async function (this: RidrsWorld, title: string, fields: string) {
+    await waitFor(() => {
+      assert.equal(shown(inspector(this), 'inspector-title'), title);
+      assert.deepEqual(
+        fieldsOf(this),
+        fields.split(',').map((each) => each.trim()),
+      );
+    });
+  },
+);
+
+Then('the workout editor says {string}', async function (this: RidrsWorld, status: string) {
+  await waitFor(() =>
+    assert.equal(
+      plain(within(editor(this)).getByTestId('workout-editor-status').textContent),
+      status,
+    ),
+  );
+});

@@ -7,8 +7,10 @@
  * chart highlights, a cyan edge: no element looks focused unless it is (AGENTS.md rule 12).
  */
 const CSS = `
-.wd-page { box-sizing: border-box; display: flex; flex-direction: column; gap: 18px; max-width: 760px;
-  margin: 0 auto; padding: 24px; color: var(--ridrs-text); font: 500 15px var(--ridrs-font-text); }
+.wd-page { box-sizing: border-box; display: flex; flex-direction: column; gap: 18px; width: 100%;
+  padding: 24px; color: var(--ridrs-text); font: 500 15px var(--ridrs-font-text); }
+/* The editor brings its own margins. */
+.wd-page.wd-editing { padding: 0; }
 .wd-page h2 { margin: 0 0 8px; font-size: 15px; color: var(--ridrs-text-muted); }
 .wd-back { align-self: flex-start; padding: 8px 18px; border: 1.5px solid var(--ridrs-line);
   border-radius: var(--ridrs-radius-pill); background: var(--ridrs-surface); color: inherit; font: inherit; cursor: pointer; }

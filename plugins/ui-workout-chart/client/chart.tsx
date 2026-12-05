@@ -12,6 +12,7 @@ import {
   type KeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
+  useCallback,
   useEffect,
   useId,
   useMemo,
@@ -31,7 +32,7 @@ const SIZES = {
   micro: { width: 72, height: 18 },
   mini: { width: 240, height: 56 },
   full: { width: 720, height: 180 },
-  edit: { width: 720, height: 220 },
+  edit: { width: 720, height: 150 },
   hud: { width: 360, height: 56 },
 } as const;
 const DEFAULT_ZONE_COUNT = 7;
@@ -56,9 +57,11 @@ const layouts = new Map<string, WorkoutLayout>();
 export function cachedLayout(
   input: Pick<ChartInput, 'workout' | 'athlete'>,
   variant: 'micro' | 'mini' | 'full' | 'edit' | 'hud',
+  drawWidth?: number,
 ): WorkoutLayout {
-  const { width, height } = SIZES[variant];
-  const key = JSON.stringify([input.workout, input.athlete, variant]);
+  const { height } = SIZES[variant];
+  const width = drawWidth ?? SIZES[variant].width;
+  const key = JSON.stringify([input.workout, input.athlete, variant, width]);
   const known = layouts.get(key);
   if (known) return known;
   const layout = layoutWorkout(input.workout, {
@@ -70,6 +73,36 @@ export function cachedLayout(
   if (layouts.size >= CACHE_LIMIT) layouts.delete(layouts.keys().next().value as string);
   layouts.set(key, layout);
   return layout;
+}
+
+/** The full chart draws at least this wide, in SVG units; below it, it scales down. */
+const MIN_DRAW_WIDTH = 320;
+
+/**
+ * The width a full chart draws at: its own width in CSS pixels less the margins, so a wide chart
+ * keeps its height and its text size instead of growing with the window. Unmeasured (no layout,
+ * as in tests) it is the variant's fixed width.
+ */
+function useDrawWidth(enabled: boolean): [(element: HTMLElement | null) => void, number | undefined] {
+  const [width, setWidth] = useState<number>();
+  const observer = useRef<ResizeObserver>(undefined);
+  const measure = useCallback((element: HTMLElement | null) => {
+    observer.current?.disconnect();
+    observer.current = undefined;
+    if (!enabled || !element || typeof ResizeObserver === 'undefined') return;
+    const update = () => {
+      const box = element.getBoundingClientRect().width;
+      if (box <= 0) return;
+      // In steps of 8 px, so a resize lays the workout out again only now and then.
+      const next = Math.max(MIN_DRAW_WIDTH, Math.round((box - MARGIN.left - MARGIN.right) / 8) * 8);
+      setWidth((known) => (known === next ? known : next));
+    };
+    observer.current = new ResizeObserver(update);
+    observer.current.observe(element);
+    update();
+  }, [enabled]);
+  useEffect(() => () => observer.current?.disconnect(), []);
+  return [measure, width];
 }
 
 const path = (points: readonly ChartPoint[]) =>
@@ -129,7 +162,8 @@ export interface StepChange {
 /** The chart: an SVG drawn from `layoutWorkout`; all maths is in `@ridrs/workout`. */
 export function Chart({ input, text, onStepFocused, onStepChanged }: Props): ReactNode {
   const variant = variantOf(input.variant);
-  const layout = cachedLayout(input, variant);
+  const [measure, drawWidth] = useDrawWidth(variant === 'full' || variant === 'edit');
+  const layout = cachedLayout(input, variant, drawWidth);
   const patternId = `wc-hatch-${useId().replace(/\W/g, '')}`;
   const zones = input.athlete?.powerZones ?? defaultPowerZones();
   const zoneCount = zones.length || DEFAULT_ZONE_COUNT;
@@ -147,6 +181,8 @@ export function Chart({ input, text, onStepFocused, onStepChanged }: Props): Rea
         patternId={patternId}
         zoneCount={zoneCount}
         hint={hint}
+        measure={measure}
+        width={drawWidth ?? SIZES[variant].width}
         onStepFocused={onStepFocused}
         {...(onStepChanged ? { onStepChanged } : {})}
       />
@@ -293,10 +329,14 @@ function FullChart({
   patternId,
   zoneCount,
   hint,
+  measure,
+  width,
   onStepFocused,
   onStepChanged,
   variant,
 }: Props & {
+  readonly measure: (element: HTMLElement | null) => void;
+  readonly width: number;
   readonly variant: 'full' | 'edit';
   readonly layout: WorkoutLayout;
   readonly description: string;
@@ -304,7 +344,7 @@ function FullChart({
   readonly zoneCount: number;
   readonly hint: string | undefined;
 }) {
-  const { width, height } = SIZES[variant];
+  const { height } = SIZES[variant];
   const editing = variant === 'edit';
   const athlete = input.athlete;
   const zones = athlete?.powerZones ?? defaultPowerZones();
@@ -401,7 +441,7 @@ function FullChart({
   let barX = 0;
 
   return (
-    <div className="wc" data-testid="workout-chart" data-variant={variant} data-zoned={layout.zoned}>
+    <div ref={measure} className="wc" data-testid="workout-chart" data-variant={variant} data-zoned={layout.zoned}>
       <svg
         ref={svg}
         role="group"

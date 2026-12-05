@@ -275,6 +275,33 @@ export function nudgeStep(workout: Workout, id: string, direction: -1 | 1): Work
   return moveStep(workout, id, place.parent, direction === 1 ? to + 1 : to);
 }
 
+/** The list that holds a step: the top list or the steps of a repeat. */
+const listOf = (workout: Workout, parent: string | undefined): readonly WorkoutStep[] =>
+  parent === undefined ? workout.steps : ((findStep(workout.steps, parent) as WorkoutRepeat | undefined)?.steps ?? []);
+
+/** Whether the step right before this one in its list is a block it can move into. */
+export function canMoveIntoBlockAbove(workout: Workout, id: string): boolean {
+  const place = locate(workout, id);
+  return place !== undefined && place.index > 0 && listOf(workout, place.parent)[place.index - 1]?.kind === 'repeat';
+}
+
+/** Moves a step to the end of the block right before it in its list; else changes nothing. */
+export function moveIntoBlockAbove(workout: Workout, id: string): Workout {
+  const place = locate(workout, id);
+  if (!place || !canMoveIntoBlockAbove(workout, id)) return workout;
+  const block = listOf(workout, place.parent)[place.index - 1] as WorkoutRepeat;
+  return moveStep(workout, id, block.id, block.steps.length);
+}
+
+/** Moves a step out of its block, right behind the block; a step at the top stays. */
+export function moveOutOfBlock(workout: Workout, id: string): Workout {
+  const place = locate(workout, id);
+  if (!place || place.parent === undefined) return workout;
+  const outer = locate(workout, place.parent);
+  if (!outer) return workout;
+  return moveStep(workout, id, outer.parent, outer.index + 1);
+}
+
 /** Wraps a step in a repeat that runs it twice; returns the repeat's id. */
 export function wrapInRepeat(workout: Workout, id: string): { workout: Workout; repeat?: string } {
   if (!findStep(workout.steps, id)) return { workout };
@@ -356,6 +383,38 @@ export function setPower(step: WorkoutInterval, field: PowerField, typed: number
       : field === 'to'
         ? { ...target, end: { low: value, high: value } }
         : { ...target, start: { ...target.start, [field]: value } };
+  return { ...step, effort: { ...step.effort, primary: next } };
+}
+
+/** How far a range opens around a steady value, by unit: a zone is one zone wide. */
+const RANGE_HALF: Record<EditableUnit, number> = { 'percent-ftp': 5, watts: 10, 'power-zone': 0 };
+
+/**
+ * Changes the shape of the power target and keeps its numbers where they fit: a steady value
+ * opens to a range around it or to a ramp from and to it; a range becomes a ramp from its low to
+ * its high end and back; a range or a ramp becomes steady at its middle or its start.
+ */
+export function setShape(step: WorkoutInterval, shape: PowerShape): WorkoutInterval {
+  const target = powerTargetOf(step);
+  if (!target || step.effort.kind !== 'target' || shapeOf(target) === shape) return step;
+  const was = shapeOf(target);
+  const point = (value: number) => ({ low: value, high: value });
+  const { end: _end, ...rest } = target;
+  const first = target.start.low;
+  const last = target.end?.low ?? target.start.high;
+  let next: WorkoutTarget;
+  if (shape === 'steady') {
+    next = { ...rest, start: point(was === 'range' ? Math.round((target.start.low + target.start.high) / 2) : first) };
+  } else if (shape === 'ramp') {
+    next = { ...rest, start: point(first), end: point(last) };
+  } else if (was === 'steady') {
+    const half = RANGE_HALF[target.unit];
+    next = target.unit === 'power-zone'
+      ? { ...rest, start: { low: first, high: first + 1 } }
+      : { ...rest, start: { low: Math.max(0, first - half), high: first + half } };
+  } else {
+    next = { ...rest, start: { low: Math.min(first, last), high: Math.max(first, last) } };
+  }
   return { ...step, effort: { ...step.effort, primary: next } };
 }
 

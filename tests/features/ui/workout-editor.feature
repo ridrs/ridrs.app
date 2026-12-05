@@ -60,7 +60,7 @@ Feature: The workout editor
     And I select the step "a" in the workout editor chart
     And I drag the "duration" handle of the step "a" in the workout editor chart by 10 across and 0 down
     Then the workout editor lists the step "On" with the duration "4:30" and the target "100"
-    When I drag the "power" handle of the step "a" in the workout editor chart by 0 across and -20 down
+    When I drag the "power" handle of the step "a" in the workout editor chart by 0 across and -14 down
     Then the workout editor lists the step "On" with the duration "4:30" and the target "114"
 
   Scenario: A drag in the chart is one step to undo
@@ -238,3 +238,110 @@ Feature: The workout editor
     And I set "power-from" of the step "Aufwärmen" to "350" in the workout editor
     Then the workout editor shows the error "350 % FTP liegt über 300 %." at the step "Aufwärmen"
     And the workout editor has the buttons "Rückgängig, Wiederholen, Speichern, Abbrechen"
+
+  # The tree and the inspector (docs/decisions/0151-workout-editor-tree-and-inspector.md): the
+  # steps are compact rows of a tree, numbered by their place; the selected element is edited in
+  # the inspector beside it. A ramp reads "from → to", a range "low–high" (ADR 0081: a range is not
+  # a ramp). A block shows its count, its length over all rounds and the span of its targets.
+
+  Scenario: The steps are a compact tree and the selected one is edited in the inspector
+    Given the host has started
+    And the ridrs UI is shown
+    When I open the details of the workout "My Intervals"
+    And I press "Edit" in the details of the workout
+    Then the workout editor shows the rows:
+      | number | step        | length | target        |
+      | 1      | Warm up     | 10:00  | 50 → 75 % FTP |
+      | 2      | Block of 3× | 18:00  | 50–100 % FTP  |
+      | 2.1    | On          | 4:00   | 100 % FTP     |
+      | 2.2    | Off         | 2:00   | 50 % FTP      |
+      | 3      | Cool down   | 5:00   | 65 → 45 % FTP |
+    And the step tree of the workout editor holds no input fields
+    And the inspector of the workout editor shows the workout with the fields "meta-description, meta-tags"
+    When I select the step "On" in the workout editor
+    Then the inspector of the workout editor shows "On" with the fields "name, duration, unit, shape, power-value, cadence, notes"
+    When I select the step "Block of 3×" in the workout editor
+    Then the inspector of the workout editor shows "Block of 3×" with the fields "reps, skip-last-rest"
+    When I press "Workout" in the workout editor
+    Then the inspector of the workout editor shows the workout with the fields "meta-description, meta-tags"
+
+  Scenario: The shape of a target is chosen in the inspector
+    Given the host has started
+    And the ridrs UI is shown
+    When I open the details of the workout "My Intervals"
+    And I press "Edit" in the details of the workout
+    And I set "shape" of the step "On" to "range" in the workout editor
+    Then the workout editor lists the step "On" with the duration "4:00" and the target "95–105"
+    When I set "shape" of the step "On" to "ramp" in the workout editor
+    Then the workout editor lists the step "On" with the duration "4:00" and the target "95–105"
+    And the workout editor shows the row "On" with the target "95 → 105 % FTP"
+    When I set "shape" of the step "On" to "steady" in the workout editor
+    Then the workout editor lists the step "On" with the duration "4:00" and the target "95"
+
+  Scenario: A block inside a block runs in the order of its rounds
+    Given the host has started
+    And the ridrs UI is shown
+    When I open the details of the workout "My Intervals"
+    And I press "Edit" in the details of the workout
+    And I press "Repeat" on the step "On" in the workout editor
+    Then the workout editor shows the rows:
+      | number | step        | length | target        |
+      | 1      | Warm up     | 10:00  | 50 → 75 % FTP |
+      | 2      | Block of 3× | 30:00  | 50–100 % FTP  |
+      | 2.1    | Block of 2× | 8:00   | 100 % FTP     |
+      | 2.1.1  | On          | 4:00   | 100 % FTP     |
+      | 2.2    | Off         | 2:00   | 50 % FTP      |
+      | 3      | Cool down   | 5:00   | 65 → 45 % FTP |
+    And the workout editor shows the numbers:
+      | Duration | 45 min |
+      | TSS      | 57     |
+      | IF       | 0.88   |
+    And the workout editor chart draws 11 steps
+
+  Scenario: A step moves into the block above and out of it, by menu and by keyboard
+    Given the host has started
+    And the ridrs UI is shown
+    When I open the details of the workout "My Intervals"
+    And I press "Edit" in the details of the workout
+    And I press "Move into the block above" on the step "Cool down" in the workout editor
+    Then the workout editor shows the rows:
+      | number | step        | length | target        |
+      | 1      | Warm up     | 10:00  | 50 → 75 % FTP |
+      | 2      | Block of 3× | 33:00  | 45–100 % FTP  |
+      | 2.1    | On          | 4:00   | 100 % FTP     |
+      | 2.2    | Off         | 2:00   | 50 % FTP      |
+      | 2.3    | Cool down   | 5:00   | 65 → 45 % FTP |
+    When I press "Move out of the block" on the step "Cool down" in the workout editor
+    Then the workout editor lists the steps in the order "Warm up, Block of 3×, On, Off, Cool down"
+    And the step "Cool down" is numbered "3" in the workout editor
+    When I press Alt+ArrowRight on the step "Cool down" in the workout editor
+    Then the step "Cool down" is numbered "2.3" in the workout editor
+    When I press Alt+ArrowLeft on the step "Cool down" in the workout editor
+    And I press Alt+ArrowUp on the step "Cool down" in the workout editor
+    Then the workout editor lists the steps in the order "Warm up, Cool down, Block of 3×, On, Off"
+
+  Scenario: The tree is walked with the arrow keys, and a block folds away
+    Given the host has started
+    And the ridrs UI is shown
+    When I open the details of the workout "My Intervals"
+    And I press "Edit" in the details of the workout
+    And I select the step "Warm up" in the workout editor
+    And I press ArrowDown in the step tree of the workout editor
+    Then the step "Block of 3×" is selected and focused in the workout editor
+    When I press ArrowLeft in the step tree of the workout editor
+    Then the workout editor lists the steps in the order "Warm up, Block of 3×, Cool down"
+    When I press ArrowDown in the step tree of the workout editor
+    Then the step "Cool down" is selected and focused in the workout editor
+    When I press "Expand" on the step "Block of 3×" in the workout editor
+    Then the workout editor lists the steps in the order "Warm up, Block of 3×, On, Off, Cool down"
+
+  Scenario: The editor says whether it has unsaved changes
+    Given the host has started
+    And the ridrs UI is shown
+    When I open the details of the workout "My Intervals"
+    And I press "Edit" in the details of the workout
+    Then the workout editor says "No changes"
+    When I set "power-value" of the step "On" to "110" in the workout editor
+    Then the workout editor says "Unsaved changes"
+    When I press "Undo" in the workout editor
+    Then the workout editor says "No changes"

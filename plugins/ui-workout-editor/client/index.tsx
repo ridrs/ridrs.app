@@ -3,7 +3,6 @@
 import {
   athleteProfileState,
   dataSourceState,
-  type MusicSong,
   musicSongFetchService,
   musicSongState,
   musicSongTimingService,
@@ -13,9 +12,6 @@ import {
   type UiCapabilityInput,
   type Workout,
   type WorkoutEditorSubject,
-  type WorkoutInterval,
-  type WorkoutRepeat,
-  type WorkoutStep,
   workoutChartCapability,
   workoutEditorCapability,
 } from '@ridrs/contracts';
@@ -28,43 +24,27 @@ import {
   type WorkoutDiagnostic,
   workoutMetrics,
 } from '@ridrs/workout';
-import { type DragEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Buffered, parseNumber } from './fields.tsx';
 import { begin, commit, type History, redo, seal, undo } from './history.ts';
 import { type Messages, messages } from './i18n/index.ts';
+import { KindIcon, PlusIcon } from './icons.tsx';
+import { Inspector } from './inspector.tsx';
 import {
   addAfter,
   blankWorkout,
-  cadenceOf,
-  clockText,
   createStep,
-  duplicateStep,
-  EDITABLE_UNITS,
-  type EditableUnit,
-  editability,
   findStep,
   idMaker,
+  locate,
   moveStep,
   NEW_STEP_KINDS,
-  nudgeStep,
   type NewStepKind,
-  type PowerField,
-  parseDuration,
-  powerTargetOf,
-  removeStep,
-  setCadence,
   setPower,
-  setReps,
   setSeconds,
-  setSkipLastRest,
   setSong,
-  setUnit,
-  shapeOf,
   uniqueWorkoutId,
-  unwrapRepeat,
   updateInterval,
-  wrapInRepeat,
 } from './model.ts';
 import {
   chosenAthlete,
@@ -75,6 +55,8 @@ import {
   startingWorkout,
 } from './source.ts';
 import { EditorStyles } from './theme.tsx';
+import { stepNumbers } from './tree.ts';
+import { type Actions, ancestorsOf, type Drag, durationText, StepTree, titleOf } from './tree-view.tsx';
 
 type ChartInput = UiCapabilityInput<typeof workoutChartCapability>;
 type ChartHandle = UiCapabilityHandle<typeof workoutChartCapability>;
@@ -87,16 +69,6 @@ interface StepChanged {
 }
 
 const EN_DASH = '–';
-
-function durationText(seconds: number): string {
-  const total = Math.round(seconds);
-  const h = Math.floor(total / 3600);
-  const m = Math.floor((total % 3600) / 60);
-  const s = total % 60;
-  if (h > 0) return m > 0 ? `${h} h ${m} min` : `${h} h`;
-  if (m > 0) return s > 0 ? `${m} min ${s} s` : `${m} min`;
-  return `${s} s`;
-}
 
 /** The chart through `ui.workout-chart`, variant `edit`: its container belongs to the shell. */
 function Chart({
@@ -147,434 +119,7 @@ function Chart({
   );
 }
 
-interface Actions {
-  readonly select: (id: string) => void;
-  readonly edit: (change: (workout: Workout) => Workout, key?: string) => void;
-  readonly add: (change: (workout: Workout) => { workout: Workout; select?: string | undefined }) => void;
-}
-
-interface Drag {
-  readonly id: string | undefined;
-  readonly setId: (id: string | undefined) => void;
-  readonly drop: (parent: string | undefined, index: number) => void;
-}
-
-function Field({ label, children, wide }: { readonly label: string; readonly children: ReactNode; readonly wide?: boolean }) {
-  return (
-    <label className={wide ? 'we-field we-wide' : 'we-field'}>
-      <span className="we-label">{label}</span>
-      {children}
-    </label>
-  );
-}
-
-const cadenceShow = (value: { low: number; high: number } | undefined) =>
-  value === undefined ? '' : value.low === value.high ? String(value.low) : `${value.low}-${value.high}`;
-const cadenceParse = (text: string) => {
-  const trimmed = text.trim();
-  if (trimmed === '') return { value: undefined };
-  const found = /^(\d+)\s*[-–]\s*(\d+)$/.exec(trimmed);
-  if (found) return { value: { low: Number(found[1]), high: Number(found[2]) } };
-  return /^\d+$/.test(trimmed) ? { value: { low: Number(trimmed), high: Number(trimmed) } } : undefined;
-};
-
-/** The name a step goes by in the list. */
-const stepTitle = (step: WorkoutInterval, text: Messages) =>
-  step.name ?? (step.effort.kind === 'free' ? text.freeRide : step.effort.kind === 'max-effort' ? text.maxEffort : step.intensity ? text.intensities[step.intensity] : text.step);
-
-/** What an imported step that is not edited says: its length and its target in its own words. */
-function foreignText(step: WorkoutInterval, text: Messages): string {
-  const { duration, effort } = step;
-  const length =
-    duration.kind === 'time'
-      ? durationText(duration.seconds)
-      : duration.kind === 'distance'
-        ? `${duration.meters / 1000} km`
-        : duration.kind === 'energy'
-          ? `${duration.kilocalories} kcal`
-          : duration.kind === 'open'
-            ? text.untilLapButton
-            : text.untilCondition;
-  if (effort.kind !== 'target') return length;
-  const { primary } = effort;
-  const range = (r: { low: number; high: number }) => (r.low === r.high ? `${r.low}` : `${r.low}–${r.high}`);
-  return `${length} · ${range(primary.start)} ${primary.unit}`;
-}
-
-function IntervalRow({
-  step,
-  athlete,
-  errors,
-  actions,
-  text,
-}: {
-  readonly step: WorkoutInterval;
-  readonly athlete: WorkoutAthlete;
-  readonly errors: readonly string[];
-  readonly actions: Actions;
-  readonly text: Messages;
-}) {
-  const can = editability(step);
-  const target = powerTargetOf(step);
-  const foreign = !can.duration || (step.effort.kind === 'target' && !target);
-  const key = (field: string) => `${step.id}:${field}`;
-  const change = (field: string, next: (step: WorkoutInterval) => WorkoutInterval) =>
-    actions.edit((workout) => updateInterval(workout, step.id, next), key(field));
-  const power = (field: PowerField, label: string, value: number) => (
-    <Field label={label}>
-      <Buffered
-        value={value}
-        show={String}
-        parse={parseNumber}
-        onCommit={(next) => change(`power-${field}`, (each) => setPower(each, field, next))}
-        label={label}
-        invalid={errors.length > 0}
-        inputMode="decimal"
-        data-field={`power-${field}`}
-      />
-    </Field>
-  );
-  const shape = target ? shapeOf(target) : undefined;
-  return (
-    <>
-      <div className="we-fields">
-        {foreign ? (
-          <>
-            <Field label={text.stepName} wide>
-              <input readOnly value={stepTitle(step, text)} data-field="name" />
-            </Field>
-            <span data-field="foreign">{foreignText(step, text)}</span>
-            <span className="we-hint">{text.keptAsImported}</span>
-          </>
-        ) : (
-          <>
-            <Field label={text.stepName} wide>
-              <input
-                value={step.name ?? ''}
-                placeholder={stepTitle({ ...step, name: undefined } as WorkoutInterval, text)}
-                data-field="name"
-                onChange={(event) =>
-                  change('name', (each) => {
-                    const { name: _old, ...rest } = each;
-                    return event.target.value === '' ? rest : { ...rest, name: event.target.value };
-                  })
-                }
-              />
-            </Field>
-            <Field label={text.durationField}>
-              <Buffered
-                value={step.duration.kind === 'time' ? step.duration.seconds : 0}
-                show={clockText}
-                parse={(raw) => {
-                  const seconds = parseDuration(raw);
-                  return seconds === undefined ? undefined : { value: seconds };
-                }}
-                onCommit={(seconds) => change('duration', (each) => setSeconds(each, seconds))}
-                label={text.durationField}
-                invalid={errors.length > 0 && step.duration.kind === 'time' && step.duration.seconds <= 0}
-                data-field="duration"
-              />
-            </Field>
-            {target && shape ? (
-              <>
-                <Field label={text.unit}>
-                  <select
-                    value={target.unit}
-                    data-field="unit"
-                    onChange={(event) =>
-                      actions.edit((workout) =>
-                        updateInterval(workout, step.id, (each) => setUnit(each, event.target.value as EditableUnit, athlete.ftp)),
-                      )
-                    }
-                  >
-                    {EDITABLE_UNITS.map((unit) => (
-                      <option key={unit} value={unit}>
-                        {text.units[unit]}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-                {shape === 'steady' ? power('value', text.value, target.start.low) : null}
-                {shape === 'ramp' ? (
-                  <>
-                    {power('from', text.from, target.start.low)}
-                    {power('to', text.to, (target.end ?? target.start).low)}
-                  </>
-                ) : null}
-                {shape === 'range' ? (
-                  <>
-                    {power('low', text.low, target.start.low)}
-                    {power('high', text.high, target.start.high)}
-                  </>
-                ) : null}
-              </>
-            ) : (
-              <span data-field="effort">{step.effort.kind === 'max-effort' ? text.maxEffort : text.freeRide}</span>
-            )}
-            {step.effort.kind !== 'max-effort' ? (
-              <Field label={text.cadence}>
-                <Buffered
-                  value={cadenceOf(step)}
-                  show={cadenceShow}
-                  parse={cadenceParse}
-                  onCommit={(next) => change('cadence', (each) => setCadence(each, next))}
-                  label={text.cadence}
-                  placeholder={text.cadenceHint}
-                  data-field="cadence"
-                />
-              </Field>
-            ) : null}
-          </>
-        )}
-      </div>
-      {foreign ? null : (
-        <Field label={text.notes}>
-          <input
-            value={step.notes ?? ''}
-            data-field="notes"
-            onChange={(event) =>
-              change('notes', (each) => {
-                const { notes: _old, ...rest } = each;
-                return event.target.value === '' ? rest : { ...rest, notes: event.target.value };
-              })
-            }
-          />
-        </Field>
-      )}
-    </>
-  );
-}
-
-function StepList({
-  steps,
-  parent,
-  ...shared
-}: {
-  readonly steps: readonly WorkoutStep[];
-  readonly parent: string | undefined;
-  readonly workout: Workout;
-  readonly athlete: WorkoutAthlete;
-  readonly problems: ReadonlyMap<string, readonly string[]>;
-  readonly selected: string | undefined;
-  readonly actions: Actions;
-  readonly drag: Drag;
-  readonly text: Messages;
-  readonly songs: ReadonlyMap<string, MusicSong>;
-  readonly chooseSong: (repeat: string, videoId: string | undefined) => void;
-}) {
-  const { problems, selected, actions, drag, text } = shared;
-  const [over, setOver] = useState<string>();
-  const allow = (event: DragEvent, id: string) => {
-    if (drag.id === undefined) return;
-    event.preventDefault();
-    event.stopPropagation();
-    setOver(id);
-  };
-  const dropAt = (event: DragEvent, index: number) => {
-    event.preventDefault();
-    event.stopPropagation();
-    setOver(undefined);
-    drag.drop(parent, index);
-  };
-  return (
-    <ol className="we-steps" data-testid={parent === undefined ? 'workout-editor-steps' : 'workout-editor-block-steps'}>
-      {steps.map((step, index) => {
-        const errors = problems.get(step.id) ?? [];
-        const last = index === steps.length - 1;
-        const title = step.kind === 'repeat' ? text.block(step.until.kind === 'count' ? step.until.reps : 0) : stepTitle(step, text);
-        return (
-          <li
-            key={step.id}
-            data-testid="workout-editor-step"
-            data-step-id={step.id}
-            data-kind={step.kind}
-            onDragOver={(event) => allow(event, step.id)}
-            onDragLeave={() => setOver((was) => (was === step.id ? undefined : was))}
-            onDrop={(event) => dropAt(event, index)}
-          >
-            <div
-              className="we-row"
-              data-selected={selected === step.id || undefined}
-              data-over={over === step.id || undefined}
-              aria-current={selected === step.id ? 'step' : undefined}
-              onFocus={() => actions.select(step.id)}
-              onClick={() => actions.select(step.id)}
-            >
-              <div className="we-fields">
-                <button
-                  type="button"
-                  className="we-button we-grip"
-                  draggable
-                  data-testid="workout-editor-grip"
-                  aria-label={`${text.drag}: ${title}`}
-                  onDragStart={(event) => {
-                    event.dataTransfer?.setData('text/plain', step.id);
-                    if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
-                    drag.setId(step.id);
-                  }}
-                  onDragEnd={() => {
-                    drag.setId(undefined);
-                    setOver(undefined);
-                  }}
-                >
-                  ⠿
-                </button>
-                {step.kind === 'repeat' ? (
-                  <>
-                    <strong data-field="block">{title}</strong>
-                    <Field label={text.reps}>
-                      <Buffered
-                        value={step.until.kind === 'count' ? step.until.reps : 0}
-                        show={String}
-                        parse={parseNumber}
-                        onCommit={(reps) => actions.edit((each) => setReps(each, step.id, reps), `${step.id}:reps`)}
-                        label={text.reps}
-                        invalid={errors.length > 0}
-                        inputMode="numeric"
-                        data-field="reps"
-                      />
-                    </Field>
-                    <label className="we-check">
-                      <input
-                        type="checkbox"
-                        data-field="skip-last-rest"
-                        checked={step.skipLastRest === true}
-                        onChange={(event) => actions.edit((each) => setSkipLastRest(each, step.id, event.target.checked))}
-                      />
-                      {text.skipLastRest}
-                    </label>
-                  </>
-                ) : null}
-                <div className="we-tools">
-                  <button type="button" className="we-button" aria-label={`${text.moveUp}: ${title}`} disabled={index === 0} onClick={() => actions.edit((each) => nudgeStep(each, step.id, -1))}>
-                    ↑
-                  </button>
-                  <button type="button" className="we-button" aria-label={`${text.moveDown}: ${title}`} disabled={last} onClick={() => actions.edit((each) => nudgeStep(each, step.id, 1))}>
-                    ↓
-                  </button>
-                  <button
-                    type="button"
-                    className="we-button"
-                    aria-label={`${text.duplicate}: ${title}`}
-                    onClick={() =>
-                      actions.add((each) => {
-                        const { workout: next, copy } = duplicateStep(each, step.id);
-                        return { workout: next, select: copy };
-                      })
-                    }
-                  >
-                    ⧉
-                  </button>
-                  {step.kind === 'repeat' ? (
-                    <button type="button" className="we-button" onClick={() => actions.edit((each) => unwrapRepeat(each, step.id))}>
-                      {text.unwrap}
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      className="we-button"
-                      onClick={() =>
-                        actions.add((each) => {
-                          const { workout: next, repeat } = wrapInRepeat(each, step.id);
-                          return { workout: next, select: repeat };
-                        })
-                      }
-                    >
-                      {text.wrap}
-                    </button>
-                  )}
-                  <button type="button" className="we-button" aria-label={`${text.delete}: ${title}`} onClick={() => actions.edit((each) => removeStep(each, step.id))}>
-                    ✕
-                  </button>
-                </div>
-              </div>
-              {step.kind === 'interval' ? (
-                <IntervalRow step={step} athlete={shared.athlete} errors={errors} actions={actions} text={text} />
-              ) : null}
-              {errors.map((message) => (
-                <p key={message} className="we-error" role="alert" data-testid="workout-editor-step-error">
-                  {message}
-                </p>
-              ))}
-            </div>
-            {step.kind === 'repeat' && step.preset === 'tabata' ? (
-              <SongRow repeat={step} songs={shared.songs} onChoose={(id) => shared.chooseSong(step.id, id)} text={text} />
-            ) : null}
-            {step.kind === 'repeat' ? (
-              <StepList {...shared} steps={step.steps} parent={step.id} />
-            ) : null}
-          </li>
-        );
-      })}
-      <li
-        className="we-drop"
-        data-testid="workout-editor-drop-end"
-        data-parent={parent}
-        aria-label={text.dropAtEnd}
-        data-over={over === '@end' || undefined}
-        onDragOver={(event) => allow(event, '@end')}
-        onDragLeave={() => setOver((was) => (was === '@end' ? undefined : was))}
-        onDrop={(event) => dropAt(event, steps.length)}
-      />
-    </ol>
-  );
-}
-
 /** The reason of a diagnostic, in words, with the number it is about. */
-/** A tabata's song from the public catalog of ridrs Workouts, and where its audio is. */
-function SongRow({
-  repeat,
-  songs,
-  onChoose,
-  text,
-}: {
-  readonly repeat: WorkoutRepeat;
-  readonly songs: ReadonlyMap<string, MusicSong>;
-  readonly onChoose: (videoId: string | undefined) => void;
-  readonly text: Messages;
-}) {
-  const current = repeat.music?.videoId;
-  const listed = [...songs.values()].sort((a, b) => a.title.localeCompare(b.title));
-  const song = current === undefined ? undefined : songs.get(current);
-  const audio = song?.audio;
-  const status =
-    current === undefined
-      ? undefined
-      : audio?.state === 'ready'
-        ? text.songReady
-        : audio?.state === 'fetching'
-          ? text.songFetching(audio.progress)
-          : audio?.state === 'failed'
-            ? text.songFailed
-            : text.songOnYouTube;
-  return (
-    <div className="we-song" data-testid="workout-editor-song">
-      <Field label={text.song} wide>
-        <select
-          data-field="song"
-          value={current ?? ''}
-          onChange={(event) => onChoose(event.target.value === '' ? undefined : event.target.value)}
-        >
-          <option value="">{listed.length === 0 && current === undefined ? text.noSongs : text.noSong}</option>
-          {current !== undefined && !songs.has(current) ? <option value={current}>{repeat.music?.title ?? current}</option> : null}
-          {listed.map((each) => (
-            <option key={each.videoId} value={each.videoId}>
-              {each.title}
-              {each.bpm ? ` · ${Math.round(each.bpm)} bpm` : ''}
-              {` · ${each.rounds}× ${Math.round(each.workSeconds)}/${Math.round(each.restSeconds)}`}
-            </option>
-          ))}
-        </select>
-      </Field>
-      {status ? (
-        <p className="we-hint" data-testid="workout-editor-song-status" role="status">
-          {status}
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
 function reasonOf(diagnostic: WorkoutDiagnostic, workout: Workout, text: Messages): string {
   const step = diagnostic.at === undefined ? undefined : findStep(workout.steps, diagnostic.at);
   let value = 0;
@@ -591,13 +136,35 @@ function reasonOf(diagnostic: WorkoutDiagnostic, workout: Workout, text: Message
   return text.errors[diagnostic.code]?.(value) ?? diagnostic.message;
 }
 
-const tagsShow = (tags: readonly string[]) => tags.join(', ');
-const tagsParse = (text: string) => ({
-  value: text
-    .split(',')
-    .map((tag) => tag.trim())
-    .filter(Boolean),
-});
+/** The palette of new steps: a new step comes after the selected one, or at the end of a selected block. */
+function AddPalette({
+  where,
+  onAdd,
+  text,
+}: {
+  readonly where: string | undefined;
+  readonly onAdd: (kind: NewStepKind) => void;
+  readonly text: Messages;
+}) {
+  return (
+    <section className="we-add" aria-labelledby="we-add-heading">
+      <div className="we-add-head">
+        <h3 id="we-add-heading" className="we-label">
+          <PlusIcon /> {text.addStep}
+        </h3>
+        <span className="we-hint">{where === undefined ? text.addAtEnd : text.addHere(where)}</span>
+      </div>
+      <div className="we-add-kinds">
+        {NEW_STEP_KINDS.map((kind) => (
+          <button key={kind} type="button" className="we-kind" data-testid="workout-editor-add" data-kind={kind} onClick={() => onAdd(kind)}>
+            <KindIcon kind={kind} />
+            <span>{text.kinds[kind]}</span>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
 
 function Editor({
   ctx,
@@ -621,16 +188,34 @@ function Editor({
   const songs = useStateEntries(ctx, musicSongState);
   const [history, setHistory] = useState<History<Workout>>(() => begin(initial));
   const [selected, setSelected] = useState<string>();
+  const [folded, setFolded] = useState<ReadonlySet<string>>(() => new Set());
   const [dragged, setDragged] = useState<string>();
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string>();
+  const inspectorPlace = useRef<HTMLElement>(null);
   const workout = history.present;
   const dirty = history.past.length > 0;
+
+  // A selected step is always shown: the blocks around it open.
+  const select = (id: string | undefined) => {
+    setSelected(id);
+    if (id === undefined) return;
+    const around = ancestorsOf(history.present, id);
+    if (around.some((each) => folded.has(each)))
+      setFolded((was) => new Set([...was].filter((each) => !around.includes(each))));
+  };
+  const fold = (id: string, close: boolean) =>
+    setFolded((was) => {
+      const next = new Set(was);
+      if (close) next.add(id);
+      else next.delete(id);
+      return next;
+    });
 
   const edit = (change: (workout: Workout) => Workout, key?: string) =>
     setHistory((was) => commit(was, change(was.present), key));
   const actions: Actions = {
-    select: setSelected,
+    select,
     edit,
     add: (change) => {
       const result = change(workout);
@@ -684,7 +269,7 @@ function Editor({
     });
   };
 
-  const walk = (event: React.KeyboardEvent) => {
+  const walk = (event: KeyboardEvent) => {
     if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
     const letter = event.key.toLowerCase();
     if (letter === 'z' && !event.shiftKey) setHistory(undo);
@@ -709,10 +294,17 @@ function Editor({
   const general = diagnostics.filter((each) => each.at === undefined).map((each) => reasonOf(each, workout, text));
 
   const metrics = useMemo(() => workoutMetrics(workout, athlete), [workout, athlete]);
+  const numbers = useMemo(() => stepNumbers(workout.steps), [workout]);
   const zones = athlete.powerZones ?? defaultPowerZones();
+  const chosen = selected === undefined ? undefined : findStep(workout.steps, selected);
   const chartInput = useMemo<ChartInput>(
-    () => ({ workout: { ...workout, name: workout.name || text.titleNew }, athlete, variant: 'edit', ...(selected === undefined ? {} : { selectedStep: selected }) }),
-    [workout, athlete, selected, text],
+    () => ({
+      workout: { ...workout, name: workout.name || text.titleNew },
+      athlete,
+      variant: 'edit',
+      ...(chosen === undefined ? {} : { selectedStep: chosen.id }),
+    }),
+    [workout, athlete, chosen, text],
   );
 
   const days = subject.kind === 'edit' ? plannedDays(calendars, OWN_LIBRARY, workout.id, localToday()) : 0;
@@ -747,33 +339,32 @@ function Editor({
   const title =
     subject.kind === 'new' ? text.titleNew : subject.kind === 'edit' ? text.titleEdit(initial.name) : text.titleCopy(initial.name);
   const hasZoneTime = metrics.timeInZones !== undefined;
+  const count = numbers.size;
+  const intervalFormat = new Intl.NumberFormat(text.locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const where =
+    chosen === undefined ? undefined : `${numbers.get(chosen.id) ?? ''} ${titleOf(chosen, text)}`.trim();
 
   return (
     <article className="we-page" data-testid="workout-editor" aria-label={title} onKeyDown={walk}>
       <EditorStyles />
-      <div className="we-bar">
-        <h1>{title}</h1>
-        <div className="we-actions">
-          <button type="button" className="we-button" data-testid="workout-editor-undo" disabled={history.past.length === 0} onClick={() => setHistory(undo)}>
-            {text.undo}
-          </button>
-          <button type="button" className="we-button" data-testid="workout-editor-redo" disabled={history.future.length === 0} onClick={() => setHistory(redo)}>
-            {text.redo}
-          </button>
-        </div>
-      </div>
-
-      <section aria-label={text.about} className="we-grid">
-        <Field label={text.name}>
+      <header className="we-top">
+        <nav className="we-crumbs" aria-label={text.crumb}>
+          <span className="we-crumb">{text.crumb}</span>
+          <h1 className="we-crumb-current">{title}</h1>
+        </nav>
+        <section className="we-hero" aria-label={text.about}>
           <input
+            className="we-workout-input"
             value={workout.name}
+            placeholder={text.name}
+            aria-label={text.name}
             data-field="meta-name"
             aria-invalid={workout.name.trim() === '' ? 'true' : undefined}
             onChange={(event) => edit((each) => ({ ...each, name: event.target.value }), 'meta:name')}
           />
-        </Field>
-        <Field label={text.focus}>
           <select
+            className="we-focus-chip"
+            aria-label={text.focus}
             value={workout.focus ?? ''}
             data-field="meta-focus"
             onChange={(event) =>
@@ -790,145 +381,138 @@ function Editor({
               </option>
             ))}
           </select>
-        </Field>
-        <Field label={text.tags}>
-          <Buffered
-            value={workout.tags ?? []}
-            show={tagsShow}
-            parse={tagsParse}
-            onCommit={(tags) =>
-              edit((each) => {
-                const { tags: _old, ...rest } = each;
-                return tags.length === 0 ? rest : { ...rest, tags };
-              }, 'meta:tags')
-            }
-            label={text.tags}
-            data-field="meta-tags"
-          />
-        </Field>
-        <Field label={text.description}>
-          <textarea
-            rows={2}
-            value={workout.description ?? ''}
-            data-field="meta-description"
-            onChange={(event) => edit((each) => ({ ...each, description: event.target.value }), 'meta:description')}
-          />
-        </Field>
-      </section>
-
-      <section aria-label={text.numbers}>
-        <dl className="we-numbers" data-testid="workout-editor-numbers">
-          <div>
-            <dt>{text.duration}</dt>
-            <dd>{`${metrics.durationEstimated ? '≈ ' : ''}${durationText(metrics.durationSeconds)}`}</dd>
-          </div>
-          <div>
-            <dt>{text.trainingLoad}</dt>
-            <dd>{metrics.trainingLoad === undefined ? EN_DASH : Math.round(metrics.trainingLoad)}</dd>
-          </div>
-          <div>
-            <dt>{text.intensityFactor}</dt>
-            <dd>
-              {metrics.intensityFactor === undefined
-                ? EN_DASH
-                : new Intl.NumberFormat(text.locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(metrics.intensityFactor)}
-            </dd>
-          </div>
-        </dl>
-        <h2>{text.timeInZones}</h2>
-        {hasZoneTime ? (
-          <dl className="we-numbers" data-testid="workout-editor-zones">
-            {zones.map((zone, index) => {
-              const seconds = metrics.timeInZones?.[index] ?? 0;
-              return (
-                <div key={zone.name ?? String(zone.upTo)}>
-                  <dt>{`Z${index + 1}`}</dt>
-                  <dd>{seconds > 0 ? durationText(seconds) : EN_DASH}</dd>
-                </div>
-              );
-            })}
+          <dl className="we-numbers" data-testid="workout-editor-numbers" aria-label={text.numbers}>
+            <div>
+              <dt>{text.duration}</dt>
+              <dd data-testid="value">{`${metrics.durationEstimated ? '≈ ' : ''}${durationText(metrics.durationSeconds)}`}</dd>
+            </div>
+            <div>
+              <dt>{text.trainingLoad}</dt>
+              <dd data-testid="value">{metrics.trainingLoad === undefined ? EN_DASH : Math.round(metrics.trainingLoad)}</dd>
+            </div>
+            <div>
+              <dt>{text.intensityFactor}</dt>
+              <dd data-testid="value">{metrics.intensityFactor === undefined ? EN_DASH : intervalFormat.format(metrics.intensityFactor)}</dd>
+            </div>
           </dl>
-        ) : (
-          <p className="we-hint">{text.zonesNeedFtp}</p>
-        )}
-      </section>
-
-      <Chart
-        ctx={ctx}
-        input={chartInput}
-        label={text.chart}
-        onStep={setSelected}
-        onChange={changed}
-      />
-
-      <section aria-labelledby="we-add-heading">
-        <h2 id="we-add-heading">{text.addStep}</h2>
-        <div className="we-add">
-          {NEW_STEP_KINDS.map((kind: NewStepKind) => (
-            <button
-              key={kind}
-              type="button"
-              className="we-button"
-              data-testid="workout-editor-add"
-              data-kind={kind}
-              onClick={() =>
-                actions.add((each) => {
-                  const step = createStep(kind, idMaker(each));
-                  return { workout: addAfter(each, step, selected), select: step.id };
-                })
-              }
-            >
-              {text.kinds[kind]}
-            </button>
-          ))}
-        </div>
-      </section>
-
-      <section aria-labelledby="we-steps-heading">
-        <h2 id="we-steps-heading">{text.steps}</h2>
-        {workout.steps.length === 0 ? <p className="we-hint">{text.noSteps}</p> : null}
-        <StepList
-          songs={songs}
-          chooseSong={chooseSong}
-          steps={workout.steps}
-          parent={undefined}
-          workout={workout}
-          athlete={athlete}
-          problems={problems}
-          selected={selected}
-          actions={actions}
-          drag={drag}
-          text={text}
-        />
-      </section>
-
-      <footer className="we-foot">
-        {days > 0 ? (
-          <p className="we-notice" data-testid="workout-editor-notice" role="status">
-            {text.plannedOn(days)}
-          </p>
-        ) : null}
-        {general.length > 0 ? (
-          <ul className="we-error" data-testid="workout-editor-problems" aria-label={text.problems}>
-            {general.map((message) => (
-              <li key={message}>{message}</li>
-            ))}
-          </ul>
-        ) : null}
-        {failure ? (
-          <p className="we-error" role="alert" data-testid="workout-editor-failure">
-            {failure}
-          </p>
-        ) : null}
+        </section>
         <div className="we-actions">
-          <button type="button" className="we-button we-primary" data-testid="workout-editor-save" disabled={diagnostics.length > 0 || saving} onClick={save}>
-            {saving ? text.saving : text.save}
+          <span className="we-status" data-testid="workout-editor-status" data-dirty={dirty || undefined} role="status">
+            {dirty ? text.status.dirty : text.status.clean}
+          </span>
+          <button type="button" className="we-button we-quiet" data-testid="workout-editor-undo" disabled={history.past.length === 0} onClick={() => setHistory(undo)}>
+            {text.undo}
+          </button>
+          <button type="button" className="we-button we-quiet" data-testid="workout-editor-redo" disabled={history.future.length === 0} onClick={() => setHistory(redo)}>
+            {text.redo}
           </button>
           <button type="button" className="we-button" data-testid="workout-editor-cancel" onClick={onClosed}>
             {text.cancel}
           </button>
+          <button type="button" className="we-button we-primary" data-testid="workout-editor-save" disabled={diagnostics.length > 0 || saving} onClick={save}>
+            {saving ? text.saving : text.save}
+          </button>
         </div>
-      </footer>
+      </header>
+
+
+      {days > 0 || general.length > 0 || failure ? (
+        <div className="we-messages">
+          {days > 0 ? (
+            <p className="we-notice" data-testid="workout-editor-notice" role="status">
+              {text.plannedOn(days)}
+            </p>
+          ) : null}
+          {general.length > 0 ? (
+            <ul className="we-error" data-testid="workout-editor-problems" aria-label={text.problems}>
+              {general.map((message) => (
+                <li key={message}>{message}</li>
+              ))}
+            </ul>
+          ) : null}
+          {failure ? (
+            <p className="we-error" role="alert" data-testid="workout-editor-failure">
+              {failure}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className="we-main">
+        <section className="we-card we-steps-card" aria-labelledby="we-steps-heading">
+          <header className="we-steps-head">
+            <h2 id="we-steps-heading" className="we-label">
+              {text.steps}
+            </h2>
+            <span className="we-hint">{text.stepCount(count)}</span>
+          </header>
+          {workout.steps.length === 0 ? <p className="we-hint we-empty">{text.noSteps}</p> : null}
+          <StepTree
+            workout={workout}
+            numbers={numbers}
+            problems={problems}
+            selected={chosen?.id}
+            folded={folded}
+            fold={fold}
+            actions={actions}
+            drag={drag}
+            text={text}
+            edit={() =>
+              requestAnimationFrame(() =>
+                inspectorPlace.current?.querySelector<HTMLElement>('input, select, textarea, [role="radio"][aria-checked="true"]')?.focus(),
+              )
+            }
+          />
+          <AddPalette
+            where={where}
+            text={text}
+            onAdd={(kind) =>
+              actions.add((each) => {
+                const step = createStep(kind, idMaker(each));
+                return { workout: addAfter(each, step, chosen?.id), select: step.id };
+              })
+            }
+          />
+        </section>
+        <section className="we-card we-profile" aria-labelledby="we-profile-heading">
+          <header className="we-profile-head">
+            <h2 id="we-profile-heading" className="we-label">
+              {text.profile}
+            </h2>
+            <div className="we-zones-row">
+              <span className="we-label">{text.timeInZones}</span>
+              {hasZoneTime ? (
+                <dl className="we-zones" data-testid="workout-editor-zones">
+                  {zones.map((zone, index) => {
+                    const seconds = metrics.timeInZones?.[index] ?? 0;
+                    return (
+                      <div key={zone.name ?? String(zone.upTo)} data-empty={seconds > 0 ? undefined : true}>
+                        <dt>{`Z${index + 1}`}</dt>
+                        <dd data-testid="value">{seconds > 0 ? durationText(seconds) : EN_DASH}</dd>
+                      </div>
+                    );
+                  })}
+                </dl>
+              ) : (
+                <p className="we-hint">{text.zonesNeedFtp}</p>
+              )}
+            </div>
+          </header>
+          <Chart ctx={ctx} input={chartInput} label={text.chart} onStep={select} onChange={changed} />
+        </section>
+        <Inspector
+          place={inspectorPlace}
+          workout={workout}
+          step={chosen}
+          inBlock={chosen !== undefined && locate(workout, chosen.id)?.parent !== undefined}
+          athlete={athlete}
+          problems={problems}
+          actions={actions}
+          songs={songs}
+          chooseSong={chooseSong}
+          text={text}
+        />
+      </div>
     </article>
   );
 }

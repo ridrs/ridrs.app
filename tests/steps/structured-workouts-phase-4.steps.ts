@@ -47,14 +47,21 @@ When(
 When(
   'I set {string} of step {int} in the workout editor to {string}',
   async function (this: RidrsWorld, field: string, number: number, value: string) {
-    const control = await waitFor(() => {
-      const editor = within(ui(this)).getByTestId('workout-editor');
-      const items = editor.querySelectorAll('[data-testid="workout-editor-step"]');
+    // The editor shows "loading" first: it is looked up again until it lists the steps.
+    const editor = () => within(ui(this)).getByTestId('workout-editor');
+    // The step is selected by a click on its row; its fields are in the inspector beside the tree.
+    const row = await waitFor(() => {
+      const items = editor().querySelectorAll('[data-testid="workout-editor-step"]');
       assert.ok(items.length >= number, `The editor lists only ${items.length} steps`);
-      const found = items[number - 1]?.firstElementChild?.querySelector<HTMLInputElement>(
-        `[data-field="${field}"]`,
+      return items[number - 1]?.firstElementChild as HTMLElement;
+    });
+    fireEvent.click(row);
+    await this.settle();
+    const control = await waitFor(() => {
+      const found = editor().querySelector<HTMLInputElement>(
+        `[data-testid="workout-editor-inspector"] [data-field="${field}"]`,
       );
-      assert.ok(found, `Step ${number} of the editor has no field "${field}"`);
+      assert.ok(found, `Step ${number} of the editor has no field "${field}" in the inspector`);
       return found;
     });
     fireEvent.change(control, { target: { value } });

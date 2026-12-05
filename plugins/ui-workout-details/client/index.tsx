@@ -452,7 +452,7 @@ function DetailsView({
   }
   if (editing) {
     return (
-      <article className="wd-page" data-testid="workout-details-editing" aria-label={text.details(name)}>
+      <article className="wd-page wd-editing" data-testid="workout-details-editing" aria-label={text.details(name)}>
         <DetailsStyles />
         <EditorPlace
           ctx={ctx}
