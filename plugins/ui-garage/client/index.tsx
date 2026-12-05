@@ -10,7 +10,19 @@ import {
   equipmentBicycleChangedEvent,
   athleteProfileState,
 } from '@ridrs/contracts';
-import { ActionButton, iconStyle, PREVIEW_CSS, reactComponent, useBack, userDocument } from '@ridrs/ui-preview';
+import {
+  ActionButton,
+  BackPill,
+  Button,
+  Chip,
+  DialogFooter,
+  DialogHeader,
+  iconStyle,
+  PREVIEW_CSS,
+  reactComponent,
+  useBack,
+  userDocument,
+} from '@ridrs/ui-preview';
 import { localizeNumber, type UiContext } from '@ridrs/ui-sdk';
 import { useLanguage, useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
@@ -52,7 +64,6 @@ const CSS = `
 /* The garage (docs/decisions/0126): a dark studio, settings on the left, the bicycle on the right.
    Its own class names avoid the endings Kinetic restyles (-title, -name, -label). */
 .ga-garage { position: relative; isolation: isolate; container: ga-garage / inline-size; gap: 26px;
-  min-height: 100%; padding: 36px 40px 36px 44px;
   background:
     linear-gradient(115deg, transparent 0 54%, rgb(150 180 230 / .045) 54% 61%, transparent 61% 66%,
       rgb(150 180 230 / .03) 66% 71%, transparent 71%),
@@ -60,19 +71,9 @@ const CSS = `
     linear-gradient(160deg, #0f1828, #070a12 70%); }
 .ga-garage::before { content: ""; position: absolute; top: 34px; left: 0; width: 3px; height: 112px;
   border-radius: 0 2px 2px 0; background: var(--ridrs-accent); box-shadow: 0 0 14px rgb(204 255 0 / .55); }
-[data-breakpoint="compact"] .ga-garage { padding: 20px 16px 24px 20px; }
 
-.ga-head { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center;
-  column-gap: 20px; row-gap: 6px; padding: 0 56px 18px 0; }
-.ga-head::after { content: ""; position: absolute; left: 0; bottom: 0; width: 52px; height: 3px;
-  background: var(--ridrs-accent); }
-.ga-head .pv-glyph { width: 46px; height: 46px; }
-.ga-head h1 { margin: 0; font-size: 46px; line-height: 1; letter-spacing: .01em; }
-.ga-intro { grid-column: 2; margin: 0; color: var(--ridrs-text-muted); }
-[data-breakpoint="compact"] .ga-head .pv-glyph { width: 32px; height: 32px; }
-[data-breakpoint="compact"] .ga-head h1 { font-size: 32px; }
-@container ga-garage (max-width: 620px) { .ga-intro { grid-column: 1 / -1; } }
-
+/* The header is the dialog header of every dialog (docs/design/unification). */
+@container ga-garage (max-width: 620px) { .ga-garage .pv-dialog-head > .pv-glyph { display: none; } }
 .ga-notice { margin: 0; padding: 10px 14px; border-radius: var(--ridrs-radius); background: var(--ridrs-surface-raised);
   color: var(--ridrs-warn); }
 
@@ -111,21 +112,9 @@ const CSS = `
 @container ga-garage (max-width: 520px) {
   .ga-drive > .pv-glyph { display: none; } .ga-drive { grid-template-columns: minmax(0, 1fr) auto; } }
 
-/* Edit, Cancel, Back: quiet outlined buttons; Save changes is filled volt, the one primary action. */
-.ga-button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 46px;
-  padding: 0 22px; border: 0; border-radius: var(--ridrs-radius-pill); box-shadow: var(--ridrs-edge);
-  background: #141d2e; color: var(--ridrs-text); font: 600 15px var(--ridrs-font-text); cursor: pointer;
-  white-space: nowrap; }
-.ga-button .pv-glyph { width: 18px; height: 18px; }
-.ga-button.ga-primary { background: var(--ridrs-accent); color: var(--ridrs-accent-text); box-shadow: 0 0 18px rgb(204 255 0 / .3); }
-
 /* The drivetrain editor (docs/decisions/0127): a page inside the garage, its footer below. */
-.ga-crumbs { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-bottom: 8px; }
-.ga-crumbs .ga-button { min-height: 40px; padding: 0 16px 0 12px; }
 .ga-bike-name { margin: 0; color: var(--ridrs-text-muted); font: 500 var(--ridrs-size-label) var(--ridrs-font-mono);
   letter-spacing: .08em; text-transform: uppercase; overflow-wrap: anywhere; }
-.ga-editor .ga-head { grid-template-columns: minmax(0, 1fr); }
-.ga-editor .ga-intro { grid-column: 1; }
 .ga-panel { display: flex; flex-direction: column; gap: 14px; padding: 20px 22px; border-radius: var(--ridrs-radius-lg);
   box-shadow: var(--ridrs-edge); background: linear-gradient(160deg, rgb(27 45 77 / .55), rgb(13 22 38 / .55)); }
 .ga-panel > h2 { margin: 0; font-size: 18px; letter-spacing: .02em; }
@@ -139,15 +128,9 @@ const CSS = `
   .ga-gears { grid-template-columns: minmax(0, 1fr); }
   .ga-gears > .ga-stack + .ga-stack { padding-left: 0; border-left: 0; } }
 .ga-editor .ga-stepper { flex-wrap: wrap; }
-.ga-foot { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
-  margin: 0 -40px -36px -44px; padding: 18px 40px 24px 44px; border-top: 1px solid rgb(150 180 230 / .14);
-  background: linear-gradient(to bottom, rgb(9 13 23 / .92), #070a12); }
-.ga-foot .ga-spacer { flex: 1; }
-[data-breakpoint="compact"] .ga-foot { margin: 0 -16px -24px -20px; padding: 14px 16px 18px 20px; }
 /* The editor (ADR 0138): compact settings, setup suitability below them, beside the picture.
    The picture keeps most of the bicycle and darkens towards the settings. */
 .ga-editor { gap: 22px; }
-.ga-editor .ga-head { padding-bottom: 14px; }
 .ga-editor .ga-body { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; }
 .ga-editor .ga-settings { gap: 12px; }
 .ga-editor .ga-panel { gap: 12px; padding: 16px 18px; border-radius: var(--ridrs-radius);
@@ -156,7 +139,6 @@ const CSS = `
 .ga-editor .ga-row { grid-template-columns: 110px minmax(0, 1fr); }
 .ga-editor .ga-choice > span { padding-top: 9px; color: var(--ridrs-text-muted); }
 .ga-editor .ga-options { gap: 8px; }
-.ga-editor .ga-option { min-height: 38px; padding: 0 16px; font-size: 14px; }
 .ga-editor .ga-step { width: 38px; height: 38px; font-size: 20px; }
 .ga-editor .ga-value { min-width: 72px; font-size: 20px; }
 .ga-editor .ga-about { font-size: var(--ridrs-size-small); line-height: 1.45; }
@@ -164,9 +146,7 @@ const CSS = `
 .ga-editor .ga-gears { column-gap: 20px; }
 .ga-editor .ga-gears > .ga-stack + .ga-stack { padding-left: 20px; }
 .ga-editor .ga-gears .ga-options { gap: 6px; }
-.ga-editor .ga-gears .ga-option { min-height: 34px; padding: 0 11px; font-size: 13px; }
 /* A mode's meaning is its tooltip, marked by an info icon in its button. */
-.ga-option { display: inline-flex; align-items: center; gap: 8px; }
 .ga-option-info { width: 14px; height: 14px; opacity: .7; }
 /* The drivetrain fills the editor behind its settings: dark on the left, the rear wheel and the
    derailleur on the right; the suitability boxes lie at the foot of the right column. */
@@ -198,20 +178,17 @@ const CSS = `
 .ga-menu-item:hover { background: rgb(150 180 230 / .1); }
 .ga-menu-item[aria-pressed="true"] { background: var(--ridrs-accent); color: var(--ridrs-accent-text); font-weight: 600; }
 
-/* Selected is filled volt; the cyan ring of the shell alone shows the focus (AGENTS.md rule 12). */
+/* The options are the shared chips: selected is filled light, the cyan ring of the shell alone shows
+   the focus (AGENTS.md rule 12). */
 .ga-options { display: flex; flex-wrap: wrap; gap: 10px; }
 .ga-choice { align-items: start; }
 .ga-choice > span { padding-top: 13px; }
-.ga-option { min-height: 46px; padding: 0 22px; border: 0; border-radius: var(--ridrs-radius-pill);
-  box-shadow: var(--ridrs-edge); background: #141d2e; color: var(--ridrs-text);
-  font: 500 15px var(--ridrs-font-text); cursor: pointer; transition: background var(--ridrs-ease), box-shadow var(--ridrs-ease); }
-.ga-option[aria-pressed="true"] { background: var(--ridrs-accent); color: var(--ridrs-accent-text); font-weight: 600;
-  box-shadow: 0 0 18px rgb(204 255 0 / .35); }
 .ga-about { display: flex; align-items: flex-start; gap: 10px; margin: 0; color: var(--ridrs-text-muted); }
 .ga-about .pv-glyph { margin-top: 2px; color: var(--ridrs-info); }
 
 /* The bicycle: a picture that fades into the page on its left and at its foot, no frame. */
-.ga-bike { position: relative; min-height: 420px; margin: -8px -40px -36px -121px; overflow: hidden;
+.ga-bike { position: relative; min-height: 420px;
+  margin: -8px calc(-1 * var(--pv-inset-x)) calc(-1 * var(--pv-inset-bottom)) -121px; overflow: hidden;
   pointer-events: none; }
 /* Sized by the box's width alone, so the bike keeps its size and place however tall the settings are. */
 .ga-bike img { position: absolute; top: 50%; left: 0; width: 100%; height: auto; aspect-ratio: 1; transform: translateY(-50%);
@@ -357,17 +334,10 @@ function GarageSegmentedControl<T extends string | number>({
   return (
     <div className="ga-options" role="group" aria-label={name}>
       {options.map((option) => (
-        <button
-          key={option}
-          type="button"
-          className="ga-option"
-          aria-pressed={selected === option}
-          title={about?.(option)}
-          onClick={() => onSelect(option)}
-        >
+        <Chip key={option} pressed={selected === option} title={about?.(option)} onClick={() => onSelect(option)}>
           {label(option)}
           {about ? <span className="pv-glyph ga-option-info" aria-hidden="true" style={iconStyle(INFO)} /> : null}
-        </button>
+        </Chip>
       ))}
     </div>
   );
@@ -494,19 +464,17 @@ function DrivetrainSummaryCard({
         <p className="ga-teeth">{single ? text.cogLine(range(sprockets)) : text.cassette(range(sprockets))}</p>
         {mode ? <p className="ga-mode">{mode}</p> : null}
       </div>
-      <button
+      <Button
         ref={edit}
-        type="button"
-        className="ga-button"
+        icon={EDIT}
         aria-label={text.editDrivetrain}
         onClick={(event) => {
           event.stopPropagation();
           onEdit();
         }}
       >
-        <span className="pv-glyph" aria-hidden="true" style={iconStyle(EDIT)} />
         {text.edit}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -567,25 +535,21 @@ function DrivetrainEditor({
   const athlete = useChosenAthlete(ctx);
 
   return (
-    <div className="pv-page ga-garage ga-editor" data-dialog-wide>
+    <div className="pv-dialog-content ga-garage ga-editor" data-dialog-wide>
       <style>{PREVIEW_CSS}</style>
       <style>{CSS}</style>
       <style>{SUITABILITY_CSS}</style>
       <div className="ga-backdrop" data-bicycle-picture aria-hidden="true">
         <img src={DRIVETRAIN_PICTURE} alt="" decoding="async" />
       </div>
-      <header className="ga-head">
-        <div className="ga-crumbs">
-          <button ref={back} type="button" className="ga-button" aria-label={text.backToGarage} onClick={onCancel}>
-            <span className="pv-glyph" aria-hidden="true" style={iconStyle(BACK)} />
-            {text.title}
-          </button>
-          <p className="ga-bike-name" data-bicycle-name>
-            {draft.name}
-          </p>
-        </div>
-        <h1>{text.editor}</h1>
-      </header>
+      <DialogHeader title={text.editor} sub>
+        <BackPill ref={back} icon={BACK} aria-label={text.backToGarage} onClick={onCancel}>
+          {text.title}
+        </BackPill>
+        <p className="ga-bike-name" data-bicycle-name>
+          {draft.name}
+        </p>
+      </DialogHeader>
       <RidingNotice riding={riding} text={text} />
 
       <div className="ga-body">
@@ -696,19 +660,18 @@ function DrivetrainEditor({
         </div>
       </div>
 
-      <footer className="ga-foot">
-        <button type="button" className="ga-button" onClick={onReset}>
-          <span className="pv-glyph" aria-hidden="true" style={iconStyle(RESET)} />
-          {text.reset}
-        </button>
-        <span className="ga-spacer" />
-        <button type="button" className="ga-button" onClick={onCancel}>
-          {text.cancel}
-        </button>
-        <button ref={saveRef} type="button" className="ga-button ga-primary" onClick={onSave}>
+      <DialogFooter
+        start={
+          <Button icon={RESET} onClick={onReset}>
+            {text.reset}
+          </Button>
+        }
+      >
+        <Button onClick={onCancel}>{text.cancel}</Button>
+        <Button ref={saveRef} variant="primary" onClick={onSave}>
           {text.save}
-        </button>
-      </footer>
+        </Button>
+      </DialogFooter>
     </div>
   );
 }
@@ -768,14 +731,10 @@ function GarageView({ ctx }: { readonly ctx: UiContext }) {
   }
 
   return (
-    <div className="pv-page ga-garage" data-dialog-wide>
+    <div className="pv-dialog-content ga-garage" data-dialog-wide>
       <style>{PREVIEW_CSS}</style>
       <style>{CSS}</style>
-      <header className="ga-head">
-        <span className="pv-glyph" aria-hidden="true" style={iconStyle(WRENCH)} />
-        <h1>{text.title}</h1>
-        <p className="ga-intro">{text.intro}</p>
-      </header>
+      <DialogHeader icon={WRENCH} title={text.title} intro={text.intro} />
       <RidingNotice riding={riding} text={text} />
 
       <div className="ga-body">

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { buttonClass } from '@ridrs/ui-preview';
 import {
   type AthleteProfile,
   type HeartRateZones,
@@ -284,7 +285,7 @@ export function ZonesOverview({
       {missing ? (
         <div className="me-prompt" data-testid={power ? 'zones-need-ftp' : 'zones-need-lthr'}>
           <p>{power ? text.powerZonesNeedFtp : text.heartRateZonesNeedLthr}</p>
-          <button type="button" className="me-button me-small" onClick={onEnterReference}>
+          <button type="button" className={buttonClass('secondary', 'sm')} onClick={onEnterReference}>
             {power ? text.enterFtp : text.enterLthr}
           </button>
         </div>
@@ -651,7 +652,7 @@ export function ZonesEditorSection({
           <div className="me-ed-zone-actions">
             <button
               type="button"
-              className="me-button me-small"
+              className={buttonClass('secondary', 'sm')}
               aria-label={text.resetZonesToDefault(heading)}
               disabled={!writable || !defaults || JSON.stringify(defaults) === JSON.stringify(zones)}
               onClick={() => defaults && set(defaults)}

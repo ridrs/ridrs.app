@@ -8,7 +8,7 @@ import {
   type TrainingAccount,
   trainingAccountState,
 } from '@ridrs/contracts';
-import { ActionButton, PreviewLabel, reactComponent, useBack } from '@ridrs/ui-preview';
+import { ActionButton, buttonClass, PreviewLabel, reactComponent, useBack } from '@ridrs/ui-preview';
 import { localizeNumber, type UiContext } from '@ridrs/ui-sdk';
 import { useLanguage, useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
 import { type CSSProperties, useId, useRef } from 'react';
@@ -183,7 +183,7 @@ function RefusalNote({ ctx, access }: { readonly ctx: UiContext; readonly access
     <>
       {text.refused(name, access.refusal.reason)}{' '}
       {target ? (
-        <button type="button" className="me-button me-small" onClick={() => ctx.navigate(target)}>
+        <button type="button" className={buttonClass('secondary', 'sm')} onClick={() => ctx.navigate(target)}>
           {text.dataConnections}
         </button>
       ) : null}
@@ -241,7 +241,7 @@ function MeAreaView({ ctx }: { readonly ctx: UiContext }) {
           <div className="me-head-actions">
             <button
               type="button"
-              className="me-head-edit"
+              className="pv-button pv-back-pill me-head-edit"
               aria-label={text.editProfile}
               title={text.editProfile}
               data-testid="me-edit"

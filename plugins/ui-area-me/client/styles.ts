@@ -5,7 +5,6 @@ export const CSS = `
 /* The Me performance profile (ADR 0132): Kinetic dark studio, angular navy panels, volt highlights.
    Class names avoid endings Kinetic restyles unintentionally (-title, -name, -label). */
 .me-page { position: relative; isolation: isolate; container: me-page / inline-size; gap: 22px;
-  min-height: 100%; padding: 30px 36px 34px 40px;
   background:
     linear-gradient(115deg, transparent 0 58%, rgb(150 185 235 / .038) 58% 64%, transparent 64% 69%,
       rgb(150 185 235 / .025) 69% 73%, transparent 73%),
@@ -13,7 +12,7 @@ export const CSS = `
     linear-gradient(160deg, #0e1728 0%, #07090e 72%) #080c15; }
 .me-page::before { content: ""; position: absolute; top: 28px; left: 0; width: 3px; height: 92px;
   border-radius: 0 2px 2px 0; background: var(--ridrs-accent); box-shadow: 0 0 14px rgb(204 255 0 / .5); }
-[data-breakpoint="compact"] .me-page { padding: 18px 16px 24px 20px; gap: 18px; }
+[data-breakpoint="compact"] .me-page { gap: 18px; }
 
 .me-svg-icon { flex: none; width: 18px; height: 18px; display: block; }
 
@@ -21,17 +20,16 @@ export const CSS = `
   flex-wrap: wrap; gap: 10px 20px;
   padding: 0 16px 14px 0; border-bottom: 1px solid rgb(255 255 255 / .08); }
 .me-head-text { display: flex; flex-direction: column; gap: 6px; flex: 1 1 260px; min-width: 0; }
-.me-head::after { content: ""; position: absolute; left: 0; bottom: -1px; width: 48px; height: 2px;
+.me-head::after { content: ""; position: absolute; left: 0; bottom: -1px; width: 52px; height: 3px;
   background: var(--ridrs-accent); }
 .me-head-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .me-head h1 { margin: 0; font-size: 40px; line-height: 1; letter-spacing: .02em; }
 /* The overview's top (ADR 0142): the title row and the performance values on one picture, as the
    drivetrain editor has it; it reaches the dialog's edges and fades out above the zones. */
-.me-top { --me-top-pad-top: 30px; --me-top-pad-right: 36px;
+.me-top { --me-top-pad-top: var(--pv-inset-top); --me-top-pad-right: var(--pv-inset-x);
   position: relative; display: flex; flex-direction: column; gap: 18px; min-width: 0;
-  margin: calc(-1 * var(--me-top-pad-top)) calc(-1 * var(--me-top-pad-right)) 0 -40px;
-  padding: var(--me-top-pad-top) var(--me-top-pad-right) 14px 40px; }
-[data-breakpoint="compact"] .me-top { --me-top-pad-top: 18px; --me-top-pad-right: 16px; margin-left: -20px; padding-left: 20px; }
+  margin: calc(-1 * var(--me-top-pad-top)) calc(-1 * var(--me-top-pad-right)) 0 calc(-1 * var(--pv-inset-x));
+  padding: var(--me-top-pad-top) var(--me-top-pad-right) 14px var(--pv-inset-x); }
 .me-top-backdrop { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
   background: linear-gradient(160deg, #14213a, #0a111e);
   -webkit-mask: linear-gradient(to bottom, #000 70%, transparent); mask: linear-gradient(to bottom, #000 70%, transparent); }
@@ -59,23 +57,14 @@ export const CSS = `
 .me-head-actions { display: flex; align-items: center; gap: 8px; align-self: start; flex: 0 1 auto; min-width: 0;
   margin-left: auto; }
 @container me-page (max-width: 620px) { .me-head-actions { margin-left: 0; } }
-.me-head-actions > .me-source { height: 40px; margin-left: 0; padding: 0 16px;
-  border: 0; border-radius: 999px; background: linear-gradient(160deg, #15233b, #0d1626);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .12); }
-/* The one Edit of Me (ADR 0142): a small oval with a pencil, quiet until pointed at. */
-.me-head-edit { display: inline-flex; align-items: center; gap: 8px; flex: none; height: 40px; padding: 0 16px 0 13px;
-  border: 0; border-radius: 999px; background: linear-gradient(160deg, #15233b, #0d1626);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .12); color: var(--ridrs-text);
-  font: 600 13px/1 var(--ridrs-font-text); letter-spacing: .02em; cursor: pointer;
-  transition: background var(--ridrs-ease), box-shadow var(--ridrs-ease), color var(--ridrs-ease); }
+.me-head-actions > .me-source { height: var(--ridrs-control); margin-left: 0; padding: 0 16px;
+  border: 0; border-radius: var(--ridrs-radius-pill); background: var(--ridrs-card-quiet);
+  box-shadow: var(--ridrs-edge); font-size: 14px; }
+/* The one Edit of Me (ADR 0142): the shared back pill's look, a pencil in it. */
 .me-head-edit .me-svg-icon { width: 16px; height: 16px; color: var(--ridrs-accent); }
-.me-head-edit:hover { background: linear-gradient(160deg, #1a2c4a, #101c31); box-shadow: inset 0 0 0 1px rgb(204 255 0 / .45); }
-.me-head-edit:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px var(--ridrs-accent); }
 /* The whole oval is the way to Data & connections; the cog at its end is only a sign. The focus
    ring is drawn inside, as WebKit clips outlines of composited elements. */
 button.me-source { padding-right: 8px; cursor: pointer; transition: background var(--ridrs-ease), box-shadow var(--ridrs-ease); }
-button.me-source:hover { background: linear-gradient(160deg, #1a2c4a, #101c31);
-  box-shadow: inset 0 0 0 1px rgb(0 240 255 / .35); }
 button.me-source:hover .me-source-cog { color: var(--ridrs-info); }
 button.me-source:focus-visible { outline: 0;
   box-shadow: inset 0 0 0 2px var(--ridrs-focus, var(--ridrs-accent)); }
@@ -137,28 +126,10 @@ button.me-source:focus-visible { outline: 0;
 .me-note { margin: 0; color: var(--ridrs-text-muted); font-size: 12.5px; line-height: 1.45; }
 .me-warn-note { margin: 0; color: var(--ridrs-warn); font-size: 13px; }
 
-/* Buttons as in the garage: quiet outlined pills; Save changes is filled volt, the one primary action. */
-.me-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px;
-  padding: 0 18px; border: 0; border-radius: var(--ridrs-radius-pill, 999px); box-shadow: var(--ridrs-edge);
-  background: #141d2e; color: var(--ridrs-text); font: 600 14px var(--ridrs-font-text); cursor: pointer; white-space: nowrap;
-  transition: background var(--ridrs-ease), box-shadow var(--ridrs-ease), color var(--ridrs-ease); }
-.me-button:not(:disabled):hover { box-shadow: var(--ridrs-edge), inset 0 0 0 1px rgb(204 255 0 / .4); color: var(--ridrs-accent); }
-.me-button:focus-visible { outline: 2px solid var(--ridrs-focus, var(--ridrs-accent)); outline-offset: 2px; }
-.me-button:disabled { opacity: .4; cursor: default; }
-.me-button.me-primary { background: var(--ridrs-accent); color: var(--ridrs-accent-text); box-shadow: 0 0 18px rgb(204 255 0 / .3); }
-.me-button.me-primary:not(:disabled):hover { color: var(--ridrs-accent-text); box-shadow: 0 0 24px rgb(204 255 0 / .45); }
-.me-button.me-small { min-height: 34px; padding: 0 14px; font-size: 13px; }
-.me-button .me-svg-icon { width: 16px; height: 16px; }
-
-.me-foot { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center;
-  gap: 10px 12px; margin: auto -36px -34px -40px; padding: 16px 36px 20px 40px;
-  border-top: 1px solid rgb(150 180 230 / .14); background: linear-gradient(to bottom, rgb(9 13 23 / .92), #070a12); }
-.me-foot .me-foot-spacer { flex: 1; }
-.me-foot[data-dirty] { border-top-color: rgb(204 255 0 / .35); }
+/* Buttons and the editor's footer are the shared ones (docs/design/unification). */
 .me-foot-note { display: inline-flex; align-items: center; gap: 8px; color: var(--ridrs-text-muted); font-size: 13px; }
 .me-foot-note::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ridrs-accent);
   box-shadow: 0 0 8px rgb(204 255 0 / .5); }
-[data-breakpoint="compact"] .me-foot { margin: auto -16px -24px -20px; padding: 12px 16px 16px 20px; }
 
 .me-zone-table { display: flex; flex-direction: column; margin: 0 -8px; }
 .me-zone, .me-zone-head { --cols: 70px minmax(110px, 1fr) minmax(96px, auto) 108px 60px;
@@ -219,8 +190,8 @@ button.me-source:focus-visible { outline: 0;
 /* The zone model list (ADR 0142): a quiet pill like the buttons, a native select inside. */
 .me-model-select { position: relative; display: inline-flex; min-width: 0; }
 .me-model-select select { min-height: 36px; max-width: 100%; padding: 0 36px 0 14px; border: 0;
-  border-radius: var(--ridrs-radius-pill, 999px); box-shadow: var(--ridrs-edge); background: #141d2e;
-  color: var(--ridrs-text); font: 600 13px var(--ridrs-font-text); cursor: pointer;
+  border-radius: var(--ridrs-radius-pill, 999px); box-shadow: var(--ridrs-edge); background: var(--ridrs-surface-raised);
+  color: var(--ridrs-text); font: 500 13px var(--ridrs-font-text); cursor: pointer;
   appearance: none; -webkit-appearance: none; transition: box-shadow var(--ridrs-ease), color var(--ridrs-ease); }
 .me-model-select select:not(:disabled):hover { box-shadow: var(--ridrs-edge), inset 0 0 0 1px rgb(204 255 0 / .4); }
 .me-model-select select:focus-visible { outline: 2px solid var(--ridrs-focus, var(--ridrs-accent)); outline-offset: 2px; }
@@ -235,10 +206,6 @@ button.me-source:focus-visible { outline: 0;
 .me-editor { gap: 16px; }
 .me-editor::before { height: 40px; }
 .me-editor-body { display: flex; flex-direction: column; gap: 16px; }
-.me-ed-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; min-height: 40px;
-  padding-right: 48px; }
-.me-ed-head h1 { margin: 0; font-size: 26px; line-height: 1; letter-spacing: .02em; }
-.me-ed-head .me-button { padding: 0 14px 0 10px; }
 .me-ed-hint { margin: 0; color: var(--ridrs-text-muted); font-size: 12.5px; line-height: 1.45; }
 .me-ed-link { padding: 0; border: 0; background: none; color: var(--ridrs-info); font: inherit; font-weight: 600;
   text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
@@ -304,5 +271,4 @@ button.me-source:focus-visible { outline: 0;
 .me-ed-open { font: 500 10.5px var(--ridrs-font-mono); color: var(--ridrs-text-muted); letter-spacing: .06em; text-transform: uppercase; }
 .me-ed-zone.me-zone-unconfigured .me-ed-open { grid-column: 3 / -1; justify-self: end; }
 .me-ed-zone-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.me-ed-zone-actions .me-button.me-small { min-height: 30px; padding: 0 12px; font-size: 12.5px; }
 `;

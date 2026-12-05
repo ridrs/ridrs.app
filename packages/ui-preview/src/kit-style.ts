@@ -78,5 +78,7 @@ export const KIT_CSS = `
 /* In scrolling content the footer sticks to the bottom and reaches over the content's padding. */
 .pv-dialog-content > .pv-dialog-foot { position: sticky; bottom: 0; z-index: 2;
   margin: auto calc(-1 * var(--pv-inset-x, 40px)) calc(-1 * var(--pv-inset-bottom, 24px)); }
+/* Unsaved changes wait: the line on top turns volt. */
+.pv-dialog-foot[data-dirty] { border-top-color: rgb(204 255 0 / .35); }
 .pv-dialog-foot-end { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ridrs-space-3); margin-left: auto; }
 `;

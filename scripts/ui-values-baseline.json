@@ -5,9 +5,9 @@
     "radius": 2
   },
   "ui-area-me": {
-    "hex": 29,
-    "fontSize": 28,
-    "radius": 4
+    "hex": 18,
+    "fontSize": 26,
+    "radius": 2
   },
   "ui-area-ride": {
     "hex": 2,
@@ -50,8 +50,8 @@
     "radius": 0
   },
   "ui-garage": {
-    "hex": 18,
-    "fontSize": 11,
+    "hex": 15,
+    "fontSize": 7,
     "radius": 3
   },
   "ui-hud": {

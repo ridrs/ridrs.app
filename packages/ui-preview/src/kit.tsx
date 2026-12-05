@@ -5,7 +5,7 @@
  * A plugin that cannot use a part (a native element it must keep, a test that selects by class)
  * may set the classes itself; the values live in one place either way.
  */
-import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
+import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode, Ref } from 'react';
 import { iconStyle } from './parts.tsx';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'link';
@@ -127,7 +127,7 @@ export function DialogContent({
   );
 }
 
-export type DialogHeaderProps = {
+export type DialogHeaderProps = Omit<HTMLAttributes<HTMLElement>, 'title' | 'children'> & {
   readonly title: ReactNode;
   /** A view inside a dialog (an editor): a 28 px title instead of 40 px. */
   readonly sub?: boolean;
@@ -150,11 +150,13 @@ export function DialogHeader({
   actions,
   children,
   className,
+  ...rest
 }: DialogHeaderProps) {
   return (
     <header
       className={['pv-dialog-head', className].filter(Boolean).join(' ')}
       data-sub={sub ? '' : undefined}
+      {...rest}
     >
       {children ? <div className="pv-dialog-over">{children}</div> : null}
       {icon ? <span className="pv-glyph" aria-hidden="true" style={iconStyle(icon)} /> : null}
@@ -165,7 +167,7 @@ export function DialogHeader({
   );
 }
 
-export type DialogFooterProps = {
+export type DialogFooterProps = Omit<HTMLAttributes<HTMLElement>, 'children'> & {
   /** At the start: the tertiary action, such as Reset. */
   readonly start?: ReactNode;
   /** At the end: Cancel, then the primary action. */
@@ -174,9 +176,9 @@ export type DialogFooterProps = {
 };
 
 /** A dialog's footer, stuck to its bottom over the whole width. */
-export function DialogFooter({ start, children, className }: DialogFooterProps) {
+export function DialogFooter({ start, children, className, ...rest }: DialogFooterProps) {
   return (
-    <footer className={['pv-dialog-foot', className].filter(Boolean).join(' ')}>
+    <footer className={['pv-dialog-foot', className].filter(Boolean).join(' ')} {...rest}>
       {start}
       <div className="pv-dialog-foot-end">{children}</div>
     </footer>

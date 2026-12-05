@@ -1082,7 +1082,7 @@ Then(
   'the drivetrain editor shows no subtitle and no count of gears',
   async function (this: RidrsWorld) {
     await waitFor(() => {
-      const head = shownScreen(this).querySelector('.ga-editor .ga-head');
+      const head = shownScreen(this).querySelector('.ga-editor .pv-dialog-head');
       assert.ok(head, 'No drivetrain editor');
       assert.deepEqual(
         [...head.querySelectorAll('p')].map((p) => p.textContent),

@@ -27,6 +27,8 @@ The tokens stay CSS custom properties (every plugin renders inside `.ms-root`, s
 
 Step 1 is on the branch `feat/ui-unification-briefing` (2026-12-05). The frame, backdrop and close button moved into the kit for it (`pv-dialog-frame`, `pv-dialog-backdrop`, `pv-dialog-close`), and the main screen's dialog uses them too, so a dialog that is not the main screen's draws exactly like one that is. The footer reaches over the content's padding only inside `pv-dialog-content`.
 
+Step 2 is on the branch `feat/ui-unification-editors`, from step 1 (2026-12-05). Garage and Me are both `pv-dialog-content` pages now. Their editors (Drivetrain editor, Edit profile) share `DialogHeader sub` with a `BackPill` and `DialogFooter` with Reset on the left. `DialogHeader` and `DialogFooter` pass other attributes through (`data-testid`, `data-dirty`), and a footer with `data-dirty` gets a volt top line, as Edit profile had. Me's Edit and source pills are 40 px with 14 px text. The `me-ed-link` inline links stay as they are: they are text links inside a sentence, not buttons.
+
 Each step is one branch, needs only step 0, and touches only its plugins, so steps 1–4 can run in parallel.
 
 | Step | Plugins | What changes |
