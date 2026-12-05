@@ -247,9 +247,9 @@
   },
   "ui-workout-editor": {
     "hex": 0,
-    "fontSize": 9,
+    "fontSize": 2,
     "radius": 0,
-    "role": 1
+    "role": 0
   },
   "ui-workout-export": {
     "hex": 0,

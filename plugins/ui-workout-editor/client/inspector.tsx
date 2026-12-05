@@ -2,6 +2,7 @@
 
 import type { MusicSong, Workout, WorkoutInterval, WorkoutRepeat, WorkoutStep } from '@ridrs/contracts';
 import type { WorkoutAthlete } from '@ridrs/workout';
+import { buttonClass } from '@ridrs/ui-preview';
 import { type KeyboardEvent, type ReactNode, type RefObject, useId } from 'react';
 import { Buffered, parseNumber } from './fields.tsx';
 import type { Messages } from './i18n/index.ts';
@@ -424,7 +425,7 @@ export function Inspector({
           </h2>
         </div>
         {step !== undefined ? (
-          <button type="button" className="we-button we-quiet" onClick={() => actions.select(undefined)}>
+          <button type="button" className={buttonClass('secondary', 'sm', 'we-quiet')} onClick={() => actions.select(undefined)}>
             {text.workout}
           </button>
         ) : null}
@@ -448,7 +449,7 @@ export function Inspector({
         <footer className="we-inspector-foot">
           <button
             type="button"
-            className="we-button"
+            className={buttonClass('secondary', 'sm')}
             onClick={() =>
               actions.add((each) => {
                 const { workout: next, copy } = duplicateStep(each, step.id);
@@ -459,13 +460,13 @@ export function Inspector({
             {text.duplicate}
           </button>
           {step.kind === 'repeat' ? (
-            <button type="button" className="we-button" onClick={() => actions.edit((each) => unwrapRepeat(each, step.id))}>
+            <button type="button" className={buttonClass('secondary', 'sm')} onClick={() => actions.edit((each) => unwrapRepeat(each, step.id))}>
               {text.unwrap}
             </button>
           ) : null}
           <button
             type="button"
-            className="we-button we-danger"
+            className={buttonClass('danger', 'sm', 'we-danger')}
             onClick={() => {
               actions.edit((each) => removeStep(each, step.id));
               actions.select(undefined);

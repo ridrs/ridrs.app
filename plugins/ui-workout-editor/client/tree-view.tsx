@@ -187,7 +187,7 @@ function RowMenu({
     <span className="we-menu-place">
       <button
         type="button"
-        className="we-icon-button"
+        className="we-tool"
         data-testid="workout-editor-menu"
         tabIndex={-1}
         aria-haspopup="menu"
@@ -479,7 +479,7 @@ function List({
               {isBlock ? (
                 <button
                   type="button"
-                  className="we-icon-button we-fold"
+                  className="we-tool we-fold"
                   tabIndex={-1}
                   aria-label={`${open ? text.collapse : text.expand}: ${title}`}
                   data-open={open || undefined}

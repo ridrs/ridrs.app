@@ -17,6 +17,7 @@ import {
 } from '@ridrs/contracts';
 import type { UiCapabilityComponent, UiCapabilityHandle, UiContext } from '@ridrs/ui-sdk';
 import { useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
+import { buttonClass } from '@ridrs/ui-preview';
 import {
   defaultPowerZones,
   validateWorkout,
@@ -400,16 +401,16 @@ function Editor({
           <span className="we-status" data-testid="workout-editor-status" data-dirty={dirty || undefined} role="status">
             {dirty ? text.status.dirty : text.status.clean}
           </span>
-          <button type="button" className="we-button we-quiet" data-testid="workout-editor-undo" disabled={history.past.length === 0} onClick={() => setHistory(undo)}>
+          <button type="button" className={buttonClass('secondary', 'sm', 'we-quiet')} data-testid="workout-editor-undo" disabled={history.past.length === 0} onClick={() => setHistory(undo)}>
             {text.undo}
           </button>
-          <button type="button" className="we-button we-quiet" data-testid="workout-editor-redo" disabled={history.future.length === 0} onClick={() => setHistory(redo)}>
+          <button type="button" className={buttonClass('secondary', 'sm', 'we-quiet')} data-testid="workout-editor-redo" disabled={history.future.length === 0} onClick={() => setHistory(redo)}>
             {text.redo}
           </button>
-          <button type="button" className="we-button" data-testid="workout-editor-cancel" onClick={onClosed}>
+          <button type="button" className={buttonClass('secondary', 'sm')} data-testid="workout-editor-cancel" onClick={onClosed}>
             {text.cancel}
           </button>
-          <button type="button" className="we-button we-primary" data-testid="workout-editor-save" disabled={diagnostics.length > 0 || saving} onClick={save}>
+          <button type="button" className={buttonClass('primary', 'sm')} data-testid="workout-editor-save" disabled={diagnostics.length > 0 || saving} onClick={save}>
             {saving ? text.saving : text.save}
           </button>
         </div>
@@ -552,7 +553,7 @@ function EditorView({
       <EditorStyles />
       <p className="we-hint">{source.state === 'missing' ? text.missing : text.loading}</p>
       <div className="we-actions">
-        <button type="button" className="we-button" onClick={onClosed}>
+        <button type="button" className={buttonClass()} onClick={onClosed}>
           {text.cancel}
         </button>
       </div>

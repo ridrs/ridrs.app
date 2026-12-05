@@ -45,7 +45,7 @@ Measured on the audit page (`apps/native/ui-audit.html`, `ridrsAudit.measure()`)
 | Before you ride | 40 px caps (step 1) | `DialogHeader` | 16 40 20, gap 12 | 56, r12, 17 / 500 |
 | Ride menu | 40 px caps | own grid (kept) | none | 56, r12, 17 / 500; Finish the lg danger |
 
-Not yet: the workout editor and the workout details (they wait for `feat/workout-editor-tree`, ADR 0151). The ride menu, the debriefing and the ride recovery were checked by the scenarios, not seen: a ride does not start on the audit page.
+The workout editor (ADR 0151) takes its buttons from `buttonClass` and its radii from the tokens; its role rules are 0. Not yet: the workout details, which wait for their reading view. The ride menu, the debriefing and the ride recovery were checked by the scenarios, not seen: a ride does not start on the audit page.
 
 **Guardrail:** `pnpm check:ui-values` (part of `pnpm lint`) counts, besides the literal colours, font sizes and radii, the **role rules**: a plugin rule whose selector ends in its own button, close, dialog frame or dialog footer class and sets a height, padding, radius or font in px. The baseline is 0 for every plugin but the two that wait; any new one fails lint.
 
