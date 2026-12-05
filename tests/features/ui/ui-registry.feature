@@ -52,6 +52,22 @@ Feature: UI registry built from plugin manifests
       | widget | w            |
     And the host reported no problems
 
+  Scenario: A contribution names the key it stands for (ADR 0150)
+    Given the plugin "screen-a" with the UI manifest:
+      """
+      { "client": "client/index.js",
+        "screens": [ { "id": "settings", "export": "Screen", "extensionPoints": ["settings/connection"] } ] }
+      """
+    And the plugin "card" with the UI manifest:
+      """
+      { "client": "client/index.js",
+        "contributions": [ { "id": "card", "extensionPoint": "settings/connection", "export": "Card",
+                             "for": "example.com" } ] }
+      """
+    When the host starts
+    Then the contribution "card" of the plugin "card" stands for "example.com"
+    And the host reported no problems
+
   Scenario: A contribution to an unknown extension point is left out
     Given the plugin "lonely" contributes "w" to "nowhere/to-plug" with order 0
     And the plugin "bystander" is running

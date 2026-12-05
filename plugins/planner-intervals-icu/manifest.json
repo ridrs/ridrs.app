@@ -27,7 +27,8 @@
     ],
     "watches": [
       "recording.ride",
-      "training.library"
+      "training.library",
+      "data.library-sources"
     ]
   },
   "services": {

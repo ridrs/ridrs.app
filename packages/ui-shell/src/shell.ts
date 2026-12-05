@@ -116,6 +116,8 @@ interface Slot {
   readonly point: string;
   /** The one contribution the slot holds, by key; every contribution of the point without it. */
   readonly only?: string;
+  /** Only the contributions that stand for this key (ADR 0150). */
+  readonly for?: string;
   readonly container: HTMLElement;
   readonly mounted: Map<string, { readonly wrapper: HTMLElement; readonly handle: Mounted }>;
 }
@@ -322,7 +324,7 @@ export function mountShell(
         return bridge.call(service.id, request) as Promise<Res>;
       },
       slot: (point, slotContainer, slotOptions) =>
-        own(openSlot(point, slotContainer, slotOptions?.contribution)),
+        own(openSlot(point, slotContainer, slotOptions?.contribution, slotOptions?.for)),
       render: <C extends UiCapabilityDefinition>(
         capability: C,
         renderContainer: HTMLElement,
@@ -428,7 +430,10 @@ export function mountShell(
 
   const syncSlot = (slot: Slot) => {
     const wanted = registry.contributions.filter(
-      (c) => c.extensionPoint === slot.point && (slot.only === undefined || keyOf(c) === slot.only),
+      (c) =>
+        c.extensionPoint === slot.point &&
+        (slot.only === undefined || keyOf(c) === slot.only) &&
+        (slot.for === undefined || c.for === slot.for),
     );
     const wantedKeys = new Set(wanted.map(keyOf));
     for (const [key, { wrapper, handle }] of [...slot.mounted]) {
@@ -452,12 +457,23 @@ export function mountShell(
     }
   };
 
-  const openSlot = (point: string, container: HTMLElement, only?: string): Unsubscribe => {
+  const openSlot = (
+    point: string,
+    container: HTMLElement,
+    only?: string,
+    key?: string,
+  ): Unsubscribe => {
     const other = only && registry.contributions.find((c) => keyOf(c) === only);
     if (other && other.extensionPoint !== point) {
       logger.warn(`"${only}" contributes to "${other.extensionPoint}", not to "${point}"`);
     }
-    const slot: Slot = { point, container, only, mounted: new Map() };
+    const slot: Slot = {
+      point,
+      container,
+      only,
+      ...(key === undefined ? {} : { for: key }),
+      mounted: new Map(),
+    };
     slots.add(slot);
     syncSlot(slot);
     return () => {

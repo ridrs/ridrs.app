@@ -181,3 +181,13 @@ Then('the plugin {string} is not discovered', function (this: RidrsWorld, plugin
 Then('the host reported no problems', function (this: RidrsWorld) {
   assert.deepEqual(this.ensureHost().getDiagnostics(), []);
 });
+
+Then(
+  'the contribution {string} of the plugin {string} stands for {string}',
+  function (this: RidrsWorld, contributionId: string, pluginId: string, key: string) {
+    const contribution = registry(this).contributions.find(
+      (each) => each.pluginId === pluginId && each.id === contributionId,
+    );
+    assert.equal(contribution?.for, key, JSON.stringify(registry(this)));
+  },
+);

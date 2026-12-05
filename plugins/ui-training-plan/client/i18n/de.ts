@@ -19,6 +19,6 @@ export const de: Messages = {
   notConnected: 'Nicht verbunden',
   offline: 'Offline',
   refresh: 'Aktualisieren',
-  comesFromHere: 'Von hier kommen deine geplanten Workouts.',
   disconnect: 'intervals.icu trennen',
+  disconnectShort: 'Trennen',
 };

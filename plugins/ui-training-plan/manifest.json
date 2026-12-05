@@ -14,7 +14,8 @@
       {
         "id": "intervals-connection",
         "extensionPoint": "settings/connection",
-        "export": "IntervalsConnection"
+        "export": "IntervalsConnection",
+        "for": "intervals.icu"
       }
     ],
     "state": [

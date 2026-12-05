@@ -90,8 +90,8 @@ function RefreshButton({ ctx, text }: { readonly ctx: UiContext; readonly text: 
 }
 
 /**
- * The account of intervals.icu on the Data & connections tab of the settings (ADR 0140): horizontal integration card with its state,
- * Connect or Reconnect, Refresh and Disconnect (ADR 0132).
+ * The account of intervals.icu heading its column on the Data & connections tab of the settings
+ * (ADR 0140, ADR 0150): its state, Connect or Reconnect, Refresh and Disconnect (ADR 0132).
  */
 function IntervalsConnectionView({ ctx }: { readonly ctx: UiContext }) {
   const text = useMessages(ctx, messages);
@@ -138,7 +138,7 @@ function IntervalsConnectionView({ ctx }: { readonly ctx: UiContext }) {
           <div className="rt-actions">
             <button
               type="button"
-              className="rt-button"
+              className="rt-button rt-primary"
               onClick={() => callAccount(ctx, trainingConnectService)}
             >
               {connectLabel(account, text)}
@@ -164,16 +164,16 @@ function IntervalsConnectionView({ ctx }: { readonly ctx: UiContext }) {
             {offline ? ` · ${text.offline}` : ''}
           </span>
         </span>
-        <span className="rt-hint">{text.comesFromHere}</span>
       </div>
       <div className="rt-actions">
         <RefreshButton ctx={ctx} text={text} />
         <button
           type="button"
-          className="rt-button rt-quiet"
+          className="rt-button"
+          aria-label={text.disconnect}
           onClick={() => callAccount(ctx, trainingDisconnectService)}
         >
-          {text.disconnect}
+          {text.disconnectShort}
         </button>
       </div>
     </section>

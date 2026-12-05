@@ -43,6 +43,11 @@ export const uiContributionSchema = z
     export: exportNameSchema,
     order: z.number().default(0),
     extensionPoints: z.array(uiPathSchema).default([]),
+    /**
+     * The key of what the contribution stands for, such as a provider id (`strava`; ADR 0150): a
+     * slot opened `for` that key mounts only the contributions for it.
+     */
+    for: z.string().min(1).optional(),
   })
   .strict();
 
@@ -130,6 +135,8 @@ export interface UiRegistryContribution {
   readonly order: number;
   readonly extensionPoints: readonly string[];
   readonly client: string;
+  /** What the contribution stands for (ADR 0150), from the manifest's `for`. */
+  readonly for?: string;
 }
 
 /** The one provider of a UI capability (ADR 0083). */

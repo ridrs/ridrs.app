@@ -15,7 +15,8 @@
       {
         "id": "strava-connection",
         "extensionPoint": "settings/connection",
-        "export": "StravaConnection"
+        "export": "StravaConnection",
+        "for": "strava"
       }
     ],
     "events": {

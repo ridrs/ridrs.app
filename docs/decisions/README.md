@@ -166,5 +166,6 @@ How the decisions fit together, phase by phase and workstream by workstream: [ho
 | 0146 | [Documentation Link Check (`remark-cli` & `remark-validate-links`)](0146-documentation-link-check-remark.md) | proposed |
 | 0147 | [The Ride Menu as a Live Dashboard over a Ride That Goes On](0147-the-ride-menu-as-a-live-dashboard.md) | accepted |
 | 0149 | [The Ride's Speed Always Comes from the Physics, Not from the Trainer's Wheel](0149-the-ride-speed-always-from-the-physics.md) | accepted |
+| 0150 | [The Settings in One Size, with a Side Menu and a Data Matrix](0150-settings-in-one-size-with-a-side-menu-and-a-data-matrix.md) | proposed |
 
 ★ The number is used twice; see above.

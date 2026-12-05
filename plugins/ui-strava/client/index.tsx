@@ -17,48 +17,41 @@ import { messages } from './i18n/index.ts';
 const SERVICE = 'strava';
 
 /**
- * Horizontal integration card on the Data & connections tab of the settings (ADR 0132, ADR 0140); the connect button keeps Strava's
- * brand orange (`#fc4c02`). Class names carry the plugin's prefix; plugins share no code.
+ * The head of Strava's column in the data matrix of the settings (ADR 0132, ADR 0140, ADR 0150):
+ * the mark, the name, the state with its dot, and the actions as quiet links; the connect button
+ * keeps Strava's brand orange (`#fc4c02`). Class names carry the plugin's prefix; plugins share no code.
  */
 const CSS = `
-.sv-panel { container: sv-card / inline-size; display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 14px; height: 100%;
-  padding: 14px 18px; border: 0; border-radius: var(--ridrs-radius); box-shadow: var(--ridrs-edge);
-  background: linear-gradient(160deg, #16243d, #0c1424) #0f192c;
+.sv-panel { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: start; gap: 2px 12px;
   font: 500 14px var(--ridrs-font-text); color: var(--ridrs-text); }
-.sv-mark { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px;
+.sv-mark { grid-row: span 2; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px;
   background: rgb(252 76 2 / .14); box-shadow: inset 0 0 0 1px rgb(252 76 2 / .32); color: #fc4c02; }
-.sv-mark svg { width: 22px; height: 22px; display: block; }
-.sv-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.sv-caption { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px;
+.sv-mark svg { width: 20px; height: 20px; display: block; }
+.sv-info { display: contents; }
+.sv-caption { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; padding-top: 1px;
   color: var(--ridrs-text-muted); font-size: 13px; line-height: 1.3; }
-.sv-service { color: var(--ridrs-text); font-size: 15px; font-weight: 600; }
-.sv-sep { color: var(--ridrs-text-muted); }
-.sv-state { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
-.sv-state[data-tone="ok"] { color: var(--ridrs-ok); }
+.sv-service { color: var(--ridrs-text); font-size: 16px; font-weight: 600; }
+.sv-sep { display: none; }
+.sv-state { display: inline-flex; align-items: flex-start; gap: 6px; min-width: 0; font-weight: 500; }
+.sv-state[data-tone="ok"] { color: var(--ridrs-text); }
 .sv-state[data-tone="warn"] { color: var(--ridrs-warn); }
-.sv-dot { width: 8px; height: 8px; border-radius: 50%; background: rgb(176 189 209 / .45); flex: none; }
+.sv-dot { width: 8px; height: 8px; margin-top: 5px; border-radius: 50%; background: rgb(176 189 209 / .45); flex: none; }
 .sv-state[data-tone="ok"] .sv-dot { background: var(--ridrs-ok); box-shadow: 0 0 8px rgb(61 220 132 / .6); }
 .sv-state[data-tone="warn"] .sv-dot { background: var(--ridrs-warn); }
-.sv-hint { color: var(--ridrs-text-muted); font-size: 12.5px; line-height: 1.35; }
+.sv-hint { grid-column: 2; color: var(--ridrs-text-muted); font-size: 12.5px; line-height: 1.35; }
 .sv-warn { color: var(--ridrs-warn); }
-.sv-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.sv-button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 7px 14px;
-  border: 0; border-radius: var(--ridrs-radius-sm); box-shadow: var(--ridrs-edge);
-  background: rgb(255 255 255 / .05); color: var(--ridrs-text);
-  font: 500 13px var(--ridrs-font-text); cursor: pointer; white-space: nowrap; }
-.sv-button.sv-brand { background: linear-gradient(160deg, #fc4c02, #c83b00) #c83b00;
-  box-shadow: none; color: #fff; font-weight: 600; }
-.sv-button:focus-visible { outline: 2px solid var(--ridrs-focus, var(--ridrs-accent)); outline-offset: 2px; }
+.sv-actions { grid-column: 1 / -1; display: flex; align-items: center; gap: 0 12px; flex-wrap: wrap; padding-top: 4px; }
+.sv-button { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 2px 0;
+  border: 0; background: none; color: var(--ridrs-text-muted); font: 500 13px var(--ridrs-font-text);
+  text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.sv-button.sv-brand { padding: 6px 12px; border-radius: var(--ridrs-radius-sm);
+  background: linear-gradient(160deg, #fc4c02, #c83b00) #c83b00; color: #fff; font-weight: 600;
+  text-decoration: none; }
 .sv-chevron { width: 14px; height: 14px; opacity: .85; }
 .sv-spin { display: inline-block; width: 14px; height: 14px; border-radius: 50%;
   border: 2px solid rgb(255 255 255 / .2); border-top-color: #fc4c02; animation: sv-spin 1s linear infinite; }
 @keyframes sv-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .sv-spin { animation: none; } }
-@container sv-card (max-width: 440px) {
-  .sv-panel { grid-template-columns: 40px minmax(0, 1fr); }
-  .sv-actions { grid-column: 1 / -1; padding-top: 4px; }
-}
 `;
 
 /**
@@ -179,11 +172,15 @@ function StravaConnectionView({ ctx }: { readonly ctx: UiContext }) {
             {text.connectedAs(account.athleteName)}
           </span>
         </span>
-        <span className="sv-hint">{text.uploads}</span>
       </div>
       <div className="sv-actions">
-        <button type="button" className="sv-button" onClick={() => callAccount(ctx, trainingDisconnectService)}>
-          {text.disconnect}
+        <button
+          type="button"
+          className="sv-button"
+          aria-label={text.disconnect}
+          onClick={() => callAccount(ctx, trainingDisconnectService)}
+        >
+          {text.disconnectShort}
         </button>
       </div>
     </section>

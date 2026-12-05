@@ -242,7 +242,7 @@ Feature: The zones in the editor of Me
 
   Scenario: A source that cannot be changed offers no change
     When I press "Settings"
-    And I press "Fixture cloud"
+    And I choose "Fixture cloud" in the row "Athlete profile"
     And I press "Close"
     And I press "Profile"
     And I press "Edit profile"

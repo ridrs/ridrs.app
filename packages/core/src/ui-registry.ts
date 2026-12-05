@@ -167,6 +167,7 @@ export function computeUiRegistry(inputs: readonly UiRegistryInput[]): UiRegistr
       order: contribution.order,
       extensionPoints: ownedPoints(plugin.pluginId, contribution.extensionPoints),
       client: plugin.ui.client ?? '',
+      ...(contribution.for === undefined ? {} : { for: contribution.for }),
     }))
     .sort(
       (a, b) =>

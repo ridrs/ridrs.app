@@ -1,7 +1,8 @@
 @ui @training
 Feature: The rider chooses which connected services receive finished rides
-  Ride uploads are chosen in Settings under "Data sources" (ADR 0075 C.12, ADR 0116): one chip per
-  upload provider, all enabled by default until the rider switches one off. In the debriefing, Save
+  Ride uploads are chosen in Settings, Data & connections, in the row "Finished rides" (ADR 0075 C.12,
+  ADR 0116, ADR 0150): one switch per upload provider, all on by default until the rider switches
+  one off. In the debriefing, Save
   uploads the ride's FIT file to every enabled and connected service at once and closes once all of
   them have it. When one service fails and another already succeeded, Try again retries only the
   service that has not received the ride yet.
@@ -19,10 +20,11 @@ Feature: The rider chooses which connected services receive finished rides
     And the main screen is 1400 px wide
     And the ridrs UI is shown
     When I press "Settings"
-    Then the row "Ride uploads" offers "Fixture log, intervals.icu"
-    And the row "Ride uploads" has "Fixture log, intervals.icu" enabled
-    When I press "Deutsch"
-    Then the row "Fahrten-Uploads" offers "Fixture log, intervals.icu"
+    Then the row "Finished rides" offers "Fixture log, intervals.icu"
+    And the row "Finished rides" has "Fixture log, intervals.icu" enabled
+    When I open the tab "General"
+    And I press "Deutsch"
+    Then the row "Fertige Fahrten" offers "Fixture log, intervals.icu"
 
   Scenario: Save uploads to both enabled services and closes once both succeeded
     Given the host has started
@@ -42,12 +44,12 @@ Feature: The rider chooses which connected services receive finished rides
     And the main screen is 1400 px wide
     And the ridrs UI is shown
     When I press "Settings"
-    And I press the chip "Fixture log" of the row "Ride uploads"
-    Then the row "Ride uploads" has "intervals.icu" enabled
+    And I switch "Fixture log" off in the row "Finished rides"
+    Then the row "Finished rides" has "intervals.icu" enabled
     When ridrs restarted
     And I reload the UI
     And I press "Settings"
-    Then the row "Ride uploads" has "intervals.icu" enabled
+    Then the row "Finished rides" has "intervals.icu" enabled
     When I press Back
     And I start a free ride
     And I press "Menu"

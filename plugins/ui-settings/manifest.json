@@ -20,12 +20,14 @@
       "trainer.compensation",
       "trainer.catch-up",
       "data.upload-targets",
-      "controller.bindings"
+      "controller.bindings",
+      "data.library-sources"
     ],
     "watches": [
       "athlete.profile",
       "training.calendar",
-      "training.account"
+      "training.account",
+      "training.library"
     ]
   },
   "services": {
@@ -37,7 +39,8 @@
       "trainer.set-compensation",
       "trainer.set-catch-up",
       "data.toggle-upload",
-      "controller.set-bindings"
+      "controller.set-bindings",
+      "data.toggle-library"
     ]
   },
   "ui": {
@@ -78,6 +81,7 @@
       "controller.bindings",
       "athlete.profile",
       "data.source",
+      "data.library-sources",
       "data.upload-targets",
       "training.account",
       "training.calendar",
@@ -100,7 +104,8 @@
       "controller.set-bindings",
       "plugins.set-enabled",
       "plugins.remove",
-      "storage.set-media-place"
+      "storage.set-media-place",
+      "data.toggle-library"
     ]
   }
 }

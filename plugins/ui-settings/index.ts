@@ -17,8 +17,10 @@ import {
   DEFAULT_TRAINER_SHIFTING,
   type DataSource,
   type AthleteProfile,
+  dataLibrarySourcesState,
   dataSelectService,
   dataSourceState,
+  dataToggleLibraryService,
   dataToggleUploadService,
   dataUploadTargetsState,
   definePlugin,
@@ -46,6 +48,8 @@ import {
   trainerShiftingState,
   trainingAccountState,
   trainingCalendarState,
+  trainingLibraryState,
+  LIBRARY_SOURCES_KEY,
   UPLOAD_TARGETS_KEY,
 } from '@ridrs/contracts';
 import { z } from 'zod';
@@ -243,6 +247,7 @@ export default definePlugin({
     const storedSources = await sources.read();
     const chosen = new Map(Object.entries(storedSources?.sources ?? {}));
     const disabledUploads = new Set<string>(storedSources?.disabledUploads ?? []);
+    const excludedLibraries = new Set<string>(storedSources?.excludedLibraries ?? []);
     let started = false;
     const inUse = new Map<string, string>();
     let handedOver: string | undefined;
@@ -254,11 +259,20 @@ export default definePlugin({
 
     publishUploadTargets();
 
+    // The workout libraries left out (ADR 0150): their providers watch this and step back.
+    const publishLibrarySources = () =>
+      ctx.state.set(dataLibrarySourcesState, LIBRARY_SOURCES_KEY, {
+        excluded: [...excludedLibraries].sort(),
+      });
+
+    publishLibrarySources();
+
     const keepChoices = () =>
       sources
         .write({
           sources: Object.fromEntries(chosen),
           ...(disabledUploads.size > 0 ? { disabledUploads: [...disabledUploads].sort() } : {}),
+          ...(excludedLibraries.size > 0 ? { excludedLibraries: [...excludedLibraries].sort() } : {}),
         })
         .catch((error: unknown) => ctx.logger.warn(`Could not keep the data sources: ${String(error)}`));
 
@@ -360,6 +374,24 @@ export default definePlugin({
         disabledUploads.add(provider);
       }
       publishUploadTargets();
+      await keepChoices();
+      return {};
+    });
+
+    ctx.services.provide(dataToggleLibraryService, async ({ provider, included }) => {
+      if (provider === DEFAULT_PROVIDER) {
+        throw new Error('The library on this device is always included');
+      }
+      // A library left out has removed its entry: it can still be included again.
+      if (!ctx.state.entries(trainingLibraryState).has(provider) && !excludedLibraries.has(provider)) {
+        throw new Error(`"${provider}" offers no workout library`);
+      }
+      if (included) {
+        excludedLibraries.delete(provider);
+      } else {
+        excludedLibraries.add(provider);
+      }
+      publishLibrarySources();
       await keepChoices();
       return {};
     });

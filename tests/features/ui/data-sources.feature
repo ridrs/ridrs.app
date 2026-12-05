@@ -1,8 +1,8 @@
 @ui
 Feature: The rider chooses where the athlete profile comes from
   A data type has one source of truth, chosen from every provider that offers it (ADR 0075). The
-  settings page has a section "Data sources" with a row for the athlete profile: one button per
-  provider, the chosen one pressed, and the source's status beside it. The host side of the
+  settings tab Data & connections has a section "Data sources" with a row for the athlete profile:
+  one radio per provider, the chosen one checked, and the source's status below it (ADR 0150). The host side of the
   settings plugin keeps the choice and hands the chosen profile to the next ride. ridrs on this
   device is always there and the default; if the chosen provider goes away, ridrs takes its
   place. The test data source ("Fixture cloud") is a second provider.
@@ -16,6 +16,7 @@ Feature: The rider chooses where the athlete profile comes from
 
   Scenario: Settings lists every provider of the athlete profile
     When I press "Settings"
+    And I open the tab "Data & connections"
     Then the page shows the section "Data sources"
     And the row "Athlete profile" offers "ridrs (this device), Fixture cloud"
     And the row "Athlete profile" has "ridrs (this device)" chosen
@@ -23,13 +24,13 @@ Feature: The rider chooses where the athlete profile comes from
 
   Scenario: Choosing a provider hands its profile to the next ride
     When I press "Settings"
-    And I press "Fixture cloud"
+    And I choose "Fixture cloud" in the row "Athlete profile"
     Then the row "Athlete profile" has "Fixture cloud" chosen
     And the latest athlete handed to the next ride is from "fixture-cloud" with an FTP of 250 W and a weight of 90 kg
 
   Scenario: The choice is kept when ridrs restarts
     When I press "Settings"
-    And I press "Fixture cloud"
+    And I choose "Fixture cloud" in the row "Athlete profile"
     And ridrs restarted
     And I reload the UI
     And I press "Settings"
@@ -38,7 +39,7 @@ Feature: The rider chooses where the athlete profile comes from
 
   Scenario: A provider that goes away is replaced by ridrs
     When I press "Settings"
-    And I press "Fixture cloud"
+    And I choose "Fixture cloud" in the row "Athlete profile"
     And the plugin "fixture-transport-athlete" is stopped
     Then the row "Athlete profile" offers "ridrs (this device)"
     And the row "Athlete profile" has "ridrs (this device)" chosen
@@ -46,7 +47,7 @@ Feature: The rider chooses where the athlete profile comes from
 
   Scenario: A chosen provider that is no longer installed gives way to ridrs
     When I press "Settings"
-    And I press "Fixture cloud"
+    And I choose "Fixture cloud" in the row "Athlete profile"
     And the test data source plugin is removed
     And ridrs restarted
     And I reload the UI
@@ -59,7 +60,7 @@ Feature: The rider chooses where the athlete profile comes from
     And ridrs restarted
     And I reload the UI
     When I press "Settings"
-    And I press "Fixture cloud"
+    And I choose "Fixture cloud" in the row "Athlete profile"
     Then the row "Athlete profile" shows a status starting with "Offline · last loaded"
 
   Scenario: The status of a provider that cannot be read
@@ -67,7 +68,7 @@ Feature: The rider chooses where the athlete profile comes from
     And ridrs restarted
     And I reload the UI
     When I press "Settings"
-    And I press "Fixture cloud"
+    And I choose "Fixture cloud" in the row "Athlete profile"
     Then the row "Athlete profile" shows the status "Not available"
     And the latest athlete handed to the next ride is from "fixture-cloud" without values
 
@@ -76,14 +77,16 @@ Feature: The rider chooses where the athlete profile comes from
     And ridrs restarted
     And I reload the UI
     When I press "Settings"
-    And I press "Fixture cloud"
+    And I choose "Fixture cloud" in the row "Athlete profile"
     Then the latest athlete handed to the next ride is from "fixture-cloud" without values
 
   Scenario: The choice is made with the keyboard alone
     When I move the focus to "Settings"
     And I press Enter
-    And I move the focus to "Fixture cloud"
-    Then the focus is on "Fixture cloud"
+    And I move the focus to "Data & connections"
+    And I press Enter
+    And I move the focus to "Athlete profile: Fixture cloud"
+    Then the focus is on "Athlete profile: Fixture cloud"
     When I press Enter
     Then the row "Athlete profile" has "Fixture cloud" chosen
     When I press Back
@@ -93,6 +96,7 @@ Feature: The rider chooses where the athlete profile comes from
   Scenario: The settings are in German
     When I press "Settings"
     And I press "Deutsch"
+    And I open the tab "Daten & Verbindungen"
     Then the page shows the section "Datenquellen"
     And the row "Athletenprofil" offers "ridrs (dieses Gerät), Fixture cloud"
     And the row "Athletenprofil" shows the status "Bereit"
@@ -100,4 +104,5 @@ Feature: The rider chooses where the athlete profile comes from
   Scenario: During a ride a change applies from the next ride
     When I start a free ride
     And I press "Settings"
+    And I open the tab "Data & connections"
     Then the page says "A ride is under way: a new source applies from the next ride."

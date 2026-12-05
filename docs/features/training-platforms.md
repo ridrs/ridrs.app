@@ -55,7 +55,7 @@
 
 ## Try It
 
-In the native app: Settings › Connections, connect intervals.icu or Strava, then finish a ride and save it in the debriefing.
+In the native app: Settings › Data & connections, connect intervals.icu or Strava, then finish a ride and save it in the debriefing.
 
 Without accounts, the scenarios run against the simulated services:
 

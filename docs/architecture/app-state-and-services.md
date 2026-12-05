@@ -63,12 +63,12 @@ The recorder observes the bus ([recording-and-replay.md](recording-and-replay.md
 
 | Owner | Topics (key) | Services (keyed by) | Clients |
 |---|---|---|---|
-| `ui-settings` | `app.language` (`app`, ADR 0072), `data.source` (the data type, ADR 0075); watches `athlete.profile` | `app.set-language`, `data.select` (`data.source`) | every UI plugin, `ui-area-me` |
+| `ui-settings` | `app.language` (`app`, ADR 0072), `data.source` (the data type, ADR 0075), `data.upload-targets` (`targets`, ADR 0116), `data.library-sources` (`sources`, ADR 0150); watches `athlete.profile`, `training.calendar`, `training.account`, `training.library` | `app.set-language`, `data.select` (`data.source`), `data.toggle-upload`, `data.toggle-library` | every UI plugin, `ui-area-me`, `ui-debriefing`, `planner-intervals-icu` (watches `data.library-sources`) |
 | `profile-local` | `athlete.profile` (`ridrs`, ADR 0075) | `athlete.profile.update` (`athlete.profile`) | `ui-settings`, `ui-area-me` |
 | `ui-landscape-demo` | `route.offer` (`ui-landscape-demo/demo-course`) | — | `ui-area-ride` |
 | `video-source-scenic` | `route.offer` (`video-source-scenic/<Scenic's id>`, ADR 0103) | `route.download-options`, `route.fetch`, `route.cancel`, `route.remove` (`route.offer`; passed on to the downloader of the route's kind, ADR 0105) | `ui-area-ride`, `ui-briefing`, `ui-world-video` |
 | `plugins-manager` | `plugins.list` (one key per plugin, ADR 0106) | `plugins.set-enabled`, `plugins.remove` (`plugins.list`), `plugins.preview`, `plugins.install` | `ui-settings`, `file-drop` |
-| `planner-intervals-icu` | `training.account`, `training.plan` (`intervals.icu`), `training.upload` (session id); watches `recording.ride` | `training.connect`, `training.disconnect`, `training.refresh`, `training.library.load`, `training.upload` (`training.account`) | `ui-training-plan`, `ui-debriefing` |
+| `planner-intervals-icu` | `training.account`, `training.plan` (`intervals.icu`), `training.upload` (session id); watches `recording.ride`, `data.library-sources` (leaves the library out while excluded, ADR 0150) | `training.connect`, `training.disconnect`, `training.refresh`, `training.library.load`, `training.upload` (`training.account`) | `ui-training-plan`, `ui-debriefing` |
 | `recording-session` | `recording.ride`, `recording.recoverable` (session) | `recording.finish` (`recording.recoverable`), `recording.delete` (`recording.ride`) | `ui-debriefing`, `ui-ride-recovery`, `export-fit`, `planner-intervals-icu` |
 | native composition root | — | `recording.continue` (`provideService`) | `ui-ride-recovery` |
 | `export-fit` | `export.fit` (session); watches `recording.ride` | — | `ui-debriefing` |

@@ -91,6 +91,11 @@ const CSS = `
    height, so that its pages (Me and its editor) open the same size; their content scrolls inside. */
 .ms-dialog-panel:has([data-dialog-narrow]) { width: min(880px, 100%); height: min(820px, 100%); }
 .ms-dialog-panel:has([data-dialog-narrow]) > .ms-dialog-body { flex: 1 1 auto; }
+/* A screen whose pages must not change the dialog's size asks for one fixed size with
+   data-dialog-fixed (ADR 0150): the settings, whichever tab is shown. It scrolls inside. */
+.ms-dialog-panel:has([data-dialog-fixed]) { width: min(1120px, 100%); height: min(760px, 100%); }
+.ms-dialog-panel:has([data-dialog-fixed]) > .ms-dialog-body { flex: 1 1 auto; overflow: hidden;
+  grid-template-rows: minmax(0, 1fr); }
 .ms-dialog-panel:focus { outline: none; }
 .ms-dialog-body { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; overflow: auto; }
 .ms-dialog-close { position: absolute; top: 16px; right: 16px; z-index: 1; width: 40px; height: 40px;

@@ -148,7 +148,7 @@ Feature: A library workout is planned on a day in the chosen calendar
 
   Scenario: On the calendar of ridrs the workout becomes an entry of the Training area
     When I press "Settings"
-    And I press the chip "ridrs (this device)" of the row "Planned workouts"
+    And I choose "ridrs (this device)" in the row "Planned workouts"
     And I press Back
     And I press "Training"
     And I drag the workout "Sweet Spot 3x12" onto "Thursday"

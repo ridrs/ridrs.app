@@ -77,12 +77,12 @@ Feature: The rider chooses where the planned workouts come from
     And the main screen is 1400 px wide
     And the ridrs UI is shown
     When I press "Settings"
-    And I press the chip "ridrs (this device)" of the row "Planned workouts"
+    And I choose "ridrs (this device)" in the row "Planned workouts"
     And I press Back
     Then the next ride reads "No workout planned"
     And the intervals.icu account in the settings offers no "Connect intervals.icu" button
     When I press "Settings"
-    And I press the chip "intervals.icu" of the row "Planned workouts"
+    And I choose "intervals.icu" in the row "Planned workouts"
     And I press Back
     Then the next ride shows the planned workout:
       | name | Threshold 20 |
@@ -93,7 +93,7 @@ Feature: The rider chooses where the planned workouts come from
     And the main screen is 1400 px wide
     And the ridrs UI is shown
     When I press "Settings"
-    And I press the chip "ridrs (this device)" of the row "Planned workouts"
+    And I choose "ridrs (this device)" in the row "Planned workouts"
     And ridrs restarted
     And I reload the UI
     And I press "Settings"

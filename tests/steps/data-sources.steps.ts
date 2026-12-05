@@ -23,10 +23,53 @@ function shownScreen(world: RidrsWorld): HTMLElement {
   return screen;
 }
 
-/** A row of the settings page: a group named like the data type. */
-function row(world: RidrsWorld, name: string): HTMLElement {
-  return within(shownScreen(world)).getByRole('group', { name });
+/**
+ * A row of the data matrix in Data & connections (ADR 0150): a group (a radiogroup for a source)
+ * named like the data type. The tab is opened when the settings show another one.
+ */
+async function row(world: RidrsWorld, name: string): Promise<HTMLElement> {
+  const find = () =>
+    within(shownScreen(world)).queryByRole('radiogroup', { name }) ??
+    within(shownScreen(world)).queryByRole('group', { name });
+  const found = await waitFor(() => {
+    const here =
+      find() ?? shownScreen(world).querySelector<HTMLElement>('#settings-tab-connections');
+    assert.ok(here, `No row "${name}" and no tab Data & connections`);
+    return here;
+  });
+  if (found.getAttribute('role') === 'tab') {
+    fireEvent.click(found);
+    await world.settle();
+    return await waitFor(() => {
+      const here = find();
+      assert.ok(here, `No row "${name}" in Data & connections`);
+      return here;
+    });
+  }
+  return found;
 }
+
+/** The radios and switches of a row, by their provider: their name without the row's. */
+function choicesOf(
+  group: HTMLElement,
+  name: string,
+  role: 'radio' | 'switch' | 'any' = 'any',
+): HTMLElement[] {
+  const roles = role === 'any' ? (['radio', 'switch'] as const) : ([role] as const);
+  return roles
+    .flatMap((each) => within(group).queryAllByRole(each))
+    .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
+    .filter((element) => element.getAttribute('aria-label')?.startsWith(`${name}: `));
+}
+
+export function providerOf(element: HTMLElement, name: string): string {
+  return (element.getAttribute('aria-label') ?? '').slice(name.length + 2);
+}
+
+const isDisabled = (element: HTMLElement): boolean =>
+  (element as HTMLButtonElement).disabled || element.getAttribute('aria-disabled') === 'true';
+
+export { choicesOf, isDisabled, row as settingsRow };
 
 Given('the test data source plugin is removed', function (this: RidrsWorld) {
   this.extraPluginDirs = this.extraPluginDirs.filter((dir) => dir !== DATA_SOURCE_PLUGINS);
@@ -51,22 +94,90 @@ Then('the page says {string}', async function (this: RidrsWorld, text: string) {
 });
 
 When(
-  'I press the chip {string} of the row {string}',
-  async function (this: RidrsWorld, chip: string, name: string) {
-    const button = await waitFor(() => within(row(this, name)).getByRole('button', { name: chip }));
-    fireEvent.click(button);
+  'I choose {string} in the row {string}',
+  async function (this: RidrsWorld, provider: string, name: string) {
+    const group = await row(this, name);
+    const radio = await waitFor(() => {
+      const found = choicesOf(group, name, 'radio').find(
+        (each) => providerOf(each, name) === provider,
+      );
+      assert.ok(found, `The row "${name}" offers no "${provider}"`);
+      return found;
+    });
+    fireEvent.click(radio);
     await this.settle();
+  },
+);
+
+When(
+  'I switch {string} {word} in the row {string}',
+  async function (this: RidrsWorld, provider: string, onOff: string, name: string) {
+    const group = await row(this, name);
+    const toggle = await waitFor(() => {
+      const found = choicesOf(group, name, 'switch').find(
+        (each) => providerOf(each, name) === provider,
+      );
+      assert.ok(found, `The row "${name}" has no switch "${provider}"`);
+      return found;
+    });
+    if ((toggle.getAttribute('aria-checked') === 'true') !== (onOff === 'on')) {
+      fireEvent.click(toggle);
+      await this.settle();
+    }
+    await waitFor(() => assert.equal(toggle.getAttribute('aria-checked'), String(onOff === 'on')));
+  },
+);
+
+Then(
+  'the row {string} has the switches {string} on',
+  async function (this: RidrsWorld, name: string, providersCsv: string) {
+    const group = await row(this, name);
+    await waitFor(() =>
+      assert.deepEqual(
+        choicesOf(group, name, 'switch')
+          .filter((each) => each.getAttribute('aria-checked') === 'true')
+          .map((each) => providerOf(each, name)),
+        splitCsv(providersCsv),
+      ),
+    );
+  },
+);
+
+Then(
+  'the switch {string} of the row {string} is disabled',
+  async function (this: RidrsWorld, provider: string, name: string) {
+    const group = await row(this, name);
+    await waitFor(() => {
+      const found = choicesOf(group, name, 'switch').find(
+        (each) => providerOf(each, name) === provider,
+      );
+      assert.ok(
+        found && isDisabled(found),
+        `The switch "${provider}" of "${name}" is not disabled`,
+      );
+    });
+  },
+);
+
+Then(
+  'the row {string} says {string}',
+  async function (this: RidrsWorld, name: string, text: string) {
+    const group = await row(this, name);
+    await waitFor(() =>
+      assert.ok(group.textContent?.includes(text), `The row reads "${group.textContent}"`),
+    );
   },
 );
 
 Then(
   'the row {string} offers {string}',
   async function (this: RidrsWorld, name: string, providersCsv: string) {
+    const group = await row(this, name);
     await waitFor(() =>
       assert.deepEqual(
-        within(row(this, name))
-          .getAllByRole('button')
-          .map((button) => button.textContent),
+        choicesOf(group, name)
+          .filter((each) => !isDisabled(each))
+          .map((each) => providerOf(each, name)),
         splitCsv(providersCsv),
       ),
     );
@@ -76,9 +187,10 @@ Then(
 Then(
   'the row {string} lists {string}',
   async function (this: RidrsWorld, name: string, providersCsv: string) {
+    const group = await row(this, name);
     await waitFor(() =>
       assert.deepEqual(
-        splitCsv(within(row(this, name)).getByTestId('library-providers').textContent ?? ''),
+        choicesOf(group, name).map((each) => providerOf(each, name)),
         splitCsv(providersCsv),
       ),
     );
@@ -134,11 +246,12 @@ Then(
 Then(
   'the row {string} has {string} chosen',
   async function (this: RidrsWorld, name: string, provider: string) {
+    const group = await row(this, name);
     await waitFor(() =>
       assert.deepEqual(
-        within(row(this, name))
-          .getAllByRole('button', { pressed: true })
-          .map((button) => button.textContent),
+        choicesOf(group, name, 'radio')
+          .filter((each) => each.getAttribute('aria-checked') === 'true')
+          .map((each) => providerOf(each, name)),
         [provider],
       ),
     );
@@ -148,17 +261,17 @@ Then(
 Then(
   'the row {string} shows the status {string}',
   async function (this: RidrsWorld, name: string, status: string) {
-    await waitFor(() =>
-      assert.equal(within(row(this, name)).getByRole('status').textContent, status),
-    );
+    const group = await row(this, name);
+    await waitFor(() => assert.equal(within(group).getByRole('status').textContent, status));
   },
 );
 
 Then(
   'the row {string} shows a status starting with {string}',
   async function (this: RidrsWorld, name: string, start: string) {
+    const group = await row(this, name);
     await waitFor(() => {
-      const status = within(row(this, name)).getByRole('status').textContent ?? '';
+      const status = within(group).getByRole('status').textContent ?? '';
       assert.ok(status.startsWith(start), `The status reads "${status}"`);
     });
   },

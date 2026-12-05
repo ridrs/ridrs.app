@@ -17,6 +17,6 @@ export const de: Messages = {
   finishSignIn: 'Schließe die Anmeldung in deinem Browser ab.',
   connectedAs: (athlete?: string) => (athlete ? `Verbunden als ${athlete}` : 'Verbunden'),
   notConnected: 'Nicht verbunden',
-  uploads: 'Dein Profil kommt von hier, und fertige Fahrten können dorthin.',
   disconnect: 'Strava trennen',
+  disconnectShort: 'Trennen',
 };

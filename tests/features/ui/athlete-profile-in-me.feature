@@ -106,7 +106,7 @@ Feature: The Me area shows and changes the chosen source's athlete profile
 
   Scenario: The chosen source's values are shown and cannot be changed here when it is read only
     When I press "Settings"
-    And I press "Fixture cloud"
+    And I choose "Fixture cloud" in the row "Athlete profile"
     And I press "Close"
     And I press "Profile"
     Then the FTP reads "250 W"
@@ -124,7 +124,7 @@ Feature: The Me area shows and changes the chosen source's athlete profile
     And ridrs restarted
     And I reload the UI
     When I press "Settings"
-    And I press "Fixture cloud"
+    And I choose "Fixture cloud" in the row "Athlete profile"
     And I press "Close"
     And I press "Profile"
     Then the FTP reads "–"
@@ -136,7 +136,7 @@ Feature: The Me area shows and changes the chosen source's athlete profile
     And ridrs restarted
     And I reload the UI
     When I press "Settings"
-    And I press "Fixture cloud"
+    And I choose "Fixture cloud" in the row "Athlete profile"
     And I press "Close"
     And I press "Profile"
     Then the FTP reads "250 W"

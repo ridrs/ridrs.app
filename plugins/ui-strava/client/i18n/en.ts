@@ -17,8 +17,8 @@ export const en = {
   finishSignIn: 'Finish the sign-in in your browser.',
   connectedAs: (athlete?: string) => (athlete ? `Connected as ${athlete}` : 'Connected'),
   notConnected: 'Not connected',
-  uploads: 'Your profile comes from here, and finished rides can go there.',
   disconnect: 'Disconnect Strava',
+  disconnectShort: 'Disconnect',
 };
 
 export type Messages = typeof en;

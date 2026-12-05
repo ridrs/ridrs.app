@@ -38,6 +38,8 @@ import {
   trainingHistoryState,
   trainingLibraryLoadService,
   trainingLibraryState,
+  dataLibrarySourcesState,
+  LIBRARY_SOURCES_KEY,
   TRAINING_RANGE_MAX_DAYS,
   trainingRangeLoadService,
   trainingRefreshService,
@@ -126,6 +128,13 @@ const REFRESH_COOLDOWN_MS = 60_000;
 
 /** The open socket of each running plugin, closed when it stops. */
 const sockets = new WeakMap<PluginContext, { stop(): void }>();
+
+/** The sources as last set, to offer the library again once the rider includes it (ADR 0150). */
+const lastSources = new WeakMap<PluginContext, Parameters<typeof setSources>>();
+
+/** Whether the rider left the library of intervals.icu out (ADR 0150). */
+const libraryExcluded = (ctx: PluginContext): boolean =>
+  ctx.state.get(dataLibrarySourcesState, LIBRARY_SOURCES_KEY)?.excluded.includes(SERVICE) ?? false;
 
 /** The service answered 401 or 403: the token is no longer valid. */
 class TokenRejected extends Error {}
@@ -531,10 +540,20 @@ export default definePlugin({
       }
       return {};
     });
-    // The library is read when it is shown, if it is not there or a day old.
+    // The library is read when it is shown, if it is not there or a day old, and never while the
+    // rider left it out (ADR 0150).
     ctx.services.provide(trainingLibraryLoadService, () => {
-      want(['library']);
+      if (!libraryExcluded(ctx)) {
+        want(['library']);
+      }
       return {};
+    });
+    // Left out, the library steps back; included again, it is offered again as it was.
+    ctx.state.watch(dataLibrarySourcesState, () => {
+      const last = lastSources.get(ctx);
+      if (last) {
+        setSources(...last);
+      }
     });
     // The libraries of other providers: a changed workout updates its entries planned here.
     ctx.state.watch(trainingLibraryState, ({ changed }) => {
@@ -1040,6 +1059,7 @@ function setSources(
   loaded?: Cache,
   writable = status === 'ready' || status === 'offline',
 ): void {
+  lastSources.set(ctx, [ctx, status, loaded, writable]);
   const common = {
     provider: SERVICE,
     label: LABEL,
@@ -1074,7 +1094,13 @@ function setSources(
       : loaded && !library
         ? { provider: SERVICE, label: LABEL, status: 'loading' as const, writable: false, remote: true }
         : { ...common, writable: false, ...(library ? { data: { workouts: library } } : {}) };
-  ctx.state.set(trainingLibraryState, SERVICE, librarySource);
+  if (libraryExcluded(ctx)) {
+    if (ctx.state.entries(trainingLibraryState).has(SERVICE)) {
+      ctx.state.remove(trainingLibraryState, SERVICE);
+    }
+  } else {
+    ctx.state.set(trainingLibraryState, SERVICE, librarySource);
+  }
 }
 
 /**

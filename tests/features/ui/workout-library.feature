@@ -1,7 +1,8 @@
 @ui @training
 Feature: The workout library lists the workouts of every provider
   The workout library is read from every provider at once (ADR 0075), without a choice. The
-  settings page has a row "Workout library" that lists the providers, read only. The Training
+  settings have a row "Workout library" with a switch per provider, all on until the rider leaves one
+  out (ADR 0150). The Training
   area lists their workouts, grouped by provider. ridrs on this device has no workouts of its own
   yet; intervals.icu offers its library, with the folder or plan of each workout. Runs and other
   sports are left out. A token without the scope of the library leaves the library unavailable
@@ -28,7 +29,7 @@ Feature: The workout library lists the workouts of every provider
     And the ridrs UI is shown
     When I press "Settings"
     Then the row "Workout library" lists "ridrs (this device), intervals.icu"
-    And the page says "all providers, read only"
+    And the row "Workout library" has the switches "ridrs (this device), intervals.icu" on
 
   Scenario: The library is read when the Training area shows it, not at start (ADR 0078)
     Given the host has started
@@ -105,4 +106,4 @@ Feature: The workout library lists the workouts of every provider
     When I press "Settings"
     And I press "Deutsch"
     Then the row "Trainingsbibliothek" lists "ridrs (dieses Gerät), intervals.icu"
-    And the page says "alle Anbieter, nur lesbar"
+    And the row "Trainingsbibliothek" has the switches "ridrs (dieses Gerät), intervals.icu" on

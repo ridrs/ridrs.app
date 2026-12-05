@@ -1,17 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {
-  activityStateChangedEvent,
   appLanguageSetService,
-  athleteProfileState,
-  type DataSource,
-  DEFAULT_PROVIDER,
-  dataSelectService,
-  dataSourceState,
-  dataToggleUploadService,
-  dataUploadTargetsState,
   type Language,
-  type StateDefinition,
   type TrainerShiftingMode,
   TRAINER_CATCH_UP_KEY,
   TRAINER_COMPENSATION_KEY,
@@ -25,19 +16,16 @@ import {
   trainerShiftingSetService,
   trainerShiftingState,
   TRAINER_SHIFTING_KEY,
-  trainingAccountState,
-  trainingCalendarState,
-  trainingLibraryState,
   pluginsState,
-  UPLOAD_TARGETS_KEY,
 } from '@ridrs/contracts';
-import { ActionButton, AreaPage, reactComponent, Toggle, useBack, userDocument } from '@ridrs/ui-preview';
+import { ActionButton, PREVIEW_CSS, PreviewLabel, reactComponent, Toggle, useBack, userDocument } from '@ridrs/ui-preview';
 import type { UiContext } from '@ridrs/ui-sdk';
 import { useLanguage, useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { z } from 'zod';
 import { appVersion } from './about.generated.ts';
 import { ControllerTab } from './controller-tab.tsx';
+import { DataMatrix, MATRIX_CSS } from './data-matrix.tsx';
 import { PluginsTab } from './plugins-tab.tsx';
 import { messages } from './i18n/index.ts';
 import { MediaPlaceSection } from './media-place.tsx';
@@ -353,193 +341,35 @@ const LANGUAGE_NAMES: readonly { readonly value: Language; readonly label: strin
   { value: 'de', label: 'Deutsch' },
 ];
 
-/** Whether a ride is under way: a new source then applies from the next ride. */
-function useRiding(ctx: UiContext): boolean {
-  const [riding, setRiding] = useState(false);
-  useEffect(
-    () =>
-      ctx.events.subscribe(activityStateChangedEvent, ({ payload }) =>
-        setRiding(payload.state === 'running' || payload.state === 'paused'),
-      ),
-    [ctx],
-  );
-  return riding;
-}
-
-/** ridrs first, then the other providers by their id. */
-function inOrder<D>(providers: ReadonlyMap<string, DataSource<D>>): readonly DataSource<D>[] {
-  return [...providers.values()].sort(
-    (a, b) =>
-      Number(b.provider === DEFAULT_PROVIDER) - Number(a.provider === DEFAULT_PROVIDER) ||
-      a.provider.localeCompare(b.provider),
-  );
-}
-
-/**
- * The source of a data type with a choice (ADR 0075): one button per provider that offers it, the
- * chosen one pressed, and the status of the chosen one beside them. A provider chooses its own
- * name, except ridrs on this device, which is named in the app's language.
- */
-function SourceRow<D>({
-  ctx,
-  type,
-  topic,
-  name,
-}: {
-  readonly ctx: UiContext;
-  /** The data type, the key of `data.source`. */
-  readonly type: string;
-  readonly topic: StateDefinition<DataSource<D>>;
-  readonly name: string;
-}) {
-  const text = useMessages(ctx, messages);
-  const language = useLanguage(ctx);
-  const providers = useStateEntries(ctx, topic);
-  const chosen = useStateEntries(ctx, dataSourceState).get(type)?.provider;
-  const current = chosen ?? DEFAULT_PROVIDER;
-  const status = providers.get(current);
-  const choose = (provider: string) =>
-    ctx
-      .call(dataSelectService, { key: type, provider })
-      .catch((error: unknown) => ctx.logger.warn(`Could not choose the source: ${String(error)}`));
-  return (
-    <div className="pv-row" role="group" aria-label={name}>
-      <span style={{ minWidth: 140 }}>{name}</span>
-      {inOrder(providers).map((provider) => (
-        <button
-          key={provider.provider}
-          type="button"
-          className="pv-chip"
-          aria-pressed={provider.provider === current}
-          onClick={() => choose(provider.provider)}
-        >
-          {provider.provider === DEFAULT_PROVIDER ? text.thisDevice : provider.label}
-        </button>
-      ))}
-      {status ? (
-        <span className="pv-muted" role="status">
-          {text.status(
-            status.status,
-            status.fetchedAt === undefined
-              ? undefined
-              : new Date(status.fetchedAt).toLocaleTimeString(language, {
-                  hour: '2-digit',
-                  minute: '2-digit',
-                }),
-          )}
-        </span>
-      ) : null}
-    </div>
-  );
-}
-
-/** The workout library has no choice: it lists every provider, read only. */
-function LibraryRow({ ctx, name }: { readonly ctx: UiContext; readonly name: string }) {
-  const text = useMessages(ctx, messages);
-  const providers = useStateEntries(ctx, trainingLibraryState);
-  return (
-    <div className="pv-row" role="group" aria-label={name}>
-      <span style={{ minWidth: 140 }}>{name}</span>
-      <span data-testid="library-providers">
-        {inOrder(providers)
-          .map((provider) => (provider.provider === DEFAULT_PROVIDER ? text.thisDevice : provider.label))
-          .join(', ')}
-      </span>
-      <span className="pv-muted">{text.allReadOnly}</span>
-    </div>
-  );
-}
-
-/**
- * Which connected services receive finished rides on Save (ADR 0116): one toggleable chip per
- * upload provider, all enabled unless the rider switched one off.
- */
-function UploadTargetsRow({ ctx, name }: { readonly ctx: UiContext; readonly name: string }) {
-  const accounts = useStateEntries(ctx, trainingAccountState);
-  const targets = useStateEntries(ctx, dataUploadTargetsState).get(UPLOAD_TARGETS_KEY);
-  const disabled = new Set(targets?.disabled ?? []);
-  if (accounts.size === 0) return null;
-  const sorted = [...accounts.values()].sort((a, b) => a.service.localeCompare(b.service));
-  const toggle = (provider: string, enabled: boolean) =>
-    ctx
-      .call(dataToggleUploadService, { provider, enabled })
-      .catch((error: unknown) => ctx.logger.warn(`Could not toggle upload target: ${String(error)}`));
-  return (
-    <div className="pv-row" role="group" aria-label={name}>
-      <span style={{ minWidth: 140 }}>{name}</span>
-      {sorted.map((account) => {
-        const enabled = !disabled.has(account.service);
-        return (
-          <button
-            key={account.service}
-            type="button"
-            className="pv-chip"
-            aria-pressed={enabled}
-            onClick={() => toggle(account.service, !enabled)}
-          >
-            {account.label ?? account.service}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 /** The tabs of the settings, in this order. */
 const TABS = ['general', 'connections', 'controller', 'plugins'] as const;
 
-/**
- * Where services such as Strava and intervals.icu are connected and disconnected (ADR 0140):
- * other plugins contribute their account cards to the Data & connections tab.
- */
-const CONNECTION_SLOT = 'settings/connection';
-
-const CONNECTIONS_CSS = `
-.st-connections { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
-.st-connections > [data-contribution] { display: flex; min-width: 0; }
-.st-connections > [data-contribution] > * { flex: 1 1 auto; min-width: 0; }
-`;
-
-/** The services' account cards, mounted from the \`settings/connection\` extension point. */
-function ConnectionsTab({ ctx }: { readonly ctx: UiContext }) {
-  const text = useMessages(ctx, messages);
-  const slot = useRef<HTMLDivElement>(null);
-  useEffect(() => (slot.current ? ctx.slot(CONNECTION_SLOT, slot.current) : undefined), [ctx]);
-  return (
-    <section className="pv-section">
-      <style>{CONNECTIONS_CSS}</style>
-      <h2>{text.connections}</h2>
-      <p className="pv-muted">{text.connectionsIntro}</p>
-      <div ref={slot} className="st-connections" data-testid="slot-settings-connection" />
-    </section>
-  );
-}
-
 type Tab = (typeof TABS)[number];
 
-/** The row of tabs: one button each, the shown one selected. */
+/** The menu of tabs on the left (ADR 0150): one button each, the shown one selected. */
 function Tabs({
   tab,
   tabs,
   names,
+  label,
   onChoose,
 }: {
   readonly tab: Tab;
   readonly tabs: readonly Tab[];
   readonly names: Record<Tab, string>;
+  readonly label: string;
   readonly onChoose: (tab: Tab) => void;
 }) {
   return (
-    <div className="pv-row" role="tablist" aria-label={names.general}>
+    <div className="st-tabs" role="tablist" aria-label={label} aria-orientation="vertical">
       {tabs.map((each) => (
         <button
           key={each}
           type="button"
           role="tab"
           id={`settings-tab-${each}`}
-          className="pv-chip"
+          className="st-tab"
           aria-selected={tab === each}
-          aria-pressed={tab === each}
           aria-controls={`settings-panel-${each}`}
           onClick={() => onChoose(each)}
         >
@@ -550,6 +380,43 @@ function Tabs({
   );
 }
 
+/**
+ * One size for every tab (ADR 0150): the title above, the menu on the left with About at its foot,
+ * the shown tab beside it, which alone scrolls.
+ */
+const SETTINGS_CSS = `
+.st-settings { display: grid; grid-template-columns: 248px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr);
+  height: 100%; min-height: 0; color: var(--ridrs-text); font: var(--ridrs-size-body)/1.4 var(--ridrs-font-text); }
+.st-head { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; padding: 28px 88px 20px 40px; }
+.st-menu { display: flex; flex-direction: column; gap: 20px; min-height: 0; overflow-y: auto;
+  padding: 6px 16px 24px 32px; }
+.st-tabs { display: flex; flex-direction: column; gap: 4px; }
+.st-tab { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 10px 14px; border: 0;
+  border-radius: var(--ridrs-radius); background: transparent; color: var(--ridrs-text-muted);
+  font: 500 15px var(--ridrs-font-text); text-align: left; cursor: pointer; }
+.st-tab[aria-selected="true"] { background: var(--ridrs-surface-raised); box-shadow: inset 3px 0 0 var(--ridrs-accent);
+  color: var(--ridrs-text); }
+.st-about { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-top: auto;
+  padding: 16px 14px 0; border-top: 1px solid var(--ridrs-line); color: var(--ridrs-text-muted); font-size: 13px;
+  line-height: 1.4; }
+.st-about h2 { margin: 0 0 4px; }
+.st-about p { margin: 0; }
+.st-about strong { color: var(--ridrs-text); font-weight: 500; }
+.st-link { display: inline-flex; align-items: center; min-height: 28px; padding: 0; border: 0; background: none;
+  color: var(--ridrs-text-muted); font: 500 13px var(--ridrs-font-text); text-decoration: underline;
+  text-underline-offset: 3px; cursor: pointer; }
+.st-panel { display: flex; flex-direction: column; gap: 28px; min-height: 0; min-width: 0; overflow: auto;
+  padding: 6px 40px 40px 24px; }
+.st-licenses { height: 100%; min-height: 0; overflow: auto; }
+[data-breakpoint="compact"] .st-settings { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); }
+[data-breakpoint="compact"] .st-head { padding: 16px 72px 8px 16px; }
+[data-breakpoint="compact"] .st-menu { overflow: visible; padding: 0 16px; }
+[data-breakpoint="compact"] .st-tabs { flex-direction: row; flex-wrap: wrap; }
+[data-breakpoint="compact"] .st-tab { width: auto; }
+[data-breakpoint="compact"] .st-about { display: none; }
+[data-breakpoint="compact"] .st-panel { padding: 16px; }
+`;
+
 function SettingsView({ ctx, initialTab = 'general' }: { readonly ctx: UiContext; readonly initialTab?: Tab }) {
   const text = useMessages(ctx, messages);
   const [state, change] = useSettings(ctx);
@@ -558,7 +425,6 @@ function SettingsView({ ctx, initialTab = 'general' }: { readonly ctx: UiContext
   // in the settings (ADR 0073).
   const [licenses, setLicenses] = useState(false);
   const [chosen, setChosen] = useState<Chosen>();
-  const riding = useRiding(ctx);
   const [tab, setTab] = useState<Tab>(initialTab);
   // The plugins page where the plugin manager lists plugins (ADR 0106).
   const plugins = useStateEntries(ctx, pluginsState).size > 0;
@@ -580,151 +446,133 @@ function SettingsView({ ctx, initialTab = 'general' }: { readonly ctx: UiContext
     setAdvanced(false);
     return true;
   });
+  const warn = (what: string) => (error: unknown) => ctx.logger.warn(`Could not change ${what}: ${String(error)}`);
+  const reset = () => {
+    change(() => DEFAULTS);
+    ctx.call(trainerCatchUpSetService, { enabled: false }).catch(warn('the catch-up assist'));
+    ctx.call(trainerCompensationSetService, { enabled: false }).catch(warn('the compensation'));
+    ctx.call(trainerFreewheelSetService, { enabled: false }).catch(warn('the freewheel'));
+    ctx.call(trainerShiftingSetService, { mode: 'app' }).catch(warn('the shifting'));
+    ctx.call(appLanguageSetService, { language: DEFAULT_LANGUAGE }).catch(warn('the language'));
+  };
   if (licenses) {
     return (
-      <LicensesPage
-        text={text}
-        chosen={chosen}
-        onChoose={setChosen}
-        onBack={() => (chosen ? setChosen(undefined) : setLicenses(false))}
-      />
+      <div className="st-licenses" data-dialog-fixed>
+        <LicensesPage
+          text={text}
+          chosen={chosen}
+          onChoose={setChosen}
+          onBack={() => (chosen ? setChosen(undefined) : setLicenses(false))}
+        />
+      </div>
     );
   }
   return (
-    <AreaPage title={text.title} intro={text.intro}>
-      <Tabs tab={tab} tabs={tabs} names={text.tabs} onChoose={setTab} />
-      <div role="tabpanel" id={`settings-panel-${tab}`} aria-labelledby={`settings-tab-${tab}`} className="pv-section" style={{ gap: 28 }}>
-        {tab === 'general' ? (
-          <>
-              <section className="pv-section">
-                <h2>{text.basics}</h2>
-                <Choice
-                  ctx={ctx}
-                  name={text.units}
-                  setting="units"
-                  options={[
-                    { value: 'metric', label: text.metric },
-                    { value: 'imperial', label: text.imperial },
-                  ]}
-                />
-                <LanguageChoice ctx={ctx} name={text.language} />
-                <div className="pv-row">
-                  <span style={{ minWidth: 140 }}>{text.sounds}</span>
-                  <Toggle label={text.sounds} on={state.sounds} onChange={(on) => change((s) => ({ ...s, sounds: on }))}>
-                    {state.sounds ? text.on : text.off}
-                  </Toggle>
-                </div>
-              </section>
-              <section className="pv-section">
-                <h2>{text.trainer}</h2>
-                <ShiftingChoice ctx={ctx} />
-                <FreewheelChoice ctx={ctx} />
-                <CompensationChoice ctx={ctx} />
-                <CatchUpChoice ctx={ctx} />
-              </section>
-              <section className="pv-section">
-                <h2>{text.dataSources}</h2>
-                <SourceRow ctx={ctx} type="athlete.profile" topic={athleteProfileState} name={text.athleteProfile} />
-                <SourceRow ctx={ctx} type="training.calendar" topic={trainingCalendarState} name={text.plannedWorkouts} />
-                <LibraryRow ctx={ctx} name={text.workoutLibrary} />
-                <UploadTargetsRow ctx={ctx} name={text.rideUploads} />
-                {riding ? <p className="pv-muted">{text.riding}</p> : null}
-              </section>
-              <MediaPlaceSection ctx={ctx} />
-              <section className="pv-section">
-                <div className="pv-row">
-                  <button
-                    type="button"
-                    className="pv-button"
-                    aria-expanded={advanced}
-                    onClick={() => setAdvanced((open) => !open)}
-                  >
-                    {text.advanced}
-                  </button>
-                  <button
-                    type="button"
-                    className="pv-button"
-                    onClick={() => {
-                      change(() => DEFAULTS);
-                      ctx
-                        .call(trainerCatchUpSetService, { enabled: false })
-                        .catch((error: unknown) =>
-                          ctx.logger.warn(`Could not change the catch-up assist: ${String(error)}`),
-                        );
-                      ctx
-                        .call(trainerCompensationSetService, { enabled: false })
-                        .catch((error: unknown) =>
-                          ctx.logger.warn(`Could not change the compensation: ${String(error)}`),
-                        );
-                      ctx
-                        .call(trainerFreewheelSetService, { enabled: false })
-                        .catch((error: unknown) =>
-                          ctx.logger.warn(`Could not change the freewheel: ${String(error)}`),
-                        );
-                      ctx
-                        .call(trainerShiftingSetService, { mode: 'app' })
-                        .catch((error: unknown) =>
-                          ctx.logger.warn(`Could not change the shifting: ${String(error)}`),
-                        );
-                      ctx
-                        .call(appLanguageSetService, { language: DEFAULT_LANGUAGE })
-                        .catch((error: unknown) =>
-                          ctx.logger.warn(`Could not change the language: ${String(error)}`),
-                        );
-                    }}
-                  >
-                    {text.reset}
-                  </button>
-                </div>
-                {advanced ? (
-                  <>
-                    <Choice
-                      ctx={ctx}
-                      name={text.smoothing}
-                      setting="smoothing"
-                      options={[
-                        { value: 'off', label: text.off },
-                        { value: '3s', label: text.seconds(3) },
-                        { value: '10s', label: text.seconds(10) },
-                      ]}
-                    />
-                    <div className="pv-row">
-                      <span style={{ minWidth: 140 }}>{text.frameRate}</span>
-                      <Toggle
-                        label={text.showFrameRate}
-                        on={state.frameRate}
-                        onChange={(on) => change((s) => ({ ...s, frameRate: on }))}
-                      >
-                        {state.frameRate ? text.shown : text.hidden}
-                      </Toggle>
-                    </div>
-                  </>
-                ) : null}
-              </section>
-              <p className="pv-muted">{text.placeholder}</p>
-          </>
-        ) : null}
-        {tab === 'connections' ? <ConnectionsTab ctx={ctx} /> : null}
-        {tab === 'controller' ? <ControllerTab ctx={ctx} backRef={tabBack} /> : null}
-        {tab === 'plugins' ? <PluginsTab ctx={ctx} /> : null}
-      </div>
-      {/* About stays at the end of the settings, below every tab. */}
-      <section className="pv-section">
-          <h2>{text.about}</h2>
+    <div className="st-settings" data-dialog-fixed>
+      <style>{PREVIEW_CSS}</style>
+      <style>{SETTINGS_CSS}</style>
+      <style>{MATRIX_CSS}</style>
+      <header className="st-head">
+        <div className="pv-title">
+          <h1>{text.title}</h1>
+          <PreviewLabel />
+        </div>
+        <p className="pv-muted">{text.intro}</p>
+      </header>
+      <nav className="st-menu" data-settings-menu aria-label={text.title}>
+        <Tabs tab={tab} tabs={tabs} names={text.tabs} label={text.title} onChoose={setTab} />
+        {/* About ends the menu, so the settings end with it on every tab. */}
+        <section className="st-about">
+          <h2 data-label>{text.about}</h2>
           <p>
             <strong>{text.appName}</strong> · {text.version(appVersion)}
           </p>
           <p>{text.licensedUnder}</p>
-          <div className="pv-row">
-            <a className="pv-button" href={SOURCE_CODE_URL} target="_blank" rel="noopener noreferrer">
-              {text.sourceCode}
-            </a>
-            <button type="button" className="pv-button" onClick={() => setLicenses(true)}>
-              {text.licensesAndCredits}
-            </button>
-          </div>
+          <a className="st-link" href={SOURCE_CODE_URL} target="_blank" rel="noopener noreferrer">
+            {text.sourceCode}
+          </a>
+          <button type="button" className="st-link" onClick={() => setLicenses(true)}>
+            {text.licensesAndCredits}
+          </button>
         </section>
-    </AreaPage>
+      </nav>
+      <div role="tabpanel" id={`settings-panel-${tab}`} aria-labelledby={`settings-tab-${tab}`} className="st-panel">
+        {tab === 'general' ? (
+          <>
+            <section className="pv-section">
+              <h2>{text.basics}</h2>
+              <Choice
+                ctx={ctx}
+                name={text.units}
+                setting="units"
+                options={[
+                  { value: 'metric', label: text.metric },
+                  { value: 'imperial', label: text.imperial },
+                ]}
+              />
+              <LanguageChoice ctx={ctx} name={text.language} />
+              <div className="pv-row">
+                <span style={{ minWidth: 140 }}>{text.sounds}</span>
+                <Toggle label={text.sounds} on={state.sounds} onChange={(on) => change((s) => ({ ...s, sounds: on }))}>
+                  {state.sounds ? text.on : text.off}
+                </Toggle>
+              </div>
+            </section>
+            <section className="pv-section">
+              <h2>{text.trainer}</h2>
+              <ShiftingChoice ctx={ctx} />
+              <FreewheelChoice ctx={ctx} />
+              <CompensationChoice ctx={ctx} />
+              <CatchUpChoice ctx={ctx} />
+            </section>
+            <MediaPlaceSection ctx={ctx} />
+            <section className="pv-section">
+              <div className="pv-row">
+                <button
+                  type="button"
+                  className="pv-button"
+                  aria-expanded={advanced}
+                  onClick={() => setAdvanced((open) => !open)}
+                >
+                  {text.advanced}
+                </button>
+                <button type="button" className="pv-button" onClick={reset}>
+                  {text.reset}
+                </button>
+              </div>
+              {advanced ? (
+                <>
+                  <Choice
+                    ctx={ctx}
+                    name={text.smoothing}
+                    setting="smoothing"
+                    options={[
+                      { value: 'off', label: text.off },
+                      { value: '3s', label: text.seconds(3) },
+                      { value: '10s', label: text.seconds(10) },
+                    ]}
+                  />
+                  <div className="pv-row">
+                    <span style={{ minWidth: 140 }}>{text.frameRate}</span>
+                    <Toggle
+                      label={text.showFrameRate}
+                      on={state.frameRate}
+                      onChange={(on) => change((s) => ({ ...s, frameRate: on }))}
+                    >
+                      {state.frameRate ? text.shown : text.hidden}
+                    </Toggle>
+                  </div>
+                </>
+              ) : null}
+            </section>
+            <p className="pv-muted">{text.placeholder}</p>
+          </>
+        ) : null}
+        {tab === 'connections' ? <DataMatrix ctx={ctx} /> : null}
+        {tab === 'controller' ? <ControllerTab ctx={ctx} backRef={tabBack} /> : null}
+        {tab === 'plugins' ? <PluginsTab ctx={ctx} /> : null}
+      </div>
+    </div>
   );
 }
 

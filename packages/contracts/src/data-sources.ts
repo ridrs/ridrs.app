@@ -157,3 +157,31 @@ export const dataToggleUploadService = defineService('data.toggle-upload', {
   request: z.object({ provider: providerIdSchema, enabled: z.boolean() }).strict(),
   response: z.object({}).strict(),
 });
+
+/** Single key of `data.library-sources`. */
+export const LIBRARY_SOURCES_KEY = 'sources';
+
+export const dataLibrarySourcesSchema = z
+  .object({
+    /** Providers of `training.library` the rider left out; every other one is included. */
+    excluded: z.array(providerIdSchema),
+  })
+  .strict();
+
+export type DataLibrarySources = z.infer<typeof dataLibrarySourcesSchema>;
+
+/**
+ * Which workout libraries the rider left out (ADR 0150), owned by the host side of `ui-settings`
+ * and kept in `data-sources`. A provider of `training.library` watches it: while it is left out it
+ * removes its entry and reads nothing of its library.
+ */
+export const dataLibrarySourcesState = defineState(
+  'data.library-sources',
+  dataLibrarySourcesSchema,
+);
+
+/** Includes the library of `provider` or leaves it out; ridrs's is always included. */
+export const dataToggleLibraryService = defineService('data.toggle-library', {
+  request: z.object({ provider: providerIdSchema, included: z.boolean() }).strict(),
+  response: z.object({}).strict(),
+});

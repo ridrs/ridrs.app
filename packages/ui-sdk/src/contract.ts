@@ -38,6 +38,8 @@ export interface OutletOptions {
 export interface SlotOptions {
   /** The one contribution to mount, as `<pluginId>/<contributionId>`; all of them without it. */
   readonly contribution?: string;
+  /** Only the contributions that stand for this key (their manifest's `for`; ADR 0150). */
+  readonly for?: string;
 }
 
 /**

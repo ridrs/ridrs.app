@@ -15,6 +15,7 @@ Me ended in a full-width `Connected services` section with a card per service an
   *Amended by ADR 0142:* the header shows no mark and no separator dot, only the state's dot; the whole oval is the one button named **Data & connections**, and the cog at its end is only a sign.
 - **No connection section in Me.** `Connected services`, **Manage connections**, the `me/connection` extension point and the "From …" note are gone; the read-only and weight-only notes stay. Me ends after the training zones.
 - **A Data & connections tab in the settings.** `ui-settings` adds the tab between General and Controller with the extension point `settings/connection`; `ui-strava` and `ui-training-plan` contribute their unchanged account cards there. A second screen of `ui-settings`, `settings-connections`, is the same settings opened on that tab; `ui-main-screen` lists it among its dialogs. The choice of the sources stays in General under Data sources.
+  *Amended by ADR 0150:* the tabs are a menu on the left of a dialog of one size; Data & connections is one matrix of the sources, the libraries and the uploads, each service's card heading its column (`for` its provider id).
 - The debriefing's hint to connect a service names Settings → Data & connections instead of Me.
 
 ## Consequences

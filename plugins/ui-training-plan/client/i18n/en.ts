@@ -18,8 +18,8 @@ export const en = {
   notConnected: 'Not connected',
   offline: 'Offline',
   refresh: 'Refresh',
-  comesFromHere: 'Your planned workouts come from here.',
   disconnect: 'Disconnect intervals.icu',
+  disconnectShort: 'Disconnect',
 };
 
 export type Messages = typeof en;
