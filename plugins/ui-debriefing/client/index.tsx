@@ -69,17 +69,6 @@ const CSS = `
 .db-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .db-save-hero { min-width: min(280px, 100%); }
 .db-delete-row { display: flex; justify-content: flex-start; padding-top: 8px; border-top: 1px solid ${COLORS.line}; }
-.db-options { list-style: none; display: flex; flex-direction: column; gap: 6px; margin: 4px 0 0; padding: 0;
-  max-height: 240px; overflow-y: auto; }
-.db-group { margin-top: 6px; color: ${COLORS.muted}; font: 600 11px var(--ridrs-font-mono);
-  letter-spacing: .1em; text-transform: uppercase; }
-.db-option { box-sizing: border-box; display: flex; align-items: baseline; justify-content: space-between;
-  gap: 12px; width: 100%; padding: 10px 14px; border: 0; border-radius: var(--ridrs-radius);
-  background: var(--ridrs-surface-raised); box-shadow: var(--ridrs-edge); color: var(--ridrs-text);
-  font: 500 14px var(--ridrs-font-text); text-align: left; cursor: pointer; }
-.db-option[aria-pressed="true"] { box-shadow: inset 0 0 0 2px ${COLORS.lime}; }
-.db-option:disabled { opacity: .48; cursor: default; }
-.db-option small { color: ${COLORS.muted}; font-size: 12px; white-space: nowrap; }
 .db-confirm { display: flex; flex-direction: column; gap: 12px; padding: 16px 18px;
   border-radius: var(--ridrs-radius-lg); background: var(--ridrs-card); box-shadow: var(--ridrs-edge); }
 .db-confirm-title { margin: 0; font-size: 18px; font-weight: 600; color: var(--ridrs-text); }

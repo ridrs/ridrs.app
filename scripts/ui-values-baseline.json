@@ -30,14 +30,14 @@
     "role": 0
   },
   "ui-briefing": {
-    "hex": 11,
-    "fontSize": 18,
-    "radius": 2,
+    "hex": 5,
+    "fontSize": 11,
+    "radius": 1,
     "role": 0
   },
   "ui-debriefing": {
     "hex": 20,
-    "fontSize": 14,
+    "fontSize": 13,
     "radius": 1,
     "role": 0
   },
