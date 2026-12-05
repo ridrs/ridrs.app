@@ -41,6 +41,13 @@ export const KIT_CSS = `
 .pv-icon[aria-pressed="true"] .pv-glyph { background: currentColor; }
 .pv-favourite[aria-pressed="true"] .pv-glyph { background: var(--ridrs-favourite); }
 
+/* A count at the top right of a round entry (the jobs, the bin): raised, or volt with data-tone="accent". */
+.pv-count { position: absolute; top: -4px; right: -6px; min-width: 20px; padding: 1px 6px;
+  border-radius: var(--ridrs-radius-pill); background: var(--ridrs-surface-raised); box-shadow: var(--ridrs-edge);
+  color: var(--ridrs-text); font: 500 var(--ridrs-size-label) var(--ridrs-font-mono); font-variant-numeric: tabular-nums;
+  text-align: center; }
+.pv-count[data-tone="accent"] { background: var(--ridrs-accent); color: var(--ridrs-accent-text); }
+
 .pv-dialog-backdrop { background: rgb(4 8 16 / .66); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
 .pv-dialog-frame { position: relative; overflow: hidden; border: 1px solid var(--ridrs-line);
   border-radius: var(--ridrs-radius-lg); background: var(--ridrs-bg); box-shadow: var(--ridrs-edge), 0 24px 64px rgb(0 0 0 / .5); }

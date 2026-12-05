@@ -7,22 +7,15 @@
  * controls keep their standard keyboard behaviour.
  */
 const CSS = `
-.wi-page { box-sizing: border-box; display: flex; flex-direction: column; gap: 20px; max-width: 820px;
-  margin: 0 auto; padding: 24px; color: var(--ridrs-text); font: 500 15px var(--ridrs-font-text); }
-.wi-title { margin: 0; font-size: 26px; font-weight: 500; }
+.wi-page { color: var(--ridrs-text); font: 500 15px var(--ridrs-font-text); }
 .wi-page h2 { margin: 0 0 8px; font-size: 15px; color: var(--ridrs-text-muted); }
 .wi-muted { margin: 0; color: var(--ridrs-text-muted); }
 .wi-drop { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 28px 16px;
   border: 2px dashed var(--ridrs-line); border-radius: var(--ridrs-radius); text-align: center; }
 .wi-drop[data-over="true"] { border-color: var(--ridrs-accent); }
-.wi-button { display: inline-flex; align-items: center; justify-content: center; min-height: 40px;
-  padding: 8px 20px; border: 1.5px solid var(--ridrs-line); border-radius: var(--ridrs-radius-pill);
-  background: var(--ridrs-surface); color: inherit; font: inherit; cursor: pointer; }
-.wi-button:disabled { opacity: .45; cursor: default; }
-.wi-primary { border-color: transparent; background: var(--ridrs-accent); color: var(--ridrs-accent-text); }
 .wi-file { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); opacity: 0; }
-:root[data-input-mode="keyboard"] .wi-button:has(.wi-file:focus),
-:root[data-input-mode="pointer"]:not([data-cursor-hidden]) label.wi-button:hover {
+:root[data-input-mode="keyboard"] .pv-button:has(.wi-file:focus),
+:root[data-input-mode="pointer"]:not([data-cursor-hidden]) label.pv-button:hover {
   outline: var(--ridrs-highlight-ring, var(--ridrs-focus-ring));
   outline-offset: var(--ridrs-highlight-offset, 2px); }
 .wi-paste { display: flex; flex-direction: column; gap: 8px; }

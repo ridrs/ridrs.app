@@ -7,6 +7,7 @@ import {
   trainingConnectService,
   trainingDisconnectService,
 } from '@ridrs/contracts';
+import { buttonClass } from '@ridrs/ui-preview';
 import type { UiComponent, UiContext } from '@ridrs/ui-sdk';
 import { useMessages } from '@ridrs/ui-sdk/react';
 import { useLayoutEffect, useState } from 'react';
@@ -41,12 +42,8 @@ const CSS = `
 .sv-hint { grid-column: 2; color: var(--ridrs-text-muted); font-size: 12.5px; line-height: 1.35; }
 .sv-warn { color: var(--ridrs-warn); }
 .sv-actions { grid-column: 1 / -1; display: flex; align-items: center; gap: 0 12px; flex-wrap: wrap; padding-top: 4px; }
-.sv-button { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 2px 0;
-  border: 0; background: none; color: var(--ridrs-text-muted); font: 500 13px var(--ridrs-font-text);
-  text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.sv-button.sv-brand { padding: 6px 12px; border-radius: var(--ridrs-radius-sm);
-  background: linear-gradient(160deg, #fc4c02, #c83b00) #c83b00; color: #fff; font-weight: 600;
-  text-decoration: none; }
+/* Strava's own colour on the kit's small button. */
+.sv-brand { background: linear-gradient(160deg, #fc4c02, #c83b00) #c83b00; box-shadow: none; color: #fff; }
 .sv-chevron { width: 14px; height: 14px; opacity: .85; }
 .sv-spin { display: inline-block; width: 14px; height: 14px; border-radius: 50%;
   border: 2px solid rgb(255 255 255 / .2); border-top-color: #fc4c02; animation: sv-spin 1s linear infinite; }
@@ -150,7 +147,7 @@ function StravaConnectionView({ ctx }: { readonly ctx: UiContext }) {
         </div>
         {rateLimited ? null : (
           <div className="sv-actions">
-            <button type="button" className="sv-button sv-brand" onClick={() => callAccount(ctx, trainingConnectService)}>
+            <button type="button" className={buttonClass('secondary', 'sm', 'sv-brand')} onClick={() => callAccount(ctx, trainingConnectService)}>
               {account.reason === 'token-rejected' ? text.reconnect : text.connect}
               <Chevron />
             </button>
@@ -176,7 +173,7 @@ function StravaConnectionView({ ctx }: { readonly ctx: UiContext }) {
       <div className="sv-actions">
         <button
           type="button"
-          className="sv-button"
+          className={buttonClass('link')}
           aria-label={text.disconnect}
           onClick={() => callAccount(ctx, trainingDisconnectService)}
         >

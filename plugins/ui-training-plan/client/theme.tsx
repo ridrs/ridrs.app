@@ -35,12 +35,6 @@ const CSS = `
 .rt-hint { grid-column: 2; color: ${COLORS.muted}; font-size: 12.5px; line-height: 1.35; }
 .rt-warn { color: ${COLORS.amber}; }
 .rt-actions { grid-column: 1 / -1; display: flex; align-items: center; gap: 0 12px; flex-wrap: wrap; padding-top: 4px; }
-.rt-button { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 2px 0;
-  border: 0; background: none; color: ${COLORS.muted}; font: 500 13px var(--ridrs-font-text);
-  text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.rt-button.rt-primary { padding: 6px 12px; border-radius: var(--ridrs-radius-sm); box-shadow: var(--ridrs-edge);
-  background: rgb(255 255 255 / .08); color: var(--ridrs-text); text-decoration: none; }
-.rt-button:disabled { opacity: .45; cursor: default; }
 .rt-chevron { width: 14px; height: 14px; opacity: .85; }
 .rt-spin { display: inline-block; width: 14px; height: 14px; border-radius: 50%;
   border: 2px solid rgb(255 255 255 / .2); border-top-color: ${COLORS.cyan}; animation: rt-spin 1s linear infinite; }

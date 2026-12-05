@@ -6,7 +6,7 @@ import {
   type Workout,
   workoutChartCapability,
 } from '@ridrs/contracts';
-import { reactComponent, useBack } from '@ridrs/ui-preview';
+import { Button, buttonClass, DialogFooter, DialogHeader, reactComponent, useBack } from '@ridrs/ui-preview';
 import type { UiContext } from '@ridrs/ui-sdk';
 import { useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
 import {
@@ -248,10 +248,9 @@ function ImportView({ ctx }: { readonly ctx: UiContext }) {
   };
 
   return (
-    <div className="wi-page" data-testid="workout-import">
+    <div className="pv-dialog-content wi-page" data-testid="workout-import">
       <ImportStyles />
-      <h1 className="wi-title">{text.title}</h1>
-      <p className="wi-muted">{text.intro}</p>
+      <DialogHeader title={text.title} intro={text.intro} />
 
       <section
         className="wi-drop"
@@ -270,7 +269,7 @@ function ImportView({ ctx }: { readonly ctx: UiContext }) {
         }}
       >
         <span>{text.dropHint}</span>
-        <label className="wi-button">
+        <label className={buttonClass()}>
           {text.chooseFiles}
           <input
             type="file"
@@ -305,7 +304,7 @@ function ImportView({ ctx }: { readonly ctx: UiContext }) {
           onChange={(event) => setPastedName(event.target.value)}
         />
         <div className="wi-actions">
-          <button type="button" className="wi-button" disabled={pasted.trim() === ''} onClick={() => void addText()}>
+          <button type="button" className={buttonClass()} disabled={pasted.trim() === ''} onClick={() => void addText()}>
             {text.readText}
           </button>
         </div>
@@ -328,18 +327,14 @@ function ImportView({ ctx }: { readonly ctx: UiContext }) {
         </ol>
       </section>
 
-      <div className="wi-actions">
-        <button
-          type="button"
-          className="wi-button wi-primary"
-          disabled={accepted.length === 0 || saving}
-          onClick={() => void importAll()}
-        >
-          {text.import}
-        </button>
-        <button
-          type="button"
-          className="wi-button"
+      <DialogFooter
+        start={
+          <span className="wi-muted" role="status" data-testid="workout-import-status">
+            {saving ? text.saving : (status ?? (accepted.length > 0 ? text.willImport(accepted.length) : ''))}
+          </span>
+        }
+      >
+        <Button
           disabled={rows.length === 0 || saving}
           onClick={() => {
             setRows([]);
@@ -347,11 +342,11 @@ function ImportView({ ctx }: { readonly ctx: UiContext }) {
           }}
         >
           {text.clear}
-        </button>
-        <span className="wi-muted" role="status" data-testid="workout-import-status">
-          {saving ? text.saving : (status ?? (accepted.length > 0 ? text.willImport(accepted.length) : ''))}
-        </span>
-      </div>
+        </Button>
+        <Button variant="primary" disabled={accepted.length === 0 || saving} onClick={() => void importAll()}>
+          {text.import}
+        </Button>
+      </DialogFooter>
     </div>
   );
 }

@@ -25,7 +25,7 @@ import {
   trainingLibraryState,
   trashItemState,
 } from '@ridrs/contracts';
-import { iconStyle, reactComponent } from '@ridrs/ui-preview';
+import { buttonClass, iconStyle, reactComponent } from '@ridrs/ui-preview';
 import type { UiContext } from '@ridrs/ui-sdk';
 import { useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
 import { doneToday, offeredPlan, plannedLater } from '@ridrs/workout';
@@ -109,21 +109,15 @@ const CSS = `
 .nr-done { color: var(--ridrs-accent); font-weight: 600; }
 /* The tile is dark in every colour scheme: the chart's facts and FTP line stay light. */
 .nr-chart { min-height: 0; max-width: 520px; --wc-muted: var(--ridrs-text-muted); --wc-line: var(--ridrs-text-muted); }
-.nr-button { align-self: flex-start; min-height: 32px; padding: 4px 12px; border: 1px solid var(--ridrs-line);
-  border-radius: var(--ridrs-radius-pill); background: none; color: var(--ridrs-text); font: inherit;
-  font-size: var(--ridrs-size-label); cursor: pointer; }
+.nr-button { align-self: flex-start; }
 .nr-parts > .nr-part + .nr-part .nr-button { align-self: center; }
 .nr-offer { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; color: var(--ridrs-text-muted);
   font-size: var(--ridrs-size-label); }
-.nr-start { display: inline-flex; align-items: center; justify-content: center; gap: 12px; align-self: flex-start;
-  min-height: 52px; padding: 0 34px; border: none; border-radius: var(--ridrs-radius); cursor: pointer;
-  background: var(--ridrs-accent); color: var(--ridrs-accent-text); font: 600 17px var(--ridrs-font-text);
-  box-shadow: 0 10px 30px rgb(204 255 0 / .22); }
-.nr-start:disabled { cursor: default; background: var(--ridrs-surface-raised); color: var(--ridrs-text-muted); box-shadow: none; }
+/* Start is the screen's one hero button (the kit's lg primary). */
+.nr-start { gap: 12px; align-self: flex-start; }
 .nr-start .nr-glyph { width: 20px; height: 20px; }
 [data-breakpoint="compact"] .nr { padding: 18px 18px 20px; }
 [data-breakpoint="compact"] .nr-parts > .nr-part:first-child .nr-name { font-size: 26px; }
-.nr-button:focus-visible, .nr-start:focus-visible { outline: 2px solid var(--ridrs-accent); outline-offset: 2px; }
 /* While a workout or a route is dragged, the tile shows its edge in volt; over it, solid. */
 .nr[data-armed] { box-shadow: 0 0 0 1px var(--ridrs-accent); }
 .nr[data-over] { box-shadow: 0 0 0 2px var(--ridrs-accent); }
@@ -369,7 +363,7 @@ function NextRideView({ ctx }: { readonly ctx: UiContext }) {
               </span>
             </div>
             {chartSlot}
-            <button type="button" className="nr-button" onClick={() => change({ action: 'remove', part: 'workout' })}>
+            <button type="button" className={buttonClass('secondary', 'sm', 'nr-button')} onClick={() => change({ action: 'remove', part: 'workout' })}>
               {text.removeWorkout}
             </button>
           </Filled>
@@ -421,7 +415,7 @@ function NextRideView({ ctx }: { readonly ctx: UiContext }) {
                 ) : null}
               </span>
             </div>
-            <button type="button" className="nr-button" onClick={() => change({ action: 'remove', part: 'route' })}>
+            <button type="button" className={buttonClass('secondary', 'sm', 'nr-button')} onClick={() => change({ action: 'remove', part: 'route' })}>
               {text.removeRoute}
             </button>
           </Filled>
@@ -443,12 +437,12 @@ function NextRideView({ ctx }: { readonly ctx: UiContext }) {
               ? text.plannedMissed(dayLabel(offered.workout.date, now, text), offered.workout.name)
               : text.plannedToday(offered.workout.name)}
           </span>
-          <button type="button" className="nr-button" onClick={() => change({ action: 'take-planned' })}>
+          <button type="button" className={buttonClass('secondary', 'sm', 'nr-button')} onClick={() => change({ action: 'take-planned' })}>
             {text.takePlanned}
           </button>
         </div>
       ) : null}
-      <button type="button" className="nr-start" disabled={!startable} onClick={start}>
+      <button type="button" className={buttonClass('primary', 'lg', 'nr-start')} disabled={!startable} onClick={start}>
         <span className="nr-glyph" aria-hidden="true" style={iconStyle(PLAY)} />
         {text.start}
       </button>

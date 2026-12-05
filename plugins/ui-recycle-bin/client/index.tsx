@@ -33,11 +33,7 @@ const PAGE = 'trash';
  * over every page (ADR 0120), where its footer's entries are round buttons.
  */
 const ENTRY_CSS = `
-/* The count sits at the top right of the round entry, while the bin holds something. */
-[data-recycle-bin] [data-bin-count] { position: absolute; top: -4px; right: -6px; min-width: 20px; padding: 1px 6px;
-  border-radius: var(--ridrs-radius-pill); background: var(--ridrs-surface-raised); box-shadow: var(--ridrs-edge);
-  color: var(--ridrs-text); font: 500 var(--ridrs-size-label) var(--ridrs-font-mono); font-variant-numeric: tabular-nums;
-  text-align: center; }
+/* The count (the kit's pv-count) shows while the bin holds something. */
 [data-recycle-bin][data-count="0"] [data-bin-count] { display: none; }
 /* A removable item is dragged: the entry gets the danger edge; over it, a danger tint. */
 [data-recycle-bin][data-armed] { box-shadow: inset 0 0 0 1px var(--ridrs-danger); color: var(--ridrs-text); }
@@ -115,7 +111,7 @@ function BinEntryView({ ctx }: { readonly ctx: UiContext }) {
       <span data-menu-icon aria-hidden="true" style={iconStyle(TRASH)} />
       <span data-menu-label>{text.bin}</span>
       {count > 0 ? (
-        <span data-bin-count aria-hidden="true">
+        <span className="pv-count" data-bin-count aria-hidden="true">
           {count}
         </span>
       ) : null}
@@ -136,8 +132,7 @@ const PAGE_CSS = `
   background: var(--ridrs-card-quiet); box-shadow: var(--ridrs-edge); }
 .rb-item-text { display: flex; flex-direction: column; gap: 2px; flex: 1 1 220px; min-width: 0; }
 .rb-item-text strong { overflow-wrap: anywhere; }
-.rb-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.rb-danger { color: var(--ridrs-danger); }
+.rb-actions { display: flex; flex-wrap: wrap; gap: var(--ridrs-space-3); }
 .rb-refusal { flex-basis: 100%; margin: 0; color: var(--ridrs-danger); }
 .rb-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .rb-ask { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--ridrs-danger);
@@ -236,7 +231,7 @@ function BinPageView({ ctx }: { readonly ctx: UiContext }) {
                 </button>
                 <button
                   type="button"
-                  className="pv-button rb-danger"
+                  className="pv-button pv-danger"
                   aria-label={text.deleteForGood(titleOf(item))}
                   onClick={() => setAsk({ key })}
                 >
@@ -262,7 +257,7 @@ function BinPageView({ ctx }: { readonly ctx: UiContext }) {
         <h1>{text.bin}</h1>
         <button
           type="button"
-          className="pv-button rb-danger"
+          className="pv-button pv-danger"
           disabled={items.length === 0}
           onClick={() => setAsk({ all: true })}
         >
@@ -277,7 +272,7 @@ function BinPageView({ ctx }: { readonly ctx: UiContext }) {
           <div className="rb-actions">
             <button
               type="button"
-              className="pv-button rb-danger"
+              className="pv-button pv-danger"
               onClick={() => purge(ask && 'key' in ask ? ask.key : undefined)}
             >
               {text.deleteLabel}

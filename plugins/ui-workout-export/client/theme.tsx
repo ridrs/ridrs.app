@@ -6,33 +6,29 @@
  * `-label`, `-eyebrow`). Warnings are amber, a refusal red; the focused control has the focus ring.
  */
 const CSS = `
-.we-page { box-sizing: border-box; display: flex; flex-direction: column; gap: 18px; max-width: 640px;
+/* Back and Save start the row, as the page's other blocks do. */
+.wx-page > .pv-button { align-self: flex-start; }
+.wx-page { box-sizing: border-box; display: flex; flex-direction: column; gap: 18px; max-width: 640px;
   margin: 0 auto; padding: 24px; color: var(--ridrs-text); font: 500 15px var(--ridrs-font-text); }
-.we-page h2 { margin: 0 0 8px; font-size: 15px; color: var(--ridrs-text-muted); }
-.we-back { align-self: flex-start; padding: 8px 18px; border: 1.5px solid var(--ridrs-line);
-  border-radius: var(--ridrs-radius-pill); background: var(--ridrs-surface); color: inherit; font: inherit; cursor: pointer; }
-.we-title { margin: 0; font-size: 28px; font-weight: 500; }
-.we-label, .we-hint { color: var(--ridrs-text-muted); font-size: 13px; }
-.we-formats { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; border: 0; }
-.we-format { position: relative; }
-.we-format input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
-.we-format span { display: block; padding: 8px 16px; border: 1.5px solid var(--ridrs-line);
-  border-radius: var(--ridrs-radius-pill); background: var(--ridrs-surface); }
-.we-format input:checked + span { border-color: var(--ridrs-accent); color: var(--ridrs-accent); }
-:root[data-input-mode="keyboard"] .we-format input:focus + span,
-:root[data-input-mode="pointer"]:not([data-cursor-hidden]) .we-format:hover input + span {
+.wx-page h2 { margin: 0 0 8px; font-size: 15px; color: var(--ridrs-text-muted); }
+.wx-title { margin: 0; font-size: 28px; font-weight: 500; }
+.wx-label, .wx-hint { color: var(--ridrs-text-muted); font-size: 13px; }
+.wx-formats { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; border: 0; }
+.wx-format { position: relative; }
+.wx-format input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+/* A format is a chip (the kit's); the chosen one has the chip's pressed fill. */
+.wx-format input:checked + .pv-chip { background: var(--ridrs-text); box-shadow: none; color: var(--ridrs-accent-text); }
+:root[data-input-mode="keyboard"] .wx-format input:focus + span,
+:root[data-input-mode="pointer"]:not([data-cursor-hidden]) .wx-format:hover input + span {
   outline: var(--ridrs-highlight-ring, var(--ridrs-focus-ring));
   outline-offset: var(--ridrs-highlight-offset, 2px); }
-.we-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.we-warning { padding: 8px 12px; border-left: 3px solid var(--ridrs-warn); border-radius: var(--ridrs-radius-sm);
+.wx-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.wx-warning { padding: 8px 12px; border-left: 3px solid var(--ridrs-warn); border-radius: var(--ridrs-radius-sm);
   background: var(--ridrs-surface); }
-.we-refusal { padding: 12px 16px; border-left: 3px solid var(--ridrs-danger); border-radius: var(--ridrs-radius-sm);
+.wx-refusal { padding: 12px 16px; border-left: 3px solid var(--ridrs-danger); border-radius: var(--ridrs-radius-sm);
   background: var(--ridrs-surface); }
-.we-refusal p { margin: 4px 0 0; }
-.we-place { color: var(--ridrs-text-muted); font-size: 13px; }
-.we-save { align-self: flex-start; padding: 10px 24px; border: 0; border-radius: var(--ridrs-radius-pill);
-  background: var(--ridrs-accent); color: var(--ridrs-on-accent); font: inherit; font-weight: 500; cursor: pointer; }
-.we-save:disabled { opacity: .4; cursor: not-allowed; }
+.wx-refusal p { margin: 4px 0 0; }
+.wx-place { color: var(--ridrs-text-muted); font-size: 13px; }
 `;
 
 export function ExportStyles() {

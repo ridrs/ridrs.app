@@ -22,13 +22,6 @@ const ACTIVITY = new URL('./assets/icons/activity.svg', import.meta.url).href;
 /** The list's page in the content area. */
 const PAGE = 'jobs';
 
-/** The count of running jobs at the top right of the round entry in the menu's footer (ADR 0120). */
-const ENTRY_CSS = `
-[data-jobs-entry] [data-jobs-count] { position: absolute; top: -4px; right: -6px; min-width: 20px; padding: 1px 6px;
-  border-radius: var(--ridrs-radius-pill); background: var(--ridrs-accent, var(--ridrs-surface-raised));
-  box-shadow: var(--ridrs-edge); color: var(--ridrs-accent-text, var(--ridrs-text));
-  font: 500 var(--ridrs-size-label) var(--ridrs-font-mono); font-variant-numeric: tabular-nums; text-align: center; }
-`;
 
 const PAGE_CSS = `
 .jb-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
@@ -111,11 +104,10 @@ function JobsEntryView({ ctx }: { readonly ctx: UiContext }) {
       aria-description={running > 0 ? text.running(running) : undefined}
       onClick={() => ctx.navigate(PAGE)}
     >
-      <style>{ENTRY_CSS}</style>
       <span data-menu-icon aria-hidden="true" style={iconStyle(ACTIVITY)} />
       <span data-menu-label>{text.jobs}</span>
       {running > 0 ? (
-        <span data-jobs-count aria-hidden="true">
+        <span className="pv-count" data-tone="accent" data-jobs-count aria-hidden="true">
           {running}
         </span>
       ) : null}

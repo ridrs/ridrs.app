@@ -8,6 +8,7 @@ import {
   type WorkoutSourceFormat,
   workoutExportCapability,
 } from '@ridrs/contracts';
+import { BackPill, buttonClass } from '@ridrs/ui-preview';
 import type { UiCapabilityComponent, UiContext } from '@ridrs/ui-sdk';
 import { useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -85,21 +86,22 @@ function ExportView({
 
   return (
     <article
-      className="we-page"
+      className="wx-page"
       data-testid="workout-export"
       aria-label={text.title(workout?.name ?? '')}
     >
       <ExportStyles />
-      <button ref={back} type="button" className="we-back" onClick={() => latestClose.current()}>
+      <BackPill ref={back} onClick={() => latestClose.current()}>
+        <span aria-hidden="true">‹</span>
         {text.back}
-      </button>
+      </BackPill>
       {workout && prepared ? (
         <>
-          <h1 className="we-title">{text.title(workout.name)}</h1>
-          <fieldset className="we-formats" data-testid="workout-export-formats">
-            <legend className="we-label">{text.formatLabel}</legend>
+          <h1 className="wx-title">{text.title(workout.name)}</h1>
+          <fieldset className="wx-formats" data-testid="workout-export-formats">
+            <legend className="wx-label">{text.formatLabel}</legend>
             {EXPORT_FORMATS.map((option) => (
-              <label key={option} className="we-format">
+              <label key={option} className="wx-format">
                 <input
                   type="radio"
                   name="workout-export-format"
@@ -108,30 +110,30 @@ function ExportView({
                   checked={format === option}
                   onChange={() => choose(option)}
                 />
-                <span>{text.formats[option]}</span>
+                <span className="pv-chip">{text.formats[option]}</span>
               </label>
             ))}
           </fieldset>
           {prepared.ok ? (
-            <section aria-labelledby="we-warnings-heading">
-              <h2 id="we-warnings-heading">{text.warningsHeading}</h2>
+            <section aria-labelledby="wx-warnings-heading">
+              <h2 id="wx-warnings-heading">{text.warningsHeading}</h2>
               {prepared.warnings.length === 0 ? (
-                <p className="we-hint" data-testid="workout-export-clean">
+                <p className="wx-hint" data-testid="workout-export-clean">
                   {text.noWarnings}
                 </p>
               ) : (
-                <ul className="we-list" data-testid="workout-export-warnings">
+                <ul className="wx-list" data-testid="workout-export-warnings">
                   {prepared.warnings.map((warning) => (
-                    <li key={warning.code} className="we-warning" data-code={warning.code}>
+                    <li key={warning.code} className="wx-warning" data-code={warning.code}>
                       {text.warnings[warning.code] ?? text.warningFallback}
-                      {warning.at ? <span className="we-place"> {text.at(warning.at)}</span> : null}
+                      {warning.at ? <span className="wx-place"> {text.at(warning.at)}</span> : null}
                     </li>
                   ))}
                 </ul>
               )}
             </section>
           ) : (
-            <section className="we-refusal" role="alert" data-testid="workout-export-refused">
+            <section className="wx-refusal" role="alert" data-testid="workout-export-refused">
               <strong>{text.refusedHeading(text.formats[format])}</strong>
               <p>
                 {prepared.reason.some((d) => d.code === 'ftp-required')
@@ -141,19 +143,19 @@ function ExportView({
             </section>
           )}
           <div>
-            <span className="we-label">{text.fileName}</span>
+            <span className="wx-label">{text.fileName}</span>
             <div data-testid="workout-export-file">{fileNameOf(workout, format)}</div>
           </div>
           <button
             type="button"
-            className="we-save"
+            className={buttonClass('primary')}
             data-testid="workout-export-save"
             disabled={!prepared.ok || saving.state === 'saving'}
             onClick={() => void save()}
           >
             {saving.state === 'saving' ? text.saving : text.save}
           </button>
-          <output className="we-hint" data-testid="workout-export-status" data-state={saving.state}>
+          <output className="wx-hint" data-testid="workout-export-status" data-state={saving.state}>
             {saving.state === 'saved'
               ? text.saved(saving.fileName)
               : saving.state === 'cancelled'
@@ -164,7 +166,7 @@ function ExportView({
           </output>
         </>
       ) : (
-        <p className="we-hint">{found.state === 'loading' ? text.loading : text.missing}</p>
+        <p className="wx-hint">{found.state === 'loading' ? text.loading : text.missing}</p>
       )}
     </article>
   );

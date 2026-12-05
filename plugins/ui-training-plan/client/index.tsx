@@ -9,6 +9,7 @@ import {
   trainingDisconnectService,
   trainingRefreshService,
 } from '@ridrs/contracts';
+import { buttonClass } from '@ridrs/ui-preview';
 import type { UiComponent, UiContext } from '@ridrs/ui-sdk';
 import { useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
 import { useEffect, useState } from 'react';
@@ -77,7 +78,7 @@ function RefreshButton({ ctx, text }: { readonly ctx: UiContext; readonly text: 
   return (
     <button
       type="button"
-      className="rt-button"
+      className={buttonClass('link')}
       disabled={resting}
       onClick={() => {
         setResting(true);
@@ -138,7 +139,7 @@ function IntervalsConnectionView({ ctx }: { readonly ctx: UiContext }) {
           <div className="rt-actions">
             <button
               type="button"
-              className="rt-button rt-primary"
+              className={buttonClass('secondary', 'sm')}
               onClick={() => callAccount(ctx, trainingConnectService)}
             >
               {connectLabel(account, text)}
@@ -169,7 +170,7 @@ function IntervalsConnectionView({ ctx }: { readonly ctx: UiContext }) {
         <RefreshButton ctx={ctx} text={text} />
         <button
           type="button"
-          className="rt-button"
+          className={buttonClass('link')}
           aria-label={text.disconnect}
           onClick={() => callAccount(ctx, trainingDisconnectService)}
         >

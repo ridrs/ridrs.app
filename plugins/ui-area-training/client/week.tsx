@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { iconStyle, userDocument } from '@ridrs/ui-preview';
+import { IconButton, iconStyle, userDocument } from '@ridrs/ui-preview';
 import {
   type CompletedWorkout,
   DEFAULT_PROVIDER,
@@ -410,9 +410,6 @@ export const WEEK_CSS = `
 .tw-bar { display: flex; align-items: center; gap: 10px; }
 .tw-bar-range { flex: 1; font-size: 22px; letter-spacing: .02em; }
 .tw-bar-range small { margin-left: 10px; color: var(--ridrs-text-muted); font-size: var(--ridrs-size-label); }
-.tw-nav { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px;
-  padding: 0; border: 0; border-radius: var(--ridrs-radius);
-  background: var(--ridrs-surface-raised); box-shadow: var(--ridrs-edge); color: var(--ridrs-text); cursor: pointer; }
 .tw-grid { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
   overflow: hidden; border-radius: var(--ridrs-radius-lg); box-shadow: var(--ridrs-edge);
   background: var(--ridrs-card-quiet); }
@@ -680,12 +677,8 @@ function Bar({
   useMessages(ctx, messages);
   return (
     <div className="tw-bar">
-      <button type="button" className="tw-nav" aria-label={previous} onClick={onPrevious}>
-        <span className="pv-glyph" aria-hidden="true" style={iconStyle(CHEVRON_LEFT)} />
-      </button>
-      <button type="button" className="tw-nav" aria-label={next} onClick={onNext}>
-        <span className="pv-glyph" aria-hidden="true" style={iconStyle(CHEVRON_RIGHT)} />
-      </button>
+      <IconButton label={previous} icon={CHEVRON_LEFT} onClick={onPrevious} />
+      <IconButton label={next} icon={CHEVRON_RIGHT} onClick={onNext} />
       <h2 className="tw-bar-range tw-title" style={{ margin: 0 }}>
         {title}
         {current ? (
@@ -729,9 +722,7 @@ export function WeekCalendar({
         onNext={() => setOffset(offset + 1)}
         onCurrent={() => setOffset(0)}
       >
-        <button type="button" className="tw-nav" aria-label={text.openLarge} onClick={onOpenLarge}>
-          <span className="pv-glyph" aria-hidden="true" style={iconStyle(MAXIMIZE)} />
-        </button>
+        <IconButton label={text.openLarge} icon={MAXIMIZE} onClick={onOpenLarge} />
       </Bar>
       {week.refusal ? (
         <p className="tw-note" role="status">
