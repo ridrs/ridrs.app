@@ -1576,6 +1576,25 @@ def test_turn_landmarks_find_a_right_angle_turn_and_explains_checks_the_road():
     assert C.LOCAL_ACCEPT_ON and C.LOCAL_ACCEPT_NATS == 5.0 and C.LOCAL_ACCEPT_MIN_S == 30.0
 
 
+def test_change_runs_count_a_loop_from_where_it_leaves_the_road():
+    """Kühtai cTrwbTYAS8M: a 300 m loop beside the main road, 27 s farther than 30 m from the search route but 34 s off it, must be tested."""
+    from rsm.pipeline import local as L
+    t = np.arange(380.0, 440.0, 1.0)
+    # the measured distances of the local route to the search route, one per second (0.4 m on the same road)
+    loop = {392: 8.6, 393: 12, 394: 16.0, 395: 20, 396: 25.1, 397: 30, 398: 35.2, 400: 45.4, 402: 56.9, 404: 65.6, 406: 72.7, 408: 88.1, 410: 91.7, 412: 86.4,
+            414: 82.5, 416: 78.3, 418: 71.1, 420: 62.5, 422: 48.2, 423: 40, 424: 30.6, 425: 20, 426: 13.1}
+    dist = np.interp(t, sorted(loop), [loop[k] for k in sorted(loop)], left=0.4, right=0.4)
+    dist[(t < 392) | (t > 426)] = 0.4
+    assert L.change_runs(t, dist, split_m=1e9) == []                     # the old rule: only the 27 s beyond 30 m, below LOCAL_ACCEPT_MIN_S
+    (i, j), = L.change_runs(t, dist)
+    assert t[i] == 392 and t[j] == 426
+    # a junction fix that leaves the road briefly stays untested; steps without a cell (nan) end a stretch
+    short = np.where((t >= 400) & (t < 410), 40.0, 0.4)
+    assert L.change_runs(t, short) == []
+    dist[t == 395] = np.nan
+    assert L.change_runs(t, dist) == [(int(np.flatnonzero(t == 396)[0]), j)]
+
+
 def test_alignment_posterior_is_narrow_in_the_turn_and_wide_on_the_straight():
     from scipy.ndimage import gaussian_filter1d
     from rsm.pipeline import align as AL

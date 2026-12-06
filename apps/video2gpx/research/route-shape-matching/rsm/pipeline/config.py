@@ -152,6 +152,7 @@ LOCAL_BUF_M = 300.0          # corridor half-width around the found route
 LOCAL_D0 = 15.0              # nominal step of the local pass (search: D0 = 30); one cell = LOCAL_D0 * kappa m. 10 m fails on a synthetic town: a real turn spreads over 20-30 m of heading, the map junction is a sharp kink
 LOCAL_EXTRA = ("residential", "living_street", "road", "unclassified")   # added to the vehicle's search classes
 LOCAL_MINOR_NATS_PER_KM = 15.0   # road-class prior of the local pass: cost per km on classes outside the vehicle's search classes
+LOCAL_REL_PER_M = True       # distance noise of the local pass per metre as in the search (rel x sqrt(D0 / LOCAL_D0)); local.py
 LOCAL_SAME_M = 30.0          # a local route point within this distance of the search route counts as unchanged
 
 # --- standstills (refine step): a gap between two vms tracks whose pairs are mostly well fitted gets its MEASURED distance instead of the mean of the speeds
@@ -304,6 +305,8 @@ LOCAL_END_TOL_M = 300.0       # the local pass starts within this distance of th
 LOCAL_ACCEPT_ON = True
 LOCAL_ACCEPT_MIN_S = 30.0     # shorter differences (junction fixes, roundabouts, parallel streets) are not tested
 LOCAL_ACCEPT_NATS = 5.0       # score margin the local route needs over the search route in a tested stretch
+LOCAL_ACCEPT_SPLIT_M = 8.0    # a tested stretch starts and ends where the local route is this far from the search route (same road: < 1 m)
+LOCAL_ACCEPT_LINE_M = 10.0     # ... and on the roads of the search route: at most this far across from it (same road: < 1 m)
 LOCAL_ACCEPT_R_M = 60.0       # the forced decode stays within this distance of the search route (every second local step)
 LOCAL_KEPT_CONF = 0.5         # confidence cap on a stretch where the search route was kept against the local pass
 LM_MIN_DEG = 45.0             # turn landmark: heading change of the video of at least this much ...

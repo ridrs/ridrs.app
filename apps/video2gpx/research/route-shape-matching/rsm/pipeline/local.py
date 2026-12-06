@@ -124,6 +124,11 @@ def local_pass(d: Path, P: dict, W: Worker, g, E, tracks, route: dict, vehicle: 
     G = grid.build(gl, Ec, h=h, sm=10.0 * k, edge_cost=cost, **C.UTURN)
     grid.check_budget(G.N, st.T, cap_gb=C.HMM_CAP_GB, bp_bytes=2, forward_backward=True, checkpointed=True)
     par = dataclasses.replace(dp.Par(**C.UTURN_PAR), a_ang=float(route["a_ang"]), kappa=k)
+    if C.LOCAL_REL_PER_M:
+        # the distance noise of a step is rel x step: with half the step of the search, the same distance error per km cost twice the nats, and a
+        # surplus of odometry was cheaper as a detour than as timing (Kühtai cTrwbTYAS8M: a 300 m loop through side streets in Oetz). Scaled so that the
+        # noise per metre is the search's: rel x sqrt(D0 / LOCAL_D0)
+        par = dataclasses.replace(par, rel=par.rel * float(np.sqrt(C.D0 / C.LOCAL_D0)))
     pre = dp.prepare(G, par)
     sm, em = frame_masks(gl, G, route.get("cons"))
     progress(0.6, "decode")
@@ -254,27 +259,47 @@ def explains(line, lm: dict) -> bool:
     return False
 
 
+def change_runs(t: np.ndarray, dist: np.ndarray, same_m: float | None = None, split_m: float | None = None, min_s: float | None = None) -> list[tuple[int, int]]:
+    """Stretches of steps where the local route leaves the search route, for the acceptance test. dist = distance of each step to the search route
+    (nan = no cell). A stretch is a run of steps farther than same_m (agreements shorter than 10 s do not split it), grown to where the routes split, i.e.
+    while farther than split_m. Kept if it lasts at least min_s. Kühtai cTrwbTYAS8M: a 300 m loop through side streets beside a straight main road was
+    27 s farther than 30 m but 34 s off the road, so it was never tested. -> [(first step, last step)]"""
+    same_m = C.LOCAL_SAME_M if same_m is None else same_m
+    split_m = C.LOCAL_ACCEPT_SPLIT_M if split_m is None else split_m
+    min_s = C.LOCAL_ACCEPT_MIN_S if min_s is None else min_s
+    d = np.nan_to_num(np.asarray(dist, float), nan=-1.0)
+    runs: list[list[int]] = []
+    for j in np.nonzero(d > same_m)[0]:
+        if runs and t[j] - t[runs[-1][1]] < 10.0:
+            runs[-1][1] = int(j)
+        else:
+            runs.append([int(j), int(j)])
+    for run in runs:
+        while run[0] > 0 and d[run[0] - 1] > split_m:
+            run[0] -= 1
+        while run[1] < len(d) - 1 and d[run[1] + 1] > split_m:
+            run[1] += 1
+    return [(i, j) for i, j in runs if t[j] - t[i] >= min_s]
+
+
 def acceptance(g, E, route, gl, Ec, G, pre, st, tracks, r, sm, em, dense):
-    """Acceptance test of the local pass. Stretches of at least LOCAL_ACCEPT_MIN_S where the local route is farther than LOCAL_SAME_M from the search route are
-    tested: the local route is accepted there only if it leaves no more turn landmarks unexplained than the search route and beats the local decode forced
-    along the search route (every second step within LOCAL_ACCEPT_R_M) by LOCAL_ACCEPT_NATS. Why: on Gotthard the local pass replaced the correct way
+    """Acceptance test of the local pass. Stretches of at least LOCAL_ACCEPT_MIN_S where the local route leaves the search route (farther than LOCAL_SAME_M,
+    counted from where they split, LOCAL_ACCEPT_SPLIT_M) are tested: the local route is accepted there only if it leaves no more turn landmarks unexplained than the search route and beats the local decode forced
+    along the search route (every second step on its roads, within LOCAL_ACCEPT_R_M of its position) by LOCAL_ACCEPT_NATS. Why: on Gotthard the local pass replaced the correct way
     through Andermatt by a shorter parallel bypass, bought with the distance the odometry missed on the next road, leaving two right turns of 90-110 degrees
     unexplained (docs/GOTTHARD_DIAGNOSIS.md). -> (step masks for the stretches where the search route is kept, or None; one dict per tested stretch)"""
     from pyproj import Transformer
     from scipy.spatial import cKDTree
     cp = r["cell_path"]
     ok = cp >= 0
-    far = np.zeros(st.T, bool)
-    far[ok] = cKDTree(dense).query(G.xy[cp[ok]])[0] > C.LOCAL_SAME_M
-    runs = []
-    for j in np.nonzero(far)[0]:
-        if runs and st.t[j] - st.t[runs[-1][1]] < 10.0:      # short agreements (< 10 s) do not split a stretch
-            runs[-1][1] = int(j)
-        else:
-            runs.append([int(j), int(j)])
-    runs = [(i, j) for i, j in runs if st.t[j] - st.t[i] >= C.LOCAL_ACCEPT_MIN_S]
+    dist = np.full(st.T, np.nan)
+    dist[ok] = cKDTree(dense).query(G.xy[cp[ok]])[0]
+    runs = change_runs(np.asarray(st.t, float), dist)
     if not runs:
         return None, []
+    # the forced decode stays ON the search route (its roads, LOCAL_ACCEPT_LINE_M across) near its position at that time (LOCAL_ACCEPT_R_M, for the timing):
+    # with the disc alone it took a side street 39 m beside the main road through Oetzerau (Kühtai cTrwbTYAS8M)
+    on_line = cKDTree(dense).query(G.xy)[0] <= C.LOCAL_ACCEPT_LINE_M
     k, a_ang = float(route["kappa"]), float(route["a_ang"])
     lms = turn_landmarks(tracks, a_ang, k)
     line_l = _route_line(gl, Ec, G.h, cp, st.t)
@@ -293,7 +318,7 @@ def acceptance(g, E, route, gl, Ec, G, pre, st, tracks, r, sm, em, dense):
             ss = np.interp(st.t[jj], line_s[2], line_s[1])
             ll = g.to_wgs84(line_s[0].xy_at(np.array([ss])))
             px, py = tr.transform(ll[:, 0], ll[:, 1])
-            masks[jj] = np.hypot(G.xy[:, 0] - px[0], G.xy[:, 1] - py[0]) <= C.LOCAL_ACCEPT_R_M
+            masks[jj] = on_line & (np.hypot(G.xy[:, 0] - px[0], G.xy[:, 1] - py[0]) <= C.LOCAL_ACCEPT_R_M)
         fr = dp.viterbi(pre, st, start_ok=sm, end_ok=em, step_ok=masks)
         margin = float(r["score"] - fr["score"]) if np.isfinite(fr["score"]) else float("inf")
         accepted = bool(n_l <= n_s and margin >= C.LOCAL_ACCEPT_NATS)
