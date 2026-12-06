@@ -186,32 +186,76 @@ def _snap_candidates(
     return kept
 
 
-def _base_edge_weights(g: NetGraph, orig_xy: np.ndarray, exclude_spans: list[tuple[float, float]] | None = None) -> np.ndarray:
-    """Per-edge cost multiplier: 0.35 for edges aligned with orig_xy in position & direction (outside detour exclude_spans around off-route vias),
-    1.0 for normal roads/paths/bridges, mild soft preference against footways/pedestrian (1.3) and steps (2.5) so short connections/bridges are used cleanly while roads/cycleways win ties."""
+# An edge counts as "on the original route" only if every point of it (sampled every ON_ROUTE_STEP_M) lies within ON_ROUTE_TOL_M of
+# orig_xy. The original route is built from the same OSM data, so its own edges lie at ~0 m; a parallel track, path or service road
+# 10-30 m beside it that merely starts and ends on the route must not get the discount (it was a "shortcut" with the old 3-point test).
+ON_ROUTE_TOL_M = 5.0
+ON_ROUTE_STEP_M = 5.0
+ON_ROUTE_SCALE = 0.35
+
+
+def _densify_poly(poly: np.ndarray, step_m: float) -> np.ndarray:
+    """Polyline with points inserted so that consecutive points are at most step_m apart (vertices kept)."""
+    if len(poly) < 2:
+        return poly
+    seg = np.diff(poly, axis=0)
+    n = np.maximum(np.ceil(np.hypot(seg[:, 0], seg[:, 1]) / step_m), 1).astype(np.int64)
+    src = np.repeat(np.arange(len(seg)), n)
+    f = (np.arange(len(src)) - np.repeat(np.cumsum(n) - n, n)) / n[src]
+    return np.vstack([poly[src] + f[:, None] * seg[src], poly[-1:]])
+
+
+def _on_route_edges(g: NetGraph, orig_xy: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Edges that lie on orig_xy along their whole length and run in its direction -> (on (E,) bool, arc of the edge's middle on orig_xy (E,))."""
+    on = np.zeros(g.n_edges, bool)
+    s_mid = np.full(g.n_edges, np.nan)
+    if len(orig_xy) < 2 or g.n_edges == 0:
+        return on, s_mid
+    dense, orig_sg, tang = _densify(orig_xy, 1.0)
+    otree = cKDTree(dense)
+    # cheap prefilter on the end points (bounded query: far points return at once), then every sample of the remaining edges
+    G = np.asarray(g.edge_geom, float)
+    off = np.asarray(g.edge_off, np.int64)
+    tol = ON_ROUTE_TOL_M
+    d0 = otree.query(G[off[:-1]], distance_upper_bound=tol + 1e-6)[0]
+    d1 = otree.query(G[off[1:] - 1], distance_upper_bound=tol + 1e-6)[0]
+    for e in np.flatnonzero(np.maximum(d0, d1) <= tol):
+        pe = _densify_poly(g.geom(int(e)), ON_ROUTE_STEP_M)
+        dists, ip = otree.query(pe)
+        if float(dists.max()) > tol:
+            continue
+        e = int(e)
+        # direction: the edge's own segments must run along orig_xy's tangent where they touch it
+        seg = np.diff(pe, axis=0)
+        sn = np.hypot(seg[:, 0], seg[:, 1])
+        ok = sn > 1e-6
+        if ok.any():
+            dots = np.einsum("ij,ij->i", seg[ok] / sn[ok, None], tang[ip[:-1][ok]])
+            if float(np.average(dots, weights=sn[ok])) < 0.45:
+                continue
+        on[e] = True
+        s_mid[e] = 0.5 * (float(orig_sg[ip[0]]) + float(orig_sg[ip[-1]]))
+    return on, s_mid
+
+
+def _base_edge_weights(
+    g: NetGraph,
+    orig_xy: np.ndarray,
+    exclude_spans: list[tuple[float, float]] | None = None,
+    on_route: tuple[np.ndarray, np.ndarray] | None = None,
+) -> np.ndarray:
+    """Per-edge cost multiplier: ON_ROUTE_SCALE for edges on orig_xy (_on_route_edges; not inside the detour exclude_spans around off-route vias),
+    1.0 for normal roads/paths/bridges, mild soft preference against footways/pedestrian (1.3) and steps (2.5) so short connections/bridges are used
+    cleanly while roads/cycleways win ties."""
     scale = np.ones(g.n_edges, float)
     hw = np.asarray(g.edge_highway).astype(str)
     scale[np.isin(hw, ("footway", "pedestrian"))] = 1.3
     scale[hw == "steps"] = 2.5
-    if len(orig_xy) < 2:
-        return scale
-    dense, orig_sg, tang = _densify(orig_xy, 5.0)
-    otree = cKDTree(dense)
-    spans = exclude_spans or []
-    for e in range(g.n_edges):
-        poly = g.geom(e)
-        p0, p1 = poly[0], poly[-1]
-        pm = poly[len(poly) // 2]
-        dists, idxs = otree.query(np.vstack([p0, pm, p1]))
-        if float(dists.max()) <= 18.0:
-            if spans:
-                sm = 0.5 * (float(orig_sg[idxs[0]]) + float(orig_sg[idxs[2]]))
-                if any(lo <= sm <= hi for lo, hi in spans):
-                    continue
-            v = p1 - p0
-            vn = float(np.hypot(v[0], v[1]))
-            if vn < 1e-6 or float(np.dot(v / vn, tang[idxs[1]])) >= 0.45:
-                scale[e] = 0.35
+    on, s_mid = on_route if on_route is not None else _on_route_edges(g, orig_xy)
+    on = on.copy()
+    for lo, hi in exclude_spans or []:
+        on &= ~((s_mid >= lo) & (s_mid <= hi))
+    scale[on] = ON_ROUTE_SCALE
     return scale
 
 
@@ -261,6 +305,20 @@ def _dijkstra_targets(adj: list[list[tuple[int, float, int]]], src: int, targets
     return found
 
 
+# Cost in metres of turning back on the same way. Larger than a guide point's snap cost to any road within its 20 m band (2 x 20 m),
+# so an automatic guide never forces a spur; a user via on a dead end still gets its out-and-back, since every route through it turns.
+UTURN_PENALTY_M = 150.0
+
+
+def _is_reverse(g: NetGraph, e1: int, e2: int) -> bool:
+    """True if e2 runs back along e1 (same OSM way, end node of e1 is start node of e2 and vice versa)."""
+    return (
+        int(g.edge_way[e1]) == int(g.edge_way[e2])
+        and int(g.edge_v[e1]) == int(g.edge_u[e2])
+        and int(g.edge_u[e1]) == int(g.edge_v[e2])
+    )
+
+
 def _segment_paths(g: NetGraph, adj, w_scale: np.ndarray, cands_a: list[tuple[int, float, float]], cands_b: list[tuple[int, float, float]]) -> dict[tuple[int, int], tuple[float, list[int]]]:
     """Shortest edge chain from each candidate i in cands_a to each candidate j in cands_b.
     Returns {(i, j): (cost, middle_edges)} where middle_edges are strictly between e_a and e_b (or None if same-edge forward)."""
@@ -285,8 +343,11 @@ def _segment_paths(g: NetGraph, adj, w_scale: np.ndarray, cands_a: list[tuple[in
             if ub in dmap:
                 mid_cost, mid_edges = dmap[ub]
                 sb = float(w_scale[eb])
-                # Slight penalty on immediate U-turn back along the opposite edge of the same way
-                uturn = 40.0 if (mid_edges and int(g.edge_v[mid_edges[0]]) == int(g.edge_u[ea]) and int(g.edge_way[mid_edges[0]]) == int(g.edge_way[ea])) else 0.0
+                # Penalty on turning straight back along the opposite edge of the same way, at either end of the leg: leaving ea, or
+                # arriving on eb (the shortest path in between never turns). Without it a guide point snapped onto a few metres of
+                # a side street gave an out-and-back spike.
+                chain = [ea, *mid_edges, eb]
+                uturn = UTURN_PENALTY_M * (_is_reverse(g, chain[0], chain[1]) + (len(chain) > 2 and _is_reverse(g, chain[-2], chain[-1])))
                 out[(i, j)] = (rem_a + mid_cost + off_b * sb + uturn, mid_edges)
     return out
 
@@ -370,15 +431,19 @@ def route_through_waypoints(
     s1, d1 = (L_orig, 0.0) if not end_moved else _orig_pos(end_xy, None)
     user_pts: list[tuple[np.ndarray, float, float, bool]] = [(start_xy, s0, d0, True)]
     exclude_spans: list[tuple[float, float]] = []
+    on_route = _on_route_edges(g, orig_xy)
     for v_xy, hint_s in vias:
         sv, dv = _orig_pos(v_xy, hint_s)
         user_pts.append((v_xy, sv, dv, True))
-        if dv > 5.0:
+        # a via off the route, or one whose nearest road is not a road of the route (a parallel street a few metres beside it):
+        # the route there is the user's to change, so its edges lose the on-route discount around the via
+        near = _snap_candidates(g, tree, sample_eid, v_xy, max_cands=1, band_m=0.0)
+        if dv > 5.0 or (near and not on_route[0][near[0][0]]):
             exc = max(250.0, 1.8 * dv)
             exclude_spans.append((sv - exc, sv + exc))
     user_pts.append((end_xy, s1, d1, True))
 
-    w_scale = _base_edge_weights(g, orig_xy, exclude_spans=exclude_spans)
+    w_scale = _base_edge_weights(g, orig_xy, exclude_spans=exclude_spans, on_route=on_route)
     adj = _build_adj(g, w_scale)
 
     # Insert automatic base-route guide points between consecutive user waypoints so untouched loops stay intact
@@ -402,7 +467,9 @@ def route_through_waypoints(
     # never snaps back onto the 0.35x-discounted orig route; if that tight snap is unreachable in the DP, it retries with FALLBACK_SNAP_BAND_M.
     snapped: list[tuple[np.ndarray, list[tuple[int, float, float]], bool]] = []
     for pt, is_user in seq:
-        cands = _snap_candidates(g, tree, sample_eid, pt, max_cands=6 if is_user else 3, band_m=USER_SNAP_BAND_M if is_user else FALLBACK_SNAP_BAND_M)
+        # guides keep 6 candidates too: at a junction both directions of the side street and of the main road must be in reach,
+        # else the only way through the guide can be a turn on the side street
+        cands = _snap_candidates(g, tree, sample_eid, pt, max_cands=6, band_m=USER_SNAP_BAND_M if is_user else FALLBACK_SNAP_BAND_M)
         if not cands:
             if is_user:
                 raise RuntimeError("Kein Weg oder keine Straße in der Nähe des gesetzten Punkts gefunden.")

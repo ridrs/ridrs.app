@@ -352,3 +352,54 @@ def test_via_near_unreachable_stub_falls_back_to_wider_snap_band():
     path = RR.route_through_waypoints(g2, orig_xy, orig_xy[0], orig_xy[-1], [(via_xy, 310.0)], start_moved=False, end_moved=False)
     assert path.sg[-1] > 500.0
 
+
+
+def _make_graph(nodes: list[tuple[float, float]], ways: list[tuple[list[int], str]], crs: str = "EPSG:32632") -> NetGraph:
+    """Two-way graph from node coordinates and ways given as node chains (one edge pair per consecutive node pair, straight geometry)."""
+    nxy = np.array(nodes, float)
+    eu, ev, elen, eway, eoff, egeom, ehw = [], [], [], [], [0], [], []
+    for wid, (chain, hw) in enumerate(ways, start=500):
+        for u, v in zip(chain[:-1], chain[1:]):
+            pts = np.vstack([nxy[u], nxy[v]])
+            for a, b, g_ in ((u, v, pts), (v, u, pts[::-1])):
+                eu.append(a); ev.append(b); elen.append(float(np.hypot(*(nxy[v] - nxy[u])))); eway.append(wid)
+                egeom.append(g_); eoff.append(eoff[-1] + len(g_)); ehw.append(hw)
+    n = len(eu)
+    return NetGraph(
+        crs=crs, node_xy=nxy, node_osm=np.arange(1, len(nxy) + 1, dtype=np.int64),
+        edge_u=np.array(eu, np.int32), edge_v=np.array(ev, np.int32), edge_len=np.array(elen, float), edge_way=np.array(eway, np.int64),
+        edge_off=np.array(eoff, np.int64), edge_geom=np.vstack(egeom), edge_name=np.full(n, ""), edge_ref=np.full(n, ""),
+        edge_highway=np.array(ehw), edge_tunnel=np.zeros(n, bool), edge_bridge=np.zeros(n, bool), edge_oneway=np.zeros(n, bool),
+    )
+
+
+def test_moved_start_keeps_road_and_does_not_take_close_parallel_track():
+    """Kühtai cTrwbTYAS8M: after moving the start, the whole route was routed again and a track / path / service road 10-30 m beside the
+    road, starting and ending on it, replaced the road because the old 3-point test gave it the on-route discount and it was a few metres shorter."""
+    x0, y0 = 500000.0, 5200000.0
+    # road: straight in, a 10 m bend, straight out; the track cuts the bend straight (0.7 m shorter)
+    nodes = [(x0 - 100, y0), (x0, y0), (x0 + 150, y0 - 10), (x0 + 300, y0), (x0 + 400, y0)]
+    g = _make_graph(nodes, [([0, 1, 2, 3, 4], "secondary"), ([1, 3], "track")])
+    orig_xy, _, _ = RR._densify(np.array(nodes, float), 1.0)  # the original route: the road, 1 m samples
+    path = RR.route_through_waypoints(g, orig_xy, np.array([x0 - 90.0, y0]), orig_xy[-1], [], start_moved=True, end_moved=False)
+    mid = path.xy[np.abs(path.xy[:, 0] - (x0 + 150.0)) < 1.0]
+    assert len(mid) and float(mid[:, 1].min()) == pytest.approx(y0 - 10.0, abs=1.0), "route took the parallel track instead of the road"
+
+
+def test_uturn_penalised_when_leaving_and_when_arriving():
+    """A leg that turns back on the same way costs UTURN_PENALTY_M, also when the turn is right before the target edge or the target edge itself."""
+    x0, y0 = 500000.0, 5200000.0
+    # A(0) - B(1) main road, B - D(2) an 8 m side street
+    g = _make_graph([(x0, y0), (x0 + 100, y0), (x0 + 100, y0 + 8)], [([0, 1], "primary"), ([1, 2], "residential")])
+    e = {(int(u), int(v)): i for i, (u, v) in enumerate(zip(g.edge_u, g.edge_v))}
+    w = np.ones(g.n_edges)
+    adj = RR._build_adj(g, w)
+    # arriving: A->B, into the side street B->D and back on D->B
+    seg = RR._segment_paths(g, adj, w, [(e[0, 1], 50.0, 0.0)], [(e[2, 1], 4.0, 0.0)])
+    assert seg[(0, 0)][0] == pytest.approx(50.0 + 8.0 + 4.0 + RR.UTURN_PENALTY_M)
+    # directly: from B->D onto its own reverse D->B
+    seg = RR._segment_paths(g, adj, w, [(e[1, 2], 2.0, 0.0)], [(e[2, 1], 4.0, 0.0)])
+    assert seg[(0, 0)][0] == pytest.approx(6.0 + 4.0 + RR.UTURN_PENALTY_M)
+    # no turn: A->B then B->D
+    seg = RR._segment_paths(g, adj, w, [(e[0, 1], 50.0, 0.0)], [(e[1, 2], 4.0, 0.0)])
+    assert seg[(0, 0)][0] == pytest.approx(50.0 + 4.0)
