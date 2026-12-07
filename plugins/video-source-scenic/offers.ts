@@ -147,7 +147,7 @@ export function catalogOffers(
   });
 }
 
-/** The landscape that rides a route by its GPX: phase 2 of plans/routen-mit-videos.md brings it (ADR 0153). */
+/** The landscape that rides a route by its GPX: `ui-world-route` (ADR 0153, ADR 0154). */
 export const ROUTE_LANDSCAPE = 'ui-world-route/landscape';
 
 /** Every track of the catalog as an offer of the kind `route` (ADR 0153), first, in the catalog's order. */

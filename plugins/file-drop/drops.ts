@@ -72,8 +72,9 @@ interface Entry {
 /**
  * The files dragged onto the window (ADR 0093): what each is, as the app state `file.drop` shows
  * it while they hover, and adding them to the library once they are let go over the layer that
- * shows them. A file is a video route when a provider of `route.import` previews it, else the
- * workouts it holds, else nothing ridrs can import.
+ * shows them. A file is a video route when a provider of `route.import` previews it, a GPX a route
+ * ridden by its line when one previews that, else the workouts it holds, else nothing ridrs can
+ * import.
  */
 export class FileDrops {
   private files: Entry[] | undefined;
@@ -276,6 +277,16 @@ export class FileDrops {
         analyses.push(...(await analyseWorkoutEntry({ fileName: entry.name, bytes: entry.bytes }, this.services.now())));
       }
       return this.workoutsOf(analyses, reason ?? cannot);
+    }
+    // A GPX is a route ridden by its line (plans/routen-mit-videos.md, D6), when a provider takes it.
+    if (extensionOf(file.name) === 'gpx') {
+      let reason: string | undefined;
+      for (const provider of this.services.routeProviders()) {
+        const answer = await this.services.preview(provider, file.id);
+        if (answer.ok) return { verdict: { kind: 'route', provider, preview: answer.preview }, found: [] };
+        if (answer.reason !== 'The file is no ZIP package') reason ??= answer.reason;
+      }
+      return { verdict: refused(reason ?? cannot), found: [] };
     }
     if (!peek.bytes) return { verdict: refused(cannot), found: [] };
     return this.workoutsOf(await analyseWorkoutFile({ fileName: file.name, bytes: peek.bytes }, this.services.now()), cannot);

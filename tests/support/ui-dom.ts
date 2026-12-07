@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import { After, AfterAll, Before } from '@cucumber/cucumber';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import { configure } from '@testing-library/dom';
@@ -16,6 +18,7 @@ Before({ tags: '@ui' }, function (this: RidrsWorld) {
     const { WritableStream, TransformStream } = globalThis;
     GlobalRegistrator.register({ url: 'http://localhost/' });
     Object.assign(globalThis, { WritableStream, TransformStream });
+    readFileUrls();
     // The simulated trainer plays in real time; its steady state arrives after about two seconds.
     configure({ asyncUtilTimeout: 5000 });
   }
@@ -89,4 +92,22 @@ interface HappyDom {
 
 function happyDom(): HappyDom {
   return (globalThis as unknown as { happyDOM: HappyDom }).happyDOM;
+}
+
+/**
+ * The media storage of the scenarios hands out `file:` URLs where the native app hands out asset
+ * URLs a WebView fetches (ADR 0131). happy-dom fetches no `file:` URL: here they are read from the
+ * disk, so a world can load the files of its route as in the app.
+ */
+function readFileUrls(): void {
+  const fetchOther = globalThis.fetch;
+  globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (!url.startsWith('file:')) return fetchOther(input, init);
+    try {
+      return new Response(await readFile(fileURLToPath(url)));
+    } catch {
+      return new Response(null, { status: 404 });
+    }
+  };
 }

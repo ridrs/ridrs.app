@@ -19,7 +19,6 @@ export const de: Messages = {
   gpxRoute: 'GPX-Route',
   videosAlong: (count: number, share: number) =>
     count === 0 ? 'Noch kein Video' : `${count} ${count === 1 ? 'Video' : 'Videos'} · ${share} % mit Video`,
-  rideSoon: 'Diese Route kann man bald fahren; herunterladen geht schon.',
   routeSources: (sources: string) => `Quellen der Route: ${sources}`,
   part: (tour: string, part: number) => `${tour}, Teil ${part}`,
   countries: { France: 'Frankreich', Germany: 'Deutschland' },
@@ -63,6 +62,8 @@ export const de: Messages = {
   importVideo: 'Video importieren',
   importKind: 'Import',
   importAbout: 'Ein Incyclist-Paket (.zip oder .ride) mit Video, GPX-Track und Steuerdatei',
+  importRoute: 'GPX-Route importieren',
+  importRouteAbout: 'Eine GPX-Datei einer Route; ihre Höhen geben der Fahrt die Anstiege',
   importing: 'Wird importiert',
   importFailed: 'Import fehlgeschlagen',
   importFailedBecause: (reason: string) => `Import fehlgeschlagen: ${reason}`,

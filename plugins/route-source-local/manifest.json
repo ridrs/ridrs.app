@@ -1,0 +1,29 @@
+{
+  "id": "route-source-local",
+  "name": "Own GPX Routes",
+  "version": "0.1.0",
+  "types": [
+    "transport"
+  ],
+  "provides": [],
+  "requires": [],
+  "optionalRequires": [
+    "storage.media",
+    "data.pick",
+    "data.drop"
+  ],
+  "entry": "index.ts",
+  "state": {
+    "owns": [
+      "route.offer",
+      "route.import"
+    ]
+  },
+  "services": {
+    "provides": [
+      "route.import",
+      "route.import-preview",
+      "route.remove"
+    ]
+  }
+}

@@ -54,7 +54,6 @@ import {
   isDownloaded,
   kindName,
   orderOffers,
-  rideable,
 } from './routes.ts';
 
 /** From Lucide (ISC, see the folder's LICENSE), painted as masks in the text colour. */
@@ -521,17 +520,12 @@ function RouteCard({
         </>
       }
       onOpen={onOpen}
-      // The route can be the next ride's (ADR 0096): dragged onto it in the menu. Not one that
-      // cannot be ridden yet (ADR 0153).
-      onDragStart={
-        rideable(offer)
-          ? (event) => {
-              event.dataTransfer?.setData('text/plain', offer.title);
-              setDragged(event.dataTransfer, DRAG_ROUTE, { offer: offer.id, world: offer.world, title: offer.title });
-              if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copy';
-            }
-          : undefined
-      }
+      // The route can be the next ride's (ADR 0096): dragged onto it in the menu.
+      onDragStart={(event) => {
+        event.dataTransfer?.setData('text/plain', offer.title);
+        setDragged(event.dataTransfer, DRAG_ROUTE, { offer: offer.id, world: offer.world, title: offer.title });
+        if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copy';
+      }}
     />
   );
 }
@@ -559,13 +553,16 @@ function ImportCard({
     ctx.call(routeImportService, { key: provider }).catch((error: unknown) => setRefusal(reasonOf(error)));
   };
   const failure = refusal ?? (state.state === 'failed' ? state.reason : undefined);
+  // A provider of routes ridden by their GPX imports a GPX file, the others a video package.
+  const gpx = state.kind === 'route';
+  const title = gpx ? text.importRoute : text.importVideo;
   return (
     <Card
-      label={text.importVideo}
+      label={title}
       classifier={text.importKind}
       icon={IMPORT}
-      title={text.importVideo}
-      details={[failure ? text.importFailedBecause(failure) : text.importAbout]}
+      title={title}
+      details={[failure ? text.importFailedBecause(failure) : gpx ? text.importRouteAbout : text.importAbout]}
       tools={failure ? <Badge tone="warn">{text.importFailed}</Badge> : null}
       onOpen={importing ? undefined : start}
     />
@@ -664,7 +661,7 @@ function RouteDetails({
         </dl>
         {choosing ? null : (
         <div className="pv-row">
-          {availability.state === 'ready' && rideable(offer) ? (
+          {availability.state === 'ready' ? (
             <button ref={first} type="button" className="pv-button pv-primary" onClick={() => go(offer)}>
               <span className="pv-glyph" aria-hidden="true" style={iconStyle(BIKE)} />
               {text.go}
@@ -728,7 +725,6 @@ function RouteDetails({
           {state}
         </p>
       ) : null}
-      {rideable(offer) ? null : <p className="pv-muted">{text.rideSoon}</p>}
       {offer.videos ? (
         <p className="pv-muted">{text.videosAlong(offer.videos.count, Math.round(offer.videos.share * 100))}</p>
       ) : null}

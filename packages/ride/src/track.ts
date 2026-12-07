@@ -71,3 +71,39 @@ export function parseTimedTrack(text: string): TrackPoint[] {
   }
   return points;
 }
+
+/** A route ridden by its GPX (ADR 0153): its name and the points it runs along. */
+export interface RouteLine {
+  /** The name of its first track, or of its metadata; none if it has neither. */
+  readonly title?: string;
+  readonly points: readonly TrackPoint[];
+}
+
+const nameOf = (value: unknown): string | undefined => {
+  const text = typeof value === 'string' || typeof value === 'number' ? String(value).trim() : '';
+  return text === '' ? undefined : text;
+};
+
+/**
+ * The line of a route's GPX, a route that is ridden, not filmed: every track point with a
+ * position, in order, without its time (each point's `time` is 0). A point without an elevation
+ * takes the one before it (the first known for those at the start; 0 m in a GPX without any),
+ * and a point at the place of the one before it is left out. Its gradient comes from the
+ * elevations, so a route GPX should carry dense, smooth ones (route-elevation of video2gpx).
+ */
+export function parseRouteLine(text: string): RouteLine {
+  const parsed = parser.parse(text) as {
+    gpx?: { metadata?: { name?: unknown }; trk?: { name?: unknown }[] };
+  };
+  const title = nameOf(parsed.gpx?.trk?.[0]?.name) ?? nameOf(parsed.gpx?.metadata?.name);
+  const positions = parseTrackPositions(text);
+  let elevation = positions.find((p) => p.elevation !== undefined)?.elevation ?? 0;
+  const points: TrackPoint[] = [];
+  for (const { latitude, longitude, elevation: known } of positions) {
+    elevation = known ?? elevation;
+    const last = points.at(-1);
+    if (last && last.latitude === latitude && last.longitude === longitude) continue;
+    points.push({ latitude, longitude, elevation, time: 0 });
+  }
+  return title === undefined ? { points } : { title, points };
+}

@@ -29,11 +29,6 @@ const KIND_ORDER: Readonly<Record<RouteOffer['kind'], number>> = { route: 0, wor
 export const kindName = (offer: RouteOffer, text: Messages): string =>
   offer.kind === 'video' ? text.video : offer.kind === 'route' ? text.gpxRoute : text.route;
 
-/**
- * Whether a route can be ridden from this page: a route ridden by its GPX cannot yet, its world
- * comes later (ADR 0153).
- */
-export const rideable = (offer: RouteOffer): boolean => offer.kind !== 'route';
 
 /** m climbed per km from which a route counts as hilly. */
 const HILLY = 10;

@@ -384,6 +384,12 @@ importers:
         specifier: 5.11.2
         version: 5.11.2
 
+  packages/road-view:
+    dependencies:
+      '@ridrs/ride':
+        specifier: workspace:*
+        version: link:../ride
+
   packages/spatial:
     dependencies:
       '@ridrs/contracts':
@@ -940,6 +946,18 @@ importers:
       '@ridrs/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+
+  plugins/route-source-local:
+    dependencies:
+      '@ridrs/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@ridrs/ride':
+        specifier: workspace:*
+        version: link:../../packages/ride
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
 
   plugins/screenshot-tauri:
     dependencies:
@@ -1853,6 +1871,30 @@ importers:
       '@ridrs/workout':
         specifier: workspace:*
         version: link:../../packages/workout
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
+
+  plugins/ui-world-route:
+    dependencies:
+      '@ridrs/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@ridrs/presentation':
+        specifier: workspace:*
+        version: link:../../packages/presentation
+      '@ridrs/ride':
+        specifier: workspace:*
+        version: link:../../packages/ride
+      '@ridrs/road-view':
+        specifier: workspace:*
+        version: link:../../packages/road-view
+      '@ridrs/ui-sdk':
+        specifier: workspace:*
+        version: link:../../packages/ui-sdk
       react:
         specifier: 19.3.1
         version: 19.3.1

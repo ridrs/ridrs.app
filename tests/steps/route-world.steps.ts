@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import assert from 'node:assert/strict';
+import { Given, Then } from '@cucumber/cucumber';
+import { type WorldPosition, worldPositionEvent } from '@ridrs/contracts';
+import { waitFor, within } from '@testing-library/dom';
+import type { RidrsWorld } from '../support/world.ts';
+
+/*
+ * The route world (plans/routen-mit-videos.md, phase 2): a ride along a route's GPX, drawn as a
+ * road in 3D. Without WebGL the scenarios read what it would draw from its element's attributes.
+ */
+
+Given(
+  'a probe plugin {string} that reads the spatial series {string} as well',
+  async function (this: RidrsWorld, probeId: string, series: string) {
+    this.getBehavior(probeId).spatialReads.push(series);
+    await this.writeTemporalProbe(probeId);
+  },
+);
+
+Then(
+  'eventually the route world shows the road of {string}, {int} m long, at {float} m',
+  async function (this: RidrsWorld, title: string, length: number, distance: number) {
+    const root = this.uiViews[0]?.root;
+    assert.ok(root, 'Expected the app to be shown');
+    await waitFor(
+      () => {
+        // The world's element while it loads is another one than once it rides.
+        const view = within(root).getByTestId('route-world');
+        const shown = {
+          title: view.getAttribute('data-route-title'),
+          length: Math.round(Number(view.getAttribute('data-route-length'))),
+          distance: Number(view.getAttribute('data-distance')),
+          status: view.getAttribute('data-status') ?? 'ready',
+          says: view.textContent,
+        };
+        assert.equal(shown.title, title, JSON.stringify(shown));
+        assert.ok(Math.abs(shown.length - length) <= 5, JSON.stringify(shown));
+        // Set by the world once it rides, not by its first render.
+        assert.ok(view.hasAttribute('data-distance'), JSON.stringify(shown));
+        assert.ok(Math.abs(shown.distance - distance) < 0.5, JSON.stringify(shown));
+      },
+      { timeout: 5000 },
+    );
+  },
+);
+
+Then(
+  'eventually {string} accepted the position at {float} m on {float}° N, {float}° E, {float} m above sea level',
+  async function (
+    this: RidrsWorld,
+    pluginId: string,
+    distance: number,
+    latitude: number,
+    longitude: number,
+    altitude: number,
+  ) {
+    await waitFor(
+      () => {
+        const latest = this.hostObserved
+          .filter((e) => e.type === worldPositionEvent.id && e.source === pluginId)
+          .at(-1)?.payload as WorldPosition | undefined;
+        assert.ok(latest, `"${pluginId}" accepted no "world.position"`);
+        // 1e-6° is about 0.1 m; a GPX's elevations come rounded to 0.1 m.
+        assert.ok(
+          Math.abs(latest.distance - distance) < 0.01 &&
+            Math.abs(latest.latitude - latitude) < 1e-6 &&
+            Math.abs(latest.longitude - longitude) < 1e-6 &&
+            Math.abs((latest.altitude ?? Number.NaN) - altitude) <= 0.1,
+          JSON.stringify(latest),
+        );
+      },
+      { timeout: 5000 },
+    );
+  },
+);

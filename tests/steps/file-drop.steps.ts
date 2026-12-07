@@ -106,6 +106,28 @@ Given(
   },
 );
 
+/** The invented Testpass of the Scenic fixtures: a route's GPX, 3 km due north, 150 m up. */
+const GPX_ROUTE = resolve(import.meta.dirname, '../fixtures/scenic/gpx-route.gpx');
+
+Given(
+  'the rider drags the GPX {string} of the Testpass onto the window',
+  function (this: RidrsWorld, name: string) {
+    drop(this).dragBytes(name, new Uint8Array(readFileSync(GPX_ROUTE)));
+  },
+);
+
+Given(
+  'the rider drags the GPX {string} without a track onto the window',
+  function (this: RidrsWorld, name: string) {
+    drop(this).dragBytes(
+      name,
+      new TextEncoder().encode(
+        '<?xml version="1.0"?><gpx version="1.1"><metadata><name>Leer</name></metadata></gpx>',
+      ),
+    );
+  },
+);
+
 Given(
   'the rider drags the file {string} onto the window',
   function (this: RidrsWorld, name: string) {

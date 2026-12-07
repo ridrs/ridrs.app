@@ -59,14 +59,16 @@ function tilesOf(files: readonly DroppedFile[]): Tile[] {
   });
 }
 
-/** What can be added: workouts the library has not got, and video routes. */
+/** What can be added: workouts the library has not got, video routes and GPX routes. */
 function addable(files: readonly DroppedFile[]) {
   let workouts = 0;
   let duplicates = 0;
   let routes = 0;
+  let gpxRoutes = 0;
   const plugins: string[] = [];
   for (const { verdict } of files) {
-    if (verdict.kind === 'route') routes += 1;
+    if (verdict.kind === 'route' && verdict.preview.kind === 'route') gpxRoutes += 1;
+    else if (verdict.kind === 'route') routes += 1;
     if (verdict.kind === 'plugin') plugins.push(verdict.plugin.name);
     if (verdict.kind === 'workouts') {
       for (const found of verdict.workouts) {
@@ -75,7 +77,7 @@ function addable(files: readonly DroppedFile[]) {
       }
     }
   }
-  return { workouts, duplicates, routes, plugins };
+  return { workouts, duplicates, routes, gpxRoutes, plugins };
 }
 
 /** The sentence of the layer: what letting go does, or did. */
@@ -92,12 +94,14 @@ function sayWhat(drop: FileDrop, text: Messages, moving: boolean): string {
     ].filter(Boolean);
     return said.length > 0 ? said.join('. ') : text.alreadyThere;
   }
-  const { workouts, duplicates, routes, plugins } = addable(drop.files);
+  const { workouts, duplicates, routes, gpxRoutes, plugins } = addable(drop.files);
   // A plugin is installed, not added: it is said on its own.
-  if (plugins.length > 0 && workouts + routes === 0) return text.letGoInstall(plugins);
-  const parts = [workouts > 0 ? text.letGoWorkouts(workouts) : '', routes > 0 ? text.letGoRoutes(routes) : ''].filter(
-    Boolean,
-  );
+  if (plugins.length > 0 && workouts + routes + gpxRoutes === 0) return text.letGoInstall(plugins);
+  const parts = [
+    workouts > 0 ? text.letGoWorkouts(workouts) : '',
+    routes > 0 ? text.letGoRoutes(routes) : '',
+    gpxRoutes > 0 ? text.letGoGpxRoutes(gpxRoutes) : '',
+  ].filter(Boolean);
   if (parts.length > 0) return moving ? text.letGoMove(parts) : text.letGo(parts);
   return duplicates > 0 ? text.alreadyThere : '';
 }
@@ -241,8 +245,8 @@ function RouteTile({
     <div className="fd-route" style={{ width }}>
       <Card
         label={preview.title}
-        classifier={text.video}
-        icon={VIDEO}
+        classifier={preview.kind === 'route' ? text.gpxRoute : text.video}
+        icon={preview.kind === 'route' ? DISTANCE : VIDEO}
         title={preview.title}
         details={[
           { icon: DISTANCE, text: `${localizeNumber((preview.distance / 1000).toFixed(1), language)} km` },
@@ -397,10 +401,10 @@ function Layer({ ctx }: { readonly ctx: UiContext }) {
 
   if (!visible || !drop) return <div ref={place} hidden />;
 
-  const { workouts, routes, plugins } = addable(drop.files);
+  const { workouts, routes, gpxRoutes, plugins } = addable(drop.files);
   // Let go while a file is still read, it is added once it is read, if it can be.
   const reading = drop.files.some((file) => file.verdict.kind === 'reading');
-  const takes = drop.phase === 'over' && (reading || workouts + routes + plugins.length > 0);
+  const takes = drop.phase === 'over' && (reading || workouts + routes + gpxRoutes + plugins.length > 0);
   const tiles = tilesOf(drop.files);
   const shownTiles = tiles.slice(0, MAX_TILES);
   return (

@@ -17,6 +17,7 @@ export default defineConfig({
       '@ridrs/workout': resolve(import.meta.dirname, 'packages/workout/src/index.ts'),
       '@ridrs/metric-source': resolve(import.meta.dirname, 'packages/metric-source/src/index.ts'),
       '@ridrs/presentation': resolve(import.meta.dirname, 'packages/presentation/src/index.ts'),
+      '@ridrs/road-view': resolve(import.meta.dirname, 'packages/road-view/src/index.ts'),
       '@ridrs/recording': resolve(import.meta.dirname, 'packages/recording/src/index.ts'),
       '@ridrs/remote-provider': resolve(
         import.meta.dirname,

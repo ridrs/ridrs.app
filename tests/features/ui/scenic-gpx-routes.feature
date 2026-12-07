@@ -1,9 +1,8 @@
 @ui
 Feature: GPX routes of ridrs Scenic on the ride page
   ridrs Scenic's routes ridden by their GPX (ADR 0153) are cards in its section Scenic, before its
-  videos. A card names what it is, a GPX route, and how much of it has video. Its GPX can be
-  downloaded already; riding it comes with its world (phase 2), so its details offer no Go and it
-  is neither offered in the briefing nor in the ride menu.
+  videos. A card names what it is, a GPX route, and how much of it has video. Once its GPX is
+  downloaded it is ridden like any route (tests/features/ui/route-world.feature).
 
   Background:
     Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-activity-screen, ui-landscape-demo, ui-area-ride, ui-route-profile, video-source-scenic, download-ride-package, download-route-gpx, data-archive-node, storage-media-node" together with the simulated downloads
@@ -18,10 +17,10 @@ Feature: GPX routes of ridrs Scenic on the ride page
     And the route "Testpass" reads "GPX route"
     And the route "Testpass" reads "1 video · 50 % with video"
 
-  Scenario: A GPX route can be downloaded, not ridden yet
+  Scenario: A downloaded GPX route can be ridden
     When I press "Ride"
     And I press "Testpass"
-    Then the route details read "Riding this route comes soon"
+    Then the route details offer no "Go" button
     When I press "Download"
     Then the route details offer a "Remove from this device" button
-    And the route details offer no "Go" button
+    And the route details offer a "Go" button

@@ -109,6 +109,20 @@ Then(
   },
 );
 
+/** A GPX's elevations come rounded (0.1 m in the fixtures): its gradient within 0.3 % of the climb's. */
+Then(
+  '{string} reads at {float} m a gradient of about {float} %',
+  function (this: RidrsWorld, pluginId: string, distance: number, percent: number) {
+    const value = valueAt(this, pluginId, distance);
+    assert.ok(value.status === 'available', JSON.stringify(value));
+    const read = value.value.gradient * 100;
+    assert.ok(
+      Math.abs(read - percent) <= 0.3,
+      `gradient (%): expected about ${percent}, got ${read}`,
+    );
+  },
+);
+
 Then(
   '{string} reads no terrain at {float} m, because of {string}',
   function (this: RidrsWorld, pluginId: string, distance: number, reason: string) {

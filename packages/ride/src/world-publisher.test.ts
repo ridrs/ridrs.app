@@ -1,9 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { PresentedPhysics } from '@ridrs/presentation';
 import { describe, expect, it } from 'vitest';
-import { buildTrack } from './track.ts';
-import { type ObservedPosition, POSITION_SPACING, type TerrainWindow, WorldPublisher } from './world-publisher.ts';
+import { buildTrack } from './route-track.ts';
+import {
+  type ObservedPosition,
+  POSITION_SPACING,
+  type ShownRide,
+  type TerrainWindow,
+  WorldPublisher,
+} from './world-publisher.ts';
 
 // About 1.1 km due north, climbing 55 m: 5 %.
 const TRACK = buildTrack([
@@ -21,16 +26,10 @@ function publisher() {
   return { subject, terrain, positions };
 }
 
-const shown = (distance: number, sessionId = 's-1'): PresentedPhysics => ({
+const shown = (distance: number, sessionId = 's-1'): ShownRide => ({
   status: 'available',
-  renderTime: 0,
-  basis: 'interpolated',
   sessionId,
-  step: 1,
-  speed: 5,
   distance,
-  acceleration: 0,
-  gradient: 0,
 });
 
 describe('WorldPublisher', () => {
@@ -73,12 +72,18 @@ describe('WorldPublisher', () => {
     subject.rideState({ state: 'running', sessionId: 's-2', startedAt: 0 });
     subject.mount();
     subject.frame(shown(500, 's-1'));
-    subject.frame({ status: 'none', renderTime: 0 });
+    subject.frame({ status: 'none' });
     subject.frame(shown(3, 's-2'));
     for (let frame = 0; frame < 100; frame += 1) {
       subject.frame(shown(3, 's-2'));
     }
-    subject.rideState({ state: 'paused', sessionId: 's-2', startedAt: 0, pausedAt: 1, reason: 'rider' });
+    subject.rideState({
+      state: 'paused',
+      sessionId: 's-2',
+      startedAt: 0,
+      pausedAt: 1,
+      reason: 'rider',
+    });
     subject.frame(shown(300, 's-2'));
     expect(terrain).toHaveLength(1);
     expect(positions.map((p) => p.distance)).toEqual([3]);

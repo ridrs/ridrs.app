@@ -804,8 +804,7 @@ function BriefingView({ ctx }: { readonly ctx: UiContext }) {
     [profiles, choices],
   );
   const merged = useMemo(() => mergeDeviceStatuses(devices?.values() ?? []), [devices]);
-  // A route ridden by its GPX cannot be ridden yet (ADR 0153): not offered here.
-  const offerList = useMemo(() => [...(offers?.values() ?? [])].filter((offer) => offer.kind !== 'route'), [offers]);
+  const offerList = useMemo(() => [...(offers?.values() ?? [])], [offers]);
 
   // The briefing starts from what it knows when it opens; later changes of the state do not move
   // the rider's choices under them.

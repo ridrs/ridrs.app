@@ -1,0 +1,10 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import type { Messages } from './en.ts';
+
+export const de: Messages = {
+  loading: 'Die Route wird geladen …',
+  cannotRide: (reason: string) => `Die Route kann nicht gefahren werden: ${reason}`,
+  complete: 'Route geschafft',
+  road: (title: string) => `Die Straße von ${title}`,
+};

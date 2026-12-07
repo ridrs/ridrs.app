@@ -170,5 +170,6 @@ How the decisions fit together, phase by phase and workstream by workstream: [ho
 | 0151 | [The Workout Editor as a Step Tree with an Inspector](0151-workout-editor-tree-and-inspector.md) | proposed |
 | 0152 | [One Value per UI Role, from the Shared Controls](0152-one-value-per-ui-role-from-the-shared-controls.md) | proposed |
 | 0153 | [Scenic Routes Ridden by Their GPX, Listed Beside the Videos](0153-scenic-routes-ridden-by-their-gpx-in-the-list.md) | proposed |
+| 0154 | [A Route World That Rides a GPX as a Road in 3D](0154-a-route-world-that-rides-a-gpx-as-a-road.md) | proposed |
 
 ★ The number is used twice; see above.

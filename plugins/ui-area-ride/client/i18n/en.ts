@@ -17,7 +17,6 @@ export const en = {
   gpxRoute: 'GPX route',
   videosAlong: (count: number, share: number) =>
     count === 0 ? 'No video yet' : `${count} ${count === 1 ? 'video' : 'videos'} · ${share} % with video`,
-  rideSoon: 'Riding this route comes soon; it can be downloaded already.',
   routeSources: (sources: string) => `Sources of the route: ${sources}`,
   part: (tour: string, part: number) => `${tour}, part ${part}`,
   /** A country of a route's tags, by its English name; others as they are. */
@@ -63,6 +62,8 @@ export const en = {
   importVideo: 'Import video',
   importKind: 'Import',
   importAbout: 'An Incyclist package (.zip or .ride) with video, GPX track and control file',
+  importRoute: 'Import GPX route',
+  importRouteAbout: 'A GPX file of a route; its elevations give the ride its climbs',
   importing: 'Importing',
   importFailed: 'Import failed',
   importFailedBecause: (reason: string) => `Import failed: ${reason}`,
