@@ -52,7 +52,9 @@ import {
   formatDuration,
   formatSize,
   isDownloaded,
+  kindName,
   orderOffers,
+  rideable,
 } from './routes.ts';
 
 /** From Lucide (ISC, see the folder's LICENSE), painted as masks in the text colour. */
@@ -68,6 +70,9 @@ const CANCEL = new URL('./assets/icons/x.svg', import.meta.url).href;
 const ON_DEVICE = new URL('./assets/icons/check.svg', import.meta.url).href;
 const DURATION = new URL('./assets/icons/clock.svg', import.meta.url).href;
 const IMPORT = new URL('./assets/icons/upload.svg', import.meta.url).href;
+
+/** The icon of what a route is: a video, a GPX route (its line) or a world's route (a mountain). */
+const kindIcon = (offer: RouteOffer) => (offer.kind === 'video' ? VIDEO : offer.kind === 'route' ? DISTANCE : MOUNTAIN);
 
 /**
  * What the rider changed in this area, kept at once (ADR 0059). Not strict: documents kept before
@@ -288,6 +293,9 @@ const facts = (offer: RouteOffer, text: Messages): CardFact[] =>
     : [
         { icon: DISTANCE, text: formatDistance(offer, text) },
         { icon: ASCENT, text: formatAscent(offer, text) },
+        ...(offer.videos
+          ? [{ icon: VIDEO, text: text.videosAlong(offer.videos.count, Math.round(offer.videos.share * 100)) }]
+          : []),
       ];
 
 /**
@@ -494,14 +502,14 @@ function RouteCard({
   readonly onDownload: Download;
 }) {
   const text = useMessages(ctx, messages);
-  const kind = offer.kind === 'video' ? text.video : text.route;
+  const kind = kindName(offer, text);
   // A card loads the small picture: it decodes quicker than the full one of the details.
   const { image, generated } = cardPicture(offer);
   return (
     <Card
       label={offer.title}
       classifier={generated ? `${kind} · ${text.aiPictureShort}` : kind}
-      icon={offer.kind === 'video' ? VIDEO : MOUNTAIN}
+      icon={kindIcon(offer)}
       title={offer.title}
       details={facts(offer, text)}
       image={image}
@@ -513,12 +521,17 @@ function RouteCard({
         </>
       }
       onOpen={onOpen}
-      // The route can be the next ride's (ADR 0096): dragged onto it in the menu.
-      onDragStart={(event) => {
-        event.dataTransfer?.setData('text/plain', offer.title);
-        setDragged(event.dataTransfer, DRAG_ROUTE, { offer: offer.id, world: offer.world, title: offer.title });
-        if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copy';
-      }}
+      // The route can be the next ride's (ADR 0096): dragged onto it in the menu. Not one that
+      // cannot be ridden yet (ADR 0153).
+      onDragStart={
+        rideable(offer)
+          ? (event) => {
+              event.dataTransfer?.setData('text/plain', offer.title);
+              setDragged(event.dataTransfer, DRAG_ROUTE, { offer: offer.id, world: offer.world, title: offer.title });
+              if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copy';
+            }
+          : undefined
+      }
     />
   );
 }
@@ -630,7 +643,7 @@ function RouteDetails({
       hero={
         <>
           <span style={KICKER}>
-            <span className="pv-glyph" aria-hidden="true" style={{ ...iconStyle(offer.kind === 'video' ? VIDEO : MOUNTAIN), width: 15, height: 15 }} />
+            <span className="pv-glyph" aria-hidden="true" style={{ ...iconStyle(kindIcon(offer)), width: 15, height: 15 }} />
             {describeRoute(offer, text)}
           </span>
           <h2>{offer.title}</h2>
@@ -651,7 +664,7 @@ function RouteDetails({
         </dl>
         {choosing ? null : (
         <div className="pv-row">
-          {availability.state === 'ready' ? (
+          {availability.state === 'ready' && rideable(offer) ? (
             <button ref={first} type="button" className="pv-button pv-primary" onClick={() => go(offer)}>
               <span className="pv-glyph" aria-hidden="true" style={iconStyle(BIKE)} />
               {text.go}
@@ -715,6 +728,10 @@ function RouteDetails({
           {state}
         </p>
       ) : null}
+      {rideable(offer) ? null : <p className="pv-muted">{text.rideSoon}</p>}
+      {offer.videos ? (
+        <p className="pv-muted">{text.videosAlong(offer.videos.count, Math.round(offer.videos.share * 100))}</p>
+      ) : null}
       {offer.sparkline ? (
         <section className="pv-section" aria-label={text.profile}>
           <h2>{text.profile}</h2>
@@ -744,9 +761,11 @@ function RouteDetails({
           ) : null}
         </section>
       ) : null}
-      {credits ? (
+      {credits || offer.attribution ? (
         <p className="pv-muted" style={{ fontSize: 13, overflowWrap: 'anywhere' }}>
-          {text.credits(credits.author, credits.source, credits.license, credits.url)}
+          {credits ? text.credits(credits.author, credits.source, credits.license, credits.url) : null}
+          {credits && offer.attribution ? ' ' : null}
+          {offer.attribution ? text.routeSources(offer.attribution) : null}
         </p>
       ) : null}
       {choosing}
@@ -850,15 +869,16 @@ function RouteSections({
   const shown = filterRoutes(offers, state.filters, state.favourites);
   const toggleFilter = (filter: Filter, on: boolean) =>
     change((s) => ({ ...s, filters: on ? [...s.filters, filter] : s.filters.filter((f) => f !== filter) }));
-  const section = (title: string, kind: RouteOffer['kind'], none: string) => {
-    const routes = shown.filter((offer) => offer.kind === kind);
-    const imports = [...importers].filter(([, state]) => state.kind === kind);
+  const section = (title: string, kinds: readonly RouteOffer['kind'][], none: string) => {
+    const routes = shown.filter((offer) => kinds.includes(offer.kind));
+    const imports = [...importers].filter(([, state]) => kinds.includes(state.kind));
+    const any = offers.some((offer) => kinds.includes(offer.kind));
     return (
       <section className="pv-section" aria-label={title}>
         <h2>{title}</h2>
-        {routes.length === 0 && (imports.length === 0 || offers.some((offer) => offer.kind === kind)) ? (
+        {routes.length === 0 && (imports.length === 0 || any) ? (
           <p className="pv-muted">
-            {offers.some((offer) => offer.kind === kind) ? text.noMatch : none}
+            {any ? text.noMatch : none}
           </p>
         ) : null}
         {routes.length + imports.length > 0 ? (
@@ -894,8 +914,9 @@ function RouteSections({
           ))}
         </div>
       </section>
-      {section(text.videos, 'video', text.noVideo)}
-      {section(text.worlds, 'world', text.noWorld)}
+      {/* Scenic: its routes ridden by their GPX, then its videos (ADR 0153). */}
+      {section(text.videos, ['route', 'video'], text.noVideo)}
+      {section(text.worlds, ['world'], text.noWorld)}
     </>
   );
 }

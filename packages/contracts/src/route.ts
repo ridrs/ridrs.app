@@ -8,13 +8,15 @@ import { defineService } from './services.ts';
 
 /**
  * A route a plugin offers on the ride page (docs/ideas/video-sources.md): a world's course, a
- * video of a source. The ride page lists, filters and starts every offer alike.
+ * video of a source, or a route of a source ridden by its GPX with videos along stretches of it
+ * (`route`, ADR 0153). The ride page lists, filters and starts every offer alike; a `route` cannot
+ * be ridden yet (its world comes with phase 2 of plans/routen-mit-videos.md).
  */
 export const routeOfferSchema = z
   .object({
     /** `<pluginId>/<route>`: unique across providers. */
     id: z.string().regex(/^[^/\s]+\/[^/\s]+$/),
-    kind: z.enum(['world', 'video']),
+    kind: z.enum(['world', 'video', 'route']),
     title: z.string().min(1),
     /** m along the route, and m climbed on it. */
     distance: z.number().nonnegative(),
@@ -75,6 +77,16 @@ export const routeOfferSchema = z
           .optional(),
       })
       .strict(),
+    /**
+     * Of a `route`: how many different videos run along it, and the share of its distance they
+     * cover, 0 to 1 (ADR 0153).
+     */
+    videos: z
+      .object({ count: z.number().int().nonnegative(), share: z.number().min(0).max(1) })
+      .strict()
+      .optional(),
+    /** Where a route's line and heights come from, as its source writes it: shown with its details. */
+    attribution: z.string().min(1).optional(),
     /** Who made third-party content and under which license (LICENSING.md, section 6a). */
     credits: z
       .object({

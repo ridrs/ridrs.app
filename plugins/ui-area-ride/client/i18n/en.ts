@@ -13,6 +13,12 @@ export const en = {
   noMatch: 'No route matches the filters.',
   video: 'Video',
   route: 'Route',
+  /** A route ridden by its GPX, with videos along stretches of it (ADR 0153). */
+  gpxRoute: 'GPX route',
+  videosAlong: (count: number, share: number) =>
+    count === 0 ? 'No video yet' : `${count} ${count === 1 ? 'video' : 'videos'} · ${share} % with video`,
+  rideSoon: 'Riding this route comes soon; it can be downloaded already.',
+  routeSources: (sources: string) => `Sources of the route: ${sources}`,
   part: (tour: string, part: number) => `${tour}, part ${part}`,
   /** A country of a route's tags, by its English name; others as they are. */
   countries: { France: 'France', Germany: 'Germany' } as Readonly<Record<string, string>>,

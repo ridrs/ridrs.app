@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type { RouteDownload, RouteOffer, RoutePictures } from '@ridrs/contracts';
-import type { CatalogRoute, RideCatalog } from './catalog.ts';
+import type { CatalogRoute, CatalogTrack, RideCatalog } from './catalog.ts';
 
 type Availability = RouteOffer['availability'];
 
@@ -85,6 +85,18 @@ function countryName(code: string | undefined): string | undefined {
  * the overlay's sizes and hashes; and where a former source kept it.
  */
 export function routeDownloads(catalog: RideCatalog): RouteDownload[] {
+  return [...trackDownloads(catalog), ...videoDownloads(catalog)];
+}
+
+/** The GPX of each track (ADR 0153): its downloader keeps the catalog's segments beside it. */
+function trackDownloads(catalog: RideCatalog): RouteDownload[] {
+  return (catalog.tracks ?? []).map((track) => {
+    const { kind, size, ...download } = track.download;
+    return { id: offerId(track), kind, size, details: { ...download, segments: track.segments } };
+  });
+}
+
+function videoDownloads(catalog: RideCatalog): RouteDownload[] {
   return catalog.routes.map((route) => {
     const former = formerFolder(route);
     const { kind: _kind, size, ...download } = route.download;
@@ -131,6 +143,33 @@ export function catalogOffers(
         : {}),
       availability: availability(id) ?? { state: 'fetchable', size: route.download.size },
       world: { landscape: 'ui-world-video/landscape', route: id },
+    };
+  });
+}
+
+/** The landscape that rides a route by its GPX: phase 2 of plans/routen-mit-videos.md brings it (ADR 0153). */
+export const ROUTE_LANDSCAPE = 'ui-world-route/landscape';
+
+/** Every track of the catalog as an offer of the kind `route` (ADR 0153), first, in the catalog's order. */
+export function trackOffers(
+  catalog: RideCatalog,
+  availability: (id: string) => Availability | undefined = () => undefined,
+): RouteOffer[] {
+  return (catalog.tracks ?? []).map((track: CatalogTrack) => {
+    const id = offerId(track);
+    return {
+      id,
+      kind: 'route',
+      title: track.title,
+      distance: track.distance,
+      ascent: track.ascent,
+      ...(track.sparkline.length >= 2 ? { sparkline: [...track.sparkline] } : {}),
+      climbs: track.climbs.map((climb) => ({ ...climb, category: climb.category as Category })),
+      tags: {},
+      videos: { count: track.videos, share: Math.min(1, Math.max(0, track.video_share)) },
+      ...(track.attribution ? { attribution: track.attribution } : {}),
+      availability: availability(id) ?? { state: 'fetchable', size: track.download.size },
+      world: { landscape: ROUTE_LANDSCAPE, route: id },
     };
   });
 }

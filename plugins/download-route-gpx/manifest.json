@@ -1,0 +1,17 @@
+{
+  "id": "download-route-gpx",
+  "name": "Downloads of routes ridden by their GPX",
+  "version": "0.1.0",
+  "types": [
+    "transport"
+  ],
+  "provides": [
+    "route.downloader"
+  ],
+  "requires": [],
+  "optionalRequires": [
+    "storage.media",
+    "data.fetch"
+  ],
+  "entry": "index.ts"
+}

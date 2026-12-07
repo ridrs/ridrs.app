@@ -15,7 +15,7 @@ import {
   storageAppFilesCapability,
 } from '@ridrs/contracts';
 import { fetchCatalog, keepOnDevice, type RideCatalog, readCache, writeCache } from './catalog.ts';
-import { catalogOffers, offerId, routeDownloads, withPictures } from './offers.ts';
+import { catalogOffers, offerId, routeDownloads, trackOffers, withPictures } from './offers.ts';
 
 /** Where the app finds ridrs Scenic, and its ride catalog (docs/formats/scenic-ride-catalog-v1.md). */
 const SCENIC = 'https://ridrs.app/scenic/';
@@ -29,7 +29,9 @@ const CATALOG_URL = new URL('api/ride/v1/catalog.json', SCENIC).href;
 // device is the business of the downloader of its kind (`route.downloader`, ADR 0105): the plugin
 // hands each route to it and offers only routes of a kind some downloader fetches. `route.fetch`
 // answers once a download started, or says why it cannot; its progress is the offer's key;
-// `route.download-options` names the qualities, `route.cancel` stops a download.
+// `route.download-options` names the qualities, `route.cancel` stops a download. Besides the
+// videos, the catalog's tracks are offered as routes ridden by their GPX (kind `route`, ADR 0153),
+// whose download is their GPX (`ridrs-route`).
 export default definePlugin({
   start(ctx) {
     const http = ctx.capabilities.find(netHttpCapability);
@@ -71,7 +73,7 @@ export default definePlugin({
     const apply = async (catalog: RideCatalog) => {
       const described = routeDownloads(catalog).filter((route) => kinds.has(route.kind));
       const next = new Map(
-        catalogOffers(catalog)
+        [...trackOffers(catalog), ...catalogOffers(catalog)]
           .filter((offer) => described.some((route) => route.id === offer.id))
           .map((offer) => [offer.id, offer]),
       );

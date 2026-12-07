@@ -650,6 +650,12 @@ importers:
         specifier: workspace:*
         version: link:../../packages/ride
 
+  plugins/download-route-gpx:
+    dependencies:
+      '@ridrs/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+
   plugins/export-fit:
     dependencies:
       '@ridrs/contracts':

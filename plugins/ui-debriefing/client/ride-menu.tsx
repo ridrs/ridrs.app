@@ -1077,7 +1077,11 @@ export function RideMenu({
   useEffect(() => ctx.onBack(() => back.current()), [ctx]);
 
   const choiceAthlete = useMemo(() => resolveAthlete(profiles, sources, rideFtp), [profiles, sources, rideFtp]);
-  const sortedOffers = useMemo(() => [...offers.values()].sort((a, b) => a.title.localeCompare(b.title)), [offers]);
+  // A route ridden by its GPX cannot be ridden yet (ADR 0153): not in the menu.
+  const sortedOffers = useMemo(
+    () => [...offers.values()].filter((offer) => offer.kind !== 'route').sort((a, b) => a.title.localeCompare(b.title)),
+    [offers],
+  );
   const activeOffer = useMemo(() => offerOf(world, offers.values()), [world, offers]);
   const chartAthlete = useMemo<ChartInput['athlete']>(
     () => ({

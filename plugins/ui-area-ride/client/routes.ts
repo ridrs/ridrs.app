@@ -15,9 +15,25 @@ const providerOf = (offer: RouteOffer) => offer.id.slice(0, offer.id.indexOf('/'
  */
 export function orderOffers(offers: Iterable<RouteOffer>): RouteOffer[] {
   return [...offers].sort(
-    (a, b) => providerOf(a).localeCompare(providerOf(b)) || a.title.localeCompare(b.title),
+    (a, b) =>
+      providerOf(a).localeCompare(providerOf(b)) ||
+      KIND_ORDER[a.kind] - KIND_ORDER[b.kind] ||
+      a.title.localeCompare(b.title),
   );
 }
+
+/** Within a provider, its routes ridden by their GPX come before its videos (ADR 0153). */
+const KIND_ORDER: Readonly<Record<RouteOffer['kind'], number>> = { route: 0, world: 1, video: 1 };
+
+/** What a route is, as its card and details name it: a video, a GPX route or a world's route. */
+export const kindName = (offer: RouteOffer, text: Messages): string =>
+  offer.kind === 'video' ? text.video : offer.kind === 'route' ? text.gpxRoute : text.route;
+
+/**
+ * Whether a route can be ridden from this page: a route ridden by its GPX cannot yet, its world
+ * comes later (ADR 0153).
+ */
+export const rideable = (offer: RouteOffer): boolean => offer.kind !== 'route';
 
 /** m climbed per km from which a route counts as hilly. */
 const HILLY = 10;
@@ -77,7 +93,7 @@ export function describeClimb(climb: Climb, text: Messages): string {
 export function describeRoute(offer: RouteOffer, text: Messages): string {
   const { country, tour } = offer.tags;
   return [
-    offer.kind === 'video' ? text.video : text.route,
+    kindName(offer, text),
     country && (text.countries[country] ?? country),
     tour && text.part(tour.name, tour.part),
   ]

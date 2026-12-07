@@ -9,11 +9,16 @@
 //           PUT    /api/admin/tracks/<id>/videos      {segments: [{from_km, video_id, t_from_s, t_to_s}, …]} replaces the assignments
 //           POST   /api/admin/tracks/<id>/candidates  {ids: [...]} title, channel, level, sync of the videos the editor found along the route
 //           POST   /api/admin/tracks/<id>/elevation   profile from Open-Meteo, for a GPX without heights
+//           PUT    /api/admin/tracks/<id>/gpx         multipart: file (GPX) replaces the route's GPX; its video assignments move onto the new line
+//   public  GET    /api/tracks/<id>/route.gpx         the uploaded GPX of a published route, whole (R2; migration 0014)
+//   app     the ride catalog's `tracks` (catalogTracks; ridrs_app docs/formats/scenic-ride-catalog-v1.md, ADR 0153)
 //   public  GET    /api/tracks               GeoJSON of the published routes (src/worker.js), drawn by site/app.js in their colour
 // Every write is logged in edit_log (entity „track“, video_id null); like images it cannot be undone from the log.
 // The pure parts (parseGpx, simplify, lengthKm, profileOf) are exported for test/tracks.test.mjs.
-import { kmAlong, pointAt } from '../site/lib/route-sync.js';
-import { joinSegments } from '../site/lib/track-cover.js';
+import { kmAlong, pointAt, project } from '../site/lib/route-sync.js';
+import { climb, joinSegments } from '../site/lib/track-cover.js';
+import { climbsOf } from './climbs.js';
+import { sparklineOf } from './elevation.js';
 import { VIDEO_ID } from './base.js';
 
 export const MAX_GPX_BYTES = 15 * 1024 * 1024;
@@ -52,7 +57,9 @@ export function parseGpx(text) {
   if (!segments.length) throw new Error('Die GPX-Datei enthält keinen Track und keine Route mit mindestens zwei Punkten');
   const nm = /<trk\b[^>]*>[\s\S]*?<name>([\s\S]*?)<\/name>/.exec(text) ?? /<rte\b[^>]*>[\s\S]*?<name>([\s\S]*?)<\/name>/.exec(text)
     ?? /<metadata\b[^>]*>[\s\S]*?<name>([\s\S]*?)<\/name>/.exec(text);
-  return { name: nm ? unxml(nm[1]).slice(0, 200) || null : null, segments, points: segments.reduce((n, s) => n + s.length, 0) };
+  const desc = /<metadata\b[^>]*>[\s\S]*?<desc>([\s\S]*?)<\/desc>/.exec(text);
+  return { name: nm ? unxml(nm[1]).slice(0, 200) || null : null, desc: desc ? unxml(desc[1]).slice(0, 2000) || null : null,
+    segments, points: segments.reduce((n, s) => n + s.length, 0) };
 }
 
 const R = 6371.0088;
@@ -160,27 +167,101 @@ export async function tracksAdmin(env, who, method, id, request, fail) {
   fail(405, 'Methode nicht erlaubt');
 }
 
-async function upload(env, who, request, fail) {
+/** The GPX file of a multipart request, read and parsed: {gpx, bytes, file}; fails with the admin's error. */
+async function gpxOf(request, fail) {
   if ((+request.headers.get('content-length') || 0) > MAX_GPX_BYTES + 64 * 1024) fail(413, 'Höchstens 15 MB');
   const form = await request.formData().catch(() => fail(400, 'Formular erwartet'));
   const file = form.get('file');
   if (!file || typeof file === 'string') fail(400, 'GPX-Datei fehlt');
   if (file.size > MAX_GPX_BYTES) fail(413, 'Höchstens 15 MB');
+  const bytes = new Uint8Array(await file.arrayBuffer());
   let gpx;
-  try { gpx = parseGpx(await file.text()); } catch (err) { fail(415, err.message); }
+  try { gpx = parseGpx(new TextDecoder().decode(bytes)); } catch (err) { fail(415, err.message); }
+  return { form, file, bytes, gpx };
+}
+
+/** m climbed over the raw GPX points with heights (3 m hysteresis, as everywhere in Scenic); null without heights. */
+export function ascentOf(segments) {
+  const raw = segments.flat(), cum = kmAlong(raw.map(([lo, la]) => [lo, la]));
+  const pts = raw.map((p, i) => [cum[i], p[2]]).filter(([, e]) => Number.isFinite(e));
+  return pts.length > 1 ? climb(pts).up : null;
+}
+
+const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+/**
+ * Keeps the GPX whole in R2 (the IMAGES bucket, content-addressed under tracks/): {gpx_key, gpx_sha256, gpx_bytes}. Without the bucket
+ * (local dev without R2) nothing is kept and the route stays out of the app's catalog.
+ */
+async function keepGpx(env, bytes) {
+  if (!env.IMAGES) return { gpx_key: null, gpx_sha256: null, gpx_bytes: null };
+  const sha = hex(await crypto.subtle.digest('SHA-256', bytes));
+  const key = `tracks/${sha}.gpx`;
+  await env.IMAGES.put(key, bytes, { httpMetadata: { contentType: 'application/gpx+xml' } });
+  return { gpx_key: key, gpx_sha256: sha, gpx_bytes: bytes.length };
+}
+
+/** What a GPX gives a route: the stored line, its length, the profile, the climb, the credits of the file. */
+function fromGpx(gpx) {
   const segments = simplify(gpx.segments), profile = profileOf(gpx.segments, segments);
+  return { line: segments, distance_km: Math.round(lengthKm(gpx.segments) * 100) / 100, points_in: gpx.points, profile,
+    ele_source: profile ? 'gpx' : null, ascent_m: ascentOf(gpx.segments), gpx_desc: gpx.desc };
+}
+
+async function upload(env, who, request, fail) {
+  const { form, file, bytes, gpx } = await gpxOf(request, fail);
+  const g = fromGpx(gpx), kept = await keepGpx(env, bytes);
   const at = now();
   const t = { name: text(200)(form.get('name')) ?? gpx.name ?? text(200)(String(file.name || '').replace(/\.gpx$/i, '')) ?? 'Route',
     description: text(2000)(form.get('description')), color: color(form.get('color'), DEFAULT_COLOR), published: form.get('published') === '1',
-    line: segments, distance_km: Math.round(lengthKm(gpx.segments) * 100) / 100, points_in: gpx.points, file_name: text(200)(file.name),
-    created_by: who, created_at: at, updated_at: at, has_profile: !!profile, ele_source: profile ? 'gpx' : null, videos: 0 };
+    line: g.line, distance_km: g.distance_km, points_in: g.points_in, file_name: text(200)(file.name),
+    created_by: who, created_at: at, updated_at: at, has_profile: !!g.profile, ele_source: g.ele_source, videos: 0,
+    ascent_m: g.ascent_m, gpx_desc: g.gpx_desc, ...kept };
   const ins = await env.DB.prepare(`INSERT INTO track (name, description, color, published, line, distance_km, points_in, file_name, created_by, created_at, updated_at,
-    profile, ele_source) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)`)
-    .bind(t.name, t.description, t.color, t.published ? 1 : 0, JSON.stringify(segments), t.distance_km, t.points_in, t.file_name, who, at, at,
-      profile ? JSON.stringify(profile) : null, t.ele_source).run();
+    profile, ele_source, gpx_key, gpx_sha256, gpx_bytes, ascent_m, gpx_desc) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)`)
+    .bind(t.name, t.description, t.color, t.published ? 1 : 0, JSON.stringify(g.line), t.distance_km, t.points_in, t.file_name, who, at, at,
+      g.profile ? JSON.stringify(g.profile) : null, t.ele_source, kept.gpx_key, kept.gpx_sha256, kept.gpx_bytes, g.ascent_m, g.gpx_desc).run();
   t.track_id = ins.meta?.last_row_id;
   await log(env, t.track_id, null, t, who).run();
   return t;
+}
+
+/**
+ * Replaces a route's GPX (PUT tracks/<id>/gpx), e.g. by the same route with better heights (video2gpx route-elevation). Name, colour,
+ * description and publication stay; each video assignment moves to the point of the new line nearest to where it started on the old
+ * one, in order. The old file leaves R2 unless another route keeps it.
+ */
+async function replaceGpx(env, who, cur, request, fail) {
+  const { file, bytes, gpx } = await gpxOf(request, fail);
+  const g = fromGpx(gpx), kept = await keepGpx(env, bytes);
+  const oldLine = joinSegments(cur.line ?? []), oldCum = oldLine.length > 1 ? kmAlong(oldLine) : null;
+  const newLine = joinSegments(g.line), newCum = kmAlong(newLine), total = newCum.at(-1);
+  const old = await assignments(env, cur.track_id);
+  let prev = -1;
+  const moved = old.map((x) => {
+    const km = x.from_km <= 0 || !oldCum ? 0 : project(newLine, newCum, pointAt(oldLine, oldCum, x.from_km)).km;
+    const at = Math.round(Math.min(total, Math.max(prev + 0.001, km)) * 1000) / 1000;
+    prev = at;
+    return { ...x, from_km: at };
+  });
+  const at = now();
+  await env.DB.batch([
+    env.DB.prepare(`UPDATE track SET line = ?2, distance_km = ?3, points_in = ?4, file_name = ?5, profile = ?6, ele_source = ?7, gpx_key = ?8, gpx_sha256 = ?9,
+      gpx_bytes = ?10, ascent_m = ?11, gpx_desc = ?12, updated_at = ?13 WHERE track_id = ?1`)
+      .bind(cur.track_id, JSON.stringify(g.line), g.distance_km, g.points_in, text(200)(file.name), g.profile ? JSON.stringify(g.profile) : null, g.ele_source,
+        kept.gpx_key, kept.gpx_sha256, kept.gpx_bytes, g.ascent_m, g.gpx_desc, at),
+    env.DB.prepare('DELETE FROM track_video WHERE track_id = ?1').bind(cur.track_id),
+    ...moved.map((x) => env.DB.prepare('INSERT INTO track_video (track_id, from_km, video_id, t_from_s, t_to_s) VALUES (?1, ?2, ?3, ?4, ?5)')
+      .bind(cur.track_id, x.from_km, x.video_id, x.t_from_s, x.t_to_s)),
+    env.DB.prepare('INSERT INTO edit_log (video_id, entity, field, old, new, who, at) VALUES (NULL, ?1, ?2, ?3, ?4, ?5, ?6)')
+      .bind('track', String(cur.track_id), JSON.stringify({ gpx: cur.file_name, distance_km: cur.distance_km, points_in: cur.points_in }),
+        JSON.stringify({ gpx: text(200)(file.name), distance_km: g.distance_km, points_in: g.points_in }), who, at),
+  ]);
+  if (cur.gpx_key && cur.gpx_key !== kept.gpx_key && env.IMAGES) {
+    const other = await env.DB.prepare('SELECT 1 AS x FROM track WHERE gpx_key = ?1').bind(cur.gpx_key).first();
+    if (!other) await env.IMAGES.delete(cur.gpx_key);
+  }
+  return { track_id: cur.track_id, distance_km: g.distance_km, points_in: g.points_in, ascent_m: g.ascent_m, has_profile: !!g.profile,
+    gpx_bytes: kept.gpx_bytes, segments: moved };
 }
 
 /** GeoJSON FeatureCollection of the published routes, for the public map. */
@@ -256,6 +337,7 @@ export async function trackSub(env, who, method, id, sub, request, fail) {
   if (!/^\d+$/.test(id)) fail(400, 'Ungültige Routen-ID');
   const cur = row(await env.DB.prepare('SELECT * FROM track WHERE track_id = ?1').bind(+id).first());
   if (!cur) fail(404, 'Route nicht gefunden');
+  if (sub === 'gpx' && method === 'PUT') return replaceGpx(env, who, cur, request, fail);
   const body = method === 'POST' || method === 'PUT' ? await request.json().catch(() => fail(400, 'JSON erwartet')) : null;
   if (sub === 'videos' && method === 'PUT') return putAssignments(env, who, cur, body, fail);
   if (sub === 'candidates' && method === 'POST') {
@@ -314,4 +396,59 @@ async function lookupElevation(env, who, cur, fail) {
       .bind('track', String(cur.track_id), JSON.stringify({ profile: 'open_meteo', points: profile.length }), who, now()),
   ]);
   return { profile, ele_source: 'open_meteo' };
+}
+
+// --- the ridrs app (ride catalog, ADR 0153) ---
+
+/** The GPX of a published route, whole, from R2: {body, sha256} or null. */
+export async function publicGpx(env, id) {
+  if (!/^\d+$/.test(String(id)) || !env.IMAGES) return null;
+  const t = await env.DB.prepare('SELECT gpx_key, gpx_sha256 FROM track WHERE track_id = ?1 AND published = 1 AND gpx_key IS NOT NULL').bind(+id).first();
+  const obj = t && (await env.IMAGES.get(t.gpx_key));
+  return obj ? { body: obj.body, sha256: t.gpx_sha256 } : null;
+}
+
+/**
+ * The published routes with a kept GPX and heights, as the ride catalog lists them (`tracks`, ridrs_app
+ * docs/formats/scenic-ride-catalog-v1.md). `site` = origin + base path; `rideable` = the ids of the catalog's video routes: an assignment
+ * of any other video is a gap for the app. Segments run from 0 to the route's length in m of the full GPX: the editor's km on the stored
+ * line are scaled by the ratio of the two lengths, and each names where it starts ([lon, lat]) so that the app can project it exactly.
+ */
+export async function catalogTracks(env, site, rideable) {
+  const { results } = await env.DB.prepare(`SELECT track_id, name, description, line, profile, distance_km, ascent_m, gpx_sha256, gpx_bytes, gpx_desc
+    FROM track WHERE published = 1 AND gpx_key IS NOT NULL AND profile IS NOT NULL ORDER BY track_id`).all();
+  const out = [];
+  for (const t of results) {
+    const profile = parse(t.profile), stored = parse(t.line) ?? [];
+    if (!Array.isArray(profile) || profile.length < 2) continue;
+    const line = joinSegments(stored), cum = line.length > 1 ? kmAlong(line) : [0], km = cum.at(-1);
+    const distance = Math.round(t.distance_km * 1000), scale = km > 0 ? distance / km : 0;
+    const segs = await assignments(env, t.track_id);
+    const list = (segs.length && segs[0].from_km <= 0 ? segs : [{ from_km: 0, video_id: null, t_from_s: null, t_to_s: null }, ...segs]);
+    const segments = [];
+    for (let i = 0; i < list.length; i++) {
+      const s = list[i], to = i + 1 < list.length ? list[i + 1].from_km : km;
+      const ok = !!(s.video_id && rideable.has(s.video_id) && s.t_from_s != null && s.t_to_s != null && s.t_to_s > s.t_from_s);
+      const seg = { from_m: Math.round(s.from_km * scale), to_m: Math.round(to * scale), video: ok ? s.video_id : null };
+      if (ok) Object.assign(seg, { t_from_s: s.t_from_s, t_to_s: s.t_to_s });
+      if (line.length > 1) seg.at = pointAt(line, cum, s.from_km).map((x) => Math.round(x * 1e5) / 1e5);
+      const last = segments.at(-1);
+      if (last && !last.video && !seg.video) { last.to_m = seg.to_m; continue; }
+      if (seg.to_m > seg.from_m) segments.push(seg);
+    }
+    const videoM = segments.reduce((sum, x) => sum + (x.video ? x.to_m - x.from_m : 0), 0);
+    const pkm = profile.at(-1)[0], toRoute = pkm > 0 ? distance / 1000 / pkm : 1;
+    const track = { id: `track-${t.track_id}`, title: t.name, distance, ascent: Math.round(t.ascent_m ?? climb(profile).up),
+      sparkline: sparklineOf(profile),
+      climbs: climbsOf({ profile: profile.map(([k, e]) => [k * toRoute, e]) }, null)
+        .map(({ category, start, end, gain, grade, summit }) => ({ category, start, end, gain, grade, summit })),
+      segments, videos: new Set(segments.filter((x) => x.video).map((x) => x.video)).size,
+      video_share: distance > 0 ? Math.round((videoM / distance) * 1000) / 1000 : 0,
+      download: { kind: 'ridrs-route', url: `${site}/api/tracks/${t.track_id}/route.gpx?h=${t.gpx_sha256.slice(0, 12)}`, format: 'gpx',
+        size: t.gpx_bytes, sha256: t.gpx_sha256 } };
+    if (t.description) track.description = t.description;
+    if (t.gpx_desc) track.attribution = t.gpx_desc;
+    out.push(track);
+  }
+  return out;
 }

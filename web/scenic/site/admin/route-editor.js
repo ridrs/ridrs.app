@@ -45,7 +45,11 @@ export async function openRouteEditor(id, d) {
     meta: new Map(T.videos.map((v) => [v.video_id, v])), cov: null, vlines: {}, sync: new Map(), preview: null, player: null, lastS: null };
   $view().innerHTML = `<div class="ed rte">
     <div class="ed-side">
-      <p class="row"><a href="#tracks" class="link">← Routen</a><span class="grow"></span><span class="meta mono">#${T.track_id}${T.published ? '' : ' · nicht veröffentlicht'}</span></p>
+      <p class="row"><a href="#tracks" class="link">← Routen</a><span class="grow"></span>
+        <label class="btn small" title="Neue GPX-Datei derselben Route, z. B. mit besseren Höhen (video2gpx route-elevation). Die Zuordnung der Videos wandert auf die neue Linie.">GPX ersetzen<input type="file" id="rte-gpx" accept=".gpx,application/gpx+xml" hidden></label>
+        <span class="meta mono">#${T.track_id}${T.published ? '' : ' · nicht veröffentlicht'}</span></p>
+      <p class="meta" id="rte-app">${T.gpx_key ? `App: GPX gespeichert, ${(T.points_in ?? 0).toLocaleString('de-DE')} Punkte (${((T.gpx_bytes ?? 0) / 1e6).toFixed(1)} MB)${T.published ? ', im Katalog der App' : ', erst nach dem Veröffentlichen im Katalog der App'}${T.profile ? '' : ' – ohne Höhen nicht'}`
+        : 'App: kein GPX gespeichert (vor dem Speichern hochgeladen). „GPX ersetzen“ mit derselben Datei, damit die Route in die App kommt.'}${T.gpx_desc ? `<br>Quellen der Datei: ${esc(T.gpx_desc)}` : ''}</p>
       <h1><i class="swatch" style="background:${esc(T.color)}"></i>${esc(T.name)}</h1>
       <p class="meta" id="rte-sum"></p>
       <div class="rte-prof" id="rte-prof"></div>
@@ -66,6 +70,17 @@ export async function openRouteEditor(id, d) {
     </div>
     <div class="ed-map"><div id="amap"></div></div>
   </div>`;
+
+  const gpxIn = document.getElementById('rte-gpx');
+  gpxIn.onchange = d.guard(async () => {
+    const file = gpxIn.files?.[0];
+    if (!file) return;
+    const f = new FormData(); f.set('file', file);
+    const res = await api('PUT', `tracks/${id}/gpx`, f);
+    d.toast(`GPX ersetzt: ${res.distance_km.toFixed(1)} km, ${(res.points_in).toLocaleString('de-DE')} Punkte${res.ascent_m != null ? `, ↑ ${Math.round(res.ascent_m)} m` : ''}`);
+    closeRouteEditor();
+    await openRouteEditor(id, d);
+  });
 
   // --- map ---
   const map = r.map = new MapGL({ container: 'amap', style: STYLE, center: line[0], zoom: 10, attributionControl: false });

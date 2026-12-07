@@ -112,9 +112,10 @@ function youtubeRoute(r, site) {
 
 /**
  * The ride catalog (format ridrs-scenic-ride-catalog, version 1) of the rows with ride packages and of the YouTube
- * videos the app can ride; `site` = origin + base path. Routes in the order of their ids.
+ * videos the app can ride; `site` = origin + base path. Routes in the order of their ids. `tracks` are the routes uploaded
+ * as GPX that the app rides by their GPX (src/tracks.js catalogTracks, ADR 0153), listed as they come.
  */
-export function rideCatalog(rows, site, videos = []) {
+export function rideCatalog(rows, site, videos = [], tracks = []) {
   const sources = {};
   for (const r of videos) sources[r.source] ??= sourceOf(r);
   const routes = rows.map((r) => {
@@ -133,5 +134,5 @@ export function rideCatalog(rows, site, videos = []) {
     return route;
   });
   const all = [...routes, ...videos.map((r) => youtubeRoute(r, site))].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  return { format: 'ridrs-scenic-ride-catalog', version: 1, sources, routes: all };
+  return { format: 'ridrs-scenic-ride-catalog', version: 1, sources, routes: all, tracks };
 }

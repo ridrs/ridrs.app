@@ -11,6 +11,42 @@ export interface RideCatalog {
   readonly version: number;
   readonly sources: Readonly<Record<string, CatalogSource>>;
   readonly routes: readonly CatalogRoute[];
+  /** The routes ridden by their GPX, with videos along stretches of them (ADR 0153); absent in older catalogs. */
+  readonly tracks?: readonly CatalogTrack[];
+}
+
+/** A stretch of a track: a video from `t_from_s` to `t_to_s` of it, or none (`video` null). */
+export interface CatalogSegment {
+  readonly from_m: number;
+  readonly to_m: number;
+  readonly video: string | null;
+  readonly t_from_s?: number;
+  readonly t_to_s?: number;
+  /** [lon, lat] where the stretch starts. */
+  readonly at?: readonly [number, number];
+}
+
+/** A route of Scenic ridden by its GPX (`tracks` of the catalog, ADR 0153). */
+export interface CatalogTrack {
+  /** `track-<n>`. */
+  readonly id: string;
+  readonly title: string;
+  readonly description?: string;
+  readonly distance: number;
+  readonly ascent: number;
+  readonly sparkline: readonly number[];
+  readonly climbs: CatalogRoute['climbs'];
+  readonly segments: readonly CatalogSegment[];
+  readonly videos: number;
+  readonly video_share: number;
+  readonly attribution?: string;
+  readonly download: {
+    readonly kind: string;
+    readonly url: string;
+    readonly format: string;
+    readonly size: number;
+    readonly sha256: string;
+  };
 }
 
 export interface CatalogSource {
@@ -80,6 +116,7 @@ export function parseCatalog(value: unknown): RideCatalog | undefined {
   const catalog = value as Partial<RideCatalog> | null;
   if (catalog?.format !== 'ridrs-scenic-ride-catalog' || catalog.version !== 1) return undefined;
   if (!Array.isArray(catalog.routes) || typeof catalog.sources !== 'object' || catalog.sources === null) return undefined;
+  if (catalog.tracks !== undefined && !Array.isArray(catalog.tracks)) return undefined;
   return catalog as RideCatalog;
 }
 
@@ -139,6 +176,9 @@ export function keepOnDevice(
   next: RideCatalog,
   onDevice: (id: string) => boolean,
 ): RideCatalog {
+  const listedTracks = new Set((next.tracks ?? []).map((track) => track.id));
+  const keptTracks = (previous?.tracks ?? []).filter((track) => !listedTracks.has(track.id) && onDevice(track.id));
+  if (keptTracks.length > 0) next = { ...next, tracks: [...(next.tracks ?? []), ...keptTracks] };
   const listed = new Set(next.routes.map((route) => route.id));
   const kept = (previous?.routes ?? []).filter((route) => !listed.has(route.id) && onDevice(route.id));
   if (kept.length === 0) return next;

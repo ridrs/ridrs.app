@@ -10,6 +10,7 @@
 //   POST /api/videos/:id/wish           put a video on the wishlist for video2gpx (src/wishlist.js), same-origin only
 //   GET /api/tracks                     GeoJSON of the routes uploaded as GPX in the admin and published (src/tracks.js)
 //   GET /api/tracks/:id                 one published route with profile and its playable video assignments (route dialog)
+//   GET /api/tracks/:id/route.gpx       the uploaded GPX of a published route, whole (the app's route download, ADR 0153)
 //   GET /api/images/:imageId            preview image (R2) of a visible video
 //   GET /api/videos/:id/package.zip     a ride's package without its video (Van Gestel, src/rides.js)
 //   GET /api/ride/v1/catalog.json       the rides for the ridrs app (ridrs_app docs/formats/scenic-ride-catalog-v1.md)
@@ -31,7 +32,7 @@ import { buildIncyclistZip, MIN_LEVEL } from './incyclist.js';
 import { buildTrack } from '../site/lib/route-sync.js';
 import { routeLines } from './route-lines.js';
 import { vote } from './wishlist.js';
-import { publicTracks, publicTrack } from './tracks.js';
+import { catalogTracks, publicGpx, publicTracks, publicTrack } from './tracks.js';
 
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8' };
 const VISIBLE = "v.site_published = 1 AND v.hidden = 0 AND (v.status IS NULL OR v.status = 'public') AND NOT EXISTS (SELECT 1 FROM channel_optout o WHERE o.channel_id = v.channel_id)";
@@ -314,7 +315,8 @@ async function rideCatalogResponse(env, request, site) {
     const climbs = await currentClimbs(approved.get(row.video_id), ele, { sync, route: row });
     videos.push({ ...row, ele, climbs, osm: climbs.length > 0 && approved.get(row.video_id).osm });
   }
-  const body = JSON.stringify(rideCatalog(results, site, videos));
+  const tracks = await catalogTracks(env, site, new Set([...results, ...videos].map((r) => r.video_id)));
+  const body = JSON.stringify(rideCatalog(results, site, videos, tracks));
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-1', new TextEncoder().encode(body)));
   const etag = `"${[...digest].map((b) => b.toString(16).padStart(2, '0')).join('')}"`;
   const headers = { ...JSON_HEADERS, 'cache-control': 'public, max-age=600', etag };
@@ -415,6 +417,11 @@ export default {
       if (p === '/api/points') return await points(env);
       if (p === '/api/tracks') return json(await publicTracks(env), { maxAge: 120 });
       if ((m0 = /^\/api\/tracks\/(\d+)$/.exec(p))) { const t = await publicTrack(env, m0[1], VISIBLE); return t ? json(t) : json({ error: 'not found' }, { status: 404 }); }
+      if ((m0 = /^\/api\/tracks\/(\d+)\/route\.gpx$/.exec(p))) {
+        const g = await publicGpx(env, m0[1]);
+        return g ? new Response(g.body, { headers: { 'content-type': 'application/gpx+xml', 'cache-control': 'public, max-age=86400, immutable',
+          etag: `"${g.sha256}"` } }) : json({ error: 'not found' }, { status: 404 });
+      }
       if (p === '/api/search') return await search(env, url.searchParams.get('q'));
       let m = /^\/api\/videos\/([\w-]+)$/.exec(p);
       if (m) return await video(env, m[1], site);

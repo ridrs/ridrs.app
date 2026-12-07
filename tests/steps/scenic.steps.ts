@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import assert from 'node:assert/strict';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Given, Then } from '@cucumber/cucumber';
 import { configure, Uint8ArrayReader, Uint8ArrayWriter, ZipReader } from '@zip.js/zip.js';
 import { incyclistPackage } from '../support/simulated-downloads.ts';
-import { RIDE_CATALOG, scenic } from '../support/simulated-scenic.ts';
+import { gpxRouteBytes, RIDE_CATALOG, scenic } from '../support/simulated-scenic.ts';
 import type { RidrsWorld } from '../support/world.ts';
 
 configure({ useWebWorkers: false });
@@ -90,5 +90,88 @@ Given(
         writeFileSync(join(folder, entry.filename), await entry.getData(new Uint8ArrayWriter()));
     }
     await reader.close();
+  },
+);
+
+/*
+ * Routes ridden by their GPX (tests/features/world/scenic-gpx-routes.feature, ADR 0153).
+ */
+
+const routeFolderOf = (key: string) =>
+  join(process.env.RIDRS_MEDIA_DIR ?? '', 'videos', ...key.split('/'));
+
+const offerOf = (world: RidrsWorld, key: string) =>
+  world.ensureHost().getState('route.offer').get(key) as
+    | { kind?: string; videos?: { count: number; share: number } }
+    | undefined;
+
+Given('ridrs Scenic also lists the GPX route {string}', function (this: RidrsWorld, id: string) {
+  scenic(this).tracks.add(id);
+});
+
+Given('ridrs Scenic serves the GPX of {string} damaged', function (this: RidrsWorld, id: string) {
+  scenic(this).damageGpx(id);
+});
+
+Then(
+  'the route offer {string} is ridden by its GPX',
+  async function (this: RidrsWorld, key: string) {
+    await this.waitForIo(
+      () => offerOf(this, key)?.kind === 'route',
+      `"${key}" to be a route ridden by its GPX`,
+    );
+  },
+);
+
+Then(
+  /^the route offer "([^"]+)" has (\d+) videos? along (\d+) % of it$/,
+  async function (this: RidrsWorld, key: string, count: string, share: string) {
+    await this.waitForIo(
+      () => {
+        const videos = offerOf(this, key)?.videos;
+        return videos?.count === Number(count) && Math.round(videos.share * 100) === Number(share);
+      },
+      `"${key}" to have ${count} videos along ${share} %, not ${JSON.stringify(offerOf(this, key)?.videos)}`,
+    );
+  },
+);
+
+Then(
+  'the route folder {string} holds the GPX ridrs Scenic serves',
+  function (this: RidrsWorld, key: string) {
+    const file = join(routeFolderOf(key), 'route.gpx');
+    assert.ok(existsSync(file), `${file} is there`);
+    assert.deepEqual(new Uint8Array(readFileSync(file)), gpxRouteBytes());
+  },
+);
+
+Then('the route folder {string} holds no GPX', async function (this: RidrsWorld, key: string) {
+  await this.waitForIo(
+    () => !existsSync(join(routeFolderOf(key), 'route.gpx')),
+    `no route.gpx in the folder of "${key}"`,
+  );
+});
+
+Then(
+  'the stretches of the route folder {string} are {string}',
+  function (this: RidrsWorld, key: string, wanted: string) {
+    const file = JSON.parse(readFileSync(join(routeFolderOf(key), 'segments.json'), 'utf8')) as {
+      format: string;
+      segments: {
+        from_m: number;
+        to_m: number;
+        video: string | null;
+        t_from_s?: number;
+        t_to_s?: number;
+      }[];
+    };
+    assert.equal(file.format, 'ridrs-route-segments');
+    const read = file.segments
+      .map(
+        (s) =>
+          `${s.from_m}-${s.to_m} ${s.video ? `${s.video} ${s.t_from_s}-${s.t_to_s} s` : 'none'}`,
+      )
+      .join(', ');
+    assert.equal(read, wanted);
   },
 );

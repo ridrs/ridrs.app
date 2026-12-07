@@ -17,7 +17,8 @@ The video routes that ridrs Scenic (`web/scenic`, served under ridrs.app/scenic)
   "format": "ridrs-scenic-ride-catalog",
   "version": 1,
   "sources": { "<source id>": { "name": "…", "author": "…", "url": "…", "license": { "id": "CC-BY-NC-SA-4.0", "name": "…", "url": "…" } } },
-  "routes": [ { … } ]
+  "routes": [ { … } ],
+  "tracks": [ { … } ]
 }
 ```
 
@@ -49,3 +50,22 @@ Who made the content and under which license, by source id. Every route names it
 | `tile` | URL, optional | The route's small picture for a card, about 800 px wide (or Scenic's uploaded preview image `api/images/<id>` for a YouTube video). |
 | `overlay` | object[] | Files that improve the route's package (ADR 0094): `path` (as the package's entry it improves), `size` (bytes), `sha256` (hex), `url`. |
 | `download` | object | The package with its video at its source: `url`, `format` (`incyclist-gpx-import`), `size` (bytes), `etag` (optional, as the source's server sends it), `kind` (optional: the kind of download, which picks the app's downloader, ADR 0105; `ride-package` where it is missing). A YouTube video's download is `kind: "youtube"`: `url` is Scenic's package without the video, `video` the YouTube id, `fps` the video's frame rate where Scenic knows it, and `size` an estimate of the video at 1080p over the ride's duration (8000 kbit/s, 12000 above 30 fps, or Scenic's bitrate where it is lower). Distance, ascent, duration and sparkline come from the synced track (one point per video second, with elevations; ascent counts ups of at least 3 m) where it has elevations, else from the route's profile. |
+
+### `tracks[]`
+
+Routes the editors uploaded as GPX in Scenic's admin (tab „Routen“), not tied to one video: a planned ride such as a marathon, ridden by its GPX (ADR 0153; plans/routen-mit-videos.md). The editors assign videos to stretches of it; the GPX, not a video, decides position and gradient. Added on 2026-12-07 without a new version: a client that does not know the field ignores it. Listed are the published routes whose GPX Scenic kept whole (uploaded or replaced since then) and that have heights, in the order of their ids; the field is always there, empty without such routes.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `id` | string | `track-<number>`, unique and stable. |
+| `title` | string | As the editors name the route. |
+| `description` | string, optional | The editors' description. |
+| `distance` | number | m along the whole GPX. |
+| `ascent` | number | m climbed over the whole GPX (ups of at least 3 m). |
+| `sparkline` | number[] | 100 elevations in m, evenly spaced from start to end. |
+| `climbs` | object[] | Categorised climbs (ADR 0070) as for `routes`, computed from the route's profile, without names. |
+| `segments` | object[] | The route from 0 to `distance` in stretches, in order and without gaps: `from_m`, `to_m`, `video` (a `routes` id, or `null` for a stretch without video), for a video `t_from_s` and `t_to_s` (its seconds at both ends), and `at` (`[lon, lat]` where the stretch starts, for projecting it onto the GPX exactly; the m are scaled from the editors' line). An assigned video that is not among `routes`, or has no seconds at both ends, is a stretch without video; neighbouring ones are one. |
+| `videos` | number | Different videos among `segments`. |
+| `video_share` | number | Share of `distance` with a video, 0 to 1. |
+| `attribution` | string, optional | The GPX's own `<metadata><desc>`: where its line and heights come from. A client that shows the route shows it with the route's details. |
+| `download` | object | The GPX: `kind` `ridrs-route`, `url` (`api/tracks/<number>/route.gpx?h=…`), `format` `gpx`, `size` (bytes), `sha256` (hex). |

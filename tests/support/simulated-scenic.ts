@@ -14,6 +14,15 @@ export const RIDE_CATALOG = `${SCENIC}api/ride/v1/catalog.json`;
 const CATALOG_FILE = resolve(import.meta.dirname, '../fixtures/scenic/ride-catalog.json');
 /** A YouTube video as Scenic lists it in its catalog, with the source YouTube (ADR 0105). */
 const YOUTUBE_FILE = resolve(import.meta.dirname, '../fixtures/scenic/youtube-ride.json');
+/** A route ridden by its GPX as Scenic lists it in its catalog's `tracks` (ADR 0153), and its GPX. */
+const GPX_ROUTE_FILE = resolve(import.meta.dirname, '../fixtures/scenic/gpx-route.json');
+const GPX_ROUTE_GPX = resolve(import.meta.dirname, '../fixtures/scenic/gpx-route.gpx');
+/** Where the simulated Scenic serves the GPX of a track `track-<n>`. */
+const trackGpxUrl = (n: string) => `${SCENIC}api/tracks/${n}/route.gpx`;
+/** The GPX of the invented track, as the simulated Scenic serves it. */
+export const gpxRouteBytes = () => new Uint8Array(readFileSync(GPX_ROUTE_GPX));
+/** Whether the simulated Scenic serves the tracks' GPX damaged: other bytes than the catalog's hash. */
+const damaged = new Set<string>();
 /** The files of the Van Gestel rides that Scenic serves under `vg/<slug>/`. */
 const CONTENT = resolve(import.meta.dirname, '../../content/vangestel');
 
@@ -22,6 +31,11 @@ const CONTENT = resolve(import.meta.dirname, '../../content/vangestel');
  * content/vangestel; none for any other URL.
  */
 export function scenicFile(url: string): Uint8Array | undefined {
+  const track = /^api\/tracks\/(\d+)\/route\.gpx(\?.*)?$/.exec(url.slice(SCENIC.length));
+  if (url.startsWith(SCENIC) && track) {
+    const bytes = gpxRouteBytes();
+    return damaged.has(url.split('?')[0] ?? '') ? bytes.slice(0, bytes.length - 20) : bytes;
+  }
   if (!url.startsWith(`${SCENIC}vg/`)) return undefined;
   const path = decodeURIComponent(new URL(url).pathname.slice(new URL(SCENIC).pathname.length + 3));
   const file = join(CONTENT, ...path.split('/'));
@@ -38,6 +52,13 @@ export class SimulatedScenic {
   readonly withdrawn = new Set<string>();
   /** YouTube videos the catalog lists besides the rides of the fixture, by their ids. */
   readonly youtube = new Set<string>();
+  /** Routes ridden by their GPX the catalog lists (`tracks`), by their ids `track-<n>`: the invented one of the fixture. */
+  readonly tracks = new Set<string>();
+
+  /** Serves the GPX of the track `id` damaged from now on. */
+  damageGpx(id: string): void {
+    damaged.add(trackGpxUrl(id.replace(/^track-/, '')));
+  }
   readonly requests: {
     readonly url: string;
     readonly headers: Readonly<Record<string, string>>;
@@ -76,6 +97,24 @@ export class SimulatedScenic {
           });
         }
       }
+      if (this.tracks.size > 0) {
+        const track = JSON.parse(readFileSync(GPX_ROUTE_FILE, 'utf8')) as {
+          id: string;
+          download: Record<string, unknown>;
+        };
+        const bytes = gpxRouteBytes();
+        const sha256 = createHash('sha256').update(bytes).digest('hex');
+        (catalog as { tracks?: unknown[] }).tracks = [...this.tracks].map((id) => ({
+          ...track,
+          id,
+          download: {
+            ...track.download,
+            url: `${trackGpxUrl(id.replace(/^track-/, ''))}?h=${sha256.slice(0, 12)}`,
+            size: bytes.length,
+            sha256,
+          },
+        }));
+      }
       const body = JSON.stringify(catalog);
       const etag = `"${createHash('sha1').update(body).digest('hex')}"`;
       const asked = Object.entries(request.headers ?? {}).find(
@@ -109,6 +148,7 @@ export function scenic(world: RidrsWorld): SimulatedScenic {
  * reaches the network: every scenario that runs the plugin gets it.
  */
 export async function simulateScenic(world: RidrsWorld): Promise<void> {
+  damaged.clear();
   const simulation = new SimulatedScenic();
   simulations.set(world, simulation);
   world.getBehavior('simulated-scenic').providedImplementations.set('net.http', simulation.http);
