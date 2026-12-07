@@ -76,6 +76,17 @@ def parse_args(argv):
         q.add_argument("--out", required=True, help="the finished run directory")
         q.add_argument("--dem-dir", default=None, help="the DEM directory (Copernicus tiles at the top, extra sources in sub-directories; default RSM_DEM_DIR)")
         q.add_argument("--sources", default=None, help="comma-separated source names (default: every enabled, verified source; see demsrc.SOURCES)")
+    re_ = sub.add_parser("route-elevation", help="road heights for a plain route GPX: snap onto OSM roads (with --pbf), fetch the regional DEM blocks, robust profile, dense GPX")
+    re_.add_argument("--gpx", required=True, help="the route GPX (track or route points)")
+    re_.add_argument("--dest", required=True, help="the GPX to write")
+    re_.add_argument("--report", default=None, help="JSON report to write (match, sources, ascent, grades, largest differences)")
+    re_.add_argument("--pbf", default=None, help="OSM .pbf covering the route: snap the line onto the roads, tunnels and bridges from OSM (default: use the GPX line as it is)")
+    re_.add_argument("--dem-dir", default=None, help="the DEM directory (default RSM_DEM_DIR)")
+    re_.add_argument("--sources", default=None, help="comma-separated extra source names (default: every enabled, verified source)")
+    re_.add_argument("--step", type=float, default=5.0, help="spacing of the written points in m (default 5)")
+    re_.add_argument("--no-fetch", action="store_true", help="do not download; use what is cached")
+    re_.add_argument("--cache-dir", default=None, help="where to cache the extracted road graph (default: none)")
+    re_.add_argument("--title", default=None)
     ins = sub.add_parser("inspect-series", help="per-second series of a finished run (speed, rotation, curvature video vs map, quality) and its weak stretches with causes; read only")
     ins.add_argument("--out", required=True, help="the finished run directory")
     ins.add_argument("--dest", default=None, help="the JSON to write (default: OUT/inspect/series.json)")
@@ -500,6 +511,23 @@ def main(argv=None) -> int:
         prog = lambda k, n, b, it: emit({"type": "progress", "index": k, "of": n, "bytes": b, "source": it["source"], "block": it["block"]})
         r = S.fetch(lat, lon, Path(dd), names, progress=prog)
         emit({"type": "result", **r})
+        return 0
+    if a.cmd == "route-elevation":
+        from .dem import env_dem_dir
+        from .routeele import route_elevation
+        dd = a.dem_dir or env_dem_dir()
+        if not dd or not Path(a.gpx).is_file() or (a.pbf and not Path(a.pbf).is_file()):
+            emit({"type": "log", "level": "error", "message": "need --gpx (a file), a DEM directory (--dem-dir or RSM_DEM_DIR) and, if given, an existing --pbf"})
+            return EXIT["args"]
+        try:
+            rep = route_elevation(Path(a.gpx), Path(a.dest), Path(dd), pbf=Path(a.pbf) if a.pbf else None, report=Path(a.report) if a.report else None,
+                                  step=a.step, fetch=not a.no_fetch, sources=[n for n in a.sources.split(",") if n] if a.sources else None,
+                                  cache_dir=Path(a.cache_dir) if a.cache_dir else None, title=a.title, emit=emit)
+        except (ValueError, FileNotFoundError) as e:
+            emit({"type": "log", "level": "error", "message": f"{type(e).__name__}: {e}"})
+            return EXIT["data"]
+        emit({"type": "result", "gpx": a.dest, "length_m": rep["length_m"], "points": rep["points_out"], "elevation": rep["elevation"]["final"],
+              "match": rep.get("match", {}).get("max_dist_input_to_matched_m")})
         return 0
     if a.cmd == "export":
         from .export import export

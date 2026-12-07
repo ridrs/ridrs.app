@@ -18,6 +18,7 @@ python -m rsm.pipeline inspect-series --out DIR [--dest FILE] [--window-m 30]   
 python -m rsm.pipeline inspect-frame --out DIR --t SECONDS [--video FILE] [--what motion,rotation]   # read only: the points tracked for the frame pair and far-feature window at video time T
 python -m rsm.pipeline dem-plan --out DIR [--dem-dir DIR] [--sources a,b]         # extra elevation blocks the route needs, offline (see "Elevation sources")
 python -m rsm.pipeline dem-fetch --out DIR [--dem-dir DIR] [--sources a,b]        # download them (progress events), see "Elevation sources"
+python -m rsm.pipeline route-elevation --gpx IN --dest OUT [--report JSON] [--pbf PBF] [--dem-dir DIR] [--step 5] [--no-fetch] [--cache-dir DIR]   # road heights for a plain route GPX, see "Route elevation"
 ```
 
 - `--bbox S,W,N,E` (degrees) is the search area, used **exactly** (edges whose middle lies inside; ways are read whole). The `.osm.pbf` is read in place, never copied, no network.
@@ -318,6 +319,19 @@ An edited video (cuts into other places, inserted title shots or close-ups) is n
 - **`export` reuses the profile.** When `out/elevation_profile.json` is current (hash and blocks as above, and newer than `refine/result.npz`), the export does not compute the elevation again: the height of each GPX point is interpolated from the 5 m profile at the point's arc, so the GPX `ele` are the profile's values. The summary's `elevation` then carries `profile_reused: true` and the profile's `corrections`, `source`, `sources`, `attribution`. Otherwise it computes as before. (`export(use_profile=False)` forces that in code.)
 - `dem-plan` also reports `missing_bytes` per source.
 
+
+## Route elevation (`route-elevation`, 2026-12-07; `rsm.pipeline.routeele`)
+
+Road heights for a route GPX without a video or a run directory, for example a route planned for a ridrs route ride (plans/routen-mit-videos.md). It reuses the elevation stage unchanged; the run pipeline does not import the module.
+
+1. **Line.** Track points (else route points) of `--gpx`; heights in the input are only compared in the report. With `--pbf` the line is snapped onto the OSM roads: guide points every 40 m (`GUIDE_M`), up to 6 candidate edges within 25 m of the nearest road, shortest path between consecutive guides (bounded to 4 × their distance + 300 m), dynamic programming over the candidates, U-turn penalty and road-class weights as in `reroute`. The written line is the OSM geometry, so the hairpins a downsampled GPX cuts are back on the road, and tunnels (edge tag) and bridges (`bridges_from_graph`) come from OSM. Without `--pbf` the GPX line is used as it is, with no tunnels or bridges.
+2. **Data.** The Copernicus tiles must be in `--dem-dir` (exit 4 otherwise). Unless `--no-fetch`, the missing national / regional blocks are downloaded first (`demsrc.fetch`).
+3. **Profile.** `export.corrected_elevation` on the 5 m grid (robust estimator, terrain-adaptive stiffness, tunnel / bridge interpolation, grade clamp).
+4. **Output.** A GPX with a point every `--step` m (default 5) on the line, no times, `<desc>` with the OSM and DEM attributions. `--report`: the match (`guides`, `guides_unreachable`, `length_in_m` / `length_matched_m`, `max_dist_input_to_matched_m`, `off_route` stretches beyond 25 m), tunnels and bridges (km), the source plan and fetch result, and ascent / descent / min / max / steepest grade over 50 m for the final profile, the raw Copernicus axis samples and the input heights, plus the 500 m stretches that differ most from the input.
+
+Events: `step` progress (`phase` map, match, download …, profile, write, done), then `{"type":"result","gpx","length_m","points","elevation","match"}`. The graph extract of a 2.3 GB pbf is a heavy job: run it under `scripts/heavy.sh`; `--cache-dir` keeps the graph for a second run.
+
+Measured on the Ötztaler Radmarathon (227 km GPX, 30 m points, Copernicus heights; alps.osm.pbf): graph extract, match and profile in about 5 min, peak 4.1 GB; 476 blocks (95 MB) fetched (BEV ALS DTM 1447 blocks, South Tyrol DTM 108, TINITALY 24). Matched line 229.2 km (the input cut corners), input within 8.8 m of it everywhere; 6.8 km of tunnels. Ascent 5218 m (input 5712 m, raw Copernicus 7776 m); summits Kühtai 2018, Brenner 1373, Jaufen 2096, Timmelsjoch 2472 m; steepest 50 m 15.3 % (input 47.8 %); the grade changes by at most 4 percentage points between two 5 m points.
 
 ## Analysis viewer (`inspect-series`, `inspect-frame`; `rsm.pipeline.insight`, docs/FEATURE_analysis_insight.md Part A)
 
