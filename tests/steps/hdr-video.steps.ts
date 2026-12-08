@@ -21,7 +21,7 @@ import type { RidrsWorld } from '../support/world.ts';
  * maths the HDR canvas runs. The canvas itself (WebGPU) is not available in Node.
  */
 
-const FIXTURES = new URL('../../plugins/ui-world-video/client/fixtures/', import.meta.url);
+const FIXTURES = new URL('../../packages/video-playback/src/fixtures/', import.meta.url);
 
 interface Scenario {
   file?: Buffer;

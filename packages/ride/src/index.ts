@@ -15,6 +15,7 @@ export * from './plausible-track.ts';
 export * from './refined-video.ts';
 export * from './refinement.ts';
 export * from './route-track.ts';
+export * from './route-video.ts';
 export * from './track.ts';
 export * from './video-time.ts';
 export * from './world-publisher.ts';

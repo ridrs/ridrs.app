@@ -22,7 +22,7 @@ import type { RidrsWorld } from '../support/world.ts';
  * every chunk at once, so what it shows is what was fed (as in video-containers.steps.ts).
  */
 
-const FIXTURES = new URL('../../plugins/ui-world-video/client/fixtures/', import.meta.url);
+const FIXTURES = new URL('../../packages/video-playback/src/fixtures/', import.meta.url);
 
 interface Frame {
   readonly timestamp: number;

@@ -18,7 +18,7 @@ import type { RidrsWorld } from '../support/world.ts';
  * outputs every chunk at once, so what it shows is what was fed.
  */
 
-const FIXTURES = new URL('../../plugins/ui-world-video/client/fixtures/', import.meta.url);
+const FIXTURES = new URL('../../packages/video-playback/src/fixtures/', import.meta.url);
 
 interface Chunk {
   readonly timestamp: number;

@@ -79,10 +79,16 @@ export const routeOfferSchema = z
       .strict(),
     /**
      * Of a `route`: how many different videos run along it, and the share of its distance they
-     * cover, 0 to 1 (ADR 0153).
+     * cover, 0 to 1 (ADR 0153); and the keys of their offers in `route.offer`, where the source
+     * offers them (ADR 0155): their downloads come with the route's, and the briefing counts those
+     * on the device.
      */
     videos: z
-      .object({ count: z.number().int().nonnegative(), share: z.number().min(0).max(1) })
+      .object({
+        count: z.number().int().nonnegative(),
+        share: z.number().min(0).max(1),
+        offers: z.array(z.string().min(1)).optional(),
+      })
       .strict()
       .optional(),
     /** Where a route's line and heights come from, as its source writes it: shown with its details. */

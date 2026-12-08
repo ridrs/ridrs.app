@@ -69,6 +69,13 @@ Given('the simulated downloads serve packages with a stored video', function (th
   downloads(this).storedVideo = true;
 });
 
+Given(
+  'the simulated downloads serve packages filmed along the Testpass',
+  function (this: RidrsWorld) {
+    downloads(this).alongTestpass = true;
+  },
+);
+
 Given('the simulated downloads serve a track that climbs twice', function (this: RidrsWorld) {
   downloads(this).twoClimbs = true;
 });

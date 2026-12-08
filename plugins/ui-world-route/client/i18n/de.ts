@@ -7,4 +7,5 @@ export const de: Messages = {
   cannotRide: (reason: string) => `Die Route kann nicht gefahren werden: ${reason}`,
   complete: 'Route geschafft',
   road: (title: string) => `Die Straße von ${title}`,
+  videoIn: (km: string) => `Video in ${km} km`,
 };

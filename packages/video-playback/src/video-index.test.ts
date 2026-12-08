@@ -20,7 +20,9 @@ function reader() {
 describe('readVideoIndex', () => {
   it('reads the colour the container declares, none when it declares none', async () => {
     const pq = readFileSync(new URL('./fixtures/pq-test-pattern.mp4', import.meta.url));
-    const tagged = await readVideoIndex(async (offset, length) => new Uint8Array(pq.subarray(offset, offset + length)));
+    const tagged = await readVideoIndex(
+      async (offset, length) => new Uint8Array(pq.subarray(offset, offset + length)),
+    );
     expect(tagged.colour).toEqual({ primaries: 9, transfer: 16, matrix: 9, fullRange: false });
     expect((await readVideoIndex(reader().read)).colour).toBeUndefined();
   });
@@ -58,11 +60,15 @@ describe('readVideoIndex', () => {
   });
 
   it('stops scanning top-level boxes at moov so fragmented MP4s do not scan every moof/mdat', async () => {
-    const fragmented = readFileSync(new URL('./fixtures/test-pattern-fragmented.mp4', import.meta.url));
+    const fragmented = readFileSync(
+      new URL('./fixtures/test-pattern-fragmented.mp4', import.meta.url),
+    );
     const reads: [number, number][] = [];
     const index = await readVideoIndex(async (offset, length) => {
       reads.push([offset, length]);
-      return new Uint8Array(fragmented.subarray(offset, Math.min(fragmented.length, offset + length)));
+      return new Uint8Array(
+        fragmented.subarray(offset, Math.min(fragmented.length, offset + length)),
+      );
     });
     expect(index.offsets).toHaveLength(0);
     // 2 box headers (ftyp, moov) + 2 box bodies (ftyp, moov).

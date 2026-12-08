@@ -1,0 +1,17 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+/**
+ * The playback of a downloaded video route (ADRs 0061, 0101, 0143), moved out of the video world
+ * so that the route world plays the videos along a route with it too (ADR 0155): a video read far
+ * ahead in a worker of its own, its samples, a frame player for the render clock with a WebCodecs
+ * decoder, and the reading of a downloaded package. The worker's module (`video-worker.ts`) is not
+ * exported: `openRouteVideo` starts it.
+ */
+export * from './decoder.ts';
+export * from './frame-player.ts';
+export * from './library.ts';
+export * from './open-video.ts';
+export * from './read-ahead.ts';
+export * from './video-channel.ts';
+export * from './video-index.ts';
+export * from './video-source.ts';

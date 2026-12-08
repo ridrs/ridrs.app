@@ -150,6 +150,14 @@ export function catalogOffers(
 /** The landscape that rides a route by its GPX: `ui-world-route` (ADR 0153, ADR 0154). */
 export const ROUTE_LANDSCAPE = 'ui-world-route/landscape';
 
+/**
+ * The offers of the videos along a track (ADR 0155), each once, in the order they come along it:
+ * each a video route of the catalog, `video-source-scenic/<video>`.
+ */
+export function trackVideos(track: CatalogTrack): string[] {
+  return [...new Set(track.segments.flatMap((segment) => (segment.video ? [offerId({ id: segment.video })] : [])))];
+}
+
 /** Every track of the catalog as an offer of the kind `route` (ADR 0153), first, in the catalog's order. */
 export function trackOffers(
   catalog: RideCatalog,
@@ -166,7 +174,11 @@ export function trackOffers(
       ...(track.sparkline.length >= 2 ? { sparkline: [...track.sparkline] } : {}),
       climbs: track.climbs.map((climb) => ({ ...climb, category: climb.category as Category })),
       tags: {},
-      videos: { count: track.videos, share: Math.min(1, Math.max(0, track.video_share)) },
+      videos: {
+        count: track.videos,
+        share: Math.min(1, Math.max(0, track.video_share)),
+        offers: trackVideos(track),
+      },
       ...(track.attribution ? { attribution: track.attribution } : {}),
       availability: availability(id) ?? { state: 'fetchable', size: track.download.size },
       world: { landscape: ROUTE_LANDSCAPE, route: id },

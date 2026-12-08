@@ -15,7 +15,7 @@ import {
   storageAppFilesCapability,
 } from '@ridrs/contracts';
 import { fetchCatalog, keepOnDevice, type RideCatalog, readCache, writeCache } from './catalog.ts';
-import { catalogOffers, offerId, routeDownloads, trackOffers, withPictures } from './offers.ts';
+import { catalogOffers, offerId, routeDownloads, trackOffers, trackVideos, withPictures } from './offers.ts';
 
 /** Where the app finds ridrs Scenic, and its ride catalog (docs/formats/scenic-ride-catalog-v1.md). */
 const SCENIC = 'https://ridrs.app/scenic/';
@@ -56,6 +56,8 @@ export default definePlugin({
         });
       }
     };
+    /** The offers of the videos along each track, by the track's offer id (ADR 0155). */
+    const videosOf = new Map<string, readonly string[]>();
     /** The downloads of each kind, by the first downloader of it. */
     const kinds = new Map<string, RouteDownloads>();
     for (const downloader of ctx.capabilities.getAll(routeDownloaderCapability)) {
@@ -81,6 +83,8 @@ export default definePlugin({
       offers = next;
       routes.clear();
       for (const route of described) routes.set(route.id, kinds.get(route.kind) as RouteDownloads);
+      videosOf.clear();
+      for (const track of catalog.tracks ?? []) videosOf.set(offerId(track), trackVideos(track));
       // The downloads know the routes before their offers show: each offer's size comes from them.
       const finding = [...new Set(kinds.values())].map((downloads) =>
         downloads.setRoutes(described.filter((route) => kinds.get(route.kind) === downloads)),
@@ -92,7 +96,8 @@ export default definePlugin({
     ctx.services.provide(routeDownloadOptionsService, async ({ key }) => ({
       options: [...(await downloadsOf(key).options(key))],
     }));
-    ctx.services.provide(routeFetchService, ({ key, option }) => {
+    /** Starts the download of a route; says why it cannot. */
+    const start = (key: string, option: string | undefined) => {
       const downloads = downloadsOf(key);
       const refusal = downloads.refusal(key, option);
       if (refusal) {
@@ -100,13 +105,27 @@ export default definePlugin({
       }
       // A download on its way goes on as it was started, whatever is asked for now.
       const state = downloads.availability(key).state;
-      if (underWay.has(key) || (state !== 'fetchable' && state !== 'failed')) return {};
+      if (underWay.has(key) || (state !== 'fetchable' && state !== 'failed')) return;
       started.set(key, option === undefined ? {} : { option });
       underWay.add(key);
       downloads
         .fetch(key, option)
         .catch(failed)
         .finally(() => underWay.delete(key));
+    };
+    ctx.services.provide(routeFetchService, ({ key, option }) => {
+      start(key, option);
+      // A track's videos come with it (ADR 0155), each a download and a job of its own in its
+      // usual quality; one already on the device stays as it is, and one that cannot come leaves
+      // its stretch to the road.
+      for (const video of videosOf.get(key) ?? []) {
+        if (!routes.has(video)) continue;
+        try {
+          start(video, undefined);
+        } catch (error) {
+          ctx.logger.warn({ video, reason: error instanceof Error ? error.message : String(error) }, 'video-source-scenic: a video of a track cannot be downloaded');
+        }
+      }
       return {};
     });
     ctx.services.provide(routeCancelService, ({ key }) => {

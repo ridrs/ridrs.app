@@ -42,7 +42,8 @@ describe('parseGpx', () => {
 describe('loadDownloadedRoute', () => {
   /** As Tauri's `convertFileSrc` makes them: the whole path is one encoded segment. */
   const asset = (path: string) => `asset://localhost/${encodeURIComponent(path)}`;
-  const folder = '/Users/rider/Library/Application Support/org.ridrs.app/media/videos/source/pennes';
+  const folder =
+    '/Users/rider/Library/Application Support/org.ridrs.app/media/videos/source/pennes';
   const files = {
     'FR_Col_de_Pennes.xml': asset(`${folder}/FR_Col_de_Pennes.xml`),
     'fr_col_de_pennes.MP4': asset(`${folder}/fr_col_de_pennes.MP4`),
@@ -50,7 +51,7 @@ describe('loadDownloadedRoute', () => {
     'LIESMICH.txt': asset(`${folder}/LIESMICH.txt`),
   };
 
-  it('reads the control file among the offer\'s files and takes the URL of every file from the offer', async () => {
+  it("reads the control file among the offer's files and takes the URL of every file from the offer", async () => {
     const fetched: string[] = [];
     vi.stubGlobal('fetch', async (url: string) => {
       fetched.push(url);

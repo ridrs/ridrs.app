@@ -70,6 +70,8 @@ export const en = {
     'no-power-zones':
       'This workout is set in power zones, and your profile has none yet. Set your zones in your profile, then start again.',
   },
+  /** How many of a GPX route's videos are on the device (ADR 0155). */
+  videosLoaded: (loaded: number, total: number) => `${loaded} of ${total} videos loaded`,
 };
 
 export type Messages = typeof en;

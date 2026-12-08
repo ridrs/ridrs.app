@@ -11,10 +11,22 @@ import { createPhysicsPresentation } from '@ridrs/presentation';
 import { buildTrack, parseRouteLine, type Track, WorldPublisher } from '@ridrs/ride';
 import { createRoadView } from '@ridrs/road-view';
 import type { UiComponent, UiContext } from '@ridrs/ui-sdk';
-import { useMessages } from '@ridrs/ui-sdk/react';
-import { useEffect, useRef, useState } from 'react';
+import { useLanguage, useMessages } from '@ridrs/ui-sdk/react';
+import { canDecode, FramePlayer, openRouteVideo, type RemoteVideo, webCodecsDecoder } from '@ridrs/video-playback';
+import { type RefObject, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { messages } from './i18n/index.ts';
+import {
+  nextVideoIn,
+  type PlacedVideo,
+  parseStretches,
+  placeVideo,
+  ROUTE_VIDEOS,
+  type RouteStretch,
+  SEGMENTS_FILE,
+  shownAt,
+  videosToOpen,
+} from './route-videos.ts';
 
 /** The contribution id of the landscape in the manifest: a ride's world names it. */
 const LANDSCAPE = 'landscape';
@@ -27,11 +39,12 @@ function routeOf(ctx: UiContext, state: ActivityState): string | undefined {
   return 'world' in state && state.world?.landscape === `${ctx.pluginId}/${LANDSCAPE}` ? state.world.route : undefined;
 }
 
-/** A route ridden here: its name and its track. */
+/** A route ridden here: its name, its track and the stretches its videos cover (ADR 0155). */
 export interface RiddenRoute {
   readonly id: string;
   readonly title: string;
   readonly track: Track;
+  readonly stretches: readonly RouteStretch[];
 }
 
 type Loaded =
@@ -57,7 +70,87 @@ export async function loadRoute(
   if (line.points.length < 2) {
     throw new Error(`The GPX of the route "${id}" has fewer than two points`);
   }
-  return { id, title: title ?? line.title ?? id, track: buildTrack(line.points) };
+  return { id, title: title ?? line.title ?? id, track: buildTrack(line.points), stretches: await loadStretches(id, files) };
+}
+
+/** The stretches of the route its videos cover; none for a route without them, such as an own GPX. */
+async function loadStretches(id: string, files: Readonly<Record<string, string>>): Promise<RouteStretch[]> {
+  const url = files[SEGMENTS_FILE];
+  if (!url) return [];
+  try {
+    const response = await fetch(url);
+    return response.ok ? parseStretches(id, await response.text()) : [];
+  } catch {
+    // Without its stretches the route is ridden on the road all along.
+    return [];
+  }
+}
+
+/**
+ * The videos of the route's stretches that are on the device, placed on the route (ADR 0155):
+ * from the app state `route.offer`, placed anew when a video's files changed, such as once its
+ * download is done during the ride.
+ */
+function usePlacedVideos(ctx: UiContext, route: RiddenRoute): RefObject<readonly PlacedVideo[]> {
+  const placed = useRef<readonly PlacedVideo[]>([]);
+  useEffect(() => {
+    const offers = [...new Set(route.stretches.map((stretch) => stretch.offer))];
+    if (offers.length === 0) return undefined;
+    /** The placed videos by their offer, and the files they were placed from. */
+    const byOffer = new Map<string, { readonly files: string; readonly videos: readonly PlacedVideo[] }>();
+    const loading = new Map<string, string>();
+    let current = true;
+    const publish = () => {
+      placed.current = [...byOffer.values()].flatMap(({ videos }) => videos).sort((a, b) => a.stretch.from - b.stretch.from);
+    };
+    const stop = ctx.state.watch(routeOfferState, ({ entries }) => {
+      for (const offer of offers) {
+        const availability = entries.get(offer)?.availability;
+        const files = availability?.state === 'ready' ? availability.files : undefined;
+        const signature = files ? JSON.stringify(files) : undefined;
+        if (signature === (loading.get(offer) ?? byOffer.get(offer)?.files)) continue;
+        if (!files || !signature) {
+          loading.delete(offer);
+          if (byOffer.delete(offer)) publish();
+          continue;
+        }
+        loading.set(offer, signature);
+        const stretches = route.stretches.filter((stretch) => stretch.offer === offer);
+        Promise.all(stretches.map((stretch) => placeVideo(route.track, stretch, files))).then(
+          (videos) => {
+            if (!current || loading.get(offer) !== signature) return;
+            loading.delete(offer);
+            byOffer.set(offer, { files: signature, videos });
+            for (const video of videos) {
+              if (video.onRoute.by === 'straight') {
+                ctx.logger.warn(`The track of "${offer}" is not on "${route.id}": its video runs straight along its stretch`);
+              }
+            }
+            publish();
+          },
+          (error: unknown) => {
+            if (!current || loading.get(offer) !== signature) return;
+            loading.delete(offer);
+            ctx.logger.warn(`The video "${offer}" of "${route.id}" is left to the road`, error);
+          },
+        );
+      }
+    });
+    return () => {
+      current = false;
+      stop();
+      placed.current = [];
+    };
+  }, [ctx, route]);
+  return placed;
+}
+
+/** A video opened for the stretch it covers: read ahead in its worker and decoded for the render clock. */
+interface OpenVideo {
+  remote?: RemoteVideo;
+  player?: FramePlayer<VideoFrame>;
+  failed?: boolean;
+  closed?: boolean;
 }
 
 /** What the app state said last about the route's offer: its title and its files once it is on the device. */
@@ -92,10 +185,12 @@ function useRouteFiles(ctx: UiContext, id: string | undefined): RouteFiles | und
         title: offer?.title,
         files: availability?.state === 'ready' ? availability.files : undefined,
       };
+      const same = (a: RouteFiles['files'], b: RouteFiles['files']) =>
+        a?.[ROUTE_FILE] === b?.[ROUTE_FILE] && a?.[SEGMENTS_FILE] === b?.[SEGMENTS_FILE];
       // Another change of the offer (its last ride, a favourite) keeps the route as it is ridden:
       // loaded anew, the world would take the ride's distance for the start of a switch.
       setFiles((last) =>
-        last && last.route === next.route && last.title === next.title && last.files?.[ROUTE_FILE] === next.files?.[ROUTE_FILE]
+        last && last.route === next.route && last.title === next.title && same(last.files, next.files)
           ? last
           : next,
       );
@@ -144,7 +239,12 @@ function useRoute(ctx: UiContext): { readonly id: string | undefined; readonly l
 function useRouteWorld(ctx: UiContext, route: RiddenRoute) {
   const area = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  /** The videos' canvas over the road's: shown where a video plays, faded where the road comes. */
+  const videoCanvas = useRef<HTMLCanvasElement>(null);
   const [finished, setFinished] = useState(false);
+  /** km to the next video ahead, to a tenth, while the road is shown; none beyond the hint's reach. */
+  const [nextVideo, setNextVideo] = useState<number>();
+  const placed = usePlacedVideos(ctx, route);
 
   useEffect(() => {
     const { track } = route;
@@ -170,27 +270,118 @@ function useRouteWorld(ctx: UiContext, route: RiddenRoute) {
     const startDistance = initial.status === 'available' && initial.sessionId === session ? initial.distance : 0;
     publisher.mount(startDistance);
 
-    let shownAt = Number.NaN;
+    // The videos along the route (ADR 0155): opened ahead of their stretch, closed behind it. Where
+    // the system decodes no video (the headless scenarios), the world still says what it shows.
+    const decodes = typeof VideoDecoder !== 'undefined';
+    const opened = new Map<PlacedVideo, OpenVideo>();
+    const open = (video: PlacedVideo) => {
+      const entry: OpenVideo = {};
+      opened.set(video, entry);
+      openRouteVideo(video.video.videoUrl)
+        .then(async (remote) => {
+          entry.remote = remote;
+          if (entry.closed) return remote.close();
+          if (!(await canDecode(remote))) throw new Error(`This system cannot decode ${remote.codec} video`);
+          if (!entry.closed) entry.player = new FramePlayer(remote, webCodecsDecoder(remote));
+        })
+        .catch((error: unknown) => {
+          entry.failed = true;
+          entry.remote?.close();
+          ctx.logger.warn(`The video "${video.stretch.offer}" of "${route.id}" cannot be played: the road shows there`, error);
+        });
+    };
+    const close = (video: PlacedVideo) => {
+      const entry = opened.get(video);
+      if (!entry) return;
+      entry.closed = true;
+      entry.player?.close();
+      entry.remote?.close();
+      opened.delete(video);
+    };
+
+    let shownDistance = Number.NaN;
+    let shownVideo = '';
+    let hint: number | undefined;
     let done = false;
-    const show = (distance: number) => {
-      view?.draw(distance);
-      if (distance !== shownAt) {
-        shownAt = distance;
-        area.current?.setAttribute('data-distance', distance.toFixed(2));
+    /** The video whose frame the videos' canvas holds, and since when (ms) it is seen. */
+    let drawnFor: PlacedVideo | undefined;
+    let drawn: VideoFrame | undefined;
+    let seenSince: number | undefined;
+    let cutSince: number | undefined;
+    const show = (distance: number, time: number, speed: number) => {
+      const element = area.current;
+      const videos = placed.current;
+      const now = shownAt(videos, distance);
+      const said = now.showing === 'video' ? `video ${now.placed.stretch.offer} ${now.time.toFixed(1)}` : 'road';
+      if (element && said !== shownVideo) {
+        shownVideo = said;
+        element.setAttribute('data-showing', now.showing);
+        if (now.showing === 'video') {
+          element.setAttribute('data-video', now.placed.stretch.offer);
+          element.setAttribute('data-video-time', now.time.toFixed(1));
+        } else {
+          element.removeAttribute('data-video');
+          element.removeAttribute('data-video-time');
+        }
+      }
+      const ahead = now.showing === 'road' ? nextVideoIn(videos, distance) : undefined;
+      const tenths = ahead === undefined ? undefined : Math.max(0.1, Math.round(ahead / 100) / 10);
+      if (tenths !== hint) {
+        hint = tenths;
+        setNextVideo(tenths);
+      }
+
+      let visible = false;
+      if (decodes) {
+        const wanted = new Set(videosToOpen(videos, distance, speed));
+        for (const video of [...opened.keys()]) if (!wanted.has(video)) close(video);
+        for (const video of wanted) if (!opened.has(video)) open(video);
+        const target = videoCanvas.current;
+        if (now.showing === 'video' && target) {
+          const entry = opened.get(now.placed);
+          const picture = entry?.player?.frameAt(now.time);
+          if (picture && picture !== drawn) {
+            if (target.width !== picture.displayWidth || target.height !== picture.displayHeight) {
+              target.width = picture.displayWidth;
+              target.height = picture.displayHeight;
+            }
+            target.getContext('2d')?.drawImage(picture, 0, 0, target.width, target.height);
+            drawn = picture;
+            drawnFor = now.placed;
+          }
+          // From one video to the next is a hard cut (D5): the last picture holds a moment for the
+          // next one's first frame, where the stretches meet and the next one has not failed.
+          const meets = drawnFor !== undefined && Math.abs(drawnFor.stretch.to - now.placed.stretch.from) < 1;
+          if (drawnFor !== now.placed && meets && !entry?.failed) cutSince ??= time;
+          else cutSince = undefined;
+          visible = drawnFor === now.placed || (cutSince !== undefined && time - cutSince < 2000);
+          if (entry?.player?.error !== undefined && !entry.failed) {
+            entry.failed = true;
+            ctx.logger.warn(`The video "${now.placed.stretch.offer}" of "${route.id}" stopped: the road shows there`, entry.player.error);
+          }
+        }
+        if (target) target.style.opacity = visible ? '1' : '0';
+      }
+      if (visible) seenSince ??= time;
+      else seenSince = undefined;
+      // Under a video seen for longer than its fade the road needs no drawing.
+      if (!visible || time - (seenSince ?? time) < ROUTE_VIDEOS.fade * 1000 + 100) view?.draw(distance);
+
+      if (distance !== shownDistance) {
+        shownDistance = distance;
+        element?.setAttribute('data-distance', distance.toFixed(2));
       }
       if (!done && distance >= track.length) {
         done = true;
         setFinished(true);
       }
     };
-    show(0);
+    show(0, 0, 0);
     const stopFrames = ctx.frames.onFrame((frame) => {
       const shown = presentation.at(frame.time);
-      if (shown.status === 'available' && shown.sessionId === session) {
-        show(Math.max(0, shown.distance - startDistance));
-      } else if (view) {
-        view.draw(Number.isNaN(shownAt) ? 0 : shownAt);
-      }
+      const ours = shown.status === 'available' && shown.sessionId === session;
+      const distance = ours ? Math.max(0, shown.distance - startDistance) : Number.isNaN(shownDistance) ? 0 : shownDistance;
+      show(distance, frame.time, ours ? shown.speed : 0);
       publisher.frame(shown);
     });
     return () => {
@@ -198,11 +389,26 @@ function useRouteWorld(ctx: UiContext, route: RiddenRoute) {
       stopWatching();
       presentation.dispose();
       view?.dispose();
+      for (const video of [...opened.keys()]) close(video);
     };
-  }, [ctx, route]);
+  }, [ctx, route, placed]);
 
-  return { area, canvas, finished };
+  return { area, canvas, videoCanvas, finished, nextVideo };
 }
+
+/** The hint that a video comes: small, at the top, out of the way of the HUD. */
+const HINT = {
+  position: 'absolute',
+  left: '50%',
+  top: 16,
+  transform: 'translateX(-50%)',
+  padding: '4px 12px',
+  borderRadius: 'var(--ridrs-radius)',
+  background: 'rgb(11 18 32 / .6)',
+  color: 'var(--ridrs-text)',
+  font: '500 16px var(--ridrs-font-text)',
+  pointerEvents: 'none',
+} as const;
 
 const OVERLAY = {
   position: 'absolute',
@@ -219,7 +425,8 @@ const OVERLAY = {
 
 function RouteWorld({ ctx, route }: { readonly ctx: UiContext; readonly route: RiddenRoute }) {
   const text = useMessages(ctx, messages);
-  const { area, canvas, finished } = useRouteWorld(ctx, route);
+  const { area, canvas, videoCanvas, finished, nextVideo } = useRouteWorld(ctx, route);
+  const language = useLanguage(ctx);
   return (
     <div
       ref={area}
@@ -235,6 +442,26 @@ function RouteWorld({ ctx, route }: { readonly ctx: UiContext; readonly route: R
         aria-label={text.road(route.title)}
         style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block' }}
       />
+      <canvas
+        ref={videoCanvas}
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          inset: 0,
+          width: '100%',
+          height: '100%',
+          display: 'block',
+          objectFit: 'cover',
+          opacity: 0,
+          transition: `opacity ${ROUTE_VIDEOS.fade}s linear`,
+          pointerEvents: 'none',
+        }}
+      />
+      {nextVideo !== undefined && !finished ? (
+        <div data-testid="route-next-video" style={HINT}>
+          {text.videoIn(nextVideo.toLocaleString(language, { minimumFractionDigits: 1, maximumFractionDigits: 1 }))}
+        </div>
+      ) : null}
       {finished ? (
         <div data-testid="route-finished" style={OVERLAY}>
           {text.complete}

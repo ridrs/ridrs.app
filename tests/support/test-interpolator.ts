@@ -7,7 +7,7 @@ import type { VideoInterpolation, VideoInterpolator } from '@ridrs/contracts';
 /** A refined stretch's video (ADR 0109): what the test interpolator writes for every stretch. */
 const SEGMENT = resolve(
   import.meta.dirname,
-  '../../plugins/ui-world-video/client/fixtures/refined-segment.mp4',
+  '../../packages/video-playback/src/fixtures/refined-segment.mp4',
 );
 
 /**

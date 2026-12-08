@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest';
 import type { RangeReader } from './video-index.ts';
 import { openVideo, type VideoSample } from './video-source.ts';
 
-const fixture = (name: string) => new Uint8Array(readFileSync(new URL(`./fixtures/${name}`, import.meta.url)));
+const fixture = (name: string) =>
+  new Uint8Array(readFileSync(new URL(`./fixtures/${name}`, import.meta.url)));
 
 function reader(file: Uint8Array) {
   const reads: [number, number][] = [];
@@ -70,7 +71,12 @@ describe('openVideo', () => {
   });
 
   it('reads the colour a WebM declares, none when it declares none', async () => {
-    expect((await open('pq-test-pattern.webm')).video.colour).toEqual({ primaries: 9, transfer: 16, matrix: 9, fullRange: false });
+    expect((await open('pq-test-pattern.webm')).video.colour).toEqual({
+      primaries: 9,
+      transfer: 16,
+      matrix: 9,
+      fullRange: false,
+    });
     expect((await open('test-pattern.webm')).video.colour).toBeUndefined();
   });
 
@@ -91,7 +97,9 @@ describe('openVideo', () => {
   });
 
   it('refuses a file in no known container', async () => {
-    const { read, size } = reader(Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]));
+    const { read, size } = reader(
+      Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]),
+    );
     await expect(openVideo(read, size)).rejects.toThrow(/neither MP4 nor Matroska/);
   });
 });

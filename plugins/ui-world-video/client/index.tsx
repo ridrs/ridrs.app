@@ -18,23 +18,28 @@ import { createPhysicsPresentation, PRESENTATION_DEFAULTS } from '@ridrs/present
 import type { UiComponent, UiContext } from '@ridrs/ui-sdk';
 import { useMessages } from '@ridrs/ui-sdk/react';
 import { useEffect, useRef, useState } from 'react';
+import {
+  canDecode,
+  FramePlayer,
+  loadDownloadedRoute,
+  openRouteVideo,
+  parseGpx,
+  type RemoteVideo,
+  type VideoRoute,
+  webCodecsDecoder,
+} from '@ridrs/video-playback';
 import { createRoot } from 'react-dom/client';
-import { type FrameDecoder, FramePlayer } from './frame-player.ts';
 import { isPqBt2020 } from './hdr.ts';
 import { createHdrRenderer, type HdrRenderer } from './hdr-renderer.ts';
 import { messages } from './i18n/index.ts';
-import { loadDownloadedRoute, parseGpx, type VideoRoute } from './library.ts';
 import { NativeVideoFeed } from './native-feed.ts';
 import { buildVideoTime, VideoClock, type VideoTime } from './playback.ts';
 import { plausibleTrack, type Repair } from './plausible-track.ts';
-import { openRouteVideo } from './open-video.ts';
 import { describePacing, FramePacing } from './pacing.ts';
 import { RefinedFramePlayer, stretchSource } from './refined-player.ts';
 import { buildTimetable } from './timetable.ts';
 import type { Track } from './track.ts';
-import type { RemoteVideo } from './video-channel.ts';
 import { VideoOutput } from './video-output.ts';
-import type { VideoSource } from './video-source.ts';
 import { WorldPublisher } from './world-publisher.ts';
 
 /** ms between the physics' samples: the timetable asks the video time at each (ADR 0144). */
@@ -81,34 +86,6 @@ type Loaded =
       readonly video: RemoteVideo;
     };
 
-/** The WebCodecs decoder configuration of a video. */
-const decoderConfig = (video: VideoSource): VideoDecoderConfig => ({
-  codec: video.codec,
-  codedWidth: video.width,
-  codedHeight: video.height,
-  ...(video.description ? { description: video.description } : {}),
-  optimizeForLatency: true,
-});
-
-/** A WebCodecs `VideoDecoder` for the frame player. */
-function webCodecsDecoder(video: VideoSource) {
-  return (output: (frame: VideoFrame) => void, error: (error: unknown) => void): FrameDecoder => {
-    const decoder = new VideoDecoder({ output, error });
-    const open = () => decoder.state !== 'closed';
-    return {
-      get decodeQueueSize() {
-        return decoder.decodeQueueSize;
-      },
-      configure: () => open() && decoder.configure(decoderConfig(video)),
-      decode: ({ data, timestamp, key }) =>
-        open() && decoder.decode(new EncodedVideoChunk({ type: key ? 'key' : 'delta', timestamp, data })),
-      flush: () => (decoder.state === 'configured' ? decoder.flush() : Promise.resolve()),
-      reset: () => open() && decoder.reset(),
-      close: () => open() && decoder.close(),
-    };
-  };
-}
-
 async function loadRoute(
   id: string,
   files: Readonly<Record<string, string>> | undefined,
@@ -122,7 +99,7 @@ async function loadRoute(
     fetch(route.gpxUrl).then(async (response) => plausibleTrack(parseGpx(await response.text()))),
     openRouteVideo(route.videoUrl),
   ]);
-  if (typeof VideoDecoder === 'undefined' || !(await VideoDecoder.isConfigSupported(decoderConfig(video))).supported) {
+  if (!(await canDecode(video))) {
     video.close();
     throw new Error(`This system cannot decode ${video.codec} video`);
   }
@@ -245,7 +222,7 @@ function useVideoWorld(ctx: UiContext, route: VideoRoute, track: Track, videoTim
         to: part.to,
         open: async () => {
           const stretch = await openRouteVideo(part.url);
-          if (!(await VideoDecoder.isConfigSupported(decoderConfig(stretch))).supported) {
+          if (!(await canDecode(stretch))) {
             stretch.close();
             throw new Error(`This system cannot decode ${stretch.codec} video`);
           }

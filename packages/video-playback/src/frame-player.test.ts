@@ -177,14 +177,17 @@ describe('FramePlayer', () => {
 
   it('stops when a read fails', async () => {
     const index = video();
-    const player = new FramePlayer(indexSource(index, async () => Promise.reject(new Error('gone'))), () => ({
-      decodeQueueSize: 0,
-      configure: () => undefined,
-      decode: () => undefined,
-      flush: async () => undefined,
-      reset: () => undefined,
-      close: () => undefined,
-    }));
+    const player = new FramePlayer(
+      indexSource(index, async () => Promise.reject(new Error('gone'))),
+      () => ({
+        decodeQueueSize: 0,
+        configure: () => undefined,
+        decode: () => undefined,
+        flush: async () => undefined,
+        reset: () => undefined,
+        close: () => undefined,
+      }),
+    );
     player.frameAt(0);
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(player.error).toBeInstanceOf(Error);
@@ -202,7 +205,9 @@ describe('FramePlayer with a source whose keyframes must be read (Matroska)', ()
       ...eager,
       keyframeAt: (time) => {
         lookups.push(time);
-        return new Promise((resolve) => setTimeout(() => resolve(eager.keyframeAt(time) as number), 0));
+        return new Promise((resolve) =>
+          setTimeout(() => resolve(eager.keyframeAt(time) as number), 0),
+        );
       },
     };
     return { source, lookups };

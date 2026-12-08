@@ -6,6 +6,8 @@ export const en = {
   cannotRide: (reason: string) => `The route cannot be ridden: ${reason}`,
   complete: 'Route complete',
   road: (title: string) => `The road of ${title}`,
+  /** The next video along the route is `km` ahead (ADR 0155). */
+  videoIn: (km: string) => `Video in ${km} km`,
 };
 
 export type Messages = typeof en;

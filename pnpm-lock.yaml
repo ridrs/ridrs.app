@@ -491,6 +491,18 @@ importers:
         specifier: 6.5.0
         version: 6.5.0
 
+  packages/video-playback:
+    dependencies:
+      '@ridrs/ride':
+        specifier: workspace:*
+        version: link:../ride
+      mediabunny:
+        specifier: 1.65.0
+        version: 1.65.0
+      mp4box:
+        specifier: 2.4.1
+        version: 2.4.1
+
   packages/workout:
     dependencies:
       '@ridrs/contracts':
@@ -1895,6 +1907,9 @@ importers:
       '@ridrs/ui-sdk':
         specifier: workspace:*
         version: link:../../packages/ui-sdk
+      '@ridrs/video-playback':
+        specifier: workspace:*
+        version: link:../../packages/video-playback
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -1919,6 +1934,9 @@ importers:
       '@ridrs/ui-sdk':
         specifier: workspace:*
         version: link:../../packages/ui-sdk
+      '@ridrs/video-playback':
+        specifier: workspace:*
+        version: link:../../packages/video-playback
       mediabunny:
         specifier: 1.65.0
         version: 1.65.0

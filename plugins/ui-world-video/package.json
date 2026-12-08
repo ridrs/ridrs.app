@@ -10,6 +10,7 @@
     "@ridrs/ride": "workspace:*",
     "@ridrs/ui-preview": "workspace:*",
     "@ridrs/ui-sdk": "workspace:*",
+    "@ridrs/video-playback": "workspace:*",
     "mediabunny": "1.65.0",
     "mp4box": "2.4.1",
     "react": "19.3.1",

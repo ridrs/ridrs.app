@@ -11,7 +11,7 @@ configure({ useWebWorkers: false });
 
 const TEST_PATTERN = resolve(
   import.meta.dirname,
-  '../../plugins/ui-world-video/client/fixtures/test-pattern.mp4',
+  '../../packages/video-playback/src/fixtures/test-pattern.mp4',
 );
 
 /**
@@ -23,6 +23,20 @@ export function gpx(twoClimbs = false): string {
   const points = Array.from({ length: 61 }, (_, i) => {
     const time = new Date(Date.UTC(2022, 11, 28, 9, 0, i)).toISOString();
     return `<trkpt lat="${(44.66 + (i * 5) / 111_195).toFixed(6)}" lon="5.42"><ele>${(433 + rise(i)).toFixed(1)}</ele><time>${time}</time></trkpt>`;
+  });
+  return `<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg>${points.join('')}</trkseg></trk></gpx>`;
+}
+
+/**
+ * A GPX track filmed along the Testpass of tests/fixtures/scenic (plans/routen-mit-videos.md, phase
+ * 3): due north at 5 m/s on 10° E from 850 m of it on, for 6 minutes, at the Testpass's height.
+ */
+export function gpxAlongTestpass(): string {
+  const points = Array.from({ length: 361 }, (_, i) => {
+    const metres = 850 + i * 5;
+    const time = new Date(Date.UTC(2022, 11, 28, 9, 0, i)).toISOString();
+    const elevation = 1000 + Math.min(metres, 2000) * 0.075;
+    return `<trkpt lat="${(46.5 + metres / 111_195).toFixed(7)}" lon="10"><ele>${elevation.toFixed(1)}</ele><time>${time}</time></trkpt>`;
   });
   return `<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg>${points.join('')}</trkseg></trk></gpx>`;
 }
@@ -63,11 +77,18 @@ ${title === null ? '' : `  <title>${title}</title>\n`}  <video-file-path>${video
  */
 export async function incyclistPackage(
   title: string | null = 'Test route',
-  { twoClimbs = false, video = 'FR_Test.mp4' }: { twoClimbs?: boolean; video?: string } = {},
+  {
+    twoClimbs = false,
+    video = 'FR_Test.mp4',
+    track,
+  }: { twoClimbs?: boolean; video?: string; track?: string } = {},
 ): Promise<Uint8Array> {
   const zip = new ZipWriter(new Uint8ArrayWriter());
   await zip.add(video, new Uint8ArrayReader(new Uint8Array(await readFile(TEST_PATTERN))));
-  await zip.add('FR_Test.gpx', new Uint8ArrayReader(new TextEncoder().encode(gpx(twoClimbs))));
+  await zip.add(
+    'FR_Test.gpx',
+    new Uint8ArrayReader(new TextEncoder().encode(track ?? gpx(twoClimbs))),
+  );
   await zip.add('FR_Test.xml', new Uint8ArrayReader(utf16be(control(title, video))));
   return zip.close();
 }
@@ -84,6 +105,8 @@ export class SimulatedDownloads {
   storedVideo = false;
   /** Whether the packages' track climbs twice, flat in between (two refined stretches, ADR 0110). */
   twoClimbs = false;
+  /** Whether the packages' track is filmed along the Testpass of tests/fixtures/scenic. */
+  alongTestpass = false;
   /** The name of the packages' video, e.g. a WebM one. */
   video = 'FR_Test.mp4';
   readonly requested: string[] = [];
@@ -103,6 +126,7 @@ export class SimulatedDownloads {
       const made = await incyclistPackage('Test route', {
         twoClimbs: this.twoClimbs,
         video: this.video,
+        ...(this.alongTestpass ? { track: gpxAlongTestpass() } : {}),
       });
       const bytes = this.storedVideo ? await withStoredVideo(made) : made;
       if (this.stopHalfway) {

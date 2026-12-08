@@ -29,7 +29,7 @@ import type { RidrsWorld } from '../support/world.ts';
  * is the real channel over a `MessageChannel`, as a worker's port is.
  */
 
-const FIXTURES = new URL('../../plugins/ui-world-video/client/fixtures/', import.meta.url);
+const FIXTURES = new URL('../../packages/video-playback/src/fixtures/', import.meta.url);
 const FPS = 30;
 const STEP = 1 / 60;
 

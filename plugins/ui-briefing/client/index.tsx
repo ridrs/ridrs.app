@@ -573,6 +573,16 @@ function Loaded({
       );
   };
   const routeReady = !offer || offer.availability.state === 'ready';
+  // A route ridden by its GPX: how many of its videos are on the device (ADR 0155). A stretch
+  // whose video is missing is ridden on the road in 3D.
+  const videoKeys = offer?.videos?.offers ?? [];
+  const videoCount =
+    videoKeys.length > 0
+      ? {
+          loaded: videoKeys.filter((key) => offers.find(({ id }) => id === key)?.availability.state === 'ready').length,
+          total: videoKeys.length,
+        }
+      : undefined;
 
   const pair = (link: typeof trainer, label: string, pairLabel: string, kind: string) => {
     const connected = link?.state === 'connected';
@@ -650,6 +660,7 @@ function Loaded({
               <p className="br-meta">
                 <span><Icon name="road" />{kilometres(offer.distance, language)}</span>
                 <span><Icon name="ascent" />{metresUp(offer.ascent, text)}</span>
+                {videoCount ? <span>{text.videosLoaded(videoCount.loaded, videoCount.total)}</span> : null}
               </p>
             ) : null}
             <div className="br-preview">{offer ? <RoutePreview ctx={ctx} offer={offer} /> : null}</div>
