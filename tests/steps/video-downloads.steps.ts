@@ -76,6 +76,13 @@ Given(
   },
 );
 
+Given(
+  'the simulated downloads serve packages filmed along the Testpass with a cut at 1600 m',
+  function (this: RidrsWorld) {
+    downloads(this).cutAlongTestpass = true;
+  },
+);
+
 Given('the simulated downloads serve a track that climbs twice', function (this: RidrsWorld) {
   downloads(this).twoClimbs = true;
 });

@@ -8,6 +8,8 @@ export const en = {
   road: (title: string) => `The road of ${title}`,
   /** The next video along the route is `km` ahead (ADR 0155). */
   videoIn: (km: string) => `Video in ${km} km`,
+  /** The video shown ends soon and the road comes (ADR 0157). */
+  videoEnds: 'Video ends',
 };
 
 export type Messages = typeof en;

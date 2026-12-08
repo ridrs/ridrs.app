@@ -7,6 +7,7 @@ import {
   projectVideoOnRoute,
   routeVideoTimeAt,
   type VideoPoint,
+  videoShare,
 } from './route-video.ts';
 
 /** m of latitude per degree, as the haversine of the route's track has it. */
@@ -57,10 +58,12 @@ describe('projectVideoOnRoute', () => {
     expect(routeVideoTimeAt(video, 2400)).toBeCloseTo(310, 0);
   });
 
-  it('holds within the stretch’s seconds before and beyond it', () => {
+  it('shows nothing before and beyond its stretch, and all of the stretch', () => {
     const video = projectVideoOnRoute(route, filmed(850, 5, 360), stretch);
-    expect(routeVideoTimeAt(video, 0)).toBe(30);
-    expect(routeVideoTimeAt(video, 3000)).toBe(330);
+    expect(routeVideoTimeAt(video, 999)).toBeUndefined();
+    expect(routeVideoTimeAt(video, 2500)).toBeUndefined();
+    expect(routeVideoTimeAt(video, 2499)).toBeCloseTo(329.8, 0);
+    expect(videoShare(video)).toBe(1);
   });
 
   it('follows a camera that stops: the time where it stood is passed over', () => {
@@ -95,5 +98,59 @@ describe('projectVideoOnRoute', () => {
     const video = projectVideoOnRoute(route, filmed(850, 5, 360, 500), stretch);
     expect(video.by).toBe('straight');
     expect(routeVideoTimeAt(video, 1750)).toBeCloseTo(180, 0);
+  });
+
+  it('leaves a cut forward to the road and plays on beyond it, smoothed apart', () => {
+    // At 150 s (1600 m) the video cuts 300 m forward and goes on from 1905 m at 151 s.
+    const points = filmed(850, 5, 360).map((point, t) =>
+      t > 150 ? { ...point, latitude: point.latitude + 300 / PER_DEGREE } : point,
+    );
+    const video = projectVideoOnRoute(route, points, stretch);
+    expect(video.pieces.map(({ from, to }) => [Math.round(from), Math.round(to)])).toEqual([
+      [1000, 1600],
+      [1905, 2500],
+    ]);
+    expect(routeVideoTimeAt(video, 1500)).toBeCloseTo(130, 0);
+    expect(routeVideoTimeAt(video, 1750)).toBeUndefined();
+    expect(routeVideoTimeAt(video, 2000)).toBeCloseTo(170, 0);
+    expect(videoShare(video)).toBeCloseTo(1195 / 1500, 2);
+  });
+
+  it('leaves a while off the route to the road', () => {
+    // From 100 s to 160 s the camera is 200 m east of the route, and comes back 300 m on.
+    const points = filmed(850, 5, 360).map((point, t) =>
+      t > 100 && t < 160
+        ? {
+            ...point,
+            longitude: point.longitude + 200 / (PER_DEGREE * Math.cos((46.5 * Math.PI) / 180)),
+          }
+        : point,
+    );
+    const video = projectVideoOnRoute(route, points, stretch);
+    expect(video.pieces).toHaveLength(2);
+    expect(routeVideoTimeAt(video, 1500)).toBeUndefined();
+    expect(routeVideoTimeAt(video, 1900)).toBeCloseTo(210, 0);
+  });
+
+  it('keeps a track with a point every 5 s whole: no point was left out', () => {
+    const points = filmed(850, 5, 360).filter((_, t) => t % 20 === 0);
+    const video = projectVideoOnRoute(route, points, stretch);
+    expect(video.pieces).toHaveLength(1);
+    expect(routeVideoTimeAt(video, 1750)).toBeCloseTo(180, 0);
+  });
+
+  it('leaves a piece shorter than 100 m to the road', () => {
+    // 15 s on the route (75 m) between two whiles off it.
+    const points = filmed(850, 5, 360).map((point, t) =>
+      (t > 100 && t < 160) || (t > 175 && t < 240)
+        ? {
+            ...point,
+            longitude: point.longitude + 200 / (PER_DEGREE * Math.cos((46.5 * Math.PI) / 180)),
+          }
+        : point,
+    );
+    const video = projectVideoOnRoute(route, points, stretch);
+    expect(video.pieces).toHaveLength(2);
+    expect(routeVideoTimeAt(video, 1700)).toBeUndefined();
   });
 });

@@ -8,4 +8,6 @@ export const de: Messages = {
   complete: 'Route geschafft',
   road: (title: string) => `Die Straße von ${title}`,
   videoIn: (km: string) => `Video in ${km} km`,
+  /** The video shown ends soon and the road comes (ADR 0157). */
+  videoEnds: 'Video endet',
 };

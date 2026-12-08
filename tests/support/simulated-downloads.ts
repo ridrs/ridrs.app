@@ -31,9 +31,10 @@ export function gpx(twoClimbs = false): string {
  * A GPX track filmed along the Testpass of tests/fixtures/scenic (plans/routen-mit-videos.md, phase
  * 3): due north at 5 m/s on 10° E from 850 m of it on, for 6 minutes, at the Testpass's height.
  */
-export function gpxAlongTestpass(): string {
+export function gpxAlongTestpass(cut = false): string {
   const points = Array.from({ length: 361 }, (_, i) => {
-    const metres = 850 + i * 5;
+    // With a cut: at 150 s (1600 m) the video jumps 300 m forward along the route.
+    const metres = 850 + i * 5 + (cut && i > 150 ? 300 : 0);
     const time = new Date(Date.UTC(2022, 11, 28, 9, 0, i)).toISOString();
     const elevation = 1000 + Math.min(metres, 2000) * 0.075;
     return `<trkpt lat="${(46.5 + metres / 111_195).toFixed(7)}" lon="10"><ele>${elevation.toFixed(1)}</ele><time>${time}</time></trkpt>`;
@@ -107,6 +108,8 @@ export class SimulatedDownloads {
   twoClimbs = false;
   /** Whether the packages' track is filmed along the Testpass of tests/fixtures/scenic. */
   alongTestpass = false;
+  /** Filmed along the Testpass with a cut 300 m forward at 1600 m. */
+  cutAlongTestpass = false;
   /** The name of the packages' video, e.g. a WebM one. */
   video = 'FR_Test.mp4';
   readonly requested: string[] = [];
@@ -126,7 +129,9 @@ export class SimulatedDownloads {
       const made = await incyclistPackage('Test route', {
         twoClimbs: this.twoClimbs,
         video: this.video,
-        ...(this.alongTestpass ? { track: gpxAlongTestpass() } : {}),
+        ...(this.alongTestpass || this.cutAlongTestpass
+          ? { track: gpxAlongTestpass(this.cutAlongTestpass) }
+          : {}),
       });
       const bytes = this.storedVideo ? await withStoredVideo(made) : made;
       if (this.stopHalfway) {

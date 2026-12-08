@@ -172,5 +172,6 @@ How the decisions fit together, phase by phase and workstream by workstream: [ho
 | 0153 | [Scenic Routes Ridden by Their GPX, Listed Beside the Videos](0153-scenic-routes-ridden-by-their-gpx-in-the-list.md) | proposed |
 | 0154 | [A Route World That Rides a GPX as a Road in 3D](0154-a-route-world-that-rides-a-gpx-as-a-road.md) | proposed |
 | 0155 | [Videos Play Along a GPX Route, the Road Between Them](0155-videos-play-along-a-gpx-route.md) | proposed |
+| 0157 | [A Video That Jumps Leaves the Jump to the Road](0157-a-video-that-jumps-leaves-the-jump-to-the-road.md) | proposed |
 
 ★ The number is used twice; see above.
