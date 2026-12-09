@@ -10,7 +10,7 @@ Feature: A box at the top right shows the route being ridden
   map's attribution reads under it; the ground's colour bands go on into it, fading out. The map is a real map where the page can
   draw one (ADR 0097): OpenFreeMap's tiles, leaning back, the camera following the rider. Where it
   cannot (no WebGL, as in these headless scenarios, or offline), the map is the GPX track of the
-  route's ride package (ADR 0094) alone, on a plane leaning back. The profile draws the route
+  route's ride package (ADR 0094), or the line of a GPX route (ADR 0153), alone, on a plane leaning back. The profile draws the route
   offer's elevations. A ride without a route hides the route box.
 
   Background:
@@ -38,6 +38,13 @@ Feature: A box at the top right shows the route being ridden
     Then the route map is the track alone
     And the route map draws a track of 5 points
     And the route map is tilted
+
+  Scenario: On a GPX route the map draws the route's line
+    A GPX route (ADR 0153) has no control file: its line is the route's `route.gpx`.
+    When "test-device" asks to start a ride on the landscape "fixture-route-box/landscape" along the route "gpx"
+    Then the route map is the track alone
+    And the route map draws a track of 5 points
+    And the route map shows the single-line title "Scenic" at its top
 
   Scenario: The map marks the rider and the part ridden
     Given "test-device" asks to start a ride on the landscape "fixture-route-box/landscape" along the route "hill"

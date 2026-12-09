@@ -26,10 +26,14 @@ export function useRideRoute(ctx: UiContext): RouteOffer | undefined {
   return route === undefined ? undefined : [...offers.values()].find((offer) => offer.world?.route === route);
 }
 
+/** The file of a downloaded GPX route that holds its line (ADR 0153), as the route world reads it. */
+const ROUTE_FILE = 'route.gpx';
+
 /**
- * Where the route's GPX track runs, read from its ride package (ADR 0094) as the video world
- * reads it: the control file names the track. None while it loads, and none when the route is not
- * on the device or its package has no track.
+ * Where the route's GPX track runs: from a video's ride package (ADR 0094) as the video world
+ * reads it, the control file naming the track; from a GPX route (ADR 0153), which has no control
+ * file, its `route.gpx`. None while it loads, and none when the route is not on the device or has
+ * no track.
  */
 export function useTrack(offer: RouteOffer | undefined): TrackPosition[] | undefined {
   const files = offer?.availability.state === 'ready' ? offer.availability.files : undefined;
@@ -42,7 +46,9 @@ export function useTrack(offer: RouteOffer | undefined): TrackPosition[] | undef
     const read = async (path: string) => new Uint8Array(await (await fetch(files[path] ?? '')).arrayBuffer());
     (async () => {
       const found = await findControl(paths, read);
-      const gpx = found ? entryNamed(paths, besideControl(found.path, found.control.gpx)) : undefined;
+      const gpx = found
+        ? entryNamed(paths, besideControl(found.path, found.control.gpx))
+        : entryNamed(paths, ROUTE_FILE);
       if (!gpx) return;
       const positions = parseTrackPositions(new TextDecoder().decode(await read(gpx)));
       if (current && positions.length > 1) setTrack(positions);

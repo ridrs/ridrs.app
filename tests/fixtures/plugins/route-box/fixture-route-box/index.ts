@@ -178,7 +178,23 @@ const passOffer: RouteOffer = {
   world: { landscape: 'fixture-route-box/landscape', route: 'pass' },
 };
 
-/** Downloaded video routes with tracks and elevations, for the route box scenarios. */
+/** A downloaded GPX route (ADR 0153): no control file, its line in `route.gpx`. */
+const gpxRouteOffer: RouteOffer = {
+  id: 'fixture-route-box/gpx',
+  kind: 'route',
+  title: 'Scenic',
+  distance: 1200,
+  ascent: 40,
+  sparkline: [100, 105, 112, 120, 131, 140],
+  tags: {},
+  availability: {
+    state: 'ready',
+    files: { 'route.gpx': file('application/gpx+xml', gpxOf('Scenic', POINTS)) },
+  },
+  world: { landscape: 'fixture-route-box/landscape', route: 'gpx' },
+};
+
+/** Downloaded routes with tracks and elevations, for the route box scenarios. */
 export default definePlugin({
   start(ctx) {
     ctx.state.set(routeOfferState, offer.id, offer);
@@ -186,5 +202,6 @@ export default definePlugin({
     ctx.state.set(routeOfferState, cutOffer.id, cutOffer);
     ctx.state.set(routeOfferState, flatOffer.id, flatOffer);
     ctx.state.set(routeOfferState, passOffer.id, passOffer);
+    ctx.state.set(routeOfferState, gpxRouteOffer.id, gpxRouteOffer);
   },
 });
