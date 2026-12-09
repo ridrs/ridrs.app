@@ -15,6 +15,7 @@
     "test": "pnpm test:unit && pnpm test:bdd",
     "generate:licenses": "tsx scripts/generate-licenses.ts",
     "check:video-routes": "tsx scripts/check-video-routes.ts",
+    "check:route-terrain": "tsx scripts/check-route-terrain.ts",
     "check:ui-values": "tsx scripts/check-ui-values.ts",
     "report:refinement": "NODE_OPTIONS=--max-old-space-size=1024 tsx scripts/refinement-report.ts",
     "fetch:video-catalog": "tsx scripts/fetch-video-catalog.ts",

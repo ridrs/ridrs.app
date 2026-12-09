@@ -22,7 +22,7 @@ The road view (ADR 0154, ADR 0160) draws the road of a GPX route on a plain. vid
 
 ## Consequences
 
-- Ötztaler with the cached blocks only: 1264 tiles (z10 33, z12 107, z13 234, z15 890), 114 MB, 4 min, 390 MB peak. A full corridor fetch needs about 1 GB of regional blocks more (BEV 835 MB).
+- Ötztaler with the cached blocks only: 1264 tiles (z10 33, z12 107, z13 234, z15 890), 114 MB, 4 min, 390 MB peak. A full corridor fetch needs about 1 GB of regional blocks more (BEV 835 MB). Done on 2026-12-09: 889 MB fetched (5365 blocks), then 1264 tiles from GLO-30, BEV ALS DTM (706), the South Tyrol DTM (314) and TINITALY (213), 122 MB, 40 min, 740 MB peak. `pnpm check:route-terrain` on it: the terrain within 0.045 m of 0.1 m under the road at 95 % of 847 places (max 0.33 m); 10 of 26 tunnels longer than 60 m have no terrain above their middle (galleries, or the terrain model following the road through the mountain).
 - Piers reach 80 m down whatever the valley's depth; the terrain hides what lies below it. A deeper valley shows their foot in the air.
 - A route downloaded before its terrain was uploaded has none until it is downloaded again: the downloader does not fetch a terrain into a route already on the device.
 - Open: frame time on the Mac; the Ötztaler terrain with the elevation report and a full fetch, uploaded to Scenic.
