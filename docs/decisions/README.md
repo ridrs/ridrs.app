@@ -180,5 +180,6 @@ How the decisions fit together, phase by phase and workstream by workstream: [ho
 | 0161 | [A Fragmented Video Is Opened by Its Fragment Index](0161-a-fragmented-video-is-opened-by-its-fragment-index.md) | proposed |
 | 0162 | [The Road in 3D in a Window Beside the Video](0162-the-road-in-3d-in-a-window-beside-the-video.md) | proposed |
 | 0163 | [The Road View Draws the Terrain of a Route](0163-the-road-view-draws-the-terrain-of-a-route.md) | proposed |
+| 0164 | [Teleport the Ride from the Route Profile](0164-teleport-the-ride-from-the-route-profile.md) | proposed |
 
 ★ The number is used twice; see above.

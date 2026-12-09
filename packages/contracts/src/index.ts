@@ -9,6 +9,7 @@ export {
   activityStartRequestedEvent,
   activityStateChangedEvent,
   activityStateSchema,
+  activityTeleportRequestedEvent,
   activityWorkoutRequestedEvent,
   activityWorldRequestedEvent,
   type RideWorkout,

@@ -2,6 +2,7 @@
 
 import {
   activityStateChangedEvent,
+  activityTeleportRequestedEvent,
   configSnapshotCapability,
   definePlugin,
   type PluginContext,
@@ -84,9 +85,10 @@ function arm(ctx: PluginContext, ride: RideSimulation): void {
 
 /**
  * The simulation clock: a fixed 10 ms step while a ride runs, publishing `physics.state` and
- * every step's sample in `physics.state-batch`. It knows nothing about frames or rendering. The
- * only physics plugin with a timer; it knows nothing but `physics.motion` and, when installed,
- * `physics.trainer-load`, which it asks once per step after the motion.
+ * every step's sample in `physics.state-batch`; a teleport moves the ride (ADR 0164). It knows
+ * nothing about frames or rendering. The only physics plugin with a timer; it knows nothing but
+ * `physics.motion` and, when installed, `physics.trainer-load`, which it asks once per step after
+ * the motion.
  */
 export default definePlugin({
   initialize(ctx) {
@@ -125,6 +127,11 @@ export default definePlugin({
       }
       arm(ctx, engine.ride);
     };
+
+    // A rider input of its own (ADR 0164): before the ride's first step there is nothing to move.
+    ctx.events.subscribe(activityTeleportRequestedEvent, ({ payload }) => {
+      engine.ride?.teleport(payload.distance);
+    });
 
     ctx.events.subscribe(activityStateChangedEvent, ({ payload }) => {
       const current = engine.ride;

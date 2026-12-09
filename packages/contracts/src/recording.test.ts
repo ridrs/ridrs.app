@@ -70,6 +70,7 @@ const SAMPLES: Record<string, unknown> = {
   'activity.pause-requested': {},
   'activity.resume-requested': {},
   'activity.interrupted': {},
+  'activity.teleport-requested': { distance: 812.5 },
   'activity.world-requested': {
     world: { landscape: 'ui-world-video/landscape', route: 'FR_Col_de_Pennes' },
   },

@@ -123,4 +123,14 @@ export const activityWorkoutRequestedEvent = defineEvent(
   z.object({ workout: rideWorkoutSchema.optional() }).strict(),
 );
 
+/**
+ * Moves the ongoing ride to `distance` m from its start (ADR 0164), e.g. by a click in the route's
+ * elevation profile: the simulation goes on from there at its next step, with the speed it had.
+ * A rider input, so a replay moves the ride at the same time to the same place.
+ */
+export const activityTeleportRequestedEvent = defineEvent(
+  'activity.teleport-requested',
+  z.object({ distance: z.number().finite().nonnegative() }).strict(),
+);
+
 export const activityStateChangedEvent = defineEvent('activity.state-changed', activityStateSchema);

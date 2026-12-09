@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {
+  activityTeleportRequestedEvent,
   type Language,
   type PhysicsState,
   physicsStateEvent,
@@ -11,7 +12,7 @@ import {
 import type { TrackPosition } from '@ridrs/ride';
 import { formatDecimal, localizeNumber, type UiContext } from '@ridrs/ui-sdk';
 import { useLanguage, useMessages } from '@ridrs/ui-sdk/react';
-import { useEffect, useId, useMemo, useState } from 'react';
+import { type MouseEvent, useEffect, useId, useMemo, useState } from 'react';
 import { HUD_PANEL_GLASS } from './hud-style.ts';
 import { messages } from './i18n/index.ts';
 import { canDrawMap, LiveMap, MAP_ATTRIBUTION } from './live-map.tsx';
@@ -337,18 +338,22 @@ const DISTANCE_TEXT = {
  * rides on the elevation curve with a line from the drawing's foot up to it, and the
  * remaining/total distance sits as flat text without a nested capsule, in the corner where it
  * collides least with the elevation. A strip below the drawing stays free for the map's
- * attribution.
+ * attribution. A click asks to teleport the ride to the distance along the track under the
+ * pointer (ADR 0164).
  */
 function RouteProfile({
   offer,
   distance,
   language,
   overMap,
+  onTeleport,
 }: {
   readonly offer: RouteOffer;
   readonly distance?: number;
   readonly language: Language;
   readonly overMap: boolean;
+  /** m along the track the rider clicked; absent, the profile takes no clicks. */
+  readonly onTeleport?: (trackDistance: number) => void;
 }) {
   const id = useId().replace(/[^A-Za-z0-9-]/g, '');
   const fadeId = `route-fade-${id}`;
@@ -377,10 +382,22 @@ function RouteProfile({
     <div
       data-testid="route-profile"
       {...(at === undefined ? {} : { 'data-at': String(at) })}
+      {...(onTeleport && offer.distance > 0
+        ? {
+            onClick: (event: MouseEvent<HTMLDivElement>) => {
+              const box = event.currentTarget.getBoundingClientRect();
+              if (event.button !== 0 || box.width <= 0) return;
+              const share = Math.min(Math.max((event.clientX - box.left) / box.width, 0), 1);
+              onTeleport(share * offer.distance);
+            },
+          }
+        : {})}
       style={{
         position: 'relative',
         height: PROFILE.height + PROFILE_FOOT,
         ...(overMap ? { marginTop: -(PROFILE.height + PROFILE_FOOT) } : {}),
+        // The box lets the pointer through to the ride; the profile takes clicks to teleport.
+        ...(onTeleport ? { pointerEvents: 'auto', cursor: 'pointer' } : {}),
       }}
     >
       <svg
@@ -567,6 +584,10 @@ export function RouteBoxView({ ctx }: { readonly ctx: UiContext }) {
           offer={offer}
           language={language}
           overMap={Boolean(track)}
+          // The profile runs along the track; the physics counts the odometer, which skips a cut.
+          onTeleport={(trackDistance) =>
+            ctx.events.publish(activityTeleportRequestedEvent, { distance: Math.max(0, trackDistance - offset) })
+          }
           {...(trackDistance !== undefined ? { distance: trackDistance } : {})}
         />
       ) : offer.distance > 0 ? (

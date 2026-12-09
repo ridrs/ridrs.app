@@ -15,6 +15,7 @@ const SIMULATION = [
   'activity.resume-requested',
   'activity.start-requested',
   'activity.state-changed',
+  'activity.teleport-requested',
   'activity.workout-requested',
   'activity.world-requested',
   'athlete.profile-changed',

@@ -103,6 +103,14 @@ export class RideSimulation {
     this.current = { ...this.current, at: resumedAt };
   }
 
+  /**
+   * Moves the ride to `distance` (ADR 0164): the next step goes on from there, with the speed the
+   * ride had. The current state is not published again; the step after it shows the new place.
+   */
+  teleport(distance: number): void {
+    this.current = { ...this.current, distance };
+  }
+
   /** Computes due steps with `t <= until`, at most `limit`; returns whether more are due. */
   advanceUntil(until: number, limit = Number.POSITIVE_INFINITY): boolean {
     for (let done = 0; done < limit && this.nextDueAt() <= until; done += 1) {

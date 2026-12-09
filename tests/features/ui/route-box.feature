@@ -75,6 +75,23 @@ Feature: A box at the top right shows the route being ridden
     Then the route profile marks the rider at 25 % of the route
     And the route profile shows the distance "0.9 / 1.2 km"
 
+  Scenario: A click in the profile teleports the ride there
+    A click asks for the distance under the pointer (`activity.teleport-requested`, ADR 0164); the
+    physics moves the ride.
+    Given "test-device" asks to start a ride on the landscape "fixture-route-box/landscape" along the route "hill"
+    When the rider clicks the route profile at 25 % of its width
+    Then the route box asked to teleport the ride to 300 m
+
+  Scenario: After a cut of the video a click teleports the odometer, not the track
+    The profile is drawn along the track; the physics counts the odometer, which skips the cut:
+    the end of the 2669 m track is 890 m on the odometer.
+    Given "test-device" asks to start a ride on the landscape "fixture-route-box/landscape" along the route "cut"
+    And the world reports the rider at 46.0220, 7.0000 after 667 m
+    And the physics reports a road gradient of 2.0 % after 667 m
+    And the route profile marks the rider at about 92 % of the route
+    When the rider clicks the route profile at 100 % of its width
+    Then the route box asked to teleport the ride to 890 m
+
   Scenario: The profile leaves a strip below the elevation line for the map's attribution
     When "test-device" asks to start a ride on the landscape "fixture-route-box/landscape" along the route "hill"
     Then the route profile keeps its elevation line at least 14 px above its foot

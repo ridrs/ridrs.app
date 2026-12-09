@@ -9,7 +9,7 @@ Measured rider power moves a virtual rider (85 kg by default) through rolling re
 ```text
 event-driven:  trainer ─► device-ftms-trainer ─► measurement.power ─► metric-power ─► series metric.power (damped-trend)
                                                                                            │ reader.valueAt(t)
-clock-driven:  activity.state-changed ─► physics-engine: running → step 0 as a task at t₀ = startedAt, step n every 10 ms (t = t₀ + 10·n); paused → no task; running again (`resumedAt`) → the next step at resumedAt + 10, the state unchanged (ADR 0056)
+clock-driven:  activity.state-changed ─► physics-engine: running → step 0 as a task at t₀ = startedAt, step n every 10 ms (t = t₀ + 10·n); paused → no task; running again (`resumedAt`) → the next step at resumedAt + 10, the state unchanged (ADR 0056); activity.teleport-requested → the next step goes on from that distance (ADR 0164)
                                               │ motion.advance(previous, t)
                                               ▼
                                      physics-virtual-speed  (integrator: acceleration, speed, distance)
@@ -85,7 +85,7 @@ There is no configuration, persistence or settings UI.
 
 ## The step
 
-- **Lifecycle.** On `running`: `t₀ = startedAt`; step 0 = `initial(t₀)` (standstill) runs as a task at `t₀`, after the turn that started the ride; then the timer is armed. Step 0 rides the default road (flat asphalt): the landscape's first window is an input that arrives later. On `finished` (same session): remaining due steps with `t ≤ endedAt`, the final state unless already published, timer released. Idle: no timer, no states. Plugin stop releases the timer.
+- **Lifecycle.** On `running`: `t₀ = startedAt`; step 0 = `initial(t₀)` (standstill) runs as a task at `t₀`, after the turn that started the ride; then the timer is armed. Step 0 rides the default road (flat asphalt): the landscape's first window is an input that arrives later. On `activity.teleport-requested` (a rider input, [ADR 0164](../decisions/0164-teleport-the-ride-from-the-route-profile.md), `teleport.feature`): the current state takes the distance asked for, with its speed; the next step goes on from there, also after a pause; before step 0 nothing moves. On `finished` (same session): remaining due steps with `t ≤ endedAt`, the final state unless already published, timer released. Idle: no timer, no states. Plugin stop releases the timer.
 - **Clock.** Step `n` advances from `tₙ` to `tₙ₊₁ = t₀ + 10·(n+1)`, computed from the index, only when `now ≥ tₙ₊₁`. Each step is a task on `ctx.clock` at its planned time `tₙ₊₁`; it observes that time however late it runs. A late host runs the overdue steps in order, in chunks ([time-and-scheduling.md](time-and-scheduling.md)).
 - **Integrator** (semi-implicit Euler, state `n` → `n+1` at `t = tₙ₊₁`):
 

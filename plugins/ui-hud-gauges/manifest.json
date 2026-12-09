@@ -57,6 +57,7 @@
         "workout.halt-changed"
       ],
       "publish": [
+        "activity.teleport-requested",
         "drivetrain.shift-requested",
         "trainer.erg-requested"
       ]

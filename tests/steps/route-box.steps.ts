@@ -3,8 +3,13 @@
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { Given, Then, When } from '@cucumber/cucumber';
-import { type PhysicsState, physicsStateEvent, worldPositionEvent } from '@ridrs/contracts';
-import { waitFor, within } from '@testing-library/dom';
+import {
+  activityTeleportRequestedEvent,
+  type PhysicsState,
+  physicsStateEvent,
+  worldPositionEvent,
+} from '@ridrs/contracts';
+import { fireEvent, waitFor, within } from '@testing-library/dom';
 import type { RidrsWorld } from '../support/world.ts';
 
 const FIXTURES = resolve(import.meta.dirname, '../fixtures/plugins/route-box');
@@ -57,6 +62,41 @@ When(
     // A stand-in for the physics: no physics plugin runs in these scenarios.
     testDevice(this).inputs.accept(physicsStateEvent, state);
     await this.settle();
+  },
+);
+
+When(
+  'the rider clicks the route profile at {int} % of its width',
+  async function (this: RidrsWorld, percent: number) {
+    const profile = await within(await box(this)).findByTestId('route-profile');
+    // happy-dom has no layout: the profile gets the box's width, 344 px, at the window's left.
+    const width = 344;
+    profile.getBoundingClientRect = () =>
+      ({
+        left: 0,
+        top: 0,
+        right: width,
+        bottom: 94,
+        width,
+        height: 94,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      }) as DOMRect;
+    fireEvent.click(profile, { button: 0, clientX: (width * percent) / 100, clientY: 40 });
+    await this.settle();
+  },
+);
+
+Then(
+  'the route box asked to teleport the ride to {int} m',
+  async function (this: RidrsWorld, distance: number) {
+    await waitFor(() => {
+      const asked = this.hostObserved.filter((e) => e.type === activityTeleportRequestedEvent.id);
+      assert.equal(asked.length, 1, 'Expected one teleport request');
+      const payload = asked[0]?.payload as { distance: number };
+      assert.equal(Math.round(payload.distance), distance);
+    });
   },
 );
 
