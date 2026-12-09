@@ -3,19 +3,34 @@
 import {
   type ActivityState,
   activityStateChangedEvent,
+  physicsStateBatchEvent,
   routeOfferState,
   uiPositionObservedEvent,
   uiTerrainObservedEvent,
+  videoViewCloseService,
+  videoViewFlushService,
+  videoViewOpenService,
+  videoViewSamplesService,
+  videoViewState,
+  videoViewTimetableService,
 } from '@ridrs/contracts';
-import { createPhysicsPresentation } from '@ridrs/presentation';
+import { createPhysicsPresentation, PRESENTATION_DEFAULTS } from '@ridrs/presentation';
 import { buildTrack, parseRouteLine, type Track, videoShare, WorldPublisher } from '@ridrs/ride';
 import { createRoadView } from '@ridrs/road-view';
 import type { UiComponent, UiContext } from '@ridrs/ui-sdk';
 import { useLanguage, useMessages } from '@ridrs/ui-sdk/react';
-import { canDecode, FramePlayer, openRouteVideo, type RemoteVideo, webCodecsDecoder } from '@ridrs/video-playback';
+import {
+  canDecode,
+  FramePlayer,
+  openRouteVideo,
+  type RemoteVideo,
+  type VideoSource,
+  webCodecsDecoder,
+} from '@ridrs/video-playback';
 import { type RefObject, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { messages } from './i18n/index.ts';
+import { RouteVideoLayer } from './route-layer.ts';
 import {
   alignStretches,
   describeMeasures,
@@ -39,6 +54,40 @@ const LANDSCAPE = 'landscape';
 
 /** The file of a downloaded route that holds its line (ADR 0153, `download-route-gpx`). */
 export const ROUTE_FILE = 'route.gpx';
+
+/** The page clock as the host has it: epoch ms (`@ridrs/core`'s clock), as for the video world. */
+const hostNow = () => performance.timeOrigin + performance.now();
+
+/** How the road and a video's canvas fade between each other (D5 of the plan). */
+const FADE = `opacity ${ROUTE_VIDEOS.fade}s linear`;
+
+/** What the native layer is opened with for a video (ADR 0144): its format, colour and light. */
+function openRequest(video: VideoSource) {
+  return {
+    codec: video.codec,
+    width: video.width,
+    height: video.height,
+    ...(video.description ? { description: video.description } : {}),
+    ...(video.colour ? { colour: video.colour } : {}),
+    ...(video.mastering ? { mastering: video.mastering } : {}),
+    ...(video.contentLight ? { contentLight: video.contentLight } : {}),
+  };
+}
+
+/**
+ * Makes `element` and everything round it transparent, so the native layer under the web view
+ * shows there (ADR 0144, as in the video world); gives back what it changed.
+ */
+function seeThrough(element: HTMLElement): () => void {
+  const changed: [HTMLElement, string][] = [];
+  for (let at: HTMLElement | null = element; at; at = at.parentElement) {
+    changed.push([at, at.style.background]);
+    at.style.background = 'transparent';
+  }
+  return () => {
+    for (const [at, background] of changed) at.style.background = background;
+  };
+}
 
 /** The route of a running, paused or finished ride in this world; none for any other ride. */
 function routeOf(ctx: UiContext, state: ActivityState): string | undefined {
@@ -261,6 +310,8 @@ function useRouteWorld(ctx: UiContext, route: RiddenRoute) {
    * beyond the hint's reach.
    */
   const [hintShown, setHintShown] = useState<Hint>();
+  /** Whether the native layer below the page is open: the page is transparent down to it (ADR 0158). */
+  const [native, setNative] = useState(false);
   const placed = usePlacedVideos(ctx, route);
 
   useEffect(() => {
@@ -318,6 +369,47 @@ function useRouteWorld(ctx: UiContext, route: RiddenRoute) {
     };
     const measure = new VideoMeasure();
 
+    // The native layer below the page, where the app has one (ADR 0158): the road above it fades
+    // out where it shows the video. Without it, and once it failed, the canvas shows the videos.
+    const routeLayer = new RouteVideoLayer(
+      {
+        open: (source) => ctx.call(videoViewOpenService, openRequest(source)),
+        samples: (batch) => ctx.call(videoViewSamplesService, batch),
+        flush: () => ctx.call(videoViewFlushService, {}),
+        timetable: (table) => {
+          const box = area.current?.getBoundingClientRect();
+          return ctx.call(videoViewTimetableService, {
+            sent: hostNow(),
+            segments: [...table.segments],
+            to: table.to,
+            frame: { x: box?.left ?? 0, y: box?.top ?? 0, width: box?.width ?? 0, height: box?.height ?? 0 },
+          });
+        },
+        close: () => ctx.call(videoViewCloseService, {}),
+      },
+      (reason) => ctx.logger.warn(`The native video layer of "${route.id}" failed: the canvas shows its videos`, reason),
+    );
+    const stopView = ctx.state.watch(videoViewState, ({ entries }) => routeLayer.view(entries.get('view')));
+    /** The distance a presented state gives, as the frames follow it: else `held` holds. */
+    const distanceOf = (shown: ReturnType<typeof presentation.at>, held: number) =>
+      shown.status === 'available' && shown.sessionId === session
+        ? Math.max(0, shown.distance - startDistance)
+        : Number.isNaN(held)
+          ? 0
+          : held;
+    // With every physics batch the layer gets the video time as far as the presented state is known.
+    const stopBatches = ctx.events.subscribe(physicsStateBatchEvent, ({ payload }) => {
+      const newest = payload.samples.at(-1)?.at;
+      if (newest === undefined || !routeLayer.open) return;
+      const to = newest + PRESENTATION_DEFAULTS.renderDelayMs;
+      const held = shownDistance;
+      routeLayer.timetable((time) => distanceOf(presentation.at(time), held), Math.min(hostNow(), to), to);
+    });
+    let nativeSaid = false;
+    let outputSaid = '';
+    /** Whether the layer showed the video in the last frame: the canvas then takes over at once. */
+    let layerShown = false;
+
     let shownDistance = Number.NaN;
     let shownVideo = '';
     let hint = '';
@@ -358,13 +450,24 @@ function useRouteWorld(ctx: UiContext, route: RiddenRoute) {
       }
 
       let visible = false;
+      let onLayer = false;
       if (decodes) {
         const wanted = videosToOpen(videos, distance, speed);
         const keys = new Set(wanted.map(({ key }) => key));
-        for (const key of [...opened.keys()]) if (!keys.has(key)) close(key);
+        // The reader of the piece the layer is fed stays open while it is.
+        for (const key of [...opened.keys()]) if (!keys.has(key) && key !== routeLayer.piece) close(key);
         for (const window of wanted) if (!opened.has(window.key)) open(window);
+        const output = routeLayer.frame(videos, distance, speed, time, (window) => {
+          const entry = opened.get(window.key);
+          return entry?.player && !entry.failed ? entry.remote : undefined;
+        });
+        onLayer = output.layer;
+        if (routeLayer.open !== nativeSaid) {
+          nativeSaid = routeLayer.open;
+          setNative(nativeSaid);
+        }
         const target = videoCanvas.current;
-        if (now.showing === 'video' && target) {
+        if (now.showing === 'video' && target && output.canvas) {
           const entry = opened.get(now.window.key);
           const picture = entry?.player?.frameAt(now.time);
           if (picture && picture !== drawn) {
@@ -387,13 +490,33 @@ function useRouteWorld(ctx: UiContext, route: RiddenRoute) {
             ctx.logger.warn(`The video "${now.window.placed.stretch.offer}" of "${route.id}" stopped: the road shows there`, entry.player.error);
           }
         }
-        if (target) target.style.opacity = visible ? '1' : '0';
-        measure.frame(distance, time, now.showing === 'video' ? now.window.key : undefined, now.showing === 'video' && drawnFor === now.window);
+        // Where the layer shows the video the canvas shows nothing; where it hands over at a cut, the
+        // canvas holds the picture at once, without a fade.
+        const onCanvas = visible && !onLayer;
+        if (target) {
+          target.style.transition = onCanvas && layerShown ? 'none' : FADE;
+          target.style.opacity = onCanvas ? '1' : '0';
+        }
+        // The road above the layer fades out where the layer shows the video.
+        if (canvas.current) canvas.current.style.opacity = onLayer ? '0' : '1';
+        const said = onLayer ? 'layer' : onCanvas ? 'canvas' : 'road';
+        if (element && said !== outputSaid) {
+          outputSaid = said;
+          element.setAttribute('data-output', said);
+        }
+        layerShown = onLayer;
+        measure.frame(
+          distance,
+          time,
+          now.showing === 'video' ? now.window.key : undefined,
+          now.showing === 'video' && (onLayer || drawnFor === now.window),
+        );
       }
-      if (visible) seenSince ??= time;
+      const seen = visible || onLayer;
+      if (seen) seenSince ??= time;
       else seenSince = undefined;
       // Under a video seen for longer than its fade the road needs no drawing.
-      if (!visible || time - (seenSince ?? time) < ROUTE_VIDEOS.fade * 1000 + 100) view?.draw(distance);
+      if (!seen || time - (seenSince ?? time) < ROUTE_VIDEOS.fade * 1000 + 100) view?.draw(distance);
 
       if (distance !== shownDistance) {
         shownDistance = distance;
@@ -415,6 +538,9 @@ function useRouteWorld(ctx: UiContext, route: RiddenRoute) {
     return () => {
       stopFrames();
       stopWatching();
+      stopView();
+      stopBatches();
+      routeLayer.dispose();
       presentation.dispose();
       view?.dispose();
       for (const key of [...opened.keys()]) close(key);
@@ -423,7 +549,10 @@ function useRouteWorld(ctx: UiContext, route: RiddenRoute) {
     };
   }, [ctx, route, placed]);
 
-  return { area, canvas, videoCanvas, finished, hint: hintShown };
+  // Where the layer is open, the page is transparent down to it; the road above it stays opaque.
+  useEffect(() => (native && area.current ? seeThrough(area.current) : undefined), [native]);
+
+  return { area, canvas, videoCanvas, finished, hint: hintShown, native };
 }
 
 /** What the hint says: how far the next video is, or that the video ends soon (ADRs 0155, 0157). */
@@ -458,7 +587,7 @@ const OVERLAY = {
 
 function RouteWorld({ ctx, route }: { readonly ctx: UiContext; readonly route: RiddenRoute }) {
   const text = useMessages(ctx, messages);
-  const { area, canvas, videoCanvas, finished, hint } = useRouteWorld(ctx, route);
+  const { area, canvas, videoCanvas, finished, hint, native } = useRouteWorld(ctx, route);
   const language = useLanguage(ctx);
   return (
     <div
@@ -467,13 +596,20 @@ function RouteWorld({ ctx, route }: { readonly ctx: UiContext; readonly route: R
       data-route={route.id}
       data-route-title={route.title}
       data-route-length={route.track.length.toFixed(1)}
-      style={{ position: 'absolute', inset: 0, background: 'rgb(204 224 240)' }}
+      style={{ position: 'absolute', inset: 0, background: native ? 'transparent' : 'rgb(204 224 240)' }}
     >
       <canvas
         ref={canvas}
         role="img"
         aria-label={text.road(route.title)}
-        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block' }}
+        style={{
+          position: 'absolute',
+          inset: 0,
+          width: '100%',
+          height: '100%',
+          display: 'block',
+          transition: FADE,
+        }}
       />
       <canvas
         ref={videoCanvas}
@@ -486,7 +622,7 @@ function RouteWorld({ ctx, route }: { readonly ctx: UiContext; readonly route: R
           display: 'block',
           objectFit: 'cover',
           opacity: 0,
-          transition: `opacity ${ROUTE_VIDEOS.fade}s linear`,
+          transition: FADE,
           pointerEvents: 'none',
         }}
       />

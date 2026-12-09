@@ -20,10 +20,10 @@ Since ADR 0154 a route of ridrs Scenic, such as the Ötztaler Radmarathon, is ri
 
 - The Ötztaler is ridden in its videos where Scenic has them and on the road between, offline once the downloads are done.
 - Starting a ride inside a stretch shows the road for a moment until the video's first frame is decoded; on the way into a stretch the video is open long before.
-- The route world shows a video's frames as the canvas gets them: an HDR video is shown as the browser maps it, without the video world's HDR canvas or its native layer (ADR 0144), and a package's refined stretches (ADR 0109) are not used here.
+- The route world shows a video's frames as the canvas gets them: an HDR video is shown as the browser maps it, without the video world's HDR canvas or its native layer (ADR 0144), and a package's refined stretches (ADR 0109) are not used here. Since [ADR 0158](0158-the-route-world-shows-its-videos-by-the-native-layer.md) the native layer shows them on the Mac.
 - A video whose GPS leaves the route for a while plays on through it; since ADR 0157 such jumps are gaps of the road.
 
 ## Open
 
 - Sound across a cut between two videos.
-- Whether the route world should use the native video layer (ADR 0144) on macOS.
+- ~~Whether the route world should use the native video layer (ADR 0144) on macOS.~~ It does: [ADR 0158](0158-the-route-world-shows-its-videos-by-the-native-layer.md).

@@ -29,7 +29,15 @@
     },
     "state": [
       "app.language",
-      "route.offer"
+      "route.offer",
+      "world.video-view"
+    ],
+    "calls": [
+      "world.video-view.open",
+      "world.video-view.samples",
+      "world.video-view.timetable",
+      "world.video-view.flush",
+      "world.video-view.close"
     ]
   }
 }

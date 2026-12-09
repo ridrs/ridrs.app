@@ -172,6 +172,12 @@ import {
   videoInterpolatorCapability,
   videoRefinementState,
   videoRefineService,
+  videoViewCloseService,
+  videoViewFlushService,
+  videoViewOpenService,
+  videoViewSamplesService,
+  videoViewState,
+  videoViewTimetableService,
   workoutFinishedEvent,
   workoutHaltChangedEvent,
   workoutIntensityChangedEvent,
@@ -260,6 +266,8 @@ const CAPABILITIES: readonly CapabilityContract[] = [
 
 /** Every app state topic the host knows (ADR 0068): owned and watched beside the bus. */
 const STATES: readonly StateDefinition[] = [
+  // The native video layer (ADR 0144, 0158): no provider here, the worlds draw in their canvas.
+  videoViewState,
   appLanguageState,
   trainerShiftingState,
   trainerFreewheelState,
@@ -297,6 +305,12 @@ const STATES: readonly StateDefinition[] = [
 
 /** Every service the host knows (ADR 0068): provided and called beside the bus. */
 const SERVICES: readonly ServiceDefinition[] = [
+  // The native video layer (ADR 0144, 0158): no provider here, a call rejects.
+  videoViewCloseService,
+  videoViewFlushService,
+  videoViewOpenService,
+  videoViewSamplesService,
+  videoViewTimetableService,
   appLanguageSetService,
   trainerShiftingSetService,
   trainerFreewheelSetService,

@@ -9,5 +9,6 @@ Checks with real hardware that the automated tests cannot cover: a real trainer,
 - [Virtual Speed](virtual-speed.md)
 - [Climbs and Descents](climbs-and-descents.md)
 - [Smooth Rendering](smooth-rendering.md)
+- [Route Videos on the Native Layer](route-videos-on-the-native-layer.md)
 - [Recording, Replay and FIT Export](recording-and-replay.md)
 - [Trainer Control](trainer-control.md)

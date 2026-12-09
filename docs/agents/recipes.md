@@ -19,10 +19,12 @@ A contract defined in `@ridrs/contracts` (or a shared package) is only known to 
 |---|---|---|
 | native app | `apps/native/src/compose.ts` | `CAPABILITIES`, `RIDRS_EVENTS`, `STATES`, `SERVICES` |
 | headless app | `apps/headless/src/main.ts` | `CAPABILITIES`, `EVENTS`, `STATES`, `SERVICES` |
-| Cucumber world | `tests/support/world.ts` | the capability list in the constructor, `PHASE_3_EVENTS`, `TEST_STATES` |
+| Cucumber world | `tests/support/world.ts` | the capability list in the constructor, `PHASE_3_EVENTS`, `TEST_STATES`, `TEST_SERVICES` |
 | physics unit tests | `tests/unit/physics-plugins.test.ts` | only for physics capabilities |
 
 Search for an existing contract of the same kind (for example `metricCadenceCapability`) to find every place.
+
+The same holds for an existing contract that a plugin starts to use: a host that loads the plugin blocks it when the plugin's manifest names a state topic or service the host does not list, even one that has no provider there (`unknown-state`, `unknown-service`). A UI plugin is then simply not mounted.
 
 ## A New Scenario
 

@@ -210,6 +210,12 @@ import {
   videoInterpolatorCapability,
   videoRefinementState,
   videoRefineService,
+  videoViewCloseService,
+  videoViewFlushService,
+  videoViewOpenService,
+  videoViewSamplesService,
+  videoViewState,
+  videoViewTimetableService,
   workoutFinishedEvent,
   workoutHaltChangedEvent,
   workoutIntensityChangedEvent,
@@ -341,6 +347,8 @@ const testOfferSchema = z
   .strict();
 const testOfferState = defineState('test.offer', testOfferSchema);
 const TEST_STATES: readonly StateDefinition[] = [
+  // The native video layer (ADR 0144, 0158): no provider here, the worlds draw in their canvas.
+  videoViewState,
   appLanguageState,
   trainerShiftingState,
   trainerFreewheelState,
@@ -383,6 +391,12 @@ const TEST_STATES: readonly StateDefinition[] = [
 
 /** Services of ridrs and of the scenarios of ADR 0068. */
 const TEST_SERVICES: readonly ServiceDefinition[] = [
+  // The native video layer (ADR 0144, 0158): no provider here, a call rejects.
+  videoViewCloseService,
+  videoViewFlushService,
+  videoViewOpenService,
+  videoViewSamplesService,
+  videoViewTimetableService,
   appLanguageSetService,
   trainerShiftingSetService,
   trainerFreewheelSetService,

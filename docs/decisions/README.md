@@ -173,5 +173,6 @@ How the decisions fit together, phase by phase and workstream by workstream: [ho
 | 0154 | [A Route World That Rides a GPX as a Road in 3D](0154-a-route-world-that-rides-a-gpx-as-a-road.md) | proposed |
 | 0155 | [Videos Play Along a GPX Route, the Road Between Them](0155-videos-play-along-a-gpx-route.md) | proposed |
 | 0157 | [A Video That Jumps Leaves the Jump to the Road](0157-a-video-that-jumps-leaves-the-jump-to-the-road.md) | proposed |
+| 0158 | [The Route World Shows Its Videos by the Native Layer](0158-the-route-world-shows-its-videos-by-the-native-layer.md) | proposed |
 
 ★ The number is used twice; see above.
