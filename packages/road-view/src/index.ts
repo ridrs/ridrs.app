@@ -8,4 +8,5 @@
  * draws it with WebGL 2 and gives nothing where there is none.
  */
 export * from './geometry.ts';
+export * from './line.ts';
 export * from './renderer.ts';

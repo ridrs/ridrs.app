@@ -8,6 +8,9 @@ import {
   type Mesh,
   multiply,
   perspective,
+  plainAt,
+  plainMesh,
+  ROAD,
   RoadWindow,
 } from './geometry.ts';
 
@@ -20,16 +23,28 @@ export const VIEW = Object.freeze({
   fog: 1400,
 });
 
+/** As `groundAt`: the ground's outer edges and the plain lie at the frame's plain. */
 const ROAD_VERTEX = `#version 300 es
 in vec3 position;
 in vec3 colour;
+in vec3 right;
+in float ground;
 uniform mat4 viewProjection;
+uniform float plain;
 out vec3 shade;
 out vec3 place;
 void main() {
+  vec3 p = position;
+  if (ground == 2.0) {
+    p.y = plain;
+  } else if (ground != 0.0) {
+    float height = max(0.0, p.y + ${ROAD.groundBelow.toFixed(4)} - plain);
+    float out_ = ground * (${ROAD.ground.toFixed(4)} + height * ${ROAD.bankRun.toFixed(4)});
+    p = vec3(p.x + right.x * out_, plain, p.z + right.z * out_);
+  }
   shade = colour;
-  place = position;
-  gl_Position = viewProjection * vec4(position, 1.0);
+  place = p;
+  gl_Position = viewProjection * vec4(p, 1.0);
 }`;
 
 const ROAD_FRAGMENT = `#version 300 es
@@ -108,26 +123,51 @@ export function createRoadView(canvas: HTMLCanvasElement, track: Track): RoadVie
   const road = compile(gl, ROAD_VERTEX, ROAD_FRAGMENT);
   const sky = compile(gl, SKY_VERTEX, SKY_FRAGMENT);
   const skyVao = gl.createVertexArray();
-  const roadVao = gl.createVertexArray();
-  const positions = gl.createBuffer();
-  const colours = gl.createBuffer();
-  gl.bindVertexArray(roadVao);
-  for (const [buffer, name] of [
-    [positions, 'position'],
-    [colours, 'colour'],
-  ] as const) {
-    const location = gl.getAttribLocation(road, name);
-    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    gl.enableVertexAttribArray(location);
-    gl.vertexAttribPointer(location, 3, gl.FLOAT, false, 0, 0);
-  }
-  gl.bindVertexArray(null);
+  /** A vertex array with a buffer for each of a mesh's attributes. */
+  const meshArray = () => {
+    const vao = gl.createVertexArray();
+    const buffers = {
+      positions: gl.createBuffer(),
+      colours: gl.createBuffer(),
+      rights: gl.createBuffer(),
+      grounds: gl.createBuffer(),
+    };
+    gl.bindVertexArray(vao);
+    for (const [buffer, name, size] of [
+      [buffers.positions, 'position', 3],
+      [buffers.colours, 'colour', 3],
+      [buffers.rights, 'right', 3],
+      [buffers.grounds, 'ground', 1],
+    ] as const) {
+      const location = gl.getAttribLocation(road, name);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      gl.enableVertexAttribArray(location);
+      gl.vertexAttribPointer(location, size, gl.FLOAT, false, 0, 0);
+    }
+    gl.bindVertexArray(null);
+    const upload = (next: Mesh) => {
+      for (const key of ['positions', 'colours', 'rights', 'grounds'] as const) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffers[key]);
+        gl.bufferData(gl.ARRAY_BUFFER, next[key], gl.STATIC_DRAW);
+      }
+    };
+    const dispose = () => {
+      for (const buffer of Object.values(buffers)) gl.deleteBuffer(buffer);
+      gl.deleteVertexArray(vao);
+    };
+    return { vao, upload, dispose };
+  };
+  const roadArray = meshArray();
+  const plainArray = meshArray();
+  const plain = plainMesh();
+  plainArray.upload(plain);
   const uniform = (program: WebGLProgram, name: string) => gl.getUniformLocation(program, name);
   const roadUniforms = {
     viewProjection: uniform(road, 'viewProjection'),
     eye: uniform(road, 'eye'),
     horizon: uniform(road, 'horizon'),
     fog: uniform(road, 'fog'),
+    plain: uniform(road, 'plain'),
   };
   const skyUniforms = { horizon: uniform(sky, 'horizon'), zenith: uniform(sky, 'zenith') };
 
@@ -136,10 +176,7 @@ export function createRoadView(canvas: HTMLCanvasElement, track: Track): RoadVie
 
   const upload = (next: Mesh) => {
     mesh = next;
-    gl.bindBuffer(gl.ARRAY_BUFFER, positions);
-    gl.bufferData(gl.ARRAY_BUFFER, next.positions, gl.STATIC_DRAW);
-    gl.bindBuffer(gl.ARRAY_BUFFER, colours);
-    gl.bufferData(gl.ARRAY_BUFFER, next.colours, gl.STATIC_DRAW);
+    roadArray.upload(next);
   };
 
   const fit = () => {
@@ -180,14 +217,16 @@ export function createRoadView(canvas: HTMLCanvasElement, track: Track): RoadVie
       gl.uniform3fv(roadUniforms.eye, camera.eye);
       gl.uniform3fv(roadUniforms.horizon, COLOURS.horizon);
       gl.uniform1f(roadUniforms.fog, VIEW.fog);
-      gl.bindVertexArray(roadVao);
+      gl.uniform1f(roadUniforms.plain, plainAt(track, built.origin, Math.max(0, distance)));
+      gl.bindVertexArray(plainArray.vao);
+      gl.drawArrays(gl.TRIANGLES, 0, plain.count);
+      gl.bindVertexArray(roadArray.vao);
       gl.drawArrays(gl.TRIANGLES, 0, mesh?.count ?? 0);
       gl.bindVertexArray(null);
     },
     dispose() {
-      gl.deleteBuffer(positions);
-      gl.deleteBuffer(colours);
-      gl.deleteVertexArray(roadVao);
+      roadArray.dispose();
+      plainArray.dispose();
       gl.deleteVertexArray(skyVao);
       gl.deleteProgram(road);
       gl.deleteProgram(sky);

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { EARTH_RADIUS, placeAt, type Track } from '@ridrs/ride';
+import { EARTH_RADIUS, type Track } from '@ridrs/ride';
+import { lineOf } from './line.ts';
 
 /**
  * The road and its surroundings in metres, in a local frame around an origin on the route: x to
@@ -42,17 +43,21 @@ export const ROAD = Object.freeze({
   postEvery: 1000,
   /** m the eye is above the road. */
   eyeHeight: 1.6,
-  /** m ahead of the eye the camera looks at, averaged so curves turn the view softly. */
-  lookAhead: [20, 35, 50, 65] as readonly number[],
+  /** m ahead of the eye the camera looks at, every 5 m, averaged so curves turn the view softly. */
+  lookAhead: [20, 25, 30, 35, 40, 45, 50, 55, 60, 65] as readonly number[],
   /** m above the road at the points the camera looks at. */
   lookHeight: 1.2,
-  /** m between two cross sections of the road. */
+  /** m between two cross sections of the road, on the route's grid from its start. */
   step: 2,
+  /** °/m the line turns beyond which a cross section is kept every metre instead. */
+  curve: 0.25,
   /** m of road drawn behind the rider and ahead. */
   behind: 60,
   ahead: 1500,
   /** m the rider may move before the road is built anew around them. */
   rebuildAfter: 300,
+  /** m of the next road built ahead in a frame, so that no frame builds the whole road. */
+  slice: 150,
 });
 
 export const COLOURS = Object.freeze({
@@ -82,9 +87,9 @@ export function toLocal(
   return [east, elevation - origin.elevation, -north];
 }
 
-/** The route's place at `distance` in the frame of `origin`. */
+/** The road's line at `distance` in the frame of `origin`: the GPX smoothed (ADR 0160). */
 export function pointAt(track: Track, origin: Origin, distance: number): Vec3 {
-  const place = placeAt(track, distance);
+  const place = lineOf(track).at(distance);
   return toLocal(origin, place.latitude, place.longitude, place.elevation);
 }
 
@@ -95,52 +100,68 @@ export interface Section {
   readonly right: Vec3;
 }
 
+/** The cross section at `distance`: its right vector horizontal, across the line's direction there. */
+export function sectionAt(track: Track, origin: Origin, distance: number): Section {
+  const [east, north] = lineOf(track).heading(distance);
+  // Forward is (east, -north) in x and z; turned a quarter to the right, seen from above: (north, east).
+  return { distance, centre: pointAt(track, origin, distance), right: [north, 0, east] };
+}
+
 /**
- * Cross sections every `ROAD.step` m from `from` to `to`, within the route. The right vector is
- * horizontal, across the direction from the section before to the one after.
+ * Cross sections from `from` to `to`, within the route, on the route's grid (ADR 0160): at every
+ * `ROAD.step` m from its start, and every metre where the line turns more than `ROAD.curve`°/m;
+ * at its end too. Which distances get one depends only on the route, so a road built anew from
+ * elsewhere has the same cross sections where it reaches.
  */
 export function sections(track: Track, origin: Origin, from: number, to: number): Section[] {
+  const line = lineOf(track);
   const start = Math.max(0, from);
   const end = Math.min(track.length, to);
   const distances: number[] = [];
-  for (let d = start; d < end; d += ROAD.step) distances.push(d);
-  distances.push(end);
-  const centres = distances.map((d) => pointAt(track, origin, d));
-  return centres.map((centre, i) => {
-    const a = centres[Math.max(0, i - 1)] as Vec3;
-    const b = centres[Math.min(centres.length - 1, i + 1)] as Vec3;
-    let dx = b[0] - a[0];
-    let dz = b[2] - a[2];
-    const length = Math.hypot(dx, dz);
-    if (length < 1e-9) {
-      dx = 0;
-      dz = -1;
-    } else {
-      dx /= length;
-      dz /= length;
-    }
-    // Forward (dx, dz) turned a quarter to the right, seen from above with y up: (-dz, dx).
-    return { distance: distances[i] as number, centre, right: [-dz, 0, dx] as Vec3 };
-  });
+  for (let k = Math.ceil(start); k <= end; k += 1) {
+    if (k % ROAD.step === 0 || line.turn(k) > ROAD.curve) distances.push(k);
+  }
+  if (end === track.length && distances.at(-1) !== end && end >= start) distances.push(end);
+  return distances.map((distance) => sectionAt(track, origin, distance));
 }
 
-/** Triangles with a colour per vertex: 3 numbers each in `positions` and `colours`. */
+/**
+ * Triangles with a colour per vertex: 3 numbers each in `positions`, `colours` and `rights`, one
+ * in `grounds`. A vertex with a `grounds` of 0 lies where `positions` says. One of -1 or 1 is the
+ * outer edge of the ground on that side of the road and 2 lies on the plain: the renderer places
+ * those at the plain's height of the frame (`groundAt`), so the plain follows the rider without
+ * building the road anew.
+ */
 export interface Mesh {
   readonly positions: Float32Array;
   readonly colours: Float32Array;
+  /** The road's right vector at the vertex's cross section. */
+  readonly rights: Float32Array;
+  readonly grounds: Float32Array;
   /** How many vertices. */
   readonly count: number;
 }
 
+const NONE: Vec3 = [0, 0, 0];
+
 class MeshBuilder {
   private readonly positions: number[] = [];
   private readonly colours: number[] = [];
+  private readonly rights: number[] = [];
+  private readonly grounds: number[] = [];
 
-  /** A quad from four corners in order around it, as two triangles. */
-  quad(a: Vec3, b: Vec3, c: Vec3, d: Vec3, colour: Vec3): void {
-    for (const corner of [a, b, c, a, c, d]) {
-      this.positions.push(...corner);
+  /** A quad from four corners in order around it, as two triangles; each corner's right and ground. */
+  quad(
+    corners: readonly [Vec3, Vec3, Vec3, Vec3],
+    colour: Vec3,
+    rights: readonly [Vec3, Vec3, Vec3, Vec3] = [NONE, NONE, NONE, NONE],
+    grounds: readonly [number, number, number, number] = [0, 0, 0, 0],
+  ): void {
+    for (const i of [0, 1, 2, 0, 2, 3] as const) {
+      this.positions.push(...corners[i]);
       this.colours.push(...colour);
+      this.rights.push(...rights[i]);
+      this.grounds.push(grounds[i]);
     }
   }
 
@@ -148,6 +169,8 @@ class MeshBuilder {
     return {
       positions: new Float32Array(this.positions),
       colours: new Float32Array(this.colours),
+      rights: new Float32Array(this.rights),
+      grounds: new Float32Array(this.grounds),
       count: this.positions.length / 3,
     };
   }
@@ -172,10 +195,12 @@ function band(
     const a = all[i] as Section;
     const b = all[i + 1] as Section;
     mesh.quad(
-      across(a, left, above),
-      across(a, right, above),
-      across(b, right, above),
-      across(b, left, above),
+      [
+        across(a, left, above),
+        across(a, right, above),
+        across(b, right, above),
+        across(b, left, above),
+      ],
       colour,
     );
   }
@@ -190,10 +215,12 @@ function dashes(mesh: MeshBuilder, all: readonly Section[]) {
     const b = all[i + 1] as Section;
     if (((a.distance + b.distance) / 2) % period < ROAD.dash) {
       mesh.quad(
-        across(a, -half, ROAD.lineAbove),
-        across(a, half, ROAD.lineAbove),
-        across(b, half, ROAD.lineAbove),
-        across(b, -half, ROAD.lineAbove),
+        [
+          across(a, -half, ROAD.lineAbove),
+          across(a, half, ROAD.lineAbove),
+          across(b, half, ROAD.lineAbove),
+          across(b, -half, ROAD.lineAbove),
+        ],
         COLOURS.line,
       );
     }
@@ -210,12 +237,12 @@ function post(mesh: MeshBuilder, section: Section) {
     base[1] + height,
     base[2] + section.right[2] * offset,
   ];
-  mesh.quad(corner(-half, 0), corner(half, 0), corner(half, 0.8), corner(-half, 0.8), COLOURS.post);
   mesh.quad(
-    corner(-half, 0.8),
-    corner(half, 0.8),
-    corner(half, 1),
-    corner(-half, 1),
+    [corner(-half, 0), corner(half, 0), corner(half, 0.8), corner(-half, 0.8)],
+    COLOURS.post,
+  );
+  mesh.quad(
+    [corner(-half, 0.8), corner(half, 0.8), corner(half, 1), corner(-half, 1)],
     COLOURS.postTop,
   );
 }
@@ -234,58 +261,92 @@ export function postsBetween(from: number, to: number): number[] {
 }
 
 /**
- * The ground on one side of the road (`side` -1 left, 1 right): from the road's edge it falls to
- * the plain over `ROAD.ground` m and `ROAD.bankRun` m more for every m the road is above the
- * plain, so a road high above it runs on a ridge rather than in the air.
+ * Where a vertex of the ground lies once the plain is at the height `plain` (the renderer's
+ * vertex shader does the same). The outer edge of the ground on a side (`ground` -1 left, 1 right)
+ * lies on the plain, `ROAD.ground` m out from the road's edge and `ROAD.bankRun` m more for every
+ * m the road is above the plain, so a road high above it runs on a ridge rather than in the air.
  */
-function bank(mesh: MeshBuilder, all: readonly Section[], side: -1 | 1, plain: number) {
-  const edge = ROAD.width / 2;
-  const outer = (section: Section): Vec3 => {
-    const height = Math.max(0, section.centre[1] - plain);
-    const [x, , z] = across(section, side * (edge + ROAD.ground + height * ROAD.bankRun), 0);
-    return [x, plain, z];
-  };
+export function groundAt(position: Vec3, right: Vec3, ground: number, plain: number): Vec3 {
+  if (ground === 0) return position;
+  if (ground === 2) return [position[0], plain, position[2]];
+  const height = Math.max(0, position[1] + ROAD.groundBelow - plain);
+  const out = ground * (ROAD.ground + height * ROAD.bankRun);
+  return [position[0] + right[0] * out, plain, position[2] + right[2] * out];
+}
+
+/** The ground on one side of the road (`side` -1 left, 1 right), from its edge down to the plain. */
+function bank(mesh: MeshBuilder, all: readonly Section[], side: -1 | 1) {
+  const edge = side * (ROAD.width / 2);
   for (let i = 0; i + 1 < all.length; i += 1) {
     const a = all[i] as Section;
     const b = all[i + 1] as Section;
-    const corners: [Vec3, Vec3, Vec3, Vec3] = [
-      across(a, side * edge, -ROAD.groundBelow),
-      outer(a),
-      outer(b),
-      across(b, side * edge, -ROAD.groundBelow),
-    ];
-    mesh.quad(...corners, COLOURS.ground);
+    const inA = across(a, edge, -ROAD.groundBelow);
+    const inB = across(b, edge, -ROAD.groundBelow);
+    mesh.quad(
+      [inA, inA, inB, inB],
+      COLOURS.ground,
+      [a.right, a.right, b.right, b.right],
+      [0, side, side, 0],
+    );
   }
 }
 
-/** The plain under the road: a square of `2 × ROAD.plain` m around the origin at the height `y`. */
-function plainAt(mesh: MeshBuilder, y: number) {
+/** The plain: a square of `2 × ROAD.plain` m around the frame's origin, at the plain's height. */
+export function plainMesh(): Mesh {
+  const mesh = new MeshBuilder();
   const r = ROAD.plain;
-  mesh.quad([-r, y, -r], [r, y, -r], [r, y, r], [-r, y, r], COLOURS.plain);
+  mesh.quad(
+    [
+      [-r, 0, -r],
+      [r, 0, -r],
+      [r, 0, r],
+      [-r, 0, r],
+    ],
+    COLOURS.plain,
+    undefined,
+    [2, 2, 2, 2],
+  );
+  return mesh.build();
 }
 
-/**
- * The road from `from` to `to` m in the frame of `origin`: a plain below its lowest point, the
- * ground falling away on either side, asphalt, edge and centre lines, km posts.
- */
-export function roadMesh(track: Track, origin: Origin, from: number, to: number): Mesh {
-  const all = sections(track, origin, from, to);
-  const mesh = new MeshBuilder();
+/** The road along consecutive cross sections: the ground either side, asphalt, edge and centre lines. */
+function road(mesh: MeshBuilder, all: readonly Section[]) {
   const edge = ROAD.width / 2;
-  const plain = Math.min(...all.map((section) => section.centre[1])) - ROAD.plainBelow;
-  plainAt(mesh, plain);
-  bank(mesh, all, -1, plain);
-  bank(mesh, all, 1, plain);
+  bank(mesh, all, -1);
+  bank(mesh, all, 1);
   band(mesh, all, -edge, edge, 0, COLOURS.asphalt);
   const inner = edge - ROAD.edgeLineInset;
   band(mesh, all, -inner - ROAD.lineWidth, -inner, ROAD.lineAbove, COLOURS.line);
   band(mesh, all, inner, inner + ROAD.lineWidth, ROAD.lineAbove, COLOURS.line);
   dashes(mesh, all);
+}
+
+/**
+ * The road from `from` to `to` m in the frame of `origin`: the ground falling away on either side
+ * to the plain, asphalt, edge and centre lines, km posts. The plain is `plainMesh`.
+ */
+export function roadMesh(track: Track, origin: Origin, from: number, to: number): Mesh {
+  const mesh = new MeshBuilder();
+  road(mesh, sections(track, origin, from, to));
   for (const d of postsBetween(Math.max(0, from), Math.min(track.length, to))) {
-    const [at] = sections(track, origin, d, d + ROAD.step);
-    if (at) post(mesh, at);
+    post(mesh, sectionAt(track, origin, d));
   }
   return mesh.build();
+}
+
+/**
+ * The plain's height in the frame of `origin` for the rider at `distance`: `ROAD.plainBelow` m
+ * below the lowest point of the road drawn around them, from `ROAD.behind` m behind to the
+ * farthest road ahead. It moves with the rider without a jump.
+ */
+export function plainAt(track: Track, origin: Origin, distance: number): number {
+  const line = lineOf(track);
+  const from = Math.max(0, Math.min(track.length, distance - ROAD.behind));
+  const to = Math.max(from, Math.min(track.length, distance + ROAD.ahead + ROAD.rebuildAfter));
+  let lowest = Math.min(line.at(from).elevation, line.at(to).elevation);
+  for (let k = Math.ceil(from); k <= to; k += 1)
+    lowest = Math.min(lowest, line.sample(k).elevation);
+  return lowest - origin.elevation - ROAD.plainBelow;
 }
 
 /** Where the camera is and where it looks, in the frame of `origin`. */
@@ -295,26 +356,22 @@ export interface Camera {
 }
 
 /**
- * The camera of the rider at `distance`: `ROAD.eyeHeight` m above the road, looking at the mean
- * of the road's points `ROAD.lookAhead` m ahead (`ROAD.lookHeight` m above them). At the route's
- * end it looks on along its last direction.
+ * The camera of the rider at `distance`: `ROAD.eyeHeight` m above the road's line, looking at the
+ * mean of the line's points `ROAD.lookAhead` m ahead (`ROAD.lookHeight` m above them). On the
+ * smoothed line it turns and tilts without a jerk. At the route's end it looks on along the
+ * line's last direction, level.
  */
 export function cameraAt(track: Track, origin: Origin, distance: number): Camera {
   const at = pointAt(track, origin, distance);
   const eye: Vec3 = [at[0], at[1] + ROAD.eyeHeight, at[2]];
+  const end = pointAt(track, origin, track.length);
+  const [east, north] = lineOf(track).heading(track.length);
   const ahead = ROAD.lookAhead.map((m) => {
     const d = distance + m;
     if (d <= track.length) return pointAt(track, origin, d);
     // Beyond the end the route goes on straight and level.
-    const end = pointAt(track, origin, track.length);
-    const before = pointAt(track, origin, Math.max(0, track.length - ROAD.step));
-    const length = Math.hypot(end[0] - before[0], end[2] - before[2]) || 1;
     const over = d - track.length;
-    return [
-      end[0] + ((end[0] - before[0]) / length) * over,
-      end[1],
-      end[2] + ((end[2] - before[2]) / length) * over,
-    ] as Vec3;
+    return [end[0] + east * over, end[1], end[2] - north * over] as Vec3;
   });
   const mean = (k: 0 | 1 | 2) => ahead.reduce((sum, p) => sum + p[k], 0) / ahead.length;
   return { eye, target: [mean(0), mean(1) + ROAD.lookHeight, mean(2)] };
@@ -389,39 +446,134 @@ export function project(matrix: Mat4, point: Vec3): Vec3 | undefined {
   ];
 }
 
+/** A road built for the rider from `at` m on: valid until they moved `ROAD.rebuildAfter` m. */
+interface BuiltRoad {
+  readonly at: number;
+  readonly origin: Origin;
+  /** m of the route the road reaches from and to. */
+  readonly from: number;
+  readonly to: number;
+  readonly mesh: Mesh;
+}
+
 /**
- * What the road view keeps around the rider: the road from `ROAD.behind` m behind to `ROAD.ahead`
- * m ahead, in a frame whose origin is where it was built. It is built anew once the rider moved
- * `ROAD.rebuildAfter` m from there, or went back behind its start.
+ * The road for the rider from `at` m on, built a slice at a time: from `ROAD.behind` m behind to
+ * `ROAD.ahead + ROAD.rebuildAfter` m ahead, its ends on the route's grid.
  */
-export class RoadWindow {
-  private built: { readonly at: number; readonly origin: Origin; readonly mesh: Mesh } | undefined;
+class RoadBuilder {
+  readonly origin: Origin;
+  readonly from: number;
+  readonly to: number;
+  private readonly mesh = new MeshBuilder();
+  private cursor: number;
+  private last: Section | undefined;
+  private result: Mesh | undefined;
 
-  constructor(private readonly track: Track) {}
-
-  /** The window for `distance`, and whether it was built anew for it. */
-  at(distance: number): {
-    readonly origin: Origin;
-    readonly mesh: Mesh;
-    readonly rebuilt: boolean;
-  } {
-    const built = this.built;
-    if (built && distance >= built.at && distance - built.at < ROAD.rebuildAfter) {
-      return { origin: built.origin, mesh: built.mesh, rebuilt: false };
-    }
-    const place = placeAt(this.track, distance);
-    const origin = {
+  constructor(
+    private readonly track: Track,
+    readonly at: number,
+  ) {
+    const place = lineOf(track).at(Math.max(0, Math.min(track.length, at)));
+    this.origin = {
       latitude: place.latitude,
       longitude: place.longitude,
       elevation: place.elevation,
     };
-    const mesh = roadMesh(
-      this.track,
-      origin,
-      distance - ROAD.behind,
-      distance + ROAD.ahead + ROAD.rebuildAfter,
+    const grid = ROAD.step;
+    this.from = Math.max(0, Math.floor((at - ROAD.behind) / grid) * grid);
+    this.to = Math.min(
+      track.length,
+      Math.ceil((at + ROAD.ahead + ROAD.rebuildAfter) / grid) * grid,
     );
-    this.built = { at: distance, origin, mesh };
-    return { origin, mesh, rebuilt: true };
+    this.cursor = this.from;
+  }
+
+  get done(): boolean {
+    return this.result !== undefined;
+  }
+
+  /** Builds up to `metres` m more of the road; returns how many it built. */
+  work(metres: number): number {
+    if (this.result) return 0;
+    const start = this.cursor;
+    const end = Math.min(this.to, start + metres);
+    const fresh = sections(this.track, this.origin, start, end).filter(
+      ({ distance }) => this.last === undefined || distance > this.last.distance,
+    );
+    road(this.mesh, this.last ? [this.last, ...fresh] : fresh);
+    this.last = fresh.at(-1) ?? this.last;
+    for (const d of postsBetween(start, end)) {
+      if (d > start || start === this.from) post(this.mesh, sectionAt(this.track, this.origin, d));
+    }
+    this.cursor = end;
+    if (end >= this.to) this.result = this.mesh.build();
+    return end - start;
+  }
+
+  /** The road built in full, and how many m of it this call built. */
+  finish(): { readonly road: BuiltRoad; readonly built: number } {
+    const built = this.work(Number.POSITIVE_INFINITY);
+    const road = {
+      at: this.at,
+      origin: this.origin,
+      from: this.from,
+      to: this.to,
+      mesh: this.result as Mesh,
+    };
+    return { road, built };
+  }
+}
+
+/**
+ * What the road view keeps around the rider: the road from `ROAD.behind` m behind to `ROAD.ahead`
+ * m ahead, in a frame whose origin is where it was built. Once the rider moved `ROAD.rebuildAfter`
+ * m from there it changes to the next road, which it builds ahead meanwhile, `ROAD.slice` m a
+ * frame; only where the rider jumped, or went back behind its start, is a road built at once.
+ */
+export class RoadWindow {
+  private current: BuiltRoad | undefined;
+  private next: RoadBuilder | undefined;
+
+  constructor(private readonly track: Track) {}
+
+  /**
+   * The road for `distance`: whether it changed to another road for it, how many m of road this
+   * call built, and the m of the route it reaches from and to.
+   */
+  at(distance: number): {
+    readonly origin: Origin;
+    readonly mesh: Mesh;
+    readonly rebuilt: boolean;
+    readonly built: number;
+    readonly from: number;
+    readonly to: number;
+  } {
+    const valid = (road: { readonly at: number } | undefined) =>
+      road !== undefined && distance >= road.at && distance - road.at < ROAD.rebuildAfter;
+    let built = 0;
+    let rebuilt = false;
+    if (!valid(this.current)) {
+      const builder =
+        this.next && valid(this.next) ? this.next : new RoadBuilder(this.track, distance);
+      const finished = builder.finish();
+      this.current = finished.road;
+      built += finished.built;
+      this.next = undefined;
+      rebuilt = true;
+    }
+    const current = this.current as BuiltRoad;
+    const nextAt = current.at + ROAD.rebuildAfter;
+    if (nextAt < this.track.length && this.next?.at !== nextAt) {
+      this.next = new RoadBuilder(this.track, nextAt);
+    }
+    if (!rebuilt && this.next && !this.next.done) built += this.next.work(ROAD.slice);
+    return {
+      origin: current.origin,
+      mesh: current.mesh,
+      rebuilt,
+      built,
+      from: current.from,
+      to: current.to,
+    };
   }
 }

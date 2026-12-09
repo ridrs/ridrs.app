@@ -4,9 +4,12 @@ import { buildTrack, EARTH_RADIUS } from '@ridrs/ride';
 import { describe, expect, it } from 'vitest';
 import {
   cameraAt,
+  groundAt,
   lookAt,
   multiply,
   perspective,
+  plainAt,
+  plainMesh,
   postsBetween,
   project,
   ROAD,
@@ -52,31 +55,37 @@ describe('the road in the local frame', () => {
     expect(all[10]?.centre[1]).toBeCloseTo(1.5, 6);
   });
 
-  it('is 6 m of asphalt, its lines on it, ground beside on a plain, dashes 6 m on and 6 m off', () => {
+  it('is 6 m of asphalt, its lines on it, ground beside it, dashes 6 m on and 6 m off', () => {
     const mesh = roadMesh(TESTPASS, ORIGIN, 0, 24);
     expect(mesh.count).toBe(mesh.positions.length / 3);
     const xs = new Set<number>();
     for (let i = 0; i < mesh.count; i += 1)
       xs.add(Math.round((mesh.positions[i * 3] as number) * 1000) / 1000);
     const sorted = [...xs].sort((a, b) => a - b);
-    // On the road: asphalt, lines and dashes; beside it the ground from 33 m out; the plain's corners.
-    expect(sorted.filter((x) => Math.abs(x) < 10)).toEqual([
-      -3, -2.9, -2.75, -0.075, 0.075, 2.75, 2.9, 3,
-    ]);
-    expect(sorted.filter((x) => Math.abs(x) >= 10).every((x) => Math.abs(x) >= 33)).toBe(true);
-    expect([sorted[0], sorted.at(-1)]).toEqual([-6000, 6000]);
-    // The plain; 12 sections: 2 banks, asphalt, 2 edge lines = 5 bands of 12 quads; dashes on 0-6 and 12-18 m: 6 quads.
-    expect(mesh.count).toBe((1 + 5 * 12 + 6) * 6);
+    // On the road: asphalt, lines and dashes; the ground's outer edges start at the road's edge
+    // and are moved out to the plain by the renderer (`groundAt`).
+    expect(sorted).toEqual([-3, -2.9, -2.75, -0.075, 0.075, 2.75, 2.9, 3]);
+    // 12 sections: 2 banks, asphalt, 2 edge lines = 5 bands of 12 quads; dashes on 0-6 and 12-18 m: 6 quads.
+    expect(mesh.count).toBe((5 * 12 + 6) * 6);
+    expect(mesh.grounds.filter((g) => g !== 0).length).toBe(2 * 12 * 3);
+    // The plain is a square of its own.
+    const plain = plainMesh();
+    expect(plain.count).toBe(6);
+    expect(Math.max(...plain.positions)).toBe(6000);
   });
 
-  it('lays the plain 2 m below the lowest road and runs the ground down to it beside the road', () => {
-    // 600 m to 1000 m of the climb: the road from 45 m to 75 m above the origin, the plain at 43 m.
+  it('lays the plain 2 m below the lowest road around the rider and runs the ground down to it', () => {
+    // The rider at 660 m: the road from 600 m on, 45 m above the origin there, the plain at 43 m.
+    const plain = plainAt(TESTPASS, ORIGIN, 660);
+    expect(plain).toBeCloseTo(43, 4);
     const mesh = roadMesh(TESTPASS, ORIGIN, 600, 1000);
-    const at = (i: number) => [0, 1, 2].map((k) => mesh.positions[i * 3 + k] as number);
-    const all = Array.from({ length: mesh.count }, (_, i) => at(i));
-    expect(Math.min(...all.map(([, y]) => y as number))).toBeCloseTo(43, 4);
+    const vector = (array: Float32Array, i: number) =>
+      [0, 1, 2].map((k) => array[i * 3 + k] as number) as unknown as [number, number, number];
+    const all = Array.from({ length: mesh.count }, (_, i) =>
+      groundAt(vector(mesh.positions, i), vector(mesh.rights, i), mesh.grounds[i] as number, plain),
+    );
     // The outer edge of the ground: on the plain, 33 m out and 1.5 m more for each m the road is above it.
-    const outer = all.filter(([x]) => Math.abs(x as number) > 33.5 && Math.abs(x as number) < 1000);
+    const outer = all.filter(([x]) => Math.abs(x as number) > 33.5);
     expect(outer.length).toBeGreaterThan(0);
     for (const [x, y, z] of outer) {
       expect(y).toBeCloseTo(43, 4);

@@ -33,7 +33,7 @@ Start with the [architecture overview](architecture/overview.md): the layers of 
 
 - [Decisions](decisions/README.md): every Architecture Decision Record, with its status.
 - [File formats](formats/): the [recording](formats/ridrs-recording-v1.md), the [ride package](formats/ridrs-ride-v1.md), the [workout](formats/ridrs-workout-v1.md) and the [Scenic catalogue](formats/scenic-ride-catalog-v1.md).
-- [Research](research/): the [freewheel parameter study](research/freewheel-parameter-study.md) and the [descent pedalling study](research/descent-pedalling-study.md).
+- [Research](research/): the [freewheel parameter study](research/freewheel-parameter-study.md) the [descent pedalling study](research/descent-pedalling-study.md) and the [study of smooth GPX routes](research/smooth-gpx-routes-study.md).
 - [Manual checks](testing/manual-checks/README.md): what to check with real hardware, and what to record.
 - [Ideas](ideas/): proposals before their ADRs; each states its status at the top.
 - [Archive](archive/README.md): drafts that later work replaced.

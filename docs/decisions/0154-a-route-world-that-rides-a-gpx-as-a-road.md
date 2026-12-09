@@ -2,7 +2,7 @@
 
 # ADR 0154: A Route World That Rides a GPX as a Road in 3D
 
-Status: proposed on 2026-12-07, on the maintainer's request. Phase 2 of the plan `plans/routen-mit-videos.md` (kept outside the repository); follows [ADR 0153](0153-scenic-routes-ridden-by-their-gpx-in-the-list.md) (routes of the kind `route`) and builds on [ADR 0044](0044-ui-landscape-as-world-sensor-and-spatial-layer.md) (the world is the sensor) and [ADR 0093](0093-files-dropped-onto-the-window.md) (files dropped onto the window).
+Status: proposed on 2026-12-07, on the maintainer's request. Point 1 amended by [ADR 0160](0160-the-road-view-draws-a-smoothed-line.md): the road view draws a smoothed line, built ahead on the route's grid. Phase 2 of the plan `plans/routen-mit-videos.md` (kept outside the repository); follows [ADR 0153](0153-scenic-routes-ridden-by-their-gpx-in-the-list.md) (routes of the kind `route`) and builds on [ADR 0044](0044-ui-landscape-as-world-sensor-and-spatial-layer.md) (the world is the sensor) and [ADR 0093](0093-files-dropped-onto-the-window.md) (files dropped onto the window).
 
 ## Context
 
@@ -18,7 +18,7 @@ Since ADR 0153 a route of ridrs Scenic, such as the Ötztaler Radmarathon with i
 ## Consequences
 
 - The Ötztaler can be ridden on the trainer once Scenic serves its GPX (ADR 0153), and any GPX a rider has.
-- The gradient is only as good as the GPX's elevations: a GPX from a planner with coarse or noisy heights gives a jagged ride. video2gpx's `route-elevation` makes dense, smooth ones; ridrs does not smooth a route's heights itself.
+- The gradient is only as good as the GPX's elevations: a GPX from a planner with coarse or noisy heights gives a jagged ride. video2gpx's `route-elevation` makes dense, smooth ones; ridrs does not smooth a route's heights for the physics (the road view draws them smoothed since ADR 0160).
 - A world that loads its route after the ride moved takes the distance it finds for the start of a switch mid-ride (ADR 0108), as the video world does. The route world keeps its route while other fields of the offer change, so a favourite or a last ride does not restart it.
 - The road has no buildings, trees or terrain; turns ahead are only seen as far as the fog allows (about 1.5 km). A ground model from DEM tiles and signs for climbs are later steps.
 - Phase 3 adds the videos along the route, shown where they cover it, with the road between them.

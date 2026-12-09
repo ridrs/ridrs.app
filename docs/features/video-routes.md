@@ -52,6 +52,7 @@ A video player plays at a rate. A rider does not ride at a rate: they speed up, 
 - The video world sends it a **timetable**: the video time and rate at every display time as far as the presented state is known, merged into segments within 2 ms. So the frame times are computed in one place, in TypeScript, and the layer only follows them.
 - The HUD and every control stay in the page, above the video. Android, the web and a failing layer use the canvas path.
 - The videos along a GPX route use the same layer ([ADR 0158](../decisions/0158-the-route-world-shows-its-videos-by-the-native-layer.md)). The road in 3D lies above it and fades out where the layer shows a video. At a cut to another video the canvas holds the picture while the layer opens the next one.
+- Between the videos the road in 3D follows a line smoothed over the GPX: no corners at OSM's nodes, no bobbing on rounded heights, built ahead so no frame stalls ([ADR 0160](../decisions/0160-the-road-view-draws-a-smoothed-line.md)).
 
 **7. HDR as mastered.**
 - PQ video with BT.2020 is converted in a WebGPU shader on the canvas path ([ADR 0091](../decisions/0091-hdr-video-on-a-webgpu-canvas.md)).
@@ -103,6 +104,7 @@ Without a display, the scenarios run on fixtures with a decoder standing in for 
   - [ADR 0109](../decisions/0109-refined-stretches-beside-a-routes-video.md) and [ADR 0110](../decisions/0110-refining-a-route-after-its-download.md): refined stretches;
   - [ADR 0143](../decisions/0143-route-video-read-ahead-in-a-worker-and-frames-timed-for-the-display.md): read-ahead and frame timing;
   - [ADR 0144](../decisions/0144-route-video-shown-by-a-native-layer-on-the-mac.md): the native layer;
-  - [ADR 0158](../decisions/0158-the-route-world-shows-its-videos-by-the-native-layer.md): the native layer for the videos along a GPX route.
+  - [ADR 0158](../decisions/0158-the-route-world-shows-its-videos-by-the-native-layer.md): the native layer for the videos along a GPX route;
+  - [ADR 0160](../decisions/0160-the-road-view-draws-a-smoothed-line.md): the smoothed road between them.
 - Tracks for videos that have none: [video2gpx](video2gpx.md).
-- Code: `plugins/ui-world-video/`, `plugins/ui-world-route/`, `packages/video-playback/`, `plugins/video-refine/`, `plugins/world-video-view-tauri/`, `packages/ride/`, `apps/native/src-tauri/helpers/`.
+- Code: `plugins/ui-world-video/`, `plugins/ui-world-route/`, `packages/road-view/`, `packages/video-playback/`, `plugins/video-refine/`, `plugins/world-video-view-tauri/`, `packages/ride/`, `apps/native/src-tauri/helpers/`.
