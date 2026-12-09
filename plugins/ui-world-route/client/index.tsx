@@ -60,7 +60,7 @@ const LANDSCAPE = 'landscape';
 /** The file of a downloaded route that holds its line (ADR 0153, `download-route-gpx`). */
 export const ROUTE_FILE = 'route.gpx';
 
-/** The file of a downloaded route that holds the terrain around it, if it has one (ADR 0161). */
+/** The file of a downloaded route that holds the terrain around it, if it has one (ADR 0163). */
 export const TERRAIN_FILE = 'terrain.pmtiles';
 
 /** The page clock as the host has it: epoch ms (`@ridrs/core`'s clock), as for the video world. */

@@ -67,12 +67,56 @@ export const COLOURS = Object.freeze({
   plain: [0.38, 0.55, 0.28] as Vec3,
   post: [0.95, 0.95, 0.95] as Vec3,
   postTop: [0.8, 0.15, 0.12] as Vec3,
+  /** A tunnel's portal and a bridge's deck and piers. */
+  concrete: [0.64, 0.63, 0.6] as Vec3,
+  /** A tunnel's walls and vault inside, in its half-light. */
+  tunnel: [0.3, 0.3, 0.29] as Vec3,
+  railing: [0.72, 0.74, 0.76] as Vec3,
   /** Where sky and fog meet the ground. */
   horizon: [0.8, 0.88, 0.94] as Vec3,
   zenith: [0.35, 0.6, 0.86] as Vec3,
 });
 
 const PER_DEGREE = (Math.PI / 180) * EARTH_RADIUS;
+
+/**
+ * A route's tunnels and bridges in m of the route (ADR 0163): from its terrain file. Without one
+ * the road knows of neither.
+ */
+export interface Structures {
+  readonly tunnels: readonly (readonly [number, number])[];
+  readonly bridges: readonly (readonly [number, number])[];
+}
+
+export const NO_STRUCTURES: Structures = Object.freeze({ tunnels: [], bridges: [] });
+
+/** The measures of tunnels and bridges, in m. */
+export const STRUCTURE = Object.freeze({
+  /** A tunnel's tube: wall to wall, the walls' height, the vault's rise above them. */
+  tubeWidth: 9,
+  wallHeight: 4.6,
+  vaultRise: 1.6,
+  /** Pieces of the vault from wall to wall. */
+  vaultSteps: 8,
+  /** m the tube's walls reach below the road, so no gap shows at their foot. */
+  wallFoot: 0.5,
+  /** The width of the portal's face around the tube's mouth. */
+  portal: 2.5,
+  /** A bridge: its deck under the road, its railings' rails (height of their middle, thickness) and posts. */
+  deck: 1.2,
+  railAt: [0.5, 1.0] as readonly number[],
+  rail: 0.1,
+  railOut: 0.25,
+  postEvery: 2.5,
+  post: 0.08,
+  /** Piers every so many m of the route, their size across and along, how far down they reach. */
+  pierEvery: 40,
+  pierWidth: 2.4,
+  pierLength: 1.4,
+  pierDepth: 80,
+  /** No pier nearer than this to a bridge's end: the abutment. */
+  pierFromEnd: 10,
+});
 
 /** Where a place lies in the frame of `origin` (equirectangular: enough for a few km around it). */
 export function toLocal(
@@ -309,8 +353,8 @@ export function plainMesh(): Mesh {
   return mesh.build();
 }
 
-/** The road along consecutive cross sections: the ground either side, asphalt, edge and centre lines. */
-function road(mesh: MeshBuilder, all: readonly Section[]) {
+/** The road along consecutive cross sections: the ground either side, asphalt, edge and centre lines, tunnels and bridges. */
+function road(mesh: MeshBuilder, all: readonly Section[], structures: Structures = NO_STRUCTURES) {
   const edge = ROAD.width / 2;
   bank(mesh, all, -1);
   bank(mesh, all, 1);
@@ -319,15 +363,198 @@ function road(mesh: MeshBuilder, all: readonly Section[]) {
   band(mesh, all, -inner - ROAD.lineWidth, -inner, ROAD.lineAbove, COLOURS.line);
   band(mesh, all, inner, inner + ROAD.lineWidth, ROAD.lineAbove, COLOURS.line);
   dashes(mesh, all);
+  if (structures.tunnels.length > 0) tunnels(mesh, all, structures.tunnels);
+  if (structures.bridges.length > 0) bridges(mesh, all, structures.bridges);
+}
+
+const within = (stretches: Structures['tunnels'], distance: number) =>
+  stretches.some(([from, to]) => distance >= from && distance <= to);
+
+/** A point of a cross section: `offset` m to the right of its centre, `height` m above it. */
+const at = (section: Section, offset: number, height: number): Vec3 =>
+  across(section, offset, height);
+
+/** The tube's profile, from the left wall's foot over the vault to the right wall's foot, with each point's outward normal (across, up). */
+function tubeProfile(): { point: [number, number]; out: [number, number] }[] {
+  const w = STRUCTURE.tubeWidth / 2;
+  const h = STRUCTURE.wallHeight;
+  const rise = STRUCTURE.vaultRise;
+  const out: { point: [number, number]; out: [number, number] }[] = [
+    { point: [-w, -STRUCTURE.wallFoot], out: [-1, 0] },
+  ];
+  for (let i = 0; i <= STRUCTURE.vaultSteps; i += 1) {
+    const angle = Math.PI - (Math.PI * i) / STRUCTURE.vaultSteps;
+    const x = Math.cos(angle);
+    const y = Math.sin(angle);
+    const n = Math.hypot(x / w, y / rise) || 1;
+    out.push({ point: [w * x, h + rise * y], out: [x / w / n, y / rise / n] });
+  }
+  out.push({ point: [w, -STRUCTURE.wallFoot], out: [1, 0] });
+  return out;
+}
+
+const TUBE = tubeProfile();
+
+/** The tubes of the tunnels over the road, and a portal of concrete around each mouth. */
+function tunnels(mesh: MeshBuilder, all: readonly Section[], stretches: Structures['tunnels']) {
+  for (let i = 0; i + 1 < all.length; i += 1) {
+    const a = all[i] as Section;
+    const b = all[i + 1] as Section;
+    if (within(stretches, (a.distance + b.distance) / 2)) {
+      for (let k = 0; k + 1 < TUBE.length; k += 1) {
+        const [p, q] = [
+          (TUBE[k] as (typeof TUBE)[0]).point,
+          (TUBE[k + 1] as (typeof TUBE)[0]).point,
+        ];
+        mesh.quad(
+          [at(a, p[0], p[1]), at(a, q[0], q[1]), at(b, q[0], q[1]), at(b, p[0], p[1])],
+          COLOURS.tunnel,
+        );
+      }
+    }
+    for (const [from, to] of stretches) {
+      if (a.distance < from && b.distance >= from) portal(mesh, b);
+      if (a.distance <= to && b.distance > to) portal(mesh, a);
+    }
+  }
+}
+
+/** A portal's face in the plane of a cross section: from the tube's profile out by `STRUCTURE.portal` m. */
+function portal(mesh: MeshBuilder, section: Section) {
+  const wide = STRUCTURE.portal;
+  for (let k = 0; k + 1 < TUBE.length; k += 1) {
+    const p = TUBE[k] as (typeof TUBE)[0];
+    const q = TUBE[k + 1] as (typeof TUBE)[0];
+    // The feet go straight out to the side; the rest outward along the profile's normal.
+    const outer = (v: (typeof TUBE)[0]) =>
+      at(section, v.point[0] + v.out[0] * wide, v.point[1] + v.out[1] * wide);
+    mesh.quad(
+      [
+        at(section, p.point[0], p.point[1]),
+        at(section, q.point[0], q.point[1]),
+        outer(q),
+        outer(p),
+      ],
+      COLOURS.concrete,
+    );
+  }
+}
+
+/** The bridges: a deck under the road, railings either side, piers down into the valley. */
+function bridges(mesh: MeshBuilder, all: readonly Section[], stretches: Structures['bridges']) {
+  const edge = ROAD.width / 2;
+  const rail = edge + STRUCTURE.railOut;
+  for (let i = 0; i + 1 < all.length; i += 1) {
+    const a = all[i] as Section;
+    const b = all[i + 1] as Section;
+    const middle = (a.distance + b.distance) / 2;
+    if (!within(stretches, middle)) continue;
+    const below = -STRUCTURE.deck;
+    for (const side of [-1, 1]) {
+      const x = side * (rail + STRUCTURE.post);
+      // The deck's side, from the road's edge out under the railing and down.
+      mesh.quad(
+        [
+          at(a, side * edge, -ROAD.groundBelow),
+          at(a, x, -ROAD.groundBelow),
+          at(b, x, -ROAD.groundBelow),
+          at(b, side * edge, -ROAD.groundBelow),
+        ],
+        COLOURS.concrete,
+      );
+      mesh.quad(
+        [
+          at(a, x, -ROAD.groundBelow),
+          at(a, x, below),
+          at(b, x, below),
+          at(b, x, -ROAD.groundBelow),
+        ],
+        COLOURS.concrete,
+      );
+      for (const height of STRUCTURE.railAt) {
+        const lo = height - STRUCTURE.rail / 2;
+        const hi = height + STRUCTURE.rail / 2;
+        mesh.quad(
+          [
+            at(a, side * rail, lo),
+            at(a, side * rail, hi),
+            at(b, side * rail, hi),
+            at(b, side * rail, lo),
+          ],
+          COLOURS.railing,
+        );
+      }
+    }
+    const left = -(rail + STRUCTURE.post);
+    mesh.quad(
+      [at(a, left, below), at(a, -left, below), at(b, -left, below), at(b, left, below)],
+      COLOURS.concrete,
+    );
+    // A post where the route passes a multiple of `STRUCTURE.postEvery`, a pier where it passes one of `STRUCTURE.pierEvery`.
+    const passes = (every: number) =>
+      Math.floor(b.distance / every) > Math.floor(a.distance / every);
+    if (passes(STRUCTURE.postEvery)) {
+      const top = Math.max(...STRUCTURE.railAt) + STRUCTURE.rail / 2;
+      for (const side of [-1, 1]) {
+        const x = side * rail;
+        const ahead = (y: number) => along(a, x, y, STRUCTURE.post);
+        mesh.quad([at(a, x, 0), at(a, x, top), ahead(top), ahead(0)], COLOURS.railing);
+      }
+    }
+    if (
+      passes(STRUCTURE.pierEvery) &&
+      stretches.some(
+        ([from, to]) =>
+          middle - from >= STRUCTURE.pierFromEnd && to - middle >= STRUCTURE.pierFromEnd,
+      )
+    ) {
+      pier(mesh, a);
+    }
+  }
+}
+
+/** A point of a cross section, `forward` m on along the road. Forward is the right vector turned a quarter to the left, seen from above. */
+function along(section: Section, offset: number, height: number, forward: number): Vec3 {
+  const p = at(section, offset, height);
+  return [p[0] + section.right[2] * forward, p[1], p[2] - section.right[0] * forward];
+}
+
+/** A pier under a cross section: a box from the deck down `STRUCTURE.pierDepth` m. */
+function pier(mesh: MeshBuilder, section: Section) {
+  const w = STRUCTURE.pierWidth / 2;
+  const l = STRUCTURE.pierLength / 2;
+  const top = -STRUCTURE.deck;
+  const bottom = top - STRUCTURE.pierDepth;
+  const corner = (x: number, z: number, y: number): Vec3 => along(section, x, y, z);
+  const ring: [number, number][] = [
+    [-w, -l],
+    [w, -l],
+    [w, l],
+    [-w, l],
+  ];
+  for (let k = 0; k < 4; k += 1) {
+    const [x0, z0] = ring[k] as [number, number];
+    const [x1, z1] = ring[(k + 1) % 4] as [number, number];
+    mesh.quad(
+      [corner(x0, z0, top), corner(x1, z1, top), corner(x1, z1, bottom), corner(x0, z0, bottom)],
+      COLOURS.concrete,
+    );
+  }
 }
 
 /**
  * The road from `from` to `to` m in the frame of `origin`: the ground falling away on either side
  * to the plain, asphalt, edge and centre lines, km posts. The plain is `plainMesh`.
  */
-export function roadMesh(track: Track, origin: Origin, from: number, to: number): Mesh {
+export function roadMesh(
+  track: Track,
+  origin: Origin,
+  from: number,
+  to: number,
+  structures: Structures = NO_STRUCTURES,
+): Mesh {
   const mesh = new MeshBuilder();
-  road(mesh, sections(track, origin, from, to));
+  road(mesh, sections(track, origin, from, to), structures);
   for (const d of postsBetween(Math.max(0, from), Math.min(track.length, to))) {
     post(mesh, sectionAt(track, origin, d));
   }
@@ -472,6 +699,7 @@ class RoadBuilder {
   constructor(
     private readonly track: Track,
     readonly at: number,
+    private readonly structures: Structures = NO_STRUCTURES,
   ) {
     const place = lineOf(track).at(Math.max(0, Math.min(track.length, at)));
     this.origin = {
@@ -500,7 +728,7 @@ class RoadBuilder {
     const fresh = sections(this.track, this.origin, start, end).filter(
       ({ distance }) => this.last === undefined || distance > this.last.distance,
     );
-    road(this.mesh, this.last ? [this.last, ...fresh] : fresh);
+    road(this.mesh, this.last ? [this.last, ...fresh] : fresh, this.structures);
     this.last = fresh.at(-1) ?? this.last;
     for (const d of postsBetween(start, end)) {
       if (d > start || start === this.from) post(this.mesh, sectionAt(this.track, this.origin, d));
@@ -534,7 +762,10 @@ export class RoadWindow {
   private current: BuiltRoad | undefined;
   private next: RoadBuilder | undefined;
 
-  constructor(private readonly track: Track) {}
+  constructor(
+    private readonly track: Track,
+    private readonly structures: Structures = NO_STRUCTURES,
+  ) {}
 
   /**
    * The road for `distance`: whether it changed to another road for it, how many m of road this
@@ -554,7 +785,9 @@ export class RoadWindow {
     let rebuilt = false;
     if (!valid(this.current)) {
       const builder =
-        this.next && valid(this.next) ? this.next : new RoadBuilder(this.track, distance);
+        this.next && valid(this.next)
+          ? this.next
+          : new RoadBuilder(this.track, distance, this.structures);
       const finished = builder.finish();
       this.current = finished.road;
       built += finished.built;
@@ -564,7 +797,7 @@ export class RoadWindow {
     const current = this.current as BuiltRoad;
     const nextAt = current.at + ROAD.rebuildAfter;
     if (nextAt < this.track.length && this.next?.at !== nextAt) {
-      this.next = new RoadBuilder(this.track, nextAt);
+      this.next = new RoadBuilder(this.track, nextAt, this.structures);
     }
     if (!rebuilt && this.next && !this.next.done) built += this.next.work(ROAD.slice);
     return {

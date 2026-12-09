@@ -106,7 +106,7 @@ function readFileUrls(): void {
     if (!url.startsWith('file:')) return fetchOther(input, init);
     try {
       const bytes = await readFile(fileURLToPath(url));
-      // A range, as the asset protocol answers one (a terrain file is read by its tiles, ADR 0161).
+      // A range, as the asset protocol answers one (a terrain file is read by its tiles, ADR 0163).
       const range = /^bytes=(\d+)-(\d*)$/.exec(
         new Headers(input instanceof Request ? input.headers : init?.headers).get('range') ?? '',
       );

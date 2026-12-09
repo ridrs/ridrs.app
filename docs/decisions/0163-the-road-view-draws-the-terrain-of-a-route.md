@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
 
-# ADR 0161: The Road View Draws the Terrain of a Route
+# ADR 0163: The Road View Draws the Terrain of a Route
 
 Status: proposed on 2026-12-10, on the maintainer's request (brief 20, T1–T10 accepted as recommended, the licence questions of T9 included).
 
@@ -11,14 +11,16 @@ The road view (ADR 0154, ADR 0160) draws the road of a GPX route on a plain. vid
 ## Decision
 
 1. **A terrain file per route**, `terrain.pmtiles` beside `route.gpx` ([format](../formats/ridrs-route-terrain-v1.md)): Terrain-RGB tiles of Web Mercator in a corridor per zoom (z10 ±40 km, z12 ±10 km, z13 ±5 km, z15 ±1 km), written by video2gpx `route-terrain` (`rsm/pipeline/routeterrain.py`). From z13 on the finest verified regional model with data, else GLO-30.
-2. **The road burned in** along the road view's line (ADR 0160): flat 0.1 m under it within 5 m, a smoothstep over 20 m; not in tunnels or on bridges.
+2. **The road burned in** along the road view's line (ADR 0160): flat 0.1 m under it within 5 m, a smoothstep over 20 m; not on bridges, and in tunnels only their first and last 25 m, so a tunnel's mouth lies in the open at the end of its cut. The line is sampled every whole metre of the GPX's haversine distance, as ridrs' track measures it; route-elevation's tunnels and bridges (km on its UTM grid, up to 0.1 % apart) are moved to that distance.
 3. **Drawn in levels of detail** (`packages/road-view/src/terrain*.ts`): pieces on the tile grid down to z18, split while the eye is nearer than twice their size, 32 × 32 cells each, skirts along their edges; heights from the finest loaded tile, read by byte range. Coloured by height and slope, the earth's curvature applied, fog at 8 km, seen 30 km. With terrain no plain and no banks are drawn; without a terrain file the view is as before.
-4. **Credits** of the sources are shown in the route world.
-5. **View only**: physics, recording and FIT keep the GPX.
+4. **Tunnels and bridges** (`Structures`, from the file's metadata, in m of the route): a tunnel is a tube over the road (walls 4.6 m, a vault rising 1.6 m more, 9 m wide) with a concrete portal of 2.5 m around each mouth; a bridge has a deck 1.2 m deep, railings either side (rails at 0.5 and 1.0 m, posts every 2.5 m) and piers every 40 m of the route reaching 80 m down, none within 10 m of its ends. Without a terrain file the road knows neither.
+5. **Credits** of the sources are shown in the route world.
+6. **View only**: physics, recording and FIT keep the GPX.
 
 **Libraries:** `pmtiles` 4.5.0 (BSD-3-Clause, pure ESM, reads PMTiles v3 by range) and `fast-png` 8.0.0 (MIT, pure ESM, decodes PNG in Node and the WebView alike, no colour management that would change Terrain-RGB values) in `@ridrs/road-view`; in video2gpx the Python `pmtiles` 3.8.1 (BSD-3-Clause) writes the file. Not chosen: decoding by `createImageBitmap` (colour conversion in WebKit, not headless), MBTiles (SQLite, no range reads), an own container.
 
 ## Consequences
 
 - Ötztaler with the cached blocks only: 1264 tiles (z10 33, z12 107, z13 234, z15 890), 114 MB, 4 min, 390 MB peak. A full corridor fetch needs about 1 GB of regional blocks more (BEV 835 MB).
-- Open: tunnels as tubes and bridges (stage 3); download from Scenic (stage 4, today the file is only used where it was put beside the GPX); frame time on the Mac.
+- Piers reach 80 m down whatever the valley's depth; the terrain hides what lies below it. A deeper valley shows their foot in the air.
+- Open: download from Scenic (stage 4, today the file is only used where it was put beside the GPX); frame time on the Mac.

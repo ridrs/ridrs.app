@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""python -m rsm.pipeline route-terrain: the terrain around a route for ridrs' road view (brief 20, ADR 0161).
+"""python -m rsm.pipeline route-terrain: the terrain around a route for ridrs' road view (brief 20, ADR 0163).
 
 From a route GPX (as route-elevation writes it) and the elevation sources of demsrc:
   1. the road view's line (ADR 0160): the GPX every metre, its place smoothed with sigma 6 m and its height with sigma 25 m, continued
@@ -29,6 +29,8 @@ HEIGHT_SIGMA_M = 25.0
 FLAT_M = 5.0              # half width of the flat strip: 3 m of road and room for the smoothed line
 BLEND_M = 20.0            # over which the strip is blended into the terrain (cut and fill)
 BELOW_M = 0.10            # the strip lies this far below the line: the road is drawn on it
+PORTAL_M = 25.0           # the cut runs this far into a tunnel at either end: its mouth (the road view's portal) lies in the open
+EARTH_RADIUS_M = 6_371_008.8   # ridrs' track (packages/ride): its distances are haversine on this sphere
 BURN_FROM_ZOOM = 13       # coarser tiles lie beyond the road the view draws (1.8 km ahead)
 DTM_FROM_ZOOM = 13        # regional terrain models from this zoom on; GLO-30 (30 m) is as fine as the coarser zooms
 TILE = 256
@@ -43,39 +45,61 @@ def to_metres(lat, lon, lat0, lon0):
     return (np.asarray(lon, float) - lon0) * M_PER_DEG * k, (np.asarray(lat, float) - lat0) * M_PER_DEG
 
 
-def _reflect_pad(a: np.ndarray, n: int) -> np.ndarray:
-    """a continued by n samples at either end by point reflection: a straight end stays straight"""
-    head = 2 * a[0] - a[n:0:-1]
-    tail = 2 * a[-1] - a[-2:-n - 2:-1]
-    return np.concatenate([head, a, tail])
-
-
-def _gauss(a: np.ndarray, sigma: float) -> np.ndarray:
-    reach = int(math.ceil(3 * sigma))
-    k = np.exp(-0.5 * (np.arange(-reach, reach + 1) / sigma) ** 2)
-    k /= k.sum()
-    pad = min(reach, len(a) - 1)
-    padded = _reflect_pad(a, pad) if pad > 0 else a
-    if pad < reach:
-        padded = np.concatenate([np.full(reach - pad, padded[0]), padded, np.full(reach - pad, padded[-1])])
-    return np.convolve(padded, k, mode="valid")
-
-
 def smoothed_line(lat, lon, ele) -> dict:
-    """the road view's line (ADR 0160): every metre of the GPX's distance, place smoothed with LINE_SIGMA_M, height with HEIGHT_SIGMA_M"""
+    """the road view's line (ADR 0160, packages/road-view/src/line.ts): samples at every whole metre of the GPX's distance (haversine,
+    as ridrs' track), the GPX continued beyond its ends by point reflection over the distance, place smoothed with LINE_SIGMA_M and
+    height with HEIGHT_SIGMA_M (Gaussians truncated at 3 sigma); from 0 to ceil(length) m"""
     lat, lon, ele = (np.asarray(v, float) for v in (lat, lon, ele))
     lat0, lon0 = float(lat[0]), float(lon[0])
-    x, y = to_metres(lat, lon, lat0, lon0)
-    s = np.concatenate([[0.0], np.cumsum(np.hypot(np.diff(x), np.diff(y)))])
+    s = haversine_arc(lat, lon)                   # the distance ridrs' track has: the road view's line keeps it
     keep = np.concatenate([[True], np.diff(s) > 1e-9])
-    s, x, y, ele = s[keep], x[keep], y[keep], ele[keep]
-    grid = np.arange(0.0, s[-1] + 1e-9, 1.0)
-    if grid[-1] < s[-1] - 1e-6:
-        grid = np.append(grid, s[-1])
-    gx, gy, gz = (np.interp(grid, s, v) for v in (x, y, ele))
-    sx, sy, sz = _gauss(gx, LINE_SIGMA_M), _gauss(gy, LINE_SIGMA_M), _gauss(gz, HEIGHT_SIGMA_M)
-    k = math.cos(math.radians(lat0))
-    return dict(s=grid, lat=lat0 + sy / M_PER_DEG, lon=lon0 + sx / (M_PER_DEG * k), z=sz, lat0=lat0, lon0=lon0)
+    s, lat, lon, ele = s[keep], lat[keep], lon[keep], ele[keep]
+    L = float(s[-1])
+    reach = int(math.ceil(3 * HEIGHT_SIGMA_M))
+    k = np.arange(-reach, int(math.ceil(L)) + reach + 1, dtype=float)
+
+    def raw(v):
+        at = lambda d: np.interp(d, s, v)
+        out = at(np.clip(k, 0.0, L))
+        lo, hi = k < 0, k > L
+        out[lo] = 2 * v[0] - at(np.minimum(L, -k[lo]))
+        out[hi] = 2 * v[-1] - at(np.maximum(0.0, 2 * L - k[hi]))
+        return out
+
+    def smooth(v, sigma):
+        r = int(math.ceil(3 * sigma))
+        w = np.exp(-0.5 * (np.arange(-r, r + 1) / sigma) ** 2)
+        w /= w.sum()
+        return np.convolve(raw(v), w, mode="valid")[reach - r: len(k) - 2 * r - (reach - r)]
+
+    n = len(k) - 2 * reach
+    sl, so, sz = smooth(lat, LINE_SIGMA_M)[:n], smooth(lon, LINE_SIGMA_M)[:n], smooth(ele, HEIGHT_SIGMA_M)[:n]
+    return dict(s=k[reach:reach + n], lat=sl, lon=so, z=sz, lat0=lat0, lon0=lon0, length=L)
+
+
+def haversine_arc(lat, lon) -> np.ndarray:
+    """m along the points, haversine on ridrs' sphere, as ridrs' track measures a route"""
+    p = np.radians(np.asarray(lat, float))
+    dl = np.radians(np.diff(np.asarray(lon, float)))
+    h = np.sin(np.diff(p) / 2) ** 2 + np.cos(p[:-1]) * np.cos(p[1:]) * np.sin(dl / 2) ** 2
+    return np.concatenate([[0.0], np.cumsum(2 * EARTH_RADIUS_M * np.arcsin(np.sqrt(np.minimum(1.0, h))))])
+
+
+def utm_arc(lat, lon) -> np.ndarray:
+    """m along the points on route-elevation's UTM grid, which its report's km count"""
+    from pyproj import Transformer
+    from .routeele import arc, utm_crs
+    x, y = Transformer.from_crs(4326, utm_crs(lat, lon), always_xy=True).transform(np.asarray(lon, float), np.asarray(lat, float))
+    return arc(np.column_stack([x, y]))
+
+
+def to_line_km(stretches, lat, lon) -> list[list[float]]:
+    """route-elevation's [km_from, km_to] (UTM grid) as km of the line (haversine, ridrs' track): up to 0.1 % apart"""
+    if not stretches:
+        return []
+    u, h = utm_arc(lat, lon), haversine_arc(lat, lon)
+    return [[round(float(np.interp(a * 1000.0, u, h)) / 1000.0, 4), round(float(np.interp(b * 1000.0, u, h)) / 1000.0, 4)]
+            for a, b in stretches]
 
 
 # ------------------------------------------------------------------ tiles
@@ -129,7 +153,8 @@ def tiles_along(line: dict, zooms=ZOOMS) -> list[tuple[int, int, int]]:
 
 # ------------------------------------------------------------------ the road burned in
 class Burner:
-    """flattens the terrain along the line: at the line's height within `flat`, blended out over `blend`; not in tunnels or on bridges"""
+    """flattens the terrain along the line: at the line's height within `flat`, blended out over `blend`; not on bridges, nor in tunnels
+    beyond PORTAL_M from their ends. Stretches in km of the line."""
 
     def __init__(self, line: dict, tunnels, bridges):
         from scipy.spatial import cKDTree
@@ -137,7 +162,9 @@ class Burner:
         self.x, self.y = to_metres(line["lat"], line["lon"], line["lat0"], line["lon0"])
         self.tree = cKDTree(np.column_stack([self.x, self.y]))
         skip = np.zeros(len(line["s"]), bool)
-        for a, b in list(tunnels or []) + list(bridges or []):
+        for a, b in tunnels or []:
+            skip |= (line["s"] >= a * 1000.0 + PORTAL_M) & (line["s"] <= b * 1000.0 - PORTAL_M)
+        for a, b in bridges or []:
             skip |= (line["s"] >= a * 1000.0) & (line["s"] <= b * 1000.0)
         self.skip = skip
 
@@ -284,8 +311,8 @@ def route_terrain(gpx: Path, dest: Path, dem_dir: Path | None = None, report_in:
         raise ValueError("the route GPX needs a height at every point (run route-elevation first)")
     line = smoothed_line(R["lat"], R["lon"], R["ele"])
     rin = json.loads(Path(report_in).read_text(encoding="utf-8")) if report_in else {}
-    tunnels, bridges = rin.get("tunnels", []), rin.get("bridges", [])
-    rep: dict = dict(input=str(gpx), length_m=round(float(line["s"][-1]), 1), tunnels=tunnels, bridges=bridges)
+    tunnels, bridges = (to_line_km(rin.get(k, []), R["lat"], R["lon"]) for k in ("tunnels", "bridges"))
+    rep: dict = dict(input=str(gpx), length_m=round(line["length"], 1), tunnels=tunnels, bridges=bridges)
 
     own = heights is None
     if own:
@@ -346,7 +373,7 @@ def route_terrain(gpx: Path, dest: Path, dem_dir: Path | None = None, report_in:
                 "format": "ridrs-route-terrain", "version": 1, "encoding": "terrain-rgb",
                 "zooms": [{"zoom": z, "corridor_m": float(r)} for z, r in zooms],
                 "burn": {"line_sigma_m": LINE_SIGMA_M, "height_sigma_m": HEIGHT_SIGMA_M, "flat_m": FLAT_M, "blend_m": BLEND_M,
-                         "below_m": BELOW_M, "from_zoom": BURN_FROM_ZOOM},
+                         "below_m": BELOW_M, "portal_m": PORTAL_M, "from_zoom": BURN_FROM_ZOOM},
                 "tunnels": tunnels, "bridges": bridges,
                 "sources": [{"name": n, "tiles": c, "attribution": attributions.get(n, n), "licence": licences.get(n, "")}
                             for n, c in sorted(used_all.items())],

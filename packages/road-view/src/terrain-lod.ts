@@ -4,7 +4,7 @@ import { type Origin, toLocal, type Vec3 } from './geometry.ts';
 import { latitudeOf, longitudeOf, type Terrain, tileSize, tileXY } from './terrain.ts';
 
 /**
- * The terrain drawn in levels of detail (ADR 0161): pieces on the Web Mercator tile grid, a
+ * The terrain drawn in levels of detail (ADR 0163): pieces on the Web Mercator tile grid, a
  * piece split into its four quarters while the eye is nearer to it than `TERRAIN.split` times
  * its size, down to `TERRAIN.finest`. Every piece is a grid of `TERRAIN.grid` × `TERRAIN.grid`
  * cells with its heights from the finest tile loaded; along its edges a skirt hangs down, so

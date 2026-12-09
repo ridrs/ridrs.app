@@ -55,7 +55,7 @@ A video player plays at a rate. A rider does not ride at a rate: they speed up, 
 - The videos along a GPX route use the same layer ([ADR 0158](../decisions/0158-the-route-world-shows-its-videos-by-the-native-layer.md)). The road in 3D lies above it and fades out where the layer shows a video. At a cut to another video the canvas holds the picture while the layer opens the next one.
 - Between the videos the road in 3D follows a line smoothed over the GPX: no corners at OSM's nodes, no bobbing on rounded heights, built ahead so no frame stalls ([ADR 0160](../decisions/0160-the-road-view-draws-a-smoothed-line.md)).
 - **G** opens a second window of its own with the road in 3D at the rider's distance, beside the video; G again (in either window), its close button or the ride's end closes it. On the Mac only; it follows a timetable of the distance like the native layer ([ADR 0162](../decisions/0162-the-road-in-3d-in-a-window-beside-the-video.md)).
-- Where the route has a terrain file (`terrain.pmtiles` beside `route.gpx`, written by video2gpx `route-terrain`) the road runs through the real terrain, its sources credited in a corner; without one it runs on a plain ([ADR 0161](../decisions/0161-the-road-view-draws-the-terrain-of-a-route.md)).
+- Where the route has a terrain file (`terrain.pmtiles` beside `route.gpx`, written by video2gpx `route-terrain`) the road runs through the real terrain, its tunnels drawn as tubes with portals and its bridges with railings and piers, its sources credited in a corner; without one it runs on a plain ([ADR 0163](../decisions/0163-the-road-view-draws-the-terrain-of-a-route.md)).
 
 **7. HDR as mastered.**
 - PQ video with BT.2020 is converted in a WebGPU shader on the canvas path ([ADR 0091](../decisions/0091-hdr-video-on-a-webgpu-canvas.md)).
@@ -111,6 +111,6 @@ Without a display, the scenarios run on fixtures with a decoder standing in for 
   - [ADR 0158](../decisions/0158-the-route-world-shows-its-videos-by-the-native-layer.md): the native layer for the videos along a GPX route;
   - [ADR 0160](../decisions/0160-the-road-view-draws-a-smoothed-line.md): the smoothed road between them;
   - [ADR 0162](../decisions/0162-the-road-in-3d-in-a-window-beside-the-video.md): the road in a window beside the video.
-  - [ADR 0161](../decisions/0161-the-road-view-draws-the-terrain-of-a-route.md): the terrain around it ([format](../formats/ridrs-route-terrain-v1.md)).
+  - [ADR 0163](../decisions/0163-the-road-view-draws-the-terrain-of-a-route.md): the terrain around it ([format](../formats/ridrs-route-terrain-v1.md)).
 - Tracks for videos that have none: [video2gpx](video2gpx.md).
 - Code: `plugins/ui-world-video/`, `plugins/ui-world-route/`, `packages/road-view/`, `packages/video-playback/`, `plugins/video-refine/`, `plugins/world-video-view-tauri/`, `plugins/world-road-window-tauri/`, `apps/native/road.html`, `packages/ride/`, `apps/native/src-tauri/helpers/`.

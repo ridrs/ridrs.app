@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Writes the test route of tests/features/world/route-terrain.feature and its terrain, with video2gpx route-terrain (ADR 0161).
+"""Writes the test route of tests/features/world/route-terrain.feature and its terrain, with video2gpx route-terrain (ADR 0163).
 
 The route: 2 km due north from 46.5 N, 10 E, climbing 5 % from 1000 m, a point every 5 m. The terrain: a valley along it whose sides
-rise 20 % on either side, 15 m of trees on it, a tunnel from 0.9 to 1.1 km. Zooms 12 (+-3 km), 13 (+-1.5 km), 15 (+-400 m).
+rise 20 % on either side, 15 m of trees on it, a tunnel from 0.9 to 1.1 km, a bridge from 1.5 to 1.6 km. Zooms 12 (+-3 km), 13 (+-1.5 km), 15 (+-400 m).
 
   cd apps/video2gpx/research/route-shape-matching && .venv/bin/python ../../../../tests/fixtures/terrain/make-fixture.py
 """
@@ -23,7 +23,7 @@ s = np.arange(0.0, 2000.0 + 1e-6, 5.0)
 lat, lon, ele = LAT0 + s / M, np.full(len(s), LON0), 1000.0 + 0.05 * s
 pts = "\n".join(f'<trkpt lat="{a:.7f}" lon="{b:.7f}"><ele>{z:.1f}</ele></trkpt>' for a, b, z in zip(lat, lon, ele))
 (HERE / "route.gpx").write_text(f'<?xml version="1.0"?>\n<gpx version="1.1" creator="make-fixture.py"><trk><name>Terrain test</name><trkseg>\n{pts}\n</trkseg></trk></gpx>\n')
-(HERE / "elevation.json").write_text(json.dumps({"tunnels": [[0.9, 1.1]], "bridges": []}))
+(HERE / "elevation.json").write_text(json.dumps({"tunnels": [[0.9, 1.1]], "bridges": [[1.5, 1.6]]}))
 
 
 def heights(la, lo, zoom):

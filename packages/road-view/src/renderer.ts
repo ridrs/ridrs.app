@@ -7,6 +7,7 @@ import {
   lookAt,
   type Mesh,
   multiply,
+  NO_STRUCTURES,
   type Origin,
   perspective,
   plainAt,
@@ -59,7 +60,7 @@ void main() {
 }`;
 
 /**
- * The terrain (ADR 0161): a piece's vertices in the frame of its centre at sea level, moved to
+ * The terrain (ADR 0163): a piece's vertices in the frame of its centre at sea level, moved to
  * the road's frame by `offset`; coloured by height and slope, lit by the sun, fogged.
  */
 const TERRAIN_VERTEX = `#version 300 es
@@ -172,7 +173,7 @@ export interface RoadView {
 /**
  * The road view of `track` in `canvas`, drawn with WebGL 2; none where the canvas has no WebGL 2
  * (the headless scenarios, an old system). With the route's `terrain` the road runs through it
- * (ADR 0161), without on a plain. The canvas keeps the size of its element times the device's
+ * (ADR 0163), without on a plain. The canvas keeps the size of its element times the device's
  * pixel ratio.
  */
 export function createRoadView(
@@ -236,7 +237,7 @@ export function createRoadView(
   };
   const skyUniforms = { horizon: uniform(sky, 'horizon'), zenith: uniform(sky, 'zenith') };
 
-  const window = new RoadWindow(track);
+  const window = new RoadWindow(track, terrain?.structures ?? NO_STRUCTURES);
   let mesh: Mesh | undefined;
 
   const upload = (next: Mesh) => {

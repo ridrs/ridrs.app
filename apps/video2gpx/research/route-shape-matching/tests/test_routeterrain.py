@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""route-terrain (brief 20, ADR 0161): the terrain around a route as Terrain-RGB tiles in one PMTiles file, the road burned in.
+"""route-terrain (brief 20, ADR 0163): the terrain around a route as Terrain-RGB tiles in one PMTiles file, the road burned in.
 Synthetic heights only, no network, no DEM directory."""
 import json
 import math
@@ -49,8 +49,9 @@ def decode(png: bytes) -> np.ndarray:
 def test_the_line_is_the_road_views_line_and_leaves_a_straight_even_road_as_it_is():
     lat, lon, ele = north_line()
     line = T.smoothed_line(lat, lon, ele)
-    assert line["s"][0] == 0 and abs(line["s"][-1] - 2000.0) < 1.0
-    assert np.allclose(np.diff(line["s"]), 1.0, atol=1e-6)
+    assert abs(line["length"] - 2000.0) < 0.1
+    assert line["s"][0] == 0 and line["s"][-1] == math.ceil(line["length"])
+    assert np.allclose(np.diff(line["s"]), 1.0)          # every whole metre, as the road view's samples
     # a straight, even road is left as it is, up to its ends (point reflection, as the road view's line)
     assert np.allclose(line["lon"], LON0, atol=1e-9)
     assert np.allclose(line["z"], 1000.0 + line["s"] * 0.05, atol=0.02)
@@ -113,16 +114,48 @@ def test_the_road_is_burned_in_flat_and_blended_into_the_terrain():
     assert (np.diff(burned[right]) >= -1e-9).all()
 
 
-def test_tunnels_and_bridges_are_not_burned():
+def test_tunnels_and_bridges_are_not_burned_but_a_tunnel_s_cut_runs_into_it_to_its_portal():
     lat, lon, ele = north_line()
     line = T.smoothed_line(lat, lon, ele)
     burner = T.Burner(line, tunnels=[[0.9, 1.1]], bridges=[[1.5, 1.6]])
-    for km in (1.0, 1.55):
-        la = np.array([LAT0 + km * 1000 / M_PER_DEG])
-        lo = np.array([LON0])
-        assert burner.burn(la, lo, np.array([1234.5]), flat=T.FLAT_M, blend=T.BLEND_M)[0] == 1234.5
-    la = np.array([LAT0 + 1300.0 / M_PER_DEG])
-    assert burner.burn(la, np.array([LON0]), np.array([1234.5]), flat=T.FLAT_M, blend=T.BLEND_M)[0] == pytest.approx(1065.0 - T.BELOW_M, abs=0.05)
+
+    def at(m):
+        la = np.array([LAT0 + m / M_PER_DEG])
+        return burner.burn(la, np.array([LON0]), np.array([1234.5]), flat=T.FLAT_M, blend=T.BLEND_M)[0]
+    for m in (1000.0, 900.0 + T.PORTAL_M + 5, 1100.0 - T.PORTAL_M - 5, 1500.0, 1550.0, 1600.0):
+        assert at(m) == 1234.5, m
+    # the cut runs PORTAL_M into the tunnel at both ends, so its mouth lies in the open
+    for m in (900.0 + T.PORTAL_M - 5, 1100.0 - T.PORTAL_M + 5, 1300.0):
+        assert at(m) == pytest.approx(1000.0 + 0.05 * m - T.BELOW_M, abs=0.05), m
+
+
+def haversine(lat, lon):
+    p1, p2 = np.radians(lat[:-1]), np.radians(lat[1:])
+    dl = np.radians(np.diff(lon))
+    h = np.sin((p2 - p1) / 2) ** 2 + np.cos(p1) * np.cos(p2) * np.sin(dl / 2) ** 2
+    return np.concatenate([[0.0], np.cumsum(2 * 6_371_008.8 * np.arcsin(np.sqrt(h)))])
+
+
+def test_the_line_measures_its_distance_as_ridrs_does():
+    # 60 km due east at 47 N, far from its UTM zone's central meridian: haversine, as ridrs' track
+    lon = 12.0 + np.arange(0.0, 60000.0 + 1, 50.0) / (M_PER_DEG * math.cos(math.radians(47.0)))
+    lat = np.full(len(lon), 47.0)
+    line = T.smoothed_line(lat, lon, np.full(len(lon), 500.0))
+    assert line["length"] == pytest.approx(haversine(lat, lon)[-1], abs=1e-6)
+
+
+def test_tunnels_and_bridges_move_from_route_elevation_s_utm_km_to_the_line_s_km():
+    lon = 12.0 + np.arange(0.0, 60000.0 + 1, 5.0) / (M_PER_DEG * math.cos(math.radians(47.0)))
+    lat = np.full(len(lon), 47.0)
+    line = T.smoothed_line(lat, lon, np.full(len(lon), 500.0))
+    # route-elevation counts km along its UTM grid: the GPX's points every 5 m of it
+    utm = T.utm_arc(lat, lon)
+    k = 8000
+    stretches = T.to_line_km([[utm[k] / 1000, utm[k + 100] / 1000]], lat, lon)
+    hv = haversine(lat, lon)
+    assert stretches[0][0] == pytest.approx(hv[k] / 1000, abs=0.0005)
+    assert stretches[0][1] == pytest.approx(hv[k + 100] / 1000, abs=0.0005)
+    assert abs(utm[k] - hv[k]) > 5          # the two measures differ by more than the road's width here
 
 
 def test_route_terrain_writes_one_pmtiles_file_with_its_sources_and_the_road_burned_in(tmp_path):
@@ -151,8 +184,8 @@ def test_route_terrain_writes_one_pmtiles_file_with_its_sources_and_the_road_bur
         assert meta["format"] == "ridrs-route-terrain" and meta["version"] == 1
         assert meta["encoding"] == "terrain-rgb"
         assert meta["zooms"] == [{"zoom": 10, "corridor_m": 40000.0}, {"zoom": 13, "corridor_m": 5000.0}, {"zoom": 15, "corridor_m": 1000.0}]
-        assert meta["burn"] == {"line_sigma_m": 6.0, "height_sigma_m": 25.0, "flat_m": T.FLAT_M, "blend_m": T.BLEND_M, "below_m": T.BELOW_M, "from_zoom": 13}
-        assert meta["tunnels"] == [[0.9, 1.1]] and meta["bridges"] == []
+        assert meta["burn"] == {"line_sigma_m": 6.0, "height_sigma_m": 25.0, "flat_m": T.FLAT_M, "blend_m": T.BLEND_M, "below_m": T.BELOW_M, "portal_m": T.PORTAL_M, "from_zoom": 13}
+        assert np.allclose(meta["tunnels"], [[0.9, 1.1]], atol=0.002) and meta["bridges"] == []
         assert {s["name"] for s in meta["sources"]} == {"glo30", "test_dtm"}
         assert any("CC BY 4.0" in s["attribution"] for s in meta["sources"])
         # the z15 tile at 500 m of the road: the pixel nearest the road lies at the road's height, below the trees

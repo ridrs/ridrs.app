@@ -11,20 +11,29 @@ import {
   type LinePlace,
   lineOf,
   loadAround,
+  type Mesh,
+  NO_STRUCTURES,
+  type Origin,
   type PieceMesh,
   type Place,
+  pointAt,
+  ROAD,
+  RoadWindow,
+  STRUCTURE,
+  sectionAt,
   selectPieces,
   surfaceAt,
   TERRAIN,
   Terrain,
   TerrainPieces,
   tileXY,
+  type Vec3,
 } from '@ridrs/road-view';
 import { waitFor, within } from '@testing-library/dom';
 import type { RidrsWorld } from '../support/world.ts';
 
 /*
- * The terrain of the road view (ADR 0161), headless: the test route's terrain file as video2gpx
+ * The terrain of the road view (ADR 0163), headless: the test route's terrain file as video2gpx
  * route-terrain writes it (tests/fixtures/terrain/make-fixture.py), read as the route world reads
  * it, and the pieces the view would draw around the rider.
  */
@@ -37,6 +46,7 @@ interface Scenario {
   terrain: Terrain;
   eye?: LinePlace;
   meshes: PieceMesh[];
+  road?: { readonly origin: Origin; readonly mesh: Mesh };
 }
 
 const scenarios = new WeakMap<RidrsWorld, Scenario>();
@@ -316,3 +326,297 @@ Then('the route world credits no terrain', async function (this: RidrsWorld) {
   await new Promise((done) => setTimeout(done, 200));
   assert.equal(within(root).queryByTestId('route-terrain-credits'), null);
 });
+
+/* Tunnels and bridges (ADR 0163, stage 3): the road built with the terrain's structures, probed by rays. */
+
+/** The nearest hit of a ray from `from` along `along` (a unit vector) with the road's triangles; m along it. */
+function hit(mesh: Mesh, from: Vec3, along: Vec3): number | undefined {
+  const p = mesh.positions;
+  let nearest: number | undefined;
+  for (let i = 0; i + 8 < mesh.count * 3; i += 9) {
+    const a: Vec3 = [p[i] as number, p[i + 1] as number, p[i + 2] as number];
+    const e1: Vec3 = [
+      (p[i + 3] as number) - a[0],
+      (p[i + 4] as number) - a[1],
+      (p[i + 5] as number) - a[2],
+    ];
+    const e2: Vec3 = [
+      (p[i + 6] as number) - a[0],
+      (p[i + 7] as number) - a[1],
+      (p[i + 8] as number) - a[2],
+    ];
+    const h: Vec3 = [
+      along[1] * e2[2] - along[2] * e2[1],
+      along[2] * e2[0] - along[0] * e2[2],
+      along[0] * e2[1] - along[1] * e2[0],
+    ];
+    const det = e1[0] * h[0] + e1[1] * h[1] + e1[2] * h[2];
+    if (Math.abs(det) < 1e-9) continue;
+    const f = 1 / det;
+    const sv: Vec3 = [from[0] - a[0], from[1] - a[1], from[2] - a[2]];
+    const u = f * (sv[0] * h[0] + sv[1] * h[1] + sv[2] * h[2]);
+    if (u < 0 || u > 1) continue;
+    const q: Vec3 = [
+      sv[1] * e1[2] - sv[2] * e1[1],
+      sv[2] * e1[0] - sv[0] * e1[2],
+      sv[0] * e1[1] - sv[1] * e1[0],
+    ];
+    const v = f * (along[0] * q[0] + along[1] * q[1] + along[2] * q[2]);
+    if (v < 0 || u + v > 1) continue;
+    const t = f * (e2[0] * q[0] + e2[1] * q[1] + e2[2] * q[2]);
+    if (t > 1e-6 && (nearest === undefined || t < nearest)) nearest = t;
+  }
+  return nearest;
+}
+
+function built(world: RidrsWorld) {
+  const s = scenario(world);
+  assert.ok(s.road, 'no road was built');
+  return { s, road: s.road };
+}
+
+/** The road's centre at `distance`, `above` m up and `offset` m to the right, and its right vector. */
+function onRoad(
+  world: RidrsWorld,
+  distance: number,
+  offset: number,
+  above: number,
+): { at: Vec3; right: Vec3 } {
+  const { s, road } = built(world);
+  const section = sectionAt(s.track, road.origin, distance);
+  const c = pointAt(s.track, road.origin, distance);
+  const r = section.right;
+  return { at: [c[0] + r[0] * offset, c[1] + above, c[2] + r[2] * offset], right: r };
+}
+
+/** Every `step` m from `from` to `to`. */
+const every = (from: number, to: number, step = 5) => {
+  const out: number[] = [];
+  for (let d = from; d <= to + 1e-9; d += step) out.push(d);
+  return out;
+};
+
+Then(
+  'the road knows a tunnel from {int} m to {int} m and a bridge from {int} m to {int} m, to {int} m',
+  function (this: RidrsWorld, t0: number, t1: number, b0: number, b1: number, within: number) {
+    const { tunnels, bridges } = scenario(this).terrain.structures;
+    assert.equal(tunnels.length, 1);
+    assert.equal(bridges.length, 1);
+    const [[ta, tb], [ba, bb]] = [
+      tunnels[0] as readonly [number, number],
+      bridges[0] as readonly [number, number],
+    ];
+    for (const [got, want] of [
+      [ta, t0],
+      [tb, t1],
+      [ba, b0],
+      [bb, b1],
+    ] as const) {
+      assert.ok(Math.abs(got - want) <= within, `${got} m, not ${want} m`);
+    }
+  },
+);
+
+Then('a route without a terrain file knows no tunnel and no bridge', function (this: RidrsWorld) {
+  assert.deepEqual(NO_STRUCTURES, { tunnels: [], bridges: [] });
+  const s = scenario(this);
+  const plain = new RoadWindow(s.track).at(950);
+  const { at } = (() => {
+    s.road = { origin: plain.origin, mesh: plain.mesh };
+    return onRoad(this, 950, 0, 0.05);
+  })();
+  assert.equal(hit(plain.mesh, at, [0, 1, 0]), undefined);
+  s.road = undefined;
+});
+
+When(
+  'the road is built with its tunnels and bridges around {int} m',
+  function (this: RidrsWorld, at: number) {
+    const s = scenario(this);
+    const window = new RoadWindow(s.track, s.terrain.structures);
+    const road = window.at(at);
+    s.road = { origin: road.origin, mesh: road.mesh };
+  },
+);
+
+Then(
+  "from {int} m to {int} m a line straight up from the road's centre meets a vault {float} to {int} m above it",
+  function (this: RidrsWorld, from: number, to: number, low: number, high: number) {
+    const { road } = built(this);
+    for (const d of every(from, to)) {
+      const { at } = onRoad(this, d, 0, 0.05);
+      const t = hit(road.mesh, at, [0, 1, 0]);
+      assert.ok(t !== undefined && t + 0.05 >= low && t + 0.05 <= high, `at ${d} m: ${t}`);
+    }
+  },
+);
+
+Then(
+  'from {int} m to {int} m a level line {float} m above the road meets a wall within {int} m of the centre on either side',
+  function (this: RidrsWorld, from: number, to: number, above: number, within: number) {
+    const { road } = built(this);
+    for (const d of every(from, to)) {
+      const { at, right } = onRoad(this, d, 0, above);
+      for (const side of [-1, 1]) {
+        const t = hit(road.mesh, at, [right[0] * side, 0, right[2] * side]);
+        assert.ok(
+          t !== undefined && t <= within,
+          `at ${d} m to the ${side < 0 ? 'left' : 'right'}: ${t}`,
+        );
+      }
+    }
+  },
+);
+
+Then(
+  "at {int} m and at {int} m a line straight up from the road's centre meets nothing",
+  function (this: RidrsWorld, first: number, second: number) {
+    const { road } = built(this);
+    for (const d of [first, second]) {
+      assert.equal(hit(road.mesh, onRoad(this, d, 0, 0.05).at, [0, 1, 0]), undefined, `at ${d} m`);
+    }
+  },
+);
+
+Then(
+  '{int} m into the tunnel the terrain lies under the road, to {float} m',
+  function (this: RidrsWorld, into: number, tolerance: number) {
+    const s = scenario(this);
+    const [start] = s.terrain.structures.tunnels[0] as readonly [number, number];
+    const road = lineOf(s.track).at(start + into);
+    const h = s.terrain.heightAt(road.latitude, road.longitude) as number;
+    assert.ok(
+      Math.abs(h - road.elevation) <= tolerance,
+      `${h.toFixed(2)} m, the road ${road.elevation.toFixed(2)} m`,
+    );
+  },
+);
+
+Then(
+  '{int} m into the tunnel the terrain lies above the tube',
+  function (this: RidrsWorld, into: number) {
+    const s = scenario(this);
+    const [start] = s.terrain.structures.tunnels[0] as readonly [number, number];
+    const road = lineOf(s.track).at(start + into);
+    const h = s.terrain.heightAt(road.latitude, road.longitude) as number;
+    const top = STRUCTURE.wallHeight + STRUCTURE.vaultRise;
+    assert.ok(
+      h > road.elevation + top,
+      `${h.toFixed(1)} m, the tube's top ${(road.elevation + top).toFixed(1)} m`,
+    );
+  },
+);
+
+Then(
+  'at either mouth of the tunnel a portal stands around the tube, at least {int} m wide',
+  function (this: RidrsWorld, wide: number) {
+    const { s, road } = built(this);
+    const [start, end] = s.terrain.structures.tunnels[0] as readonly [number, number];
+    const p = road.mesh.positions;
+    const top = STRUCTURE.wallHeight + STRUCTURE.vaultRise;
+    for (const mouth of [start, end]) {
+      const section = sectionAt(s.track, road.origin, mouth);
+      const c = section.centre;
+      const r = section.right;
+      // Forward is the right vector turned a quarter to the left, seen from above.
+      const f: Vec3 = [r[2], 0, -r[0]];
+      let left = false;
+      let right = false;
+      let over = false;
+      for (let i = 0; i < road.mesh.count; i += 1) {
+        const v: Vec3 = [
+          (p[i * 3] as number) - c[0],
+          (p[i * 3 + 1] as number) - c[1],
+          (p[i * 3 + 2] as number) - c[2],
+        ];
+        if (Math.abs(v[0] * f[0] + v[2] * f[2]) > ROAD.step) continue;
+        const across = v[0] * r[0] + v[2] * r[2];
+        left ||= across <= -(STRUCTURE.tubeWidth / 2 + wide) + 0.01;
+        right ||= across >= STRUCTURE.tubeWidth / 2 + wide - 0.01;
+        over ||= v[1] >= top + wide - 0.01;
+      }
+      assert.ok(left && right && over, `at ${mouth} m: left ${left}, right ${right}, over ${over}`);
+    }
+  },
+);
+
+Then(
+  "from {int} m to {int} m a level line {float} m above the road meets a railing within {float} m beyond the road's edge on either side",
+  function (this: RidrsWorld, from: number, to: number, above: number, beyond: number) {
+    const { road } = built(this);
+    for (const d of every(from, to)) {
+      const { at, right } = onRoad(this, d, 0, above);
+      for (const side of [-1, 1]) {
+        const t = hit(road.mesh, at, [right[0] * side, 0, right[2] * side]);
+        assert.ok(
+          t !== undefined && t <= ROAD.width / 2 + beyond,
+          `at ${d} m to the ${side < 0 ? 'left' : 'right'}: ${t}`,
+        );
+      }
+    }
+  },
+);
+
+Then(
+  'at {int} m and at {int} m a level line {float} m above the road meets nothing within {int} m of the centre',
+  function (this: RidrsWorld, first: number, second: number, above: number, within: number) {
+    const { road } = built(this);
+    for (const d of [first, second]) {
+      const { at, right } = onRoad(this, d, 0, above);
+      for (const side of [-1, 1]) {
+        const t = hit(road.mesh, at, [right[0] * side, 0, right[2] * side]);
+        assert.ok(t === undefined || t > within, `at ${d} m: ${t}`);
+      }
+    }
+  },
+);
+
+Then(
+  "from {int} m to {int} m a line straight down from the road's edge meets the deck within {float} m",
+  function (this: RidrsWorld, from: number, to: number, within: number) {
+    const { road } = built(this);
+    for (const d of every(from, to)) {
+      for (const side of [-1, 1]) {
+        const { at } = onRoad(this, d, side * (ROAD.width / 2 - 0.3), -0.06);
+        const t = hit(road.mesh, at, [0, -1, 0]);
+        assert.ok(t !== undefined && t <= within, `at ${d} m: ${t}`);
+      }
+    }
+  },
+);
+
+Then(
+  'under the bridge piers stand at most {int} m apart, reaching at least {int} m down',
+  function (this: RidrsWorld, apart: number, down: number) {
+    const { s, road } = built(this);
+    const [start, end] = s.terrain.structures.bridges[0] as readonly [number, number];
+    const p = road.mesh.positions;
+    const piers = new Set<number>();
+    for (let i = 0; i < road.mesh.count; i += 1) {
+      const v: Vec3 = [p[i * 3] as number, p[i * 3 + 1] as number, p[i * 3 + 2] as number];
+      let best = start;
+      let bestGap = Number.POSITIVE_INFINITY;
+      for (let d = start - 5; d <= end + 5; d += 0.5) {
+        const c = pointAt(s.track, road.origin, d);
+        const gap = Math.hypot(v[0] - c[0], v[2] - c[2]);
+        if (gap < bestGap) {
+          bestGap = gap;
+          best = d;
+        }
+      }
+      if (bestGap > 10) continue;
+      if (v[1] <= pointAt(s.track, road.origin, best)[1] - down) piers.add(Math.round(best));
+    }
+    const at = [...piers].sort((a, b) => a - b);
+    assert.ok(at.length > 0, 'no pier');
+    const gaps = [
+      (at[0] as number) - start,
+      ...at.slice(1).map((d, i) => d - (at[i] as number)),
+      end - (at.at(-1) as number),
+    ];
+    assert.ok(
+      gaps.every((gap) => gap <= apart + 2),
+      `piers at ${at.join(', ')} m`,
+    );
+  },
+);

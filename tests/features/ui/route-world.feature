@@ -50,7 +50,7 @@ Feature: A GPX route is ridden in the route world
     Then eventually "world-driver-ui" accepted the position at 1000 m on 46.5089932° N, 10° E, 1075 m above sea level
 
   Scenario: The road runs through the route's terrain, its sources credited
-    # The terrain of tests/fixtures/terrain lies around the same start (ADR 0161).
+    # The terrain of tests/fixtures/terrain lies around the same start (ADR 0163).
     Given the downloaded route's folder holds the terrain file of tests/fixtures/terrain
     When I press "Go"
     Then eventually the route world shows the road of "Testpass", 3000 m long, at 0 m

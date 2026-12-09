@@ -1,6 +1,6 @@
 Feature: The terrain around a GPX route
   The road view of a GPX route (`@ridrs/road-view`, ADR 0154) draws the real terrain around the
-  road where the route has a terrain file (ADR 0161, docs/formats/ridrs-route-terrain-v1.md):
+  road where the route has a terrain file (ADR 0163, docs/formats/ridrs-route-terrain-v1.md):
   heights from the best elevation models video2gpx has, the road burned in along the road view's
   line. Near the rider the terrain is drawn fine, far from it coarse, in pieces that meet without
   gaps. A route without a terrain file is drawn on the plain, as before. The terrain only draws:

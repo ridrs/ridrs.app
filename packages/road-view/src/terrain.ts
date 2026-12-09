@@ -3,9 +3,10 @@
 import { EARTH_RADIUS } from '@ridrs/ride';
 import { decode } from 'fast-png';
 import { PMTiles, type RangeResponse, type Source } from 'pmtiles';
+import type { Structures } from './geometry.ts';
 
 /**
- * The terrain around a route (ADR 0161, docs/formats/ridrs-route-terrain-v1.md): Terrain-RGB
+ * The terrain around a route (ADR 0163, docs/formats/ridrs-route-terrain-v1.md): Terrain-RGB
  * tiles of Web Mercator in one PMTiles file, written by video2gpx `route-terrain`, the road
  * burned in along the road view's line. The file is read by byte ranges, a tile when it is
  * needed; a height is taken from the finest tile loaded that covers the place.
@@ -120,6 +121,13 @@ export class Terrain {
       bridges: meta.bridges ?? [],
       sources: meta.sources ?? [],
     });
+  }
+
+  /** The route's tunnels and bridges, in m of the route (the file has them in km). */
+  get structures(): Structures {
+    const metres = (stretches: TerrainMeta['tunnels']) =>
+      stretches.map(([from, to]) => [from * 1000, to * 1000] as const);
+    return { tunnels: metres(this.meta.tunnels), bridges: metres(this.meta.bridges) };
   }
 
   /** The credits to show with the terrain: each source's attribution, once. */
