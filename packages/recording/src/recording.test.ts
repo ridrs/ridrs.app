@@ -186,3 +186,28 @@ describe('the configuration snapshot', () => {
     expect(failed).toEqual(['a']);
   });
 });
+
+describe('ride pictures and data screenshot paths', () => {
+  it('lists screenshots of one ride in numerical order and names its data screenshot', async () => {
+    const { dataScreenshotPath, isRidePicturePath, rideScreenshotsOf } = await import('./files.ts');
+    const startedAt = Date.parse('2026-11-04T07:00:00Z');
+    const paths = [
+      'recordings/ride-20261104T070000Z-screenshot_02.jpg',
+      'recordings/ride-20261104T070000Z-screenshot_00.jpg',
+      'recordings/ride-20261104T070000Z-screenshot_10.jpg',
+      'recordings/ride-20261104T070000Z-data.jpg',
+      'recordings/ride-20261104T080000Z-screenshot_00.jpg',
+      'recordings/ride-20261104T0800.000+0100~s1~60s~-~Ride.ridrs',
+    ];
+    expect(rideScreenshotsOf(startedAt, paths)).toEqual([
+      'recordings/ride-20261104T070000Z-screenshot_00.jpg',
+      'recordings/ride-20261104T070000Z-screenshot_02.jpg',
+      'recordings/ride-20261104T070000Z-screenshot_10.jpg',
+    ]);
+    expect(dataScreenshotPath(startedAt)).toBe('recordings/ride-20261104T070000Z-data.jpg');
+    expect(isRidePicturePath('recordings/ride-20261104T070000Z-screenshot_00.jpg')).toBe(true);
+    expect(isRidePicturePath('recordings/ride-20261104T070000Z-data.jpg')).toBe(true);
+    expect(isRidePicturePath('recordings/../secret.jpg')).toBe(false);
+    expect(isRidePicturePath('recordings/ride-20261104T070000Z.fit')).toBe(false);
+  });
+});

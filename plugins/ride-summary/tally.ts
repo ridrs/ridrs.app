@@ -60,8 +60,16 @@ export class RideTally {
 
   /** The mean power of each whole second of ride time that had a reading (NP). */
   private readonly seconds: number[] = [];
+  /** Each whole second of ride time: its mean power, or `null` when that second had no reading. */
+  private readonly secondPowers: (number | null)[] = [];
+  /** Whole seconds that had both a power reading and a positive heart rate reading (`Pw:Hr` drift). */
+  private readonly pairedSeconds: Array<{ readonly power: number; readonly hr: number }> = [];
   private second: Mean = { sum: 0, ms: 0 };
+  private secondHr: Mean = { sum: 0, ms: 0 };
   private secondEnd = 1000;
+
+  private targetedActualJ = 0;
+  private targetedExpectedJ = 0;
 
   private bucketMs = FIRST_BUCKET_MS;
   private readonly buckets: Bucket[] = [];
@@ -126,8 +134,17 @@ export class RideTally {
       left -= ms;
       this.rideMs += ms;
       if (this.rideMs >= this.secondEnd) {
-        if (this.second.ms > 0) this.seconds.push(this.second.sum / this.second.ms);
+        const secPower = this.second.ms > 0 ? this.second.sum / this.second.ms : null;
+        this.secondPowers.push(secPower);
+        if (secPower !== null) {
+          this.seconds.push(secPower);
+          const secHr = this.secondHr.ms > 0 ? this.secondHr.sum / this.secondHr.ms : null;
+          if (secHr !== null && secHr > 0) {
+            this.pairedSeconds.push({ power: secPower, hr: secHr });
+          }
+        }
         this.second = { sum: 0, ms: 0 };
+        this.secondHr = { sum: 0, ms: 0 };
         this.secondEnd += 1000;
       }
     }
@@ -142,10 +159,16 @@ export class RideTally {
       this.second.sum += this.power * ms;
       this.second.ms += ms;
       addMean(bucket.power, this.power, ms);
+      if (this.target !== undefined && this.target > 0) {
+        this.targetedActualJ += (this.power * ms) / 1000;
+        this.targetedExpectedJ += (this.target * ms) / 1000;
+      }
     }
     if (this.heartRate !== undefined) {
       this.heartRateMs += ms;
       add(this.heartRateSeconds, Math.round(this.heartRate), ms / 1000);
+      this.secondHr.sum += this.heartRate * ms;
+      this.secondHr.ms += ms;
       addMean(bucket.heartRate, this.heartRate, ms);
     }
     if (this.cadence !== undefined && this.cadence > 0) {
@@ -184,6 +207,10 @@ export class RideTally {
     const seconds = this.second.ms > 0 ? [...this.seconds, this.second.sum / this.second.ms] : this.seconds;
     const np = normalizedPower(seconds);
     const intensityFactor = np !== undefined && this.ftp ? np / this.ftp : undefined;
+    const peakPower = peakPowersOf(this.secondPowers);
+    const aerobicDecoupling = decouplingOf(this.pairedSeconds);
+    const targetCompliance =
+      this.targetedExpectedJ > 0 ? (this.targetedActualJ / this.targetedExpectedJ) * 100 : undefined;
     const series = (channel: Channel) => this.buckets.map((bucket) => meanOf(bucket[channel]));
     return {
       sessionId: this.sessionId,
@@ -200,6 +227,9 @@ export class RideTally {
         : { intensityFactor, trainingLoad: (this.powerMs / 3_600_000) * intensityFactor ** 2 * 100 }),
       ...(this.powerMs > 0 ? { energy: (this.powerWorkJ / 1000) * KCAL_PER_KJ } : {}),
       ...(this.pedalledMs > 0 ? { averageCadence: this.cadenceSum / this.pedalledMs } : {}),
+      ...(peakPower === undefined ? {} : { peakPower }),
+      ...(aerobicDecoupling === undefined ? {} : { aerobicDecoupling }),
+      ...(targetCompliance === undefined ? {} : { targetCompliance }),
       series: {
         bucketMs: this.bucketMs,
         power: series('power'),
@@ -208,6 +238,63 @@ export class RideTally {
       },
     };
   }
+}
+
+function rollingPeak(values: readonly (number | null)[], windowSeconds: number): number | undefined {
+  let sum = 0;
+  let run = 0;
+  let best: number | undefined;
+  for (let i = 0; i < values.length; i += 1) {
+    const current = values[i];
+    if (current === null || current === undefined) {
+      sum = 0;
+      run = 0;
+      continue;
+    }
+    sum += current;
+    run += 1;
+    if (run > windowSeconds) {
+      sum -= values[i - windowSeconds] as number;
+    }
+    if (run >= windowSeconds) {
+      const mean = sum / windowSeconds;
+      if (best === undefined || mean > best) best = mean;
+    }
+  }
+  return best;
+}
+
+function peakPowersOf(values: readonly (number | null)[]): RideSummary['peakPower'] {
+  const s5 = rollingPeak(values, 5);
+  const m1 = rollingPeak(values, 60);
+  const m5 = rollingPeak(values, 300);
+  const m20 = rollingPeak(values, 1200);
+  if (s5 === undefined && m1 === undefined && m5 === undefined && m20 === undefined) return undefined;
+  return {
+    ...(s5 === undefined ? {} : { s5 }),
+    ...(m1 === undefined ? {} : { m1 }),
+    ...(m5 === undefined ? {} : { m5 }),
+    ...(m20 === undefined ? {} : { m20 }),
+  };
+}
+
+const MIN_DECOUPLING_SECONDS = 60;
+
+function decouplingOf(paired: readonly { readonly power: number; readonly hr: number }[]): number | undefined {
+  if (paired.length < MIN_DECOUPLING_SECONDS) return undefined;
+  const half = Math.floor(paired.length / 2);
+  const ef = (slice: readonly { readonly power: number; readonly hr: number }[]) => {
+    let p = 0;
+    let h = 0;
+    for (const s of slice) {
+      p += s.power;
+      h += s.hr;
+    }
+    return h > 0 ? p / h : 0;
+  };
+  const first = ef(paired.slice(0, half));
+  const second = ef(paired.slice(paired.length - half));
+  return first > 0 ? ((first - second) / first) * 100 : undefined;
 }
 
 function add(map: Map<number, number>, key: number, seconds: number): void {

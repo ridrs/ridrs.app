@@ -103,4 +103,46 @@ describe('RideTally', () => {
     expect(tally.summary().intensityFactor).toBeUndefined();
     expect(tally.summary().trainingLoad).toBeUndefined();
   });
+
+  it('computes rolling peak powers for 5 s, 1 m, 5 m and 20 m without bridging sensor gaps', () => {
+    const tally = running();
+    // 10 s at 180 W, then a 5 s sprint at 480 W, then 45 s at 200 W -> 60 contiguous seconds.
+    tally.setPower(180, 0);
+    tally.setPower(480, 10_000);
+    tally.setPower(200, 15_000);
+    tally.advance(60_000);
+    const first = tally.summary();
+    expect(first.peakPower).toEqual({
+      s5: 480,
+      m1: (10 * 180 + 5 * 480 + 45 * 200) / 60,
+    });
+    expect(rideSummarySchema.parse(first)).toEqual(first);
+
+    // A sensor dropout resets contiguous windows: two 4 s bursts around a gap give no higher 5 s peak.
+    tally.setPower(undefined, 60_000);
+    tally.setPower(700, 62_000);
+    tally.setPower(undefined, 66_000);
+    tally.setPower(700, 67_000);
+    tally.advance(71_000);
+    expect(tally.summary().peakPower?.s5).toBe(480);
+  });
+
+  it('computes aerobic decoupling (Pw:Hr drift) and target compliance', () => {
+    const tally = running();
+    tally.setTargetPower(200, 0);
+    // First 60 s: 200 W at 140 bpm (EF = 200/140).
+    tally.setPower(200, 0);
+    tally.setHeartRate(140, 0);
+    tally.advance(60_000);
+    // Second 60 s: 196 W at 147 bpm (EF = 196/147) -> cardiac drift + target compliance 198/200 = 99%.
+    tally.setPower(196, 60_000);
+    tally.setHeartRate(147, 60_000);
+    tally.advance(120_000);
+    const summary = tally.summary();
+    const ef1 = 200 / 140;
+    const ef2 = 196 / 147;
+    expect(summary.aerobicDecoupling).toBeCloseTo(((ef1 - ef2) / ef1) * 100);
+    expect(summary.targetCompliance).toBeCloseTo(99);
+    expect(rideSummarySchema.parse(summary)).toEqual(summary);
+  });
 });

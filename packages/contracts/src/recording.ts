@@ -108,6 +108,10 @@ export const recordingRideSchema = z
     file: z.string().min(1).optional(),
     bytes: z.number().int().nonnegative().optional(),
     events: z.number().int().nonnegative().optional(),
+    /** Epoch ms when the ride started, from its recording header. */
+    startedAt: z.number().optional(),
+    /** The ride's title in its sealed summary file name. */
+    name: z.string().min(1).optional(),
     /** m, from the last `physics.state`; absent without physics. */
     distance: z.number().nonnegative().optional(),
     durationMs: z.number().nonnegative().optional(),
@@ -188,6 +192,49 @@ export const recordingDeleteService = defineService('recording.delete', {
   request: rideRequest,
   response: done,
   keyedBy: recordingRideState,
+});
+
+/**
+ * The rider renames a saved ride: its sealed `.ridrs` recording (and its `.fit` export) take the
+ * new summary file name, and `recording.ride` reflects the new `file` and `name`.
+ */
+export const recordingRenameService = defineService('recording.rename', {
+  request: rideRequest.extend({ name: z.string().min(1) }).strict(),
+  response: z.object({ file: z.string().min(1) }).strict(),
+  keyedBy: recordingRideState,
+});
+
+/**
+ * Lists the screenshots taken during the ride started at `startedAt`, in numerical order.
+ */
+export const rideScreenshotsService = defineService('ride.screenshots', {
+  request: z.object({ startedAt: z.number() }).strict(),
+  response: z.object({ files: z.array(z.string().min(1)) }).strict(),
+});
+
+/**
+ * Reads a screenshot or data screenshot of a ride from the app files as base64 JPEG bytes.
+ */
+export const rideScreenshotReadService = defineService('ride.screenshot.read', {
+  request: z.object({ file: z.string().min(1) }).strict(),
+  response: z.object({ data: z.string() }).strict(),
+});
+
+/**
+ * Removes a ride screenshot the rider chose not to save in the debriefing.
+ */
+export const rideScreenshotDeleteService = defineService('ride.screenshot.delete', {
+  request: z.object({ file: z.string().min(1) }).strict(),
+  response: done,
+});
+
+/**
+ * Writes the generated 16:9 data screenshot (base64 JPEG bytes) of the ride started at `startedAt`
+ * next to its recordings (`recordings/ride-<UTC>-data.jpg`) and answers with its path.
+ */
+export const rideDataScreenshotService = defineService('ride.data-screenshot', {
+  request: z.object({ startedAt: z.number(), data: z.string().min(1) }).strict(),
+  response: z.object({ file: z.string().min(1) }).strict(),
 });
 
 /**

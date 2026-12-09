@@ -2,11 +2,6 @@
 
 import type { TrainingUpload } from '@ridrs/contracts';
 
-const joinList = (names: readonly string[], conjunction: string): string => {
-  if (names.length <= 1) return names[0] ?? '';
-  return `${names.slice(0, -1).join(', ')} ${conjunction} ${names.at(-1) ?? ''}`;
-};
-
 /** The activity menu and debriefing texts in English (ADR 0072, ADR 0108, ADR 0116): the shape of every language. */
 export const en = {
   menuTitle: 'Ride menu',
@@ -88,9 +83,8 @@ export const en = {
   time: 'Time',
   km: (km: string) => `${km} km`,
   notRecorded: 'The ride could not be recorded.',
-  and: (names: readonly string[]) => joinList(names, 'and'),
-  or: (names: readonly string[]) => joinList(names, 'or'),
   uploading: (targets: string) => `Uploading to ${targets}…`,
+  uploadingShort: 'Uploading…',
   kept: 'The ride is kept on this device.',
   /** Why an upload failed at `service`, by the planner's reason. */
   failure: (service: string, reason: NonNullable<TrainingUpload['reason']>): string =>
@@ -101,18 +95,13 @@ export const en = {
       rejected: `${service} did not accept the ride.`,
     })[reason],
   uploadFailed: 'The upload failed.',
-  saveUploadsOne: (service: string, athlete?: string) =>
-    `Save uploads the ride to ${service}${athlete ? ` as ${athlete}` : ''}.`,
-  saveUploadsMany: (services: string) => `Save uploads the ride to ${services}.`,
-  saveKeepsAlone: 'Save keeps the ride on this device.',
-  saveKeepsConnect: (services: string) =>
-    `Save keeps the ride on this device. Connect ${services} under Settings → Data & connections to upload rides.`,
   deleteQuestion: 'Are you sure?',
   deleteWarning: 'This ride will be permanently deleted.',
   yes: 'Yes',
   no: 'No',
   tryAgain: 'Try again',
   save: 'Save',
+  saveAndUpload: 'Save & upload',
   reconnect: (service: string) => `Reconnect ${service}`,
   connect: (service: string) => `Connect ${service}`,
   withoutUpload: 'Save without upload',
@@ -121,6 +110,28 @@ export const en = {
   settings: 'Settings',
   /** The row of Devices and Settings. */
   more: 'More',
+  rideTitle: 'Ride title',
+  mediaSection: 'Screenshots & data card',
+  mediaSelected: (selected: number, total: number) => `${selected} of ${total} to save`,
+  dataScreenshot: 'Data screenshot',
+  dataBadge: 'DATA',
+  screenshotNumber: (index: number) => `Screenshot ${index}`,
+  saveImage: 'Save image',
+  discardImage: "Don't save",
+  zoom: 'Zoom',
+  destinationsSection: 'Upload destinations',
+  thisRide: 'This ride',
+  thisDevice: 'This device',
+  alwaysSaved: 'Always saved',
+  switchOn: 'ON',
+  switchOff: 'OFF',
+  uploadSwitch: (service: string) => `Upload to ${service}`,
+  skippedThisRide: 'Off for this ride',
+  uploadedDone: 'Uploaded',
+  peaksSection: 'Peak efforts',
+  decoupling: (value: string) => `Pw:Hr ${value} %`,
+  compliance: (value: string) => `Target compliance ${value} %`,
+  wattsPerKg: (value: string) => `${value} W/kg`,
 };
 
 export type Messages = typeof en;

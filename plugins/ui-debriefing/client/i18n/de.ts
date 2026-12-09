@@ -3,11 +3,6 @@
 import type { TrainingUpload } from '@ridrs/contracts';
 import type { Messages } from './en.ts';
 
-const joinList = (names: readonly string[], conjunction: string): string => {
-  if (names.length <= 1) return names[0] ?? '';
-  return `${names.slice(0, -1).join(', ')} ${conjunction} ${names.at(-1) ?? ''}`;
-};
-
 /** The activity menu and debriefing texts in German (ADR 0072, ADR 0108, ADR 0116). */
 export const de: Messages = {
   menuTitle: 'Aktivitätsmenü',
@@ -89,9 +84,8 @@ export const de: Messages = {
   time: 'Zeit',
   km: (km: string) => `${km} km`,
   notRecorded: 'Die Fahrt konnte nicht aufgezeichnet werden.',
-  and: (names: readonly string[]) => joinList(names, 'und'),
-  or: (names: readonly string[]) => joinList(names, 'oder'),
   uploading: (targets: string) => `Wird zu ${targets} hochgeladen…`,
+  uploadingShort: 'Wird hochgeladen…',
   kept: 'Die Fahrt bleibt auf diesem Gerät.',
   failure: (service: string, reason: NonNullable<TrainingUpload['reason']>): string =>
     ({
@@ -101,18 +95,13 @@ export const de: Messages = {
       rejected: `${service} hat die Fahrt nicht angenommen.`,
     })[reason],
   uploadFailed: 'Das Hochladen ist fehlgeschlagen.',
-  saveUploadsOne: (service: string, athlete?: string) =>
-    `Speichern lädt die Fahrt zu ${service} hoch${athlete ? ` als ${athlete}` : ''}.`,
-  saveUploadsMany: (services: string) => `Speichern lädt die Fahrt zu ${services} hoch.`,
-  saveKeepsAlone: 'Speichern behält die Fahrt auf diesem Gerät.',
-  saveKeepsConnect: (services: string) =>
-    `Speichern behält die Fahrt auf diesem Gerät. Verbinde ${services} unter Einstellungen → Daten & Verbindungen, um Fahrten hochzuladen.`,
   deleteQuestion: 'Bist du sicher?',
   deleteWarning: 'Diese Fahrt wird unwiderruflich gelöscht.',
   yes: 'Ja',
   no: 'Nein',
   tryAgain: 'Erneut versuchen',
   save: 'Speichern',
+  saveAndUpload: 'Speichern & hochladen',
   reconnect: (service: string) => `${service} neu verbinden`,
   connect: (service: string) => `${service} verbinden`,
   withoutUpload: 'Ohne Hochladen speichern',
@@ -121,4 +110,26 @@ export const de: Messages = {
   settings: 'Einstellungen',
   /** The row of Devices and Settings. */
   more: 'Mehr',
+  rideTitle: 'Name der Fahrt',
+  mediaSection: 'Screenshots & Datenkarte',
+  mediaSelected: (selected: number, total: number) => `${selected} von ${total} speichern`,
+  dataScreenshot: 'Daten-Screenshot',
+  dataBadge: 'DATEN',
+  screenshotNumber: (index: number) => `Screenshot ${index}`,
+  saveImage: 'Bild speichern',
+  discardImage: 'Nicht speichern',
+  zoom: 'Vergrößern',
+  destinationsSection: 'Upload-Ziele',
+  thisRide: 'Diese Fahrt',
+  thisDevice: 'Dieses Gerät',
+  alwaysSaved: 'Immer lokal',
+  switchOn: 'AN',
+  switchOff: 'AUS',
+  uploadSwitch: (service: string) => `Zu ${service} hochladen`,
+  skippedThisRide: 'Für diese Fahrt aus',
+  uploadedDone: 'Hochgeladen',
+  peaksSection: 'Spitzenwerte',
+  decoupling: (value: string) => `Pw:Hr ${value} %`,
+  compliance: (value: string) => `Zieltreue ${value} %`,
+  wattsPerKg: (value: string) => `${value} W/kg`,
 };

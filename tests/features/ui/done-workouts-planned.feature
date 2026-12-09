@@ -37,7 +37,7 @@ Feature: A ride done from a planned entry is listed as that plan's ride
     And intervals.icu renames the plan "Sweet Spot 3x12" to "Tuesday intervals"
     And I press "Menu"
     And I press "Finish ride"
-    And I press "Save"
+    And I press "Save & upload"
     Then the "main" screen is shown
     When I press "Training"
     Then the calendar day "Wednesday" shows "Sweet Spot 3x12" as done as planned

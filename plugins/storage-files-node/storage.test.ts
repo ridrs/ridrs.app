@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -14,11 +14,21 @@ describe('storage-files-node', () => {
     }
   });
 
-  async function files() {
-    const root = await mkdtemp(join(tmpdir(), 'ridrs-files-'));
-    roots.push(root);
-    return createNodeAppFiles(root);
+  async function files(root?: string) {
+    const dir = root ?? (await mkdtemp(join(tmpdir(), 'ridrs-files-')));
+    roots.push(dir);
+    return createNodeAppFiles(dir);
   }
+
+  it('lists the files that are still there when one is removed while it lists', async () => {
+    // A link to nothing is listed, but has no metadata: a file removed after it was listed.
+    const root = await mkdtemp(join(tmpdir(), 'ridrs-files-'));
+    const appFiles = await files(root);
+    await appFiles.write('recordings/a.jpg', Uint8Array.of(1));
+    await mkdir(join(root, 'recordings'), { recursive: true });
+    await symlink(join(root, 'recordings', 'gone'), join(root, 'recordings', 'b.ridrs.jsonl'));
+    expect(await appFiles.list('recordings')).toEqual([{ path: 'recordings/a.jpg', bytes: 1 }]);
+  });
 
   it('appends, writes, lists, reads and removes below the root', async () => {
     const appFiles = await files();

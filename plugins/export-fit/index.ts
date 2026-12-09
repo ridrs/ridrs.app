@@ -75,7 +75,26 @@ export default definePlugin({
           .catch((error: unknown) => ctx.logger.warn({ error }, 'export-fit: the FIT file could not be deleted'));
         return;
       }
-      if (ride.state !== 'saved' || exporting.has(sessionId) || ctx.state.get(exportFitState, sessionId)) {
+      if (ride.state !== 'saved' || exporting.has(sessionId)) {
+        return;
+      }
+      const existing = ctx.state.get(exportFitState, sessionId);
+      const expectedFit = fitPathFor(file);
+      if (existing) {
+        if (existing.file === expectedFit) {
+          return;
+        }
+        exporting.add(sessionId);
+        (async () => {
+          const bytes = await storage.read(existing.file);
+          await storage.write(expectedFit, bytes);
+          await storage.remove(existing.file);
+          if (!deleted.has(sessionId) && !ctx.signal.aborted) {
+            ctx.state.set(exportFitState, sessionId, { ...existing, file: expectedFit });
+          }
+        })()
+          .catch((error: unknown) => failed(file, error))
+          .finally(() => exporting.delete(sessionId));
         return;
       }
       exporting.add(sessionId);

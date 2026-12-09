@@ -61,7 +61,7 @@ Feature: Loading and switching workouts and routes in the activity menu
     And the latest target power is off
     When I press "Menu"
     And I press "Finish ride"
-    And I press "Save"
+    And I press "Save & upload"
     And the recording is replayed
     Then the replay is identical
     And the replay compared every "trainer.target-power" event of the ride, and there was at least one
@@ -96,7 +96,7 @@ Feature: Loading and switching workouts and routes in the activity menu
     Then the ride has no world
     When I press "Menu"
     And I press "Finish ride"
-    And I press "Save"
+    And I press "Save & upload"
     And the recording is replayed
     Then the replay is identical
 
@@ -115,7 +115,7 @@ Feature: Loading and switching workouts and routes in the activity menu
     And the page offers a "Strecke" button
     When I press "Fahrt beenden"
     Then the debriefing shows "Fahrt beendet"
-    And the debriefing offers "Speichern" and "Löschen"
+    And the debriefing offers "Speichern & hochladen" and "Löschen"
     When I press "Löschen"
     Then the debriefing shows "Bist du sicher?"
     And the debriefing offers "Ja" and "Nein"

@@ -23,7 +23,12 @@
   "services": {
     "provides": [
       "recording.finish",
-      "recording.delete"
+      "recording.delete",
+      "recording.rename",
+      "ride.screenshots",
+      "ride.screenshot.read",
+      "ride.screenshot.delete",
+      "ride.data-screenshot"
     ]
   }
 }

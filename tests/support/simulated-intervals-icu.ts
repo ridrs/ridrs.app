@@ -50,6 +50,7 @@ export interface PlannedEvent {
 /** An activity file as `POST /api/v1/athlete/{id}/activities` received it. */
 export interface UploadedActivity {
   readonly externalId: string | null;
+  readonly name: string | null;
   readonly fileName: string;
   readonly bytes: Uint8Array;
 }
@@ -378,6 +379,7 @@ export class SimulatedIntervalsIcu {
     }
     this.uploads.push({
       externalId: url.searchParams.get('external_id'),
+      name: url.searchParams.get('name'),
       fileName: file instanceof File ? file.name : '',
       bytes: new Uint8Array(await file.arrayBuffer()),
     });

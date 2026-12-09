@@ -134,7 +134,7 @@ export default definePlugin({
       .filter((path) => path.endsWith(RECORDING_EXTENSION) && !add(path));
     renaming = unnamed.length > 0;
     publish();
-    watchRides(ctx, rides, add, publish);
+    watchRides(ctx, rides, files, add, publish);
 
     // In the background: the start does not wait for the old recordings, one at a time.
     void (async () => {
@@ -162,6 +162,7 @@ export default definePlugin({
 function watchRides(
   ctx: PluginContext,
   rides: Map<string, CompletedWorkout>,
+  files: Map<string, string>,
   add: (file: string) => boolean,
   publish: () => void,
 ): void {
@@ -169,10 +170,11 @@ function watchRides(
     for (const key of changed) {
       const ride = entries.get(key);
       if (ride?.state === 'deleted') {
+        files.delete(key);
         if (rides.delete(key)) {
           publish();
         }
-      } else if (ride?.state === 'saved' && ride.file && !rides.has(key)) {
+      } else if (ride?.state === 'saved' && ride.file && files.get(key) !== ride.file) {
         if (add(ride.file)) {
           publish();
         } else {

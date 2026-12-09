@@ -83,12 +83,12 @@ Feature: The Training calendar lists the rides of Strava
     When I start a free ride
     And I press "Menu"
     And I press "Finish ride"
-    And I press "Save"
+    And I press "Save & upload"
     Then the "main" screen is shown
     When I start a free ride
     And I press "Menu"
     And I press "Finish ride"
-    And I press "Save"
+    And I press "Save & upload"
     Then the "main" screen is shown
     And Strava received 2 uploads
     When Strava has the uploaded rides as activities

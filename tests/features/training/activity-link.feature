@@ -17,7 +17,7 @@ Feature: A ridrs://activity link opens the debriefing of that ride
     When I start a free ride
     And I press "Menu"
     And I press "Finish ride"
-    And I press "Save"
+    And I press "Save & upload"
     Then the "main" screen is shown
     When a link opens the last ride
     Then the "debriefing" screen is shown
@@ -26,7 +26,7 @@ Feature: A ridrs://activity link opens the debriefing of that ride
     When I start a free ride
     And I press "Menu"
     And I press "Finish ride"
-    And the debriefing shows "Save uploads the ride to intervals.icu"
-    And I press "Save"
+    And the debriefing offers "Save & upload"
+    And I press "Save & upload"
     Then the upload of the last ride has an external id the relay accepts
     And the link to the last ride names it by that external id

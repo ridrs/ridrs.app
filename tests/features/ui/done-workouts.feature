@@ -49,8 +49,8 @@ Feature: The Training area shows the workouts that were done
     When I start a free ride
     And I press "Menu"
     And I press "Finish ride"
-    And the debriefing shows "Save uploads the ride to intervals.icu"
-    And I press "Save"
+    And the debriefing offers "Save & upload"
+    And I press "Save & upload"
     Then intervals.icu received the ride's FIT file as an activity with the session as its external id
     And the "main" screen is shown
     When intervals.icu has the uploaded ride as an activity named "Evening spin"
@@ -134,8 +134,8 @@ Feature: The Training area shows the workouts that were done
     When I start a free ride
     And I press "Menu"
     And I press "Finish ride"
-    And the debriefing shows "Save uploads the ride to intervals.icu"
-    And I press "Save"
+    And the debriefing offers "Save & upload"
+    And I press "Save & upload"
     Then intervals.icu received the ride's FIT file as an activity with the session as its external id
     And the "main" screen is shown
     When intervals.icu has the uploaded ride as an activity named "Evening spin"

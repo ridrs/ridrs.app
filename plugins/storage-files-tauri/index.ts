@@ -31,6 +31,19 @@ async function withDirectory(path: string): Promise<string> {
 }
 
 /**
+ * The size of the file at `path`, or `undefined` when it was removed after the directory was read
+ * (sealing a recording removes its open file): a listing names only what is there.
+ */
+async function sizeOf(path: string): Promise<number | undefined> {
+  try {
+    return (await stat(path, { baseDir })).size;
+  } catch (error) {
+    if (!(await exists(path, { baseDir }))) return undefined;
+    throw error;
+  }
+}
+
+/**
  * `storage.app-files` in the native app: the app container's data directory through the official
  * Tauri fs plugin (ADR 0038), scoped to `$APPDATA/{recordings,training,config}/**`; replacing
  * and flushing go through the app's `app_file_*` commands.
@@ -60,7 +73,8 @@ export const tauriAppFiles: AppFiles = {
     for (const entry of await readDir(directory, { baseDir })) {
       if (entry.isFile) {
         const path = `${directory}/${entry.name}`;
-        entries.push({ path, bytes: (await stat(path, { baseDir })).size });
+        const bytes = await sizeOf(path);
+        if (bytes !== undefined) entries.push({ path, bytes });
       }
     }
     return entries.sort((a, b) => a.path.localeCompare(b.path));

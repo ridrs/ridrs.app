@@ -4,14 +4,17 @@
 // recovery of open recordings and gzip. Runtime-neutral: contracts and Web streams only.
 export { gunzip, gzip, isGzip } from './compression.ts';
 export {
+  dataScreenshotPath,
   FIT_EXTENSION,
   fileNameOf,
   fitPathFor,
+  isRidePicturePath,
   OPEN_RECORDING_EXTENSION,
   openRecordingPath,
   RECORDING_EXTENSION,
   RECORDINGS_DIRECTORY,
   recordingName,
+  rideScreenshotsOf,
   SCREENSHOT_EXTENSION,
   screenshotPath,
 } from './files.ts';

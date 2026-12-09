@@ -23,14 +23,21 @@ import {
   recordingDeleteService,
   recordingFinishService,
   recordingRecoverableState,
+  recordingRenameService,
   recordingRideState,
+  rideDataScreenshotService,
+  rideScreenshotDeleteService,
+  rideScreenshotReadService,
+  rideScreenshotsService,
 } from '@ridrs/contracts';
 import {
   buildConfigSnapshot,
   type CommittedJournal,
   committedJournal,
+  dataScreenshotPath,
   fileNameOf,
   gzip,
+  isRidePicturePath,
   lastRecordTime,
   OPEN_RECORDING_EXTENSION,
   openRecordingPath,
@@ -41,6 +48,7 @@ import {
   parseRideName,
   recordingName,
   ridePath,
+  rideScreenshotsOf,
   summaryOfText,
   recoverRecording,
   type SerializedEnvelope,
@@ -310,8 +318,9 @@ async function seal(
   storage: AppFiles,
   openPath: string,
   text: string,
-): Promise<{ recording: Recording; path: string; bytes: number }> {
-  const path = ridePath(summaryOfText(text));
+): Promise<{ recording: Recording; path: string; bytes: number; name: string }> {
+  const summary = summaryOfText(text);
+  const path = ridePath(summary);
   const expectedLines = text.split('\n').length - 1;
   const compressed = await gzip(new TextEncoder().encode(text));
   await storage.write(path, compressed);
@@ -320,7 +329,7 @@ async function seal(
     throw new Error(`"${path}" read back ${recording.lines} of ${expectedLines} lines`);
   }
   await storage.remove(openPath);
-  return { recording, path, bytes: compressed.length };
+  return { recording, path, bytes: compressed.length, name: summary.name };
 }
 
 async function closeRide(ctx: PluginContext, recorder: Recorder, ride: Ride): Promise<void> {
@@ -335,13 +344,15 @@ async function closeRide(ctx: PluginContext, recorder: Recorder, ride: Ride): Pr
   }
   try {
     const open = new TextDecoder().decode(await recorder.storage.read(ride.openPath));
-    const { path, bytes } = await seal(recorder.storage, ride.openPath, open);
+    const { path, bytes, name } = await seal(recorder.storage, ride.openPath, open);
     setRide(ctx, {
       sessionId: ride.sessionId,
       state: 'saved',
       file: path,
       bytes,
       events: ride.writer.eventCount(),
+      startedAt: ride.startedAt,
+      name,
       ...(ride.distance !== undefined ? { distance: ride.distance } : {}),
       durationMs: (ride.endedAt ?? ride.startedAt) - ride.startedAt,
     });
@@ -361,7 +372,7 @@ async function sealOrphan(
     const { text } = recoverRecording(
       new TextDecoder().decode(await recorder.storage.read(openPath)),
     );
-    const { recording, path, bytes } = await seal(recorder.storage, openPath, text);
+    const { recording, path, bytes, name } = await seal(recorder.storage, openPath, text);
     ctx.reportDiagnostic('recording-recovered', `Recovered the interrupted recording "${path}"`, {
       file: path,
       status: recording.footer?.status,
@@ -374,6 +385,8 @@ async function sealOrphan(
       file: path,
       bytes,
       events: recording.events.length,
+      startedAt: recording.header.startedAt,
+      name,
       ...(distance !== undefined ? { distance } : {}),
       durationMs: lastRecordTime(recording) - recording.header.startedAt,
     });
@@ -487,6 +500,48 @@ async function deleteRecording(ctx: PluginContext, recorder: Recorder, sessionId
     throw new Error(`The recording of ride ${sessionId} could not be deleted: ${reason(error)}`);
   }
   setRide(ctx, { ...ride, state: 'deleted' });
+}
+
+function toBase64(bytes: Uint8Array): string {
+  let binary = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+function fromBase64(data: string): Uint8Array {
+  const binary = atob(data);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
+/** Renames a saved ride's sealed recording in the app files and updates `recording.ride`. */
+async function renameRecording(
+  ctx: PluginContext,
+  recorder: Recorder,
+  sessionId: string,
+  rawName: string,
+): Promise<{ readonly file: string }> {
+  const ride = ctx.state.get(recordingRideState, sessionId);
+  const file = ride?.file;
+  const summary = ride?.state === 'saved' && file ? parseRideName(file) : undefined;
+  if (!ride || !file || !summary || summary.sessionId !== sessionId) {
+    throw new Error(`Ride ${sessionId} has no saved recording to rename`);
+  }
+  const trimmed = rawName.trim();
+  const nextSummary = { ...summary, name: trimmed || summary.name };
+  const nextFile = ridePath(nextSummary);
+  if (nextFile !== file) {
+    const bytes = await recorder.storage.read(file);
+    await recorder.storage.write(nextFile, bytes);
+    await recorder.storage.remove(file);
+  }
+  const parsed = parseRideName(nextFile);
+  setRide(ctx, { ...ride, file: nextFile, name: parsed?.name ?? nextSummary.name });
+  return { file: nextFile };
 }
 
 /** The rider finishes the interrupted ride on offer (`recording.finish`): it is completed as `recovered`. */
@@ -667,6 +722,31 @@ export default definePlugin({
     ctx.services.provide(recordingDeleteService, async ({ key }) => {
       await deleteRecording(ctx, recorder, key);
       return {};
+    });
+    ctx.services.provide(recordingRenameService, ({ key, name }) =>
+      renameRecording(ctx, recorder, key, name),
+    );
+    ctx.services.provide(rideScreenshotsService, async ({ startedAt }) => {
+      const entries = await recorder.storage.list(RECORDINGS_DIRECTORY);
+      return { files: rideScreenshotsOf(startedAt, entries.map((entry) => entry.path)) };
+    });
+    ctx.services.provide(rideScreenshotReadService, async ({ file }) => {
+      if (!isRidePicturePath(file)) {
+        throw new Error(`Not a ride picture path: "${file}"`);
+      }
+      return { data: toBase64(await recorder.storage.read(file)) };
+    });
+    ctx.services.provide(rideScreenshotDeleteService, async ({ file }) => {
+      if (!isRidePicturePath(file)) {
+        throw new Error(`Not a ride picture path: "${file}"`);
+      }
+      await recorder.storage.remove(file);
+      return {};
+    });
+    ctx.services.provide(rideDataScreenshotService, async ({ startedAt, data }) => {
+      const file = dataScreenshotPath(startedAt);
+      await recorder.storage.write(file, fromBase64(data));
+      return { file };
     });
     void recoverOrphans(ctx, recorder).catch((error: unknown) =>
       ctx.reportDiagnostic(

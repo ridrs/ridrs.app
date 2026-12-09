@@ -518,12 +518,17 @@ export {
   recordingHeaderSchema,
   recordingRecordSchema,
   recordingRecoverableState,
+  recordingRenameService,
   recordingRideSchema,
   recordingRideState,
   recordingSnapshotSchema,
   recoverableRideSchema,
+  rideDataScreenshotService,
   rideScreenshotCaptureState,
+  rideScreenshotDeleteService,
+  rideScreenshotReadService,
   rideScreenshotService,
+  rideScreenshotsService,
 } from './recording.ts';
 export {
   type VideoInterpolated,

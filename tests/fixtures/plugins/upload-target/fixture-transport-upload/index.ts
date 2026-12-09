@@ -14,7 +14,12 @@ export interface UploadFixtureState {
   connected: boolean;
   reachable: boolean;
   rejectToken: boolean;
-  uploads: Array<{ readonly sessionId: string; readonly file: string; readonly bytes: number }>;
+  uploads: Array<{
+    readonly sessionId: string;
+    readonly file: string;
+    readonly bytes: number;
+    readonly name?: string;
+  }>;
 }
 
 export const UPLOAD_FIXTURE_SYMBOL = Symbol.for('ridrs.fixture.upload-target');
@@ -65,7 +70,7 @@ export default definePlugin({
       return {};
     });
 
-    ctx.services.provide(trainingUploadService, async ({ sessionId, file }) => {
+    ctx.services.provide(trainingUploadService, async ({ sessionId, file, name }) => {
       const key = `${SERVICE}:${sessionId}`;
       ctx.state.set(trainingUploadState, key, { service: SERVICE, sessionId, state: 'uploading' });
       if (!state.reachable) {
@@ -94,7 +99,12 @@ export default definePlugin({
         return {};
       }
       const bytes = (await files.read(file)).byteLength;
-      state.uploads.push({ sessionId, file, bytes });
+      state.uploads.push({
+        sessionId,
+        file,
+        bytes,
+        ...(name === undefined ? {} : { name }),
+      });
       ctx.state.set(trainingUploadState, key, { service: SERVICE, sessionId, state: 'uploaded' });
       return {};
     });

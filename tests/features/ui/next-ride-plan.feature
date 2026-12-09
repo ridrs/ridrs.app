@@ -74,7 +74,7 @@ Feature: The plan fills the next ride by itself
     And I press Enter
     And I press "Menu"
     And I press "Finish ride"
-    And I press "Save"
+    And I press "Save & upload"
     Then the "main" screen is shown
     And the next ride holds no workout
     And the next ride reads "Today's workout done"

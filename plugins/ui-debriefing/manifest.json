@@ -19,6 +19,7 @@
     "events": {
       "subscribe": [
         "activity.athlete",
+        "activity.equipment",
         "activity.state-changed",
         "metric.heart-rate",
         "metric.power"
@@ -47,6 +48,11 @@
     ],
     "calls": [
       "recording.delete",
+      "recording.rename",
+      "ride.data-screenshot",
+      "ride.screenshot.delete",
+      "ride.screenshot.read",
+      "ride.screenshots",
       "training.connect",
       "training.upload"
     ],

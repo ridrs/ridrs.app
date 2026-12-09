@@ -22,8 +22,8 @@ Feature: Finished rides go to Strava
     When I start a free ride
     And I press "Menu"
     And I press "Finish ride"
-    Then the debriefing shows "Save uploads the ride to Strava as Alex Rider."
-    When I press "Save"
+    Then the debriefing offers "Save & upload"
+    When I press "Save & upload"
     Then Strava received the ride's FIT file as a virtual ride without the trainer flag, with the session as its external id
     And Strava was asked 2 times how the upload goes
     And the "main" screen is shown
@@ -36,7 +36,7 @@ Feature: Finished rides go to Strava
     When I start a free ride
     And I press "Menu"
     And I press "Finish ride"
-    And I press "Save"
+    And I press "Save & upload"
     Then Strava received 1 upload
     And the "main" screen is shown
 
@@ -48,6 +48,6 @@ Feature: Finished rides go to Strava
     When I start a free ride
     And I press "Menu"
     And I press "Finish ride"
-    And I press "Save"
+    And I press "Save & upload"
     Then the debriefing shows "Strava did not accept the ride. The ride is kept on this device."
     And the debriefing offers "Try again", "Save without upload" and "Delete"

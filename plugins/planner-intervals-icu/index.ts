@@ -504,7 +504,7 @@ export default definePlugin({
       return {};
     });
 
-    ctx.services.provide(trainingUploadService, ({ sessionId, file }) => {
+    ctx.services.provide(trainingUploadService, ({ sessionId, file, name }) => {
       ctx.state.set(trainingUploadState, uploadKey(SERVICE, sessionId), {
         service: SERVICE,
         sessionId,
@@ -512,7 +512,7 @@ export default definePlugin({
       });
       // Not queued behind a load by `busy`: the rider waits for this one (the gateway orders the requests).
       sentExternalIds.add(linkIdOf(sessionId));
-      void uploadActivity(env, sessionId, file);
+      void uploadActivity(env, sessionId, file, name);
       return {};
     });
 
@@ -722,7 +722,7 @@ function rateLimited(env: Env): void {
  * creates no second activity. A rejected token is forgotten like on a load: the rider connects
  * again, which asks for the scope as well.
  */
-async function uploadActivity(env: Env, sessionId: string, file: string): Promise<void> {
+async function uploadActivity(env: Env, sessionId: string, file: string, name?: string): Promise<void> {
   const { ctx, gateway, secrets, files } = env;
   const upload = (state: TrainingUpload['state'], reason?: TrainingUpload['reason']) =>
     ctx.state.set(trainingUploadState, uploadKey(SERVICE, sessionId), {
@@ -756,6 +756,7 @@ async function uploadActivity(env: Env, sessionId: string, file: string): Promis
   const body = new Uint8Array(await encoded.arrayBuffer());
   // The relay's links name a ride by this form of the session id (ADR 0079).
   const query = new URLSearchParams({ external_id: linkIdOf(sessionId) });
+  if (name?.trim()) query.set('name', name.trim());
   let response: HttpResponse;
   try {
     response = await gateway.request('upload', {

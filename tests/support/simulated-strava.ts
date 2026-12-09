@@ -20,6 +20,7 @@ export interface HttpResponse {
 export interface UploadedStravaFile {
   readonly uploadId: string;
   readonly externalId: string | null;
+  readonly name: string | null;
   readonly dataType: string | null;
   readonly trainer: string | null;
   readonly sportType: string | null;
@@ -392,6 +393,7 @@ export class SimulatedStrava {
       this.uploads.push({
         uploadId: idStr,
         externalId,
+        name: parsed.fields.get('name') ?? null,
         dataType: parsed.fields.get('data_type') ?? null,
         trainer: parsed.fields.get('trainer') ?? null,
         sportType: parsed.fields.get('sport_type') ?? null,

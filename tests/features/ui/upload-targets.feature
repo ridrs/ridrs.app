@@ -26,20 +26,20 @@ Feature: The rider chooses which connected services receive finished rides
     And I press "Deutsch"
     Then the row "Fertige Fahrten" offers "Fixture log, intervals.icu"
 
-  Scenario: Save uploads to both enabled services and closes once both succeeded
+  Scenario: Save & upload uploads to both enabled services and closes once both succeeded
     Given the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown
     When I start a free ride
     And I press "Menu"
     And I press "Finish ride"
-    Then the debriefing shows "Save uploads the ride to Fixture log and intervals.icu."
-    When I press "Save"
+    Then the debriefing offers "Save & upload"
+    When I press "Save & upload"
     Then intervals.icu received the ride's FIT file as an activity with the session as its external id
     And the second upload target received 1 upload
     And the "main" screen is shown
 
-  Scenario: Switching off an upload target in Settings keeps it off across restarts and skips it on Save
+  Scenario: Switching off an upload target in Settings keeps it off across restarts and skips it on Save & upload
     Given the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown
@@ -54,8 +54,8 @@ Feature: The rider chooses which connected services receive finished rides
     And I start a free ride
     And I press "Menu"
     And I press "Finish ride"
-    Then the debriefing shows "Save uploads the ride to intervals.icu as Alex Rider."
-    When I press "Save"
+    Then the debriefing offers "Save & upload"
+    When I press "Save & upload"
     Then intervals.icu received 1 upload
     And the second upload target received 0 uploads
     And the "main" screen is shown
@@ -68,7 +68,7 @@ Feature: The rider chooses which connected services receive finished rides
     When I start a free ride
     And I press "Menu"
     And I press "Finish ride"
-    And I press "Save"
+    And I press "Save & upload"
     Then intervals.icu received 1 upload
     And the second upload target received 0 uploads
     And the debriefing shows "Fixture log could not be reached. The ride is kept on this device."

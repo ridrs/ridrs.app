@@ -67,8 +67,12 @@ export function createNodeAppFiles(root: string): AppFiles {
       });
       const entries: AppFileEntry[] = [];
       for (const name of names.sort()) {
-        const info = await stat(join(dir, name));
-        if (info.isFile()) {
+        // A file removed after the directory was read (a sealed recording's open file) is gone.
+        const info = await stat(join(dir, name)).catch((error: NodeJS.ErrnoException) => {
+          if (error.code === 'ENOENT') return undefined;
+          throw error;
+        });
+        if (info?.isFile()) {
           entries.push({ path: `${directory}/${name}`, bytes: info.size });
         }
       }

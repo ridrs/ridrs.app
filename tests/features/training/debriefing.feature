@@ -92,7 +92,7 @@ Feature: The ride menu over a ride and saving or deleting a finished ride
     And the debriefing shows "Ride menu"
     And the latest "activity.state-changed" event has the state "running"
 
-  Scenario: Finish ride in the menu ends the ride and shows a large Save button and a small Delete button
+  Scenario: Finish ride in the menu ends the ride and shows a large Save & upload button and a small Delete button
     Given the secret store holds a token for intervals.icu
     And the host has started
     And the ridrs UI is shown
@@ -101,26 +101,25 @@ Feature: The ride menu over a ride and saving or deleting a finished ride
     And I press "Finish ride"
     Then the latest "activity.state-changed" event has the state "finished"
     And the debriefing shows "Ride finished"
-    And the debriefing shows "Save uploads the ride to intervals.icu as Alex Rider."
-    And the debriefing offers "Save" and "Delete"
+    And the debriefing offers "Save & upload" and "Delete"
     And the debriefing offers no "Back to ride"
-    And the "Save" button in the debriefing is emphasized over the small "Delete" button
-    And the focus is on "Save"
+    And the "Save & upload" button in the debriefing is emphasized over the small "Delete" button
+    And the focus is on "Save & upload"
 
-  Scenario: Save uploads the FIT file and closes the debriefing
+  Scenario: Save & upload uploads the FIT file and closes the debriefing
     Given the secret store holds a token for intervals.icu
     And the host has started
     And the ridrs UI is shown
     And I start a free ride
     And I press "Menu"
     And I press "Finish ride"
-    And the debriefing shows "Save uploads the ride to intervals.icu"
-    When I press "Save"
+    And the debriefing offers "Save & upload"
+    When I press "Save & upload"
     Then intervals.icu received the ride's FIT file as an activity with the session as its external id
     And the "main" screen is shown
     And the memory storage keeps the ride's recording and FIT file
 
-  Scenario: Save works at once and uploads as soon as the FIT file is there
+  Scenario: Save & upload works at once and uploads as soon as the FIT file is there
     Given the secret store holds a token for intervals.icu
     And the host has started
     And the ridrs UI is shown
@@ -128,10 +127,9 @@ Feature: The ride menu over a ride and saving or deleting a finished ride
     And I start a free ride
     And I press "Menu"
     And I press "Finish ride"
-    Then the debriefing shows "Save uploads the ride to intervals.icu as Alex Rider."
-    And the debriefing offers "Save"
-    When I press "Save"
-    Then the debriefing shows "Uploading to intervals.icu…"
+    Then the debriefing offers "Save & upload"
+    When I press "Save & upload"
+    Then the debriefing shows "Uploading…"
     And intervals.icu received no upload
     When the app files are written again
     Then intervals.icu received the ride's FIT file as an activity with the session as its external id
@@ -145,8 +143,8 @@ Feature: The ride menu over a ride and saving or deleting a finished ride
     And I start a free ride
     And I press "Menu"
     And I press "Finish ride"
-    And the debriefing shows "Save uploads the ride to intervals.icu"
-    When I press "Save"
+    And the debriefing offers "Save & upload"
+    When I press "Save & upload"
     Then the debriefing shows "intervals.icu could not be reached. The ride is kept on this device."
     And the "debriefing" screen is shown
     And the debriefing offers "Try again", "Save without upload" and "Delete"
@@ -163,8 +161,8 @@ Feature: The ride menu over a ride and saving or deleting a finished ride
     And I start a free ride
     And I press "Menu"
     And I press "Finish ride"
-    And the debriefing shows "Save uploads the ride to intervals.icu"
-    When I press "Save"
+    And the debriefing offers "Save & upload"
+    When I press "Save & upload"
     Then the debriefing shows "intervals.icu asks you to connect again."
     And the secret store holds no intervals.icu token
     When intervals.icu answers uploads with 201
@@ -181,7 +179,7 @@ Feature: The ride menu over a ride and saving or deleting a finished ride
     And I start a free ride
     And I press "Menu"
     And I press "Finish ride"
-    And the debriefing shows "Save keeps the ride on this device. Connect intervals.icu under Settings → Data & connections to upload rides."
+    And the debriefing offers "Save"
     When I press "Save"
     Then the "main" screen is shown
     And intervals.icu received no upload
@@ -193,7 +191,7 @@ Feature: The ride menu over a ride and saving or deleting a finished ride
     And I start a free ride
     And I press "Menu"
     And I press "Finish ride"
-    And the debriefing shows "Save keeps the ride on this device."
+    And the debriefing offers "Save"
     When I press "Delete"
     Then the debriefing shows "Are you sure?"
     And the debriefing offers "Yes" and "No"
@@ -210,7 +208,7 @@ Feature: The ride menu over a ride and saving or deleting a finished ride
     And I start a free ride
     And I press "Menu"
     And I press "Finish ride"
-    And the debriefing shows "Save uploads the ride to intervals.icu"
+    And the debriefing offers "Save & upload"
     When I press "Delete"
     And I press "Yes"
     Then the "main" screen is shown
@@ -224,7 +222,7 @@ Feature: The ride menu over a ride and saving or deleting a finished ride
     And I start a free ride
     And I press "Menu"
     And I press "Finish ride"
-    And the debriefing shows "Save keeps the ride on this device."
+    And the debriefing offers "Save"
     And I press "Delete"
     When I press Back
     Then the "debriefing" screen is shown
@@ -238,8 +236,8 @@ Feature: The ride menu over a ride and saving or deleting a finished ride
     And I start a free ride
     And I press "Menu"
     And I press "Finish ride"
-    And the debriefing shows "Save uploads the ride to intervals.icu"
-    And I press "Save"
+    And the debriefing offers "Save & upload"
+    And I press "Save & upload"
     And the debriefing shows "intervals.icu could not be reached. The ride is kept on this device."
     When I press Back
     Then the "debriefing" screen is shown in a dialog over the "activity" screen

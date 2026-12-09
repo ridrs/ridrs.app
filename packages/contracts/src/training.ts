@@ -292,12 +292,17 @@ export const trainingRangeLoadService = defineService('training.range.load', {
 });
 
 /**
- * Uploads a ride's FIT file (`file`) to the service as a done activity. Answers once the upload
- * started; how it goes is the key `sessionId` of `training.upload`.
+ * Uploads a ride's FIT file (`file`) to the service as a done activity, with an optional ride
+ * `name`. Answers once the upload started; how it goes is `uploadKey(service, sessionId)` of
+ * `training.upload`.
  */
 export const trainingUploadService = defineService('training.upload', {
   request: accountRequest
-    .extend({ sessionId: z.string().min(1), file: z.string().min(1) })
+    .extend({
+      sessionId: z.string().min(1),
+      file: z.string().min(1),
+      name: z.string().min(1).optional(),
+    })
     .strict(),
   response: done,
   keyedBy: trainingAccountState,

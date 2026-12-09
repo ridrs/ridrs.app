@@ -212,13 +212,13 @@ export default definePlugin({
       return {};
     });
 
-    ctx.services.provide(trainingUploadService, ({ sessionId, file }) => {
+    ctx.services.provide(trainingUploadService, ({ sessionId, file, name }) => {
       ctx.state.set(trainingUploadState, uploadKey(SERVICE, sessionId), {
         service: SERVICE,
         sessionId,
         state: 'uploading',
       });
-      void uploadActivity(env, sessionId, file).catch((error: unknown) =>
+      void uploadActivity(env, sessionId, file, name).catch((error: unknown) =>
         ctx.logger.error({ error }, 'Strava: unexpected failure of an upload'),
       );
       return {};
@@ -757,7 +757,7 @@ const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
  * activity is there. The session id goes along as `external_id`; a file Strava already has is a
  * duplicate, which counts as uploaded, so Try again never makes a second activity.
  */
-async function uploadActivity(env: Env, sessionId: string, file: string): Promise<void> {
+async function uploadActivity(env: Env, sessionId: string, file: string, name?: string): Promise<void> {
   const { ctx, files } = env;
   const upload = (state: TrainingUpload['state'], reason?: TrainingUpload['reason']) =>
     ctx.state.set(trainingUploadState, uploadKey(SERVICE, sessionId), {
@@ -793,6 +793,7 @@ async function uploadActivity(env: Env, sessionId: string, file: string): Promis
   // No `trainer` flag: Strava would take the ride for one without GPS and hide its route and
   // elevation; `sport_type` alone marks it as virtual (ADR 0116, amendment of 2026-12-04).
   form.append('sport_type', 'VirtualRide');
+  if (name?.trim()) form.append('name', name.trim());
   // The platform encodes the multipart body and its boundary.
   const encoded = new Request(SITE, { method: 'POST', body: form });
   const body = new Uint8Array(await encoded.arrayBuffer());

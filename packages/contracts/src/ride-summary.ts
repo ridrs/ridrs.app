@@ -41,6 +41,20 @@ export const rideSummarySchema = z
     energy: z.number().nonnegative().optional(),
     /** rpm, the mean over the time pedalled (cadence above 0). */
     averageCadence: z.number().nonnegative().optional(),
+    /** Best rolling mean power (W) over contiguous ride seconds (`5s`, `1m`, `5m`, `20m`). */
+    peakPower: z
+      .object({
+        s5: z.number().nonnegative().optional(),
+        m1: z.number().nonnegative().optional(),
+        m5: z.number().nonnegative().optional(),
+        m20: z.number().nonnegative().optional(),
+      })
+      .strict()
+      .optional(),
+    /** Aerobic decoupling (`Pw:Hr` drift %) between the first and second halves of paired seconds. */
+    aerobicDecoupling: z.number().optional(),
+    /** % ratio of actual power to target power over the ride time with both. */
+    targetCompliance: z.number().nonnegative().optional(),
     /**
      * The ride as a chart: each value the mean of a bucket of `bucketMs` of ride time, the first
      * bucket from the start. Buckets widen as the ride gets long, so there are never many.
