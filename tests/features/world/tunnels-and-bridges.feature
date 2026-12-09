@@ -2,7 +2,7 @@ Feature: Tunnels and bridges along a GPX route
   Where a route has a terrain file (ADR 0163), its tunnels and bridges (from OSM, by video2gpx
   route-elevation) are in it, in m of the route as ridrs measures it. The terrain is not burned
   over a tunnel, so the mountain stays, nor under a bridge, so the valley stays. The road view
-  draws a tunnel as a tube with a portal at either mouth, the cut in front of it running into the
+  draws a tunnel as a tube with a floor, a kerb along either wall and a portal at either mouth, the cut in front of it running into the
   tunnel so the mouth lies in the open, and a bridge with a deck, railings and piers. Without a
   terrain file the road knows of neither, as before.
 
@@ -20,6 +20,8 @@ Feature: Tunnels and bridges along a GPX route
     When the road is built with its tunnels and bridges around 800 m
     Then from 905 m to 1095 m a line straight up from the road's centre meets a vault 4.5 to 7 m above it
     And from 905 m to 1095 m a level line 1.5 m above the road meets a wall within 5 m of the centre on either side
+    And from 905 m to 1095 m a line straight down just beyond the road's edge meets the tunnel's floor within 0.2 m
+    And from 905 m to 1095 m a kerb 0.1 to 0.3 m high runs along either wall, at least 0.75 m wide
     And at 850 m and at 1150 m a line straight up from the road's centre meets nothing
 
   Scenario: A tunnel's mouth lies in the open, framed by its portal

@@ -31,17 +31,15 @@ const REBUILD_AFTER := 300.0
 const SLICE := 150.0
 
 ## sRGB, as the road view's COLOURS.
-const ASPHALT := Color(0.33, 0.35, 0.38)
+const ASPHALT := Color(0.27, 0.27, 0.28)
 const LINE_COLOUR := Color(0.93, 0.93, 0.9)
-const GROUND_COLOUR := Color(0.42, 0.6, 0.3)
-const PLAIN_COLOUR := Color(0.38, 0.55, 0.28)
+const GROUND_COLOUR := Color(0.28, 0.42, 0.14)
+const PLAIN_COLOUR := Color(0.25, 0.39, 0.12)
 const POST := Color(0.95, 0.95, 0.95)
 const POST_TOP := Color(0.8, 0.15, 0.12)
 const CONCRETE := Color(0.64, 0.63, 0.6)
 const TUNNEL := Color(0.3, 0.3, 0.29)
 const RAILING := Color(0.72, 0.74, 0.76)
-const HORIZON := Color(0.8, 0.88, 0.94)
-const ZENITH := Color(0.35, 0.6, 0.86)
 
 ## Tunnels and bridges, in m.
 const TUBE_WIDTH := 9.0
@@ -49,6 +47,9 @@ const WALL_HEIGHT := 4.6
 const VAULT_RISE := 1.6
 const VAULT_STEPS := 8
 const WALL_FOOT := 0.5
+## In the tube: asphalt beyond the road's edge, then a kerb up to the wall, this high.
+const SHOULDER := 0.5
+const KERB := 0.2
 const PORTAL := 2.5
 const DECK := 1.2
 const RAIL_AT := [0.5, 1.0]
@@ -90,22 +91,64 @@ class Structures:
 	var bridges: Array = []
 
 
-## Triangles with a colour per vertex, and per vertex the road's right vector (x, z) and its ground
-## (CUSTOM0): 0 lies where it is, -1 or 1 is the ground's outer edge on that side, 2 the plain.
+## What a surface is made of, for its material (road.gdshader, ADR 0167): CUSTOM0's w.
+const PAINTED := 0.0
+const ASPHALT_KIND := 1.0
+const GRASS_KIND := 2.0
+const CONCRETE_KIND := 3.0
+const TUNNEL_KIND := 4.0
+const METAL_KIND := 5.0
+const LINE_KIND := 6.0
+## Added to the kind of a surface under a tunnel's vault: lit by its lamps, not the sky.
+const COVERED := 10.0
+## The period, in m of the route, of a covered vertex's distance in CUSTOM0.x: a multiple of the
+## lamps' and the reflectors' spacing (road.gdshader), so they run on across it.
+const MARK_PERIOD := 600.0
+
+
+## Triangles with a colour per vertex, and per vertex the road's right vector (x, z), its ground
+## and its kind (CUSTOM0): ground 0 lies where it is, -1 or 1 is the ground's outer edge on that
+## side, 2 the plain.
 class MeshBuilder:
 	var positions := PackedVector3Array()
 	var colours := PackedColorArray()
 	var custom := PackedFloat32Array()
+	## The tunnels, [from, to] in m of the route: the road's surfaces within them are covered.
+	var tunnels: Array = []
 
-	func quad(corners: Array, colour: Color, rights: Array = [], grounds: Array = []) -> void:
+	## The kind of a surface of this colour.
+	static func kind_of(colour: Color) -> float:
+		if colour == ASPHALT:
+			return ASPHALT_KIND
+		if colour == GROUND_COLOUR or colour == PLAIN_COLOUR:
+			return GRASS_KIND
+		if colour == CONCRETE:
+			return CONCRETE_KIND
+		if colour == TUNNEL:
+			return TUNNEL_KIND
+		if colour == RAILING:
+			return METAL_KIND
+		if colour == LINE_COLOUR:
+			return LINE_KIND
+		return PAINTED
+
+	## `marks`, for a covered surface: per corner its distance on the route and its height above
+	## the road, for the tunnel's lamps and reflectors (in place of a right vector).
+	func quad(corners: Array, colour: Color, rights: Array = [], grounds: Array = [], covered := false, marks: Array = []) -> void:
+		var kind := kind_of(colour) + (COVERED if covered or colour == TUNNEL else 0.0)
 		for i in [0, 1, 2, 0, 2, 3]:
 			positions.append(corners[i])
 			colours.append(colour)
-			var right: Vector3 = rights[i] if rights.size() > 0 else Vector3.ZERO
-			custom.append(right.x)
-			custom.append(right.z)
+			if marks.size() > 0:
+				var mark: Vector2 = marks[i]
+				custom.append(fposmod(mark.x, MARK_PERIOD))
+				custom.append(mark.y)
+			else:
+				var right: Vector3 = rights[i] if rights.size() > 0 else Vector3.ZERO
+				custom.append(right.x)
+				custom.append(right.z)
 			custom.append(grounds[i] if grounds.size() > 0 else 0.0)
-			custom.append(0.0)
+			custom.append(kind)
 
 	func count() -> int:
 		return positions.size()
@@ -174,7 +217,8 @@ static func _band(mesh: MeshBuilder, all: Array[Section], left: float, right: fl
 	for i in all.size() - 1:
 		var a := all[i]
 		var b := all[i + 1]
-		mesh.quad([across(a, left, above), across(a, right, above), across(b, right, above), across(b, left, above)], colour)
+		mesh.quad([across(a, left, above), across(a, right, above), across(b, right, above), across(b, left, above)], colour,
+			[], [], _within(mesh.tunnels, (a.distance + b.distance) / 2))
 
 
 static func _dashes(mesh: MeshBuilder, all: Array[Section]) -> void:
@@ -185,7 +229,8 @@ static func _dashes(mesh: MeshBuilder, all: Array[Section]) -> void:
 		var b := all[i + 1]
 		if fposmod((a.distance + b.distance) / 2, period) < DASH:
 			mesh.quad([across(a, -half, LINE_ABOVE), across(a, half, LINE_ABOVE),
-				across(b, half, LINE_ABOVE), across(b, -half, LINE_ABOVE)], LINE_COLOUR)
+				across(b, half, LINE_ABOVE), across(b, -half, LINE_ABOVE)], LINE_COLOUR,
+				[], [], _within(mesh.tunnels, (a.distance + b.distance) / 2))
 
 
 static func _post(mesh: MeshBuilder, section: Section) -> void:
@@ -239,6 +284,7 @@ static func plain_mesh() -> ArrayMesh:
 
 static func _road(mesh: MeshBuilder, all: Array[Section], structures: Structures) -> void:
 	var edge := WIDTH / 2
+	mesh.tunnels = structures.tunnels
 	_bank(mesh, all, -1)
 	_bank(mesh, all, 1)
 	_band(mesh, all, -edge, edge, 0, ASPHALT)
@@ -289,10 +335,26 @@ static func _tunnels(mesh: MeshBuilder, all: Array[Section], stretches: Array) -
 		var a := all[i]
 		var b := all[i + 1]
 		if _within(stretches, (a.distance + b.distance) / 2):
+			# Beside the road up to the wall a shoulder and a kerb: no gap to the valley under the tube.
+			var w := TUBE_WIDTH / 2
+			var edge := WIDTH / 2
+			var kerb_at := edge + SHOULDER
+			var g := -GROUND_BELOW
+			for side in [-1.0, 1.0]:
+				var x0: float = side * edge
+				var x1: float = side * kerb_at
+				var x2: float = side * w
+				var low := [Vector2(a.distance, g), Vector2(a.distance, g), Vector2(b.distance, g), Vector2(b.distance, g)]
+				mesh.quad([across(a, x0, g), across(a, x1, g), across(b, x1, g), across(b, x0, g)], ASPHALT, [], [], true, low)
+				mesh.quad([across(a, x1, g), across(a, x1, KERB), across(b, x1, KERB), across(b, x1, g)], CONCRETE, [], [], true,
+					[Vector2(a.distance, g), Vector2(a.distance, KERB), Vector2(b.distance, KERB), Vector2(b.distance, g)])
+				var top := [Vector2(a.distance, KERB), Vector2(a.distance, KERB), Vector2(b.distance, KERB), Vector2(b.distance, KERB)]
+				mesh.quad([across(a, x1, KERB), across(a, x2, KERB), across(b, x2, KERB), across(b, x1, KERB)], CONCRETE, [], [], true, top)
 			for k in tube.size() - 1:
 				var p: Vector2 = tube[k][0]
 				var q: Vector2 = tube[k + 1][0]
-				mesh.quad([across(a, p.x, p.y), across(a, q.x, q.y), across(b, q.x, q.y), across(b, p.x, p.y)], TUNNEL)
+				mesh.quad([across(a, p.x, p.y), across(a, q.x, q.y), across(b, q.x, q.y), across(b, p.x, p.y)], TUNNEL, [], [], true,
+					[Vector2(a.distance, p.y), Vector2(a.distance, q.y), Vector2(b.distance, q.y), Vector2(b.distance, p.y)])
 		for stretch in stretches:
 			if a.distance < stretch[0] and b.distance >= stretch[0]:
 				_portal(mesh, b)

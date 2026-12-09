@@ -497,6 +497,44 @@ Then(
 );
 
 Then(
+  "from {int} m to {int} m a line straight down just beyond the road's edge meets the tunnel's floor within {float} m",
+  function (this: RidrsWorld, from: number, to: number, within: number) {
+    const { road } = built(this);
+    for (const d of every(from, to)) {
+      for (const side of [-1, 1]) {
+        const { at } = onRoad(this, d, side * (ROAD.width / 2 + 0.25), 0.01);
+        const t = hit(road.mesh, at, [0, -1, 0]);
+        assert.ok(
+          t !== undefined && t <= within,
+          `at ${d} m to the ${side < 0 ? 'left' : 'right'}: ${t}`,
+        );
+      }
+    }
+  },
+);
+
+Then(
+  'from {int} m to {int} m a kerb {float} to {float} m high runs along either wall, at least {float} m wide',
+  function (this: RidrsWorld, from: number, to: number, low: number, high: number, wide: number) {
+    const { road } = built(this);
+    const wall = STRUCTURE.tubeWidth / 2;
+    for (const d of every(from, to)) {
+      for (const side of [-1, 1]) {
+        for (const offset of [wall - 0.05, wall - wide + 0.05]) {
+          const { at } = onRoad(this, d, side * offset, 1);
+          const t = hit(road.mesh, at, [0, -1, 0]);
+          const height = t === undefined ? undefined : 1 - t;
+          assert.ok(
+            height !== undefined && height >= low && height <= high,
+            `at ${d} m, ${offset} m to the ${side < 0 ? 'left' : 'right'}: ${height}`,
+          );
+        }
+      }
+    }
+  },
+);
+
+Then(
   "at {int} m and at {int} m a line straight up from the road's centre meets nothing",
   function (this: RidrsWorld, first: number, second: number) {
     const { road } = built(this);

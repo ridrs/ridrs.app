@@ -100,6 +100,9 @@ export const STRUCTURE = Object.freeze({
   vaultSteps: 8,
   /** m the tube's walls reach below the road, so no gap shows at their foot. */
   wallFoot: 0.5,
+  /** In the tube: asphalt beyond the road's edge, then a kerb up to the wall, this high (as in the Ötztal's tunnels). */
+  shoulder: 0.5,
+  kerb: 0.2,
   /** The width of the portal's face around the tube's mouth. */
   portal: 2.5,
   /** A bridge: its deck under the road, its railings' rails (height of their middle, thickness) and posts. */
@@ -395,12 +398,24 @@ function tubeProfile(): { point: [number, number]; out: [number, number] }[] {
 
 const TUBE = tubeProfile();
 
-/** The tubes of the tunnels over the road, and a portal of concrete around each mouth. */
+/** The tubes of the tunnels over the road with a shoulder and a kerb along each wall, and a portal of concrete around each mouth. */
 function tunnels(mesh: MeshBuilder, all: readonly Section[], stretches: Structures['tunnels']) {
   for (let i = 0; i + 1 < all.length; i += 1) {
     const a = all[i] as Section;
     const b = all[i + 1] as Section;
     if (within(stretches, (a.distance + b.distance) / 2)) {
+      // Beside the road up to the wall a shoulder and a kerb: no gap to the valley under the tube.
+      const w = STRUCTURE.tubeWidth / 2;
+      const edge = ROAD.width / 2;
+      const kerbAt = edge + STRUCTURE.shoulder;
+      const g = -ROAD.groundBelow;
+      const k = STRUCTURE.kerb;
+      for (const side of [-1, 1]) {
+        const [x0, x1, x2] = [side * edge, side * kerbAt, side * w];
+        mesh.quad([at(a, x0, g), at(a, x1, g), at(b, x1, g), at(b, x0, g)], COLOURS.asphalt);
+        mesh.quad([at(a, x1, g), at(a, x1, k), at(b, x1, k), at(b, x1, g)], COLOURS.concrete);
+        mesh.quad([at(a, x1, k), at(a, x2, k), at(b, x2, k), at(b, x1, k)], COLOURS.concrete);
+      }
       for (let k = 0; k + 1 < TUBE.length; k += 1) {
         const [p, q] = [
           (TUBE[k] as (typeof TUBE)[0]).point,

@@ -31,8 +31,37 @@ const NEAR := 0.3
 ## a piece takes some 3 ms to build, a tile 5 ms to read.
 const TERRAIN_MS_LOADING := 50
 const TERRAIN_MS := 4
+## m a terrain piece's bounds grow by for culling: the earth's fall moves its far vertices down, by
+## 71 m at REACH. Any more and every piece is drawn into every shadow split.
+const TERRAIN_CULL_MARGIN := 128.0
 ## m/s the rider rides when no app sends the distance.
 const ALONE_SPEED := 8.0
+## The look (ADR 0167): the sun from the south-west, some 40° high; its shadows reach this far, in m.
+const SUN := Vector3(-0.5, 0.65, 0.57)
+const SUN_ENERGY := 2.0
+## The light in the shade: its strength, and the sky's share of its colour (the rest neutral), so
+## the shade is not blue.
+const SKY_LIGHT := 0.4
+const SHADE := Color(0.62, 0.63, 0.65)
+const SKY_SHARE := 0.5
+## The eye adapts as the video's camera does: in a tunnel the exposure opens by TUNNEL_EXPOSURE,
+## so its mouth is dark from outside and its lamps bright enough inside; it follows with this time
+## constant, in s.
+const TUNNEL_EXPOSURE := 5.0
+const ADAPT_S := 0.8
+const SATURATION := 1.05
+const SHADOW_REACH := 3000.0
+## The sky's colours (sRGB), and the share of the light the air takes over the fog's distance.
+const ZENITH := Color(0.22, 0.45, 0.78)
+const HORIZON := Color(0.72, 0.82, 0.92)
+const GROUND_BELOW := Color(0.35, 0.4, 0.38)
+const FOG_SHARE := 0.6
+const EXPOSURE := 0.9
+## m short of a tunnel's exit up to which the terrain is hidden from inside.
+const TUNNEL_EXIT_MARGIN := 3.0
+## The periods of air.gdshaderinc's noise, in m.
+const FINE_PERIOD := 64.0
+const WIDE_PERIOD := 16384.0
 
 var line: SmoothLine
 var terrain: RouteTerrain
@@ -42,6 +71,7 @@ var road_node: MeshInstance3D
 var plain_node: MeshInstance3D
 var terrain_node: Node3D
 var road_material: ShaderMaterial
+var _environment: Environment
 var terrain_material: ShaderMaterial
 var _far := 4000.0
 var _fog := 1400.0
@@ -64,6 +94,10 @@ var _profile_sum := 0.0
 var _profile_worst := 0.0
 ## Whether the terrain has every tile and piece it wants.
 var _settled := true
+## Where the scene's frame lies in a fixed frame (east, up, south), in m: the ground's grain stays put.
+var _anchor_east := 0.0
+var _anchor_up := 0.0
+var _anchor_south := 0.0
 
 
 func _ready() -> void:
@@ -97,19 +131,48 @@ func _ready() -> void:
 
 
 func _build_scene() -> void:
-	var sky_material := ShaderMaterial.new()
-	sky_material.shader = load("res://sky.gdshader")
-	sky_material.set_shader_parameter("horizon", _rgb(Road.HORIZON))
-	sky_material.set_shader_parameter("zenith", _rgb(Road.ZENITH))
+	var sky_material := ProceduralSkyMaterial.new()
+	sky_material.sky_top_color = ZENITH
+	sky_material.sky_horizon_color = HORIZON
+	sky_material.ground_horizon_color = HORIZON
+	sky_material.ground_bottom_color = GROUND_BELOW
+	sky_material.sky_curve = 0.12
+	sky_material.sun_angle_max = 20.0
 	var sky := Sky.new()
 	sky.sky_material = sky_material
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_SKY
 	environment.sky = sky
-	environment.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	environment.ambient_light_energy = SKY_LIGHT
+	environment.ambient_light_color = SHADE
+	environment.ambient_light_sky_contribution = SKY_SHARE
+	environment.adjustment_enabled = true
+	environment.adjustment_saturation = SATURATION
+	environment.tonemap_mode = Environment.TONE_MAPPER_AGX
+	environment.tonemap_exposure = EXPOSURE
+	environment.ssao_enabled = true
+	environment.ssao_radius = 2.0
+	environment.ssao_intensity = 1.5
+	environment.fog_enabled = true
+	environment.fog_mode = Environment.FOG_MODE_EXPONENTIAL
+	environment.fog_density = FOG_SHARE / _fog
+	environment.fog_aerial_perspective = 1.0
+	environment.fog_sky_affect = 0.0
+	_environment = environment
 	var world := WorldEnvironment.new()
 	world.environment = environment
 	add_child(world)
+	var sun := DirectionalLight3D.new()
+	sun.light_energy = SUN_ENERGY
+	sun.light_angular_distance = 0.5
+	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.directional_shadow_max_distance = SHADOW_REACH
+	sun.directional_shadow_blend_splits = true
+	sun.basis = Basis.looking_at(-SUN.normalized(), Vector3.UP)
+	add_child(sun)
 	camera = Camera3D.new()
 	camera.fov = FOV_Y
 	camera.near = NEAR
@@ -117,8 +180,6 @@ func _build_scene() -> void:
 	add_child(camera)
 	road_material = ShaderMaterial.new()
 	road_material.shader = load("res://road.gdshader")
-	road_material.set_shader_parameter("horizon", _rgb(Road.HORIZON))
-	road_material.set_shader_parameter("fog", _fog)
 	road_material.set_shader_parameter("banks", 0.0 if terrain != null else 1.0)
 	road_node = MeshInstance3D.new()
 	road_node.material_override = road_material
@@ -133,8 +194,6 @@ func _build_scene() -> void:
 	else:
 		terrain_material = ShaderMaterial.new()
 		terrain_material.shader = load("res://terrain.gdshader")
-		terrain_material.set_shader_parameter("horizon", _rgb(Road.HORIZON))
-		terrain_material.set_shader_parameter("fog", _fog)
 		terrain_node = Node3D.new()
 		add_child(terrain_node)
 
@@ -147,17 +206,25 @@ func _process(delta: float) -> void:
 	var built: Dictionary = road.at(distance)
 	var moved: bool = built["rebuilt"] or _origin == null
 	if moved:
+		_move_anchor(built["origin"])
 		_origin = built["origin"]
 		road_node.mesh = built["mesh"]
 	var view := Road.camera_at(line, _origin, distance)
 	camera.position = view[0]
 	if not view[0].is_equal_approx(view[1]):
 		camera.look_at(view[1], Vector3.UP)
+	for material in [road_material, terrain_material]:
+		if material != null:
+			material.set_shader_parameter("eye", view[0])
 	if terrain == null:
 		road_material.set_shader_parameter("plain", Road.plain_at(line, _origin, distance))
 		plain_node.position = Vector3.ZERO
 	else:
 		_draw_terrain(line.at(distance), moved)
+		var to_exit := _to_tunnel_exit(distance, view[0])
+		terrain_material.set_shader_parameter("hidden_within", to_exit)
+		var exposure := EXPOSURE * (TUNNEL_EXPOSURE if to_exit > 0.0 else 1.0)
+		_environment.tonemap_exposure = lerpf(exposure, _environment.tonemap_exposure, exp(-delta / ADAPT_S))
 	_tell_when_ready(delta)
 	if _profile:
 		_profile_frame((Time.get_ticks_usec() - t0) / 1000.0, distance)
@@ -165,6 +232,31 @@ func _process(delta: float) -> void:
 	if _fps_clock >= 10.0:
 		_fps_clock = 0.0
 		print("ridrs route: %d fps at %.0f m" % [Engine.get_frames_per_second(), distance])
+
+
+## m from the eye to the exit of the tunnel the rider rides in, less TUNNEL_EXIT_MARGIN; 0 outside.
+func _to_tunnel_exit(distance: float, eye: Vector3) -> float:
+	for stretch in terrain.tunnels:
+		if distance >= stretch[0] and distance <= stretch[1]:
+			var exit := Road.point_at(line, _origin, stretch[1])
+			return maxf(0.0, exit.distance_to(eye) - TUNNEL_EXIT_MARGIN)
+	return 0.0
+
+
+## Moves the plan's anchor by the step from the frame's old origin to its new one, and tells the
+## materials.
+func _move_anchor(origin: Road.Origin) -> void:
+	if _origin != null and origin != _origin:
+		var step := Road.to_local(_origin, origin.latitude, origin.longitude, 0.0)
+		_anchor_east += step.x
+		_anchor_up += origin.elevation - _origin.elevation
+		_anchor_south += step.z
+	var fine_at := Vector3(fposmod(_anchor_east, FINE_PERIOD), fposmod(_anchor_up, FINE_PERIOD), fposmod(_anchor_south, FINE_PERIOD))
+	var wide_at := Vector3(fposmod(_anchor_east, WIDE_PERIOD), fposmod(_anchor_up, WIDE_PERIOD), fposmod(_anchor_south, WIDE_PERIOD))
+	for material in [road_material, terrain_material]:
+		if material != null:
+			material.set_shader_parameter("anchor_fine", fine_at)
+			material.set_shader_parameter("anchor_wide", wide_at)
 
 
 ## The rider's distance now: from the app's timetable, else riding alone.
@@ -211,7 +303,7 @@ func _draw_terrain(place: PackedFloat64Array, moved: bool) -> void:
 			if node == null:
 				node = MeshInstance3D.new()
 				node.material_override = terrain_material
-				node.extra_cull_margin = 4096.0
+				node.extra_cull_margin = TERRAIN_CULL_MARGIN
 				terrain_node.add_child(node)
 			node.mesh = made[0]
 			kept = {"node": node, "data": data, "latitude": made[1], "longitude": made[2]}
@@ -267,10 +359,6 @@ func _on_ridrs(message: String, data: Array) -> bool:
 			_hosted = true
 		return true
 	return false
-
-
-static func _rgb(colour: Color) -> Vector3:
-	return Vector3(colour.r, colour.g, colour.b)
 
 
 ## The arguments after `--`: `--name=value`.
