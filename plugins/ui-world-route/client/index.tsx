@@ -20,7 +20,7 @@ import {
 } from '@ridrs/contracts';
 import { createPhysicsPresentation, PRESENTATION_DEFAULTS } from '@ridrs/presentation';
 import { buildTrack, parseRouteLine, type Track, videoShare, WorldPublisher } from '@ridrs/ride';
-import { createRoadView } from '@ridrs/road-view';
+import { createRoadView, Terrain } from '@ridrs/road-view';
 import type { UiComponent, UiContext } from '@ridrs/ui-sdk';
 import { useLanguage, useMessages } from '@ridrs/ui-sdk/react';
 import {
@@ -59,6 +59,9 @@ const LANDSCAPE = 'landscape';
 
 /** The file of a downloaded route that holds its line (ADR 0153, `download-route-gpx`). */
 export const ROUTE_FILE = 'route.gpx';
+
+/** The file of a downloaded route that holds the terrain around it, if it has one (ADR 0161). */
+export const TERRAIN_FILE = 'terrain.pmtiles';
 
 /** The page clock as the host has it: epoch ms (`@ridrs/core`'s clock), as for the video world. */
 const hostNow = () => performance.timeOrigin + performance.now();
@@ -105,6 +108,8 @@ export interface RiddenRoute {
   readonly title: string;
   readonly track: Track;
   readonly stretches: readonly RouteStretch[];
+  /** The terrain around the road; without it the road runs on a plain. */
+  readonly terrain?: Terrain;
 }
 
 type Loaded =
@@ -131,7 +136,33 @@ export async function loadRoute(
     throw new Error(`The GPX of the route "${id}" has fewer than two points`);
   }
   const track = buildTrack(line.points);
-  return { id, title: title ?? line.title ?? id, track, stretches: alignStretches(track, await loadStretches(id, files)) };
+  const [stretches, terrain] = await Promise.all([loadStretches(id, files), loadTerrain(files)]);
+  return {
+    id,
+    title: title ?? line.title ?? id,
+    track,
+    stretches: alignStretches(track, stretches),
+    ...(terrain ? { terrain } : {}),
+  };
+}
+
+/**
+ * The route's terrain, read by byte ranges: the file of that name in the route's files, else the
+ * one beside its GPX. None where the route has no terrain file or it cannot be read.
+ */
+async function loadTerrain(files: Readonly<Record<string, string>>): Promise<Terrain | undefined> {
+  const gpx = files[ROUTE_FILE];
+  // The GPX's URL with the other file name: the native app's media URLs encode the whole path,
+  // its slashes too, so the name is replaced at the URL's end rather than resolved against it.
+  const beside = gpx?.endsWith(ROUTE_FILE) ? `${gpx.slice(0, -ROUTE_FILE.length)}${TERRAIN_FILE}` : undefined;
+  const url = files[TERRAIN_FILE] ?? beside;
+  if (!url) return undefined;
+  try {
+    return await Terrain.open(url);
+  } catch {
+    // Most routes have none: the road runs on the plain.
+    return undefined;
+  }
 }
 
 /** The stretches of the route its videos cover; none for a route without them, such as an own GPX. */
@@ -254,7 +285,9 @@ function useRouteFiles(ctx: UiContext, id: string | undefined): RouteFiles | und
         files: availability?.state === 'ready' ? availability.files : undefined,
       };
       const same = (a: RouteFiles['files'], b: RouteFiles['files']) =>
-        a?.[ROUTE_FILE] === b?.[ROUTE_FILE] && a?.[SEGMENTS_FILE] === b?.[SEGMENTS_FILE];
+        a?.[ROUTE_FILE] === b?.[ROUTE_FILE] &&
+        a?.[SEGMENTS_FILE] === b?.[SEGMENTS_FILE] &&
+        a?.[TERRAIN_FILE] === b?.[TERRAIN_FILE];
       // Another change of the offer (its last ride, a favourite) keeps the route as it is ridden:
       // loaded anew, the world would take the ride's distance for the start of a switch.
       setFiles((last) =>
@@ -329,7 +362,7 @@ function useRouteWorld(ctx: UiContext, route: RiddenRoute) {
     });
     let view: ReturnType<typeof createRoadView>;
     try {
-      view = canvas.current ? createRoadView(canvas.current, track) : undefined;
+      view = canvas.current ? createRoadView(canvas.current, track, route.terrain) : undefined;
     } catch (error) {
       ctx.logger.error(`The road of "${route.id}" cannot be drawn`, error);
     }
@@ -614,6 +647,19 @@ const OVERLAY = {
   pointerEvents: 'none',
 } as const;
 
+/** The credits of the terrain's sources, small in a corner, as a map's (LICENSING.md). */
+const CREDITS = {
+  position: 'absolute',
+  right: 8,
+  bottom: 6,
+  maxWidth: '60%',
+  color: 'rgb(255 255 255 / .75)',
+  textShadow: '0 1px 2px rgb(0 0 0 / .6)',
+  font: '400 11px var(--ridrs-font-text)',
+  textAlign: 'right',
+  pointerEvents: 'none',
+} as const;
+
 function RouteWorld({ ctx, route }: { readonly ctx: UiContext; readonly route: RiddenRoute }) {
   const text = useMessages(ctx, messages);
   const { area, canvas, videoCanvas, finished, hint, native } = useRouteWorld(ctx, route);
@@ -660,6 +706,11 @@ function RouteWorld({ ctx, route }: { readonly ctx: UiContext; readonly route: R
           {hint.kind === 'next'
             ? text.videoIn(hint.km.toLocaleString(language, { minimumFractionDigits: 1, maximumFractionDigits: 1 }))
             : text.videoEnds}
+        </div>
+      ) : null}
+      {route.terrain ? (
+        <div data-testid="route-terrain-credits" style={CREDITS}>
+          {text.terrainBy(route.terrain.credits.join(' · '))}
         </div>
       ) : null}
       {finished ? (

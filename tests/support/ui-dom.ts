@@ -105,7 +105,18 @@ function readFileUrls(): void {
     const url = input instanceof Request ? input.url : String(input);
     if (!url.startsWith('file:')) return fetchOther(input, init);
     try {
-      return new Response(await readFile(fileURLToPath(url)));
+      const bytes = await readFile(fileURLToPath(url));
+      // A range, as the asset protocol answers one (a terrain file is read by its tiles, ADR 0161).
+      const range = /^bytes=(\d+)-(\d*)$/.exec(
+        new Headers(input instanceof Request ? input.headers : init?.headers).get('range') ?? '',
+      );
+      if (!range) return new Response(bytes);
+      const from = Number(range[1]);
+      const to = Math.min(bytes.length - 1, range[2] ? Number(range[2]) : bytes.length - 1);
+      return new Response(bytes.subarray(from, to + 1), {
+        status: 206,
+        headers: { 'Content-Range': `bytes ${from}-${to}/${bytes.length}` },
+      });
     } catch {
       return new Response(null, { status: 404 });
     }

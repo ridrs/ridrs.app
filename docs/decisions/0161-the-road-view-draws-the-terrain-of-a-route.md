@@ -1,0 +1,24 @@
+<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
+
+# ADR 0161: The Road View Draws the Terrain of a Route
+
+Status: proposed on 2026-12-10, on the maintainer's request (brief 20, T1–T10 accepted as recommended, the licence questions of T9 included).
+
+## Context
+
+The road view (ADR 0154, ADR 0160) draws the road of a GPX route on a plain. video2gpx has the best elevation models of a route's region (Copernicus GLO-30 everywhere, regional terrain models such as BEV ALS DTM 1 m or the South Tyrol DTM 2.5 m). On the Ötztaler, LiDAR terrain lies within ±1 m of the road's heights (median −0.03 m); GLO-30 lies more than 5 m above the road at 30 % of its points, so the road must be burned in.
+
+## Decision
+
+1. **A terrain file per route**, `terrain.pmtiles` beside `route.gpx` ([format](../formats/ridrs-route-terrain-v1.md)): Terrain-RGB tiles of Web Mercator in a corridor per zoom (z10 ±40 km, z12 ±10 km, z13 ±5 km, z15 ±1 km), written by video2gpx `route-terrain` (`rsm/pipeline/routeterrain.py`). From z13 on the finest verified regional model with data, else GLO-30.
+2. **The road burned in** along the road view's line (ADR 0160): flat 0.1 m under it within 5 m, a smoothstep over 20 m; not in tunnels or on bridges.
+3. **Drawn in levels of detail** (`packages/road-view/src/terrain*.ts`): pieces on the tile grid down to z18, split while the eye is nearer than twice their size, 32 × 32 cells each, skirts along their edges; heights from the finest loaded tile, read by byte range. Coloured by height and slope, the earth's curvature applied, fog at 8 km, seen 30 km. With terrain no plain and no banks are drawn; without a terrain file the view is as before.
+4. **Credits** of the sources are shown in the route world.
+5. **View only**: physics, recording and FIT keep the GPX.
+
+**Libraries:** `pmtiles` 4.5.0 (BSD-3-Clause, pure ESM, reads PMTiles v3 by range) and `fast-png` 8.0.0 (MIT, pure ESM, decodes PNG in Node and the WebView alike, no colour management that would change Terrain-RGB values) in `@ridrs/road-view`; in video2gpx the Python `pmtiles` 3.8.1 (BSD-3-Clause) writes the file. Not chosen: decoding by `createImageBitmap` (colour conversion in WebKit, not headless), MBTiles (SQLite, no range reads), an own container.
+
+## Consequences
+
+- Ötztaler with the cached blocks only: 1264 tiles (z10 33, z12 107, z13 234, z15 890), 114 MB, 4 min, 390 MB peak. A full corridor fetch needs about 1 GB of regional blocks more (BEV 835 MB).
+- Open: tunnels as tubes and bridges (stage 3); download from Scenic (stage 4, today the file is only used where it was put beside the GPX); frame time on the Mac.

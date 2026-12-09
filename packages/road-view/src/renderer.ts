@@ -1,27 +1,34 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { Track } from '@ridrs/ride';
+import { EARTH_RADIUS, type Track } from '@ridrs/ride';
 import {
   COLOURS,
   cameraAt,
   lookAt,
   type Mesh,
   multiply,
+  type Origin,
   perspective,
   plainAt,
   plainMesh,
   ROAD,
   RoadWindow,
+  type Vec3,
 } from './geometry.ts';
+import { type LinePlace, lineOf } from './line.ts';
+import type { Terrain } from './terrain.ts';
+import { airOf, type PieceMesh, pieceIndices, pieceOffset, TerrainPieces } from './terrain-lod.ts';
 
-/** The view's lens and air: a 60° field of view, and fog that hides the road's end. */
+/** The view's lens: a 60° field of view. How far it sees and its fog are `airOf` the terrain. */
 export const VIEW = Object.freeze({
   fovY: Math.PI / 3,
   near: 0.3,
-  far: 4000,
-  /** m at which the fog has taken about 63 % of a colour. */
-  fog: 1400,
+  /** Pieces of the terrain whose meshes are built in one frame, at most. */
+  terrainBudget: 6,
 });
+
+/** The earth's surface falls away below the eye's horizontal plane by d² / 2R. */
+const CURVATURE = `float fall(vec3 p, vec3 eye) { vec2 d = p.xz - eye.xz; return dot(d, d) / ${(2 * EARTH_RADIUS).toFixed(1)}; }`;
 
 /** As `groundAt`: the ground's outer edges and the plain lie at the frame's plain. */
 const ROAD_VERTEX = `#version 300 es
@@ -31,20 +38,70 @@ in vec3 right;
 in float ground;
 uniform mat4 viewProjection;
 uniform float plain;
+uniform float banks;
+uniform vec3 eye;
 out vec3 shade;
 out vec3 place;
+${CURVATURE}
 void main() {
   vec3 p = position;
   if (ground == 2.0) {
     p.y = plain;
-  } else if (ground != 0.0) {
+  } else if (ground != 0.0 && banks > 0.5) {
     float height = max(0.0, p.y + ${ROAD.groundBelow.toFixed(4)} - plain);
     float out_ = ground * (${ROAD.ground.toFixed(4)} + height * ${ROAD.bankRun.toFixed(4)});
     p = vec3(p.x + right.x * out_, plain, p.z + right.z * out_);
   }
   shade = colour;
   place = p;
+  p.y -= fall(p, eye);
   gl_Position = viewProjection * vec4(p, 1.0);
+}`;
+
+/**
+ * The terrain (ADR 0161): a piece's vertices in the frame of its centre at sea level, moved to
+ * the road's frame by `offset`; coloured by height and slope, lit by the sun, fogged.
+ */
+const TERRAIN_VERTEX = `#version 300 es
+in vec3 position;
+in vec3 normal;
+uniform mat4 viewProjection;
+uniform vec3 offset;
+uniform vec3 eye;
+out vec3 place;
+out vec3 facing;
+out float elevation;
+${CURVATURE}
+void main() {
+  vec3 p = position + offset;
+  place = p;
+  facing = normal;
+  elevation = position.y;
+  p.y -= fall(p, eye);
+  gl_Position = viewProjection * vec4(p, 1.0);
+}`;
+
+const TERRAIN_FRAGMENT = `#version 300 es
+precision highp float;
+in vec3 place;
+in vec3 facing;
+in float elevation;
+uniform vec3 eye;
+uniform vec3 horizon;
+uniform float fog;
+out vec4 colour;
+void main() {
+  vec3 n = normalize(facing);
+  float steep = 1.0 - n.y;
+  // Woods and meadows below the tree line, alpine meadow above, rock where steep, snow up high.
+  vec3 low = mix(vec3(0.27, 0.40, 0.20), vec3(0.36, 0.50, 0.25), smoothstep(400.0, 1200.0, elevation));
+  vec3 ground = mix(low, vec3(0.50, 0.55, 0.33), smoothstep(1800.0, 2200.0, elevation));
+  ground = mix(ground, vec3(0.52, 0.50, 0.47), smoothstep(0.25, 0.45, steep));
+  float snow = smoothstep(2700.0, 3000.0, elevation) * (1.0 - smoothstep(0.35, 0.55, steep));
+  ground = mix(ground, vec3(0.94, 0.95, 0.97), snow);
+  float light = 0.55 + 0.45 * max(0.0, dot(n, normalize(vec3(-0.4, 0.85, 0.35))));
+  float air = 1.0 - exp(-pow(distance(place, eye) / fog, 2.0));
+  colour = vec4(mix(ground * light, horizon, air), 1.0);
 }`;
 
 const ROAD_FRAGMENT = `#version 300 es
@@ -114,13 +171,20 @@ export interface RoadView {
 
 /**
  * The road view of `track` in `canvas`, drawn with WebGL 2; none where the canvas has no WebGL 2
- * (the headless scenarios, an old system). The canvas keeps the size of its element times the
- * device's pixel ratio.
+ * (the headless scenarios, an old system). With the route's `terrain` the road runs through it
+ * (ADR 0161), without on a plain. The canvas keeps the size of its element times the device's
+ * pixel ratio.
  */
-export function createRoadView(canvas: HTMLCanvasElement, track: Track): RoadView | undefined {
+export function createRoadView(
+  canvas: HTMLCanvasElement,
+  track: Track,
+  terrain?: Terrain,
+): RoadView | undefined {
   const gl = canvas.getContext('webgl2', { antialias: true, alpha: false });
   if (!gl) return undefined;
+  const air = airOf(terrain);
   const road = compile(gl, ROAD_VERTEX, ROAD_FRAGMENT);
+  const ground = terrain ? createTerrainDrawing(gl, terrain) : undefined;
   const sky = compile(gl, SKY_VERTEX, SKY_FRAGMENT);
   const skyVao = gl.createVertexArray();
   /** A vertex array with a buffer for each of a mesh's attributes. */
@@ -168,6 +232,7 @@ export function createRoadView(canvas: HTMLCanvasElement, track: Track): RoadVie
     horizon: uniform(road, 'horizon'),
     fog: uniform(road, 'fog'),
     plain: uniform(road, 'plain'),
+    banks: uniform(road, 'banks'),
   };
   const skyUniforms = { horizon: uniform(sky, 'horizon'), zenith: uniform(sky, 'zenith') };
 
@@ -198,7 +263,7 @@ export function createRoadView(canvas: HTMLCanvasElement, track: Track): RoadVie
       if (built.rebuilt || !mesh) upload(built.mesh);
       const camera = cameraAt(track, built.origin, Math.max(0, distance));
       const viewProjection = multiply(
-        perspective(VIEW.fovY, aspect, VIEW.near, VIEW.far),
+        perspective(VIEW.fovY, aspect, VIEW.near, air.far),
         lookAt(camera.eye, camera.target),
       );
 
@@ -212,24 +277,113 @@ export function createRoadView(canvas: HTMLCanvasElement, track: Track): RoadVie
       gl.clear(gl.DEPTH_BUFFER_BIT);
       gl.enable(gl.DEPTH_TEST);
       gl.depthFunc(gl.LEQUAL);
+      ground?.draw(
+        viewProjection,
+        camera.eye,
+        built.origin,
+        lineOf(track).at(Math.max(0, distance)),
+        air.fog,
+      );
       gl.useProgram(road);
       gl.uniformMatrix4fv(roadUniforms.viewProjection, false, viewProjection);
       gl.uniform3fv(roadUniforms.eye, camera.eye);
       gl.uniform3fv(roadUniforms.horizon, COLOURS.horizon);
-      gl.uniform1f(roadUniforms.fog, VIEW.fog);
+      gl.uniform1f(roadUniforms.fog, air.fog);
       gl.uniform1f(roadUniforms.plain, plainAt(track, built.origin, Math.max(0, distance)));
-      gl.bindVertexArray(plainArray.vao);
-      gl.drawArrays(gl.TRIANGLES, 0, plain.count);
+      gl.uniform1f(roadUniforms.banks, air.plain ? 1 : 0);
+      if (air.plain) {
+        gl.bindVertexArray(plainArray.vao);
+        gl.drawArrays(gl.TRIANGLES, 0, plain.count);
+      }
+      // The terrain lies 0.1 m under the road; far off the depth buffer cannot tell them apart.
+      gl.enable(gl.POLYGON_OFFSET_FILL);
+      gl.polygonOffset(-1, -4);
       gl.bindVertexArray(roadArray.vao);
       gl.drawArrays(gl.TRIANGLES, 0, mesh?.count ?? 0);
+      gl.disable(gl.POLYGON_OFFSET_FILL);
       gl.bindVertexArray(null);
     },
     dispose() {
       roadArray.dispose();
       plainArray.dispose();
+      ground?.dispose();
       gl.deleteVertexArray(skyVao);
       gl.deleteProgram(road);
       gl.deleteProgram(sky);
+    },
+  };
+}
+
+/**
+ * The terrain's pieces on the GPU: one vertex buffer each, the triangles shared, built a few a
+ * frame as the rider moves and the tiles arrive.
+ */
+function createTerrainDrawing(gl: WebGL2RenderingContext, terrain: Terrain) {
+  const program = compile(gl, TERRAIN_VERTEX, TERRAIN_FRAGMENT);
+  const indices = pieceIndices();
+  const indexBuffer = gl.createBuffer();
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
+  const location = {
+    position: gl.getAttribLocation(program, 'position'),
+    normal: gl.getAttribLocation(program, 'normal'),
+  };
+  const uniforms = {
+    viewProjection: gl.getUniformLocation(program, 'viewProjection'),
+    offset: gl.getUniformLocation(program, 'offset'),
+    eye: gl.getUniformLocation(program, 'eye'),
+    horizon: gl.getUniformLocation(program, 'horizon'),
+    fog: gl.getUniformLocation(program, 'fog'),
+  };
+  const pieces = new TerrainPieces(terrain);
+  const uploaded = new Map<PieceMesh, { vao: WebGLVertexArrayObject; buffer: WebGLBuffer }>();
+  const upload = (mesh: PieceMesh) => {
+    const vao = gl.createVertexArray();
+    const buffer = gl.createBuffer();
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, mesh.vertices, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(location.position);
+    gl.vertexAttribPointer(location.position, 3, gl.FLOAT, false, 24, 0);
+    gl.enableVertexAttribArray(location.normal);
+    gl.vertexAttribPointer(location.normal, 3, gl.FLOAT, false, 24, 12);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer);
+    gl.bindVertexArray(null);
+    const kept = { vao, buffer };
+    uploaded.set(mesh, kept);
+    return kept;
+  };
+  return {
+    draw(viewProjection: Float32Array, eye: Vec3, origin: Origin, place: LinePlace, fog: number) {
+      const { meshes } = pieces.at(place, VIEW.terrainBudget);
+      const drawn = new Set(meshes);
+      for (const [mesh, kept] of uploaded) {
+        if (drawn.has(mesh)) continue;
+        gl.deleteBuffer(kept.buffer);
+        gl.deleteVertexArray(kept.vao);
+        uploaded.delete(mesh);
+      }
+      gl.useProgram(program);
+      gl.uniformMatrix4fv(uniforms.viewProjection, false, viewProjection);
+      gl.uniform3fv(uniforms.eye, eye);
+      gl.uniform3fv(uniforms.horizon, COLOURS.horizon);
+      gl.uniform1f(uniforms.fog, fog);
+      for (const mesh of meshes) {
+        const kept = uploaded.get(mesh) ?? upload(mesh);
+        gl.uniform3fv(uniforms.offset, pieceOffset(mesh, origin));
+        gl.bindVertexArray(kept.vao);
+        gl.drawElements(gl.TRIANGLES, indices.length, gl.UNSIGNED_INT, 0);
+      }
+      gl.bindVertexArray(null);
+    },
+    dispose() {
+      for (const kept of uploaded.values()) {
+        gl.deleteBuffer(kept.buffer);
+        gl.deleteVertexArray(kept.vao);
+      }
+      uploaded.clear();
+      gl.deleteBuffer(indexBuffer);
+      gl.deleteProgram(program);
     },
   };
 }

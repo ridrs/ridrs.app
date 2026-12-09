@@ -10,6 +10,8 @@ export const en = {
   videoIn: (km: string) => `Video in ${km} km`,
   /** The video shown ends soon and the road comes (ADR 0157). */
   videoEnds: 'Video ends',
+  /** The sources of the terrain around the road (ADR 0161). */
+  terrainBy: (sources: string) => `Terrain: ${sources}`,
 };
 
 export type Messages = typeof en;

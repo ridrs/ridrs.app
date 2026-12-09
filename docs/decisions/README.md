@@ -178,5 +178,6 @@ How the decisions fit together, phase by phase and workstream by workstream: [ho
 | 0160 | [The Road View Draws a Smoothed Line, Built Ahead on the Route's Grid](0160-the-road-view-draws-a-smoothed-line.md) | proposed |
 | 0161 | [A Fragmented Video Is Opened by Its Fragment Index](0161-a-fragmented-video-is-opened-by-its-fragment-index.md) | proposed |
 | 0162 | [The Road in 3D in a Window Beside the Video](0162-the-road-in-3d-in-a-window-beside-the-video.md) | proposed |
+| 0161 | [The Road View Draws the Terrain of a Route](0161-the-road-view-draws-the-terrain-of-a-route.md) | proposed |
 
 ★ The number is used twice; see above.

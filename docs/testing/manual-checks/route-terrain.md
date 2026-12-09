@@ -1,0 +1,17 @@
+<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
+
+# Manual Check: The Terrain Around a GPX Route
+
+The decision: [ADR 0161](../../decisions/0161-the-road-view-draws-the-terrain-of-a-route.md).
+
+Prepare: write the terrain of a route with video2gpx (`python -m rsm.pipeline route-terrain --gpx route.gpx --dest terrain.pmtiles --elevation-report report.json`, see `apps/video2gpx/research/route-shape-matching/PIPELINE_CLI.md`) and put `terrain.pmtiles` beside the route's `route.gpx` in the media folder (`videos/<route>/`).
+
+Check on the Mac (the maintainer runs `tauri dev`, see [getting started](../../guide/getting-started.md#the-native-app)), on mains power, riding the route where the road shows, such as the Ötztaler Radmarathon:
+
+- The road lies on the terrain: no wall beside it, no road in the air or sunk into the slope.
+- The mountains around stand where the video shows them, far ones fading into the fog.
+- Near the rider the slopes are detailed; moving on, no piece pops, flickers or leaves a gap.
+- The credits of the terrain's sources show in a corner.
+- A frame takes no longer than without terrain (no stalls); note the frame time.
+
+Record the route, where something looks wrong and the frame time. Without a display, the terrain's geometry runs in `tests/features/world/route-terrain.feature`.

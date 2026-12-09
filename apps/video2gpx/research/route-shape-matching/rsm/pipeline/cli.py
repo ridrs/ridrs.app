@@ -87,6 +87,14 @@ def parse_args(argv):
     re_.add_argument("--no-fetch", action="store_true", help="do not download; use what is cached")
     re_.add_argument("--cache-dir", default=None, help="where to cache the extracted road graph (default: none)")
     re_.add_argument("--title", default=None)
+    rt = sub.add_parser("route-terrain", help="the terrain around a route for ridrs' road view: Terrain-RGB tiles in one PMTiles file, the road burned in")
+    rt.add_argument("--gpx", required=True, help="the route GPX with heights (as route-elevation writes it)")
+    rt.add_argument("--dest", required=True, help="the PMTiles file to write (terrain.pmtiles beside route.gpx)")
+    rt.add_argument("--elevation-report", default=None, help="route-elevation's JSON report: its tunnels and bridges are not burned")
+    rt.add_argument("--report", default=None, help="JSON report to write (tiles per zoom, sources, size)")
+    rt.add_argument("--dem-dir", default=None, help="the DEM directory (default RSM_DEM_DIR)")
+    rt.add_argument("--sources", default=None, help="comma-separated extra source names (default: every enabled, verified source)")
+    rt.add_argument("--no-fetch", action="store_true", help="do not download; use what is cached")
     ins = sub.add_parser("inspect-series", help="per-second series of a finished run (speed, rotation, curvature video vs map, quality) and its weak stretches with causes; read only")
     ins.add_argument("--out", required=True, help="the finished run directory")
     ins.add_argument("--dest", default=None, help="the JSON to write (default: OUT/inspect/series.json)")
@@ -511,6 +519,22 @@ def main(argv=None) -> int:
         prog = lambda k, n, b, it: emit({"type": "progress", "index": k, "of": n, "bytes": b, "source": it["source"], "block": it["block"]})
         r = S.fetch(lat, lon, Path(dd), names, progress=prog)
         emit({"type": "result", **r})
+        return 0
+    if a.cmd == "route-terrain":
+        from .dem import env_dem_dir
+        from .routeterrain import route_terrain
+        dd = a.dem_dir or env_dem_dir()
+        if not dd or not Path(a.gpx).is_file() or (a.elevation_report and not Path(a.elevation_report).is_file()):
+            emit({"type": "log", "level": "error", "message": "need --gpx (a file), a DEM directory (--dem-dir or RSM_DEM_DIR) and, if given, an existing --elevation-report"})
+            return EXIT["args"]
+        try:
+            rep = route_terrain(Path(a.gpx), Path(a.dest), Path(dd), report_in=Path(a.elevation_report) if a.elevation_report else None,
+                                fetch=not a.no_fetch, sources=[n for n in a.sources.split(",") if n] if a.sources else None,
+                                report=Path(a.report) if a.report else None, emit=emit)
+        except (ValueError, FileNotFoundError) as e:
+            emit({"type": "log", "level": "error", "message": f"{type(e).__name__}: {e}"})
+            return EXIT["data"]
+        emit({"type": "result", "terrain": a.dest, "tiles": rep["tiles"], "size": rep["size"], "per_zoom": rep["per_zoom"]})
         return 0
     if a.cmd == "route-elevation":
         from .dem import env_dem_dir

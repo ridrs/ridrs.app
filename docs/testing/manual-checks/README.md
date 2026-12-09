@@ -12,5 +12,6 @@ Checks with real hardware that the automated tests cannot cover: a real trainer,
 - [Route Videos on the Native Layer](route-videos-on-the-native-layer.md)
 - [A Smooth Road Along a GPX Route](smooth-gpx-road.md)
 - [The Road Window Beside the Video](road-window.md)
+- [The Terrain Around a GPX Route](route-terrain.md)
 - [Recording, Replay and FIT Export](recording-and-replay.md)
 - [Trainer Control](trainer-control.md)

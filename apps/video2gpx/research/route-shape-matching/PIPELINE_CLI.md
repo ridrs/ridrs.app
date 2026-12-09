@@ -333,6 +333,18 @@ Events: `step` progress (`phase` map, match, download …, profile, write, done)
 
 Measured on the Ötztaler Radmarathon (227 km GPX, 30 m points, Copernicus heights; alps.osm.pbf): graph extract, match and profile in about 5 min, peak 4.1 GB; 476 blocks (95 MB) fetched (BEV ALS DTM 1447 blocks, South Tyrol DTM 108, TINITALY 24). Matched line 229.2 km (the input cut corners), input within 8.8 m of it everywhere; 6.8 km of tunnels. Ascent 5218 m (input 5712 m, raw Copernicus 7776 m); summits Kühtai 2018, Brenner 1373, Jaufen 2096, Timmelsjoch 2472 m; steepest 50 m 15.3 % (input 47.8 %); the grade changes by at most 4 percentage points between two 5 m points.
 
+## Route terrain (`route-terrain`, 2026-12-10; `rsm.pipeline.routeterrain`, ridrs ADR 0161)
+
+The terrain around a route for ridrs' road view, as one PMTiles v3 file of Terrain-RGB tiles (format: `docs/formats/ridrs-route-terrain-v1.md` of the ridrs repository). `python -m rsm.pipeline route-terrain --gpx ROUTE.gpx --dest terrain.pmtiles [--elevation-report REPORT.json] [--report JSON] [--dem-dir DIR] [--sources ...] [--no-fetch]`.
+
+1. **Line.** The GPX (with heights, as route-elevation writes it) every metre, place smoothed with sigma 6 m and height with sigma 25 m, point reflection beyond the ends: the road view's line (ridrs ADR 0160).
+2. **Data.** Unless `--no-fetch`, the missing Copernicus tiles within 40 km and the regional blocks within 1 km of the line are downloaded.
+3. **Tiles.** Web Mercator, 256 px, zooms 10 (+-40 km), 12 (+-10 km), 13 (+-5 km), 15 (+-1 km). Per pixel GLO-30, from z13 on the finest verified regional terrain model (kind `dtm`) with data; voids filled from the nearest pixel.
+4. **Road.** From z13 on the terrain lies 0.1 m under the line within 5 m and is blended into it over 20 m (smoothstep); not on the tunnels and bridges of `--elevation-report`.
+5. **Output.** PNG tiles in `--dest` (written as `.part`, then renamed); metadata: zooms, burn, tunnels, bridges, sources with tile counts, attributions and licences.
+
+Events: `step` progress, then `{"type":"result","terrain","tiles","size","per_zoom"}`. Needs `pmtiles` (requirements-pipeline.txt). Measured on the Ötztaler (228.9 km) with the cached blocks only: 1264 tiles (z10 33, z12 107, z13 234, z15 890), 114 MB, 4 min, 390 MB peak.
+
 ## Analysis viewer (`inspect-series`, `inspect-frame`; `rsm.pipeline.insight`, docs/FEATURE_analysis_insight.md Part A)
 
 Both commands read a finished run (`refine/result.npz`, `motion/`, `rotation/`, `route_search/route.pkl`) and write nothing but the series file. No step changed; existing outputs are byte-identical.

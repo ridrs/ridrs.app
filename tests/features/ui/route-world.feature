@@ -48,3 +48,15 @@ Feature: A GPX route is ridden in the route world
     And "test-physics" reports the odometer at 1000 m in a "physics.state-batch"
     # 1000 m due north of 46.5° N is 0.0089932° of latitude; 1000 m of 7.5 % climb 75 m.
     Then eventually "world-driver-ui" accepted the position at 1000 m on 46.5089932° N, 10° E, 1075 m above sea level
+
+  Scenario: The road runs through the route's terrain, its sources credited
+    # The terrain of tests/fixtures/terrain lies around the same start (ADR 0161).
+    Given the downloaded route's folder holds the terrain file of tests/fixtures/terrain
+    When I press "Go"
+    Then eventually the route world shows the road of "Testpass", 3000 m long, at 0 m
+    And eventually the route world credits the terrain to "Copernicus test" and "DTM test, CC BY 4.0"
+
+  Scenario: A route without a terrain file runs on the plain and credits no terrain
+    When I press "Go"
+    Then eventually the route world shows the road of "Testpass", 3000 m long, at 0 m
+    And the route world credits no terrain

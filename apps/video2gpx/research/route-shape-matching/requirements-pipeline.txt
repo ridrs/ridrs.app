@@ -5,3 +5,4 @@ opencv-python-headless==5.0.0.93
 osmium==4.3.2
 shapely==2.2.0
 pyproj==3.8.0
+pmtiles==3.8.1

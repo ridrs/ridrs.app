@@ -10,3 +10,5 @@
 export * from './geometry.ts';
 export * from './line.ts';
 export * from './renderer.ts';
+export * from './terrain.ts';
+export * from './terrain-lod.ts';
