@@ -63,6 +63,22 @@ Then(
   },
 );
 
+Then('the road window was given no terrain', function (this: RidrsWorld) {
+  assert.equal(fixtureRoadWindow().opened[0]?.terrain, undefined);
+});
+
+Then(
+  'the road window was given the terrain of the route {string}',
+  function (this: RidrsWorld, key: string) {
+    const offer = this.ensureHost().getState('route.offer').get(key) as
+      | { availability?: { files?: Record<string, string> } }
+      | undefined;
+    const url = offer?.availability?.files?.['terrain.pmtiles'];
+    assert.ok(url, `"${key}" has a terrain file`);
+    assert.equal(fixtureRoadWindow().opened[0]?.terrain, url);
+  },
+);
+
 Then('the road window was never opened', function (this: RidrsWorld) {
   assert.equal(fixtureRoadWindow().opened.length, 0);
 });

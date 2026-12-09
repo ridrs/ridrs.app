@@ -29,10 +29,27 @@ Feature: G opens the road in 3D in a window of its own
     And eventually the route world shows the road of "Testpass", 3000 m long, at 0 m
     When I press the key "g"
     Then the road window was opened once, with the route "Testpass" from 46.5° N, 10° E at 1000 m
+    And the road window was given no terrain
     And the road window is open
     When I press the key "g"
     Then the road window was closed once
     And the road window is closed
+
+  Scenario: The road window draws the route's terrain where the route has one
+    Given a stand-in opens the road window
+    And ridrs Scenic lists the terrain of tests/fixtures/terrain for "track-1"
+    And the host has started
+    And the main screen is 1400 px wide
+    And the ridrs UI is shown
+    And I press "Ride"
+    And I press "Testpass"
+    And I press "Download"
+    And the route details offer a "Go" button
+    And I press "Go"
+    And eventually the route world shows the road of "Testpass", 3000 m long, at 0 m
+    When I press the key "g"
+    Then the road window was opened once, with the route "Testpass" from 46.5° N, 10° E at 1000 m
+    And the road window was given the terrain of the route "video-source-scenic/track-1"
 
   Scenario: The road window follows the ride
     Given a stand-in opens the road window

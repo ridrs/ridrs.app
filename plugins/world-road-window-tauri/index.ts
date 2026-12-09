@@ -18,7 +18,7 @@ const KEY = 'window';
 
 /** What one instance of the plugin keeps between its calls. */
 interface Held {
-  route?: { title: string; points: [number, number, number][] };
+  route?: { title: string; points: [number, number, number][]; terrain?: string };
   shown?: WebviewWindow;
   unlisten: UnlistenFn[];
 }

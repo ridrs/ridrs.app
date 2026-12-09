@@ -110,6 +110,8 @@ export interface RiddenRoute {
   readonly stretches: readonly RouteStretch[];
   /** The terrain around the road; without it the road runs on a plain. */
   readonly terrain?: Terrain;
+  /** Where the terrain was read from, for the road window (ADR 0162), which reads it itself. */
+  readonly terrainUrl?: string;
 }
 
 type Loaded =
@@ -142,7 +144,7 @@ export async function loadRoute(
     title: title ?? line.title ?? id,
     track,
     stretches: alignStretches(track, stretches),
-    ...(terrain ? { terrain } : {}),
+    ...(terrain ? { terrain: terrain.terrain, terrainUrl: terrain.url } : {}),
   };
 }
 
@@ -150,7 +152,9 @@ export async function loadRoute(
  * The route's terrain, read by byte ranges: the file of that name in the route's files, else the
  * one beside its GPX. None where the route has no terrain file or it cannot be read.
  */
-async function loadTerrain(files: Readonly<Record<string, string>>): Promise<Terrain | undefined> {
+async function loadTerrain(
+  files: Readonly<Record<string, string>>,
+): Promise<{ terrain: Terrain; url: string } | undefined> {
   const gpx = files[ROUTE_FILE];
   // The GPX's URL with the other file name: the native app's media URLs encode the whole path,
   // its slashes too, so the name is replaced at the URL's end rather than resolved against it.
@@ -158,7 +162,7 @@ async function loadTerrain(files: Readonly<Record<string, string>>): Promise<Ter
   const url = files[TERRAIN_FILE] ?? beside;
   if (!url) return undefined;
   try {
-    return await Terrain.open(url);
+    return { terrain: await Terrain.open(url), url };
   } catch {
     // Most routes have none: the road runs on the plain.
     return undefined;

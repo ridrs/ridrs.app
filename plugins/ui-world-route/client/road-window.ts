@@ -20,7 +20,7 @@ export const ROAD_WINDOW = Object.freeze({
 
 /** The services `world.road-window.*` as the route world sees them. */
 export interface RoadWindowPort {
-  open(request: { title: string; points: [number, number, number][] }): Promise<unknown>;
+  open(request: { title: string; points: [number, number, number][]; terrain?: string }): Promise<unknown>;
   timetable(table: RoadWindowTimetable): Promise<unknown>;
   close(): Promise<unknown>;
 }
@@ -62,7 +62,7 @@ export class RoadWindowLink {
 
   constructor(
     private readonly port: RoadWindowPort,
-    private readonly route: { readonly title: string; readonly track: Track },
+    private readonly route: { readonly title: string; readonly track: Track; readonly terrainUrl?: string },
     private readonly failed: (error: unknown) => void,
   ) {}
 
@@ -89,7 +89,8 @@ export class RoadWindowLink {
     const points = this.route.track.points.map(
       ({ latitude, longitude, elevation }) => [latitude, longitude, elevation] as [number, number, number],
     );
-    void this.port.open({ title: this.route.title, points }).catch((error: unknown) => {
+    const terrain = this.route.terrainUrl;
+    void this.port.open({ title: this.route.title, points, ...(terrain ? { terrain } : {}) }).catch((error: unknown) => {
       this.wanted = false;
       this.failed(error);
     });

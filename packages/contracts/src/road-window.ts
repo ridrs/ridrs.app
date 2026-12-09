@@ -14,13 +14,15 @@ const done = z.object({}).strict();
 
 /**
  * Opens the window for a route: its title and its line, each point WGS 84 degrees and m above
- * sea level. A window already open shows the new route.
+ * sea level, and where the route has one the URL of its terrain file (ADR 0163), which the
+ * window reads itself. A window already open shows the new route.
  */
 export const roadWindowOpenService = defineService('world.road-window.open', {
   request: z
     .object({
       title: z.string(),
       points: z.array(z.tuple([z.number(), z.number(), z.number()])).min(2),
+      terrain: z.string().optional(),
     })
     .strict(),
   response: done,
@@ -69,7 +71,7 @@ export const ROAD_WINDOW_LABEL = 'road';
 export const ROAD_WINDOW_EVENTS = Object.freeze({
   /** The road window listens: it asks for the route (also after a reload). */
   ready: 'road-window:ready',
-  /** To the road window: `{ title, points }`. */
+  /** To the road window: `{ title, points, terrain? }`. */
   route: 'road-window:route',
   /** To the road window: a `world.road-window.timetable` request. */
   timetable: 'road-window:timetable',
