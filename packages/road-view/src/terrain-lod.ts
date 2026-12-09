@@ -282,8 +282,9 @@ export function pieceOffset(mesh: PieceMesh, origin: Origin): Vec3 {
 }
 
 /**
- * The terrain's pieces for a moving eye: selects them, asks for the tiles they want, and builds
- * a piece's mesh again when a finer tile for it has arrived, at most `budget` a call.
+ * The terrain's pieces for a moving eye: selects them, asks for the tiles they want (the roots
+ * around the eye first), and builds a piece's mesh again when a finer tile for it has arrived, at
+ * most `budget` a call.
  */
 export class TerrainPieces {
   private readonly meshes = new Map<string, PieceMesh>();
@@ -311,6 +312,11 @@ export class TerrainPieces {
       if (mesh) meshes.push(mesh);
     }
     for (const k of this.meshes.keys()) if (!keep.has(k)) this.meshes.delete(k);
+    // The roots not tried yet: pieces are chosen only among loaded roots, so without them the view
+    // would never ask for a tile.
+    for (const root of roots(this.terrain, eye)) {
+      if (this.terrain.loaded(root.z, root.x, root.y) === undefined) wanted.push(root);
+    }
     for (const tile of wanted) void this.terrain.load(tile.z, tile.x, tile.y);
     return { meshes, built };
   }

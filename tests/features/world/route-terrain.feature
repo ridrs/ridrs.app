@@ -18,6 +18,11 @@ Feature: The terrain around a GPX route
     Then within 5 m of the road the terrain lies 0.1 m under the road, to 0.3 m
     And 300 m east of the road the terrain is the valley's side with its trees, to 1 m
 
+  Scenario: The view loads the terrain itself, frame by frame
+    # The route world and the road window only ask for the pieces every frame; nothing loads before.
+    When the view asks for the pieces around the rider at 500 m, frame by frame, nothing loaded before
+    Then within 50 frames every piece around the rider has its heights
+
   Scenario: Over a tunnel the mountain stays
     When the terrain is loaded for the rider at 1000 m
     Then above the road at 1000 m the terrain lies more than 10 m above the road

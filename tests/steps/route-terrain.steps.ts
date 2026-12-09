@@ -117,6 +117,34 @@ When(
   },
 );
 
+When(
+  'the view asks for the pieces around the rider at {int} m, frame by frame, nothing loaded before',
+  function (this: RidrsWorld, at: number) {
+    const s = scenario(this);
+    s.eye = lineOf(s.track).at(at);
+  },
+);
+
+Then(
+  'within {int} frames every piece around the rider has its heights',
+  async function (this: RidrsWorld, frames: number) {
+    const s = scenario(this);
+    const eye = s.eye as LinePlace;
+    const pieces = new TerrainPieces(s.terrain);
+    let drawn = 0;
+    for (let frame = 0; frame < frames; frame += 1) {
+      drawn = pieces.at(eye, 8).meshes.length;
+      const wanted = selectPieces(s.terrain, eye).length;
+      if (wanted > 0 && drawn === wanted) return;
+      // A frame: the tiles asked for arrive in between.
+      await new Promise((resolve) => setTimeout(resolve, 1));
+    }
+    assert.fail(
+      `after ${frames} frames ${drawn} pieces have heights, of ${selectPieces(s.terrain, eye).length}`,
+    );
+  },
+);
+
 Then(
   'within {int} m of the road the terrain lies {float} m under the road, to {float} m',
   function (this: RidrsWorld, within: number, under: number, tolerance: number) {
