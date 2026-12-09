@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type { RoadWindowStatus, RoadWindowTimetable } from '@ridrs/contracts';
-import type { Track } from '@ridrs/ride';
 import { buildTimetable } from '@ridrs/video-playback';
 
 /**
  * The road window (ADR 0162): a second window of the app with the road in 3D at the rider's
- * distance, beside the video. G opens and closes it; the route world sends it the route's line
+ * distance, beside the video. G opens and closes it; the route world sends it the route's files
  * once and, with every physics batch, the distance over the display's time as far as the
  * presented state is known, as it does for the native video layer (ADR 0158).
  */
@@ -20,7 +19,7 @@ export const ROAD_WINDOW = Object.freeze({
 
 /** The services `world.road-window.*` as the route world sees them. */
 export interface RoadWindowPort {
-  open(request: { title: string; points: [number, number, number][]; terrain?: string }): Promise<unknown>;
+  open(request: { title: string; route: string; terrain?: string }): Promise<unknown>;
   timetable(table: RoadWindowTimetable): Promise<unknown>;
   close(): Promise<unknown>;
 }
@@ -62,7 +61,7 @@ export class RoadWindowLink {
 
   constructor(
     private readonly port: RoadWindowPort,
-    private readonly route: { readonly title: string; readonly track: Track; readonly terrainUrl?: string },
+    private readonly route: { readonly title: string; readonly routeUrl: string; readonly terrainUrl?: string },
     private readonly failed: (error: unknown) => void,
   ) {}
 
@@ -86,11 +85,8 @@ export class RoadWindowLink {
       return;
     }
     this.wanted = true;
-    const points = this.route.track.points.map(
-      ({ latitude, longitude, elevation }) => [latitude, longitude, elevation] as [number, number, number],
-    );
     const terrain = this.route.terrainUrl;
-    void this.port.open({ title: this.route.title, points, ...(terrain ? { terrain } : {}) }).catch((error: unknown) => {
+    void this.port.open({ title: this.route.title, route: this.route.routeUrl, ...(terrain ? { terrain } : {}) }).catch((error: unknown) => {
       this.wanted = false;
       this.failed(error);
     });

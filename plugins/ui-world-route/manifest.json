@@ -31,7 +31,8 @@
       "app.language",
       "route.offer",
       "world.video-view",
-      "world.road-window"
+      "world.road-window",
+      "world.godot-view"
     ],
     "calls": [
       "world.video-view.open",
@@ -41,7 +42,10 @@
       "world.video-view.close",
       "world.road-window.open",
       "world.road-window.timetable",
-      "world.road-window.close"
+      "world.road-window.close",
+      "world.godot-view.start",
+      "world.godot-view.timetable",
+      "world.godot-view.stop"
     ]
   }
 }

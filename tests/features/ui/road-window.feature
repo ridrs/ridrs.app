@@ -1,10 +1,11 @@
 @ui
 Feature: G opens the road in 3D in a window of its own
   Riding a GPX route, the key G opens a second window of the app beside the video: the road in
-  3D (`@ridrs/road-view`) at the rider's distance, as the route world draws it where no video is
-  (ADR 0162). G again, or the ride's end, closes it. The route world gives the window the route's
-  line once and, with every physics batch, the distance over the display's time as far as it is
-  known, so the window draws with its own frames, as the native video layer does (ADR 0144). The
+  3D at the rider's distance, drawn by Godot under the window's page as in the route world where
+  no video is (ADR 0162, ADR 0166). G again, or the ride's end, closes it. The route world gives
+  the window the route's GPX and terrain files once, which Godot reads, and, with every physics
+  batch, the distance over the display's time as far as it is known, so the window draws with its
+  own frames, as the native video layer does (ADR 0144). The
   window is an app call (`world.road-window.*`), not a ride input: a replay knows nothing of it.
   The native app opens it on the desktop; here a stand-in records what it was asked.
 
@@ -28,7 +29,7 @@ Feature: G opens the road in 3D in a window of its own
     And I press "Go"
     And eventually the route world shows the road of "Testpass", 3000 m long, at 0 m
     When I press the key "g"
-    Then the road window was opened once, with the route "Testpass" from 46.5° N, 10° E at 1000 m
+    Then the road window was opened once, with the route "Testpass" and the GPX of the route "video-source-scenic/track-1"
     And the road window was given no terrain
     And the road window is open
     When I press the key "g"
@@ -48,7 +49,7 @@ Feature: G opens the road in 3D in a window of its own
     And I press "Go"
     And eventually the route world shows the road of "Testpass", 3000 m long, at 0 m
     When I press the key "g"
-    Then the road window was opened once, with the route "Testpass" from 46.5° N, 10° E at 1000 m
+    Then the road window was opened once, with the route "Testpass" and the GPX of the route "video-source-scenic/track-1"
     And the road window was given the terrain of the route "video-source-scenic/track-1"
 
   Scenario: The road window follows the ride

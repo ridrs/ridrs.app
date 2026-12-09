@@ -5,6 +5,8 @@ mod app_files;
 mod debug_snapshot;
 #[cfg(target_os = "macos")]
 mod frame_rate;
+#[cfg(target_os = "macos")]
+mod godot_view;
 mod keep_awake;
 mod media_drop;
 mod media_pick;
@@ -98,6 +100,15 @@ pub fn run() {
         .manage(process_run::Processes::default())
         .manage(video_interpolate::Interpolations::default())
         .manage(video_view::VideoView::default())
+        .setup_godot_view()
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::Destroyed = event {
+                #[cfg(target_os = "macos")]
+                godot_view::window_destroyed(window.app_handle(), window.label());
+                #[cfg(not(target_os = "macos"))]
+                let _ = window;
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             ble::ble_check_permissions,
             ble::ble_adapter_state,
@@ -160,6 +171,16 @@ pub fn run() {
             video_view::video_view_timetable,
             video_view::video_view_flush,
             video_view::video_view_close,
+            #[cfg(target_os = "macos")]
+            godot_view::godot_view_available,
+            #[cfg(target_os = "macos")]
+            godot_view::godot_view_start,
+            #[cfg(target_os = "macos")]
+            godot_view::godot_view_status,
+            #[cfg(target_os = "macos")]
+            godot_view::godot_view_timetable,
+            #[cfg(target_os = "macos")]
+            godot_view::godot_view_stop,
             video_interpolate::video_interpolate_cancel,
             video_interpolate::video_interpolate_unchanged,
         ])
@@ -171,4 +192,18 @@ pub fn run() {
                 app.state::<process_run::Processes>().end_all();
             }
         });
+}
+
+/// Godot's scenes under the web view (ADR 0166) are a Mac matter: elsewhere the builder is as it was.
+trait SetupGodotView {
+    fn setup_godot_view(self) -> Self;
+}
+
+impl<R: tauri::Runtime> SetupGodotView for tauri::Builder<R> {
+    fn setup_godot_view(self) -> Self {
+        #[cfg(target_os = "macos")]
+        return self.manage(godot_view::GodotView::default());
+        #[cfg(not(target_os = "macos"))]
+        return self;
+    }
 }

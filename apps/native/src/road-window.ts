@@ -1,74 +1,77 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import {
-  roadWindowDistanceAt as distanceAt,
-  ROAD_WINDOW_EVENTS,
-  type RoadWindowTimetable as RoadTimetable,
-} from '@ridrs/contracts';
-import { buildTrack } from '@ridrs/ride';
-import { createRoadView, type RoadView, Terrain } from '@ridrs/road-view';
+import { ROAD_WINDOW_EVENTS, type RoadWindowTimetable as RoadTimetable } from '@ridrs/contracts';
+import { invoke } from '@tauri-apps/api/core';
 import { emit, listen } from '@tauri-apps/api/event';
 
 /*
  * The road window's page (ADR 0162): the route's road in 3D at the rider's distance, beside the
- * video in the main window. It gets the route once and, with every physics batch, the distance
- * over the display's time (epoch ms, the clock both windows share); it draws with its own frames
- * and holds where the timetable ends, as the presentation does. Where the route has a terrain
- * file (ADR 0163) it reads it from the URL it is given, as the route world does.
+ * video in the main window, drawn by Godot under this window's transparent page (ADR 0166). It
+ * gets the route's files once, which Godot reads, and with every physics batch the distance over
+ * the display's time (epoch ms, the clock both windows share), which it hands on to Godot; Godot
+ * draws with its own frames and holds where the timetable ends.
  */
 
-const canvas = document.getElementById('road') as HTMLCanvasElement;
 const said = document.getElementById('said') as HTMLParagraphElement;
-let view: RoadView | undefined;
-let table: RoadTimetable | undefined;
 
-const now = () => performance.timeOrigin + performance.now();
-
-function draw() {
-  if (view) view.draw(table ? distanceAt(table, now()) : 0);
-  requestAnimationFrame(draw);
+/** What the app says about this window's Godot (apps/native/src-tauri/src/godot_view.rs). */
+interface Status {
+  readonly state: 'idle' | 'starting' | 'shown' | 'failed';
+  readonly reason?: string;
 }
 
-/** The route's terrain; none where it has none or it cannot be read: the road runs on the plain. */
-async function terrainOf(url: string | undefined): Promise<Terrain | undefined> {
-  if (!url) return undefined;
-  try {
-    return await Terrain.open(url);
-  } catch {
-    return undefined;
+/** ms between the questions to the app while Godot starts or shows the road. */
+const STATUS_MS = 500;
+
+let started = false;
+
+/** Says what Godot does until its picture is in; then the page is clear. */
+async function watch(): Promise<void> {
+  const status = await invoke<Status>('godot_view_status').catch(() => undefined);
+  if (status?.state === 'shown') {
+    said.textContent = '';
+    document.body.style.background = 'transparent';
+  } else if (status?.state === 'failed') {
+    said.textContent = `The road cannot be drawn: ${status.reason ?? 'Godot stopped'}`;
+    document.body.style.background = '';
+  } else if (status?.state === 'starting') {
+    said.textContent = 'Loading the 3D road…';
   }
+  if (started) setTimeout(watch, STATUS_MS);
 }
 
-/** Counts the routes asked for: a route that came while a terrain was read replaces it. */
-let asked = 0;
-
-await listen<{ title: string; points: [number, number, number][]; terrain?: string }>(
+await listen<{ title: string; route: string; terrain?: string }>(
   ROAD_WINDOW_EVENTS.route,
   async ({ payload }) => {
-    const mine = ++asked;
-    const terrain = await terrainOf(payload.terrain);
-    if (mine !== asked) return;
-    view?.dispose();
     document.title = `ridrs – ${payload.title}`;
-    const track = buildTrack(
-      payload.points.map(([latitude, longitude, elevation]) => ({
-        latitude,
-        longitude,
-        elevation,
-        time: 0,
-      })),
-    );
     try {
-      view = createRoadView(canvas, track, terrain);
-      said.textContent = view ? '' : 'This system draws no WebGL 2: the road cannot be shown.';
+      await invoke('godot_view_available');
     } catch (error) {
-      view = undefined;
+      said.textContent = `The 3D road needs Godot: ${String(error)}`;
+      return;
+    }
+    try {
+      const files = {
+        route: payload.route,
+        ...(payload.terrain ? { terrain: payload.terrain } : {}),
+      };
+      await invoke('godot_view_start', { scene: 'route', files });
+      said.textContent = 'Loading the 3D road…';
+      if (!started) {
+        started = true;
+        void watch();
+      }
+    } catch (error) {
       said.textContent = `The road cannot be drawn: ${String(error)}`;
     }
   },
 );
 await listen<RoadTimetable>(ROAD_WINDOW_EVENTS.timetable, ({ payload }) => {
-  table = payload;
+  if (!started) return;
+  const frame = { x: 0, y: 0, width: window.innerWidth, height: window.innerHeight };
+  void invoke('godot_view_timetable', { segments: payload.segments, to: payload.to, frame }).catch(
+    () => undefined,
+  );
 });
 // G here closes the window, as G in the main window does.
 document.addEventListener('keydown', (event) => {
@@ -78,4 +81,3 @@ document.addEventListener('keydown', (event) => {
   }
 });
 await emit(ROAD_WINDOW_EVENTS.ready);
-requestAnimationFrame(draw);

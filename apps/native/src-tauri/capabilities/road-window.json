@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "road-window",
-  "description": "The road window beside the video (ADR 0162): it only listens to the main window's route and timetables and asks for them, or to be closed, with events.",
+  "description": "The road window beside the video (ADR 0162): it only listens to the main window's route and timetables and asks for them, or to be closed, with events; it starts Godot under its page with the app-local godot_view_* commands (ADR 0166), which need no plugin permission.",
   "windows": ["road"],
   "permissions": ["core:event:default"]
 }

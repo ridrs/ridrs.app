@@ -6,7 +6,7 @@ import { lineOf } from './line.ts';
 /**
  * The road and its surroundings in metres, in a local frame around an origin on the route: x to
  * the east, y up (above the origin's elevation), z to the south, so that a camera looking north
- * looks along -z as WebGL's does. Kept near the rider so 32-bit floats stay precise on a long route.
+ * looks along -z as Godot's does. Kept near the rider so 32-bit floats stay precise on a long route.
  */
 export interface Origin {
   readonly latitude: number;
@@ -172,7 +172,7 @@ export function sections(track: Track, origin: Origin, from: number, to: number)
 /**
  * Triangles with a colour per vertex: 3 numbers each in `positions`, `colours` and `rights`, one
  * in `grounds`. A vertex with a `grounds` of 0 lies where `positions` says. One of -1 or 1 is the
- * outer edge of the ground on that side of the road and 2 lies on the plain: the renderer places
+ * outer edge of the ground on that side of the road and 2 lies on the plain: Godot's road shader places
  * those at the plain's height of the frame (`groundAt`), so the plain follows the rider without
  * building the road anew.
  */
@@ -305,8 +305,8 @@ export function postsBetween(from: number, to: number): number[] {
 }
 
 /**
- * Where a vertex of the ground lies once the plain is at the height `plain` (the renderer's
- * vertex shader does the same). The outer edge of the ground on a side (`ground` -1 left, 1 right)
+ * Where a vertex of the ground lies once the plain is at the height `plain` (Godot's road shader, road.gdshader,
+ * does the same). The outer edge of the ground on a side (`ground` -1 left, 1 right)
  * lies on the plain, `ROAD.ground` m out from the road's edge and `ROAD.bankRun` m more for every
  * m the road is above the plain, so a road high above it runs on a ridge rather than in the air.
  */

@@ -307,6 +307,16 @@ export {
   fileDropState,
 } from './file-drop.ts';
 export { filesSaveService } from './files.ts';
+export {
+  GODOT_VIEW_KEY,
+  type GodotView,
+  type GodotViewTimetable,
+  godotViewSchema,
+  godotViewStartService,
+  godotViewState,
+  godotViewStopService,
+  godotViewTimetableService,
+} from './godot-view.ts';
 export { bytesToHex, hexToBytes } from './hex.ts';
 export type {
   HostDescription,

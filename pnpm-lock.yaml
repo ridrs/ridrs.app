@@ -2016,6 +2016,15 @@ importers:
         specifier: workspace:*
         version: link:../../packages/contracts
 
+  plugins/world-godot-tauri:
+    dependencies:
+      '@ridrs/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@tauri-apps/api':
+        specifier: 2.12.4
+        version: 2.12.4
+
   plugins/world-road-window-tauri:
     dependencies:
       '@ridrs/contracts':

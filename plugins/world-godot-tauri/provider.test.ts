@@ -1,0 +1,111 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import type { GodotView } from '@ridrs/contracts';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { type Every, GodotViewProvider, type Invoke } from './provider.ts';
+
+/** A clock the test turns by hand: `tick` runs every scheduled callback once, then lets them settle. */
+function handClock() {
+  const callbacks = new Set<() => void>();
+  const every: Every = (_interval, callback) => {
+    callbacks.add(callback);
+    return () => callbacks.delete(callback);
+  };
+  const tick = async (times = 1) => {
+    for (let i = 0; i < times; i++) {
+      for (const callback of [...callbacks]) callback();
+      await new Promise((settle) => setImmediate(settle));
+    }
+  };
+  return { every, tick, running: () => callbacks.size };
+}
+
+/** The app's commands, answering from `answers`; every call is kept. */
+function app(answers: Record<string, () => unknown>) {
+  const calls: [string, Record<string, unknown> | undefined][] = [];
+  const invoke = (async (command: string, args?: Record<string, unknown>) => {
+    calls.push([command, args]);
+    const answer = answers[command];
+    if (!answer) throw new Error(`no command ${command}`);
+    return answer();
+  }) as Invoke;
+  return { invoke, calls };
+}
+
+describe('GodotViewProvider', () => {
+  let states: GodotView[];
+  let clock: ReturnType<typeof handClock>;
+  beforeEach(() => {
+    states = [];
+    clock = handClock();
+  });
+
+  it('is unavailable, with the reason, where the app has no Godot', async () => {
+    const native = app({
+      godot_view_available: () => {
+        throw 'Godot is not on this device';
+      },
+    });
+    await new GodotViewProvider(native.invoke, (s) => states.push(s), clock.every).mount();
+    expect(states).toEqual([{ state: 'unavailable', reason: 'Godot is not on this device' }]);
+  });
+
+  it('starts, then shows the scene once its picture is in the window', async () => {
+    let status = 'starting';
+    const native = app({
+      godot_view_available: () => undefined,
+      godot_view_start: () => undefined,
+      godot_view_status: () => ({ state: status }),
+    });
+    const view = new GodotViewProvider(native.invoke, (s) => states.push(s), clock.every);
+    await view.mount();
+    await view.start('route', { route: 'media://route.gpx' });
+    expect(native.calls).toContainEqual(['godot_view_start', { scene: 'route', files: { route: 'media://route.gpx' } }]);
+    await clock.tick();
+    status = 'shown';
+    await clock.tick();
+    expect(states).toEqual([
+      { state: 'idle' },
+      { state: 'starting', scene: 'route' },
+      { state: 'shown', scene: 'route' },
+    ]);
+    view.dispose();
+  });
+
+  it('fails with the reason when Godot stops', async () => {
+    const native = app({
+      godot_view_start: () => undefined,
+      godot_view_status: () => ({ state: 'failed', reason: 'Godot stopped (exit status: 1)' }),
+    });
+    const view = new GodotViewProvider(native.invoke, (s) => states.push(s), clock.every);
+    await view.start('route', { route: 'media://route.gpx' });
+    await clock.tick(3);
+    expect(states.at(-1)).toEqual({ state: 'failed', scene: 'route', reason: 'Godot stopped (exit status: 1)' });
+    expect(native.calls.filter(([command]) => command === 'godot_view_status')).toHaveLength(1);
+    expect(clock.running()).toBe(0);
+  });
+
+  it('passes timetables on only while a scene runs, and is idle once stopped', async () => {
+    const native = app({
+      godot_view_start: () => undefined,
+      godot_view_status: () => ({ state: 'starting' }),
+      godot_view_timetable: () => undefined,
+      godot_view_stop: () => undefined,
+    });
+    const view = new GodotViewProvider(native.invoke, (s) => states.push(s), clock.every);
+    const table = (distance: number) => ({
+      segments: [{ from: 1000, distance, rate: 8 }],
+      to: 1150,
+      frame: { x: 0, y: 0, width: 800, height: 600 },
+    });
+    await view.timetable(table(10));
+    await view.start('route', { route: 'media://route.gpx' });
+    await view.timetable(table(450));
+    await view.stop();
+    await view.timetable(table(460));
+    expect(native.calls.filter(([command]) => command === 'godot_view_timetable')).toEqual([
+      ['godot_view_timetable', table(450)],
+    ]);
+    expect(states.at(-1)).toEqual({ state: 'idle' });
+  });
+});

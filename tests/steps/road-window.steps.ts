@@ -44,22 +44,17 @@ When('the rider finishes the ride', async function (this: RidrsWorld) {
 });
 
 Then(
-  'the road window was opened once, with the route {string} from {float}° N, {float}° E at {float} m',
-  async function (
-    this: RidrsWorld,
-    title: string,
-    latitude: number,
-    longitude: number,
-    elevation: number,
-  ) {
+  'the road window was opened once, with the route {string} and the GPX of the route {string}',
+  async function (this: RidrsWorld, title: string, key: string) {
     await waitFor(() => assert.equal(fixtureRoadWindow().opened.length, 1));
     const [opened] = fixtureRoadWindow().opened;
     assert.equal(opened?.title, title);
-    const [first] = opened?.points ?? [];
-    assert.ok(first, 'the road window got no points');
-    assert.ok(Math.abs(first[0] - latitude) < 1e-9, `latitude ${first[0]}`);
-    assert.ok(Math.abs(first[1] - longitude) < 1e-9, `longitude ${first[1]}`);
-    assert.ok(Math.abs(first[2] - elevation) < 1e-6, `elevation ${first[2]}`);
+    const offer = this.ensureHost().getState('route.offer').get(key) as
+      | { availability?: { files?: Record<string, string> } }
+      | undefined;
+    const url = offer?.availability?.files?.['route.gpx'];
+    assert.ok(url, `"${key}" has a GPX file`);
+    assert.equal(opened?.route, url);
   },
 );
 

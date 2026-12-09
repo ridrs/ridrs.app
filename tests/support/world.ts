@@ -80,6 +80,10 @@ import {
   fileDropImportService,
   fileDropState,
   filesSaveService,
+  godotViewStartService,
+  godotViewState,
+  godotViewStopService,
+  godotViewTimetableService,
   INSTALLED_PLUGINS,
   jobCancelService,
   jobDismissService,
@@ -362,6 +366,7 @@ const TEST_STATES: readonly StateDefinition[] = [
   videoViewState,
   // The road window (ADR 0162): a stand-in provides it where a scenario asks.
   roadWindowState,
+  godotViewState,
   appLanguageState,
   trainerShiftingState,
   trainerFreewheelState,
@@ -408,6 +413,9 @@ const TEST_SERVICES: readonly ServiceDefinition[] = [
   roadWindowOpenService,
   roadWindowTimetableService,
   roadWindowCloseService,
+  godotViewStartService,
+  godotViewTimetableService,
+  godotViewStopService,
   // The native video layer (ADR 0144, 0158): no provider here, a call rejects.
   videoViewCloseService,
   videoViewFlushService,

@@ -3,6 +3,11 @@
 import {
   type ActivityState,
   activityStateChangedEvent,
+  GODOT_VIEW_KEY,
+  godotViewStartService,
+  godotViewState,
+  godotViewStopService,
+  godotViewTimetableService,
   physicsStateBatchEvent,
   roadWindowCloseService,
   roadWindowOpenService,
@@ -20,7 +25,7 @@ import {
 } from '@ridrs/contracts';
 import { createPhysicsPresentation, PRESENTATION_DEFAULTS } from '@ridrs/presentation';
 import { buildTrack, parseRouteLine, type Track, videoShare, WorldPublisher } from '@ridrs/ride';
-import { createRoadView, Terrain } from '@ridrs/road-view';
+import { Terrain } from '@ridrs/road-view';
 import type { UiComponent, UiContext } from '@ridrs/ui-sdk';
 import { useLanguage, useMessages } from '@ridrs/ui-sdk/react';
 import {
@@ -33,6 +38,7 @@ import {
 } from '@ridrs/video-playback';
 import { type RefObject, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { GodotLink, type GodotShown } from './godot-view.ts';
 import { messages } from './i18n/index.ts';
 import { RouteVideoLayer } from './route-layer.ts';
 import { isRoadWindowKey, RoadWindowLink } from './road-window.ts';
@@ -108,7 +114,9 @@ export interface RiddenRoute {
   readonly title: string;
   readonly track: Track;
   readonly stretches: readonly RouteStretch[];
-  /** The terrain around the road; without it the road runs on a plain. */
+  /** Where its GPX was read from: Godot and the road window read it themselves (ADR 0166). */
+  readonly routeUrl: string;
+  /** The terrain around the road, for its credits; Godot reads it itself. */
   readonly terrain?: Terrain;
   /** Where the terrain was read from, for the road window (ADR 0162), which reads it itself. */
   readonly terrainUrl?: string;
@@ -143,6 +151,7 @@ export async function loadRoute(
     id,
     title: title ?? line.title ?? id,
     track,
+    routeUrl: url,
     stretches: alignStretches(track, stretches),
     ...(terrain ? { terrain: terrain.terrain, terrainUrl: terrain.url } : {}),
   };
@@ -343,7 +352,6 @@ function useRoute(ctx: UiContext): { readonly id: string | undefined; readonly l
  */
 function useRouteWorld(ctx: UiContext, route: RiddenRoute) {
   const area = useRef<HTMLDivElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
   /** The videos' canvas over the road's: shown where a video plays, faded where the road comes. */
   const videoCanvas = useRef<HTMLCanvasElement>(null);
   const [finished, setFinished] = useState(false);
@@ -354,6 +362,8 @@ function useRouteWorld(ctx: UiContext, route: RiddenRoute) {
   const [hintShown, setHintShown] = useState<Hint>();
   /** Whether the native layer below the page is open: the page is transparent down to it (ADR 0158). */
   const [native, setNative] = useState(false);
+  /** What Godot does with the road under the page (ADR 0166). */
+  const [godot, setGodot] = useState<GodotShown>({ kind: 'missing' });
   const placed = usePlacedVideos(ctx, route);
 
   useEffect(() => {
@@ -364,12 +374,21 @@ function useRouteWorld(ctx: UiContext, route: RiddenRoute) {
         ctx.events.publish(uiTerrainObservedEvent, { ...window, samples: [...samples] }),
       position: (position) => ctx.events.publish(uiPositionObservedEvent, position),
     });
-    let view: ReturnType<typeof createRoadView>;
-    try {
-      view = canvas.current ? createRoadView(canvas.current, track, route.terrain) : undefined;
-    } catch (error) {
-      ctx.logger.error(`The road of "${route.id}" cannot be drawn`, error);
-    }
+    // The road, the terrain and their structures, drawn by Godot under the page (ADR 0166).
+    const godotView = new GodotLink(
+      {
+        start: (request) => ctx.call(godotViewStartService, request),
+        timetable: (table) => ctx.call(godotViewTimetableService, table),
+        stop: () => ctx.call(godotViewStopService, {}),
+      },
+      { route: route.routeUrl, ...(route.terrainUrl ? { terrain: route.terrainUrl } : {}) },
+      (error) => ctx.logger.warn(`Godot's road of "${route.id}" failed`, error),
+    );
+    const stopGodot = ctx.state.watch(godotViewState, ({ entries }) => {
+      const shown = godotView.view(entries.get(GODOT_VIEW_KEY));
+      area.current?.setAttribute('data-godot', shown.kind);
+      setGodot(shown);
+    });
     // The road window beside the video, opened and closed by G (ADR 0162).
     const roadWindow = new RoadWindowLink(
       {
@@ -391,7 +410,10 @@ function useRouteWorld(ctx: UiContext, route: RiddenRoute) {
     const stopWatching = ctx.events.subscribe(activityStateChangedEvent, ({ payload }) => {
       publisher.rideState(payload);
       session = 'sessionId' in payload ? payload.sessionId : undefined;
-      if (payload.state === 'finished') roadWindow.dispose();
+      if (payload.state === 'finished') {
+        roadWindow.dispose();
+        godotView.dispose();
+      }
     });
     // A ride that switched to this route mid-ride starts it at the distance it had (ADR 0108).
     const initial = presentation.at(Number.MAX_SAFE_INTEGER);
@@ -469,6 +491,13 @@ function useRouteWorld(ctx: UiContext, route: RiddenRoute) {
       const distanceAt = (time: number) => distanceOf(presentation.at(time), held);
       if (routeLayer.open) routeLayer.timetable(distanceAt, Math.min(hostNow(), to), to);
       roadWindow.timetable(distanceAt, Math.min(hostNow(), to), to);
+      const box = area.current?.getBoundingClientRect();
+      godotView.timetable(distanceAt, Math.min(hostNow(), to), to, {
+        x: box?.left ?? 0,
+        y: box?.top ?? 0,
+        width: box?.width ?? 0,
+        height: box?.height ?? 0,
+      });
     });
     let nativeSaid = false;
     let outputSaid = '';
@@ -481,7 +510,6 @@ function useRouteWorld(ctx: UiContext, route: RiddenRoute) {
     /** The piece whose frame the videos' canvas holds, and since when (ms) it is seen. */
     let drawnFor: VideoWindow | undefined;
     let drawn: VideoFrame | undefined;
-    let seenSince: number | undefined;
     let cutSince: number | undefined;
     const show = (distance: number, time: number, speed: number) => {
       const element = area.current;
@@ -561,8 +589,6 @@ function useRouteWorld(ctx: UiContext, route: RiddenRoute) {
           target.style.transition = onCanvas && layerShown ? 'none' : FADE;
           target.style.opacity = onCanvas ? '1' : '0';
         }
-        // The road above the layer fades out where the layer shows the video.
-        if (canvas.current) canvas.current.style.opacity = onLayer ? '0' : '1';
         const said = onLayer ? 'layer' : onCanvas ? 'canvas' : 'road';
         if (element && said !== outputSaid) {
           outputSaid = said;
@@ -576,11 +602,6 @@ function useRouteWorld(ctx: UiContext, route: RiddenRoute) {
           now.showing === 'video' && (onLayer || drawnFor === now.window),
         );
       }
-      const seen = visible || onLayer;
-      if (seen) seenSince ??= time;
-      else seenSince = undefined;
-      // Under a video seen for longer than its fade the road needs no drawing.
-      if (!seen || time - (seenSince ?? time) < ROUTE_VIDEOS.fade * 1000 + 100) view?.draw(distance);
 
       if (distance !== shownDistance) {
         shownDistance = distance;
@@ -607,9 +628,10 @@ function useRouteWorld(ctx: UiContext, route: RiddenRoute) {
       document.removeEventListener('keydown', onKeyDown);
       stopRoadWindow();
       roadWindow.dispose();
+      stopGodot();
+      godotView.dispose();
       routeLayer.dispose();
       presentation.dispose();
-      view?.dispose();
       for (const key of [...opened.keys()]) close(key);
       const said = describeMeasures(route.id, measure.measures());
       if (said) ctx.logger.info(said);
@@ -617,9 +639,11 @@ function useRouteWorld(ctx: UiContext, route: RiddenRoute) {
   }, [ctx, route, placed]);
 
   // Where the layer is open, the page is transparent down to it; the road above it stays opaque.
-  useEffect(() => (native && area.current ? seeThrough(area.current) : undefined), [native]);
+  // So is it where Godot shows the road under it (ADR 0166).
+  const clear = native || godot.kind === 'shown';
+  useEffect(() => (clear && area.current ? seeThrough(area.current) : undefined), [clear]);
 
-  return { area, canvas, videoCanvas, finished, hint: hintShown, native };
+  return { area, videoCanvas, finished, hint: hintShown, clear, godot };
 }
 
 /** What the hint says: how far the next video is, or that the video ends soon (ADRs 0155, 0157). */
@@ -652,6 +676,19 @@ const OVERLAY = {
   pointerEvents: 'none',
 } as const;
 
+/** What the route world says where Godot does not draw the road: under the videos, at the middle. */
+const NOTE = {
+  position: 'absolute',
+  left: '50%',
+  top: '50%',
+  transform: 'translate(-50%, -50%)',
+  maxWidth: '70%',
+  textAlign: 'center',
+  color: 'var(--ridrs-text-muted)',
+  font: '400 18px var(--ridrs-font-text)',
+  pointerEvents: 'none',
+} as const;
+
 /** The credits of the terrain's sources, small in a corner, as a map's (LICENSING.md). */
 const CREDITS = {
   position: 'absolute',
@@ -667,7 +704,7 @@ const CREDITS = {
 
 function RouteWorld({ ctx, route }: { readonly ctx: UiContext; readonly route: RiddenRoute }) {
   const text = useMessages(ctx, messages);
-  const { area, canvas, videoCanvas, finished, hint, native } = useRouteWorld(ctx, route);
+  const { area, videoCanvas, finished, hint, clear, godot } = useRouteWorld(ctx, route);
   const language = useLanguage(ctx);
   return (
     <div
@@ -676,21 +713,20 @@ function RouteWorld({ ctx, route }: { readonly ctx: UiContext; readonly route: R
       data-route={route.id}
       data-route-title={route.title}
       data-route-length={route.track.length.toFixed(1)}
-      style={{ position: 'absolute', inset: 0, background: native ? 'transparent' : 'rgb(204 224 240)' }}
+      role="img"
+      aria-label={text.road(route.title)}
+      style={{ position: 'absolute', inset: 0, background: clear ? 'transparent' : 'rgb(11 18 32)' }}
     >
-      <canvas
-        ref={canvas}
-        role="img"
-        aria-label={text.road(route.title)}
-        style={{
-          position: 'absolute',
-          inset: 0,
-          width: '100%',
-          height: '100%',
-          display: 'block',
-          transition: FADE,
-        }}
-      />
+      {/* Under the videos' canvas: a video that shows covers it. */}
+      {godot.kind !== 'shown' ? (
+        <div data-testid="route-world-road-note" style={NOTE}>
+          {godot.kind === 'starting'
+            ? text.roadLoading
+            : godot.kind === 'failed'
+              ? text.roadFailed(godot.reason)
+              : text.roadNeedsGodot}
+        </div>
+      ) : null}
       <canvas
         ref={videoCanvas}
         aria-hidden="true"

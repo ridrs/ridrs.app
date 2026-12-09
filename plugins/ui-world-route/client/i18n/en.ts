@@ -12,6 +12,12 @@ export const en = {
   videoEnds: 'Video ends',
   /** The sources of the terrain around the road (ADR 0163). */
   terrainBy: (sources: string) => `Terrain: ${sources}`,
+  /** Godot builds the route's scenery (ADR 0166). */
+  roadLoading: 'Loading the 3D road…',
+  /** The app has no Godot here: no 3D road between the videos. */
+  roadNeedsGodot: 'The 3D road needs Godot, which is not on this device.',
+  /** Godot could not start or stopped. */
+  roadFailed: (reason: string) => `The 3D road failed: ${reason}`,
 };
 
 export type Messages = typeof en;

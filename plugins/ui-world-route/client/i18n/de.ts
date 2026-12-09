@@ -11,4 +11,7 @@ export const de: Messages = {
   /** The video shown ends soon and the road comes (ADR 0157). */
   videoEnds: 'Video endet',
   terrainBy: (sources: string) => `Gelände: ${sources}`,
+  roadLoading: 'Die 3D-Straße lädt…',
+  roadNeedsGodot: 'Die 3D-Straße braucht Godot, das auf diesem Gerät fehlt.',
+  roadFailed: (reason: string) => `Die 3D-Straße ist ausgefallen: ${reason}`,
 };

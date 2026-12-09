@@ -58,6 +58,10 @@ import {
   fileDropImportService,
   fileDropState,
   filesSaveService,
+  godotViewStartService,
+  godotViewState,
+  godotViewStopService,
+  godotViewTimetableService,
   jobCancelService,
   jobDismissService,
   jobPauseService,
@@ -231,6 +235,8 @@ const PLUGINS_FOR_OTHER_RUNTIMES = [
   'world-video-view-tauri',
   // The road window beside the video (ADR 0162); the headless app has no window.
   'world-road-window-tauri',
+  // Godot's scenes under the web view (ADR 0166): the headless app has no window.
+  'world-godot-tauri',
   // The system's open dialog for own video packages; the headless app has none.
   'data-pick-tauri',
   // Files dragged onto the window (ADR 0093); the headless app has no window.
@@ -282,6 +288,7 @@ const STATES: readonly StateDefinition[] = [
   videoViewState,
   // The road window (ADR 0162): no provider here, G changes nothing.
   roadWindowState,
+  godotViewState,
   appLanguageState,
   trainerShiftingState,
   trainerFreewheelState,
@@ -323,6 +330,9 @@ const SERVICES: readonly ServiceDefinition[] = [
   roadWindowOpenService,
   roadWindowTimetableService,
   roadWindowCloseService,
+  godotViewStartService,
+  godotViewTimetableService,
+  godotViewStopService,
   // The native video layer (ADR 0144, 0158): no provider here, a call rejects.
   videoViewCloseService,
   videoViewFlushService,

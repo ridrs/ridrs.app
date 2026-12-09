@@ -66,6 +66,10 @@ import {
   fileDropImportService,
   fileDropState,
   filesSaveService,
+  godotViewStartService,
+  godotViewState,
+  godotViewStopService,
+  godotViewTimetableService,
   type HostPlatform,
   jobCancelService,
   jobDismissService,
@@ -351,6 +355,7 @@ const STATES: readonly StateDefinition[] = [
   rideSummaryState,
   videoViewState,
   roadWindowState,
+  godotViewState,
 ];
 
 /** Every service the host knows (ADR 0068): provided and called beside the bus. */
@@ -363,6 +368,9 @@ const SERVICES: readonly ServiceDefinition[] = [
   roadWindowOpenService,
   roadWindowTimetableService,
   roadWindowCloseService,
+  godotViewStartService,
+  godotViewTimetableService,
+  godotViewStopService,
   appLanguageSetService,
   trainerShiftingSetService,
   trainerFreewheelSetService,

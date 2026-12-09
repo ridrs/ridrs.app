@@ -1,0 +1,13 @@
+{
+  "id": "world-godot-tauri",
+  "name": "Godot View (Tauri, Mac)",
+  "version": "0.1.0",
+  "types": ["transport"],
+  "provides": [],
+  "requires": [],
+  "entry": "index.ts",
+  "state": { "owns": ["world.godot-view"] },
+  "services": {
+    "provides": ["world.godot-view.start", "world.godot-view.timetable", "world.godot-view.stop"]
+  }
+}
