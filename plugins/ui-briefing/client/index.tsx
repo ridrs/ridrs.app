@@ -60,6 +60,7 @@ import {
 import { type Messages, messages } from './i18n/index.ts';
 import { Icon } from './icons.tsx';
 import { type SelectionFilter, type SelectionItem, SelectionView } from '@ridrs/ui-selection';
+import { useReadiedVideos } from './ready-videos.ts';
 import { BriefingStyles } from './theme.tsx';
 
 /** The ridrs wordmark, and ridrs' own picture of a mountain road (see its folder's README). */
@@ -347,6 +348,7 @@ function Loaded({
   const wholeDoubleClicks = useWholeDoubleClicks();
 
   const offer = offerOf(answers.world, offers);
+  useReadiedVideos(ctx, offer, offers);
   // Only what was asked for this route: another one has qualities of its own.
   const asked = quality && quality.key === offer?.id ? quality : undefined;
   const qualities = asked?.phase === 'choosing' ? asked.options : undefined;

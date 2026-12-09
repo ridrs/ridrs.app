@@ -496,6 +496,9 @@ importers:
       '@ridrs/ride':
         specifier: workspace:*
         version: link:../ride
+      idb-keyval:
+        specifier: 6.3.0
+        version: 6.3.0
       mediabunny:
         specifier: 1.65.0
         version: 1.65.0
@@ -1190,6 +1193,9 @@ importers:
       '@ridrs/ui-selection':
         specifier: workspace:*
         version: link:../../packages/ui-selection
+      '@ridrs/video-playback':
+        specifier: workspace:*
+        version: link:../../packages/video-playback
       '@ridrs/workout':
         specifier: workspace:*
         version: link:../../packages/workout
@@ -3218,6 +3224,9 @@ packages:
   iconv-lite@0.7.3:
     resolution: {integrity: sha512-IKXpvIzjnC9XTAUbVBcMfGS0EPaIXtW6v+zr+RRp+hqULEpo0owZax6wyRwPOJbWbzjYspQwusTsfVr0ifh4uQ==}
     engines: {node: '>=0.10.0'}
+
+  idb-keyval@6.3.0:
+    resolution: {integrity: sha512-um+2dgAWmYsu615EXpWVwSmapJhON0G43t3Ka/EVaohzPQXSMqKEqeDK/oIW3Ow+BXaF2PvSc+oBTFp793A5Ow==}
 
   ignore@7.0.12:
     resolution: {integrity: sha512-/8UvqAPU9DGTI9k4mxtf49U37Isfwr8Uts96+SBHIkFxPJnHS0Ew4f00sM4Scd8V8EjM0jUNtVDdv1kPdt35lg==}
@@ -5638,6 +5647,8 @@ snapshots:
     dependencies:
       safer-buffer: 2.1.2
     optional: true
+
+  idb-keyval@6.3.0: {}
 
   ignore@7.0.12: {}
 

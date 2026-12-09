@@ -2,10 +2,11 @@
 
 # Manual Check: Route Videos on the Native Layer
 
-The decision: [ADR 0158](../../decisions/0158-the-route-world-shows-its-videos-by-the-native-layer.md).
+The decisions: [ADR 0158](../../decisions/0158-the-route-world-shows-its-videos-by-the-native-layer.md), and [ADR 0161](../../decisions/0161-a-fragmented-video-is-opened-by-its-fragment-index.md) for the start.
 
 Check on the Mac (run the app with `tauri dev`, see [getting started](../../guide/getting-started.md#the-native-app)), on mains power and on the built-in 120 Hz display, with a real smart trainer or the developer companion's simulated trainer. Download a Scenic GPX route with videos, such as the Ötztaler Radmarathon, and ride it:
 
+- A route whose first video starts at 0 m, such as the Ötztaler: choose it in the briefing, wait a few seconds, start. The video shows from the start, not after some metres of road. Once more after a restart of the app: the fragment indexes are kept.
 - Before a video's stretch the road shows; at the stretch the road fades out and the video shows. The route world's area reads `data-output="layer"` (debug bridge).
 - An HDR video shows as bright as in the video world.
 - Where the video ends, the road fades in over the video's last picture, without a black frame.

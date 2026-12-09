@@ -41,6 +41,7 @@ A video player plays at a rate. A rider does not ride at a rate: they speed up, 
 **4. Read far ahead, off the render thread.**
 - One worker per video opens the file, demuxes it and reads ahead in 4 MB blocks, keeping 60 s of video ahead, at most 256 MB.
 - A keyframe lookup is read as asked, not in blocks. Read in blocks, one lookup read 3.4 GB in 42 s; read as asked, it reads 3 MB.
+- A YouTube download is a fragmented MP4 without a table of its fragments: a lookup deep inside it reads the header of every fragment before it, some seconds on a share. Its fragment index is read once (about a minute for an hour's video on a share), kept in the WebView's IndexedDB and appended to the file as an `mfra` box; from then on a lookup reads the one fragment it needs. The briefing reads it for the chosen route's videos, so the ride starts with its video ([ADR 0161](../decisions/0161-a-fragmented-video-is-opened-by-its-fragment-index.md)).
 - The render thread only asks for keyframes and batches of samples.
 
 **5. Frames timed for the moment they are seen.**
@@ -103,6 +104,7 @@ Without a display, the scenarios run on fixtures with a decoder standing in for 
   - [ADR 0103](../decisions/0103-video-routes-from-ridrs-scenic.md): Scenic;
   - [ADR 0109](../decisions/0109-refined-stretches-beside-a-routes-video.md) and [ADR 0110](../decisions/0110-refining-a-route-after-its-download.md): refined stretches;
   - [ADR 0143](../decisions/0143-route-video-read-ahead-in-a-worker-and-frames-timed-for-the-display.md): read-ahead and frame timing;
+  - [ADR 0161](../decisions/0161-a-fragmented-video-is-opened-by-its-fragment-index.md): fragmented videos opened by their fragment index;
   - [ADR 0144](../decisions/0144-route-video-shown-by-a-native-layer-on-the-mac.md): the native layer;
   - [ADR 0158](../decisions/0158-the-route-world-shows-its-videos-by-the-native-layer.md): the native layer for the videos along a GPX route;
   - [ADR 0160](../decisions/0160-the-road-view-draws-a-smoothed-line.md): the smoothed road between them.

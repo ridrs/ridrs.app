@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { Given, Then, When } from '@cucumber/cucumber';
 import { activityStartRequestedEvent, type RideWorld } from '@ridrs/contracts';
 import { findControl } from '@ridrs/ride';
+import { fragmentCount, fragmentIndexStore, MemoryFragmentIndexes } from '@ridrs/video-playback';
 import { waitFor, within } from '@testing-library/dom';
 import { createNodeMediaFiles } from '../../plugins/storage-media-node/media.ts';
 import { SimulatedDownloads } from '../support/simulated-downloads.ts';
@@ -91,6 +92,34 @@ Given(
   'the simulated downloads serve packages whose video is {string}',
   function (this: RidrsWorld, video: string) {
     downloads(this).video = video;
+  },
+);
+
+/** The fragment indexes the UI keeps: in memory, where there is no IndexedDB (ADR 0161). */
+function keptIndexes(): MemoryFragmentIndexes {
+  const store = fragmentIndexStore();
+  assert.ok(store instanceof MemoryFragmentIndexes, 'Expected the fragment indexes in memory');
+  return store;
+}
+
+Given(
+  'the simulated downloads serve packages with a fragmented video',
+  function (this: RidrsWorld) {
+    downloads(this).fragmented = true;
+    keptIndexes().clear();
+  },
+);
+
+Then('no fragment index is kept yet', function (this: RidrsWorld) {
+  assert.equal(keptIndexes().size, 0);
+});
+
+Then(
+  'eventually a fragment index of {int} fragments is kept',
+  async function (this: RidrsWorld, count: number) {
+    await waitFor(() => assert.deepEqual([...keptIndexes().values()].map(fragmentCount), [count]), {
+      timeout: 5000,
+    });
   },
 );
 

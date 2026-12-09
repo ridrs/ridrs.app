@@ -2,6 +2,7 @@
 
 /// <reference lib="webworker" />
 
+import { fragmentIndexStore } from './fragment-index.ts';
 import { READ_AHEAD, type ReadAhead, readAhead, readAheadVideo } from './read-ahead.ts';
 import { type Port, serveVideo } from './video-channel.ts';
 import { httpRangeReader } from './video-index.ts';
@@ -19,7 +20,12 @@ serveVideo(
   async (url) => {
     const http = httpRangeReader(url);
     cache = readAhead(http, http.size);
-    return readAheadVideo(await openVideo(cache.read, http.size), cache, READ_AHEAD.aheadSeconds);
+    const fragments = { read: http, store: fragmentIndexStore(), key: url };
+    return readAheadVideo(
+      await openVideo(cache.read, http.size, { fragments }),
+      cache,
+      READ_AHEAD.aheadSeconds,
+    );
   },
   () => ({ bytesAhead: cache?.bytesAhead ?? 0, held: cache?.held ?? 0 }),
 );

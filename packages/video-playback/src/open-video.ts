@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { fragmentIndexOf, fragmentIndexStore, isFragmented } from './fragment-index.ts';
 import { readAhead, readAheadVideo } from './read-ahead.ts';
 import { openRemoteVideo, type Port, type RemoteVideo } from './video-channel.ts';
 import { httpRangeReader } from './video-index.ts';
@@ -14,7 +15,8 @@ export async function openRouteVideo(url: string): Promise<RemoteVideo> {
   if (typeof Worker === 'undefined') {
     const http = httpRangeReader(url);
     const cache = readAhead(http, http.size);
-    const video = readAheadVideo(await openVideo(cache.read, http.size), cache);
+    const fragments = { read: http, store: fragmentIndexStore(), key: url };
+    const video = readAheadVideo(await openVideo(cache.read, http.size, { fragments }), cache);
     return {
       ...video,
       get readAhead() {
@@ -37,4 +39,14 @@ export async function openRouteVideo(url: string): Promise<RemoteVideo> {
     openRemoteVideo(worker as unknown as Port, url, () => worker.terminate()),
     failed,
   ]);
+}
+
+/**
+ * Readies a video before it is opened (ADR 0161): a fragmented MP4 gets its fragment index read
+ * and kept, which on a share takes some seconds the first time. Anything else needs nothing.
+ */
+export async function prepareVideo(url: string): Promise<void> {
+  const http = httpRangeReader(url);
+  if (!(await isFragmented(http))) return;
+  await fragmentIndexOf({ read: http, store: fragmentIndexStore(), key: url }, http.size());
 }

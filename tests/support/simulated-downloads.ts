@@ -14,6 +14,12 @@ const TEST_PATTERN = resolve(
   '../../packages/video-playback/src/fixtures/test-pattern.mp4',
 );
 
+/** 20 s in fragments of a second without an index of them, as YouTube's downloads are (ADR 0161). */
+const FRAGMENTED_TEST_PATTERN = resolve(
+  import.meta.dirname,
+  '../../packages/video-playback/src/fixtures/long-test-pattern-fragmented.mp4',
+);
+
 /**
  * A GPX track of a minute: 5 m/s northwards, 0.2 m up every second; with `twoClimbs`, flat from
  * 20 s to 40 s between two such climbs.
@@ -82,10 +88,12 @@ export async function incyclistPackage(
     twoClimbs = false,
     video = 'FR_Test.mp4',
     track,
-  }: { twoClimbs?: boolean; video?: string; track?: string } = {},
+    fragmented = false,
+  }: { twoClimbs?: boolean; video?: string; track?: string; fragmented?: boolean } = {},
 ): Promise<Uint8Array> {
   const zip = new ZipWriter(new Uint8ArrayWriter());
-  await zip.add(video, new Uint8ArrayReader(new Uint8Array(await readFile(TEST_PATTERN))));
+  const pattern = fragmented ? FRAGMENTED_TEST_PATTERN : TEST_PATTERN;
+  await zip.add(video, new Uint8ArrayReader(new Uint8Array(await readFile(pattern))));
   await zip.add(
     'FR_Test.gpx',
     new Uint8ArrayReader(new TextEncoder().encode(track ?? gpx(twoClimbs))),
@@ -112,6 +120,8 @@ export class SimulatedDownloads {
   cutAlongTestpass = false;
   /** The name of the packages' video, e.g. a WebM one. */
   video = 'FR_Test.mp4';
+  /** Whether the packages' video is the 20 s test pattern in fragments without an index. */
+  fragmented = false;
   readonly requested: string[] = [];
   private release: (() => void) | undefined;
 
@@ -129,6 +139,7 @@ export class SimulatedDownloads {
       const made = await incyclistPackage('Test route', {
         twoClimbs: this.twoClimbs,
         video: this.video,
+        fragmented: this.fragmented,
         ...(this.alongTestpass || this.cutAlongTestpass
           ? { track: gpxAlongTestpass(this.cutAlongTestpass) }
           : {}),

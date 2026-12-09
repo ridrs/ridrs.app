@@ -12,6 +12,12 @@ import {
   WEBM,
 } from 'mediabunny';
 import {
+  type FragmentIndexAccess,
+  fragmentIndexOf,
+  keptFragmentIndex,
+  withFragmentIndex,
+} from './fragment-index.ts';
+import {
   type ContentLight,
   type MasteringDisplay,
   type RangeReader,
@@ -68,12 +74,23 @@ const EBML_MAGIC = [0x1a, 0x45, 0xdf, 0xa3];
 /** s a sample may lie after a time and still count as at it: rounding of µs timestamps. */
 const TOLERANCE = 1e-4;
 
+/** How a video is opened beyond its reader. */
+export interface OpenVideoOptions {
+  /** The fragment index of a fragmented MP4, kept between rides (ADR 0161); none: it is read up to the second shown. */
+  readonly fragments?: FragmentIndexAccess;
+}
+
 /**
  * Opens a video read by range: an MP4, M4V or QuickTime file by its sample table (mp4box.js, ADR
- * 0061), a Matroska or WebM file by its cues (mediabunny, ADR 0101). `size` is the file's size in
- * bytes, known once the first read was answered.
+ * 0061), a Matroska or WebM file by its cues (mediabunny, ADR 0101), a fragmented MP4 by its
+ * fragment index where `options` give one (ADR 0161). `size` is the file's size in bytes, known
+ * once the first read was answered.
  */
-export async function openVideo(read: RangeReader, size: () => number): Promise<VideoSource> {
+export async function openVideo(
+  read: RangeReader,
+  size: () => number,
+  options: OpenVideoOptions = {},
+): Promise<VideoSource> {
   const head = await read(0, 12);
   if (EBML_MAGIC.every((byte, i) => head[i] === byte)) {
     return openWithMediabunny(read, size, [MATROSKA, WEBM]);
@@ -86,9 +103,36 @@ export async function openVideo(read: RangeReader, size: () => number): Promise<
   const index = await readVideoIndex(read);
   if (index.offsets.length === 0) {
     // Fragmented MP4 (e.g. DASH): moov has no sample table, samples live in moof/mdat fragments.
-    return openWithMediabunny(read, size, [MP4, QTFF]);
+    const fragments = options.fragments;
+    const mfra = fragments ? await keptFragmentIndex(fragments, size()) : undefined;
+    if (mfra) {
+      const indexed = withFragmentIndex(read, size, mfra);
+      return openWithMediabunny(indexed.read, indexed.size, [MP4, QTFF]);
+    }
+    const video = await openWithMediabunny(read, size, [MP4, QTFF]);
+    return fragments ? indexedLater(video, () => fragmentIndexOf(fragments, size())) : video;
   }
   return indexSource(index, read);
+}
+
+/**
+ * A fragmented MP4 opened without its fragment index: once its first lookup is done, the index is
+ * read and kept for the next opening (ADR 0161). Not before, so that its reads do not hold up the
+ * first picture; and not instead, as reading it all takes far longer than a lookup near the start.
+ */
+function indexedLater(video: VideoSource, readIndex: () => Promise<unknown>): VideoSource {
+  let started = false;
+  return {
+    ...video,
+    keyframeAt: async (time) => {
+      const keyframe = await video.keyframeAt(time);
+      if (!started) {
+        started = true;
+        void readIndex().catch(() => undefined);
+      }
+      return keyframe;
+    },
+  };
 }
 
 /** The sample in decode order with the latest time at or before `time` (ADR 0061). */

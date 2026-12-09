@@ -4,6 +4,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Given, Then, When } from '@cucumber/cucumber';
 import {
+  type FragmentIndexStore,
+  fragmentCount,
+  fragmentIndexOf,
+  MemoryFragmentIndexes,
+} from '@ridrs/video-playback';
+import {
   type FrameDecoder,
   FramePlayer,
 } from '../../plugins/ui-world-video/client/frame-player.ts';
@@ -28,6 +34,11 @@ interface Chunk {
 interface Scenario {
   file?: Uint8Array;
   bytesRead: number;
+  /** Every read: from where, how many bytes; those for the fragment index apart. */
+  reads: [number, number][];
+  indexReads: [number, number][];
+  /** Where the video world keeps fragment indexes; none where the scenario does not say. */
+  store?: FragmentIndexStore;
   video?: VideoSource;
   failure?: unknown;
   decoded: Chunk[];
@@ -39,17 +50,18 @@ const scenarios = new WeakMap<RidrsWorld, Scenario>();
 function scenario(world: RidrsWorld): Scenario {
   let found = scenarios.get(world);
   if (!found) {
-    found = { bytesRead: 0, decoded: [] };
+    found = { bytesRead: 0, reads: [], indexReads: [], decoded: [] };
     scenarios.set(world, found);
   }
   return found;
 }
 
-function reader(s: Scenario): RangeReader {
+function reader(s: Scenario, reads = s.reads): RangeReader {
   return async (offset, length) => {
     const file = s.file ?? new Uint8Array();
     const bytes = file.subarray(offset, Math.min(file.length, offset + length));
     s.bytesRead += bytes.length;
+    reads.push([offset, bytes.length]);
     return bytes;
   };
 }
@@ -91,6 +103,40 @@ Given(/^the (?:20 s )?test pattern as (\S+)$/, function (this: RidrsWorld, file:
   scenario(this).file = new Uint8Array(readFileSync(new URL(file, FIXTURES)));
 });
 
+/**
+ * The file with each `mdat` grown by zeros to `kB`: the samples stay where the `moof` boxes say,
+ * as their offsets count from the `moof` (default-base-is-moof), and demuxers pass the rest by.
+ */
+function padded(file: Uint8Array, kB: number): Uint8Array {
+  const parts: Uint8Array[] = [];
+  const view = new DataView(file.buffer, file.byteOffset, file.length);
+  for (let offset = 0; offset + 8 <= file.length; ) {
+    const size = view.getUint32(offset);
+    const box = file.subarray(offset, offset + size);
+    if (String.fromCharCode(...box.subarray(4, 8)) === 'mdat') {
+      const grown = new Uint8Array(Math.max(size, kB * 1024));
+      grown.set(box);
+      new DataView(grown.buffer).setUint32(0, grown.length);
+      parts.push(grown);
+    } else parts.push(box);
+    offset += size;
+  }
+  const joined = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
+  let at = 0;
+  for (const part of parts) {
+    joined.set(part, at);
+    at += part.length;
+  }
+  return joined;
+}
+
+Given(
+  /^the 20 s test pattern as (\S+), each fragment padded to (\d+) kB$/,
+  function (this: RidrsWorld, file: string, kB: string) {
+    scenario(this).file = padded(new Uint8Array(readFileSync(new URL(file, FIXTURES))), Number(kB));
+  },
+);
+
 Given('a file that starts with the bytes of a PNG picture', function (this: RidrsWorld) {
   scenario(this).file = Uint8Array.from([
     0x89,
@@ -105,15 +151,101 @@ Given('a file that starts with the bytes of a PNG picture', function (this: Ridr
   ]);
 });
 
+/** Opens the scenario's video, by its fragment index where the scenario keeps one. */
+async function open(s: Scenario): Promise<VideoSource> {
+  const size = s.file?.length ?? 0;
+  const fragments = s.store && { read: reader(s, s.indexReads), store: s.store, key: 'video' };
+  return openVideo(reader(s), () => size, fragments ? { fragments } : {});
+}
+
 When('the video world opens the video', async function (this: RidrsWorld) {
   const s = scenario(this);
-  const size = s.file?.length ?? 0;
   try {
-    s.video = await openVideo(reader(s), () => size);
+    s.video = await open(s);
   } catch (error) {
     s.failure = error;
   }
 });
+
+/** The top-level boxes of the scenario's file: their type, where they begin and their size. */
+function boxes(s: Scenario): { type: string; offset: number; size: number }[] {
+  const file = s.file ?? new Uint8Array();
+  const view = new DataView(file.buffer, file.byteOffset, file.length);
+  const found: { type: string; offset: number; size: number }[] = [];
+  for (let offset = 0; offset + 8 <= file.length; ) {
+    const size = view.getUint32(offset);
+    found.push({
+      type: String.fromCharCode(...file.subarray(offset + 4, offset + 8)),
+      offset,
+      size,
+    });
+    offset += size;
+  }
+  return found;
+}
+
+/** Whether a read overlaps the bytes from `from` to `to`. */
+const overlaps = ([offset, length]: [number, number], from: number, to: number) =>
+  offset < to && offset + length > from;
+
+Given('no fragment index is kept for the video', function (this: RidrsWorld) {
+  scenario(this).store = new MemoryFragmentIndexes();
+});
+
+Given('the fragment index of the video is kept', async function (this: RidrsWorld) {
+  const s = scenario(this);
+  s.store = new MemoryFragmentIndexes();
+  await fragmentIndexOf({ read: reader(s, []), store: s.store, key: 'video' }, s.file?.length ?? 0);
+  s.bytesRead = 0;
+});
+
+Given('no fragment index can be kept', function (this: RidrsWorld) {
+  scenario(this).store = {
+    get: async () => {
+      throw new Error('The store is gone');
+    },
+    set: async () => {
+      throw new Error('The store is gone');
+    },
+  };
+});
+
+Then(
+  'eventually the video world keeps a fragment index of {int} fragments for the video',
+  async function (this: RidrsWorld, count: number) {
+    const s = scenario(this);
+    let kept: Uint8Array | undefined;
+    for (let i = 0; i < 100 && !kept; i += 1) {
+      kept = await s.store?.get(`video ${s.file?.length}`);
+      if (!kept) await settle();
+    }
+    assert.ok(kept, 'No fragment index is kept');
+    assert.equal(fragmentCount(kept), count);
+  },
+);
+
+Then('reading the fragment index read none of the media data', function (this: RidrsWorld) {
+  const s = scenario(this);
+  const media = boxes(s).filter(({ type }) => type === 'mdat');
+  assert.ok(s.indexReads.length > 0, 'The fragment index was not read');
+  for (const { offset, size } of media) {
+    const read = s.indexReads.find((each) => overlaps(each, offset + 8, offset + size));
+    assert.equal(read, undefined, `Read ${read} of the media data at ${offset}`);
+  }
+});
+
+Then(
+  'the video world read none of the fragments between the first and the one at {int} s',
+  function (this: RidrsWorld, second: number) {
+    const s = scenario(this);
+    const fragments = boxes(s).filter(({ type }) => type === 'moof');
+    const from = fragments[1]?.offset ?? 0;
+    const to = fragments[second]?.offset ?? 0;
+    assert.ok(to > from, 'The video has too few fragments');
+    const read = s.reads.find((each) => overlaps(each, from, to));
+    assert.equal(read, undefined, `Read ${read} between ${from} and ${to}`);
+  },
+);
 
 When(
   'the video world shows the frame at {float} s',

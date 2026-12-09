@@ -11,6 +11,7 @@
   "types": "./src/index.ts",
   "dependencies": {
     "@ridrs/ride": "workspace:*",
+    "idb-keyval": "6.3.0",
     "mediabunny": "1.65.0",
     "mp4box": "2.4.1"
   }
