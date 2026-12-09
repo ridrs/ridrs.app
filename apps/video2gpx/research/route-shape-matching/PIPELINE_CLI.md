@@ -339,7 +339,7 @@ The terrain around a route for ridrs' road view, as one PMTiles v3 file of Terra
 
 1. **Line.** The GPX (with heights, as route-elevation writes it) at every whole metre of its haversine distance (ridrs' track), place smoothed with sigma 6 m and height with sigma 25 m, point reflection over the distance beyond the ends: the road view's line (ridrs ADR 0160). The report's tunnels and bridges (km on its UTM grid) are moved to that distance.
 2. **Data.** Unless `--no-fetch`, the missing Copernicus tiles within 40 km and the regional blocks within 1 km of the line are downloaded.
-3. **Tiles.** Web Mercator, 256 px, zooms 10 (+-40 km), 12 (+-10 km), 13 (+-5 km), 15 (+-1 km). Per pixel GLO-30, from z13 on the finest verified regional terrain model (kind `dtm`) with data; voids filled from the nearest pixel.
+3. **Tiles.** Web Mercator, 256 px, zooms 10 (+-40 km), 12 (+-10 km), 13 (+-5 km), 15 (+-1 km). Per pixel GLO-30, on z15 (within 1 km of the road) the finest verified regional terrain model (kind `dtm`) with data; voids filled from the nearest pixel.
 4. **Road.** From z13 on the terrain lies 0.1 m under the line within 5 m and is blended into it over 20 m (smoothstep); not on the bridges of `--elevation-report`, and in its tunnels only within `PORTAL_M` (25 m) of their ends, so a tunnel's mouth lies in the open.
 5. **Output.** PNG tiles in `--dest` (written as `.part`, then renamed); metadata: zooms, burn, tunnels, bridges, sources with tile counts, attributions and licences.
 

@@ -21,7 +21,7 @@ A reader takes, for each place, the finest zoom it has a tile for.
 
 ## Heights and the road
 
-- **Sources:** per pixel the finest verified regional terrain model that has data there (for example BEV ALS DTM 1 m in Austria, the South Tyrol DTM 2.5 m), from zoom 13 on; elsewhere and on coarser zooms Copernicus GLO-30. The metadata lists every source used with its attribution and licence.
+- **Sources:** per pixel the finest verified regional terrain model that has data there (for example BEV ALS DTM 1 m in Austria, the South Tyrol DTM 2.5 m) on the finest zoom, within about 1 km of the road; elsewhere and on the coarser zooms Copernicus GLO-30. The metadata lists every source used with its attribution and licence.
 - **The road burned in:** from zoom 13 on the terrain is flattened along the road view's line (ADR 0160: the GPX sampled at every whole metre of its haversine distance on a sphere of 6 371 008.8 m, as ridrs' track measures it, place smoothed with σ 6 m, height with σ 25 m). Within `flat_m` (5 m, at least the pixel's half diagonal) of the line the terrain lies `below_m` (0.10 m) under the line's height; over the next `blend_m` (20 m) it is blended into the terrain with a smoothstep. Bridges are not burned: the valley stays below them. In a tunnel only the first and last `portal_m` (25 m) are burned, so the cut runs into the mountain and the tunnel's mouth lies in the open; beyond, the mountain stays.
 
 ## Metadata

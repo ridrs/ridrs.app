@@ -5,7 +5,7 @@ From a route GPX (as route-elevation writes it) and the elevation sources of dem
   1. the road view's line (ADR 0160): the GPX every metre, its place smoothed with sigma 6 m and its height with sigma 25 m, continued
      beyond its ends by point reflection, so the road ridrs draws and the strip burned here lie on the same line;
   2. Web Mercator tiles (XYZ, 256 px) in a corridor around the line per zoom: z10 +-40 km, z12 +-10 km, z13 +-5 km, z15 +-1 km;
-  3. per pixel the best height: the finest regional terrain model (kind dtm) that has data there from z13 on, else Copernicus GLO-30;
+  3. per pixel the best height: the finest regional terrain model (kind dtm) that has data there on z15 (+-1 km), else Copernicus GLO-30;
   4. from z13 on the road burned in: flat at the line's height (BELOW_M under it) within FLAT_M, blended into the terrain over BLEND_M;
      not in tunnels and on bridges (their stretches from route-elevation's report);
   5. Terrain-RGB PNG (Mapbox encoding, 0.1 m) in one PMTiles v3 file, with the sources, their attributions and licences, the zooms,
@@ -32,7 +32,7 @@ BELOW_M = 0.10            # the strip lies this far below the line: the road is 
 PORTAL_M = 25.0           # the cut runs this far into a tunnel at either end: its mouth (the road view's portal) lies in the open
 EARTH_RADIUS_M = 6_371_008.8   # ridrs' track (packages/ride): its distances are haversine on this sphere
 BURN_FROM_ZOOM = 13       # coarser tiles lie beyond the road the view draws (1.8 km ahead)
-DTM_FROM_ZOOM = 13        # regional terrain models from this zoom on; GLO-30 (30 m) is as fine as the coarser zooms
+DTM_FROM_ZOOM = 15        # regional terrain models only on the finest zoom (+-1 km of the road); farther out GLO-30 is fine enough
 TILE = 256
 EARTH_M = 40075016.68557849
 M_PER_DEG = 111_195.0     # haversine metres per degree of latitude, as the line's distance
