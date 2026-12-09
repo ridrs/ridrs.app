@@ -17,6 +17,10 @@ export const en = {
   gpxRoute: 'GPX route',
   videosAlong: (count: number, share: number) =>
     count === 0 ? 'No video yet' : `${count} ${count === 1 ? 'video' : 'videos'} · ${share} % with video`,
+  /** How many of a GPX route's videos are on the device (ADR 0159). */
+  videosLoaded: (loaded: number, total: number) => `${loaded} of ${total} videos loaded`,
+  /** Downloads the missing videos of a downloaded GPX route (ADR 0159). */
+  loadVideos: 'Load videos',
   routeSources: (sources: string) => `Sources of the route: ${sources}`,
   part: (tour: string, part: number) => `${tour}, part ${part}`,
   /** A country of a route's tags, by its English name; others as they are. */

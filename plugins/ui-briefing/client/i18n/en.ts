@@ -72,6 +72,8 @@ export const en = {
   },
   /** How many of a GPX route's videos are on the device (ADR 0155). */
   videosLoaded: (loaded: number, total: number) => `${loaded} of ${total} videos loaded`,
+  /** Downloads the missing videos of a downloaded GPX route (ADR 0159). */
+  loadVideos: 'Load videos',
 };
 
 export type Messages = typeof en;

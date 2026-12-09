@@ -16,6 +16,7 @@ const PATHS = {
   search: 'M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0z M15.5 15.5 21 21',
   close: 'm5 5 14 14 M19 5 5 19',
   play: 'M6 3.5v17L21 12z',
+  download: 'M12 3v12 M7 10.5l5 5 5-5 M4 20h16',
 } as const;
 
 export function Icon({ name }: { readonly name: keyof typeof PATHS }) {

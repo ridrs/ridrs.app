@@ -576,13 +576,25 @@ function Loaded({
   // A route ridden by its GPX: how many of its videos are on the device (ADR 0155). A stretch
   // whose video is missing is ridden on the road in 3D.
   const videoKeys = offer?.videos?.offers ?? [];
+  const videoStates = videoKeys.map((key) => offers.find(({ id }) => id === key)?.availability.state);
   const videoCount =
     videoKeys.length > 0
       ? {
-          loaded: videoKeys.filter((key) => offers.find(({ id }) => id === key)?.availability.state === 'ready').length,
+          loaded: videoStates.filter((state) => state === 'ready').length,
           total: videoKeys.length,
+          // Some are missing, can be downloaded and none of them is loading (ADR 0159).
+          loadable:
+            videoStates.some((state) => state === 'fetchable' || state === 'failed') && !videoStates.includes('fetching'),
         }
       : undefined;
+  /** Downloads the route's missing videos (ADR 0159); the focus goes on in the route's row. */
+  const loadVideos = () => {
+    if (!offer) return;
+    focusNext.current = 'change-route';
+    ctx.call(routeFetchService, { key: offer.id }).catch((error: unknown) =>
+      ctx.logger.warn(`The videos of "${offer.id}" cannot be loaded`, error),
+    );
+  };
 
   const pair = (link: typeof trainer, label: string, pairLabel: string, kind: string) => {
     const connected = link?.state === 'connected';
@@ -674,6 +686,19 @@ function Loaded({
             >
               {text.changeRoute}
             </ChangeButton>
+            {/* Beside the row's button, not in it, as Remove workout is. */}
+            {routeReady && videoCount?.loadable ? (
+              <button
+                type="button"
+                className="br-load"
+                data-highlight="delegate"
+                aria-label={text.loadVideos}
+                title={text.loadVideos}
+                onClick={loadVideos}
+              >
+                <Icon name="download" />
+              </button>
+            ) : null}
       </section>
 
       <section className="br-section" aria-label={text.workout} data-testid="briefing-workout">

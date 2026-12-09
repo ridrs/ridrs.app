@@ -54,6 +54,8 @@ import {
   isDownloaded,
   kindName,
   orderOffers,
+  type RouteVideos,
+  routeVideos,
 } from './routes.ts';
 
 /** From Lucide (ISC, see the folder's LICENSE), painted as masks in the text colour. */
@@ -594,6 +596,7 @@ function RouteDetails({
   onClose,
   onDownload,
   choosing,
+  videos,
 }: {
   readonly ctx: UiContext;
   readonly offer: RouteOffer;
@@ -601,6 +604,8 @@ function RouteDetails({
   readonly onDownload: Download;
   /** While Download asks for the quality: its dialog over the details. */
   readonly choosing?: ReactNode;
+  /** Of a GPX route: how many of its videos are on the device (ADR 0159). */
+  readonly videos?: RouteVideos | undefined;
 }) {
   const text = useMessages(ctx, messages);
   const go = useGo(ctx);
@@ -689,6 +694,16 @@ function RouteDetails({
               {text.cancelDownload}
             </button>
           ) : null}
+          {availability.state === 'ready' && videos?.loadable ? (
+            <button
+              type="button"
+              className="pv-button"
+              onClick={() => call(() => ctx.call(routeFetchService, { key: offer.id }))}
+            >
+              <span className="pv-glyph" aria-hidden="true" style={iconStyle(DOWNLOAD)} />
+              {text.loadVideos}
+            </button>
+          ) : null}
           <FavouriteToggle ctx={ctx} offer={offer} label={text.favourite} />
           {availability.state === 'ready' && refining ? (
             <button
@@ -726,7 +741,10 @@ function RouteDetails({
         </p>
       ) : null}
       {offer.videos ? (
-        <p className="pv-muted">{text.videosAlong(offer.videos.count, Math.round(offer.videos.share * 100))}</p>
+        <p className="pv-muted">
+          {text.videosAlong(offer.videos.count, Math.round(offer.videos.share * 100))}
+          {availability.state === 'ready' && videos ? ` · ${text.videosLoaded(videos.loaded, videos.total)}` : null}
+        </p>
       ) : null}
       {offer.sparkline ? (
         <section className="pv-section" aria-label={text.profile}>
@@ -1006,6 +1024,7 @@ function RideAreaView({ ctx }: { readonly ctx: UiContext }) {
         offer={open}
         onClose={() => (choice ? cancelChoice() : close())}
         onDownload={download}
+        videos={routeVideos(open, offers)}
         choosing={
           choice?.id === open.id ? (
             <QualityDialog

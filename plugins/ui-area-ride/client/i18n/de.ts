@@ -19,6 +19,8 @@ export const de: Messages = {
   gpxRoute: 'GPX-Route',
   videosAlong: (count: number, share: number) =>
     count === 0 ? 'Noch kein Video' : `${count} ${count === 1 ? 'Video' : 'Videos'} · ${share} % mit Video`,
+  videosLoaded: (loaded: number, total: number) => `${loaded} von ${total} Videos geladen`,
+  loadVideos: 'Videos laden',
   routeSources: (sources: string) => `Quellen der Route: ${sources}`,
   part: (tour: string, part: number) => `${tour}, Teil ${part}`,
   countries: { France: 'Frankreich', Germany: 'Deutschland' },

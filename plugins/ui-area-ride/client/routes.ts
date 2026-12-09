@@ -30,6 +30,26 @@ export const kindName = (offer: RouteOffer, text: Messages): string =>
   offer.kind === 'video' ? text.video : offer.kind === 'route' ? text.gpxRoute : text.route;
 
 
+/** How many of a GPX route's videos are on the device, and whether the missing ones can be loaded. */
+export interface RouteVideos {
+  readonly loaded: number;
+  readonly total: number;
+  /** Some are missing, can be downloaded and none of them is loading (ADR 0159). */
+  readonly loadable: boolean;
+}
+
+/** The videos of a route ridden by its GPX (ADR 0155); none for any other route. */
+export function routeVideos(offer: RouteOffer, offers: readonly RouteOffer[]): RouteVideos | undefined {
+  const keys = offer.videos?.offers ?? [];
+  if (keys.length === 0) return undefined;
+  const states = keys.map((key) => offers.find(({ id }) => id === key)?.availability.state);
+  return {
+    loaded: states.filter((state) => state === 'ready').length,
+    total: keys.length,
+    loadable: states.some((state) => state === 'fetchable' || state === 'failed') && !states.includes('fetching'),
+  };
+}
+
 /** m climbed per km from which a route counts as hilly. */
 const HILLY = 10;
 

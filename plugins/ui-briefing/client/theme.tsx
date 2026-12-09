@@ -83,7 +83,7 @@ const CSS = `${SELECTION_CSS}
 .br-change::after { content: ""; position: absolute; inset: -1px; border-radius: var(--ridrs-radius-lg); }
 /* The app's controls show the arrow (boot.css). A whole row that can be pressed says so with the hand,
    unless the cursor is hidden in fullscreen. */
-:root:not([data-cursor-hidden]) :is(.br-change, .br-remove) { cursor: pointer !important; }
+:root:not([data-cursor-hidden]) :is(.br-change, .br-remove, .br-load) { cursor: pointer !important; }
 .br-section { transition: border-color var(--ridrs-ease), filter var(--ridrs-ease); }
 /* The focus rings the whole row, and a pointer only brightens it; over Remove the row stays as it is. */
 :root[data-input-mode="keyboard"] .br-change:focus::after { outline: var(--ridrs-focus-ring); }
@@ -94,7 +94,12 @@ ${POINTER} .br-change:hover { color: var(--ridrs-text); }
   width: 44px; height: 44px; padding: 0; border: 1px solid transparent; border-radius: var(--ridrs-radius);
   background: none; color: var(--ridrs-text-muted); cursor: pointer;
   transition: color var(--ridrs-ease), background var(--ridrs-ease); }
-:root[data-input-mode="keyboard"] :is(.br-remove, .br-item):focus { outline: var(--ridrs-focus-ring); outline-offset: 2px; }
+.br-load { z-index: 1; grid-column: 5; grid-row: 1 / -1; place-self: center; display: grid; place-items: center;
+  width: 44px; height: 44px; padding: 0; border: 1px solid transparent; border-radius: var(--ridrs-radius);
+  background: none; color: var(--ridrs-text-muted); cursor: pointer;
+  transition: color var(--ridrs-ease), background var(--ridrs-ease); }
+:root[data-input-mode="keyboard"] :is(.br-remove, .br-load, .br-item):focus { outline: var(--ridrs-focus-ring); outline-offset: 2px; }
+${POINTER} .br-load:hover { border-color: rgb(148 170 205 / .55); background: rgb(148 170 205 / .12); color: var(--ridrs-text); }
 ${POINTER} .br-remove:hover {
   border-color: rgb(255 90 110 / .45); background: rgb(255 90 110 / .12); color: var(--ridrs-danger); }
 
@@ -158,11 +163,11 @@ ${POINTER} .br-remove:hover {
   .br-section > .br-preview, .br-section > .br-change { grid-column: 1 / -1; grid-row: auto; margin-top: 8px; }
   .br-section > .br-preview:empty { display: none; }
   .br-section > .br-change { justify-content: flex-start; }
-  .br-section > .br-remove { grid-column: 3; grid-row: 1 / span 2; }
+  .br-section > :is(.br-remove, .br-load) { grid-column: 3; grid-row: 1 / span 2; }
   .br-summary dl { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 12px; }
   .br-ready { order: -1; flex: 1 0 100%; max-height: 72px; }
 }
-@media (prefers-reduced-motion: reduce) { .br-section, .br-change, .br-remove { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .br-section, .br-change, .br-remove, .br-load { transition: none; } }
 `;
 
 export function BriefingStyles() {

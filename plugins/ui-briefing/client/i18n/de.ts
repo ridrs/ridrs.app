@@ -74,4 +74,5 @@ export const de: Messages = {
       'Dieses Workout ist in Leistungszonen angegeben, und in deinem Profil gibt es noch keine. Lege deine Zonen im Profil fest und starte dann erneut.',
   },
   videosLoaded: (loaded: number, total: number) => `${loaded} von ${total} Videos geladen`,
+  loadVideos: 'Videos laden',
 };
