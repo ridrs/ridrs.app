@@ -32,7 +32,7 @@ const lvl = (l) => `<span class="lvl" style="--c:var(--l${l ?? 7})">${l ?? 7} ·
 
 async function api(method, path, body) {
   const opts = { method, headers: {} };
-  if (body instanceof FormData) opts.body = body;
+  if (body instanceof FormData || body instanceof Blob) opts.body = body;
   else if (body !== undefined) { opts.body = JSON.stringify(body); opts.headers['content-type'] = 'application/json'; }
   const res = await fetch(`../api/admin/${path}`, opts);
   const data = await res.json().catch(() => ({}));

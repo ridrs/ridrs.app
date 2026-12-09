@@ -50,6 +50,10 @@ export async function openRouteEditor(id, d) {
         <span class="meta mono">#${T.track_id}${T.published ? '' : ' · nicht veröffentlicht'}</span></p>
       <p class="meta" id="rte-app">${T.gpx_key ? `App: GPX gespeichert, ${(T.points_in ?? 0).toLocaleString('de-DE')} Punkte (${((T.gpx_bytes ?? 0) / 1e6).toFixed(1)} MB)${T.published ? ', im Katalog der App' : ', erst nach dem Veröffentlichen im Katalog der App'}${T.profile ? '' : ' – ohne Höhen nicht'}`
         : 'App: kein GPX gespeichert (vor dem Speichern hochgeladen). „GPX ersetzen“ mit derselben Datei, damit die Route in die App kommt.'}${T.gpx_desc ? `<br>Quellen der Datei: ${esc(T.gpx_desc)}` : ''}</p>
+      <p class="meta row" id="rte-terrain">${T.terrain_key ? `Gelände: ${(T.terrain_bytes / 1e6).toFixed(1)} MB, Zoom ${esc((JSON.parse(T.terrain_zooms ?? '[]')).join(', '))}${T.terrain_attribution ? ` · ${esc(T.terrain_attribution)}` : ''}`
+        : 'Gelände: keines (video2gpx route-terrain mit dieser GPX-Datei)'}<span class="grow"></span>
+        <label class="btn small" title="terrain.pmtiles, von video2gpx route-terrain aus genau dieser GPX-Datei gemacht. Die App lädt es mit der Route.">Gelände hochladen<input type="file" id="rte-terrain-file" accept=".pmtiles" hidden></label>
+        ${T.terrain_key ? '<button type="button" class="btn small" id="rte-terrain-drop">Gelände entfernen</button>' : ''}</p>
       <h1><i class="swatch" style="background:${esc(T.color)}"></i>${esc(T.name)}</h1>
       <p class="meta" id="rte-sum"></p>
       <div class="rte-prof" id="rte-prof"></div>
@@ -78,6 +82,29 @@ export async function openRouteEditor(id, d) {
     const f = new FormData(); f.set('file', file);
     const res = await api('PUT', `tracks/${id}/gpx`, f);
     d.toast(`GPX ersetzt: ${res.distance_km.toFixed(1)} km, ${(res.points_in).toLocaleString('de-DE')} Punkte${res.ascent_m != null ? `, ↑ ${Math.round(res.ascent_m)} m` : ''}`);
+    closeRouteEditor();
+    await openRouteEditor(id, d);
+  });
+
+  // The terrain (ridrs_app ADR 0163): in parts, since one request to the worker carries at most 100 MB.
+  const terrainIn = document.getElementById('rte-terrain-file');
+  terrainIn.onchange = d.guard(async () => {
+    const file = terrainIn.files?.[0];
+    if (!file) return;
+    const begun = await api('POST', `tracks/${id}/terrain`), parts = [];
+    const query = `?key=${encodeURIComponent(begun.key)}&upload=${encodeURIComponent(begun.upload_id)}`;
+    for (let n = 1, at = 0; at < file.size; n++, at += begun.part_size) {
+      d.toast(`Gelände: ${Math.round((at / file.size) * 100)} % hochgeladen …`);
+      parts.push(await api('PUT', `tracks/${id}/terrain/${n}${query}`, file.slice(at, at + begun.part_size)));
+    }
+    const res = await api('POST', `tracks/${id}/terrain/done`, { key: begun.key, upload_id: begun.upload_id, parts });
+    d.toast(`Gelände gespeichert: ${(res.terrain_bytes / 1e6).toFixed(1)} MB, Zoom ${res.terrain_zooms.join(', ')}`);
+    closeRouteEditor();
+    await openRouteEditor(id, d);
+  });
+  const terrainDrop = document.getElementById('rte-terrain-drop');
+  if (terrainDrop) terrainDrop.onclick = d.guard(async () => {
+    await api('DELETE', `tracks/${id}/terrain`);
     closeRouteEditor();
     await openRouteEditor(id, d);
   });

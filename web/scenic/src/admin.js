@@ -1051,7 +1051,11 @@ export async function handleAdmin(request, env, who, ctx) {
   // Routes uploaded as GPX (src/tracks.js): GET and POST tracks, GET, PATCH and DELETE tracks/<id>.
   if (a === 'tracks' && !c) return ajson(await tracksAdmin(env, who.email, m, b ?? null, request, (status, msg) => { throw new HttpError(status, msg); }));
   // Route editor (site/admin/route-editor.js): tracks/<id>/videos (PUT), tracks/<id>/candidates and tracks/<id>/elevation (POST).
-  if (a === 'tracks' && b && c && !d) return ajson(await trackSub(env, who.email, m, b, c, request, (status, msg) => { throw new HttpError(status, msg); }));
+  // The terrain of a route (ADR 0163 of the app): tracks/<id>/terrain (POST begins, DELETE removes), tracks/<id>/terrain/<part> (PUT),
+  // tracks/<id>/terrain/done (POST).
+  if (a === 'tracks' && b && c && (!d || c === 'terrain')) {
+    return ajson(await trackSub(env, who.email, m, b, d ? `${c}/${d}` : c, request, (status, msg) => { throw new HttpError(status, msg); }));
+  }
   if (a === 'optout') {
     if (!b && m === 'GET') return ajson(await optouts(env));
     if (!b && m === 'POST') {

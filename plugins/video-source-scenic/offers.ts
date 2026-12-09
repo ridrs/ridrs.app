@@ -92,7 +92,13 @@ export function routeDownloads(catalog: RideCatalog): RouteDownload[] {
 function trackDownloads(catalog: RideCatalog): RouteDownload[] {
   return (catalog.tracks ?? []).map((track) => {
     const { kind, size, ...download } = track.download;
-    return { id: offerId(track), kind, size, details: { ...download, segments: track.segments } };
+    // The download's size is the GPX's and its terrain's; the GPX's own stays in the details.
+    return {
+      id: offerId(track),
+      kind,
+      size: trackSize(track),
+      details: { ...download, size, segments: track.segments },
+    };
   });
 }
 
@@ -158,6 +164,13 @@ export function trackVideos(track: CatalogTrack): string[] {
   return [...new Set(track.segments.flatMap((segment) => (segment.video ? [offerId({ id: segment.video })] : [])))];
 }
 
+/** Bytes a track's download takes: its GPX and its terrain (ADR 0163). */
+const trackSize = (track: CatalogTrack) => track.download.size + (track.download.terrain?.size ?? 0);
+
+/** A track's credits: its GPX's, then its terrain's sources (ADR 0163). */
+const trackCredits = (track: CatalogTrack) =>
+  [track.attribution, track.download.terrain?.attribution].filter(Boolean).join(' · ');
+
 /** Every track of the catalog as an offer of the kind `route` (ADR 0153), first, in the catalog's order. */
 export function trackOffers(
   catalog: RideCatalog,
@@ -179,8 +192,8 @@ export function trackOffers(
         share: Math.min(1, Math.max(0, track.video_share)),
         offers: trackVideos(track),
       },
-      ...(track.attribution ? { attribution: track.attribution } : {}),
-      availability: availability(id) ?? { state: 'fetchable', size: track.download.size },
+      ...(trackCredits(track) ? { attribution: trackCredits(track) } : {}),
+      availability: availability(id) ?? { state: 'fetchable', size: trackSize(track) },
       world: { landscape: ROUTE_LANDSCAPE, route: id },
     };
   });

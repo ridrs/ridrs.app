@@ -19,6 +19,11 @@ const GPX_ROUTE_FILE = resolve(import.meta.dirname, '../fixtures/scenic/gpx-rout
 const GPX_ROUTE_GPX = resolve(import.meta.dirname, '../fixtures/scenic/gpx-route.gpx');
 /** Where the simulated Scenic serves the GPX of a track `track-<n>`. */
 const trackGpxUrl = (n: string) => `${SCENIC}api/tracks/${n}/route.gpx`;
+/** Where the simulated Scenic serves the terrain of a track `track-<n>` (ADR 0163). */
+const trackTerrainUrl = (n: string) => `${SCENIC}api/tracks/${n}/terrain.pmtiles`;
+/** The terrain the simulated Scenic serves for the tracks that have one: that of tests/fixtures/terrain. */
+const TERRAIN_FILE = resolve(import.meta.dirname, '../fixtures/terrain/terrain.pmtiles');
+export const terrainBytes = () => new Uint8Array(readFileSync(TERRAIN_FILE));
 /** The GPX of the invented track, as the simulated Scenic serves it. */
 export const gpxRouteBytes = () => new Uint8Array(readFileSync(GPX_ROUTE_GPX));
 /** Whether the simulated Scenic serves the tracks' GPX damaged: other bytes than the catalog's hash. */
@@ -31,6 +36,11 @@ const CONTENT = resolve(import.meta.dirname, '../../content/vangestel');
  * content/vangestel; none for any other URL.
  */
 export function scenicFile(url: string): Uint8Array | undefined {
+  const terrain = /^api\/tracks\/(\d+)\/terrain\.pmtiles(\?.*)?$/.exec(url.slice(SCENIC.length));
+  if (url.startsWith(SCENIC) && terrain) {
+    const bytes = terrainBytes();
+    return damaged.has(url.split('?')[0] ?? '') ? bytes.slice(0, bytes.length - 20) : bytes;
+  }
   const track = /^api\/tracks\/(\d+)\/route\.gpx(\?.*)?$/.exec(url.slice(SCENIC.length));
   if (url.startsWith(SCENIC) && track) {
     const bytes = gpxRouteBytes();
@@ -54,6 +64,14 @@ export class SimulatedScenic {
   readonly youtube = new Set<string>();
   /** Routes ridden by their GPX the catalog lists (`tracks`), by their ids `track-<n>`: the invented one of the fixture. */
   readonly tracks = new Set<string>();
+
+  /** Tracks whose catalog entry lists their terrain (ADR 0163), by their ids. */
+  readonly terrains = new Set<string>();
+
+  /** Serves the terrain of the track `id` damaged from now on. */
+  damageTerrain(id: string): void {
+    damaged.add(trackTerrainUrl(id.replace(/^track-/, '')));
+  }
 
   /** Serves the GPX of the track `id` damaged from now on. */
   damageGpx(id: string): void {
@@ -112,6 +130,7 @@ export class SimulatedScenic {
             url: `${trackGpxUrl(id.replace(/^track-/, ''))}?h=${sha256.slice(0, 12)}`,
             size: bytes.length,
             sha256,
+            ...(this.terrains.has(id) ? { terrain: terrainEntry(id) } : {}),
           },
         }));
       }
@@ -128,6 +147,20 @@ export class SimulatedScenic {
         body,
       };
     },
+  };
+}
+
+/** The catalog's `download.terrain` of a track, for the terrain of tests/fixtures/terrain. */
+function terrainEntry(id: string) {
+  const bytes = terrainBytes();
+  const sha256 = createHash('sha256').update(bytes).digest('hex');
+  return {
+    url: `${trackTerrainUrl(id.replace(/^track-/, ''))}?h=${sha256.slice(0, 12)}`,
+    format: 'ridrs-route-terrain',
+    size: bytes.length,
+    sha256,
+    zooms: [12, 13, 15],
+    attribution: 'Copernicus test · DTM test, CC BY 4.0',
   };
 }
 

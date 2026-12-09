@@ -68,4 +68,4 @@ Routes the editors uploaded as GPX in Scenic's admin (tab „Routen“), not tie
 | `videos` | number | Different videos among `segments`. |
 | `video_share` | number | Share of `distance` with a video, 0 to 1. |
 | `attribution` | string, optional | The GPX's own `<metadata><desc>`: where its line and heights come from. A client that shows the route shows it with the route's details. |
-| `download` | object | The GPX: `kind` `ridrs-route`, `url` (`api/tracks/<number>/route.gpx?h=…`), `format` `gpx`, `size` (bytes), `sha256` (hex). |
+| `download` | object | The GPX: `kind` `ridrs-route`, `url` (`api/tracks/<number>/route.gpx?h=…`), `format` `gpx`, `size` (bytes), `sha256` (hex). Optional `terrain` (added on 2026-12-10 without a new version): the terrain around the route ([ridrs-route-terrain-v1](ridrs-route-terrain-v1.md), ADR 0163), downloaded with the GPX as `terrain.pmtiles` beside it: `url` (`api/tracks/<number>/terrain.pmtiles?h=…`, also served from a byte on), `format` `ridrs-route-terrain`, `size` (bytes), `sha256` (hex), `zooms` (coarse to fine) and `attribution` (its sources' attributions, joined by ` · `; a client shows them with the route). |

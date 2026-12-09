@@ -16,6 +16,7 @@ The road view (ADR 0154, ADR 0160) draws the road of a GPX route on a plain. vid
 4. **Tunnels and bridges** (`Structures`, from the file's metadata, in m of the route): a tunnel is a tube over the road (walls 4.6 m, a vault rising 1.6 m more, 9 m wide) with a concrete portal of 2.5 m around each mouth; a bridge has a deck 1.2 m deep, railings either side (rails at 0.5 and 1.0 m, posts every 2.5 m) and piers every 40 m of the route reaching 80 m down, none within 10 m of its ends. Without a terrain file the road knows neither.
 5. **Credits** of the sources are shown in the route world.
 6. **View only**: physics, recording and FIT keep the GPX.
+7. **From Scenic with the route** (stage 4, T7): the route editor uploads `terrain.pmtiles` in parts of 50 MB (a request to a worker carries at most 100 MB); Scenic keeps it in R2 only when it is a terrain of this format made for a line as long as the route's GPX, drops it when the GPX is replaced, and serves it also from a byte on. The catalog lists it as the route's `download.terrain` (`url`, `size`, `sha256`, `zooms`, `attribution`). `download-route-gpx` downloads it after the GPX into the route's folder; the route is kept only when both match their hashes. The offer's size is the GPX's and the terrain's, its credits name the terrain's sources after the GPX's. A route without terrain downloads as before.
 
 **Libraries:** `pmtiles` 4.5.0 (BSD-3-Clause, pure ESM, reads PMTiles v3 by range) and `fast-png` 8.0.0 (MIT, pure ESM, decodes PNG in Node and the WebView alike, no colour management that would change Terrain-RGB values) in `@ridrs/road-view`; in video2gpx the Python `pmtiles` 3.8.1 (BSD-3-Clause) writes the file. Not chosen: decoding by `createImageBitmap` (colour conversion in WebKit, not headless), MBTiles (SQLite, no range reads), an own container.
 
@@ -23,4 +24,5 @@ The road view (ADR 0154, ADR 0160) draws the road of a GPX route on a plain. vid
 
 - Ötztaler with the cached blocks only: 1264 tiles (z10 33, z12 107, z13 234, z15 890), 114 MB, 4 min, 390 MB peak. A full corridor fetch needs about 1 GB of regional blocks more (BEV 835 MB).
 - Piers reach 80 m down whatever the valley's depth; the terrain hides what lies below it. A deeper valley shows their foot in the air.
-- Open: download from Scenic (stage 4, today the file is only used where it was put beside the GPX); frame time on the Mac.
+- A route downloaded before its terrain was uploaded has none until it is downloaded again: the downloader does not fetch a terrain into a route already on the device.
+- Open: frame time on the Mac; the Ötztaler terrain with the elevation report and a full fetch, uploaded to Scenic.

@@ -10,7 +10,12 @@
 //           POST   /api/admin/tracks/<id>/candidates  {ids: [...]} title, channel, level, sync of the videos the editor found along the route
 //           POST   /api/admin/tracks/<id>/elevation   profile from Open-Meteo, for a GPX without heights
 //           PUT    /api/admin/tracks/<id>/gpx         multipart: file (GPX) replaces the route's GPX; its video assignments move onto the new line
+//           POST   /api/admin/tracks/<id>/terrain         begins the upload of the route's terrain (ridrs_app ADR 0163; migration 0015)
+//           PUT    /api/admin/tracks/<id>/terrain/<n>     ?key=&upload= one part of it, raw bytes, at most TERRAIN_PART bytes
+//           POST   /api/admin/tracks/<id>/terrain/done    {key, upload_id, parts} checks it against the route and keeps it
+//           DELETE /api/admin/tracks/<id>/terrain
 //   public  GET    /api/tracks/<id>/route.gpx         the uploaded GPX of a published route, whole (R2; migration 0014)
+//   public  GET    /api/tracks/<id>/terrain.pmtiles   its terrain, whole or from a byte on
 //   app     the ride catalog's `tracks` (catalogTracks; ridrs_app docs/formats/scenic-ride-catalog-v1.md, ADR 0153)
 //   public  GET    /api/tracks               GeoJSON of the published routes (src/worker.js), drawn by site/app.js in their colour
 // Every write is logged in edit_log (entity „track“, video_id null); like images it cannot be undone from the log.
@@ -256,6 +261,8 @@ async function replaceGpx(env, who, cur, request, fail) {
       .bind('track', String(cur.track_id), JSON.stringify({ gpx: cur.file_name, distance_km: cur.distance_km, points_in: cur.points_in }),
         JSON.stringify({ gpx: text(200)(file.name), distance_km: g.distance_km, points_in: g.points_in }), who, at),
   ]);
+  // The terrain was made around the old line (ADR 0163 of the app).
+  if (cur.gpx_sha256 !== kept.gpx_sha256) await dropTerrain(env, cur);
   if (cur.gpx_key && cur.gpx_key !== kept.gpx_key && env.IMAGES) {
     const other = await env.DB.prepare('SELECT 1 AS x FROM track WHERE gpx_key = ?1').bind(cur.gpx_key).first();
     if (!other) await env.IMAGES.delete(cur.gpx_key);
@@ -338,6 +345,7 @@ export async function trackSub(env, who, method, id, sub, request, fail) {
   const cur = row(await env.DB.prepare('SELECT * FROM track WHERE track_id = ?1').bind(+id).first());
   if (!cur) fail(404, 'Route nicht gefunden');
   if (sub === 'gpx' && method === 'PUT') return replaceGpx(env, who, cur, request, fail);
+  if (sub === 'terrain' || sub.startsWith('terrain/')) return terrainAdmin(env, who, method, cur, sub.slice(8), request, fail);
   const body = method === 'POST' || method === 'PUT' ? await request.json().catch(() => fail(400, 'JSON erwartet')) : null;
   if (sub === 'videos' && method === 'PUT') return putAssignments(env, who, cur, body, fail);
   if (sub === 'candidates' && method === 'POST') {
@@ -415,7 +423,8 @@ export async function publicGpx(env, id) {
  * line are scaled by the ratio of the two lengths, and each names where it starts ([lon, lat]) so that the app can project it exactly.
  */
 export async function catalogTracks(env, site, rideable) {
-  const { results } = await env.DB.prepare(`SELECT track_id, name, description, line, profile, distance_km, ascent_m, gpx_sha256, gpx_bytes, gpx_desc
+  const { results } = await env.DB.prepare(`SELECT track_id, name, description, line, profile, distance_km, ascent_m, gpx_sha256, gpx_bytes, gpx_desc,
+    terrain_key, terrain_sha256, terrain_bytes, terrain_zooms, terrain_attribution
     FROM track WHERE published = 1 AND gpx_key IS NOT NULL AND profile IS NOT NULL ORDER BY track_id`).all();
   const out = [];
   for (const t of results) {
@@ -446,9 +455,138 @@ export async function catalogTracks(env, site, rideable) {
       video_share: distance > 0 ? Math.round((videoM / distance) * 1000) / 1000 : 0,
       download: { kind: 'ridrs-route', url: `${site}/api/tracks/${t.track_id}/route.gpx?h=${t.gpx_sha256.slice(0, 12)}`, format: 'gpx',
         size: t.gpx_bytes, sha256: t.gpx_sha256 } };
+    if (t.terrain_key) {
+      track.download.terrain = { url: `${site}/api/tracks/${t.track_id}/terrain.pmtiles?h=${t.terrain_sha256.slice(0, 12)}`,
+        format: TERRAIN_FORMAT, size: t.terrain_bytes, sha256: t.terrain_sha256, zooms: parse(t.terrain_zooms) ?? [],
+        attribution: t.terrain_attribution ?? '' };
+    }
     if (t.description) track.description = t.description;
     if (t.gpx_desc) track.attribution = t.gpx_desc;
     out.push(track);
   }
   return out;
+}
+
+// --- the terrain around a route (ridrs_app ADR 0163, docs/formats/ridrs-route-terrain-v1.md) ---
+
+export const TERRAIN_FORMAT = 'ridrs-route-terrain';
+/** Bytes of a part of a terrain's upload: a request to the worker carries at most 100 MB. */
+export const TERRAIN_PART = 50 * 1024 * 1024;
+const PMTILES_HEADER = 127;
+
+/**
+ * The route editor's upload of a route's terrain: begun (R2 multipart upload), in parts, then checked and kept. A terrain is kept
+ * only when it is a terrain of this format and was made for a line as long as the route's GPX; it then replaces the route's former one.
+ */
+async function terrainAdmin(env, who, method, cur, part, request, fail) {
+  if (!env.IMAGES) fail(503, 'Kein Speicher für Gelände (R2)');
+  if (part === '' && method === 'POST') {
+    const key = `terrain/${cur.track_id}-${Date.now()}.pmtiles`;
+    const upload = await env.IMAGES.createMultipartUpload(key, { httpMetadata: { contentType: 'application/vnd.pmtiles' } });
+    return { key, upload_id: upload.uploadId, part_size: TERRAIN_PART };
+  }
+  if (part === '' && method === 'DELETE') {
+    await dropTerrain(env, cur);
+    await logTerrain(env, cur, null, who);
+    return { track_id: cur.track_id, terrain_bytes: null };
+  }
+  if (/^\d+$/.test(part) && method === 'PUT') {
+    const url = new URL(request.url), key = url.searchParams.get('key'), uploadId = url.searchParams.get('upload');
+    if (!key?.startsWith(`terrain/${cur.track_id}-`) || !uploadId) fail(400, 'Upload unbekannt');
+    if ((+request.headers.get('content-length') || 0) > TERRAIN_PART) fail(413, 'Teil zu groß');
+    const bytes = new Uint8Array(await request.arrayBuffer());
+    if (bytes.length > TERRAIN_PART) fail(413, 'Teil zu groß');
+    const done = await env.IMAGES.resumeMultipartUpload(key, uploadId).uploadPart(+part, bytes);
+    return { partNumber: done.partNumber, etag: done.etag };
+  }
+  if (part === 'done' && method === 'POST') {
+    const body = await request.json().catch(() => fail(400, 'JSON erwartet'));
+    const { key, upload_id: uploadId, parts } = body ?? {};
+    if (typeof key !== 'string' || !key.startsWith(`terrain/${cur.track_id}-`) || typeof uploadId !== 'string' || !Array.isArray(parts)) {
+      fail(400, 'Upload unbekannt');
+    }
+    await env.IMAGES.resumeMultipartUpload(key, uploadId).complete(parts.map((p) => ({ partNumber: +p.partNumber, etag: String(p.etag) })));
+    let terrain;
+    try {
+      terrain = await readTerrain(env, key, cur);
+    } catch (err) {
+      await env.IMAGES.delete(key);
+      fail(422, err.message);
+    }
+    await dropTerrain(env, cur);
+    await env.DB.prepare(`UPDATE track SET terrain_key = ?2, terrain_sha256 = ?3, terrain_bytes = ?4, terrain_zooms = ?5, terrain_attribution = ?6,
+      updated_at = ?7 WHERE track_id = ?1`).bind(cur.track_id, key, terrain.sha256, terrain.bytes, JSON.stringify(terrain.zooms),
+      terrain.attribution, now()).run();
+    await logTerrain(env, cur, terrain, who);
+    return { track_id: cur.track_id, terrain_bytes: terrain.bytes, terrain_sha256: terrain.sha256, terrain_zooms: terrain.zooms,
+      terrain_attribution: terrain.attribution };
+  }
+  fail(405, 'Methode nicht erlaubt');
+}
+
+const logTerrain = (env, cur, terrain, who) => env.DB.prepare('INSERT INTO edit_log (video_id, entity, field, old, new, who, at) VALUES (NULL, ?1, ?2, ?3, ?4, ?5, ?6)')
+  .bind('track', String(cur.track_id), cur.terrain_bytes ? JSON.stringify({ terrain_bytes: cur.terrain_bytes }) : null,
+    terrain ? JSON.stringify({ terrain_bytes: terrain.bytes, terrain_zooms: terrain.zooms }) : null, who, now()).run();
+
+/** Removes a route's terrain from R2 and from the route. */
+async function dropTerrain(env, cur) {
+  if (!cur.terrain_key) return;
+  if (env.IMAGES) await env.IMAGES.delete(cur.terrain_key);
+  await env.DB.prepare(`UPDATE track SET terrain_key = NULL, terrain_sha256 = NULL, terrain_bytes = NULL, terrain_zooms = NULL,
+    terrain_attribution = NULL WHERE track_id = ?1`).bind(cur.track_id).run();
+}
+
+/** The SHA-256 of a stream, as hex: with the worker's DigestStream, else read whole. */
+async function sha256Of(stream) {
+  if (typeof crypto.DigestStream === 'function') {
+    const digest = new crypto.DigestStream('SHA-256');
+    await stream.pipeTo(digest);
+    return hex(await digest.digest);
+  }
+  return hex(await crypto.subtle.digest('SHA-256', await new Response(stream).arrayBuffer()));
+}
+
+/** The JSON metadata of a PMTiles v3 file in R2, from its header; fails on anything else. */
+async function pmtilesMetadata(env, key) {
+  const head = await env.IMAGES.get(key, { range: { offset: 0, length: PMTILES_HEADER } });
+  const h = new Uint8Array(await head.arrayBuffer());
+  if (h.length < PMTILES_HEADER || new TextDecoder().decode(h.slice(0, 7)) !== 'PMTiles' || h[7] !== 3) throw new Error('Keine PMTiles-Datei (v3)');
+  const view = new DataView(h.buffer, h.byteOffset, h.byteLength);
+  const offset = Number(view.getBigUint64(24, true)), length = Number(view.getBigUint64(32, true));
+  if (length <= 0 || length > 1024 * 1024) throw new Error('Metadaten fehlen');
+  const meta = await env.IMAGES.get(key, { range: { offset, length } });
+  let body = new Blob([await meta.arrayBuffer()]).stream();
+  if (h[97] === 2) body = body.pipeThrough(new DecompressionStream('gzip'));
+  else if (h[97] !== 1) throw new Error('Metadaten in unbekannter Kompression');
+  try { return JSON.parse(await new Response(body).text()); } catch { throw new Error('Metadaten kein JSON'); }
+}
+
+/** Reads and checks a terrain kept in R2 against the route: {bytes, sha256, zooms, attribution}. */
+async function readTerrain(env, key, cur) {
+  const meta = await pmtilesMetadata(env, key);
+  if (meta?.format !== TERRAIN_FORMAT || Math.floor(+meta.version) !== 1) throw new Error(`Kein Gelände (${TERRAIN_FORMAT} v1)`);
+  const route = cur.distance_km * 1000, length = +meta.length_m;
+  if (!(Math.abs(length - route) <= Math.max(20, route * 0.001))) {
+    throw new Error(`Gelände für eine Linie von ${(length / 1000).toFixed(1)} km, die Route hat ${(route / 1000).toFixed(1)} km`);
+  }
+  const zooms = (Array.isArray(meta.zooms) ? meta.zooms : []).map((z) => +z.zoom).filter(Number.isInteger).sort((a, b) => a - b);
+  const attribution = [...new Set((Array.isArray(meta.sources) ? meta.sources : []).map((s) => s?.attribution).filter((a) => typeof a === 'string' && a))].join(' · ');
+  const obj = await env.IMAGES.get(key);
+  return { bytes: obj.size, sha256: await sha256Of(obj.body), zooms, attribution };
+}
+
+/** The terrain of a published route as a response, whole or from the byte a `Range: bytes=<n>-` names; null without one. */
+export async function publicTerrain(env, id, range) {
+  if (!/^\d+$/.test(String(id)) || !env.IMAGES) return null;
+  const t = await env.DB.prepare('SELECT terrain_key, terrain_sha256, terrain_bytes FROM track WHERE track_id = ?1 AND published = 1 AND terrain_key IS NOT NULL')
+    .bind(+id).first();
+  if (!t) return null;
+  const from = /^bytes=(\d+)-$/.exec(range ?? '')?.[1];
+  const offset = from != null && +from > 0 && +from < t.terrain_bytes ? +from : 0;
+  const obj = await env.IMAGES.get(t.terrain_key, offset ? { range: { offset } } : undefined);
+  if (!obj) return null;
+  const headers = { 'content-type': 'application/vnd.pmtiles', 'cache-control': 'public, max-age=86400, immutable', etag: `"${t.terrain_sha256}"`,
+    'accept-ranges': 'bytes', 'content-length': String(t.terrain_bytes - offset) };
+  if (!offset) return new Response(obj.body, { headers });
+  return new Response(obj.body, { status: 206, headers: { ...headers, 'content-range': `bytes ${offset}-${t.terrain_bytes - 1}/${t.terrain_bytes}` } });
 }

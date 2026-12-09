@@ -11,6 +11,7 @@
 //   GET /api/tracks                     GeoJSON of the routes uploaded as GPX in the admin and published (src/tracks.js)
 //   GET /api/tracks/:id                 one published route with profile and its playable video assignments (route dialog)
 //   GET /api/tracks/:id/route.gpx       the uploaded GPX of a published route, whole (the app's route download, ADR 0153)
+//   GET /api/tracks/:id/terrain.pmtiles the terrain around a published route (ADR 0163 of the app), also from a byte on (Range)
 //   GET /api/images/:imageId            preview image (R2) of a visible video
 //   GET /api/videos/:id/package.zip     a ride's package without its video (Van Gestel, src/rides.js)
 //   GET /api/ride/v1/catalog.json       the rides for the ridrs app (ridrs_app docs/formats/scenic-ride-catalog-v1.md)
@@ -32,7 +33,7 @@ import { buildIncyclistZip, MIN_LEVEL } from './incyclist.js';
 import { buildTrack } from '../site/lib/route-sync.js';
 import { routeLines } from './route-lines.js';
 import { vote } from './wishlist.js';
-import { catalogTracks, publicGpx, publicTracks, publicTrack } from './tracks.js';
+import { catalogTracks, publicGpx, publicTerrain, publicTracks, publicTrack } from './tracks.js';
 
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8' };
 const VISIBLE = "v.site_published = 1 AND v.hidden = 0 AND (v.status IS NULL OR v.status = 'public') AND NOT EXISTS (SELECT 1 FROM channel_optout o WHERE o.channel_id = v.channel_id)";
@@ -421,6 +422,9 @@ export default {
         const g = await publicGpx(env, m0[1]);
         return g ? new Response(g.body, { headers: { 'content-type': 'application/gpx+xml', 'cache-control': 'public, max-age=86400, immutable',
           etag: `"${g.sha256}"` } }) : json({ error: 'not found' }, { status: 404 });
+      }
+      if ((m0 = /^\/api\/tracks\/(\d+)\/terrain\.pmtiles$/.exec(p))) {
+        return (await publicTerrain(env, m0[1], request.headers.get('range'))) ?? json({ error: 'not found' }, { status: 404 });
       }
       if (p === '/api/search') return await search(env, url.searchParams.get('q'));
       let m = /^\/api\/videos\/([\w-]+)$/.exec(p);

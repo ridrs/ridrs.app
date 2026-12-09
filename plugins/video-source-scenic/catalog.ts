@@ -46,7 +46,20 @@ export interface CatalogTrack {
     readonly format: string;
     readonly size: number;
     readonly sha256: string;
+    /** The terrain around the route (ADR 0163), where Scenic has one. */
+    readonly terrain?: CatalogTerrain;
   };
+}
+
+/** A track's terrain file (docs/formats/ridrs-route-terrain-v1.md): downloaded with its GPX. */
+export interface CatalogTerrain {
+  readonly url: string;
+  readonly format: string;
+  readonly size: number;
+  readonly sha256: string;
+  readonly zooms: readonly number[];
+  /** The credits of the terrain's sources. */
+  readonly attribution: string;
 }
 
 export interface CatalogSource {

@@ -4,7 +4,7 @@
 
 The decision: [ADR 0163](../../decisions/0163-the-road-view-draws-the-terrain-of-a-route.md).
 
-Prepare: write the terrain of a route with video2gpx (`python -m rsm.pipeline route-terrain --gpx route.gpx --dest terrain.pmtiles --elevation-report report.json`, see `apps/video2gpx/research/route-shape-matching/PIPELINE_CLI.md`) and put `terrain.pmtiles` beside the route's `route.gpx` in the media folder (`videos/<route>/`).
+Prepare: write the terrain of a route with video2gpx (`python -m rsm.pipeline route-terrain --gpx route.gpx --dest terrain.pmtiles --elevation-report report.json`, see `apps/video2gpx/research/route-shape-matching/PIPELINE_CLI.md`) and put `terrain.pmtiles` beside the route's `route.gpx` in the media folder (`videos/<route>/`). Or: upload it in Scenic's route editor („Gelände hochladen“) of the route made from the same GPX, publish the route, and download it in the app; its size in the route's details is the GPX's and the terrain's.
 
 Check on the Mac (the maintainer runs `tauri dev`, see [getting started](../../guide/getting-started.md#the-native-app)), on mains power, riding the route where the road shows, such as the Ötztaler Radmarathon:
 

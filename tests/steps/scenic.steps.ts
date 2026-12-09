@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { Given, Then } from '@cucumber/cucumber';
 import { configure, Uint8ArrayReader, Uint8ArrayWriter, ZipReader } from '@zip.js/zip.js';
 import { incyclistPackage } from '../support/simulated-downloads.ts';
-import { gpxRouteBytes, RIDE_CATALOG, scenic } from '../support/simulated-scenic.ts';
+import { gpxRouteBytes, RIDE_CATALOG, scenic, terrainBytes } from '../support/simulated-scenic.ts';
 import type { RidrsWorld } from '../support/world.ts';
 
 configure({ useWebWorkers: false });
@@ -102,7 +102,12 @@ const routeFolderOf = (key: string) =>
 
 const offerOf = (world: RidrsWorld, key: string) =>
   world.ensureHost().getState('route.offer').get(key) as
-    | { kind?: string; videos?: { count: number; share: number } }
+    | {
+        kind?: string;
+        videos?: { count: number; share: number };
+        availability?: { state?: string; size?: number };
+        attribution?: string;
+      }
     | undefined;
 
 Given('ridrs Scenic also lists the GPX route {string}', function (this: RidrsWorld, id: string) {
@@ -111,6 +116,60 @@ Given('ridrs Scenic also lists the GPX route {string}', function (this: RidrsWor
 
 Given('ridrs Scenic serves the GPX of {string} damaged', function (this: RidrsWorld, id: string) {
   scenic(this).damageGpx(id);
+});
+
+Given(
+  'ridrs Scenic lists the terrain of tests\\/fixtures\\/terrain for {string}',
+  function (this: RidrsWorld, id: string) {
+    scenic(this).terrains.add(id);
+  },
+);
+
+Given(
+  'ridrs Scenic serves the terrain of {string} damaged',
+  function (this: RidrsWorld, id: string) {
+    scenic(this).damageTerrain(id);
+  },
+);
+
+Then(
+  'the route offer {string} is {string} with the size of its GPX and its terrain',
+  async function (this: RidrsWorld, key: string, state: string) {
+    const size = gpxRouteBytes().length + terrainBytes().length;
+    await this.waitForIo(
+      () => {
+        const availability = offerOf(this, key)?.availability;
+        return availability?.state === state && availability.size === size;
+      },
+      `"${key}" to be ${state} with ${size} bytes, not ${JSON.stringify(offerOf(this, key)?.availability)}`,
+    );
+  },
+);
+
+Then(
+  'the route offer {string} credits {string} and {string}',
+  async function (this: RidrsWorld, key: string, first: string, second: string) {
+    await this.waitForIo(() => {
+      const credits = offerOf(this, key)?.attribution ?? '';
+      return credits.includes(first) && credits.includes(second);
+    }, `"${key}" to credit ${first} and ${second}`);
+  },
+);
+
+Then(
+  'the route folder {string} holds the terrain ridrs Scenic serves',
+  function (this: RidrsWorld, key: string) {
+    const file = join(routeFolderOf(key), 'terrain.pmtiles');
+    assert.ok(existsSync(file), `${file} is there`);
+    assert.deepEqual(new Uint8Array(readFileSync(file)), terrainBytes());
+  },
+);
+
+Then('the route folder {string} holds no terrain', async function (this: RidrsWorld, key: string) {
+  await this.waitForIo(
+    () => !existsSync(join(routeFolderOf(key), 'terrain.pmtiles')),
+    `no terrain.pmtiles in the folder of "${key}"`,
+  );
 });
 
 Then(

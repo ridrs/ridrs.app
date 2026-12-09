@@ -54,3 +54,30 @@ Feature: Routes of ridrs Scenic ridden by their GPX
     When the UI bridge calls "route.remove" with '{"key":"video-source-scenic/track-1"}'
     Then the route offer "video-source-scenic/track-1" is "fetchable"
     And the route folder "video-source-scenic/track-1" holds no GPX
+
+  # The terrain around a route (ADR 0163, docs/formats/ridrs-route-terrain-v1.md): Scenic lists it
+  # with the route's GPX, and the route's download takes it along, beside the GPX.
+
+  Scenario: A GPX route with terrain is offered with the size of both and credits the terrain's sources
+    Given ridrs Scenic lists the terrain of tests/fixtures/terrain for "track-1"
+    When the host has started
+    Then the route offer "video-source-scenic/track-1" is "fetchable" with the size of its GPX and its terrain
+    And the route offer "video-source-scenic/track-1" credits "Copernicus test" and "DTM test, CC BY 4.0"
+
+  Scenario: Downloading a GPX route with terrain keeps the terrain beside the GPX
+    Given ridrs Scenic lists the terrain of tests/fixtures/terrain for "track-1"
+    And the host has started
+    When the UI bridge calls "route.fetch" with '{"key":"video-source-scenic/track-1"}'
+    Then the route offer "video-source-scenic/track-1" is "ready"
+    And the route offer "video-source-scenic/track-1" names the files "route.gpx, segments.json, terrain.pmtiles"
+    And the route folder "video-source-scenic/track-1" holds the GPX ridrs Scenic serves
+    And the route folder "video-source-scenic/track-1" holds the terrain ridrs Scenic serves
+
+  Scenario: A terrain that is not the one of the catalog is not kept, nor the GPX
+    Given ridrs Scenic lists the terrain of tests/fixtures/terrain for "track-1"
+    And ridrs Scenic serves the terrain of "track-1" damaged
+    And the host has started
+    When the UI bridge calls "route.fetch" with '{"key":"video-source-scenic/track-1"}'
+    Then the route offer "video-source-scenic/track-1" is "failed"
+    And the route folder "video-source-scenic/track-1" holds no GPX
+    And the route folder "video-source-scenic/track-1" holds no terrain
