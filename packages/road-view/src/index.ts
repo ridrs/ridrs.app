@@ -9,6 +9,7 @@
  * `pnpm check:godot-route` holds the two to each other.
  */
 export * from './geometry.ts';
+export * from './lens.ts';
 export * from './line.ts';
 export * from './terrain.ts';
 export * from './terrain-lod.ts';

@@ -18,6 +18,7 @@ export default defineConfig({
       '@ridrs/metric-source': resolve(import.meta.dirname, 'packages/metric-source/src/index.ts'),
       '@ridrs/presentation': resolve(import.meta.dirname, 'packages/presentation/src/index.ts'),
       '@ridrs/road-view': resolve(import.meta.dirname, 'packages/road-view/src/index.ts'),
+      '@ridrs/same-view': resolve(import.meta.dirname, 'packages/same-view/src/index.ts'),
       '@ridrs/video-playback': resolve(import.meta.dirname, 'packages/video-playback/src/index.ts'),
       '@ridrs/recording': resolve(import.meta.dirname, 'packages/recording/src/index.ts'),
       '@ridrs/remote-provider': resolve(

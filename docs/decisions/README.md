@@ -181,6 +181,7 @@ How the decisions fit together, phase by phase and workstream by workstream: [ho
 | 0162 | [The Road in 3D in a Window Beside the Video](0162-the-road-in-3d-in-a-window-beside-the-video.md) | proposed |
 | 0163 | [The Road View Draws the Terrain of a Route](0163-the-road-view-draws-the-terrain-of-a-route.md) | proposed |
 | 0164 | [Teleport the Ride from the Route Profile](0164-teleport-the-ride-from-the-route-profile.md) | proposed |
+| 0165 | [The Road View Seen Through a Video's Lens](0165-the-road-view-seen-through-a-videos-lens.md) | proposed |
 | 0166 | [Godot Draws the Route's Scenery Under the Page](0166-godot-draws-the-route-scenery-under-the-page.md) | proposed |
 | 0167 | [Godot Lights the Route's Scenery](0167-godot-lights-the-route-scenery.md) | proposed |
 

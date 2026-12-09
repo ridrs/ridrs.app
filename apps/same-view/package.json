@@ -1,0 +1,22 @@
+{
+  "name": "@ridrs/same-view-tool",
+  "version": "0.1.0",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "description": "Compares a route's videos with the road view seen through their lens (brief 21, ADR 0165).",
+  "scripts": {
+    "same-view": "tsx src/cli.ts"
+  },
+  "dependencies": {
+    "@ridrs/ride": "workspace:*",
+    "@ridrs/road-view": "workspace:*",
+    "@ridrs/same-view": "workspace:*",
+    "@ridrs/video-playback": "workspace:*",
+    "fast-png": "8.0.0"
+  },
+  "devDependencies": {
+    "playwright-core": "1.65.2",
+    "vite": "8.3.5"
+  }
+}
