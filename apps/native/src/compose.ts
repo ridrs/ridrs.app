@@ -124,6 +124,10 @@ import {
   rideScreenshotCaptureState,
   rideScreenshotService,
   rideSummaryState,
+  roadWindowCloseService,
+  roadWindowOpenService,
+  roadWindowState,
+  roadWindowTimetableService,
   routeCancelService,
   routeDownloaderCapability,
   routeDownloadOptionsService,
@@ -339,6 +343,7 @@ const STATES: readonly StateDefinition[] = [
   rideScreenshotCaptureState,
   rideSummaryState,
   videoViewState,
+  roadWindowState,
 ];
 
 /** Every service the host knows (ADR 0068): provided and called beside the bus. */
@@ -348,6 +353,9 @@ const SERVICES: readonly ServiceDefinition[] = [
   videoViewTimetableService,
   videoViewFlushService,
   videoViewCloseService,
+  roadWindowOpenService,
+  roadWindowTimetableService,
+  roadWindowCloseService,
   appLanguageSetService,
   trainerShiftingSetService,
   trainerFreewheelSetService,

@@ -1,0 +1,15 @@
+{
+  "id": "world-road-window-tauri",
+  "name": "Road window beside the video (Tauri)",
+  "version": "0.1.0",
+  "types": ["transport"],
+  "provides": [],
+  "requires": [],
+  "entry": "index.ts",
+  "state": {
+    "owns": ["world.road-window"]
+  },
+  "services": {
+    "provides": ["world.road-window.open", "world.road-window.timetable", "world.road-window.close"]
+  }
+}

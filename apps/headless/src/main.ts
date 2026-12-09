@@ -112,6 +112,10 @@ import {
   rideScreenshotCaptureState,
   rideScreenshotService,
   rideSummaryState,
+  roadWindowCloseService,
+  roadWindowOpenService,
+  roadWindowState,
+  roadWindowTimetableService,
   routeCancelService,
   routeDownloaderCapability,
   routeDownloadOptionsService,
@@ -219,6 +223,8 @@ const PLUGINS_FOR_OTHER_RUNTIMES = [
   'video-interpolate-tauri',
   // The route video's native layer on the Mac (ADR 0144); the headless app shows no video.
   'world-video-view-tauri',
+  // The road window beside the video (ADR 0162); the headless app has no window.
+  'world-road-window-tauri',
   // The system's open dialog for own video packages; the headless app has none.
   'data-pick-tauri',
   // Files dragged onto the window (ADR 0093); the headless app has no window.
@@ -268,6 +274,8 @@ const CAPABILITIES: readonly CapabilityContract[] = [
 const STATES: readonly StateDefinition[] = [
   // The native video layer (ADR 0144, 0158): no provider here, the worlds draw in their canvas.
   videoViewState,
+  // The road window (ADR 0162): no provider here, G changes nothing.
+  roadWindowState,
   appLanguageState,
   trainerShiftingState,
   trainerFreewheelState,
@@ -305,6 +313,10 @@ const STATES: readonly StateDefinition[] = [
 
 /** Every service the host knows (ADR 0068): provided and called beside the bus. */
 const SERVICES: readonly ServiceDefinition[] = [
+  // The road window (ADR 0162): no provider here, a call rejects.
+  roadWindowOpenService,
+  roadWindowTimetableService,
+  roadWindowCloseService,
   // The native video layer (ADR 0144, 0158): no provider here, a call rejects.
   videoViewCloseService,
   videoViewFlushService,

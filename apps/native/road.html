@@ -1,0 +1,19 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ridrs – road</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #101418; overflow: hidden; }
+      canvas { display: block; width: 100vw; height: 100vh; }
+      p { position: absolute; inset: auto 0 45% 0; margin: 0; text-align: center; color: #c9d1d9; font: 15px system-ui, sans-serif; }
+    </style>
+  </head>
+  <body>
+    <canvas id="road"></canvas>
+    <p id="said"></p>
+    <script type="module" src="/src/road-window.ts"></script>
+  </body>
+</html>

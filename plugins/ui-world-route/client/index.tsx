@@ -4,6 +4,10 @@ import {
   type ActivityState,
   activityStateChangedEvent,
   physicsStateBatchEvent,
+  roadWindowCloseService,
+  roadWindowOpenService,
+  roadWindowState,
+  roadWindowTimetableService,
   routeOfferState,
   uiPositionObservedEvent,
   uiTerrainObservedEvent,
@@ -31,6 +35,7 @@ import { type RefObject, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { messages } from './i18n/index.ts';
 import { RouteVideoLayer } from './route-layer.ts';
+import { isRoadWindowKey, RoadWindowLink } from './road-window.ts';
 import {
   alignStretches,
   describeMeasures,
@@ -328,10 +333,28 @@ function useRouteWorld(ctx: UiContext, route: RiddenRoute) {
     } catch (error) {
       ctx.logger.error(`The road of "${route.id}" cannot be drawn`, error);
     }
+    // The road window beside the video, opened and closed by G (ADR 0162).
+    const roadWindow = new RoadWindowLink(
+      {
+        open: (request) => ctx.call(roadWindowOpenService, request),
+        timetable: (table) => ctx.call(roadWindowTimetableService, table),
+        close: () => ctx.call(roadWindowCloseService, {}),
+      },
+      route,
+      (error) => ctx.logger.warn(`The road window of "${route.id}" failed`, error),
+    );
+    const stopRoadWindow = ctx.state.watch(roadWindowState, ({ entries }) => roadWindow.view(entries.get('window')));
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!isRoadWindowKey(event)) return;
+      event.preventDefault();
+      roadWindow.toggle();
+    };
+    document.addEventListener('keydown', onKeyDown);
     let session: string | undefined;
     const stopWatching = ctx.events.subscribe(activityStateChangedEvent, ({ payload }) => {
       publisher.rideState(payload);
       session = 'sessionId' in payload ? payload.sessionId : undefined;
+      if (payload.state === 'finished') roadWindow.dispose();
     });
     // A ride that switched to this route mid-ride starts it at the distance it had (ADR 0108).
     const initial = presentation.at(Number.MAX_SAFE_INTEGER);
@@ -398,12 +421,15 @@ function useRouteWorld(ctx: UiContext, route: RiddenRoute) {
           ? 0
           : held;
     // With every physics batch the layer gets the video time as far as the presented state is known.
+    // So does the road window, the rider's distance.
     const stopBatches = ctx.events.subscribe(physicsStateBatchEvent, ({ payload }) => {
       const newest = payload.samples.at(-1)?.at;
-      if (newest === undefined || !routeLayer.open) return;
+      if (newest === undefined) return;
       const to = newest + PRESENTATION_DEFAULTS.renderDelayMs;
       const held = shownDistance;
-      routeLayer.timetable((time) => distanceOf(presentation.at(time), held), Math.min(hostNow(), to), to);
+      const distanceAt = (time: number) => distanceOf(presentation.at(time), held);
+      if (routeLayer.open) routeLayer.timetable(distanceAt, Math.min(hostNow(), to), to);
+      roadWindow.timetable(distanceAt, Math.min(hostNow(), to), to);
     });
     let nativeSaid = false;
     let outputSaid = '';
@@ -540,6 +566,9 @@ function useRouteWorld(ctx: UiContext, route: RiddenRoute) {
       stopWatching();
       stopView();
       stopBatches();
+      document.removeEventListener('keydown', onKeyDown);
+      stopRoadWindow();
+      roadWindow.dispose();
       routeLayer.dispose();
       presentation.dispose();
       view?.dispose();

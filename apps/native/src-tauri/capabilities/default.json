@@ -1,14 +1,16 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Main window: core IPC (channels); app files below $APPDATA/recordings and $APPDATA/training, settings below $APPDATA/config, read only: replacing and flushing go through the app_file_* commands (storage-files-tauri, ADR 0054); the save dialog of exported workouts (files-save-tauri, ADR 0085), whose chosen file the dialog adds to the fs scope, so no folder is allowed for it here; HTTP to the intervals.icu and Strava APIs, the relay (ADR 0079; the sign-in result and Strava's token proxy at their exact URLs, ADR 0116), their sign-in pages in the system browser and the loopback redirect server (ADR 0049). The app-local ble_*, keep_awake, ride_screenshot (ADR 0102), app_file_* and secret_* commands need no plugin permission.",
+  "description": "Main window: core IPC (channels); the road window beside the video, opened and closed from here (ADR 0162); app files below $APPDATA/recordings and $APPDATA/training, settings below $APPDATA/config, read only: replacing and flushing go through the app_file_* commands (storage-files-tauri, ADR 0054); the save dialog of exported workouts (files-save-tauri, ADR 0085), whose chosen file the dialog adds to the fs scope, so no folder is allowed for it here; HTTP to the intervals.icu and Strava APIs, the relay (ADR 0079; the sign-in result and Strava's token proxy at their exact URLs, ADR 0116), their sign-in pages in the system browser and the loopback redirect server (ADR 0049). The app-local ble_*, keep_awake, ride_screenshot (ADR 0102), app_file_* and secret_* commands need no plugin permission.",
   "windows": ["main"],
   "permissions": [
     "core:default",
+    "core:window:allow-close",
     "core:window:allow-is-fullscreen",
     "core:window:allow-set-cursor-visible",
     "core:window:allow-start-dragging",
     "core:window:allow-toggle-maximize",
+    "core:webview:allow-create-webview-window",
     "dialog:allow-save",
     {
       "identifier": "fs:allow-exists",

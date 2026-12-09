@@ -1,0 +1,14 @@
+{
+  "name": "@ridrs/plugin-world-road-window-tauri",
+  "version": "0.1.0",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "dependencies": {
+    "@ridrs/contracts": "workspace:*",
+    "@tauri-apps/api": "2.12.4"
+  }
+}

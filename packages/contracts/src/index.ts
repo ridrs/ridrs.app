@@ -537,6 +537,17 @@ export {
 } from './refine.ts';
 export { type RideSummary, rideSummarySchema, rideSummaryState } from './ride-summary.ts';
 export {
+  ROAD_WINDOW_EVENTS,
+  ROAD_WINDOW_LABEL,
+  type RoadWindowStatus,
+  type RoadWindowTimetable,
+  roadWindowCloseService,
+  roadWindowDistanceAt,
+  roadWindowOpenService,
+  roadWindowState,
+  roadWindowTimetableService,
+} from './road-window.ts';
+export {
   cardPicture,
   type RouteDownload,
   type RouteDownloader,

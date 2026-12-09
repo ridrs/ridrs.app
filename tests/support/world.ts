@@ -140,6 +140,10 @@ import {
   rideScreenshotCaptureState,
   rideScreenshotService,
   rideSummaryState,
+  roadWindowCloseService,
+  roadWindowOpenService,
+  roadWindowState,
+  roadWindowTimetableService,
   routeCancelService,
   routeDownloaderCapability,
   routeDownloadOptionsService,
@@ -349,6 +353,8 @@ const testOfferState = defineState('test.offer', testOfferSchema);
 const TEST_STATES: readonly StateDefinition[] = [
   // The native video layer (ADR 0144, 0158): no provider here, the worlds draw in their canvas.
   videoViewState,
+  // The road window (ADR 0162): a stand-in provides it where a scenario asks.
+  roadWindowState,
   appLanguageState,
   trainerShiftingState,
   trainerFreewheelState,
@@ -391,6 +397,10 @@ const TEST_STATES: readonly StateDefinition[] = [
 
 /** Services of ridrs and of the scenarios of ADR 0068. */
 const TEST_SERVICES: readonly ServiceDefinition[] = [
+  // The road window (ADR 0162): a stand-in provides it where a scenario asks.
+  roadWindowOpenService,
+  roadWindowTimetableService,
+  roadWindowCloseService,
   // The native video layer (ADR 0144, 0158): no provider here, a call rejects.
   videoViewCloseService,
   videoViewFlushService,

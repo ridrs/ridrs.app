@@ -30,14 +30,18 @@
     "state": [
       "app.language",
       "route.offer",
-      "world.video-view"
+      "world.video-view",
+      "world.road-window"
     ],
     "calls": [
       "world.video-view.open",
       "world.video-view.samples",
       "world.video-view.timetable",
       "world.video-view.flush",
-      "world.video-view.close"
+      "world.video-view.close",
+      "world.road-window.open",
+      "world.road-window.timetable",
+      "world.road-window.close"
     ]
   }
 }

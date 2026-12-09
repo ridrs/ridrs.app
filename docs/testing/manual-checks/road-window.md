@@ -1,0 +1,16 @@
+<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
+
+# Manual Check: The Road Window Beside the Video
+
+The decision: [ADR 0162](../../decisions/0162-the-road-in-3d-in-a-window-beside-the-video.md).
+
+Check on the Mac (run the app with `tauri dev`, see [getting started](../../guide/getting-started.md#the-native-app)), on mains power. Ride a GPX route with videos, such as the Ötztaler Radmarathon, with a real smart trainer or the developer companion's simulated trainer:
+
+- G opens a second window with the road in 3D; the main window keeps the focus and the video plays on.
+- The road in the window moves with the ride, smoothly, at the place the video shows (compare a bend or a junction in both).
+- The window can be moved to a second display and resized; the road fills it.
+- G in the main window, G in the road window and the window's close button each close it; G afterwards opens it again.
+- Finishing the ride closes it.
+- ⌘G and G typed into a text field do nothing to it.
+
+Record the route, the distance and anything that lags, jerks or does not match. Without a display, the calls run in `tests/features/ui/road-window.feature`.

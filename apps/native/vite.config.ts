@@ -55,5 +55,12 @@ export default defineConfig({
   build: {
     target: 'es2022',
     sourcemap: true,
+    // The road window's page (ADR 0162) beside the app's.
+    rollupOptions: {
+      input: {
+        main: fileURLToPath(new URL('index.html', import.meta.url)),
+        road: fileURLToPath(new URL('road.html', import.meta.url)),
+      },
+    },
   },
 });
