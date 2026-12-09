@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-class_name RouteTrack
 extends RefCounted
 ## The route as the rider follows it, as @ridrs/ride's `parseRouteLine` and `buildTrack` read a GPX:
 ## every track point with a position, in order; a point without an elevation takes the last one
@@ -16,12 +15,12 @@ var distances := PackedFloat64Array()
 var length := 0.0
 
 
-## The track of a GPX file; null with fewer than two points.
-static func from_gpx(path: String) -> RouteTrack:
+## Reads the track of a GPX file; false when it cannot, or with fewer than two points.
+func read_gpx(path: String) -> bool:
 	var parser := XMLParser.new()
 	if parser.open(path) != OK:
 		push_error("ridrs route: cannot read %s" % path)
-		return null
+		return false
 	var lats := PackedFloat64Array()
 	var lons := PackedFloat64Array()
 	var eles := []
@@ -62,7 +61,7 @@ static func from_gpx(path: String) -> RouteTrack:
 						var text := ele_text.strip_edges()
 						eles.append(float(text) if text.is_valid_float() else null)
 					in_point = false
-	var track := RouteTrack.new()
+	var track := self
 	var elevation := 0.0
 	for e in eles:
 		if e != null:
@@ -79,12 +78,12 @@ static func from_gpx(path: String) -> RouteTrack:
 		track.elevations.append(elevation)
 	if track.latitudes.size() < 2:
 		push_error("ridrs route: %s has fewer than two track points" % path)
-		return null
+		return false
 	track.distances.append(0.0)
 	for i in range(1, track.latitudes.size()):
 		track.distances.append(track.distances[i - 1] + track._haversine(i - 1, i))
 	track.length = track.distances[track.distances.size() - 1]
-	return track
+	return true
 
 
 func _haversine(a: int, b: int) -> float:

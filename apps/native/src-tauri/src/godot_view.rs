@@ -58,7 +58,13 @@ struct Inner {
     ready: bool,
     /// The media places the scene's files lie in, held while Godot reads them.
     held: Vec<ridrs_media::place::Held>,
+    /// When Godot was started: a picture not shown by `SHOWN_WITHIN` after it counts as failed.
+    started: Option<std::time::Instant>,
 }
+
+/// How long Godot may take to show a stable picture. Its scripts that fail to compile leave it
+/// running without one (ADR 0166).
+const SHOWN_WITHIN: std::time::Duration = std::time::Duration::from_secs(30);
 
 #[derive(Clone, Copy, Default, PartialEq, serde::Deserialize)]
 pub struct Frame {
@@ -171,6 +177,7 @@ pub async fn godot_view_start(
         inner.child = Some(child);
         inner.size = (size.width, size.height);
         inner.held = held;
+        inner.started = Some(std::time::Instant::now());
     }
     std::thread::spawn(move || {
         let Ok((stream, _)) = listener.accept() else { return };
@@ -198,6 +205,7 @@ pub fn godot_view_status(window: tauri::WebviewWindow, state: tauri::State<'_, G
     let shared = state.of(&window);
     let mut inner = shared.lock().unwrap();
     let shown = inner.host.is_some() && inner.ready;
+    let late = inner.started.is_some_and(|at| at.elapsed() > SHOWN_WITHIN);
     let Some(child) = inner.child.as_mut() else {
         return Status { state: "idle", reason: None };
     };
@@ -205,6 +213,9 @@ pub fn godot_view_status(window: tauri::WebviewWindow, state: tauri::State<'_, G
         Ok(Some(exit)) => Status { state: "failed", reason: Some(format!("Godot stopped ({exit})")) },
         Err(error) => Status { state: "failed", reason: Some(error.to_string()) },
         Ok(None) if shown => Status { state: "shown", reason: None },
+        Ok(None) if late => {
+            Status { state: "failed", reason: Some(format!("Godot showed no picture within {} s", SHOWN_WITHIN.as_secs())) }
+        }
         Ok(None) => Status { state: "starting", reason: None },
     }
 }
@@ -262,6 +273,7 @@ fn stop(window: &tauri::WebviewWindow, shared: &Arc<Mutex<Inner>>) {
         inner.ready = false;
         inner.held.clear();
         inner.frame = Frame::default();
+        inner.started = None;
         (inner.child.take(), inner.host.take())
     };
     if let Some(mut child) = child {

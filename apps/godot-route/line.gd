@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-class_name SmoothLine
 extends RefCounted
 ## The line the road is drawn along, as @ridrs/road-view's `SmoothLine` (ADR 0160): the GPX sampled
 ## every metre of its distance, its place smoothed with a Gaussian of σ 6 m and its height of σ 25 m,
@@ -7,6 +6,8 @@ extends RefCounted
 
 const SIGMA := 6.0
 const ELEVATION_SIGMA := 25.0
+const RouteTrack = preload("res://track.gd")
+
 const CHUNK := 256
 const CHUNKS := 32
 const PER_DEGREE := PI / 180.0 * RouteTrack.EARTH_RADIUS

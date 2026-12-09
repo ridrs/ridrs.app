@@ -1,10 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-class_name RouteTerrain
 extends RefCounted
 ## The terrain around a route (ADR 0163, docs/formats/ridrs-route-terrain-v1.md), as @ridrs/road-view's
 ## terrain.ts and terrain-lod.ts: Terrain-RGB tiles of Web Mercator in one PMTiles file, a tile read
 ## when it is needed; a height from the finest tile loaded that covers the place; pieces of the tile
 ## grid split while the eye is nearer than SPLIT times their size, each a GRID × GRID grid with skirts.
+
+const PMTiles = preload("res://pmtiles.gd")
+const Road = preload("res://road.gd")
+const RouteTrack = preload("res://track.gd")
 
 const TILE := 256
 const GRID := 32
@@ -24,15 +27,16 @@ var credits: Array[String] = []
 var _tiles := {}
 
 
-static func open(path: String) -> RouteTerrain:
-	var tiles := PMTiles.open(path)
-	if tiles == null:
-		return null
+## Opens a terrain file; false if it is none of version 1.
+func open(path: String) -> bool:
+	var tiles := PMTiles.new()
+	if not tiles.open(path):
+		return false
 	var meta := tiles.metadata()
 	if meta.get("format") != "ridrs-route-terrain" or int(meta.get("version", 0)) != 1 or meta.get("zooms", []).is_empty():
 		push_error("ridrs route: %s is not a ridrs route terrain of version 1" % path)
-		return null
-	var terrain := RouteTerrain.new()
+		return false
+	var terrain := self
 	terrain.file = tiles
 	for zoom in meta["zooms"]:
 		terrain.zooms.append(int(zoom["zoom"]))
@@ -46,7 +50,7 @@ static func open(path: String) -> RouteTerrain:
 		var attribution := str(source.get("attribution", ""))
 		if attribution != "" and not terrain.credits.has(attribution):
 			terrain.credits.append(attribution)
-	return terrain
+	return true
 
 
 static func tile_xy(latitude: float, longitude: float, z: int) -> Vector2:

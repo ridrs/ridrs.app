@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-class_name Road
 extends RefCounted
 ## The road and its surroundings, as @ridrs/road-view's geometry.ts: in metres, in a local frame
 ## around an origin on the route, x to the east, y up (above the origin's elevation), z to the
 ## south: Godot's own axes, a camera looking north looks along -z. Kept near the rider so 32-bit
 ## floats stay precise on a long route.
+
+const RouteTrack = preload("res://track.gd")
+const SmoothLine = preload("res://line.gd")
 
 const WIDTH := 6.0
 const EDGE_LINE_INSET := 0.25
@@ -397,90 +399,3 @@ static func camera_at(line: SmoothLine, origin: Origin, distance: float) -> Arra
 			sum += Vector3(end.x + h.x * over, end.y, end.z - h.y * over)
 	var mean := sum / LOOK_AHEAD.size()
 	return [eye, Vector3(mean.x, mean.y + LOOK_HEIGHT, mean.z)]
-
-
-## The road for the rider from `at` m on, built a slice at a time: from BEHIND m behind to
-## AHEAD + REBUILD_AFTER m ahead, its ends on the route's grid.
-class Builder:
-	var line: SmoothLine
-	var at: float
-	var origin: Origin
-	var from: float
-	var to: float
-	var structures: Structures
-	var mesh := MeshBuilder.new()
-	var cursor: float
-	var last: Section = null
-	var result: ArrayMesh = null
-
-	func _init(of: SmoothLine, distance: float, stretches: Structures) -> void:
-		line = of
-		at = distance
-		structures = stretches
-		var place := line.at(clampf(distance, 0.0, line.track.length))
-		origin = Origin.new(place[0], place[1], place[2])
-		from = maxf(0.0, floorf((distance - BEHIND) / STEP) * STEP)
-		to = minf(line.track.length, ceilf((distance + AHEAD + REBUILD_AFTER) / STEP) * STEP)
-		cursor = from
-
-	func done() -> bool:
-		return result != null
-
-	## Builds up to `metres` m more; returns how many it built.
-	func work(metres: float) -> float:
-		if result != null:
-			return 0.0
-		var start := cursor
-		var end := minf(to, start + metres)
-		var fresh: Array[Section] = []
-		for section in Road.sections(line, origin, start, end):
-			if last == null or section.distance > last.distance:
-				fresh.append(section)
-		var all: Array[Section] = []
-		if last != null:
-			all.append(last)
-		all.append_array(fresh)
-		Road._road(mesh, all, structures)
-		if not fresh.is_empty():
-			last = fresh[-1]
-		for d in Road.posts_between(start, end):
-			if d > start or start == from:
-				Road._post(mesh, Road.section_at(line, origin, d))
-		cursor = end
-		if end >= to:
-			result = mesh.build()
-		return end - start
-
-
-## The road kept around the rider, as the road view's RoadWindow: rebuilt once they moved
-## REBUILD_AFTER m from where it was built, the next one built ahead meanwhile, SLICE m a frame.
-class Ahead:
-	var line: SmoothLine
-	var structures: Structures
-	var current: Builder = null
-	var next: Builder = null
-
-	func _init(of: SmoothLine, stretches: Structures) -> void:
-		line = of
-		structures = stretches
-
-	func _valid(builder: Builder, distance: float) -> bool:
-		return builder != null and distance >= builder.at and distance - builder.at < REBUILD_AFTER
-
-	## The road for `distance`; `rebuilt` when it changed to another one.
-	func at(distance: float) -> Dictionary:
-		var rebuilt := false
-		var built := 0.0
-		if not _valid(current, distance):
-			var builder := next if next != null and _valid(next, distance) else Builder.new(line, distance, structures)
-			built += builder.work(INF)
-			current = builder
-			next = null
-			rebuilt = true
-		var next_at := current.at + REBUILD_AFTER
-		if next_at < line.track.length and (next == null or next.at != next_at):
-			next = Builder.new(line, next_at, structures)
-		if not rebuilt and next != null and not next.done():
-			built += next.work(SLICE)
-		return {"origin": current.origin, "mesh": current.result, "rebuilt": rebuilt, "built": built,
-			"from": current.from, "to": current.to}

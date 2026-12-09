@@ -12,7 +12,7 @@
 // tools/godot/Godot.app beside the checkout or beside its worktrees' folder.
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { cp, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -75,7 +75,14 @@ for (const [from, to] of [...structures.tunnels, ...structures.bridges]) distanc
 
 const folder = await mkdtemp(join(tmpdir(), 'ridrs-godot-check-'));
 const out = join(folder, 'check.json');
+// The project as the app starts it: without Godot's import cache (`.godot/`), which only a checkout
+// where Godot ran has.
+const project = join(folder, 'godot-route');
 try {
+  await cp(join(repository, 'apps/godot-route'), project, {
+    recursive: true,
+    filter: (source) => !source.split(/[\\/]/).includes('.godot'),
+  });
   execFileSync(
     godot,
     [
@@ -83,7 +90,7 @@ try {
       '--quit-after',
       '600',
       '--path',
-      join(repository, 'apps/godot-route'),
+      project,
       '--',
       `--route=${resolve(gpx as string)}`,
       ...(terrainPath ? [`--terrain=${terrainPath}`] : []),
@@ -92,6 +99,10 @@ try {
     ],
     { stdio: ['ignore', 'ignore', 'inherit'] },
   );
+  if (!existsSync(out)) {
+    console.error('Godot wrote no check: its scripts did not run (see its errors above).');
+    process.exit(1);
+  }
   const godotSays = JSON.parse(await readFile(out, 'utf8')) as {
     length: number;
     points: number;

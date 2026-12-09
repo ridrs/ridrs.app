@@ -13,6 +13,12 @@ extends Node3D
 ## `--start=<m>`, for checking. With `--check=<file.json>` it writes what the parity check compares
 ## (scripts/check-godot-route.ts) and quits.
 
+const RouteTrack = preload("res://track.gd")
+const SmoothLine = preload("res://line.gd")
+const Road = preload("res://road.gd")
+const RoadAhead = preload("res://road_ahead.gd")
+const RouteTerrain = preload("res://terrain.gd")
+
 ## Frames in a row within READY_FRAME_S, then `ridrs:ready`; READY_LATEST_S after the first
 ## timetable in any case.
 const READY_FRAMES := 30
@@ -30,7 +36,7 @@ const ALONE_SPEED := 8.0
 
 var line: SmoothLine
 var terrain: RouteTerrain
-var road: Road.Ahead
+var road: RoadAhead
 var camera: Camera3D
 var road_node: MeshInstance3D
 var plain_node: MeshInstance3D
@@ -62,14 +68,14 @@ var _settled := true
 
 func _ready() -> void:
 	var args := _args()
-	var track := RouteTrack.from_gpx(args.get("route", ""))
-	if track == null:
+	var track := RouteTrack.new()
+	if not track.read_gpx(args.get("route", "")):
 		get_tree().quit(1)
 		return
 	line = SmoothLine.new(track)
 	if args.has("terrain"):
-		terrain = RouteTerrain.open(args["terrain"])
-		if terrain == null:
+		terrain = RouteTerrain.new()
+		if not terrain.open(args["terrain"]):
 			get_tree().quit(1)
 			return
 		_far = RouteTerrain.REACH
@@ -82,7 +88,7 @@ func _ready() -> void:
 		_check(args, structures)
 		get_tree().quit()
 		return
-	road = Road.Ahead.new(line, structures)
+	road = RoadAhead.new(line, structures)
 	_alone = float(args.get("start", "0"))
 	_build_scene()
 	if EngineDebugger.is_active():

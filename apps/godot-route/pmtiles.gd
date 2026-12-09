@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-class_name PMTiles
 extends RefCounted
 ## A PMTiles v3 file read by byte ranges (https://github.com/protomaps/PMTiles/blob/main/spec/v3/spec.md):
 ## its header, its metadata and the tiles asked for, through the root and leaf directories.
@@ -19,17 +18,17 @@ var _tile_compression := 0
 var _directories := {}
 
 
-## The file at `path`; null if it is no PMTiles v3 file.
-static func open(path: String) -> PMTiles:
+## Opens the file at `path`; false if it is no PMTiles v3 file.
+func open(path: String) -> bool:
 	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null:
 		push_error("ridrs route: cannot read %s" % path)
-		return null
+		return false
 	var header := file.get_buffer(127)
 	if header.size() < 127 or header.slice(0, 7).get_string_from_ascii() != "PMTiles" or header[7] != 3:
 		push_error("ridrs route: %s is no PMTiles v3 file" % path)
-		return null
-	var tiles := PMTiles.new()
+		return false
+	var tiles := self
 	tiles._file = file
 	tiles._root_offset = header.decode_u64(8)
 	tiles._root_length = header.decode_u64(16)
@@ -39,7 +38,7 @@ static func open(path: String) -> PMTiles:
 	tiles._data_offset = header.decode_u64(56)
 	tiles._internal_compression = header[97]
 	tiles._tile_compression = header[98]
-	return tiles
+	return true
 
 
 func _read(offset: int, length: int) -> PackedByteArray:
