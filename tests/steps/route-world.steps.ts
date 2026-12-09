@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict';
 import { Given, Then } from '@cucumber/cucumber';
-import { type WorldPosition, worldPositionEvent } from '@ridrs/contracts';
+import { physicsStateBatchEvent, type WorldPosition, worldPositionEvent } from '@ridrs/contracts';
 import { waitFor, within } from '@testing-library/dom';
 import type { RidrsWorld } from '../support/world.ts';
 
@@ -10,6 +10,21 @@ import type { RidrsWorld } from '../support/world.ts';
  * The route world (plans/routen-mit-videos.md, phase 2): a ride along a route's GPX, drawn as a
  * road in 3D. Without WebGL the scenarios read what it would draw from its element's attributes.
  */
+
+Given(
+  '{string} reported the odometer at {float} m in an earlier ride',
+  async function (this: RidrsWorld, probeId: string, distance: number) {
+    const ctx = this.ensureHost().getPluginContext(probeId);
+    assert.ok(ctx, `Expected plugin "${probeId}" to be running`);
+    ctx.inputs.accept(physicsStateBatchEvent, {
+      sessionId: 'an-earlier-ride',
+      samples: [
+        { step: 1, at: ctx.clock.now() - 1000, speed: 0, distance, acceleration: 0, gradient: 0 },
+      ],
+    });
+    await this.settle();
+  },
+);
 
 Given(
   'a probe plugin {string} that reads the spatial series {string} as well',

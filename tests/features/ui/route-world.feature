@@ -29,6 +29,12 @@ Feature: A GPX route is ridden in the route world
     And the ride was requested in the world "ui-world-route/landscape" on the route "video-source-scenic/track-1"
     And eventually the route world shows the road of "Testpass", 3000 m long, at 0 m
 
+  Scenario: The route world opens after an earlier ride's physics reported
+    # The bridge hands a new subscriber the latest physics batch at once, while the world mounts.
+    Given "test-physics" reported the odometer at 500 m in an earlier ride
+    When I press "Go"
+    Then eventually the route world shows the road of "Testpass", 3000 m long, at 0 m
+
   Scenario: The gradient of the ride is the GPX's
     When I press "Go"
     # A world that loads its route only after the ride moved takes it for a switch mid-ride

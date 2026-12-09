@@ -446,6 +446,8 @@ function useRouteWorld(ctx: UiContext, route: RiddenRoute) {
       (reason) => ctx.logger.warn(`The native video layer of "${route.id}" failed: the canvas shows its videos`, reason),
     );
     const stopView = ctx.state.watch(videoViewState, ({ entries }) => routeLayer.view(entries.get('view')));
+    // Before any subscription: the bridge hands a new subscriber the latest batch at once.
+    let shownDistance = Number.NaN;
     /** The distance a presented state gives, as the frames follow it: else `held` holds. */
     const distanceOf = (shown: ReturnType<typeof presentation.at>, held: number) =>
       shown.status === 'available' && shown.sessionId === session
@@ -469,7 +471,6 @@ function useRouteWorld(ctx: UiContext, route: RiddenRoute) {
     /** Whether the layer showed the video in the last frame: the canvas then takes over at once. */
     let layerShown = false;
 
-    let shownDistance = Number.NaN;
     let shownVideo = '';
     let hint = '';
     let done = false;
