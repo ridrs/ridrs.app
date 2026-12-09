@@ -196,7 +196,11 @@ class BlockSampler:
             p = self.src.path(self.d, key)
             if p.exists():
                 with np.load(p) as f:
-                    self.cache[key] = (f["z"], float(f["x00"]), float(f["y00"]), float(f["res"]))
+                    z = f["z"]
+                    # A block cached before its source declared a nodata value keeps it: no height either.
+                    for v in self.src.extra.get("nodata", ()):
+                        z = np.where(z == v, np.nan, z).astype(np.float32)
+                    self.cache[key] = (z, float(f["x00"]), float(f["y00"]), float(f["res"]))
             else:
                 self.cache[key] = None
             if len(self.cache) > 96:
@@ -479,8 +483,10 @@ _reg(Wcs(
     name="it_tinitaly", title="TINITALY 1.1 (Italy, INGV)", kind="dtm", region="Italy", res_m=10.0, sigma_m=3.5, dsm=False, offsets=(-10, -5, 0, 5, 10),
     licence="CC BY 4.0", attribution="TINITALY 1.1, Tarquini et al. (2023), INGV, CC BY 4.0, doi:10.13127/tinitaly/1.1", status="verified",
     coverage=[(6.6, 36.6, 18.6, 47.1)], est_block_bytes=850_000, url="https://tinitaly.pi.ingv.it/TINItaly_1_1/wcs", epsg=32632, block_m=5000.0,
-    extra=dict(coverage="TINItaly_1_1__tinitaly_dem", params=[("GEOTIFF:COMPRESSION", "DEFLATE"), ("GEOTIFF:TILING", "true"),
-                                                               ("GEOTIFF:TILEWIDTH", "256"), ("GEOTIFF:TILEHEIGHT", "256")])))
+    # nodata: beyond Italy (across the Austrian border, on the Oetztaler) the WCS answers 0 m, not nodata; a coastal pixel at
+    # exactly 0 m is lost too and filled from its neighbours.
+    extra=dict(coverage="TINItaly_1_1__tinitaly_dem", nodata=(0.0,), params=[("GEOTIFF:COMPRESSION", "DEFLATE"), ("GEOTIFF:TILING", "true"),
+                                                                             ("GEOTIFF:TILEWIDTH", "256"), ("GEOTIFF:TILEHEIGHT", "256")])))
 _reg(Wcs(
     name="it_bz_dtm", title="DTM 2.5 m South Tyrol (LiDAR, Autonomous Province of Bolzano)", kind="dtm", region="South Tyrol", res_m=2.5, sigma_m=0.5,
     dsm=False, offsets=(-5, -2.5, 0, 2.5, 5), licence="CC0 1.0", attribution="DTM 2.5 m (c) Autonome Provinz Bozen - Suedtirol, CC0 1.0", status="verified",

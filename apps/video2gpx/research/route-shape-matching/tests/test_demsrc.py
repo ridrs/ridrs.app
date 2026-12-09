@@ -236,6 +236,25 @@ def test_wcs_undeclared_nodata_value_becomes_nan_and_an_all_zero_block_is_none(t
     assert src.state(tmp_path, "20000_88001") == "none"
 
 
+def test_a_cached_block_keeps_no_undeclared_nodata(tmp_path):
+    """a block cached before its source declared 0 as nodata: read, its zeros are no heights either"""
+    src = S.Wcs(name="fake_wcs", title="fake", kind="dtm", region="test", res_m=5.0, sigma_m=0.8, dsm=False, offsets=(0,), licence="test",
+                attribution="fake", status="verified", coverage=[(-10, 35, 5, 44)], est_block_bytes=1000, url="https://example.invalid/wcs",
+                epsg=25830, block_m=50.0, extra=dict(coverage="c", axes=("x", "y"), nodata=(0.0,)))
+    key = "20000_88000"
+    z = np.full((12, 12), 400, np.float32); z[:, :5] = 0                                   # as it was stored: the zeros kept
+    path = src.path(tmp_path, key)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    np.savez(path, z=z, x00=999_995.0, y00=4_400_055.0, res=5.0)
+    block = src.open(tmp_path)._block(key)
+    assert np.isnan(block[0][:, :5]).all() and (block[0][:, 5:] == 400).all()
+
+
+def test_tinitaly_answers_0_outside_italy_and_0_is_no_height():
+    """TINITALY's WCS fills a block across the Austrian border with 0 m, not nodata (Oetztaler, 2026-12-09)"""
+    assert 0.0 in S.SOURCES["it_tinitaly"].extra.get("nodata", ())
+
+
 # ------------------------------------------------------------------ estimator
 def _samples(n=1200, seed=0, canopy=True, cliff=False, dtm=True):
     """a road: flat, a 6 % climb, flat (5 m grid); Copernicus DSM with canopy (only ever too high) and, on a 'cliff' stretch, void-filled pixels
