@@ -21,8 +21,8 @@ const GROUND_BELOW := 0.05
 const LINE_ABOVE := 0.01
 const POST_EVERY := 1000.0
 const EYE_HEIGHT := 1.6
-## m the eye rides right of the road's centre: 0.65 m in from its right edge, a cyclist's line.
-const RIDER_SIDE := 2.35
+## m the eye rides right of the road's centre: 1.2 m in from its right edge, a cyclist's line inside the edge line.
+const RIDER_SIDE := 1.8
 const LOOK_AHEAD := [20, 25, 30, 35, 40, 45, 50, 55, 60, 65]
 const LOOK_HEIGHT := 1.2
 const STEP := 2

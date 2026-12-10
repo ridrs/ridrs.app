@@ -43,8 +43,8 @@ export const ROAD = Object.freeze({
   postEvery: 1000,
   /** m the eye is above the road. */
   eyeHeight: 1.6,
-  /** m the eye rides right of the road's centre: 0.65 m in from its right edge, a cyclist's line. */
-  riderSide: 2.35,
+  /** m the eye rides right of the road's centre: 1.2 m in from its right edge, a cyclist's line inside the edge line. */
+  riderSide: 1.8,
   /** m ahead of the eye the camera looks at, every 5 m, averaged so curves turn the view softly. */
   lookAhead: [20, 25, 30, 35, 40, 45, 50, 55, 60, 65] as readonly number[],
   /** m above the road at the points the camera looks at. */

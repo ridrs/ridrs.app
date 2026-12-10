@@ -105,7 +105,7 @@ describe('the camera', () => {
     const { eye, target } = cameraAt(TESTPASS, ORIGIN, 1000);
     expect(eye[1]).toBeCloseTo(75 + ROAD.eyeHeight, 6);
     expect(eye[2]).toBeCloseTo(-1000, 1);
-    // Due north, right is east: the eye and the point it looks at lie 2.35 m east of the centre.
+    // Due north, right is east: the eye and the point it looks at lie 1.8 m east of the centre.
     expect(eye[0]).toBeCloseTo(ROAD.riderSide, 6);
     expect(target[0]).toBeCloseTo(ROAD.riderSide, 6);
     expect(target[2]).toBeCloseTo(-1042.5, 1);

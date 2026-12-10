@@ -24,7 +24,7 @@ Feature: The road of a GPX route is smooth
 
   Scenario: The rider rides on the right, in a cyclist's line
     When the rider rides from 0 m to 950 m at 8 m/s, 60 frames a second
-    Then on the straights and in the curve the eye stays 0.5 to 0.8 m from the road's right edge
+    Then on the straights and in the curve the eye stays 1.0 to 1.4 m from the road's right edge
     And the view looks ahead along the right side of the road, not across it
 
   Scenario: The view turns into the curve without jerks
