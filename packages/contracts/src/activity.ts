@@ -15,6 +15,11 @@ export const rideWorldSchema = z
     landscape: z.string().regex(/^[^/\s]+\/[^/\s]+$/),
     /** The route within that world, as the landscape names it. */
     route: z.string().min(1).optional(),
+    /**
+     * m along the route where the ride joins it, as a turn onto another video joins it at a
+     * junction (ADR 0169); absent means its start.
+     */
+    entry: z.number().nonnegative().optional(),
   })
   .strict();
 

@@ -10,6 +10,7 @@
 export * from './climbs.ts';
 export * from './control.ts';
 export * from './folder.ts';
+export * from './junctions.ts';
 export * from './package.ts';
 export * from './plausible-track.ts';
 export * from './refined-video.ts';

@@ -45,7 +45,7 @@ import { CurrentSegmentView, useWorkoutSegment, WorkoutProgressRing } from './cu
 import { Gauge } from './gauge.tsx';
 import { HUD_LABEL, HUD_PANEL_GLASS, HUD_UNIT } from './hud-style.ts';
 import { messages } from './i18n/index.ts';
-import { useRideRoute, useTrack } from './ride-route.ts';
+import { useRideEntry, useRideRoute, useTrack } from './ride-route.ts';
 import { RouteBoxView } from './route-box.tsx';
 import {
   cadenceScale,
@@ -422,6 +422,7 @@ function RideFactsView({ ctx }: { readonly ctx: UiContext }) {
   const language = useLanguage(ctx);
   const athlete = useAthlete(ctx);
   const offer = useRideRoute(ctx);
+  const entry = useRideEntry(ctx);
   const track = useTrack(offer);
   const workout = useWorkoutSegment(ctx, athlete.ftp);
   const [state, setState] = useState<PhysicsState>();
@@ -488,6 +489,7 @@ function RideFactsView({ ctx }: { readonly ctx: UiContext }) {
         terrainPreview={terrainPreview}
         language={language}
         text={text}
+        entry={entry}
       />
     </section>
   );

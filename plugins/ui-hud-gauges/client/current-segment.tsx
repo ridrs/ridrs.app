@@ -673,9 +673,12 @@ export function CurrentSegmentView({
   terrainPreview,
   language,
   text,
+  entry = 0,
 }: {
   readonly workout: WorkoutSegmentState;
   readonly offer: RouteOffer | undefined;
+  /** m along the route where the ride joined it (ADR 0169). */
+  readonly entry?: number;
   readonly track: readonly TrackPosition[] | undefined;
   readonly state: PhysicsState | undefined;
   readonly position: WorldPosition | undefined;
@@ -684,7 +687,7 @@ export function CurrentSegmentView({
   readonly text: Messages;
 }) {
   const measured = useMemo(() => (track ? measureTrack(track) : undefined), [track]);
-  const offset = useTrackOffset(measured, position);
+  const offset = useTrackOffset(measured, position, entry);
   const points = useMemo(
     () => elevationPointsOf(track, offer, terrainPreview),
     [track, offer, terrainPreview],

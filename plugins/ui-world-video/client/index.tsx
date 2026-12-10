@@ -3,6 +3,7 @@
 import {
   type ActivityState,
   activityStateChangedEvent,
+  activityWorldRequestedEvent,
   physicsStateBatchEvent,
   routeOfferState,
   uiPositionObservedEvent,
@@ -17,7 +18,7 @@ import {
 import { createPhysicsPresentation, PRESENTATION_DEFAULTS } from '@ridrs/presentation';
 import type { UiComponent, UiContext } from '@ridrs/ui-sdk';
 import { useMessages } from '@ridrs/ui-sdk/react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   canDecode,
   FramePlayer,
@@ -30,6 +31,7 @@ import {
 } from '@ridrs/video-playback';
 import { createRoot } from 'react-dom/client';
 import { isPqBt2020 } from './hdr.ts';
+import { type Choice, type JunctionCard, JunctionChoice, STAY } from './junction-choice.ts';
 import { createHdrRenderer, type HdrRenderer } from './hdr-renderer.ts';
 import { messages } from './i18n/index.ts';
 import { NativeVideoFeed } from './native-feed.ts';
@@ -40,6 +42,7 @@ import { RefinedFramePlayer, stretchSource } from './refined-player.ts';
 import { buildTimetable } from './timetable.ts';
 import type { Track } from './track.ts';
 import { VideoOutput } from './video-output.ts';
+import { Preloads, type TurnTarget, useTurns } from './turns.ts';
 import { WorldPublisher } from './world-publisher.ts';
 
 /** ms between the physics' samples: the timetable asks the video time at each (ADR 0144). */
@@ -75,6 +78,11 @@ function routeOf(ctx: UiContext, state: ActivityState): string | undefined {
     : undefined;
 }
 
+/** m along the ride's route where the ride joined it: at a junction (ADR 0169), else its start. */
+function entryOf(state: ActivityState): number {
+  return 'world' in state ? (state.world?.entry ?? 0) : 0;
+}
+
 type Loaded =
   | { readonly status: 'loading' }
   | { readonly status: 'failed'; readonly message: string }
@@ -86,10 +94,21 @@ type Loaded =
       readonly video: RemoteVideo;
     };
 
+type LoadedRoute = {
+  route: VideoRoute;
+  track: Track;
+  repairs: readonly Repair[];
+  videoTime: VideoTime;
+  video: RemoteVideo;
+};
+
+/** The route a rider is about to turn onto, opened ahead (ADR 0169). */
+const preloads = new Preloads<LoadedRoute>();
+
 async function loadRoute(
   id: string,
   files: Readonly<Record<string, string>> | undefined,
-): Promise<{ route: VideoRoute; track: Track; repairs: readonly Repair[]; videoTime: VideoTime; video: RemoteVideo }> {
+): Promise<LoadedRoute> {
   if (!files) {
     throw new Error(`The route "${id}" is not downloaded`);
   }
@@ -139,23 +158,31 @@ function useRouteFiles(ctx: UiContext, id: string | undefined): RouteFiles | und
 }
 
 /** The ride's route, once the activity state names one, its track and its video time. */
-function useRoute(ctx: UiContext): { readonly id: string | undefined; readonly loaded: Loaded } {
+function useRoute(ctx: UiContext): { readonly id: string | undefined; readonly entry: number; readonly loaded: Loaded } {
   const [id, setId] = useState<string>();
+  const [entry, setEntry] = useState(0);
   const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' });
   const routeFiles = useRouteFiles(ctx, id);
   useEffect(
-    () => ctx.events.subscribe(activityStateChangedEvent, ({ payload }) => setId(routeOf(ctx, payload))),
+    () =>
+      ctx.events.subscribe(activityStateChangedEvent, ({ payload }) => {
+        setId(routeOf(ctx, payload));
+        setEntry(entryOf(payload));
+      }),
     [ctx],
   );
   useEffect(() => {
     // Not before the app state told about this route's files.
     if (id === undefined || routeFiles?.route !== id) {
+      // No ride in this world: nothing opened ahead is needed.
+      if (id === undefined) preloads.drop();
       return undefined;
     }
     let current = true;
     let opened: RemoteVideo | undefined;
     setLoaded({ status: 'loading' });
-    loadRoute(id, routeFiles.files).then(
+    // A route the rider turns onto was opened ahead; any other opened ahead is not needed.
+    (preloads.take(id) ?? loadRoute(id, routeFiles.files)).then(
       ({ repairs, ...route }) => {
         opened = route.video;
         if (!current) {
@@ -184,7 +211,7 @@ function useRoute(ctx: UiContext): { readonly id: string | undefined; readonly l
       opened?.close();
     };
   }, [ctx, id, routeFiles]);
-  return { id, loaded };
+  return { id, entry, loaded };
 }
 
 /**
@@ -192,7 +219,15 @@ function useRoute(ctx: UiContext): { readonly id: string | undefined; readonly l
  * render clock it shows the video frame at the presented distance (ADR 0061) and tells the host
  * the terrain ahead and where the rider is, all from the route's GPX track.
  */
-function useVideoWorld(ctx: UiContext, route: VideoRoute, track: Track, videoTime: VideoTime, video: RemoteVideo) {
+function useVideoWorld(
+  ctx: UiContext,
+  route: VideoRoute,
+  track: Track,
+  videoTime: VideoTime,
+  video: RemoteVideo,
+  entry: number,
+  choice: JunctionChoice,
+) {
   const canvas = useRef<HTMLCanvasElement>(null);
   /** A canvas of its own: once it has a WebGPU context it can have no 2D one (ADR 0091). */
   const hdrCanvas = useRef<HTMLCanvasElement>(null);
@@ -205,6 +240,8 @@ function useVideoWorld(ctx: UiContext, route: VideoRoute, track: Track, videoTim
   const area = useRef<HTMLDivElement>(null);
   /** "Skip intro" of the clock of the current video; a no-op before it exists. */
   const skip = useRef<() => void>(() => {});
+  /** The card of the next junction (ADR 0169). */
+  const [card, setCard] = useState<JunctionCard>({ phase: 'none' });
 
   useEffect(() => {
     const presentation = createPhysicsPresentation(ctx.events);
@@ -307,8 +344,9 @@ function useVideoWorld(ctx: UiContext, route: VideoRoute, track: Track, videoTim
       session = 'sessionId' in payload ? payload.sessionId : undefined;
     });
     const initial = presentation.at(Number.MAX_SAFE_INTEGER);
+    // The odometer at the route's 0 m: a route joined at a junction lies `entry` m behind it.
     const startDistance =
-      initial.status === 'available' && initial.sessionId === session ? initial.distance : 0;
+      (initial.status === 'available' && initial.sessionId === session ? initial.distance : 0) - entry;
     publisher.mount(startDistance);
 
     /** The distance from the route's start a presented state gives, as the canvas follows it: else `held` holds. */
@@ -455,6 +493,17 @@ function useVideoWorld(ctx: UiContext, route: VideoRoute, track: Track, videoTim
         ctx.logger.error(`The video of "${route.id}" stopped`, player.error);
       }
       setFinished((routeDistance ?? 0) >= track.length);
+      // The junction ahead, and the turn when the rider passed one with another way chosen.
+      if (routeDistance !== undefined && shown.status === 'available' && shown.sessionId === session) {
+        const { card: next, turn, passed } = choice.update(routeDistance, shown.speed);
+        setCard(next);
+        // Passed staying on this route: the way opened ahead is not needed.
+        if (passed && !turn) preloads.drop();
+        if (turn) {
+          ctx.logger.info(`The ride turns onto "${turn.title}" at ${routeDistance.toFixed(0)} m, joining it at ${turn.entry.toFixed(0)} m`);
+          ctx.events.publish(activityWorldRequestedEvent, { world: { ...turn.world, entry: turn.entry } });
+        }
+      }
     });
     return () => {
       disposed = true;
@@ -472,12 +521,12 @@ function useVideoWorld(ctx: UiContext, route: VideoRoute, track: Track, videoTim
       player.close();
       renderer?.destroy();
     };
-  }, [ctx, route, track, videoTime, video]);
+  }, [ctx, route, track, videoTime, video, entry, choice]);
 
   // Where the layer shows the video, the page is transparent down to it.
   useEffect(() => (native && area.current ? seeThrough(area.current) : undefined), [native]);
 
-  return { area, canvas, hdrCanvas, hdr, native, finished, intro, skipIntro: () => skip.current() };
+  return { area, canvas, hdrCanvas, hdr, native, finished, intro, card, skipIntro: () => skip.current() };
 }
 
 const OVERLAY = {
@@ -509,15 +558,29 @@ function VideoWorld({
   track,
   videoTime,
   video,
+  entry,
+  choice,
+  targets,
 }: {
   readonly ctx: UiContext;
   readonly route: VideoRoute;
   readonly track: Track;
   readonly videoTime: VideoTime;
   readonly video: RemoteVideo;
+  readonly entry: number;
+  readonly choice: JunctionChoice;
+  readonly targets: ReadonlyMap<string, TurnTarget>;
 }) {
   const text = useMessages(ctx, messages);
-  const { area, canvas, hdrCanvas, hdr, native, finished, intro, skipIntro } = useVideoWorld(ctx, route, track, videoTime, video);
+  const { area, canvas, hdrCanvas, hdr, native, finished, intro, card, skipIntro } = useVideoWorld(
+    ctx,
+    route,
+    track,
+    videoTime,
+    video,
+    entry,
+    choice,
+  );
   const shown = { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' } as const;
   return (
     <div
@@ -555,13 +618,111 @@ function VideoWorld({
           {text.complete}
         </div>
       ) : null}
+      <JunctionCardView ctx={ctx} card={card} choice={choice} targets={targets} />
+    </div>
+  );
+}
+
+/** The card of a junction: a pill of glass per way, as the ride's own buttons (AGENTS.md, rule 12). */
+const JUNCTION_CSS = `
+.vw-junction { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); display: flex;
+  gap: 12px; padding: 12px; border-radius: var(--ridrs-radius-pill); background: rgb(11 18 32 / .55); }
+.vw-junction button { height: 56px; padding: 0 20px; border: 0; border-radius: var(--ridrs-radius-pill);
+  background: var(--ridrs-card-quiet); box-shadow: var(--ridrs-edge), var(--ridrs-shadow);
+  color: var(--ridrs-text); font: 600 16px var(--ridrs-font-text); cursor: pointer; white-space: nowrap; }
+.vw-junction button[aria-pressed="true"] { background: var(--ridrs-accent); color: var(--ridrs-accent-text); }
+.vw-junction .vw-km { margin-left: 8px; font-weight: 500; opacity: .8; }
+`;
+
+const ARROWS = { left: '←', straight: '↑', right: '→' } as const;
+
+/**
+ * The ways at the junction ahead (ADR 0169, T5): when the card shows, the focus goes onto
+ * "Straight on" once; the arrows move it between the ways, and the focused way is the chosen one;
+ * Back leaves the card and rides straight on, giving the focus back. From 50 m ahead the card
+ * shows the chosen way alone. The way chosen is opened ahead, so that its video is there at the
+ * junction.
+ */
+function JunctionCardView({
+  ctx,
+  card,
+  choice,
+  targets,
+}: {
+  readonly ctx: UiContext;
+  readonly card: JunctionCard;
+  readonly choice: JunctionChoice;
+  readonly targets: ReadonlyMap<string, TurnTarget>;
+}) {
+  const text = useMessages(ctx, messages);
+  const stay = useRef<HTMLButtonElement>(null);
+  const at = card.phase === 'none' ? undefined : card.at;
+  const choosing = card.phase === 'choosing';
+  const chosen = card.phase === 'none' ? undefined : card.chosen;
+  // The focus goes onto Straight on once per junction; Back, and the choice holding, give it back
+  // where it was, so that it never stays on a way that can no longer be chosen.
+  useEffect(() => {
+    if (at === undefined || !choosing) return undefined;
+    const before = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
+    const group = stay.current?.parentElement;
+    stay.current?.focus();
+    const stopBack = ctx.onBack(() => {
+      choice.dismiss();
+      before?.focus();
+    });
+    return () => {
+      stopBack();
+      if (group?.contains(document.activeElement)) before?.focus();
+    };
+  }, [ctx, at, choosing, choice]);
+  // The way chosen is opened ahead; choosing to stay closes it. Once the card is gone, the turn
+  // or the pass decides (`useVideoWorld`).
+  useEffect(() => {
+    if (chosen === undefined) return;
+    const target = chosen === STAY ? undefined : targets.get(chosen);
+    const route = target?.world.route;
+    if (!target || route === undefined) {
+      preloads.drop();
+      return;
+    }
+    preloads.open(route, () => loadRoute(route, target.files));
+  }, [chosen, targets]);
+  if (card.phase === 'none') return null;
+  const pick = (way: Choice) => choice.choose(way);
+  return (
+    <div className="vw-junction" data-testid="junction-card" data-phase={card.phase} role="group" aria-label={text.junction}>
+      <style>{JUNCTION_CSS}</style>
+      {card.choices.map((way) => {
+        const option = way === STAY ? undefined : card.options.get(way);
+        const label = option ? `${ARROWS[option.side]} ${option.title}` : `${ARROWS.straight} ${text.straightOn}`;
+        return (
+          <button
+            key={way}
+            ref={way === STAY ? stay : undefined}
+            type="button"
+            data-testid={`junction-${way === STAY ? 'stay' : way}`}
+            aria-pressed={way === card.chosen}
+            disabled={card.phase === 'locked'}
+            onFocus={() => pick(way)}
+            onClick={() => pick(way)}
+          >
+            {label}
+            {option ? <span className="vw-km">{text.km((option.remaining / 1000).toFixed(1))}</span> : null}
+          </button>
+        );
+      })}
     </div>
   );
 }
 
 function VideoLandscapeView({ ctx }: { readonly ctx: UiContext }) {
   const text = useMessages(ctx, messages);
-  const { id, loaded } = useRoute(ctx);
+  const { id, entry, loaded } = useRoute(ctx);
+  const { junctions, usable } = useTurns(ctx, `${ctx.pluginId}/${LANDSCAPE}`, id);
+  // A choice per route: a route turned onto starts with its own junctions.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: one per route
+  const choice = useMemo(() => new JunctionChoice(), [id]);
+  useEffect(() => choice.set(junctions, (offer) => usable.get(offer)), [choice, junctions, usable]);
   // Another world's ride, or a free ride: this landscape shows and tells nothing.
   if (id === undefined) {
     return null;
@@ -578,7 +739,16 @@ function VideoLandscapeView({ ctx }: { readonly ctx: UiContext }) {
     );
   }
   return (
-    <VideoWorld ctx={ctx} route={loaded.route} track={loaded.track} videoTime={loaded.videoTime} video={loaded.video} />
+    <VideoWorld
+      ctx={ctx}
+      route={loaded.route}
+      track={loaded.track}
+      videoTime={loaded.videoTime}
+      video={loaded.video}
+      entry={entry}
+      choice={choice}
+      targets={usable}
+    />
   );
 }
 

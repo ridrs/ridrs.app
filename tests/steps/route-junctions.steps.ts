@@ -1,0 +1,197 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+// ADR 0169: the junctions of the video routes on the device (route-junctions.feature).
+
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Given, Then, When } from '@cucumber/cucumber';
+import { type RouteJunction, type RouteOffer, routeOfferState } from '@ridrs/contracts';
+import { EARTH_RADIUS } from '@ridrs/ride';
+import type { RidrsWorld } from '../support/world.ts';
+import { useRealPlugins } from './devices-and-metrics.steps.ts';
+
+const MEDIA_DIR_ENV = 'RIDRS_MEDIA_DIR';
+const ORIGIN = { latitude: 44.7, longitude: 5.4 };
+
+interface ProbeRoutes {
+  readonly probe: string;
+  readonly media: string;
+  /** The offers the probe source sets when it starts. */
+  readonly offers: Map<string, RouteOffer>;
+  /** The stored index's time of change after the first start. */
+  indexChanged?: number;
+}
+
+const probes = new WeakMap<RidrsWorld, ProbeRoutes>();
+
+function probeOf(world: RidrsWorld): ProbeRoutes {
+  const probe = probes.get(world);
+  assert.ok(probe, 'Expected the probe source of the route junctions');
+  return probe;
+}
+
+/** A GPX track along straight lines given in m east and north of the origin, a point every 10 m at 5 m/s. */
+function straightGpx(from: readonly [number, number], to: readonly [number, number]): string {
+  const steps = Math.max(1, Math.round(Math.hypot(to[0] - from[0], to[1] - from[1]) / 10));
+  const start = Date.parse('2026-06-01T08:00:00Z');
+  const points = Array.from({ length: steps + 1 }, (_, s) => {
+    const x = from[0] + ((to[0] - from[0]) * s) / steps;
+    const y = from[1] + ((to[1] - from[1]) * s) / steps;
+    const latitude = ORIGIN.latitude + (y / EARTH_RADIUS) * (180 / Math.PI);
+    const longitude =
+      ORIGIN.longitude +
+      (x / (EARTH_RADIUS * Math.cos((ORIGIN.latitude * Math.PI) / 180))) * (180 / Math.PI);
+    const time = new Date(start + s * 2000).toISOString();
+    return `<trkpt lat="${latitude.toFixed(7)}" lon="${longitude.toFixed(7)}"><ele>500</ele><time>${time}</time></trkpt>`;
+  });
+  return `<?xml version="1.0"?><gpx version="1.1" creator="ridrs tests"><trk><trkseg>${points.join('')}</trkseg></trk></gpx>`;
+}
+
+const CONTROL = `<?xml version="1.0" encoding="utf-8"?>
+<gpx-import><name>Probe</name><video-file-path>video.mp4</video-file-path><gpx-file-path>track.gpx</gpx-file-path><framerate>30</framerate><start-frame>1</start-frame></gpx-import>`;
+
+function videoOffer(probe: string, id: string, ready: boolean): RouteOffer {
+  return {
+    id: `${probe}/${id}`,
+    kind: 'video',
+    title: id,
+    distance: 4000,
+    ascent: 0,
+    tags: {},
+    availability: ready ? { state: 'ready', files: {} } : { state: 'fetchable', size: 1000 },
+    world: { landscape: 'ui-world-video/landscape', route: id },
+  };
+}
+
+function writeRoute(
+  probe: ProbeRoutes,
+  id: string,
+  from: [number, number],
+  to: [number, number],
+): RouteOffer {
+  const folder = join(probe.media, 'videos', probe.probe, id);
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, 'route.xml'), CONTROL);
+  writeFileSync(join(folder, 'track.gpx'), straightGpx(from, to));
+  writeFileSync(join(folder, 'video.mp4'), new Uint8Array(64));
+  return videoOffer(probe.probe, id, true);
+}
+
+const junctionsOf = (world: RidrsWorld, key: string) =>
+  world.ensureHost().getState('route.junctions').get(key) as
+    | { junctions: RouteJunction[] }
+    | undefined;
+
+Given(
+  'the route junctions are kept by {string} for the routes of the probe source {string}',
+  async function (this: RidrsWorld, plugin: string, probe: string) {
+    await useRealPlugins(this, [plugin, 'storage-media-node']);
+    const media = mkdtempSync(join(tmpdir(), 'ridrs-media-'));
+    this.setEnv(MEDIA_DIR_ENV, media);
+    const state: ProbeRoutes = { probe, media, offers: new Map() };
+    probes.set(this, state);
+    await this.writeProbePluginFolder({
+      folder: probe,
+      id: probe,
+      types: ['transport'],
+      state: { owns: [routeOfferState.id] },
+    });
+    this.getBehavior(probe).onStart.push((ctx) => {
+      for (const [key, offer] of state.offers) ctx.state.set(routeOfferState, key, offer);
+    });
+    this.useMemoryStorage();
+  },
+);
+
+const POINT = '{int} m east {int} m north';
+
+Given(
+  `the probe source has the video route {string} from ${POINT} to ${POINT}`,
+  function (this: RidrsWorld, id: string, x0: number, y0: number, x1: number, y1: number) {
+    const probe = probeOf(this);
+    const offer = writeRoute(probe, id, [x0, y0], [x1, y1]);
+    probe.offers.set(offer.id, offer);
+  },
+);
+
+Given(
+  'the probe source offers the video route {string} for download only',
+  function (this: RidrsWorld, id: string) {
+    const probe = probeOf(this);
+    const offer = videoOffer(probe.probe, id, false);
+    probe.offers.set(offer.id, offer);
+  },
+);
+
+When(
+  `the probe source gets the video route {string} from ${POINT} to ${POINT}`,
+  async function (this: RidrsWorld, id: string, x0: number, y0: number, x1: number, y1: number) {
+    const probe = probeOf(this);
+    const offer = writeRoute(probe, id, [x0, y0], [x1, y1]);
+    probe.offers.set(offer.id, offer);
+    this.ensureHost().getPluginContext(probe.probe)?.state.set(routeOfferState, offer.id, offer);
+    await this.flushState();
+  },
+);
+
+When(
+  'the probe source removes the video route {string}',
+  async function (this: RidrsWorld, id: string) {
+    const probe = probeOf(this);
+    const key = `${probe.probe}/${id}`;
+    rmSync(join(probe.media, 'videos', probe.probe, id), { recursive: true, force: true });
+    probe.offers.delete(key);
+    this.ensureHost().getPluginContext(probe.probe)?.state.remove(routeOfferState, key);
+    await this.flushState();
+  },
+);
+
+Then(
+  'the route {string} has a junction at {int} m onto {string} leaving to the {word}, joined at {int} m',
+  async function (
+    this: RidrsWorld,
+    key: string,
+    at: number,
+    onto: string,
+    side: string,
+    entry: number,
+  ) {
+    const matches = () =>
+      (junctionsOf(this, key)?.junctions ?? []).some(
+        (junction) =>
+          Math.abs(junction.at - at) <= 10 &&
+          junction.options.some(
+            (option) =>
+              option.offer === onto && option.side === side && Math.abs(option.entry - entry) <= 10,
+          ),
+      );
+    await this.waitForIo(
+      matches,
+      `a junction of "${key}" at ${at} m onto "${onto}", not ${JSON.stringify(junctionsOf(this, key))}`,
+    );
+    const index = join(probeOf(this).media, 'videos', 'route-junctions.json');
+    probeOf(this).indexChanged ??= statSync(index).mtimeMs;
+  },
+);
+
+Then('the route {string} has no junctions', async function (this: RidrsWorld, key: string) {
+  await this.waitForIo(
+    () => junctionsOf(this, key)?.junctions.length === 0,
+    `"${key}" without junctions, not ${JSON.stringify(junctionsOf(this, key))}`,
+  );
+});
+
+Then('the route {string} is not in the junctions', async function (this: RidrsWorld, key: string) {
+  await this.waitForIo(
+    () => junctionsOf(this, key) === undefined,
+    `"${key}" to be left out of the junctions`,
+  );
+});
+
+Then('the stored junction index was not written again', function (this: RidrsWorld) {
+  const probe = probeOf(this);
+  const index = join(probe.media, 'videos', 'route-junctions.json');
+  assert.equal(statSync(index).mtimeMs, probe.indexChanged);
+});

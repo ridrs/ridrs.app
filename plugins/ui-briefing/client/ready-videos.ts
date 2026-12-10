@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { RouteOffer } from '@ridrs/contracts';
+import { type RouteJunction, type RouteOffer, routeJunctionsState } from '@ridrs/contracts';
 import type { UiContext } from '@ridrs/ui-sdk';
+import { useStateEntries } from '@ridrs/ui-sdk/react';
 import { loadDownloadedRoute, prepareVideo } from '@ridrs/video-playback';
 import { useEffect } from 'react';
 
@@ -17,12 +18,31 @@ export function videosOnDevice(
 }
 
 /**
+ * The videos a ride on a video route can turn onto at its junctions (ADR 0169), in the order of
+ * the junctions: those on the device, each once.
+ */
+export function turnTargetsOnDevice(
+  junctions: readonly RouteJunction[],
+  offers: readonly RouteOffer[],
+): [string, Readonly<Record<string, string>>][] {
+  const keys = [...new Set(junctions.flatMap(({ options }) => options.map((option) => option.offer)))];
+  return keys.flatMap((key) => {
+    const availability = offers.find(({ id }) => id === key)?.availability;
+    return availability?.state === 'ready' && availability.files ? [[key, availability.files] as [string, Record<string, string>]] : [];
+  });
+}
+
+/**
  * Readies the videos of the chosen route on the device while the briefing is open (ADR 0161): a
  * video downloaded from YouTube gets its fragment index read, so that the ride starts with it.
- * One after the other, in the order of the route; again for a video that came since.
+ * One after the other, in the order of the route; again for a video that came since. Then the
+ * videos the ride can turn onto at the route's junctions (ADR 0169): a way is offered only once
+ * its video is readied.
  */
 export function useReadiedVideos(ctx: UiContext, offer: RouteOffer | undefined, offers: readonly RouteOffer[]): void {
-  const signature = JSON.stringify(videosOnDevice(offer, offers));
+  const junctions = useStateEntries(ctx, routeJunctionsState);
+  const turns = offer ? (junctions.get(offer.id)?.junctions ?? []) : [];
+  const signature = JSON.stringify([...videosOnDevice(offer, offers), ...turnTargetsOnDevice(turns, offers)]);
   useEffect(() => {
     const videos = JSON.parse(signature) as [string, Record<string, string>][];
     let current = true;

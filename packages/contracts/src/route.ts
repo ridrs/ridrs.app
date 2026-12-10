@@ -163,6 +163,41 @@ export type RouteOffer = z.infer<typeof routeOfferSchema>;
  */
 export const routeOfferState = defineState('route.offer', routeOfferSchema);
 
+/**
+ * A place on a video route where another video route on the device can be turned onto (ADR 0169):
+ * `at` m along this route; each option names the other route's offer, the m along it where the
+ * rider joins it, the side it leaves to and the m of it left from there.
+ */
+export const routeJunctionSchema = z
+  .object({
+    at: z.number().nonnegative(),
+    options: z
+      .array(
+        z
+          .object({
+            offer: routeOfferSchema.shape.id,
+            entry: z.number().nonnegative(),
+            side: z.enum(['left', 'right', 'straight']),
+            remaining: z.number().nonnegative(),
+          })
+          .strict(),
+      )
+      .min(1),
+  })
+  .strict();
+
+export type RouteJunction = z.infer<typeof routeJunctionSchema>;
+
+/**
+ * The junctions of every video route on the device, by its offer's key (ADR 0169), in their order
+ * along it: kept by `route-junctions`, found from the routes' tracks. A route without junctions
+ * has an empty list.
+ */
+export const routeJunctionsState = defineState(
+  'route.junctions',
+  z.object({ junctions: z.array(routeJunctionSchema) }).strict(),
+);
+
 const routeKeyRequest = z.object({ key: routeOfferSchema.shape.id }).strict();
 
 /**

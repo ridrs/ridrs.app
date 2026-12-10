@@ -1,0 +1,63 @@
+Feature: Every video route on the device knows where others can be turned onto
+  A rider on a video route can turn onto another video route at a junction (ADR 0169). No one
+  keeps a list: every video route on the device whose track is there takes part by itself. Its
+  junctions are found from the tracks' geometry, where another track crosses it, forks off a
+  road they shared or starts on it, and are kept as the app state `route.junctions` by the
+  offer's key. A route ridden against this one, or with less than 1 km left after the junction,
+  is no junction. The index is kept in the media place, so that a start with the same routes
+  finds nothing again.
+
+  Here the media folder is real; a probe source offers the routes in it, each a straight road.
+
+  Background:
+    Given the route junctions are kept by "route-junctions" for the routes of the probe source "probe-routes"
+
+  Scenario: Two routes that cross know their junction
+    Given the probe source has the video route "east" from 0 m east 0 m north to 4000 m east 0 m north
+    And the probe source has the video route "north" from 2000 m east -2000 m north to 2000 m east 2000 m north
+    When the host has started
+    Then the route "probe-routes/east" has a junction at 2000 m onto "probe-routes/north" leaving to the left, joined at 2000 m
+    And the route "probe-routes/north" has a junction at 2000 m onto "probe-routes/east" leaving to the right, joined at 2000 m
+
+  Scenario: A route ridden the other way is no junction
+    Given the probe source has the video route "east" from 0 m east 0 m north to 4000 m east 0 m north
+    And the probe source has the video route "west" from 4000 m east 0 m north to 0 m east 0 m north
+    When the host has started
+    Then the route "probe-routes/east" has no junctions
+    And the route "probe-routes/west" has no junctions
+
+  Scenario: A route with less than 1 km left after the junction is no junction
+    Given the probe source has the video route "east" from 0 m east 0 m north to 4000 m east 0 m north
+    And the probe source has the video route "short" from 2000 m east -2000 m north to 2000 m east 800 m north
+    When the host has started
+    Then the route "probe-routes/east" has no junctions
+
+  Scenario: A route that is not on the device takes no part
+    Given the probe source has the video route "east" from 0 m east 0 m north to 4000 m east 0 m north
+    And the probe source offers the video route "north" for download only
+    When the host has started
+    Then the route "probe-routes/east" has no junctions
+    And the route "probe-routes/north" is not in the junctions
+
+  Scenario: A new download brings its junctions
+    Given the probe source has the video route "east" from 0 m east 0 m north to 4000 m east 0 m north
+    And the host has started
+    When the probe source gets the video route "north" from 2000 m east -2000 m north to 2000 m east 2000 m north
+    Then the route "probe-routes/east" has a junction at 2000 m onto "probe-routes/north" leaving to the left, joined at 2000 m
+
+  Scenario: A removed route takes its junctions along
+    Given the probe source has the video route "east" from 0 m east 0 m north to 4000 m east 0 m north
+    And the probe source has the video route "north" from 2000 m east -2000 m north to 2000 m east 2000 m north
+    And the host has started
+    When the probe source removes the video route "north"
+    Then the route "probe-routes/east" has no junctions
+    And the route "probe-routes/north" is not in the junctions
+
+  Scenario: The same routes at the next start are not looked at again
+    Given the probe source has the video route "east" from 0 m east 0 m north to 4000 m east 0 m north
+    And the probe source has the video route "north" from 2000 m east -2000 m north to 2000 m east 2000 m north
+    And the host has started
+    And the route "probe-routes/east" has a junction at 2000 m onto "probe-routes/north" leaving to the left, joined at 2000 m
+    When the host has started again
+    Then the route "probe-routes/east" has a junction at 2000 m onto "probe-routes/north" leaving to the left, joined at 2000 m
+    And the stored junction index was not written again

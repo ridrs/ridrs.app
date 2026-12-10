@@ -26,6 +26,22 @@ export function useRideRoute(ctx: UiContext): RouteOffer | undefined {
   return route === undefined ? undefined : [...offers.values()].find((offer) => offer.world?.route === route);
 }
 
+/**
+ * m along the ride's route where the ride joined it: a turn onto another video joins it at a
+ * junction (ADR 0169); 0 for a route ridden from its start.
+ */
+export function useRideEntry(ctx: UiContext): number {
+  const [entry, setEntry] = useState(0);
+  useEffect(
+    () =>
+      ctx.events.subscribe(activityStateChangedEvent, ({ payload }) =>
+        setEntry(payload.state === 'idle' ? 0 : (payload.world?.entry ?? 0)),
+      ),
+    [ctx],
+  );
+  return entry;
+}
+
 /** The file of a downloaded GPX route that holds its line (ADR 0153), as the route world reads it. */
 const ROUTE_FILE = 'route.gpx';
 
@@ -65,11 +81,13 @@ export function useTrack(offer: RouteOffer | undefined): TrackPosition[] | undef
 /**
  * m the route's track runs ahead of the odometer, from where the world puts the rider: a cut of
  * the video skips road the track runs along and the odometer never counts. 0 before the first
- * position, on a new track and when a new ride starts its odometer again.
+ * position, on a new track and when a new ride starts its odometer again; on a track joined at
+ * `entry` m (ADR 0169) the rider is looked for there.
  */
 export function useTrackOffset(
   track: readonly MeasuredPlace[] | undefined,
   position: WorldPosition | undefined,
+  entry = 0,
 ): number {
   const [offset, setOffset] = useState(0);
   const last = useRef<{ track: readonly MeasuredPlace[]; distance: number }>(undefined);
@@ -85,9 +103,9 @@ export function useTrackOffset(
       if (!switched && locateOnTrack(track, position, position.distance) !== undefined) {
         return trackOffset(track, position, 0);
       }
-      return trackOffset(track, position, -position.distance);
+      return trackOffset(track, position, entry - position.distance);
     });
     last.current = { track, distance: position.distance };
-  }, [track, position]);
+  }, [track, position, entry]);
   return track && position ? offset : 0;
 }

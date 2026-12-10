@@ -46,7 +46,8 @@
       "route.offer",
       "training.calendar",
       "training.library",
-      "trash.item"
+      "trash.item",
+      "route.junctions"
     ],
     "calls": [
       "ride.briefing-set",

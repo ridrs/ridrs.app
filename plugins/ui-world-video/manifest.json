@@ -24,13 +24,15 @@
       ],
       "publish": [
         "ui.terrain-observed",
-        "ui.position-observed"
+        "ui.position-observed",
+        "activity.world-requested"
       ]
     },
     "state": [
       "app.language",
       "route.offer",
-      "world.video-view"
+      "world.video-view",
+      "route.junctions"
     ],
     "calls": [
       "world.video-view.open",

@@ -1004,6 +1004,18 @@ importers:
         specifier: workspace:*
         version: link:../../packages/contracts
 
+  plugins/route-junctions:
+    dependencies:
+      '@ridrs/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@ridrs/ride':
+        specifier: workspace:*
+        version: link:../../packages/ride
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
   plugins/route-source-local:
     dependencies:
       '@ridrs/contracts':

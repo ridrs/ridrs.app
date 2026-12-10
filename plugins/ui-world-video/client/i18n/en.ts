@@ -4,6 +4,8 @@
 export const en = {
   km: (km: string) => `${km} km`,
   complete: 'Route complete',
+  junction: 'Junction',
+  straightOn: 'Straight on',
   skipIntro: 'Skip intro',
   loading: 'Loading the video…',
   cannotShow: (reason: string) => `The video cannot be shown: ${reason}`,

@@ -16,7 +16,7 @@ import { type MouseEvent, useEffect, useId, useMemo, useState } from 'react';
 import { HUD_PANEL_GLASS } from './hud-style.ts';
 import { messages } from './i18n/index.ts';
 import { canDrawMap, LiveMap, MAP_ATTRIBUTION } from './live-map.tsx';
-import { useRideRoute, useTrack, useTrackOffset } from './ride-route.ts';
+import { useRideEntry, useRideRoute, useTrack, useTrackOffset } from './ride-route.ts';
 import {
   distanceCorner,
   fitPlaces,
@@ -534,7 +534,7 @@ export function RouteBoxView({ ctx }: { readonly ctx: UiContext }) {
   useEffect(() => ctx.events.subscribe(worldPositionEvent, ({ payload }) => setPosition(payload)), [ctx]);
 
   const measured = useMemo(() => (track ? measureTrack(track) : undefined), [track]);
-  const offset = useTrackOffset(measured, position);
+  const offset = useTrackOffset(measured, position, useRideEntry(ctx));
   // The maps and the profile measure along the track, cuts of the video included.
   const placed = useMemo(
     () => (position ? { ...position, distance: position.distance + offset } : undefined),

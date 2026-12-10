@@ -15,6 +15,7 @@ Checks with real hardware that the automated tests cannot cover: a real trainer,
 - [The Terrain Around a GPX Route](route-terrain.md)
 - [The Route's Scenery in Godot](route-scenery-godot.md)
 - [Teleport from the Route Profile](teleport.md)
+- [Turning onto Another Video at a Junction](turning-onto-another-video.md)
 - [The Road View Through a Video's Lens](same-view.md)
 - [Recording, Replay and FIT Export](recording-and-replay.md)
 - [Trainer Control](trainer-control.md)

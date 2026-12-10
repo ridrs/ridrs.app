@@ -1,0 +1,201 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+// ADR 0169: the junction card of the video world (turning-onto-another-video.feature).
+
+import assert from 'node:assert/strict';
+import { Given, Then, When } from '@cucumber/cucumber';
+import {
+  activityStateChangedEvent,
+  activityWorldRequestedEvent,
+  type RouteJunction,
+} from '@ridrs/contracts';
+import {
+  type Choice,
+  type JunctionCard,
+  JunctionChoice,
+  STAY,
+  type TurnOption,
+} from '../../plugins/ui-world-video/client/junction-choice.ts';
+import type { RidrsWorld } from '../support/world.ts';
+
+interface Turning {
+  readonly choice: JunctionChoice;
+  readonly options: Map<string, TurnOption>;
+  readonly titles: Map<string, string>;
+  readonly notReady: Set<string>;
+  junctions: RouteJunction[];
+  card: JunctionCard;
+  /** Where the rider was last, and how fast. */
+  last: [number, number];
+  turns: (TurnOption & { entry: number })[];
+}
+
+const turnings = new WeakMap<RidrsWorld, Turning>();
+
+function turning(world: RidrsWorld): Turning {
+  const found = turnings.get(world);
+  assert.ok(found, 'Expected a video route with a junction');
+  return found;
+}
+
+const keyOf = (title: string) => `probe/${title.toLowerCase().replaceAll(/[^a-z]+/g, '-')}`;
+const titleOf = (t: Turning, choice: Choice) =>
+  choice === STAY ? 'Straight on' : (t.titles.get(choice) ?? choice);
+const choiceOf = (title: string): Choice => (title === 'Straight on' ? STAY : keyOf(title));
+
+function refresh(t: Turning): void {
+  t.choice.set(t.junctions, (offer) => (t.notReady.has(offer) ? undefined : t.options.get(offer)));
+}
+
+function ride(t: Turning, distance: number, speed: number): void {
+  t.last = [distance, speed];
+  refresh(t);
+  const { card, turn } = t.choice.update(distance, speed);
+  t.card = card;
+  if (turn) t.turns.push(turn);
+}
+
+Given(
+  'the video route has a junction at {int} m with {string} to the left joined at {int} m and {string} to the right joined at {int} m',
+  function (
+    this: RidrsWorld,
+    at: number,
+    left: string,
+    leftEntry: number,
+    right: string,
+    rightEntry: number,
+  ) {
+    const t: Turning = {
+      choice: new JunctionChoice(),
+      options: new Map(),
+      titles: new Map(),
+      notReady: new Set(),
+      junctions: [],
+      card: { phase: 'none' },
+      last: [0, 0],
+      turns: [],
+    };
+    const options: RouteJunction['options'] = [];
+    for (const [title, side, entry] of [
+      [left, 'left', leftEntry],
+      [right, 'right', rightEntry],
+    ] as const) {
+      const offer = keyOf(title);
+      t.titles.set(offer, title);
+      t.options.set(offer, {
+        offer,
+        title,
+        side,
+        remaining: 10_000,
+        world: { landscape: 'ui-world-video/landscape', route: offer.split('/')[1] as string },
+      });
+      options.push({ offer, entry, side, remaining: 10_000 });
+    }
+    t.junctions = [{ at, options }];
+    turnings.set(this, t);
+  },
+);
+
+Given(
+  'the video of {string} is not ready to be joined in the middle',
+  function (this: RidrsWorld, title: string) {
+    turning(this).notReady.add(keyOf(title));
+  },
+);
+
+Given(
+  'the rider is at {float} m at {float} m\\/s',
+  function (this: RidrsWorld, distance: number, speed: number) {
+    ride(turning(this), distance, speed);
+  },
+);
+Given('the rider chooses {string}', function (this: RidrsWorld, title: string) {
+  const t = turning(this);
+  t.choice.choose(choiceOf(title));
+  ride(t, ...t.last);
+});
+
+When('the rider leaves the card with Back', function (this: RidrsWorld) {
+  const t = turning(this);
+  t.choice.dismiss();
+  ride(t, ...t.last);
+});
+
+Then('no junction card shows', function (this: RidrsWorld) {
+  assert.equal(turning(this).card.phase, 'none');
+});
+
+Then('the junction card offers {string}', function (this: RidrsWorld, list: string) {
+  const t = turning(this);
+  assert.notEqual(t.card.phase, 'none', 'Expected a junction card');
+  if (t.card.phase === 'none') return;
+  assert.equal(t.card.choices.map((c) => titleOf(t, c)).join(', '), list);
+});
+
+Then('{string} is chosen', function (this: RidrsWorld, title: string) {
+  const t = turning(this);
+  assert.ok(t.card.phase !== 'none', 'Expected a junction card');
+  assert.equal(titleOf(t, t.card.chosen), title);
+});
+
+Then(
+  'the ride turns onto {string} joined at {int} m',
+  function (this: RidrsWorld, title: string, entry: number) {
+    const t = turning(this);
+    assert.deepEqual(
+      t.turns.map((turn) => [turn.title, turn.entry, turn.world.route]),
+      [[title, entry, keyOf(title).split('/')[1]]],
+    );
+  },
+);
+
+Then(
+  'the ride turns onto {string} joined at {int} m once the rider is at {float} m',
+  function (this: RidrsWorld, title: string, entry: number, distance: number) {
+    const t = turning(this);
+    ride(t, distance, 5);
+    assert.deepEqual(
+      t.turns.map((turn) => [turn.title, turn.entry]),
+      [[title, entry]],
+    );
+  },
+);
+
+Then('the ride does not turn', function (this: RidrsWorld) {
+  assert.deepEqual(turning(this).turns, []);
+});
+
+Then(
+  'the ride does not turn once the rider is at {float} m',
+  function (this: RidrsWorld, distance: number) {
+    const t = turning(this);
+    ride(t, distance, 5);
+    assert.deepEqual(t.turns, []);
+  },
+);
+
+When(
+  '{string} asks to turn the ride onto the landscape {string} along the route {string} joined at {int} m',
+  async function (
+    this: RidrsWorld,
+    pluginId: string,
+    landscape: string,
+    route: string,
+    entry: number,
+  ) {
+    const ctx = this.ensureHost().getPluginContext(pluginId);
+    assert.ok(ctx, `Expected plugin "${pluginId}" to be running`);
+    ctx.inputs.accept(activityWorldRequestedEvent, { world: { landscape, route, entry } });
+    await this.settle();
+  },
+);
+
+Then(
+  'the ride takes place on the landscape {string} along the route {string} joined at {int} m',
+  function (this: RidrsWorld, landscape: string, route: string, entry: number) {
+    const state = this.hostObserved
+      .filter((event) => event.type === activityStateChangedEvent.id)
+      .at(-1)?.payload as { world?: unknown } | undefined;
+    assert.deepEqual(state?.world, { landscape, route, entry });
+  },
+);
