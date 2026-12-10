@@ -40,7 +40,7 @@ async function watch(): Promise<void> {
   if (started) setTimeout(watch, STATUS_MS);
 }
 
-await listen<{ title: string; route: string; terrain?: string }>(
+await listen<{ title: string; route: string; terrain?: string; world?: string }>(
   ROAD_WINDOW_EVENTS.route,
   async ({ payload }) => {
     document.title = `ridrs – ${payload.title}`;
@@ -54,6 +54,7 @@ await listen<{ title: string; route: string; terrain?: string }>(
       const files = {
         route: payload.route,
         ...(payload.terrain ? { terrain: payload.terrain } : {}),
+        ...(payload.terrain && payload.world ? { world: payload.world } : {}),
       };
       await invoke('godot_view_start', { scene: 'route', files });
       said.textContent = 'Loading the 3D road…';

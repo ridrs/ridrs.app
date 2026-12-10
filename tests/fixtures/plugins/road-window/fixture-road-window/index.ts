@@ -11,7 +11,7 @@ import {
 
 /** What the stand-in has been asked, for the scenarios' steps. */
 export interface FixtureRoadWindow {
-  opened: { title: string; route: string; terrain?: string }[];
+  opened: { title: string; route: string; terrain?: string; world?: string }[];
   timetables: RoadWindowTimetable[];
   closed: number;
 }

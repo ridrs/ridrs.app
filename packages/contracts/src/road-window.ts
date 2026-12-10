@@ -14,8 +14,8 @@ const done = z.object({}).strict();
 
 /**
  * Opens the window for a route: its title, the URL of its GPX in the media storage and, where the
- * route has one, of its terrain file (ADR 0163); Godot under the window reads them itself (ADR
- * 0166). A window already open shows the new route.
+ * route has one, of its terrain file (ADR 0163) and, where it has one beside its terrain, of its
+ * world file (ADR 0168); Godot under the window reads them itself (ADR 0166). A window already open shows the new route.
  */
 export const roadWindowOpenService = defineService('world.road-window.open', {
   request: z
@@ -23,6 +23,7 @@ export const roadWindowOpenService = defineService('world.road-window.open', {
       title: z.string(),
       route: z.string().min(1),
       terrain: z.string().optional(),
+      world: z.string().optional(),
     })
     .strict(),
   response: done,
@@ -71,7 +72,7 @@ export const ROAD_WINDOW_LABEL = 'road';
 export const ROAD_WINDOW_EVENTS = Object.freeze({
   /** The road window listens: it asks for the route (also after a reload). */
   ready: 'road-window:ready',
-  /** To the road window: `{ title, route, terrain? }`. */
+  /** To the road window: `{ title, route, terrain?, world? }`. */
   route: 'road-window:route',
   /** To the road window: a `world.road-window.timetable` request. */
   timetable: 'road-window:timetable',
