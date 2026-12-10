@@ -43,6 +43,8 @@ export const ROAD = Object.freeze({
   postEvery: 1000,
   /** m the eye is above the road. */
   eyeHeight: 1.6,
+  /** m the eye rides right of the road's centre: 0.65 m in from its right edge, a cyclist's line. */
+  riderSide: 2.35,
   /** m ahead of the eye the camera looks at, every 5 m, averaged so curves turn the view softly. */
   lookAhead: [20, 25, 30, 35, 40, 45, 50, 55, 60, 65] as readonly number[],
   /** m above the road at the points the camera looks at. */
@@ -598,19 +600,27 @@ export interface Camera {
 }
 
 /**
- * The camera of the rider at `distance`: `ROAD.eyeHeight` m above the road's line, looking at the
- * mean of the line's points `ROAD.lookAhead` m ahead (`ROAD.lookHeight` m above them). On the
- * smoothed line it turns and tilts without a jerk. At the route's end it looks on along the
- * line's last direction, level.
+ * The camera of the rider at `distance`: `ROAD.eyeHeight` m above the road and `ROAD.riderSide` m
+ * right of its centre (a cyclist's line), looking at the mean of the points as far right of the
+ * line `ROAD.lookAhead` m ahead (`ROAD.lookHeight` m above them), so it looks along its own side
+ * of the road. On the smoothed line it turns and tilts without a jerk. At the route's end it
+ * looks on along the line's last direction, level.
  */
 export function cameraAt(track: Track, origin: Origin, distance: number): Camera {
-  const at = pointAt(track, origin, distance);
+  const line = lineOf(track);
+  const beside = (d: number): Vec3 => {
+    const at = pointAt(track, origin, d);
+    const [east, north] = line.heading(d);
+    // Right of the way forward (east, -north) in x and z, seen from above: (north, east).
+    return [at[0] + north * ROAD.riderSide, at[1], at[2] + east * ROAD.riderSide];
+  };
+  const at = beside(distance);
   const eye: Vec3 = [at[0], at[1] + ROAD.eyeHeight, at[2]];
-  const end = pointAt(track, origin, track.length);
-  const [east, north] = lineOf(track).heading(track.length);
+  const end = beside(track.length);
+  const [east, north] = line.heading(track.length);
   const ahead = ROAD.lookAhead.map((m) => {
     const d = distance + m;
-    if (d <= track.length) return pointAt(track, origin, d);
+    if (d <= track.length) return beside(d);
     // Beyond the end the route goes on straight and level.
     const over = d - track.length;
     return [end[0] + east * over, end[1], end[2] - north * over] as Vec3;

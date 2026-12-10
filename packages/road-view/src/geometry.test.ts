@@ -101,11 +101,13 @@ describe('the road in the local frame', () => {
 });
 
 describe('the camera', () => {
-  it('rides 1.6 m above the road and looks north, up the climb', () => {
+  it("rides 1.6 m above the road, in a cyclist's line right of its centre, and looks north, up the climb", () => {
     const { eye, target } = cameraAt(TESTPASS, ORIGIN, 1000);
     expect(eye[1]).toBeCloseTo(75 + ROAD.eyeHeight, 6);
     expect(eye[2]).toBeCloseTo(-1000, 1);
-    expect(target[0]).toBeCloseTo(0, 6);
+    // Due north, right is east: the eye and the point it looks at lie 2.35 m east of the centre.
+    expect(eye[0]).toBeCloseTo(ROAD.riderSide, 6);
+    expect(target[0]).toBeCloseTo(ROAD.riderSide, 6);
     expect(target[2]).toBeCloseTo(-1042.5, 1);
     // 42.5 m ahead at 7.5 % is 3.19 m higher, looked at 1.2 m above the road: 2.79 m above the eye's road.
     expect(target[1] - (eye[1] - ROAD.eyeHeight)).toBeCloseTo(42.5 * 0.075 + ROAD.lookHeight, 1);
@@ -120,7 +122,8 @@ describe('the camera', () => {
   it('sees the road ahead in the middle of the screen, low, and nothing behind it', () => {
     const { eye, target } = cameraAt(TESTPASS, ORIGIN, 2500);
     const matrix = multiply(perspective(Math.PI / 3, 16 / 9, 0.3, 3000), lookAt(eye, target));
-    const ahead = project(matrix, toLocal(ORIGIN, 46.5 + 2600 / M_PER_DEGREE, 10, 1150));
+    const east = ROAD.riderSide / (M_PER_DEGREE * Math.cos((46.5 * Math.PI) / 180));
+    const ahead = project(matrix, toLocal(ORIGIN, 46.5 + 2600 / M_PER_DEGREE, 10 + east, 1150));
     expect(ahead).toBeDefined();
     expect(Math.abs(ahead?.[0] ?? 1)).toBeLessThan(1e-3);
     expect(ahead?.[1]).toBeLessThan(0);

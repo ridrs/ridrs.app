@@ -21,6 +21,8 @@ const GROUND_BELOW := 0.05
 const LINE_ABOVE := 0.01
 const POST_EVERY := 1000.0
 const EYE_HEIGHT := 1.6
+## m the eye rides right of the road's centre: 0.65 m in from its right edge, a cyclist's line.
+const RIDER_SIDE := 2.35
 const LOOK_AHEAD := [20, 25, 30, 35, 40, 45, 50, 55, 60, 65]
 const LOOK_HEIGHT := 1.2
 const STEP := 2
@@ -447,20 +449,27 @@ static func plain_at(line: SmoothLine, origin: Origin, distance: float) -> float
 ## Where the rider's eye is at `distance`, and where it looks: [eye, target].
 static func camera_at(line: SmoothLine, origin: Origin, distance: float) -> Array[Vector3]:
 	var length := line.track.length
-	var here := point_at(line, origin, distance)
+	var here := _beside(line, origin, distance)
 	var eye := Vector3(here.x, here.y + EYE_HEIGHT, here.z)
-	var end := point_at(line, origin, length)
+	var end := _beside(line, origin, length)
 	var h := line.heading(length)
 	var sum := Vector3.ZERO
 	for m in LOOK_AHEAD:
 		var d: float = distance + m
 		if d <= length:
-			sum += point_at(line, origin, d)
+			sum += _beside(line, origin, d)
 		else:
 			var over := d - length
 			sum += Vector3(end.x + h.x * over, end.y, end.z - h.y * over)
 	var mean := sum / LOOK_AHEAD.size()
 	return [eye, Vector3(mean.x, mean.y + LOOK_HEIGHT, mean.z)]
+
+
+## The rider's line at `distance`: RIDER_SIDE m right of the road's centre (cameraAt's `beside`).
+static func _beside(line: SmoothLine, origin: Origin, distance: float) -> Vector3:
+	var at := point_at(line, origin, distance)
+	var h := line.heading(distance)
+	return Vector3(at.x + h.y * RIDER_SIDE, at.y, at.z + h.x * RIDER_SIDE)
 
 
 ## m before and after a distance over which the road's direction is taken for a lens.

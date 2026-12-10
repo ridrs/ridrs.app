@@ -7,8 +7,10 @@ import {
   cameraAt,
   type Origin,
   plainAt,
+  ROAD,
   RoadWindow,
   type Section,
+  sectionAt,
   sections,
 } from '@ridrs/road-view';
 import type { RidrsWorld } from '../support/world.ts';
@@ -24,6 +26,7 @@ const START: Origin = { latitude: 46.5, longitude: 10, elevation: 1000 };
 interface Frame {
   readonly distance: number;
   readonly eye: readonly [number, number, number];
+  readonly target: readonly [number, number, number];
   /** rad, the view's direction seen from above. */
   readonly yaw: number;
   /** m in the frame of `START`. */
@@ -142,6 +145,7 @@ When(
       s.frames.push({
         distance,
         eye: camera.eye,
+        target: camera.target,
         yaw: Math.atan2(camera.target[0] - camera.eye[0], -(camera.target[2] - camera.eye[2])),
         plain: plainAt(s.track, START, distance),
         built: built.built,
@@ -305,5 +309,42 @@ Then(
       }
     }
     assert.ok(worst < most, `the plain moves by ${worst.toFixed(3)} m at ${at.toFixed(1)} m`);
+  },
+);
+
+/** m right of the road's centre, at a cross section, of a point (negative: left of it). */
+function rightOf(section: Section, p: readonly [number, number, number]): number {
+  return (
+    (p[0] - section.centre[0]) * section.right[0] + (p[2] - section.centre[2]) * section.right[2]
+  );
+}
+
+Then(
+  "on the straights and in the curve the eye stays {float} to {float} m from the road's right edge",
+  function (this: RidrsWorld, least: number, most: number) {
+    const s = scenario(this);
+    for (const frame of s.frames) {
+      const edge = ROAD.width / 2 - rightOf(sectionAt(s.track, START, frame.distance), frame.eye);
+      assert.ok(
+        edge >= least && edge <= most,
+        `at ${frame.distance.toFixed(1)} m the eye is ${edge.toFixed(2)} m from the right edge`,
+      );
+    }
+  },
+);
+
+Then(
+  'the view looks ahead along the right side of the road, not across it',
+  function (this: RidrsWorld) {
+    const s = scenario(this);
+    for (const frame of s.frames) {
+      // The point the camera looks at lies right of the centre of the road ahead, where the eye rides.
+      const ahead = sectionAt(s.track, START, Math.min(s.track.length, frame.distance + 42.5));
+      const side = rightOf(ahead, frame.target);
+      assert.ok(
+        side > 1 && side < ROAD.width / 2,
+        `at ${frame.distance.toFixed(1)} m the view looks ${side.toFixed(2)} m right of the centre ahead`,
+      );
+    }
   },
 );

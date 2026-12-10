@@ -22,6 +22,11 @@ Feature: The road of a GPX route is smooth
     When the rider rides from 0 m to 950 m at 8 m/s, 60 frames a second
     Then from frame to frame the eye's vertical speed changes by less than 0.01 m/s
 
+  Scenario: The rider rides on the right, in a cyclist's line
+    When the rider rides from 0 m to 950 m at 8 m/s, 60 frames a second
+    Then on the straights and in the curve the eye stays 0.5 to 0.8 m from the road's right edge
+    And the view looks ahead along the right side of the road, not across it
+
   Scenario: The view turns into the curve without jerks
     When the rider rides from 0 m to 950 m at 8 m/s, 60 frames a second
     Then the view's turn rate changes by less than 5° per second per second
