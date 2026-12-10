@@ -10,7 +10,8 @@
 //
 // `frames` takes a frame of the video at every `every` m the route world shows it, at the second
 // the route world shows there. `compare` finds the video's lens from the skylines and draws the road
-// view through it at every frame, with a gallery to score each pair. `serve` shows the gallery and
+// view through it at every frame, with a gallery to score each pair; Godot's route scene draws the
+// road view in its capture mode (apps/godot-route, ADR 0166). `serve` shows the gallery and
 // keeps the scores in `<run>/scores.json`.
 
 import { spawnSync } from 'node:child_process';
@@ -19,7 +20,7 @@ import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { basename, extname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { buildTrack, parseRouteLine, type Track } from '@ridrs/ride';
+import type { Track } from '@ridrs/ride';
 import {
   classOfColour,
   directionOfPixel,
@@ -32,8 +33,10 @@ import {
 } from '@ridrs/road-view';
 import { fitLens, type SkylineFrame, skylineOf } from '@ridrs/same-view';
 import { decode } from 'fast-png';
-import { openPage, type SameViewPage } from './browser.ts';
+import { serveFiles } from './files.ts';
 import { galleryHtml, type PairResult } from './gallery.ts';
+import { capture, readRgba, type Shot } from './godot.ts';
+import { openRoute, placeVideo, timeAt } from './route.ts';
 
 const DEG = Math.PI / 180;
 
@@ -77,22 +80,19 @@ const need = (value: string | undefined, name: string): string => {
   return resolve(value);
 };
 
-async function openRoute(page: SameViewPage, routeFolder: string) {
-  const offered = (name: string) =>
-    existsSync(join(routeFolder, name))
-      ? page.offer('route', name, join(routeFolder, name))
-      : undefined;
-  const gpx = offered('route.gpx');
-  const segments = offered('segments.json');
-  if (!gpx || !segments) throw new Error(`${routeFolder} holds no route.gpx and segments.json`);
-  const terrain = offered('terrain.pmtiles');
-  const id = `${basename(resolve(routeFolder, '..'))}/${basename(routeFolder)}`;
-  return page.page.evaluate((route) => window.sameView.open(route), {
-    id,
+/** A route folder's files: its GPX, its `segments.json` and its terrain where it has one. */
+function routeFiles(routeFolder: string) {
+  const gpx = join(routeFolder, 'route.gpx');
+  const segments = join(routeFolder, 'segments.json');
+  if (!existsSync(gpx) || !existsSync(segments))
+    throw new Error(`${routeFolder} holds no route.gpx and segments.json`);
+  const terrain = join(routeFolder, 'terrain.pmtiles');
+  return {
+    id: `${basename(resolve(routeFolder, '..'))}/${basename(routeFolder)}`,
     gpx,
     segments,
-    ...(terrain ? { terrain } : {}),
-  });
+    terrain: existsSync(terrain) ? terrain : undefined,
+  };
 }
 
 async function frames() {
@@ -104,17 +104,15 @@ async function frames() {
   ) as [number, number, number, number];
   const videoId = basename(videoFolder);
   await mkdir(join(out, 'frames'), { recursive: true });
-  const page = await openPage();
+  const files = routeFiles(routeFolder);
+  const opened = await openRoute(files.id, files.gpx, files.segments);
+  const served = await serveFiles();
   try {
-    const opened = await openRoute(page, routeFolder);
     const names = (await readdir(videoFolder)).filter((n) => !n.startsWith('.'));
-    const files = Object.fromEntries(
-      names.map((n) => [n, page.offer(`video/${videoId}`, n, join(videoFolder, n))]),
+    const offered = Object.fromEntries(
+      names.map((n) => [n, served.offer(`video/${videoId}`, n, join(videoFolder, n))]),
     );
-    const placed = await page.page.evaluate((v) => window.sameView.place(v), {
-      id: videoId,
-      files,
-    });
+    const placed = await placeVideo(opened, { id: videoId, files: offered });
     console.log(
       `video ${videoId}: ${placed.from.toFixed(0)}–${placed.to.toFixed(0)} m by ${placed.by}, ${placed.pieces.length} pieces`,
     );
@@ -125,11 +123,8 @@ async function frames() {
     const taken: Run['frames'][number][] = [];
     let height = 0;
     for (let d = from; d <= to; d += every) {
-      const time = await page.page.evaluate(([id, m]) => window.sameView.timeAt(id, m), [
-        videoId,
-        d,
-      ] as const);
-      if (time === null) {
+      const time = timeAt(placed, d);
+      if (time === undefined) {
         console.log(`${d} m: the road, no video`);
         continue;
       }
@@ -166,11 +161,12 @@ async function frames() {
       taken.push({ distance: d, time, frame });
       console.log(`${d} m: ${time.toFixed(2)} s`);
     }
+    const first = opened.track.points[0] as Track['points'][number];
     const run: Run = {
       route: routeFolder,
       video: videoFolder,
       videoId,
-      origin: opened.origin,
+      origin: { latitude: first.latitude, longitude: first.longitude, elevation: first.elevation },
       width,
       height,
       frames: taken,
@@ -180,17 +176,16 @@ async function frames() {
       `${taken.length} frames in ${out}; segment them next (rsm.world.segment), then compare`,
     );
   } finally {
-    await page.close();
+    await served.close();
   }
 }
 
-/** Class indices of the road view's class picture, flipped to rows from the top. */
+/** Class indices of the road view's class picture (RGBA, rows from the top). */
 function viewClasses(rgba: Uint8Array, width: number, height: number): Uint8Array {
   const out = new Uint8Array(width * height);
   for (let y = 0; y < height; y += 1) {
-    const src = (height - 1 - y) * width;
     for (let x = 0; x < width; x += 1) {
-      const i = (src + x) * 4;
+      const i = (y * width + x) * 4;
       out[y * width + x] = VIEW_CLASSES.indexOf(
         classOfColour(rgba[i] as number, rgba[i + 1] as number, rgba[i + 2] as number),
       );
@@ -199,21 +194,12 @@ function viewClasses(rgba: Uint8Array, width: number, height: number): Uint8Arra
   return out;
 }
 
-async function renderClasses(
-  page: SameViewPage,
-  distance: number,
-  lens: Lens,
-  width: number,
-  height: number,
-) {
-  const base64 = await page.page.evaluate((job) => window.sameView.render(job), {
-    distance,
-    lens,
-    width,
-    height,
-    classes: true,
-  });
-  return viewClasses(new Uint8Array(Buffer.from(base64, 'base64')), width, height);
+/** The classes of a picture Godot drew in them. */
+async function classesOf(path: string, width: number, height: number) {
+  const png = await readRgba(path);
+  if (png.width !== width || png.height !== height)
+    throw new Error(`${path}: ${png.width} × ${png.height}, not ${width} × ${height}`);
+  return viewClasses(png.data, width, height);
 }
 
 /** The directions of a picture's skyline seen through `lens` at `distance`. */
@@ -244,9 +230,8 @@ const median = (values: number[]) => {
 async function compare() {
   const dir = need(values.run, 'run');
   const run = JSON.parse(await readFile(join(dir, 'run.json'), 'utf8')) as Run;
-  const track = buildTrack(
-    parseRouteLine(await readFile(join(run.route, 'route.gpx'), 'utf8')).points,
-  );
+  const files = routeFiles(run.route);
+  const { track } = await openRoute(files.id, files.gpx, files.segments);
   const origin = run.origin;
   const start = lensWith({
     fovY: Number(values.fov) * DEG,
@@ -254,26 +239,38 @@ async function compare() {
     side: Number(values.side),
   });
   const { width, height } = run;
-  const page = await openPage();
-  try {
-    await openRoute(page, run.route);
+  const route = { gpx: files.gpx, terrain: files.terrain };
+  const stemOf = (f: Run['frames'][number]) => basename(f.frame, extname(f.frame));
+  await mkdir(join(dir, 'render'), { recursive: true });
+  {
     // The frames' skylines from their classes, the road view's from a wide picture there.
+    const wide = lensWith({ ...start, fovY: WIDE.fovY });
+    const wideOf = (f: Run['frames'][number]) => join(dir, 'render', `${stemOf(f)}.wide.png`);
+    await capture(
+      route,
+      run.frames.map(
+        (f): Shot => ({
+          distance: f.distance,
+          lens: wide,
+          width: WIDE.width,
+          height: WIDE.height,
+          classes: true,
+          out: wideOf(f),
+        }),
+      ),
+    );
     const skylines: SkylineFrame[] = [];
     for (const f of run.frames) {
-      const png = decode(
-        await readFile(join(dir, 'classes', `${basename(f.frame, extname(f.frame))}.png`)),
-      );
+      const png = decode(await readFile(join(dir, 'classes', `${stemOf(f)}.png`)));
       if (png.width !== width || png.height !== height)
         throw new Error(`${f.frame}: classes of ${png.width} × ${png.height}`);
       const frameSkyline = skylineOf(png.data as Uint8Array, width, height, 0);
-      const wide = lensWith({ ...start, fovY: WIDE.fovY });
-      const classes = await renderClasses(page, f.distance, wide, WIDE.width, WIDE.height);
+      const classes = await classesOf(wideOf(f), WIDE.width, WIDE.height);
       skylines.push({
         distance: f.distance,
         skyline: frameSkyline,
         ridge: ridgeOf(track, origin, f.distance, wide, classes, WIDE.width, WIDE.height),
       });
-      process.stdout.write('.');
     }
     console.log('');
     const t0 = Date.now();
@@ -284,24 +281,27 @@ async function compare() {
         `skyline ${fit.median.toFixed(2)} px (median), ${(fit.kept * 100).toFixed(0)} % of ${fit.columns} columns kept; ${((Date.now() - t0) / 1000).toFixed(1)} s`,
     );
     // Each pair: the road view through the lens with the frame's own turn and tilt, in colour and classes.
-    await mkdir(join(dir, 'render'), { recursive: true });
+    const lensOf = (k: number) => {
+      const own = fit.frames[k] as { yaw: number; pitch: number };
+      return { ...lens, yaw: lens.yaw + own.yaw, pitch: lens.pitch + own.pitch };
+    };
+    await capture(
+      route,
+      run.frames.flatMap((f, k): Shot[] =>
+        [false, true].map((classes) => ({
+          distance: f.distance,
+          lens: lensOf(k),
+          width,
+          height,
+          classes,
+          out: join(dir, 'render', `${stemOf(f)}${classes ? '.classes' : ''}.png`),
+        })),
+      ),
+    );
     const pairs: PairResult[] = [];
     for (const [k, f] of run.frames.entries()) {
-      const own = fit.frames[k] as { yaw: number; pitch: number };
-      const at = { ...lens, yaw: lens.yaw + own.yaw, pitch: lens.pitch + own.pitch };
-      const dataUrl = await page.page.evaluate((job) => window.sameView.render(job), {
-        distance: f.distance,
-        lens: at,
-        width,
-        height,
-        classes: false,
-      });
-      const stem = basename(f.frame, extname(f.frame));
-      await writeFile(
-        join(dir, 'render', `${stem}.png`),
-        Buffer.from(dataUrl.split(',')[1] ?? '', 'base64'),
-      );
-      const classes = await renderClasses(page, f.distance, at, width, height);
+      const stem = stemOf(f);
+      const classes = await classesOf(join(dir, 'render', `${stem}.classes.png`), width, height);
       const rendered = skylineOf(classes, width, height, VIEW_CLASSES.indexOf('sky'));
       const filmed = skylines[k]?.skyline as Int32Array;
       const off: number[] = [];
@@ -356,8 +356,6 @@ async function compare() {
     console.log(
       `median skyline per pair: ${median(pairs.map((p) => p.skylineMedian)).toFixed(1)} px; gallery: ${join(dir, 'gallery.html')}`,
     );
-  } finally {
-    await page.close();
   }
 }
 

@@ -21,9 +21,11 @@ import {
   bytesSource,
   cameraAt,
   lineOf,
+  lensWith,
   NO_STRUCTURES,
   type Origin,
   plainAt,
+  poseWith,
   roadMesh,
   sections,
   Terrain,
@@ -36,7 +38,11 @@ const TOLERANCE = {
   degrees: 1e-9,
   /** m of heights and of places in the frame (Godot's vectors are 32-bit floats). */
   metres: 5e-3,
+  /** Of unit vectors (32-bit floats). */
+  unit: 1e-5,
 };
+/** A video's lens, a little off in every way, for Godot's capture mode (ADR 0165). */
+const CHECK_LENS = lensWith({ fovY: 0.8, height: 1.3, side: 1.6, yaw: 0.03, pitch: -0.05, roll: 0.02 });
 /** m of road Godot and the road view build from each place. */
 const ROAD = 200;
 /** Places checked along the route. */
@@ -96,6 +102,7 @@ try {
       ...(terrainPath ? [`--terrain=${terrainPath}`] : []),
       `--check=${out}`,
       `--distances=${distances.join(',')}`,
+      `--lens=${JSON.stringify(CHECK_LENS)}`,
     ],
     { stdio: ['ignore', 'ignore', 'inherit'] },
   );
@@ -115,6 +122,7 @@ try {
       sections: number;
       vertices: number;
       height?: number;
+      lens: { eye: [number, number, number]; forward: [number, number, number]; up: [number, number, number] };
     }[];
     tunnels?: [number, number][];
     bridges?: [number, number][];
@@ -141,6 +149,13 @@ try {
     for (const k of [0, 1, 2] as const) {
       near(`eye at ${d} m [${k}]`, at.eye[k], camera.eye[k], TOLERANCE.metres);
       near(`target at ${d} m [${k}]`, at.target[k], camera.target[k], TOLERANCE.metres);
+    }
+    // A video's lens (ADR 0165), as Godot's capture mode places it.
+    const pose = poseWith(track, origin, d, CHECK_LENS);
+    for (const k of [0, 1, 2] as const) {
+      near(`lens eye at ${d} m [${k}]`, at.lens?.eye[k] ?? Number.NaN, pose.eye[k], TOLERANCE.metres);
+      near(`lens forward at ${d} m [${k}]`, at.lens?.forward[k] ?? Number.NaN, pose.forward[k], TOLERANCE.unit);
+      near(`lens up at ${d} m [${k}]`, at.lens?.up[k] ?? Number.NaN, pose.up[k], TOLERANCE.unit);
     }
     near(`plain at ${d} m`, at.plain, plainAt(track, origin, d), TOLERANCE.metres);
     const count = sections(track, origin, d, d + ROAD).length;

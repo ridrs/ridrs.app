@@ -14,9 +14,5 @@
     "@ridrs/same-view": "workspace:*",
     "@ridrs/video-playback": "workspace:*",
     "fast-png": "8.0.0"
-  },
-  "devDependencies": {
-    "playwright-core": "1.65.2",
-    "vite": "8.3.5"
   }
 }

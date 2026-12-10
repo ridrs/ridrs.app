@@ -461,3 +461,39 @@ static func camera_at(line: SmoothLine, origin: Origin, distance: float) -> Arra
 			sum += Vector3(end.x + h.x * over, end.y, end.z - h.y * over)
 	var mean := sum / LOOK_AHEAD.size()
 	return [eye, Vector3(mean.x, mean.y + LOOK_HEIGHT, mean.z)]
+
+
+## m before and after a distance over which the road's direction is taken for a lens.
+const LENS_ALONG := 5.0
+
+
+## The pose of a video's lens on the road at `distance` (lens.ts' `poseWith`, ADR 0165): `lens` holds
+## fovY (rad), height and side (m), yaw, pitch and roll (rad). Returns [eye, forward, up].
+static func pose_with(line: SmoothLine, origin: Origin, distance: float, lens: Dictionary) -> Array[Vector3]:
+	var length := line.track.length
+	var at := clampf(distance, 0.0, length)
+	var before := point_at(line, origin, maxf(0.0, at - LENS_ALONG))
+	var after := point_at(line, origin, minf(length, at + LENS_ALONG))
+	var along := _unit(after - before)
+	var right := _unit(along.cross(Vector3.UP))
+	var up := right.cross(along)
+	var centre := point_at(line, origin, at)
+	var eye := centre + up * float(lens.get("height", EYE_HEIGHT)) + right * float(lens.get("side", 0.0))
+	# Turned about the road's up, then tilted about the turned right, then rolled about the view.
+	var yaw := float(lens.get("yaw", 0.0))
+	var pitch := float(lens.get("pitch", 0.0))
+	var roll := float(lens.get("roll", 0.0))
+	var turned := _turn(along, right, yaw)
+	var right0 := _turn(right, -along, yaw)
+	var forward := _turn(turned, up, pitch)
+	var up0 := _turn(up, -turned, pitch)
+	return [eye, forward, _turn(up0, right0, roll)]
+
+
+static func _turn(a: Vector3, b: Vector3, angle: float) -> Vector3:
+	return a * cos(angle) + b * sin(angle)
+
+
+static func _unit(a: Vector3) -> Vector3:
+	var n := a.length()
+	return a / n if n > 0.0 else a

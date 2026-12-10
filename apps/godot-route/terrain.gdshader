@@ -57,4 +57,11 @@ void fragment() {
 	ALBEDO = linear(ground);
 	ROUGHNESS = mix(0.95, 0.55, snow);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+	if (class_colour.a > 0.5) {
+		ALBEDO = vec3(0.0);
+		SPECULAR = 0.0;
+		METALLIC = 0.0;
+		ROUGHNESS = 1.0;
+		EMISSION = class_colour.rgb;
+	}
 }

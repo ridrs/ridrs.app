@@ -27,4 +27,5 @@ The road between a route's videos, its terrain, tunnels and bridges were drawn b
 - The project runs without Godot's import cache (`.godot/`, which only a checkout where the editor or `--import` ran has): its scripts `preload` one another instead of naming global classes (`class_name`), which Godot finds only through that cache. Its scripts failing left Godot running without a picture and the route world saying it was loading (2026-12-09); the parity check therefore runs a copy of the project without the cache.
 - The route world no longer fades between the road and a video: the video layer simply covers Godot's.
 - `CALayerHost` and `CAContext` are private API; a macOS update may break them, as ADR 0100 notes. Godot's editor build is 337 MB; where its package is hosted stays open, as in ADR 0100.
-- Open: frame time and memory with the picture on the Mac (manual check); the same-view tool's renderer (`feat/route-world-same-view`, stage 4 of brief 22: Godot's capture mode); Godot's own look (stage 2) is [ADR 0167](0167-godot-lights-the-route-scenery.md).
+- The same-view tool draws with Godot's capture mode ([ADR 0165](0165-the-road-view-seen-through-a-videos-lens.md), stage 4 of brief 22).
+- Open: frame time and memory with the picture on the Mac (manual check). Godot's own look (stage 2) is [ADR 0167](0167-godot-lights-the-route-scenery.md).

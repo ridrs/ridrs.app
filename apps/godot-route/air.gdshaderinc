@@ -14,6 +14,8 @@ const float FINE_PERIOD = 64.0;
 const float WIDE_PERIOD = 16384.0;
 
 uniform vec3 eye;
+/// In the capture mode's classes (ADR 0165): a flat colour of the class (alpha 1), drawn unlit.
+uniform vec4 class_colour = vec4(0.0);
 uniform vec3 anchor_fine;
 uniform vec3 anchor_wide;
 

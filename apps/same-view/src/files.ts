@@ -4,34 +4,24 @@ import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { fileURLToPath } from 'node:url';
-import { type Browser, chromium, type Page } from 'playwright-core';
-import { createServer as createVite, type ViteDevServer } from 'vite';
 
 /**
- * The page of the tool in a headless Chrome (ADR 0165): served by Vite, the route's and the
- * videos' files beside it under `/files/<key>/<name>`, read by byte ranges as the route world
- * reads them.
+ * The route's and the videos' files served by byte ranges on the loopback (ADR 0165), as the
+ * route world reads them: the shared code that places a video on a route fetches URLs.
  */
-export interface SameViewPage {
-  readonly page: Page;
+export interface Files {
   /** The URL a file is served at, once it is offered. */
   offer(key: string, name: string, path: string): string;
   close(): Promise<void>;
 }
 
-export async function openPage(): Promise<SameViewPage> {
+export async function serveFiles(): Promise<Files> {
   const files = new Map<string, string>();
-  const vite: ViteDevServer = await createVite({
-    configFile: fileURLToPath(new URL('../vite.config.ts', import.meta.url)),
-    server: { middlewareMode: true },
-    appType: 'spa',
-  });
   const server: Server = createServer((req, res) => {
     const url = decodeURIComponent((req.url ?? '').split('?')[0] ?? '');
-    const path = url.startsWith('/files/') ? files.get(url) : undefined;
+    const path = files.get(url);
     if (!path) {
-      vite.middlewares(req, res);
+      res.writeHead(404).end();
       return;
     }
     void stat(path).then(
@@ -53,25 +43,12 @@ export async function openPage(): Promise<SameViewPage> {
   });
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
   const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  const browser: Browser = await chromium.launch({ channel: 'chrome', headless: true });
-  const page = await browser.newPage({
-    deviceScaleFactor: 1,
-    viewport: { width: 1600, height: 1000 },
-  });
-  page.on('pageerror', (error) => console.error(`page: ${error.message}`));
-  await page.goto(origin);
-  await page.waitForFunction(() => 'sameView' in window);
   return {
-    page,
     offer(key, name, path) {
       const url = `/files/${key}/${name}`;
       files.set(url, path);
       return `${origin}${encodeURI(url)}`;
     },
-    async close() {
-      await browser.close();
-      await vite.close();
-      await new Promise((done) => server.close(done));
-    },
+    close: () => new Promise((done) => server.close(() => done())),
   };
 }

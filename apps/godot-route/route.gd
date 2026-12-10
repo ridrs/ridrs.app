@@ -11,7 +11,8 @@ extends Node3D
 ## over the display's time (epoch ms), segments of `from`, `distance`, `rate` (m/s) after one another.
 ## This scene says `ridrs:ready` once its picture is stable. Run alone, the rider rides at 8 m/s from
 ## `--start=<m>`, for checking. With `--check=<file.json>` it writes what the parity check compares
-## (scripts/check-godot-route.ts) and quits.
+## (scripts/check-godot-route.ts) and quits. With `--capture=<shots.json>` it draws each shot through a
+## video's lens, in colour or in the classes' flat colours, saves it as a PNG and quits (ADR 0165).
 
 const RouteTrack = preload("res://track.gd")
 const SmoothLine = preload("res://line.gd")
@@ -59,6 +60,12 @@ const FOG_SHARE := 0.6
 const EXPOSURE := 0.9
 ## m short of a tunnel's exit up to which the terrain is hidden from inside.
 const TUNNEL_EXIT_MARGIN := 3.0
+## The classes' colours in the capture mode, as lens.ts' CLASS_COLOURS; frames a shot may wait for
+## its terrain.
+const CLASS_SKY := Color(0, 0, 1)
+const CLASS_TERRAIN := Color(0, 1, 0)
+const CLASS_ROAD := Color(1, 0, 0)
+const CAPTURE_FRAMES := 600
 ## The periods of air.gdshaderinc's noise, in m.
 const FINE_PERIOD := 64.0
 const WIDE_PERIOD := 16384.0
@@ -94,6 +101,8 @@ var _profile_sum := 0.0
 var _profile_worst := 0.0
 ## Whether the terrain has every tile and piece it wants.
 var _settled := true
+## Whether the scene draws the shots of `--capture` instead of a ride.
+var _capturing := false
 ## Where the scene's frame lies in a fixed frame (east, up, south), in m: the ground's grain stays put.
 var _anchor_east := 0.0
 var _anchor_up := 0.0
@@ -125,6 +134,10 @@ func _ready() -> void:
 	road = RoadAhead.new(line, structures)
 	_alone = float(args.get("start", "0"))
 	_build_scene()
+	if args.has("capture"):
+		_capturing = true
+		_capture.call_deferred(args["capture"])
+		return
 	if EngineDebugger.is_active():
 		EngineDebugger.register_message_capture("ridrs", _on_ridrs)
 	print("ridrs route: %.0f m of route, terrain %s" % [track.length, "yes" if terrain != null else "no"])
@@ -199,7 +212,7 @@ func _build_scene() -> void:
 
 
 func _process(delta: float) -> void:
-	if road == null:
+	if road == null or _capturing:
 		return
 	var t0 := Time.get_ticks_usec()
 	var distance := maxf(0.0, _distance(delta))
@@ -232,6 +245,101 @@ func _process(delta: float) -> void:
 	if _fps_clock >= 10.0:
 		_fps_clock = 0.0
 		print("ridrs route: %d fps at %.0f m" % [Engine.get_frames_per_second(), distance])
+
+
+## Draws each shot of the JSON file at `path` and quits: {"shots": [{"distance", "lens": {fovY, height,
+## side, yaw, pitch, roll}, "width", "height", "classes", "out"}]}. A shot waits for all of its
+## terrain; in classes the sky, the terrain and the road (with all built along it) are flat colours
+## (lens.ts' CLASS_COLOURS), unlit, without fog, unsmoothed.
+func _capture(path: String) -> void:
+	var job = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if typeof(job) != TYPE_DICTIONARY:
+		push_error("ridrs route: no shots in %s" % path)
+		get_tree().quit(1)
+		return
+	var viewport := SubViewport.new()
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(viewport)
+	camera.reparent(viewport, false)
+	camera.current = true
+	var looks := _look_of(_environment)
+	var count := 0
+	for shot in job.get("shots", []):
+		var distance := maxf(0.0, float(shot["distance"]))
+		var classes := bool(shot.get("classes", false))
+		viewport.size = Vector2i(int(shot["width"]), int(shot["height"]))
+		viewport.msaa_3d = Viewport.MSAA_DISABLED if classes else Viewport.MSAA_4X
+		_classes(classes, looks)
+		var built: Dictionary = road.at(distance)
+		var moved: bool = built["rebuilt"] or _origin == null
+		if moved:
+			_move_anchor(built["origin"])
+			_origin = built["origin"]
+			road_node.mesh = built["mesh"]
+		var lens: Dictionary = shot["lens"]
+		var pose := Road.pose_with(line, _origin, distance, lens)
+		camera.fov = rad_to_deg(float(lens["fovY"]))
+		camera.global_transform = Transform3D(Basis(pose[1].cross(pose[2]), pose[2], -pose[1]), pose[0])
+		for material in [road_material, terrain_material]:
+			if material != null:
+				material.set_shader_parameter("eye", pose[0])
+		if terrain == null:
+			road_material.set_shader_parameter("plain", Road.plain_at(line, _origin, distance))
+		else:
+			var to_exit := _to_tunnel_exit(distance, pose[0])
+			terrain_material.set_shader_parameter("hidden_within", to_exit)
+			if not classes:
+				_environment.tonemap_exposure = EXPOSURE * (TUNNEL_EXPOSURE if to_exit > 0.0 else 1.0)
+			# All of the terrain there: tiles read and pieces built until none is left.
+			var place := line.at(distance)
+			for i in CAPTURE_FRAMES:
+				_draw_terrain(place, moved and i == 0)
+				await get_tree().process_frame
+				if _settled:
+					break
+		await RenderingServer.frame_post_draw
+		await RenderingServer.frame_post_draw
+		var image := viewport.get_texture().get_image()
+		image.convert(Image.FORMAT_RGB8)
+		if image.save_png(str(shot["out"])) != OK:
+			push_error("ridrs route: could not write %s" % shot["out"])
+			get_tree().quit(1)
+			return
+		count += 1
+	print("ridrs route: %d shots" % count)
+	get_tree().quit()
+
+
+## What the classes change in the environment, to put back.
+static func _look_of(environment: Environment) -> Dictionary:
+	return {
+		"background_mode": environment.background_mode,
+		"background_color": environment.background_color,
+		"tonemap_mode": environment.tonemap_mode,
+		"tonemap_exposure": environment.tonemap_exposure,
+		"ssao_enabled": environment.ssao_enabled,
+		"fog_enabled": environment.fog_enabled,
+		"adjustment_enabled": environment.adjustment_enabled,
+	}
+
+
+## The scene in the classes' flat colours, or as the rider sees it (`looks` from `_look_of`).
+func _classes(on: bool, looks: Dictionary) -> void:
+	for key in looks:
+		_environment.set(key, looks[key])
+	var flat := func(colour: Color) -> Vector4:
+		return Vector4(colour.r, colour.g, colour.b, 1.0) if on else Vector4.ZERO
+	road_material.set_shader_parameter("class_colour", flat.call(CLASS_ROAD))
+	if terrain_material != null:
+		terrain_material.set_shader_parameter("class_colour", flat.call(CLASS_TERRAIN))
+	if on:
+		_environment.background_mode = Environment.BG_COLOR
+		_environment.background_color = CLASS_SKY
+		_environment.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+		_environment.tonemap_exposure = 1.0
+		_environment.ssao_enabled = false
+		_environment.fog_enabled = false
+		_environment.adjustment_enabled = false
 
 
 ## m from the eye to the exit of the tunnel the rider rides in, less TUNNEL_EXIT_MARGIN; 0 outside.
@@ -361,6 +469,10 @@ func _on_ridrs(message: String, data: Array) -> bool:
 	return false
 
 
+static func _xyz(v: Vector3) -> Array:
+	return [v.x, v.y, v.z]
+
+
 ## The arguments after `--`: `--name=value`.
 static func _args() -> Dictionary:
 	var out := {}
@@ -378,6 +490,7 @@ func _check(args: Dictionary, structures: Road.Structures) -> void:
 	var distances: Array[float] = []
 	for part in str(args.get("distances", "0")).split(","):
 		distances.append(float(part))
+	var check_lens: Dictionary = JSON.parse_string(str(args.get("lens", "{}")))
 	var out := {"length": line.track.length, "points": line.track.latitudes.size(), "at": []}
 	for d in distances:
 		var place := line.at(d)
@@ -385,7 +498,9 @@ func _check(args: Dictionary, structures: Road.Structures) -> void:
 		var view := Road.camera_at(line, origin, d)
 		var mesh := Road.MeshBuilder.new()
 		Road.road_into(mesh, line, origin, d, d + 200.0, structures)
+		var lens := Road.pose_with(line, origin, d, check_lens)
 		var entry := {
+			"lens": {"eye": _xyz(lens[0]), "forward": _xyz(lens[1]), "up": _xyz(lens[2])},
 			"distance": d,
 			"line": [place[0], place[1], place[2]],
 			"eye": [view[0].x, view[0].y, view[0].z],
