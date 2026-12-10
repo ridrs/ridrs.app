@@ -13,7 +13,7 @@ import {
 
 /** What the stand-in has been asked, for the scenarios' steps. */
 export interface FixtureGodotView {
-  started: { scene: string; files: { route: string; terrain?: string } }[];
+  started: { scene: string; files: { route: string; terrain?: string; world?: string } }[];
   timetables: GodotViewTimetable[];
   stopped: number;
   /** Sets the stand-in's state, as the app would report Godot's. */

@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import type { ViewClass } from '@ridrs/road-view';
+
 /** A frame of a video and the road view through its lens. */
 export interface PairResult {
   readonly distance: number;
   readonly time: number;
   readonly frame: string;
   readonly render: string;
+  /** Per view class the overlap of the frame's and the view's classes (classOverlap), 0 to 1. */
+  readonly overlap: Partial<Record<ViewClass, number>>;
   /** px: the median distance of the two skylines where both are. */
   readonly skylineMedian: number;
   /** The sky's overlap above the two skylines, 0 to 1. */

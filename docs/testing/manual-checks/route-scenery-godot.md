@@ -14,6 +14,7 @@ Then check on the Mac (run the app with `tauri dev`, see [getting started](../..
 - The sun lights the slopes from the south-west and casts shadows of the mountains and the railings; the shade is lit by the sky, the far mountains fade into a blue haze.
 - The asphalt, the grass, the rock and the snow have a grain that stays on the ground while riding (no swimming, no jump every 300 m), and no shimmer far off.
 - A tunnel's mouth is dark from outside. Inside, as in the route's video: light walls, a grey vault with a row of warm lamps, a kerb along each wall with red reflectors, no terrain inside the tube and no light beside the road; the picture brightens within a second after the mouth and the exit is bright.
+- With a `world.pmtiles` beside the route (video2gpx `route-world`, [ADR 0168](../../decisions/0168-the-world-along-a-route-built-from-data.md)): Sölden's houses stand on the ground (none floats or sinks on a slope), with gable roofs, and spruces stand along the river and the road; the corner credits the world to "© OpenStreetMap contributors" and the surface model (ODbL). Note the frame rate with the world.
 - It moves smoothly at the ride's speed; resizing the window keeps the road filling the world's area.
 - G opens the road window with its own Godot ([the road window's check](road-window.md)).
 - Finishing the ride stops both Godot processes (Activity Monitor shows no `Godot` left).

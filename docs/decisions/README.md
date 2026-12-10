@@ -184,5 +184,6 @@ How the decisions fit together, phase by phase and workstream by workstream: [ho
 | 0165 | [The Road View Seen Through a Video's Lens](0165-the-road-view-seen-through-a-videos-lens.md) | proposed |
 | 0166 | [Godot Draws the Route's Scenery Under the Page](0166-godot-draws-the-route-scenery-under-the-page.md) | proposed |
 | 0167 | [Godot Lights the Route's Scenery](0167-godot-lights-the-route-scenery.md) | proposed |
+| 0168 | [The World Along a Route, Built from Data](0168-the-world-along-a-route-built-from-data.md) | proposed |
 
 ★ The number is used twice; see above.

@@ -26,3 +26,5 @@ pnpm same-view serve --run <run>
 In the gallery at `http://127.0.0.1:4720/`, each frame has the video's skyline in yellow and the road view's in red. Score 20 pairs from 1 (nothing alike) to 5 (terrain, skyline and road where they are in the video), ignoring what Godot does not draw yet (houses, trees, guard rails), and save.
 
 Record the video, the lens `compare` printed, the median skyline per pair, and which scores the pairs below and above which skyline distance got: the threshold of brief 21 is the skyline distance below which pairs score 4 or 5.
+
+With a world file (`--world <world.pmtiles>`, else the route folder's `world.pmtiles`, [ADR 0168](../../decisions/0168-the-world-along-a-route-built-from-data.md)), `compare` also prints the class score: per class (sky, terrain, road, building, tree) the median overlap of the segmented frames and Godot's view. Record it beside a run without the world.

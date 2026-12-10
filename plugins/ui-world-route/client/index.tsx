@@ -25,7 +25,7 @@ import {
 } from '@ridrs/contracts';
 import { createPhysicsPresentation, PRESENTATION_DEFAULTS } from '@ridrs/presentation';
 import { buildTrack, parseRouteLine, type Track, videoShare, WorldPublisher } from '@ridrs/ride';
-import { Terrain } from '@ridrs/road-view';
+import { Terrain, World, WORLD_FILE } from '@ridrs/road-view';
 import type { UiComponent, UiContext } from '@ridrs/ui-sdk';
 import { useLanguage, useMessages } from '@ridrs/ui-sdk/react';
 import {
@@ -120,6 +120,9 @@ export interface RiddenRoute {
   readonly terrain?: Terrain;
   /** Where the terrain was read from, for the road window (ADR 0162), which reads it itself. */
   readonly terrainUrl?: string;
+  /** The world along the road (ADR 0168), for its credits; Godot reads it itself, on the terrain. */
+  readonly world?: World;
+  readonly worldUrl?: string;
 }
 
 type Loaded =
@@ -146,7 +149,11 @@ export async function loadRoute(
     throw new Error(`The GPX of the route "${id}" has fewer than two points`);
   }
   const track = buildTrack(line.points);
-  const [stretches, terrain] = await Promise.all([loadStretches(id, files), loadTerrain(files)]);
+  const [stretches, terrain, world] = await Promise.all([
+    loadStretches(id, files),
+    loadTerrain(files),
+    loadWorld(files),
+  ]);
   return {
     id,
     title: title ?? line.title ?? id,
@@ -154,7 +161,32 @@ export async function loadRoute(
     routeUrl: url,
     stretches: alignStretches(track, stretches),
     ...(terrain ? { terrain: terrain.terrain, terrainUrl: terrain.url } : {}),
+    // The world stands on the terrain: without one there is nothing to draw it on.
+    ...(terrain && world ? { world: world.world, worldUrl: world.url } : {}),
   };
+}
+
+/** A file of the route's: the file of that name in the route's files, else the one beside its GPX. */
+function fileBesideGpx(files: Readonly<Record<string, string>>, name: string): string | undefined {
+  const gpx = files[ROUTE_FILE];
+  // The GPX's URL with the other file name: the native app's media URLs encode the whole path,
+  // its slashes too, so the name is replaced at the URL's end rather than resolved against it.
+  const beside = gpx?.endsWith(ROUTE_FILE) ? `${gpx.slice(0, -ROUTE_FILE.length)}${name}` : undefined;
+  return files[name] ?? beside;
+}
+
+/** The route's world (ADR 0168), read by byte ranges; none where the route has none. */
+async function loadWorld(
+  files: Readonly<Record<string, string>>,
+): Promise<{ world: World; url: string } | undefined> {
+  const url = fileBesideGpx(files, WORLD_FILE);
+  if (!url) return undefined;
+  try {
+    return { world: await World.open(url), url };
+  } catch {
+    // Most routes have none yet.
+    return undefined;
+  }
 }
 
 /**
@@ -164,11 +196,7 @@ export async function loadRoute(
 async function loadTerrain(
   files: Readonly<Record<string, string>>,
 ): Promise<{ terrain: Terrain; url: string } | undefined> {
-  const gpx = files[ROUTE_FILE];
-  // The GPX's URL with the other file name: the native app's media URLs encode the whole path,
-  // its slashes too, so the name is replaced at the URL's end rather than resolved against it.
-  const beside = gpx?.endsWith(ROUTE_FILE) ? `${gpx.slice(0, -ROUTE_FILE.length)}${TERRAIN_FILE}` : undefined;
-  const url = files[TERRAIN_FILE] ?? beside;
+  const url = fileBesideGpx(files, TERRAIN_FILE);
   if (!url) return undefined;
   try {
     return { terrain: await Terrain.open(url), url };
@@ -381,7 +409,12 @@ function useRouteWorld(ctx: UiContext, route: RiddenRoute) {
         timetable: (table) => ctx.call(godotViewTimetableService, table),
         stop: () => ctx.call(godotViewStopService, {}),
       },
-      { route: route.routeUrl, ...(route.terrainUrl ? { terrain: route.terrainUrl } : {}) },
+      {
+        route: route.routeUrl,
+        ...(route.terrainUrl ? { terrain: route.terrainUrl } : {}),
+        ...(route.worldUrl ? { world: route.worldUrl } : {}),
+      },
+
       (error) => ctx.logger.warn(`Godot's road of "${route.id}" failed`, error),
     );
     const stopGodot = ctx.state.watch(godotViewState, ({ entries }) => {
@@ -752,6 +785,11 @@ function RouteWorld({ ctx, route }: { readonly ctx: UiContext; readonly route: R
       {route.terrain ? (
         <div data-testid="route-terrain-credits" style={CREDITS}>
           {text.terrainBy(route.terrain.credits.join(' · '))}
+        </div>
+      ) : null}
+      {route.world ? (
+        <div data-testid="route-world-credits" style={{ ...CREDITS, bottom: 22 }}>
+          {text.worldBy(route.world.credits.join(' · '), route.world.meta.licence)}
         </div>
       ) : null}
       {finished ? (

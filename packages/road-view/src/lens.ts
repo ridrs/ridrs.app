@@ -145,11 +145,12 @@ export function pixelOfDirection(
 }
 
 /**
- * The classes the road view draws in flat colours (`draw` with `classes`), to compare it with a
- * segmented frame of a video: the sky, the terrain (ADR 0163) and the road with what is built
- * along it (its lines, posts, tunnels and bridges).
+ * The classes Godot's route scene draws in flat colours (its capture mode's `classes`), to compare
+ * it with a segmented frame of a video: the sky, the terrain (ADR 0163), the road with what is
+ * built along it (its lines, posts, tunnels and bridges), and the world's buildings and trees
+ * (ADR 0168).
  */
-export const VIEW_CLASSES = ['sky', 'terrain', 'road'] as const;
+export const VIEW_CLASSES = ['sky', 'terrain', 'road', 'building', 'tree'] as const;
 export type ViewClass = (typeof VIEW_CLASSES)[number];
 
 /** 0–255 RGB of each class: far apart, so that a pixel blended at an edge reads as its nearer one. */
@@ -158,6 +159,8 @@ export const CLASS_COLOURS: Readonly<Record<ViewClass, readonly [number, number,
     sky: [0, 0, 255],
     terrain: [0, 255, 0],
     road: [255, 0, 0],
+    building: [255, 255, 0],
+    tree: [0, 255, 255],
   });
 
 /** The class of a pixel drawn with `classes`: the nearest class colour. */

@@ -6,7 +6,8 @@ extends Node3D
 ## Rendering only reads: the ride lives in the app.
 ##
 ## Inside ridrs Godot runs with its embedded display driver, hosted by the Mac app
-## (apps/native/src-tauri/src/godot_view.rs), with `-- --scene=route --route=<gpx> [--terrain=<pmtiles>]`.
+## (apps/native/src-tauri/src/godot_view.rs), with `-- --scene=route --route=<gpx> [--terrain=<pmtiles>]
+## [--world=<pmtiles>]`; the world (ADR 0168) is drawn only with a terrain to stand on.
 ## The app sends `ridrs:timetable` [to, segments] over the debugger connection: the rider's distance
 ## over the display's time (epoch ms), segments of `from`, `distance`, `rate` (m/s) after one another.
 ## This scene says `ridrs:ready` once its picture is stable. Run alone, the rider rides at 8 m/s from
@@ -19,6 +20,7 @@ const SmoothLine = preload("res://line.gd")
 const Road = preload("res://road.gd")
 const RoadAhead = preload("res://road_ahead.gd")
 const RouteTerrain = preload("res://terrain.gd")
+const RouteWorld = preload("res://world.gd")
 
 ## Frames in a row within READY_FRAME_S, then `ridrs:ready`; READY_LATEST_S after the first
 ## timetable in any case.
@@ -66,12 +68,22 @@ const CLASS_SKY := Color(0, 0, 1)
 const CLASS_TERRAIN := Color(0, 1, 0)
 const CLASS_ROAD := Color(1, 0, 0)
 const CAPTURE_FRAMES := 600
+const CLASS_BUILDING := Color(1, 1, 0)
+const CLASS_TREE := Color(0, 1, 1)
+## m beyond a layer's corridor its tiles are drawn: the trees' corridor seen from the road's far side.
+const WORLD_BEYOND := 300.0
 ## The periods of air.gdshaderinc's noise, in m.
 const FINE_PERIOD := 64.0
 const WIDE_PERIOD := 16384.0
 
 var line: SmoothLine
 var terrain: RouteTerrain
+var world: RouteWorld
+var world_node: Node3D
+var building_material: ShaderMaterial
+var tree_material: ShaderMaterial
+var _world_tiles := {}
+var _tree_mesh: ArrayMesh
 var road: RoadAhead
 var camera: Camera3D
 var road_node: MeshInstance3D
@@ -123,6 +135,11 @@ func _ready() -> void:
 			return
 		_far = RouteTerrain.REACH
 		_fog = 8000.0
+		if args.has("world"):
+			world = RouteWorld.new()
+			if not world.open(args["world"]):
+				get_tree().quit(1)
+				return
 	var structures := Road.Structures.new()
 	if terrain != null:
 		structures.tunnels = terrain.tunnels
@@ -140,7 +157,8 @@ func _ready() -> void:
 		return
 	if EngineDebugger.is_active():
 		EngineDebugger.register_message_capture("ridrs", _on_ridrs)
-	print("ridrs route: %.0f m of route, terrain %s" % [track.length, "yes" if terrain != null else "no"])
+	print("ridrs route: %.0f m of route, terrain %s, world %s" % [track.length, "yes" if terrain != null else "no",
+		"yes" if world != null else "no"])
 
 
 func _build_scene() -> void:
@@ -209,6 +227,14 @@ func _build_scene() -> void:
 		terrain_material.shader = load("res://terrain.gdshader")
 		terrain_node = Node3D.new()
 		add_child(terrain_node)
+		if world != null:
+			building_material = ShaderMaterial.new()
+			building_material.shader = load("res://world.gdshader")
+			tree_material = ShaderMaterial.new()
+			tree_material.shader = building_material.shader
+			_tree_mesh = RouteWorld.tree_mesh()
+			world_node = Node3D.new()
+			add_child(world_node)
 
 
 func _process(delta: float) -> void:
@@ -226,14 +252,14 @@ func _process(delta: float) -> void:
 	camera.position = view[0]
 	if not view[0].is_equal_approx(view[1]):
 		camera.look_at(view[1], Vector3.UP)
-	for material in [road_material, terrain_material]:
-		if material != null:
-			material.set_shader_parameter("eye", view[0])
+	for material in _materials():
+		material.set_shader_parameter("eye", view[0])
 	if terrain == null:
 		road_material.set_shader_parameter("plain", Road.plain_at(line, _origin, distance))
 		plain_node.position = Vector3.ZERO
 	else:
 		_draw_terrain(line.at(distance), moved)
+		_draw_world(line.at(distance), moved)
 		var to_exit := _to_tunnel_exit(distance, view[0])
 		terrain_material.set_shader_parameter("hidden_within", to_exit)
 		var exposure := EXPOSURE * (TUNNEL_EXPOSURE if to_exit > 0.0 else 1.0)
@@ -280,9 +306,8 @@ func _capture(path: String) -> void:
 		var pose := Road.pose_with(line, _origin, distance, lens)
 		camera.fov = rad_to_deg(float(lens["fovY"]))
 		camera.global_transform = Transform3D(Basis(pose[1].cross(pose[2]), pose[2], -pose[1]), pose[0])
-		for material in [road_material, terrain_material]:
-			if material != null:
-				material.set_shader_parameter("eye", pose[0])
+		for material in _materials():
+			material.set_shader_parameter("eye", pose[0])
 		if terrain == null:
 			road_material.set_shader_parameter("plain", Road.plain_at(line, _origin, distance))
 		else:
@@ -294,6 +319,7 @@ func _capture(path: String) -> void:
 			var place := line.at(distance)
 			for i in CAPTURE_FRAMES:
 				_draw_terrain(place, moved and i == 0)
+				_draw_world(place, moved and i == 0)
 				await get_tree().process_frame
 				if _settled:
 					break
@@ -332,6 +358,9 @@ func _classes(on: bool, looks: Dictionary) -> void:
 	road_material.set_shader_parameter("class_colour", flat.call(CLASS_ROAD))
 	if terrain_material != null:
 		terrain_material.set_shader_parameter("class_colour", flat.call(CLASS_TERRAIN))
+	if building_material != null:
+		building_material.set_shader_parameter("class_colour", flat.call(CLASS_BUILDING))
+		tree_material.set_shader_parameter("class_colour", flat.call(CLASS_TREE))
 	if on:
 		_environment.background_mode = Environment.BG_COLOR
 		_environment.background_color = CLASS_SKY
@@ -361,10 +390,9 @@ func _move_anchor(origin: Road.Origin) -> void:
 		_anchor_south += step.z
 	var fine_at := Vector3(fposmod(_anchor_east, FINE_PERIOD), fposmod(_anchor_up, FINE_PERIOD), fposmod(_anchor_south, FINE_PERIOD))
 	var wide_at := Vector3(fposmod(_anchor_east, WIDE_PERIOD), fposmod(_anchor_up, WIDE_PERIOD), fposmod(_anchor_south, WIDE_PERIOD))
-	for material in [road_material, terrain_material]:
-		if material != null:
-			material.set_shader_parameter("anchor_fine", fine_at)
-			material.set_shader_parameter("anchor_wide", wide_at)
+	for material in _materials():
+		material.set_shader_parameter("anchor_fine", fine_at)
+		material.set_shader_parameter("anchor_wide", wide_at)
 
 
 ## The rider's distance now: from the app's timetable, else riding alone.
@@ -434,6 +462,127 @@ func _draw_terrain(place: PackedFloat64Array, moved: bool) -> void:
 
 
 
+## The materials that follow the eye and the anchor.
+func _materials() -> Array[ShaderMaterial]:
+	var out: Array[ShaderMaterial] = []
+	for material in [road_material, terrain_material, building_material, tree_material]:
+		if material != null:
+			out.append(material)
+	return out
+
+
+## The world's tiles around the eye: one built a frame (all of them before the picture is ready),
+## each placed in the road's frame; tiles far off dropped. A tile waits for the terrain under it.
+func _draw_world(place: PackedFloat64Array, moved: bool) -> void:
+	if world == null:
+		return
+	var latitude := place[0]
+	var longitude := place[1]
+	var keep := {}
+	var built := 0
+	var waiting := false
+	for layer in world.layers:
+		var z := int(layer["zoom"])
+		var reach := float(layer["corridor_m"]) + WORLD_BEYOND
+		for tile in RouteWorld.tiles_within(latitude, longitude, reach, z):
+			var key := Vector3i(tile.x, tile.y, z)
+			keep[key] = true
+			if _world_tiles.has(key):
+				var kept: Dictionary = _world_tiles[key]
+				if moved and kept["node"] != null:
+					kept["node"].position = Road.to_local(_origin, kept["latitude"], kept["longitude"], 0.0)
+				continue
+			if built > 0 and _ready_sent:
+				waiting = true
+				continue
+			var made := _world_tile(layer, tile)
+			built += 1
+			_world_tiles[key] = made
+			if made["node"] == null:
+				continue
+			made["node"].position = Road.to_local(_origin, made["latitude"], made["longitude"], 0.0)
+	for key in _world_tiles.keys():
+		if not keep.has(key):
+			if _world_tiles[key]["node"] != null:
+				_world_tiles[key]["node"].queue_free()
+			_world_tiles.erase(key)
+	_settled = _settled and not waiting and built == 0
+
+
+## A world tile's node: its buildings as one mesh, its trees as one multimesh, in the frame of the
+## tile's centre at sea level; its node null for a tile without features.
+func _world_tile(layer: Dictionary, tile: Vector2i) -> Dictionary:
+	var z := int(layer["zoom"])
+	var features := world.features(layer, tile.x, tile.y)
+	var centre := Road.Origin.new(RouteTerrain.latitude_of(tile.y + 0.5, z), RouteTerrain.longitude_of(tile.x + 0.5, z), 0.0)
+	var empty := {"node": null}
+	if features.is_empty():
+		return empty
+	var node: GeometryInstance3D
+	if layer["name"] == "buildings":
+		node = MeshInstance3D.new()
+		var vertices := PackedVector3Array()
+		var normals := PackedVector3Array()
+		var colours := PackedColorArray()
+		for b in features:
+			var footprint: PackedFloat64Array = b["footprint"]
+			_terrain_under(footprint[0], footprint[1])
+			var ground := RouteWorld.ground_of(terrain, footprint)
+			if is_nan(ground):
+				continue
+			var plan := PackedVector2Array()
+			for i in footprint.size() / 2:
+				var p := Road.to_local(centre, footprint[2 * i], footprint[2 * i + 1], 0.0)
+				plan.append(Vector2(p.x, p.z))
+			RouteWorld.building_into(plan, ground, b["height"], b["roof"], int(b["id"]), vertices, normals, colours)
+		if vertices.is_empty():
+			node.free()
+			return empty
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = vertices
+		arrays[Mesh.ARRAY_NORMAL] = normals
+		arrays[Mesh.ARRAY_COLOR] = colours
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		(node as MeshInstance3D).mesh = mesh
+		node.material_override = building_material
+	else:
+		node = MultiMeshInstance3D.new()
+		var multimesh := MultiMesh.new()
+		multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		multimesh.use_custom_data = true
+		multimesh.mesh = _tree_mesh
+		var placed: Array = []
+		for t in features:
+			_terrain_under(t["latitude"], t["longitude"])
+			var ground := terrain.height_at(t["latitude"], t["longitude"])
+			if not is_nan(ground):
+				placed.append([t, ground])
+		multimesh.instance_count = placed.size()
+		for i in placed.size():
+			var t: Dictionary = placed[i][0]
+			var p := Road.to_local(centre, t["latitude"], t["longitude"], placed[i][1])
+			var crown: float = t["crown"]
+			multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(crown, t["height"], crown)), p))
+			multimesh.set_instance_custom_data(i, Color(RouteWorld._hash(int(t["id"])), 0.0, 0.0, 0.0))
+		(node as MultiMeshInstance3D).multimesh = multimesh
+		node.material_override = tree_material
+	node.extra_cull_margin = TERRAIN_CULL_MARGIN
+	world_node.add_child(node)
+	return {"node": node, "latitude": centre.latitude, "longitude": centre.longitude}
+
+
+## Reads the terrain's tiles under a place up to zoom 15, so the world stands on its finest heights.
+func _terrain_under(latitude: float, longitude: float) -> void:
+	for z in terrain.zooms:
+		if z > 15:
+			continue
+		var f := RouteTerrain.tile_xy(latitude, longitude, z)
+		if not terrain.tried(z, floori(f.x), floori(f.y)):
+			terrain.load_tile(z, floori(f.x), floori(f.y))
+
+
 func _profile_frame(spent: float, distance: float) -> void:
 	_profile_frames += 1
 	_profile_sum += spent
@@ -467,6 +616,23 @@ func _on_ridrs(message: String, data: Array) -> bool:
 			_hosted = true
 		return true
 	return false
+
+
+## The world around a place for the parity check, as world.ts reads it: each building's id, height,
+## roof, corners and ground; each tree's id, place, height and crown.
+func _check_world(place: PackedFloat64Array) -> Dictionary:
+	var found := world.around(place[0], place[1], 400.0)
+	var buildings: Array = []
+	for b in found["buildings"]:
+		var footprint: PackedFloat64Array = b["footprint"]
+		for i in footprint.size() / 2:
+			_terrain_under(footprint[2 * i], footprint[2 * i + 1])
+		var ground := RouteWorld.ground_of(terrain, footprint)
+		buildings.append([b["id"], b["height"], b["roof"], footprint.size() / 2, null if is_nan(ground) else ground])
+	var trees: Array = []
+	for t in found["trees"]:
+		trees.append([t["id"], t["latitude"], t["longitude"], t["height"], t["crown"]])
+	return {"buildings": buildings, "trees": trees}
 
 
 static func _xyz(v: Vector3) -> Array:
@@ -514,6 +680,8 @@ func _check(args: Dictionary, structures: Road.Structures) -> void:
 				var f := RouteTerrain.tile_xy(place[0], place[1], z)
 				terrain.load_tile(z, floori(f.x), floori(f.y))
 			entry["height"] = terrain.height_at(place[0], place[1])
+			if world != null:
+				entry["world"] = _check_world(place)
 		out["at"].append(entry)
 	if terrain != null:
 		out["tunnels"] = terrain.tunnels

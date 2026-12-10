@@ -31,8 +31,15 @@ Feature: The road view sees a route as a video's camera saw it
     And the picture's centre looks in the lens's direction
 
   Scenario: Each class has its own colour and reads back from a blended edge
-    Then the road view draws the classes "sky, terrain, road" each in a colour of its own
+    Then the road view draws the classes "sky, terrain, road, building, tree" each in a colour of its own
     And a pixel of each class's colour reads as that class, also blended 30 % with any other class's colour
+
+  Scenario: The view is scored against a segmented frame, class by class
+    Given a segmented frame 10 × 10 with sky in rows 0 to 3, forest in rows 4 to 5, building in rows 6 to 7 and road in rows 8 to 9
+    And the view in classes 10 × 10 with sky in rows 0 to 4, tree in row 5, building in rows 6 to 7 and road in rows 8 to 9
+    Then the overlap of the sky is 0.8, of the trees 0.5, of the buildings 1 and of the road 1
+    And the terrain, which neither shows, has no overlap
+    And the frame's classes are those video2gpx's segmentation writes, in its order
 
   Scenario: The skyline of a picture of classes
     Given a picture of classes 64 × 36: sky above row 10 in columns 0 to 31 and above row 20 in columns 32 to 63, terrain below, and terrain up to the top in columns 40 to 43

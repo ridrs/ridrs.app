@@ -76,6 +76,17 @@ Then('Godot was given the terrain of the route {string}', function (this: RidrsW
   assert.equal(fixtureGodotView().started[0]?.files.terrain, fileOf(this, key, 'terrain.pmtiles'));
 });
 
+Then(
+  'Godot was given the world beside the GPX of the route {string}',
+  function (this: RidrsWorld, key: string) {
+    const gpx = fileOf(this, key, 'route.gpx');
+    assert.equal(
+      fixtureGodotView().started[0]?.files.world,
+      `${gpx.slice(0, -'route.gpx'.length)}world.pmtiles`,
+    );
+  },
+);
+
 Then('the route world says that the road is loading', async function (this: RidrsWorld) {
   await waitFor(() => {
     assert.equal(routeWorld(this).getAttribute('data-godot'), 'starting');

@@ -333,6 +333,14 @@ Events: `step` progress (`phase` map, match, download …, profile, write, done)
 
 Measured on the Ötztaler Radmarathon (227 km GPX, 30 m points, Copernicus heights; alps.osm.pbf): graph extract, match and profile in about 5 min, peak 4.1 GB; 476 blocks (95 MB) fetched (BEV ALS DTM 1447 blocks, South Tyrol DTM 108, TINITALY 24). Matched line 229.2 km (the input cut corners), input within 8.8 m of it everywhere; 6.8 km of tunnels. Ascent 5218 m (input 5712 m, raw Copernicus 7776 m); summits Kühtai 2018, Brenner 1373, Jaufen 2096, Timmelsjoch 2472 m; steepest 50 m 15.3 % (input 47.8 %); the grade changes by at most 4 percentage points between two 5 m points.
 
+## Route world (`route-world`, 2026-12-10; `rsm.pipeline.routeworld`, ridrs ADR 0168)
+
+The world along a route for ridrs' route scene: buildings and single trees as Mapbox vector tiles in one PMTiles v3 file (format: `docs/formats/ridrs-route-world-v1.md` of the ridrs repository). `python -m rsm.pipeline route-world --gpx ROUTE.gpx --pbf EXTRACT.osm.pbf --dest world.pmtiles [--report JSON] [--dem-dir DIR] [--no-fetch]`.
+
+- Buildings: the extract's closed ways tagged `building` within 2 km of the road view's line, their height the nDSM's 90th percentile inside the footprint (else from `height` / `building:levels`, else 6 m), their roof from `roof:shape` (else gable). Trees: the nDSM's peaks over 3 m within 300 m, clear of buildings.
+- The nDSM is BEV's ALS DSM minus DTM at 1 m (CC BY 4.0, Austria only in this version), cached in the DEM directory as `at_als_dsm_1m` and `at_als_dtm_1m`; its blocks are fetched in the trees' corridor and at each building's centre.
+- Sölden km 0–3 on the Alps extract: 1336 buildings, 7331 trees, 119 KB, 7.5 min (mostly the pass over the 2.3 GB extract).
+
 ## Route terrain (`route-terrain`, 2026-12-10; `rsm.pipeline.routeterrain`, ridrs ADR 0163)
 
 The terrain around a route for ridrs' road view, as one PMTiles v3 file of Terrain-RGB tiles (format: `docs/formats/ridrs-route-terrain-v1.md` of the ridrs repository). `python -m rsm.pipeline route-terrain --gpx ROUTE.gpx --dest terrain.pmtiles [--elevation-report REPORT.json] [--report JSON] [--dem-dir DIR] [--sources ...] [--no-fetch]`.
