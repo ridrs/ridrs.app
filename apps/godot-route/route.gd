@@ -232,6 +232,7 @@ func _build_scene() -> void:
 			building_material.shader = load("res://world.gdshader")
 			tree_material = ShaderMaterial.new()
 			tree_material.shader = building_material.shader
+			tree_material.set_shader_parameter("sheen", 0.05)
 			_tree_mesh = RouteWorld.tree_mesh()
 			world_node = Node3D.new()
 			add_child(world_node)

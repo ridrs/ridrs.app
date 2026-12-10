@@ -338,8 +338,8 @@ Measured on the Ötztaler Radmarathon (227 km GPX, 30 m points, Copernicus heigh
 The world along a route for ridrs' route scene: buildings and single trees as Mapbox vector tiles in one PMTiles v3 file (format: `docs/formats/ridrs-route-world-v1.md` of the ridrs repository). `python -m rsm.pipeline route-world --gpx ROUTE.gpx --pbf EXTRACT.osm.pbf --dest world.pmtiles [--report JSON] [--dem-dir DIR] [--no-fetch]`.
 
 - Buildings: the extract's closed ways tagged `building` within 2 km of the road view's line, their height the nDSM's 90th percentile inside the footprint (else from `height` / `building:levels`, else 6 m), their roof from `roof:shape` (else gable). Trees: the nDSM's peaks over 3 m within 300 m, clear of buildings.
-- The nDSM is BEV's ALS DSM minus DTM at 1 m (CC BY 4.0, Austria only in this version), cached in the DEM directory as `at_als_dsm_1m` and `at_als_dtm_1m`; its blocks are fetched in the trees' corridor and at each building's centre.
-- Sölden km 0–3 on the Alps extract: 1336 buildings, 7331 trees, 119 KB, 7.5 min (mostly the pass over the 2.3 GB extract).
+- The nDSM is DSM minus DTM at 1 m, per place from the first pair with data: BEV's ALS models in Austria (CC BY 4.0, cached as `at_als_dsm_1m` and `at_als_dtm_1m`), then South Tyrol's LiDAR models (0.5 m by WCS, averaged to 1 m, CC0, cached as `it_bz_dsm_1m` and `it_bz_dtm_1m`). Its blocks are fetched in the trees' corridor and at each building's centre; the metadata credits only the pairs that gave heights.
+- Sölden km 0–3 on the Alps extract: 1336 buildings, 7331 trees, 119 KB, 7.5 min (mostly the pass over the 2.3 GB extract). The whole Ötztaler (228.7 km): 47 679 buildings, 432 447 trees, 6.0 MB, 71 min with the first download of the surface models (about 2.5 GB).
 
 ## Route terrain (`route-terrain`, 2026-12-10; `rsm.pipeline.routeterrain`, ridrs ADR 0163)
 

@@ -183,40 +183,83 @@ def trees(line: dict, ndsm, frame: Frame, area, buildings) -> list[dict]:
 
 
 class SurfaceModel:
-    """the nDSM from BEV's ALS surface and terrain models at 1 m (CC BY 4.0, read by demsrc's COG reader and cached in the DEM
-    directory); NaN outside Austria. Its blocks are fetched where `prepare` is asked for: the trees' corridor and the buildings."""
+    """the nDSM (surface model minus terrain model) at 1 m, cached in the DEM directory: per place the first pair that has data,
+    BEV's ALS models in Austria (CC BY 4.0, by demsrc's COG reader), then South Tyrol's LiDAR models (0.5 m by WCS, averaged to
+    1 m, CC0); NaN elsewhere. Blocks are fetched where `prepare` is asked for: the trees' corridor and the buildings."""
 
     def __init__(self, dem_dir: Path, fetch: bool = True):
         import dataclasses
         from . import demsrc as S
-        base = S.SOURCES["at_als_dtm"]
-        self.dtm = dataclasses.replace(base, name="at_als_dtm_1m", res_m=1.0)
-        self.dsm = dataclasses.replace(
-            base, name="at_als_dsm_1m", res_m=1.0, kind="dsm", dsm=True, title="ALS DSM Austria 1 m (BEV)",
-            attribution="ALS DSM (c) BEV - Bundesamt fuer Eich- und Vermessungswesen, CC BY 4.0",
-            extra=dict(file=base.extra["file"], url=lambda fid: f"https://data.bev.gv.at/download/ALS/DSM/20250915/ALS_DSM_CRS3035RES50000m{fid}.tif"))
+        at = S.SOURCES["at_als_dtm"]
+        bz = S.SOURCES["it_bz_dtm"]
+        bz_params = bz.extra["params"]
+        self.pairs = [
+            (dataclasses.replace(
+                at, name="at_als_dsm_1m", res_m=1.0, kind="dsm", dsm=True, title="ALS DSM Austria 1 m (BEV)",
+                attribution="ALS DSM (c) BEV - Bundesamt fuer Eich- und Vermessungswesen, CC BY 4.0",
+                extra=dict(file=at.extra["file"], url=lambda fid: f"https://data.bev.gv.at/download/ALS/DSM/20250915/ALS_DSM_CRS3035RES50000m{fid}.tif")),
+             dataclasses.replace(at, name="at_als_dtm_1m", res_m=1.0)),
+            (dataclasses.replace(
+                bz, name="it_bz_dsm_1m", res_m=1.0, kind="dsm", dsm=True, block_m=500.0, est_block_bytes=900_000,
+                title="DSM 0.5 m South Tyrol (LiDAR, Autonomous Province of Bolzano), at 1 m",
+                attribution="DSM 0.5 m (c) Autonome Provinz Bozen - Suedtirol, CC0 1.0",
+                extra=dict(coverage="p_bz-Elevation__DigitalElevationModel-0.5m", params=bz_params)),
+             dataclasses.replace(
+                bz, name="it_bz_dtm_1m", res_m=1.0, block_m=500.0, est_block_bytes=900_000,
+                title="DTM 0.5 m South Tyrol (LiDAR, Autonomous Province of Bolzano), at 1 m",
+                attribution="DTM 0.5 m (c) Autonome Provinz Bozen - Suedtirol, CC0 1.0",
+                extra=dict(coverage="p_bz-Elevation__DigitalTerrainModel-0.5m", params=bz_params))),
+        ]
         self.dir, self.fetch = Path(dem_dir), fetch
-        self.sources = [{"name": s.name, "attribution": s.attribution, "licence": s.licence} for s in (self.dsm, self.dtm)]
         self._open = None
+        self._gave = [0] * len(self.pairs)
         self.fetched = {}
 
     def prepare(self, lat, lon, progress=lambda _k, _n: None) -> None:
+        """fetches the missing blocks of each pair, the next pair only where the ones before have no data"""
         if not self.fetch:
             return
-        for src in (self.dtm, self.dsm):
-            keys = src.blocks(np.asarray(lon, float), np.asarray(lat, float))
-            missing = [k for k in keys if src.state(self.dir, k) == "missing"]
-            got = 0
-            for i, k in enumerate(missing):
-                progress(i, len(missing))
-                got += src.fetch(self.dir, k)
-            self.fetched[src.name] = dict(blocks=len(keys), fetched=len(missing), bytes=got)
+        lat, lon = np.asarray(lat, float), np.asarray(lon, float)
+        todo = np.ones(len(lat), bool)
+        for dsm, dtm in self.pairs:
+            inside = todo & dsm.covers(lon, lat)
+            for src in (dtm, dsm):
+                keys = src.blocks(lon[inside], lat[inside]) if inside.any() else []
+                missing = [k for k in keys if src.state(self.dir, k) == "missing"]
+                got = 0
+                for i, k in enumerate(missing):
+                    progress(i, len(missing))
+                    got += src.fetch(self.dir, k)
+                self.fetched[src.name] = dict(blocks=len(keys), fetched=len(missing), bytes=got)
+            if inside.any():
+                self._open = None
+                todo[inside] &= ~np.isfinite(self._pair(self.pairs.index((dsm, dtm)), lat[inside], lon[inside]))
+
+    def _pair(self, i, lat, lon):
+        if self._open is None:
+            self._open = [None] * len(self.pairs)
+        if self._open[i] is None:
+            dsm, dtm = self.pairs[i]
+            self._open[i] = (dsm.open(self.dir), dtm.open(self.dir))
+        dsm, dtm = self._open[i]
+        return dsm.sample(lat, lon) - dtm.sample(lat, lon)
 
     def __call__(self, lat, lon):
-        if self._open is None:
-            self._open = (self.dtm.open(self.dir), self.dsm.open(self.dir))
-        dtm, dsm = self._open
-        return dsm.sample(lat, lon) - dtm.sample(lat, lon)
+        lat, lon = np.asarray(lat, float), np.asarray(lon, float)
+        z = np.full(len(lat), np.nan)
+        for i, (dsm, _dtm) in enumerate(self.pairs):
+            todo = ~np.isfinite(z) & dsm.covers(lon, lat)
+            if not todo.any():
+                continue
+            got = self._pair(i, lat[todo], lon[todo])
+            self._gave[i] += int(np.isfinite(got).sum())
+            z[todo] = got
+        return z
+
+    def sources(self) -> list[dict]:
+        """the sources of the pairs that gave heights so far, for the credits"""
+        return [{"name": s.name, "attribution": s.attribution, "licence": s.licence}
+                for i, pair in enumerate(self.pairs) if self._gave[i] for s in pair]
 
 
 def corridor_points(line: dict, frame: Frame, radius: float, every: float = 100.0):
@@ -265,9 +308,10 @@ def encode_tiles(features: list[dict], name: str, zoom: int, extent: int, frame:
 
 
 # ------------------------------------------------------------------ the file
-def route_world(gpx: Path, dest: Path, pbf: Path, ndsm, surface_sources: list[dict], report: Path | None = None, emit=None) -> dict:
+def route_world(gpx: Path, dest: Path, pbf: Path, ndsm, surface_sources, report: Path | None = None, emit=None) -> dict:
     """writes dest (PMTiles v3, MVT) for the route GPX; returns a report. `ndsm(lat, lon) -> heights over the terrain (m, NaN unknown)`;
-    `surface_sources` are its sources ({name, attribution, licence}) for the credits."""
+    `surface_sources` are its sources ({name, attribution, licence}) for the credits, or a function giving them once the
+    nDSM was read (only the sources that gave heights)."""
     from pmtiles.tile import Compression, TileType, zxy_to_tileid
     from pmtiles.writer import Writer
     from shapely.geometry import Point
@@ -332,7 +376,7 @@ def route_world(gpx: Path, dest: Path, pbf: Path, ndsm, surface_sources: list[di
                 "vector_layers": [{"id": n, "minzoom": z, "maxzoom": z,
                                    "fields": {"height": "Number", "roof": "String"} if n == "buildings" else {"height": "Number", "crown": "Number"}}
                                   for n, z, _e, _r, _f in layers],
-                "sources": [OSM, *surface_sources],
+                "sources": [OSM, *(surface_sources() if callable(surface_sources) else surface_sources)],
                 "length_m": round(line["length"], 1), "generator": f"video2gpx route-world {VERSION}",
             }
             w.finalize(header, meta)

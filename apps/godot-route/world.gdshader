@@ -6,6 +6,10 @@ shader_type spatial;
 
 #include "res://air.gdshaderinc"
 
+// The share of light a surface reflects as a mirror would (Godot's SPECULAR): needles reflect
+// almost none, or a cone lit at a grazing angle burns out white.
+uniform float sheen = 0.5;
+
 varying vec3 place;
 varying float tint;
 
@@ -20,6 +24,7 @@ void fragment() {
 	colour *= 0.92 + 0.16 * mix(0.5, fine(place.xz, 1.5), near(place, 300.0));
 	ALBEDO = colour;
 	ROUGHNESS = 0.9;
+	SPECULAR = sheen;
 	if (class_colour.a > 0.5) {
 		ALBEDO = vec3(0.0);
 		SPECULAR = 0.0;

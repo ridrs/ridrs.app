@@ -113,3 +113,38 @@ def test_the_file_credits_osm_under_the_odbl_and_is_the_same_on_every_run(world,
                           [{"name": "dsm", "attribution": "DSM test", "licence": "CC-BY-4.0"}])
     assert (path / "again.pmtiles").read_bytes() == (path / "world.pmtiles").read_bytes()
     assert again["trees"] == 3
+
+
+class FakeModel:
+    """a surface or terrain model over a box of longitudes, with data only east of `data_from` (NaN west of it)"""
+
+    def __init__(self, name, lon_box, data_from, height):
+        self.name, self.attribution, self.licence = name, f"{name} (c)", "CC0 1.0"
+        self.box, self.data_from, self.height = lon_box, data_from, height
+
+    def covers(self, lon, lat):
+        return (np.asarray(lon) >= self.box[0]) & (np.asarray(lon) <= self.box[1])
+
+    def open(self, _dir):
+        return self
+
+    def sample(self, lat, lon):
+        lon = np.asarray(lon, float)
+        return np.where(lon >= self.data_from, self.height, np.nan)
+
+
+def test_the_surface_model_takes_the_next_pair_only_where_the_first_has_no_data(tmp_path):
+    s = W.SurfaceModel(tmp_path, fetch=False)
+    # the first pair's box reaches over the second's region but has data only east of 11.0, as BEV's 50 km files do
+    s.pairs = [(FakeModel("a_dsm", (10.0, 12.0), 11.0, 105.0), FakeModel("a_dtm", (10.0, 12.0), 11.0, 100.0)),
+               (FakeModel("b_dsm", (10.5, 11.5), 10.5, 208.0), FakeModel("b_dtm", (10.5, 11.5), 10.5, 200.0))]
+    lon = np.array([10.2, 10.7, 11.2])
+    z = s(np.full(3, 46.9), lon)
+    assert np.isnan(z[0])                         # neither has data
+    assert z[1] == pytest.approx(8.0)              # only the second
+    assert z[2] == pytest.approx(5.0)              # the first wins where both have data
+    assert [x["name"] for x in s.sources()] == ["a_dsm", "a_dtm", "b_dsm", "b_dtm"]
+    only_first = W.SurfaceModel(tmp_path, fetch=False)
+    only_first.pairs = s.pairs
+    only_first(np.array([46.9]), np.array([11.2]))
+    assert [x["name"] for x in only_first.sources()] == ["a_dsm", "a_dtm"]

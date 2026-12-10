@@ -17,6 +17,7 @@ The world along a GPX route: buildings and single trees, for the route world's s
 
 A feature's `id` is stable for the same inputs: a building's is its OpenStreetMap way id, a tree's its number in the order of its place.
 
+- **The surface model:** the nDSM is the surface model minus the terrain model at 1 m, per place from the first source that has data there (in version 1 BEV's ALS models in Austria, then South Tyrol's LiDAR models); a source is credited only where it gave heights.
 - **Buildings:** OpenStreetMap's closed ways tagged `building` whose centre lies in the corridor. Height: the 90th percentile of the surface model over the terrain model (nDSM) inside the footprint, on a 1 m grid; else `height` or `building:levels` × 3 m + 1.5 m; else 6 m. Roof: `roof:shape` `gabled`, `hipped` or `flat`; else gable. Relations (multipolygon buildings) are not in version 1.
 - **Trees:** the nDSM's peaks over 3 m on a 1 m grid (smoothed with σ 1 m, a peak the highest within 5 m; a plateau of equal cells is one tree at its centre), not within 2 m of a building. Height: the highest nDSM cell around the peak. Crown: a quarter of the height, within 1 to 6 m.
 
