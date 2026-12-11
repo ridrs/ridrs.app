@@ -574,6 +574,7 @@ export {
   type RouteJunction,
   type RouteOffer,
   type RoutePictures,
+  type RouteReversal,
   routeCancelService,
   routeDownloaderCapability,
   routeDownloadOptionSchema,
@@ -590,6 +591,7 @@ export {
   routeOfferState,
   routeRefreshService,
   routeRemoveService,
+  routeReversalSchema,
 } from './route.ts';
 export {
   defineService,

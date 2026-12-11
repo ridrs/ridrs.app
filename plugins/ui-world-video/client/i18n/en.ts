@@ -6,6 +6,7 @@ export const en = {
   complete: 'Route complete',
   junction: 'Junction',
   straightOn: 'Straight on',
+  turnRound: (title: string) => `Turn round · ${title}`,
   skipIntro: 'Skip intro',
   loading: 'Loading the video…',
   cannotShow: (reason: string) => `The video cannot be shown: ${reason}`,

@@ -4,7 +4,9 @@ Feature: Every video route on the device knows where others can be turned onto
   junctions are found from the tracks' geometry, where another track crosses it, forks off a
   road they shared or starts on it, and are kept as the app state `route.junctions` by the
   offer's key. A route ridden against this one, or with less than 1 km left after the junction,
-  is no junction. The index is kept in the media place, so that a start with the same routes
+  is no junction; a route that runs the same road the other way can instead be turned round onto,
+  joined where the rider is, while at least 1 km of it is left (ADR 0170). The index is kept in the
+  media place, so that a start with the same routes
   finds nothing again.
 
   Here the media folder is real; a probe source offers the routes in it, each a straight road.
@@ -61,3 +63,23 @@ Feature: Every video route on the device knows where others can be turned onto
     When the host has started again
     Then the route "probe-routes/east" has a junction at 2000 m onto "probe-routes/north" leaving to the left, joined at 2000 m
     And the stored junction index was not written again
+
+  Scenario: A route ridden the other way can be turned round onto
+    Given the probe source has the video route "east" from 0 m east 0 m north to 4000 m east 0 m north
+    And the probe source has the video route "west" from 4000 m east 0 m north to 0 m east 0 m north
+    When the host has started
+    Then at 2500 m the route "probe-routes/east" can be turned round onto "probe-routes/west", joined at 1500 m
+    And at 1500 m the route "probe-routes/west" can be turned round onto "probe-routes/east", joined at 2500 m
+
+  Scenario: Turning round needs 1 km of the other route left
+    Given the probe source has the video route "east" from 0 m east 0 m north to 4000 m east 0 m north
+    And the probe source has the video route "west" from 4000 m east 0 m north to 0 m east 0 m north
+    When the host has started
+    Then at 3500 m the route "probe-routes/west" can be turned round onto "probe-routes/east", joined at 500 m
+    But at 500 m the route "probe-routes/east" cannot be turned round
+
+  Scenario: A crossing route cannot be turned round onto
+    Given the probe source has the video route "east" from 0 m east 0 m north to 4000 m east 0 m north
+    And the probe source has the video route "north" from 2000 m east -2000 m north to 2000 m east 2000 m north
+    When the host has started
+    Then at 2000 m the route "probe-routes/east" cannot be turned round

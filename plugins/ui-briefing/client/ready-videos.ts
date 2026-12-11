@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { type RouteJunction, type RouteOffer, routeJunctionsState } from '@ridrs/contracts';
+import { type RouteJunction, type RouteOffer, type RouteReversal, routeJunctionsState } from '@ridrs/contracts';
 import type { UiContext } from '@ridrs/ui-sdk';
 import { useStateEntries } from '@ridrs/ui-sdk/react';
 import { loadDownloadedRoute, prepareVideo } from '@ridrs/video-playback';
@@ -24,8 +24,14 @@ export function videosOnDevice(
 export function turnTargetsOnDevice(
   junctions: readonly RouteJunction[],
   offers: readonly RouteOffer[],
+  reversals: readonly RouteReversal[] = [],
 ): [string, Readonly<Record<string, string>>][] {
-  const keys = [...new Set(junctions.flatMap(({ options }) => options.map((option) => option.offer)))];
+  const keys = [
+    ...new Set([
+      ...junctions.flatMap(({ options }) => options.map((option) => option.offer)),
+      ...reversals.map((reversal) => reversal.offer),
+    ]),
+  ];
   return keys.flatMap((key) => {
     const availability = offers.find(({ id }) => id === key)?.availability;
     return availability?.state === 'ready' && availability.files ? [[key, availability.files] as [string, Record<string, string>]] : [];
@@ -36,13 +42,16 @@ export function turnTargetsOnDevice(
  * Readies the videos of the chosen route on the device while the briefing is open (ADR 0161): a
  * video downloaded from YouTube gets its fragment index read, so that the ride starts with it.
  * One after the other, in the order of the route; again for a video that came since. Then the
- * videos the ride can turn onto at the route's junctions (ADR 0169): a way is offered only once
- * its video is readied.
+ * videos the ride can turn onto at the route's junctions (ADR 0169) or turn round onto (ADR 0170):
+ * a way is offered only once its video is readied.
  */
 export function useReadiedVideos(ctx: UiContext, offer: RouteOffer | undefined, offers: readonly RouteOffer[]): void {
   const junctions = useStateEntries(ctx, routeJunctionsState);
-  const turns = offer ? (junctions.get(offer.id)?.junctions ?? []) : [];
-  const signature = JSON.stringify([...videosOnDevice(offer, offers), ...turnTargetsOnDevice(turns, offers)]);
+  const found = offer ? junctions.get(offer.id) : undefined;
+  const signature = JSON.stringify([
+    ...videosOnDevice(offer, offers),
+    ...turnTargetsOnDevice(found?.junctions ?? [], offers, found?.reversals ?? []),
+  ]);
   useEffect(() => {
     const videos = JSON.parse(signature) as [string, Record<string, string>][];
     let current = true;

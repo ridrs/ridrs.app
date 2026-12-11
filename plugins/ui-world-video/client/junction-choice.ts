@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { RideWorld, RouteJunction } from '@ridrs/contracts';
+import type { RideWorld, RouteJunction, RouteReversal } from '@ridrs/contracts';
+import { reversalEntry } from '@ridrs/ride';
 
 /** When the card of a junction shows and when its choice is locked (ADR 0169, T5). */
 export const TURNING = Object.freeze({
@@ -22,6 +23,8 @@ export interface TurnOption {
   readonly remaining: number;
   /** What the turn asks for: the other route's world, joined at its entry. */
   readonly world: RideWorld;
+  /** m the route runs, where known: what is left of it after turning round onto it. */
+  readonly length?: number;
 }
 
 /** "Straight on": staying on this route. */
@@ -54,16 +57,30 @@ const ORDER = { left: 0, straight: 1, right: 2 } as const;
 export class JunctionChoice {
   private junctions: readonly RouteJunction[] = [];
   private usable: (offer: string) => TurnOption | undefined = () => undefined;
+  private reversals: readonly RouteReversal[] = [];
   /** m along the route of the junction the rider passed last: those up to it are behind. */
   private passed = Number.NEGATIVE_INFINITY;
   /** The junction the card is of, and what is chosen there. */
   private current: { at: number; chosen: Choice; dismissed: boolean } | undefined;
   private shown: JunctionCard = { phase: 'none' };
 
-  /** The junctions of the route and the options that can be turned onto now. */
-  set(junctions: readonly RouteJunction[], usable: (offer: string) => TurnOption | undefined): void {
+  /**
+   * The junctions of the route, where it can be turned round onto another (ADR 0170), and the
+   * routes that can be turned onto now.
+   */
+  set(
+    junctions: readonly RouteJunction[],
+    usable: (offer: string) => TurnOption | undefined,
+    reversals: readonly RouteReversal[] = [],
+  ): void {
     this.junctions = junctions;
     this.usable = usable;
+    this.reversals = reversals;
+  }
+
+  /** The route to turn round onto at `distance` m, joined where the rider is (ADR 0170); none where no other runs this road the other way. */
+  round(distance: number): RoundOption | undefined {
+    return roundAt(this.reversals, this.usable, distance);
   }
 
   /** The card as it stands. */
@@ -142,4 +159,32 @@ export class JunctionChoice {
     }
     return { card: this.shown, ...(turn ? { turn } : {}), ...(passed ? { passed: true as const } : {}) };
   }
+}
+
+/** A way to turn round onto, as the world offers it at the rider's place (ADR 0170). */
+export interface RoundOption extends TurnOption {
+  /** m along the other route where the rider joins it, turning round here. */
+  readonly entry: number;
+}
+
+/**
+ * The route to turn round onto at `distance` m along this one (ADR 0170): of the stretches where
+ * another runs this road the other way and is usable, the one with the most of it left; none
+ * outside every stretch.
+ */
+export function roundAt(
+  reversals: readonly RouteReversal[],
+  usable: (offer: string) => TurnOption | undefined,
+  distance: number,
+): RoundOption | undefined {
+  let best: { option: RoundOption; left: number } | undefined;
+  for (const reversal of reversals) {
+    const option = usable(reversal.offer);
+    if (!option) continue;
+    const entry = reversalEntry({ route: reversal.offer, knots: reversal.knots }, distance);
+    if (entry === undefined) continue;
+    const left = option.length === undefined ? entry : option.length - entry;
+    if (!best || left > best.left) best = { option: { ...option, side: 'straight', remaining: left, entry }, left };
+  }
+  return best?.option;
 }

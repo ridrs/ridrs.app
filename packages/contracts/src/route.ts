@@ -189,13 +189,29 @@ export const routeJunctionSchema = z
 export type RouteJunction = z.infer<typeof routeJunctionSchema>;
 
 /**
+ * A stretch of a video route where another runs the same road the other way, so that the rider
+ * can turn round onto it (ADR 0170): its knots pair m along this route with m along the other,
+ * in order along this route, linear between them.
+ */
+export const routeReversalSchema = z
+  .object({
+    offer: routeOfferSchema.shape.id,
+    knots: z.array(z.tuple([z.number().nonnegative(), z.number().nonnegative()])).min(2),
+  })
+  .strict();
+
+export type RouteReversal = z.infer<typeof routeReversalSchema>;
+
+/**
  * The junctions of every video route on the device, by its offer's key (ADR 0169), in their order
- * along it: kept by `route-junctions`, found from the routes' tracks. A route without junctions
- * has an empty list.
+ * along it, and the stretches where it can be turned round onto another (ADR 0170): kept by
+ * `route-junctions`, found from the routes' tracks. A route without either has empty lists.
  */
 export const routeJunctionsState = defineState(
   'route.junctions',
-  z.object({ junctions: z.array(routeJunctionSchema) }).strict(),
+  z
+    .object({ junctions: z.array(routeJunctionSchema), reversals: z.array(routeReversalSchema) })
+    .strict(),
 );
 
 const routeKeyRequest = z.object({ key: routeOfferSchema.shape.id }).strict();

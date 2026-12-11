@@ -8,6 +8,7 @@ export const de: Messages = {
   complete: 'Route geschafft',
   junction: 'Abzweig',
   straightOn: 'Geradeaus',
+  turnRound: (title: string) => `Umdrehen · ${title}`,
   skipIntro: 'Intro überspringen',
   loading: 'Video wird geladen…',
   cannotShow: (reason: string) => `Das Video kann nicht gezeigt werden: ${reason}`,

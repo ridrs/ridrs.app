@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { type RouteJunction, type RouteOffer, routeJunctionsState, routeOfferState } from '@ridrs/contracts';
+import {
+  type RouteJunction,
+  type RouteOffer,
+  type RouteReversal,
+  routeJunctionsState,
+  routeOfferState,
+} from '@ridrs/contracts';
 import type { UiContext } from '@ridrs/ui-sdk';
 import { loadDownloadedRoute, prepareVideo } from '@ridrs/video-playback';
 import { useEffect, useMemo, useState } from 'react';
@@ -9,6 +15,8 @@ import type { TurnOption } from './junction-choice.ts';
 /** A way onto another route with the files of its offer: what readying and preloading need. */
 export interface TurnTarget extends TurnOption {
   readonly files: Readonly<Record<string, string>>;
+  /** m the route runs, as its offer says. */
+  readonly length: number;
 }
 
 /** The videos readied in this page to be joined in the middle (ADR 0161), by offer key. */
@@ -23,9 +31,15 @@ export function useTurns(
   ctx: UiContext,
   landscape: string,
   route: string | undefined,
-): { readonly junctions: readonly RouteJunction[]; readonly usable: ReadonlyMap<string, TurnTarget> } {
+): {
+  readonly junctions: readonly RouteJunction[];
+  readonly reversals: readonly RouteReversal[];
+  readonly usable: ReadonlyMap<string, TurnTarget>;
+} {
   const [offers, setOffers] = useState<ReadonlyMap<string, RouteOffer>>(new Map());
-  const [all, setAll] = useState<ReadonlyMap<string, { junctions: RouteJunction[] }>>(new Map());
+  const [all, setAll] = useState<
+    ReadonlyMap<string, { junctions: RouteJunction[]; reversals: RouteReversal[] }>
+  >(new Map());
   const [ready, setReady] = useState<ReadonlySet<string>>(() => new Set(readied));
   useEffect(() => ctx.state.watch(routeOfferState, ({ entries }) => setOffers(new Map(entries))), [ctx]);
   useEffect(() => ctx.state.watch(routeJunctionsState, ({ entries }) => setAll(new Map(entries))), [ctx]);
@@ -37,25 +51,30 @@ export function useTurns(
     [offers, landscape, route],
   );
   const junctions = useMemo(() => (key === undefined ? [] : (all.get(key)?.junctions ?? [])), [all, key]);
+  const reversals = useMemo(() => (key === undefined ? [] : (all.get(key)?.reversals ?? [])), [all, key]);
   const targets = useMemo(() => {
     const found = new Map<string, TurnTarget>();
-    for (const junction of junctions) {
-      for (const option of junction.options) {
-        const offer = offers.get(option.offer);
-        const availability = offer?.availability;
-        if (!offer || availability?.state !== 'ready' || !availability.files || found.has(option.offer)) continue;
-        found.set(option.offer, {
-          offer: option.offer,
-          title: offer.title,
-          side: option.side,
-          remaining: option.remaining,
-          world: offer.world,
-          files: availability.files,
-        });
-      }
+    // In the order the rider comes to them: the ways at junctions, then the roads to turn round onto.
+    const ways = [
+      ...junctions.flatMap(({ options }) => options.map(({ offer, side, remaining }) => ({ offer, side, remaining }))),
+      ...reversals.map(({ offer }) => ({ offer, side: 'straight' as const, remaining: undefined })),
+    ];
+    for (const way of ways) {
+      const offer = offers.get(way.offer);
+      const availability = offer?.availability;
+      if (!offer || availability?.state !== 'ready' || !availability.files || found.has(way.offer)) continue;
+      found.set(way.offer, {
+        offer: way.offer,
+        title: offer.title,
+        side: way.side,
+        remaining: way.remaining ?? offer.distance,
+        world: offer.world,
+        files: availability.files,
+        length: offer.distance,
+      });
     }
     return found;
-  }, [junctions, offers]);
+  }, [junctions, reversals, offers]);
   // The targets change with every offer's progress; the readying only with their files.
   const signature = JSON.stringify([...targets].map(([key, { files }]) => [key, files]));
   useEffect(() => {
@@ -85,7 +104,7 @@ export function useTurns(
     }
     return kept;
   }, [targets, ready]);
-  return { junctions, usable };
+  return { junctions, reversals, usable };
 }
 
 /**

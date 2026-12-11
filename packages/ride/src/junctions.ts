@@ -349,3 +349,90 @@ export function mergeJunctions(junctions: readonly Junction[]): Junction[] {
   }
   return merged;
 }
+
+/** m between two knots of a stretch where a route can be turned round onto. */
+export const REVERSAL_KNOT = 100;
+
+/**
+ * A stretch of this route where another runs the same road the other way (ADR 0170): the rider
+ * can turn round onto it. Its knots pair m along this route with m along the other, in order
+ * along this route; between them the other's m is linear. At every knot at least
+ * `JUNCTION.minRemaining` m of the other route are left.
+ */
+export interface Reversal {
+  readonly route: string;
+  readonly knots: readonly (readonly [number, number])[];
+}
+
+/** m along the other route where a rider at `at` m of this one turns round onto it; none outside the stretch. */
+export function reversalEntry(reversal: Reversal, at: number): number | undefined {
+  const { knots } = reversal;
+  for (let k = 0; k < knots.length - 1; k += 1) {
+    const [a0, b0] = knots[k] as readonly [number, number];
+    const [a1, b1] = knots[k + 1] as readonly [number, number];
+    if (at >= a0 && at <= a1) return a1 > a0 ? b0 + ((at - a0) / (a1 - a0)) * (b1 - b0) : b0;
+  }
+  return undefined;
+}
+
+/** The stretches where one other track runs this one's road the other way. */
+function reversalsWith(a: Samples, other: OtherRoute, b: Samples): Reversal[] {
+  const { spacing, near, opposite, sharedMin, minRemaining } = JUNCTION;
+  const grid = new Grid(b, near * 2);
+  const meetings: (Meeting | undefined)[] = [];
+  for (let i = 0; i < a.length; i += 1) {
+    const { j, distance } = grid.nearest(a.x[i] ?? 0, a.y[i] ?? 0, () => near);
+    const against =
+      j >= 0 && Math.abs(degrees(turn(a.heading[i] ?? 0, b.heading[j] ?? 0))) >= opposite;
+    meetings.push(against ? { i, j, distance } : undefined);
+  }
+  const found: Reversal[] = [];
+  const every = Math.round(REVERSAL_KNOT / spacing);
+  // A stretch is unbroken while B runs backwards along A: no gap, B's m never rising.
+  let stretch: Meeting[] = [];
+  const close = () => {
+    const first = stretch[0];
+    const last = stretch.at(-1);
+    if (first && last && (last.i - first.i) * spacing >= sharedMin) {
+      const knots = stretch
+        .filter((m, k) => k % every === 0 || m === last)
+        .map((m) => [m.i * spacing, Math.min(other.track.length, m.j * spacing)] as const)
+        .filter(([, entry]) => other.track.length - entry >= minRemaining);
+      if (knots.length >= 2) found.push({ route: other.id, knots });
+    }
+    stretch = [];
+  };
+  for (const meeting of meetings) {
+    const previous = stretch.at(-1);
+    if (!meeting || (previous && (meeting.i !== previous.i + 1 || meeting.j > previous.j))) close();
+    if (meeting) stretch.push(meeting);
+  }
+  close();
+  return found;
+}
+
+/**
+ * Where on `from` a rider can turn round onto one of `others` (ADR 0170): the stretches where it
+ * runs the same road the other way for at least `JUNCTION.sharedMin` m, in order along `from`.
+ */
+export function findReversals(from: Track, others: readonly OtherRoute[]): Reversal[] {
+  const origin = from.points[0];
+  if (!origin) return [];
+  const frame: Frame = {
+    latitude: origin.latitude,
+    longitude: origin.longitude,
+    cos: Math.cos(radians(origin.latitude)),
+  };
+  const a = sample(from, frame);
+  const aBounds = bounds(a);
+  const found: Reversal[] = [];
+  for (const other of others) {
+    if (other.track.points.length < 2) continue;
+    const b = sample(other.track, frame);
+    if (!overlaps(aBounds, bounds(b), JUNCTION.near)) continue;
+    found.push(...reversalsWith(a, other, b));
+  }
+  return found.sort(
+    (p, q) => (p.knots[0]?.[0] ?? 0) - (q.knots[0]?.[0] ?? 0) || p.route.localeCompare(q.route),
+  );
+}

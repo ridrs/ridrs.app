@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { describe, expect, it } from 'vitest';
-import { findJunctions } from './junctions.ts';
+import { findJunctions, findReversals, type Reversal, reversalEntry } from './junctions.ts';
 import { buildTrack, EARTH_RADIUS, type Track } from './route-track.ts';
 
 const ORIGIN = { latitude: 44.7, longitude: 5.4 };
@@ -106,5 +106,42 @@ describe('findJunctions', () => {
   it('finds nothing where the tracks lie apart', () => {
     const far = track([0, 5000], [4000, 5000]);
     expect(findJunctions(east, [{ id: 'far', track: far }])).toEqual([]);
+  });
+});
+
+describe('findReversals', () => {
+  it('finds the same road ridden the other way, joined where the rider turns round', () => {
+    const west = track([4000, 0], [0, 0]);
+    const [reversal, ...more] = findReversals(east, [{ id: 'west', track: west }]);
+    expect(more).toEqual([]);
+    expect(reversal?.route).toBe('west');
+    // At 2500 m east the westward route is 1500 m along.
+    expect(reversalEntry(reversal as Reversal, 2500)).toBeCloseTo(1500, -1);
+  });
+
+  it('ends where less than 1 km of the other route is left', () => {
+    const west = track([4000, 0], [0, 0]);
+    const [reversal] = findReversals(east, [{ id: 'west', track: west }]);
+    expect(reversalEntry(reversal as Reversal, 500)).toBeUndefined();
+    expect(reversalEntry(reversal as Reversal, 1100)).toBeCloseTo(2900, -1);
+  });
+
+  it('finds no reversal on a route ridden the same way or across', () => {
+    const same = track([0, 0], [4000, 0]);
+    const north = track([2000, -2000], [2000, 2000]);
+    expect(
+      findReversals(east, [
+        { id: 'same', track: same },
+        { id: 'north', track: north },
+      ]),
+    ).toEqual([]);
+  });
+
+  it('finds the shared stretch only, where the other route runs this road the other way', () => {
+    const back = track([3000, 2000], [3000, 0], [1000, 0], [1000, -2000]);
+    const [reversal] = findReversals(east, [{ id: 'back', track: back }]);
+    expect(reversal?.knots[0]?.[0]).toBeGreaterThanOrEqual(995);
+    expect(reversal?.knots.at(-1)?.[0]).toBeLessThanOrEqual(3005);
+    expect(reversalEntry(reversal as Reversal, 2000)).toBeCloseTo(3000, -1);
   });
 });

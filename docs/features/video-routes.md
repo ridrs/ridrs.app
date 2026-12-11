@@ -10,6 +10,7 @@
 - **Smooth where riders are slow.** Where a rider would see few different frames (a steep climb filmed from a car), ridrs computes the frames in between after the download.
 - **HDR as mastered,** on displays that can show it.
 - **Turn onto another video at a junction.** Where another video on the device crosses or forks off, a card offers it as the rider comes near; the arrows choose, and at the junction the ride goes on in the other video.
+- **Turn round with R.** Where another video on the device runs the same road the other way, R (or the button that says so) turns the ride round onto it, at the same place.
 
 ## Why It Is Hard
 
@@ -68,6 +69,7 @@ A video player plays at a rate. A rider does not ride at a rate: they speed up, 
 - From 300 m ahead (or 30 s) the video world shows the ways, Straight on focused; from 50 m ahead the choice holds. A turn is a change of the route with the metre where the rider joins it: recorded, replayed and continued like any route change.
 - A way is offered only once its video can be opened in the middle at once (its fragment index read); the briefing readies them, and the way chosen is opened ahead.
 - Measured on 29 routes: 16 ways at 10 places in 3.7 s; at 7 of 10 checked places one frame of each video showed the same crossing.
+- Where another video runs the same road the other way, R or the button "Turn round" turns the ride onto it, joined where the rider is ([ADR 0170](../decisions/0170-turning-round-onto-a-video-of-the-same-road.md)). The same index keeps these stretches.
 
 **9. Rendering never drives the ride.** The video is a picture of the presented state (rule 10). A replay redraws it from the same state.
 
@@ -120,5 +122,6 @@ Without a display, the scenarios run on fixtures with a decoder standing in for 
   - [ADR 0162](../decisions/0162-the-road-in-3d-in-a-window-beside-the-video.md): the road in a window beside the video.
   - [ADR 0163](../decisions/0163-the-road-view-draws-the-terrain-of-a-route.md): the terrain around it ([format](../formats/ridrs-route-terrain-v1.md)).
   - [ADR 0169](../decisions/0169-turning-onto-another-video-at-a-junction.md): turning onto another video at a junction.
+  - [ADR 0170](../decisions/0170-turning-round-onto-a-video-of-the-same-road.md): turning round onto a video of the same road.
 - Tracks for videos that have none: [video2gpx](video2gpx.md).
 - Code: `plugins/ui-world-video/`, `plugins/ui-world-route/`, `packages/road-view/`, `packages/video-playback/`, `plugins/video-refine/`, `plugins/world-video-view-tauri/`, `plugins/world-road-window-tauri/`, `apps/native/road.html`, `packages/ride/`, `apps/native/src-tauri/helpers/`.

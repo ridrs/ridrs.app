@@ -7,8 +7,13 @@ import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Given, Then, When } from '@cucumber/cucumber';
-import { type RouteJunction, type RouteOffer, routeOfferState } from '@ridrs/contracts';
-import { EARTH_RADIUS } from '@ridrs/ride';
+import {
+  type RouteJunction,
+  type RouteOffer,
+  type RouteReversal,
+  routeOfferState,
+} from '@ridrs/contracts';
+import { EARTH_RADIUS, reversalEntry } from '@ridrs/ride';
 import type { RidrsWorld } from '../support/world.ts';
 import { useRealPlugins } from './devices-and-metrics.steps.ts';
 
@@ -81,8 +86,15 @@ function writeRoute(
 
 const junctionsOf = (world: RidrsWorld, key: string) =>
   world.ensureHost().getState('route.junctions').get(key) as
-    | { junctions: RouteJunction[] }
+    | { junctions: RouteJunction[]; reversals: RouteReversal[] }
     | undefined;
+
+/** m along `onto` where a rider at `at` m of `key` turns round onto it; none where they cannot. */
+const roundEntry = (world: RidrsWorld, key: string, at: number, onto?: string) =>
+  (junctionsOf(world, key)?.reversals ?? [])
+    .filter(({ offer }) => onto === undefined || offer === onto)
+    .map(({ offer, knots }) => reversalEntry({ route: offer, knots }, at))
+    .find((entry) => entry !== undefined);
 
 Given(
   'the route junctions are kept by {string} for the routes of the probe source {string}',
@@ -195,3 +207,23 @@ Then('the stored junction index was not written again', function (this: RidrsWor
   const index = join(probe.media, 'videos', 'route-junctions.json');
   assert.equal(statSync(index).mtimeMs, probe.indexChanged);
 });
+
+Then(
+  'at {int} m the route {string} can be turned round onto {string}, joined at {int} m',
+  async function (this: RidrsWorld, at: number, key: string, onto: string, entry: number) {
+    await this.waitForIo(
+      () => Math.abs((roundEntry(this, key, at, onto) ?? Number.NaN) - entry) <= 10,
+      `"${key}" at ${at} m turning round onto "${onto}" at ${entry} m, not ${JSON.stringify(junctionsOf(this, key)?.reversals)}`,
+    );
+  },
+);
+
+Then(
+  'at {int} m the route {string} cannot be turned round',
+  async function (this: RidrsWorld, at: number, key: string) {
+    await this.waitForIo(
+      () => junctionsOf(this, key) !== undefined && roundEntry(this, key, at) === undefined,
+      `"${key}" not to be turned round at ${at} m, not ${JSON.stringify(junctionsOf(this, key)?.reversals)}`,
+    );
+  },
+);

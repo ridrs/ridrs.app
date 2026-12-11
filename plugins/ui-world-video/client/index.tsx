@@ -18,7 +18,7 @@ import {
 import { createPhysicsPresentation, PRESENTATION_DEFAULTS } from '@ridrs/presentation';
 import type { UiComponent, UiContext } from '@ridrs/ui-sdk';
 import { useMessages } from '@ridrs/ui-sdk/react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   canDecode,
   FramePlayer,
@@ -31,7 +31,7 @@ import {
 } from '@ridrs/video-playback';
 import { createRoot } from 'react-dom/client';
 import { isPqBt2020 } from './hdr.ts';
-import { type Choice, type JunctionCard, JunctionChoice, STAY } from './junction-choice.ts';
+import { type Choice, type JunctionCard, JunctionChoice, type RoundOption, STAY } from './junction-choice.ts';
 import { createHdrRenderer, type HdrRenderer } from './hdr-renderer.ts';
 import { messages } from './i18n/index.ts';
 import { NativeVideoFeed } from './native-feed.ts';
@@ -42,6 +42,7 @@ import { RefinedFramePlayer, stretchSource } from './refined-player.ts';
 import { buildTimetable } from './timetable.ts';
 import type { Track } from './track.ts';
 import { VideoOutput } from './video-output.ts';
+import { isTurnRoundKey } from './turn-round-key.ts';
 import { Preloads, type TurnTarget, useTurns } from './turns.ts';
 import { WorldPublisher } from './world-publisher.ts';
 
@@ -242,6 +243,9 @@ function useVideoWorld(
   const skip = useRef<() => void>(() => {});
   /** The card of the next junction (ADR 0169). */
   const [card, setCard] = useState<JunctionCard>({ phase: 'none' });
+  /** The route the rider can turn round onto where they are (ADR 0170), as of the last frame. */
+  const round = useRef<RoundOption | undefined>(undefined);
+  const [roundTitle, setRoundTitle] = useState<string | undefined>(undefined);
 
   useEffect(() => {
     const presentation = createPhysicsPresentation(ctx.events);
@@ -497,6 +501,8 @@ function useVideoWorld(
       if (routeDistance !== undefined && shown.status === 'available' && shown.sessionId === session) {
         const { card: next, turn, passed } = choice.update(routeDistance, shown.speed);
         setCard(next);
+        round.current = turn ? undefined : choice.round(routeDistance);
+        setRoundTitle(round.current?.title);
         // Passed staying on this route: the way opened ahead is not needed.
         if (passed && !turn) preloads.drop();
         if (turn) {
@@ -526,7 +532,29 @@ function useVideoWorld(
   // Where the layer shows the video, the page is transparent down to it.
   useEffect(() => (native && area.current ? seeThrough(area.current) : undefined), [native]);
 
-  return { area, canvas, hdrCanvas, hdr, native, finished, intro, card, skipIntro: () => skip.current() };
+  /** Turns the ride round onto the route running this road the other way, where the rider is. */
+  const turnRound = useCallback(() => {
+    const onto = round.current;
+    if (!onto) return;
+    round.current = undefined;
+    setRoundTitle(undefined);
+    ctx.logger.info(`The ride turns round onto "${onto.title}", joining it at ${onto.entry.toFixed(0)} m`);
+    ctx.events.publish(activityWorldRequestedEvent, { world: { ...onto.world, entry: onto.entry } });
+  }, [ctx]);
+
+  return {
+    area,
+    canvas,
+    hdrCanvas,
+    hdr,
+    native,
+    finished,
+    intro,
+    card,
+    roundTitle,
+    turnRound,
+    skipIntro: () => skip.current(),
+  };
 }
 
 const OVERLAY = {
@@ -572,7 +600,7 @@ function VideoWorld({
   readonly targets: ReadonlyMap<string, TurnTarget>;
 }) {
   const text = useMessages(ctx, messages);
-  const { area, canvas, hdrCanvas, hdr, native, finished, intro, card, skipIntro } = useVideoWorld(
+  const { area, canvas, hdrCanvas, hdr, native, finished, intro, card, roundTitle, turnRound, skipIntro } = useVideoWorld(
     ctx,
     route,
     track,
@@ -619,7 +647,53 @@ function VideoWorld({
         </div>
       ) : null}
       <JunctionCardView ctx={ctx} card={card} choice={choice} targets={targets} />
+      {roundTitle === undefined ? null : <TurnRoundView ctx={ctx} title={roundTitle} onTurn={turnRound} />}
     </div>
+  );
+}
+
+const TURN_ROUND_CSS = `
+.vw-round { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); height: 56px;
+  padding: 0 20px; display: flex; align-items: center; gap: 12px; border: 0;
+  border-radius: var(--ridrs-radius-pill); background: var(--ridrs-card-quiet);
+  box-shadow: var(--ridrs-edge), var(--ridrs-shadow); color: var(--ridrs-text);
+  font: 600 16px var(--ridrs-font-text); cursor: pointer; white-space: nowrap; }
+.vw-round kbd { min-width: 28px; padding: 2px 8px; border-radius: var(--ridrs-radius-sm);
+  background: var(--ridrs-accent); color: var(--ridrs-accent-text); font: 700 14px var(--ridrs-font-text); }
+`;
+
+/**
+ * Turning round onto the route that runs this road the other way (ADR 0170): R does it at once,
+ * and so does the button, reachable with the arrows and Enter like the ride's own (AGENTS.md,
+ * rule 12). It shows only where such a route is ready to be joined.
+ */
+function TurnRoundView({
+  ctx,
+  title,
+  onTurn,
+}: {
+  readonly ctx: UiContext;
+  readonly title: string;
+  readonly onTurn: () => void;
+}) {
+  const text = useMessages(ctx, messages);
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!isTurnRoundKey(event)) return;
+      event.preventDefault();
+      onTurn();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [onTurn]);
+  return (
+    <>
+      <style>{TURN_ROUND_CSS}</style>
+      <button type="button" className="vw-round" data-testid="turn-round" onClick={onTurn}>
+        <kbd>R</kbd>
+        {text.turnRound(title)}
+      </button>
+    </>
   );
 }
 
@@ -718,11 +792,14 @@ function JunctionCardView({
 function VideoLandscapeView({ ctx }: { readonly ctx: UiContext }) {
   const text = useMessages(ctx, messages);
   const { id, entry, loaded } = useRoute(ctx);
-  const { junctions, usable } = useTurns(ctx, `${ctx.pluginId}/${LANDSCAPE}`, id);
+  const { junctions, reversals, usable } = useTurns(ctx, `${ctx.pluginId}/${LANDSCAPE}`, id);
   // A choice per route: a route turned onto starts with its own junctions.
   // biome-ignore lint/correctness/useExhaustiveDependencies: one per route
   const choice = useMemo(() => new JunctionChoice(), [id]);
-  useEffect(() => choice.set(junctions, (offer) => usable.get(offer)), [choice, junctions, usable]);
+  useEffect(
+    () => choice.set(junctions, (offer) => usable.get(offer), reversals),
+    [choice, junctions, usable, reversals],
+  );
   // Another world's ride, or a free ride: this landscape shows and tells nothing.
   if (id === undefined) {
     return null;
