@@ -1,0 +1,30 @@
+{
+  "id": "ftp-detection",
+  "name": "FTP Detection",
+  "version": "0.1.0",
+  "types": [
+    "transport"
+  ],
+  "provides": [],
+  "requires": [],
+  "entry": "index.ts",
+  "persistence": [
+    "user"
+  ],
+  "state": {
+    "owns": [
+      "ride.ftp-test",
+      "ftp.detection"
+    ],
+    "watches": [
+      "athlete.profile",
+      "data.source"
+    ]
+  },
+  "services": {
+    "provides": [
+      "ftp.detection-set"
+    ],
+    "calls": []
+  }
+}

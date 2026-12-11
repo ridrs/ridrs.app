@@ -1,0 +1,32 @@
+{
+  "id": "ui-widget-ftp-estimate",
+  "name": "Ramp Test FTP Widget",
+  "version": "0.1.0",
+  "types": [
+    "ui"
+  ],
+  "provides": [],
+  "requires": [],
+  "entry": "index.ts",
+  "ui": {
+    "client": "client/index.tsx",
+    "contributions": [
+      {
+        "id": "ftp-estimate",
+        "extensionPoint": "hud/widget",
+        "export": "FtpEstimateWidget",
+        "order": 8
+      }
+    ],
+    "events": {
+      "subscribe": [
+        "activity.state-changed"
+      ],
+      "publish": []
+    },
+    "state": [
+      "app.language",
+      "ride.ftp-test"
+    ]
+  }
+}

@@ -38,6 +38,7 @@
       "data.upload-targets",
       "export.fit",
       "recording.ride",
+      "ride.ftp-test",
       "ride.summary",
       "route.offer",
       "training.account",
@@ -47,6 +48,7 @@
       "trash.item"
     ],
     "calls": [
+      "athlete.profile.update",
       "recording.delete",
       "recording.rename",
       "ride.data-screenshot",

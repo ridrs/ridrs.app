@@ -19,6 +19,7 @@ import {
   recordingRenameService,
   recordingRideState,
   rideDataScreenshotService,
+  rideFtpTestState,
   rideScreenshotDeleteService,
   rideScreenshotReadService,
   rideScreenshotsService,
@@ -40,6 +41,7 @@ import { type CSSProperties, type KeyboardEvent, useEffect, useLayoutEffect, use
 import { createRoot } from 'react-dom/client';
 import { buildDataScreenshotModel, DataScreenshotGraphic, renderDataScreenshotJpeg } from './data-screenshot.tsx';
 import { messages } from './i18n/index.ts';
+import { NewFtpView } from './new-ftp.tsx';
 import { RideMenu } from './ride-menu.tsx';
 
 /** The screens this plugin moves between. */
@@ -318,6 +320,9 @@ function useDebriefing(ctx: UiContext) {
 
 const DATA_MEDIA_ID = 'data';
 
+/** The rides whose new FTP the rider answered: the screen comes once, also when the debriefing opens again. */
+const answeredFtp = new Set<string>();
+
 function DebriefingView({ ctx }: { readonly ctx: UiContext }) {
   const text = useMessages(ctx, messages);
   const language = useLanguage(ctx);
@@ -342,6 +347,14 @@ function DebriefingView({ ctx }: { readonly ctx: UiContext }) {
   const profiles = useStateEntries(ctx, athleteProfileState);
   const profileProvider = useStateEntries(ctx, dataSourceState).get('athlete.profile')?.provider ?? DEFAULT_PROVIDER;
   const athleteWeight = profiles.get(profileProvider)?.data?.weight;
+
+  // A new FTP of this ride (ADR 0172): its screen comes first, once, when the ride is ended.
+  const ftpTest = useStateEntries(ctx, rideFtpTestState).get(sessionId ?? '');
+  const [, setFtpAnswers] = useState(0);
+  const answerFtp = () => {
+    if (sessionId) answeredFtp.add(sessionId);
+    setFtpAnswers((count) => count + 1);
+  };
 
   const activeOffer = useMemo(() => {
     const routeId = world?.route;
@@ -492,10 +505,16 @@ function DebriefingView({ ctx }: { readonly ctx: UiContext }) {
     [effectiveTitle, subtitleParts, text.finished, text.locale, summary, recording],
   );
 
-  // Once the ride is ended, Back closes zoom, cancels the delete question, or focuses Save.
+  const showNewFtp =
+    !going && sessionId !== undefined && ftpTest?.candidate !== undefined && !answeredFtp.has(sessionId);
+
+  // Once the ride is ended, Back leaves the new FTP as it was, closes zoom, cancels the delete
+  // question, or focuses Save.
   const back = useRef(() => {});
   back.current = () => {
-    if (zoomMediaId !== undefined) {
+    if (showNewFtp) {
+      answerFtp();
+    } else if (zoomMediaId !== undefined) {
       setZoomMediaId(undefined);
     } else if (confirmDelete) {
       setConfirmDelete(false);
@@ -622,13 +641,13 @@ function DebriefingView({ ctx }: { readonly ctx: UiContext }) {
 
   // Focus in Ride finished: No when confirming Delete, else Save once it can be pressed.
   useEffect(() => {
-    if (going) return;
+    if (going || showNewFtp) return;
     if (confirmDelete) {
       noButton.current?.focus();
     } else if (!saveDisabled) {
       save.current?.focus();
     }
-  }, [going, saveDisabled, confirmDelete]);
+  }, [going, showNewFtp, saveDisabled, confirmDelete]);
 
   const onSave = () => {
     endRide();
@@ -675,6 +694,20 @@ function DebriefingView({ ctx }: { readonly ctx: UiContext }) {
   if (going) {
     return (
       <RideMenu ctx={ctx} sessionId={sessionId} world={world} workout={workout} rideFtp={rideFtp} onFinish={endRide} />
+    );
+  }
+
+  if (showNewFtp && ftpTest?.candidate) {
+    return (
+      <NewFtpView
+        ctx={ctx}
+        candidate={ftpTest.candidate}
+        rideFtp={ftpTest.rideFtp}
+        provider={profileProvider}
+        weight={athleteWeight}
+        windowMinutes={Math.round(ftpTest.window.seconds / 60)}
+        onDone={answerFtp}
+      />
     );
   }
 

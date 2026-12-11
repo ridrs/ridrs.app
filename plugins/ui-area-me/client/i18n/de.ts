@@ -63,6 +63,11 @@ export const de: Messages = {
   cancel: 'Abbrechen',
   saveChanges: 'Änderungen speichern',
   performanceIntro: 'Die Bezugswerte deiner Zonen. Nichts wird übernommen, bevor du speicherst.',
+  ftpWindow: 'Neue FTP aus einer Fahrt',
+  ftpWindowAbout:
+    'Ergibt deine beste Leistung über diese Zeit eine höhere FTP als deine, bietet ridrs sie dir als neue FTP an. Gilt ab der nächsten Fahrt.',
+  ftpWindowFromProvider: (label, minutes) => `${label} gibt ${minutes} min vor; das gilt, solange es die Quelle deines Profils ist.`,
+  minutes: (minutes) => `${minutes} min`,
   ftpAbout: 'Funktionelle Schwellenleistung. Die Leistungszonen sind Anteile davon.',
   weightAbout: 'Für W/kg und deine Geschwindigkeit am Berg.',
   lthrAbout: 'Der Bezug der Herzfrequenzzonen. Miss sie in einem Test; ridrs schätzt sie nie.',

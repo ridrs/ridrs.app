@@ -26,25 +26,25 @@ Feature: Files dragged onto the window go to the library
     Given the rider drags the workout file "threshold-2x10.erg" onto the window
     When the rider lets go of it
     Then the drop layer says "Added 1 workout to your workouts"
-    And the library "ridrs" holds 17 workouts
+    And the library "ridrs" holds 18 workouts
     And the library "ridrs" holds the workout "Threshold 2x10" with the id "threshold-2x10"
 
   Scenario: A ZIP of workouts shows a tile for each and adds them all
     Given the rider drags the workout file "three-workouts.zip" onto the window
     Then the drop layer shows 3 tiles
     When the rider lets go of it
-    Then the library "ridrs" holds 19 workouts
+    Then the library "ridrs" holds 20 workouts
 
   Scenario: A workout the library has already is not added twice
     Given the rider drags the workout file "threshold-2x10.erg" onto the window
     And the rider lets go of it
-    And the library "ridrs" holds 17 workouts
+    And the library "ridrs" holds 18 workouts
     When the rider drags the workout file "threshold-2x10.erg" onto the window
     Then the drop layer marks "Threshold 2x10" as "Already in your workouts"
     And the pointer shows that letting go adds nothing
     When the rider lets go of it
     Then the drop layer is not shown
-    And the library "ridrs" holds 17 workouts
+    And the library "ridrs" holds 18 workouts
 
   Scenario: A video route shows its route tile from the package's track
     When the rider drags the Incyclist package "Col_de_Test.ride" onto the window
@@ -64,14 +64,14 @@ Feature: Files dragged onto the window go to the library
     Then the drop layer is not shown
     When the rider lets go of it
     Then the drop layer is not shown
-    And the library "ridrs" holds 16 workouts
+    And the library "ridrs" holds 17 workouts
 
   Scenario: Dragging the file out of the window again takes the layer away
     Given the rider drags the workout file "threshold-2x10.erg" onto the window
     And the drop layer shows the tile "Threshold 2x10"
     When the rider drags it out of the window again
     Then the drop layer is not shown
-    And the library "ridrs" holds 16 workouts
+    And the library "ridrs" holds 17 workouts
 
   Scenario: The move key turns adding into moving
     Given the rider drags the workout file "threshold-2x10.erg" onto the window
@@ -83,13 +83,13 @@ Feature: Files dragged onto the window go to the library
     Given the rider drags the workout file "threshold-2x10.erg" onto the window
     When the rider lets go of it holding the move key
     Then the drop layer says "Moved 1 workout to your workouts"
-    And the library "ridrs" holds 17 workouts
+    And the library "ridrs" holds 18 workouts
     And the dragged file "threshold-2x10.erg" is removed from where it lay
 
   Scenario: Letting go without the move key leaves the file where it lay
     Given the rider drags the workout file "threshold-2x10.erg" onto the window
     When the rider lets go of it
-    Then the library "ridrs" holds 17 workouts
+    Then the library "ridrs" holds 18 workouts
     And the dragged file "threshold-2x10.erg" is still where it lay
 
   Scenario: A moved video route leaves its package once it is imported
@@ -105,7 +105,7 @@ Feature: Files dragged onto the window go to the library
     Then the drop layer is not shown
     When the rider lets go of it
     Then the drop layer is not shown
-    And the library "ridrs" holds 16 workouts
+    And the library "ridrs" holds 17 workouts
 
   Scenario: What letting go did is not said again after a ride
     Given the rider drags the workout file "threshold-2x10.erg" onto the window

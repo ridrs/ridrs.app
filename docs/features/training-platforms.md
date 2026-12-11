@@ -6,7 +6,7 @@
 
 - **The training plan comes in.** Connect intervals.icu once, and the planned workouts of the next 14 days show up, the next one as a tile on the Ride screen. The athlete profile comes with them: FTP, weight, heart-rate values and the zones.
 - **Rides go out.** After every ride, the compact debriefing lets the rider edit the ride's title, toggle each connected integration (`intervals.icu`, Strava) for that ride, choose which screenshots and generated 16:9 data screenshot to save on this device, and upload the FIT file ([ADR 0156](../decisions/0156-compact-ride-debriefing-dialog.md)). Trying again never creates a second activity.
-- **Both ways.** Planning a ridrs workout into the intervals.icu calendar sends its content, not only its name. Changing FTP or weight in ridrs writes it back to the profile source the rider chose.
+- **Both ways.** Planning a ridrs workout into the intervals.icu calendar sends its content, not only its name. Changing FTP or weight in ridrs writes it back to the profile source the rider chose. A new FTP found by a ride ([the FTP test](ftp-test.md)) is adopted the same way, and intervals.icu's *FTP estimate min duration* (`ftp_est_min_secs`) sets the window for a new FTP from sustained power when it lies between 10 and 60 minutes.
 - **One history.** Rides done on this device, on intervals.icu and on Strava appear once, merged by the reader.
 - **Changes arrive by themselves.** A workout moved on intervals.icu, or a ride uploaded from a head unit, shows up without a refresh button.
 - **No passwords in ridrs.** Sign-in happens in the browser of the platform.

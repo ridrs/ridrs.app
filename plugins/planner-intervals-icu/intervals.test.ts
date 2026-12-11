@@ -37,6 +37,12 @@ describe('toAthlete', () => {
     expect(athleteProfileSchema.parse(athlete)).toEqual(athlete);
   });
 
+  it("takes the window of intervals.icu's FTP estimate (ADR 0172)", () => {
+    const athlete = toAthlete({ sportSettings: [{ types: ['Ride'], ftp: 250, ftp_est_min_secs: 1800 }] });
+    expect(athlete).toEqual({ ftp: 250, ftpEstimateSeconds: 1800 });
+    expect(athleteProfileSchema.parse(athlete)).toEqual(athlete);
+  });
+
   it('leaves out what is missing or invalid', () => {
     expect(toAthlete({ name: 'A', icu_weight: -1, sportSettings: [{ types: ['Ride'], ftp: 0 }] })).toEqual({
       name: 'A',

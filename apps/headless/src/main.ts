@@ -58,6 +58,8 @@ import {
   fileDropImportService,
   fileDropState,
   filesSaveService,
+  ftpDetectionSetService,
+  ftpDetectionState,
   godotViewStartService,
   godotViewState,
   godotViewStopService,
@@ -116,6 +118,7 @@ import {
   rideBriefingSetService,
   rideBriefingState,
   rideDataScreenshotService,
+  rideFtpTestState,
   rideScreenshotCaptureState,
   rideScreenshotDeleteService,
   rideScreenshotReadService,
@@ -324,6 +327,8 @@ const STATES: readonly StateDefinition[] = [
   appLinkState,
   rideScreenshotCaptureState,
   rideSummaryState,
+  rideFtpTestState,
+  ftpDetectionState,
 ];
 
 /** Every service the host knows (ADR 0068): provided and called beside the bus. */
@@ -344,6 +349,7 @@ const SERVICES: readonly ServiceDefinition[] = [
   appLanguageSetService,
   trainerShiftingSetService,
   trainerFreewheelSetService,
+  ftpDetectionSetService,
   trainerCompensationSetService,
   trainerCatchUpSetService,
   controllerBindingsSetService,

@@ -6,6 +6,7 @@ import { useMessages } from '@ridrs/ui-sdk/react';
 import { type ReactNode, type RefObject, useRef } from 'react';
 import { messages } from './i18n/index.ts';
 import { EditorFrame } from './parts.tsx';
+import { FtpWindowSection } from './ftp-window.tsx';
 import { lthrFollow, PerformanceFields } from './performance.tsx';
 import type { AthleteProfileAccess, Zones } from './profile.ts';
 import { ZonesEditorSection, zonesProblem } from './zones.tsx';
@@ -67,6 +68,7 @@ export function ProfileEditor({
     >
       <div ref={page} className="me-ed-sections">
         <PerformanceFields ctx={ctx} access={access} />
+        <FtpWindowSection ctx={ctx} {...(access.source?.label ? { providerLabel: access.source.label } : {})} />
         <div className="me-ed-zone-columns">
           <ZonesEditorSection
           ctx={ctx}

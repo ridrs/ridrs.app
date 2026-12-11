@@ -63,6 +63,11 @@ export const en = {
   cancel: 'Cancel',
   saveChanges: 'Save changes',
   performanceIntro: 'The reference values of your zones. Nothing is kept before you save.',
+  ftpWindow: 'New FTP from a ride',
+  ftpWindowAbout:
+    'A ride whose best power over this time gives a higher FTP than yours offers it as your new FTP. Applies from the next ride.',
+  ftpWindowFromProvider: (label: string, minutes: number) => `${label} sets ${minutes} min; it applies while it is your profile's source.`,
+  minutes: (minutes: number) => `${minutes} min`,
   ftpAbout: 'Functional threshold power. The power zones are shares of it.',
   weightAbout: 'Used for W/kg and for your speed on a climb.',
   lthrAbout: 'The reference of the heart rate zones. Measure it in a test; ridrs never estimates it.',

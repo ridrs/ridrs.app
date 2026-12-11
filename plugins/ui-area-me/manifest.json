@@ -44,10 +44,12 @@
       "app.language",
       "athlete.profile",
       "data.source",
+      "ftp.detection",
       "training.account"
     ],
     "calls": [
-      "athlete.profile.update"
+      "athlete.profile.update",
+      "ftp.detection-set"
     ],
     "uses": [
       "ui.zone-gauge"

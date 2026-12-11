@@ -188,5 +188,6 @@ How the decisions fit together, phase by phase and workstream by workstream: [ho
 | 0169 | [Turning onto Another Video at a Junction](0169-turning-onto-another-video-at-a-junction.md) | proposed |
 | 0170 | [Turning Round onto a Video of the Same Road](0170-turning-round-onto-a-video-of-the-same-road.md) | proposed |
 | 0171 | [Turning Round within the Same Video](0171-turning-round-within-the-same-video.md) | proposed |
+| 0172 | [FTP Ramp Test and New-FTP Detection](0172-ftp-ramp-test-and-new-ftp-detection.md) | proposed |
 
 ★ The number is used twice; see above.

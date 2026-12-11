@@ -213,6 +213,8 @@ button.me-source:focus-visible { outline: 0;
   text-transform: uppercase; }
 .me-ed-wkg output { display: flex; align-items: center; min-height: 36px; color: var(--ridrs-accent);
   font: 600 16px var(--ridrs-font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.me-ed-note { margin: 0; color: var(--ridrs-text-muted); font-size: var(--ridrs-size-small); line-height: 1.5; }
+.me-ed-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .me-ed-impacts { margin: 0; padding: 0 0 0 16px; color: var(--ridrs-text-muted); font-size: 12.5px; line-height: 1.5; }
 
 /* A number with its unit: a plain field, the unit muted inside its right edge. */

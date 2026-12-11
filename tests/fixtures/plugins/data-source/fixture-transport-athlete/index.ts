@@ -7,6 +7,8 @@ interface FixtureConfig {
   readonly status?: 'ready' | 'offline' | 'unavailable';
   readonly weight?: number;
   readonly writableFields?: readonly string[];
+  /** s, the provider's window for an FTP from sustained power (ADR 0172). */
+  readonly ftpEstimateSeconds?: number;
 }
 
 const CONFIG = Symbol.for('ridrs.fixture.data-source');
@@ -41,6 +43,9 @@ export default definePlugin({
                 ftp: 250,
                 weight: currentWeight,
                 ...(writableFields ? { powerZones: [{ upTo: 75 }, {}] } : {}),
+                ...(config.ftpEstimateSeconds
+                  ? { ftpEstimateSeconds: config.ftpEstimateSeconds }
+                  : {}),
               },
             }),
       });

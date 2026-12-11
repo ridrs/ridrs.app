@@ -3,6 +3,7 @@
 import { type LibraryWorkout, type Workout, workoutSchema } from '@ridrs/contracts';
 import { workoutMetrics } from '@ridrs/workout';
 import dieselAndPunch from './resources/workouts/diesel-and-punch.json' with { type: 'json' };
+import ftpRampTest from './resources/workouts/ftp-ramp-test.json' with { type: 'json' };
 import gentleWaves from './resources/workouts/gentle-waves.json' with { type: 'json' };
 import halfHourTwice from './resources/workouts/half-hour-twice.json' with { type: 'json' };
 import heartbreaker4020 from './resources/workouts/heartbreaker-40-20.json' with { type: 'json' };
@@ -39,6 +40,8 @@ const FILES: readonly unknown[] = [
   heartbreaker4020,
   theAggressor,
   racePrimer,
+  // Tests last: not training, but where its zones come from.
+  ftpRampTest,
 ];
 
 /** The built-in workouts, validated; a file that fails its schema stops the plugin loudly. */

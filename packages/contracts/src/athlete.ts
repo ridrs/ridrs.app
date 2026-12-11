@@ -69,6 +69,11 @@ export const athleteProfileSchema = z
     /** From the same source as the FTP (ADR 0082). */
     powerZones: powerZonesSchema.optional(),
     heartRateZones: heartRateZonesSchema.optional(),
+    /**
+     * s, read only, from the provider: the window for an FTP from sustained power (ADR 0172),
+     * intervals.icu's `ftp_est_min_secs` of the Ride settings.
+     */
+    ftpEstimateSeconds: z.number().int().positive().optional(),
   })
   .strict();
 
@@ -76,7 +81,7 @@ export type AthleteProfile = z.infer<typeof athleteProfileSchema>;
 
 /** The athlete profile as a data type: one source, chosen; written by `athlete.profile.update`. */
 export const athleteProfileType = defineDataType('athlete.profile', athleteProfileSchema, {
-  update: athleteProfileSchema.omit({ name: true }),
+  update: athleteProfileSchema.omit({ name: true, ftpEstimateSeconds: true }),
 });
 
 /** Topic `athlete.profile`, keyed by provider. */

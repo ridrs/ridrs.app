@@ -20,3 +20,4 @@ Checks with real hardware that the automated tests cannot cover: a real trainer,
 - [The Road View Through a Video's Lens](same-view.md)
 - [Recording, Replay and FIT Export](recording-and-replay.md)
 - [Trainer Control](trainer-control.md)
+- [The FTP Ramp Test](ftp-ramp-test.md)

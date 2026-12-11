@@ -56,7 +56,7 @@ export interface Effects {
 }
 
 /** The fields of the profile that come from the Ride settings. */
-export const RIDE_FIELDS = ['ftp', 'powerZones', 'heartRateZones', 'lthr', 'maxHeartRate'] as const;
+export const RIDE_FIELDS = ['ftp', 'powerZones', 'heartRateZones', 'lthr', 'maxHeartRate', 'ftpEstimateSeconds'] as const;
 
 export interface RideSettings {
   readonly athlete: Pick<AthleteProfile, (typeof RIDE_FIELDS)[number]>;

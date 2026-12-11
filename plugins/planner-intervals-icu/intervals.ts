@@ -76,6 +76,9 @@ export function toAthlete(body: unknown, wellnessWeight?: number): AthleteProfil
   const name = text(athlete.name);
   const powerZones = toZones(ride?.power_zones, ride?.power_zone_names);
   const heartRateZones = toZones(ride?.hr_zones, ride?.hr_zone_names);
+  // The shortest effort intervals.icu's FTP estimate takes: ridrs' window for an FTP from
+  // sustained power (ADR 0172), which decides itself whether it can use it.
+  const ftpEstimateSeconds = positive(ride?.ftp_est_min_secs);
   return {
     ...(name !== undefined ? { name } : {}),
     ...(powerZones !== undefined ? { powerZones } : {}),
@@ -84,6 +87,7 @@ export function toAthlete(body: unknown, wellnessWeight?: number): AthleteProfil
     ...(weight !== undefined ? { weight } : {}),
     ...(lthr !== undefined ? { lthr } : {}),
     ...(maxHeartRate !== undefined ? { maxHeartRate } : {}),
+    ...(ftpEstimateSeconds !== undefined ? { ftpEstimateSeconds: Math.round(ftpEstimateSeconds) } : {}),
   };
 }
 

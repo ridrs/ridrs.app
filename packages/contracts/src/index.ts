@@ -308,6 +308,22 @@ export {
 } from './file-drop.ts';
 export { filesSaveService } from './files.ts';
 export {
+  DEFAULT_FTP_WINDOW_MINUTES,
+  FTP_DETECTION_KEY,
+  FTP_METHODS,
+  FTP_WINDOW_MINUTES,
+  type FtpDetection,
+  type FtpMethod,
+  type FtpWindowMinutes,
+  ftpDetectionSchema,
+  ftpDetectionSetService,
+  ftpDetectionState,
+  PROVIDER_FTP_WINDOW,
+  type RideFtpTest,
+  rideFtpTestSchema,
+  rideFtpTestState,
+} from './ftp-test.ts';
+export {
   GODOT_VIEW_KEY,
   type GodotView,
   type GodotViewTimetable,
