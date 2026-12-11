@@ -145,3 +145,39 @@ describe('findReversals', () => {
     expect(reversalEntry(reversal as Reversal, 2000)).toBeCloseTo(3000, -1);
   });
 });
+
+describe('findReversals on its own road (ADR 0171)', () => {
+  // Out 3 km and back on the other lane: 6 km.
+  const outAndBack = track([0, 0], [3000, 0], [3000, 5], [0, 5]);
+
+  it('turns round onto the same route where it rides its own road back', () => {
+    const own = findReversals(outAndBack, [], 'self').filter(({ route }) => route === 'self');
+    expect(own.length).toBeGreaterThan(0);
+    const at = (m: number) => own.map((r) => reversalEntry(r, m)).find((e) => e !== undefined);
+    // Out at 1500 m, the way back passes there at 4505 m; back at 4005 m, out passed at 2000 m.
+    expect(at(1500)).toBeCloseTo(4505, -1);
+    expect(at(4005)).toBeCloseTo(2000, -1);
+  });
+
+  it('does not turn round where the way back is less than 200 m along the video', () => {
+    const own = findReversals(outAndBack, [], 'self');
+    expect(own.map((r) => reversalEntry(r, 2950)).find((e) => e !== undefined)).toBeUndefined();
+  });
+
+  it('keeps 1 km of the route left after turning round', () => {
+    const own = findReversals(outAndBack, [], 'self');
+    // At 500 m out, the way back passes at 5505 m: 500 m left.
+    expect(own.map((r) => reversalEntry(r, 500)).find((e) => e !== undefined)).toBeUndefined();
+  });
+
+  it('finds no stretch on a hairpin shorter than 300 m', () => {
+    const hairpin = track([0, 0], [2000, 0], [2000, 8], [1800, 8], [1800, 300], [1800, 3000]);
+    expect(findReversals(hairpin, [], 'self')).toEqual([]);
+  });
+
+  it('finds no stretch without its own id, nor on a loop', () => {
+    expect(findReversals(outAndBack, [])).toEqual([]);
+    const loop = track([0, 0], [2000, 0], [2000, 2000], [0, 2000], [0, 10]);
+    expect(findReversals(loop, [], 'self')).toEqual([]);
+  });
+});

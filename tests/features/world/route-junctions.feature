@@ -5,7 +5,8 @@ Feature: Every video route on the device knows where others can be turned onto
   road they shared or starts on it, and are kept as the app state `route.junctions` by the
   offer's key. A route ridden against this one, or with less than 1 km left after the junction,
   is no junction; a route that runs the same road the other way can instead be turned round onto,
-  joined where the rider is, while at least 1 km of it is left (ADR 0170). The index is kept in the
+  joined where the rider is, while at least 1 km of it is left (ADR 0170); so can the route itself where it rides its own road
+  back, at least 200 m further along it (ADR 0171). The index is kept in the
   media place, so that a start with the same routes
   finds nothing again.
 
@@ -83,3 +84,10 @@ Feature: Every video route on the device knows where others can be turned onto
     And the probe source has the video route "north" from 2000 m east -2000 m north to 2000 m east 2000 m north
     When the host has started
     Then at 2000 m the route "probe-routes/east" cannot be turned round
+
+  Scenario: A route that rides its own road back can be turned round onto itself
+    Given the probe source has the video route "pass" out 3000 m east and back on the other lane
+    When the host has started
+    Then at 1500 m the route "probe-routes/pass" can be turned round onto "probe-routes/pass", joined at 4505 m
+    And at 4005 m the route "probe-routes/pass" can be turned round onto "probe-routes/pass", joined at 2000 m
+    But at 2950 m the route "probe-routes/pass" cannot be turned round

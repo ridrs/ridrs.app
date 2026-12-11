@@ -39,11 +39,22 @@ function probeOf(world: RidrsWorld): ProbeRoutes {
 
 /** A GPX track along straight lines given in m east and north of the origin, a point every 10 m at 5 m/s. */
 function straightGpx(from: readonly [number, number], to: readonly [number, number]): string {
-  const steps = Math.max(1, Math.round(Math.hypot(to[0] - from[0], to[1] - from[1]) / 10));
+  return gpxThrough([from, to]);
+}
+
+/** A GPX through corners in m east and north of the origin, a point every 10 m, 2 s apart. */
+function gpxThrough(corners: readonly (readonly [number, number])[]): string {
+  const at: [number, number][] = [];
+  for (let k = 0; k < corners.length - 1; k += 1) {
+    const [x0, y0] = corners[k] as readonly [number, number];
+    const [x1, y1] = corners[k + 1] as readonly [number, number];
+    const steps = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0) / 10));
+    for (let s = k === 0 ? 0 : 1; s <= steps; s += 1) {
+      at.push([x0 + ((x1 - x0) * s) / steps, y0 + ((y1 - y0) * s) / steps]);
+    }
+  }
   const start = Date.parse('2026-06-01T08:00:00Z');
-  const points = Array.from({ length: steps + 1 }, (_, s) => {
-    const x = from[0] + ((to[0] - from[0]) * s) / steps;
-    const y = from[1] + ((to[1] - from[1]) * s) / steps;
+  const points = at.map(([x, y], s) => {
     const latitude = ORIGIN.latitude + (y / EARTH_RADIUS) * (180 / Math.PI);
     const longitude =
       ORIGIN.longitude +
@@ -75,11 +86,12 @@ function writeRoute(
   id: string,
   from: [number, number],
   to: [number, number],
+  gpx = straightGpx(from, to),
 ): RouteOffer {
   const folder = join(probe.media, 'videos', probe.probe, id);
   mkdirSync(folder, { recursive: true });
   writeFileSync(join(folder, 'route.xml'), CONTROL);
-  writeFileSync(join(folder, 'track.gpx'), straightGpx(from, to));
+  writeFileSync(join(folder, 'track.gpx'), gpx);
   writeFileSync(join(folder, 'video.mp4'), new Uint8Array(64));
   return videoOffer(probe.probe, id, true);
 }
@@ -124,6 +136,26 @@ Given(
   function (this: RidrsWorld, id: string, x0: number, y0: number, x1: number, y1: number) {
     const probe = probeOf(this);
     const offer = writeRoute(probe, id, [x0, y0], [x1, y1]);
+    probe.offers.set(offer.id, offer);
+  },
+);
+
+Given(
+  'the probe source has the video route {string} out {int} m east and back on the other lane',
+  function (this: RidrsWorld, id: string, out: number) {
+    const probe = probeOf(this);
+    const offer = writeRoute(
+      probe,
+      id,
+      [0, 0],
+      [0, 0],
+      gpxThrough([
+        [0, 0],
+        [out, 0],
+        [out, 5],
+        [0, 5],
+      ]),
+    );
     probe.offers.set(offer.id, offer);
   },
 );

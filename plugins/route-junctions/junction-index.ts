@@ -24,7 +24,7 @@ export const VIDEO_LANDSCAPE = 'ui-world-video/landscape';
 export const INDEX_FILE = 'videos/route-junctions.json';
 
 /** Changes when junctions are found differently: a stored index of another version is found again. */
-export const INDEX_VERSION = 2;
+export const INDEX_VERSION = 3;
 
 const junctionSchema = z
   .object({
@@ -211,7 +211,7 @@ export class JunctionIndex {
       const keptReversals = before?.reversals[offer];
       if (fresh.has(offer) || !kept || !keptReversals) {
         junctions[offer] = findJunctions(track, others(offer, loaded.keys()));
-        reversals[offer] = findReversals(track, others(offer, loaded.keys()));
+        reversals[offer] = findReversals(track, others(offer, loaded.keys()), offer);
         searched.push(offer);
       } else {
         // Options onto routes that are gone or changed leave; changed and new routes are looked for.

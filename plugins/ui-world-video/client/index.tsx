@@ -793,9 +793,10 @@ function VideoLandscapeView({ ctx }: { readonly ctx: UiContext }) {
   const text = useMessages(ctx, messages);
   const { id, entry, loaded } = useRoute(ctx);
   const { junctions, reversals, usable } = useTurns(ctx, `${ctx.pluginId}/${LANDSCAPE}`, id);
-  // A choice per route: a route turned onto starts with its own junctions.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: one per route
-  const choice = useMemo(() => new JunctionChoice(), [id]);
+  // A choice per route and entry: a route turned onto, or turned round onto itself further along
+  // (ADR 0171), starts with the junctions ahead of the entry, none of them passed.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: one per route and entry
+  const choice = useMemo(() => new JunctionChoice(), [id, entry]);
   useEffect(
     () => choice.set(junctions, (offer) => usable.get(offer), reversals),
     [choice, junctions, usable, reversals],

@@ -89,6 +89,14 @@ Feature: Activity session
     And it carries the same session id as the "running" event
     And the ride takes place on the landscape "ui-world-video/landscape" along the route "vg-menee-1" joined at 10900 m
 
+  Scenario: Turning round on a route that rides its own road back joins it further along
+    Given "test-ui" published "activity.start-requested"
+    And "test-ui" asks to turn the ride onto the landscape "ui-world-video/landscape" along the route "vg-menee-3" joined at 2000 m
+    When "test-ui" asks to turn the ride onto the landscape "ui-world-video/landscape" along the route "vg-menee-3" joined at 14700 m
+    Then the latest "activity.state-changed" event has the state "running"
+    And it carries the same session id as the "running" event
+    And the ride takes place on the landscape "ui-world-video/landscape" along the route "vg-menee-3" joined at 14700 m
+
   Scenario Outline: Switching the route without an active ride changes nothing (<situation>)
     Given the ride is <situation>
     When "test-ui" asks to switch the ride to the landscape "ui-world-video/landscape" along the route "FR_Alpe_d_Huez"

@@ -35,6 +35,10 @@ export const JUNCTION = Object.freeze({
   apart: 200,
   /** m the other track must lie away from this one `apart` m after the junction. */
   apartBy: 30,
+  /** m along a route between two places where it rides its own road the other way, at least (ADR 0171). */
+  selfApart: 200,
+  /** m a route rides its own road back, at least, to be turned round onto itself: hairpins are shorter. */
+  selfMin: 300,
 });
 
 export type JunctionSide = 'left' | 'right' | 'straight';
@@ -124,14 +128,19 @@ class Grid {
     return `${Math.floor(x / this.size) + dx},${Math.floor(y / this.size) + dy}`;
   }
   /** The nearest sample within `within` (m) of (x, y) that `accept` keeps, or −1. */
-  nearest(x: number, y: number, within: (j: number) => number): { j: number; distance: number } {
+  nearest(
+    x: number,
+    y: number,
+    within: (j: number) => number,
+    accept: (j: number) => boolean = () => true,
+  ): { j: number; distance: number } {
     let best = -1;
     let bestDistance = Number.POSITIVE_INFINITY;
     for (let dx = -1; dx <= 1; dx += 1) {
       for (let dy = -1; dy <= 1; dy += 1) {
         for (const j of this.cells.get(this.key(x, y, dx, dy)) ?? []) {
           const d = Math.hypot((this.samples.x[j] ?? 0) - x, (this.samples.y[j] ?? 0) - y);
-          if (d <= within(j) && d < bestDistance) {
+          if (d <= within(j) && d < bestDistance && accept(j)) {
             best = j;
             bestDistance = d;
           }
@@ -375,13 +384,24 @@ export function reversalEntry(reversal: Reversal, at: number): number | undefine
   return undefined;
 }
 
-/** The stretches where one other track runs this one's road the other way. */
-function reversalsWith(a: Samples, other: OtherRoute, b: Samples): Reversal[] {
-  const { spacing, near, opposite, sharedMin, minRemaining } = JUNCTION;
+/**
+ * The stretches where one other track runs this one's road the other way; with `self`, where the
+ * track runs its own road back, at least `JUNCTION.selfApart` m further along or back.
+ */
+function reversalsWith(a: Samples, other: OtherRoute, b: Samples, self = false): Reversal[] {
+  const { spacing, near, opposite, minRemaining, selfApart } = JUNCTION;
+  const sharedMin = self ? JUNCTION.selfMin : JUNCTION.sharedMin;
   const grid = new Grid(b, near * 2);
+  const apart = selfApart / spacing;
   const meetings: (Meeting | undefined)[] = [];
   for (let i = 0; i < a.length; i += 1) {
-    const { j, distance } = grid.nearest(a.x[i] ?? 0, a.y[i] ?? 0, () => near);
+    // On its own track the nearest point is the rider's own: only the way back, far enough along, counts.
+    const accept = self
+      ? (j: number) =>
+          Math.abs(i - j) >= apart &&
+          Math.abs(degrees(turn(a.heading[i] ?? 0, b.heading[j] ?? 0))) >= opposite
+      : undefined;
+    const { j, distance } = grid.nearest(a.x[i] ?? 0, a.y[i] ?? 0, () => near, accept);
     const against =
       j >= 0 && Math.abs(degrees(turn(a.heading[i] ?? 0, b.heading[j] ?? 0))) >= opposite;
     meetings.push(against ? { i, j, distance } : undefined);
@@ -414,8 +434,14 @@ function reversalsWith(a: Samples, other: OtherRoute, b: Samples): Reversal[] {
 /**
  * Where on `from` a rider can turn round onto one of `others` (ADR 0170): the stretches where it
  * runs the same road the other way for at least `JUNCTION.sharedMin` m, in order along `from`.
+ * Given `self`, `from`'s own id, also where it rides its own road back for at least
+ * `JUNCTION.selfMin` m (ADR 0171), turned round onto as the route `self`.
  */
-export function findReversals(from: Track, others: readonly OtherRoute[]): Reversal[] {
+export function findReversals(
+  from: Track,
+  others: readonly OtherRoute[],
+  self?: string,
+): Reversal[] {
   const origin = from.points[0];
   if (!origin) return [];
   const frame: Frame = {
@@ -432,6 +458,7 @@ export function findReversals(from: Track, others: readonly OtherRoute[]): Rever
     if (!overlaps(aBounds, bounds(b), JUNCTION.near)) continue;
     found.push(...reversalsWith(a, other, b));
   }
+  if (self !== undefined) found.push(...reversalsWith(a, { id: self, track: from }, a, true));
   return found.sort(
     (p, q) => (p.knots[0]?.[0] ?? 0) - (q.knots[0]?.[0] ?? 0) || p.route.localeCompare(q.route),
   );
