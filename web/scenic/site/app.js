@@ -180,6 +180,8 @@ const res = (h) => (!h ? '' : h >= 4320 ? '8K' : h >= 2160 ? '4K' : h >= 1440 ? 
 
 let videos = [], result = [], player = null, current = null, suggestions = [], active = -1;
 let mapped = [], lineGeo = null, currentLine = null, hoverId = null;
+// The parts of the lines with a direction to show (site/lib/line-direction.js), over all lines, from a worker; null until it answers.
+let dirRuns = null;
 // Videos with the very same position (region pins, place pins) form one map point: key -> videos.
 let stacks = new Map(), openStackKey = null;
 const stackKey = (v) => `${v.lon},${v.lat}`;
@@ -242,6 +244,13 @@ function addLayers() {
         10, ['case', ['boolean', ['feature-state', 'hover'], false], 5, 2.2], 14, ['case', ['boolean', ['feature-state', 'hover'], false], 7, 3.5]] } }, 'clusters');
   // Invisible, wider twin for hover and click: thin lines are hard to hit.
   map.addLayer({ id: 'lines-hit', type: 'line', source: 'lines', minzoom: 5, paint: { 'line-color': '#000', 'line-opacity': 0, 'line-width': 12 } }, 'clusters');
+  // The direction of the video along its line, where no other video rides the same road the other way.
+  map.addImage('dir-arrow', arrowImage(), { pixelRatio: 2 });
+  const arrows = (id, source, extra = {}) => ({ id, type: 'symbol', source, minzoom: 10,
+    layout: { 'symbol-placement': 'line', 'symbol-spacing': 140, 'icon-image': 'dir-arrow', 'icon-size': ['interpolate', ['linear'], ['zoom'], 10, 1, 14, 1.3],
+      'icon-rotation-alignment': 'map', 'icon-allow-overlap': false, 'icon-ignore-placement': false, ...extra } });
+  map.addSource('arrows', { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, tolerance: 0.5 });
+  map.addLayer(arrows('arrows', 'arrows'), 'clusters');
   // Routes uploaded as GPX in the admin (GET api/tracks, src/tracks.js): above the video lines, each in its own colour, at every zoom.
   map.addSource('tracks', { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, tolerance: 0.5 });
   map.addLayer({ id: 'tracks-casing', type: 'line', source: 'tracks', layout: { 'line-join': 'round', 'line-cap': 'round' },
@@ -252,6 +261,20 @@ function addLayers() {
   map.addSource('route', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
   map.addLayer({ id: 'route-casing', type: 'line', source: 'route', paint: { 'line-color': css('--map-casing'), 'line-width': 8 }, layout: { 'line-join': 'round', 'line-cap': 'round' } });
   map.addLayer({ id: 'route-line', type: 'line', source: 'route', paint: { 'line-color': css('--map-route'), 'line-width': 4 }, layout: { 'line-join': 'round', 'line-cap': 'round' } });
+  // The open video's route, or an open GPX route, whose videos all ride in its direction.
+  map.addLayer({ ...arrows('route-arrows', 'route', { 'icon-allow-overlap': true }), minzoom: 8 });
+}
+
+// A chevron pointing along the line (to the right), white with a dark rim, 2× for sharp screens.
+function arrowImage() {
+  const s = 32, c = document.createElement('canvas');
+  c.width = c.height = s;
+  const g = c.getContext('2d');
+  g.lineJoin = 'round'; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(10, 7); g.lineTo(21, 16); g.lineTo(10, 25);
+  g.strokeStyle = css('--map-text'); g.lineWidth = 9; g.stroke();
+  g.strokeStyle = css('--map-casing'); g.lineWidth = 4.5; g.stroke();
+  return g.getImageData(0, 0, s, s);
 }
 
 // Layer events are kept by the map across style changes, so they are bound once.
@@ -291,12 +314,24 @@ async function loadLines() {
   const raw = await fetch('lines.json').then((r) => (r.ok ? r.json() : {}));
   lineGeo = new Map(Object.entries(raw).map(([id, f]) => [id, decodeLine(f)]));
   setLines();
+  // Over all lines, not only the filtered ones: a road ridden both ways stays one without arrows whatever the filter shows.
+  const w = new Worker(new URL('./lib/line-direction-worker.js', import.meta.url), { type: 'module' });
+  w.onmessage = ({ data }) => { dirRuns = data; w.terminate(); setArrows(); };
+  w.onerror = (err) => { console.warn('line-direction', err.message); w.terminate(); };
+  w.postMessage([...lineGeo].map(([id, coords]) => ({ id, coords })));
 }
 function setLines() {
   if (!lineGeo || !map.getSource('lines')) return;
   hoverId = null;
   map.getSource('lines').setData({ type: 'FeatureCollection', features: mapped.filter((v) => lineGeo.has(v.id)).map((v) => ({ type: 'Feature',
     geometry: { type: 'LineString', coordinates: lineGeo.get(v.id) }, properties: { id: v.id, loc: v.loc ?? 7 } })) });
+  setArrows();
+}
+function setArrows() {
+  if (!dirRuns || !map.getSource('arrows')) return;
+  const shown = new Set(mapped.map((v) => v.id));
+  map.getSource('arrows').setData({ type: 'FeatureCollection', features: dirRuns.filter((r) => shown.has(r.id)).map((r) => ({ type: 'Feature',
+    geometry: { type: 'LineString', coordinates: r.coords }, properties: { id: r.id } })) });
 }
 
 // Published GPX routes of the editors (api/tracks): drawn and named in the legend in their colour.
@@ -321,7 +356,7 @@ function drawRoute(line, fit = true) {
     ? [{ type: 'Feature', geometry: { type: 'LineString', coordinates: line }, properties: {} }] : [] });
   // While the exact route of the open video is drawn, its coarse overview line would only show a second, slightly different line.
   const hide = line?.length > 1 && current ? ['!=', ['get', 'id'], current] : null;
-  for (const l of ['lines', 'lines-hit']) if (map.getLayer(l)) map.setFilter(l, hide);
+  for (const l of ['lines', 'lines-hit', 'arrows']) if (map.getLayer(l)) map.setFilter(l, hide);
   if (fit && line?.length > 1) {
     const b = line.reduce((bb, c) => bb.extend(c), new LngLatBounds(line[0], line[0]));
     map.fitBounds(b, { padding: padding(), maxZoom: 14, duration: 600 });
