@@ -81,9 +81,9 @@ export class WorldPublisher {
     },
   ) {}
 
-  mount(startDistance = 0): void {
+  mount(startDistance = 0, odometer = Math.max(0, startDistance)): void {
     this.startDistance = startDistance;
-    this.sendTerrain(startDistance);
+    this.sendTerrain(Math.max(0, odometer));
   }
 
   rideState(state: ActivityState): void {
@@ -96,10 +96,11 @@ export class WorldPublisher {
     }
     const { distance } = shown;
     const window = this.window;
+    const behind = window ? distance < window.originDistance : true;
     const left = window
       ? window.originDistance + (window.samples.length - 1) * window.spacing - distance
       : Number.NEGATIVE_INFINITY;
-    if (left < TERRAIN_WINDOW.republishBelow) {
+    if (behind || left < TERRAIN_WINDOW.republishBelow) {
       this.sendTerrain(distance);
     }
     if (this.positioned === undefined || Math.abs(distance - this.positioned) >= POSITION_SPACING) {

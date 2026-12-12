@@ -14,7 +14,7 @@ Checks with real hardware that the automated tests cannot cover: a real trainer,
 - [The Road Window Beside the Video](road-window.md)
 - [The Terrain Around a GPX Route](route-terrain.md)
 - [The Route's Scenery in Godot](route-scenery-godot.md)
-- [Teleport from the Route Profile](teleport.md)
+- [Teleport from the Route Profile and the Maximized Map](teleport.md)
 - [Turning onto Another Video at a Junction](turning-onto-another-video.md)
 - [Turning Round onto a Video of the Same Road](turning-round.md)
 - [The Road View Through a Video's Lens](same-view.md)

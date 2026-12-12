@@ -551,7 +551,7 @@ export const RideFacts: UiComponent = (container, ctx) => {
 
 export const RouteBox: UiComponent = (container, ctx) => {
   const root = createRoot(container);
-  root.render(<RouteBoxView ctx={ctx} />);
+  root.render(<RouteBoxView ctx={ctx} container={container} />);
   return () => root.unmount();
 };
 

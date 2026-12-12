@@ -10,6 +10,8 @@ import {
   indexAtDistance,
   locateOnTrack,
   measureTrack,
+  nearestOnPolyline,
+  pickMapTarget,
   profileOf,
   profileYAt,
   thin,
@@ -211,5 +213,66 @@ describe('locateOnTrack and trackOffset', () => {
     const offset = trackOffset(CUT, { distance: 556, latitude: 46.021, longitude: 7.0 }, 0);
     expect(offset).toBeCloseTo((CUT[3]?.distance ?? 0) - 445, 0);
     expect(trackOffset(CUT, { distance: 600, latitude: 46.001, longitude: 7.01 }, offset)).toBe(offset);
+  });
+});
+
+describe('nearestOnPolyline and pickMapTarget', () => {
+  const ACTIVE = measureTrack([
+    { latitude: 46.0, longitude: 7.0 },
+    { latitude: 46.004, longitude: 7.0 },
+    { latitude: 46.008, longitude: 7.0 },
+  ]);
+  const BRANCH = measureTrack([
+    { latitude: 46.004, longitude: 7.0 },
+    { latitude: 46.004, longitude: 6.994 },
+  ]);
+  const SHARED_REVERSE = measureTrack([
+    { latitude: 46.008, longitude: 7.0 },
+    { latitude: 46.0, longitude: 7.0 },
+  ]);
+  const project = fitPlaces([...ACTIVE, ...BRANCH], 400, 400, 20);
+  const others = [
+    {
+      id: 'video/branch',
+      title: 'Branch',
+      world: { landscape: 'ui-world-video/landscape', route: 'video/branch' },
+      places: BRANCH,
+    },
+    {
+      id: 'video/reverse',
+      title: 'Reverse',
+      world: { landscape: 'ui-world-video/landscape', route: 'video/reverse' },
+      places: SHARED_REVERSE,
+    },
+  ];
+
+  it('projects a click onto the nearest segment and interpolates track distance', () => {
+    const mid = project({ latitude: 46.002, longitude: 7.0 });
+    const hit = nearestOnPolyline({ x: mid.x + 5, y: mid.y }, ACTIVE, project);
+    expect(hit?.px).toBeCloseTo(5, 1);
+    expect(hit?.distance).toBeCloseTo(222.4, 0);
+  });
+
+  it('prefers the active route on a road shared with another video', () => {
+    const shared = project({ latitude: 46.002, longitude: 7.0 });
+    const picked = pickMapTarget(shared, project, ACTIVE, others);
+    expect(picked?.kind).toBe('active');
+    if (picked?.kind === 'active') {
+      expect(picked.distance).toBeCloseTo(222.4, 0);
+    }
+  });
+
+  it('picks another video when the click lies on its branch away from the active route', () => {
+    const branchMid = project({ latitude: 46.004, longitude: 6.997 });
+    const picked = pickMapTarget(branchMid, project, ACTIVE, others);
+    expect(picked?.kind).toBe('other');
+    if (picked?.kind === 'other') {
+      expect(picked.id).toBe('video/branch');
+      expect(picked.distance).toBeCloseTo((BRANCH[1]?.distance ?? 0) / 2, 0);
+    }
+  });
+
+  it('ignores clicks far from every track', () => {
+    expect(pickMapTarget({ x: 0, y: 0 }, project, ACTIVE, others, 15)).toBeUndefined();
   });
 });

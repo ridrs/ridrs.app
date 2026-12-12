@@ -22,4 +22,7 @@ export const de: Messages = {
   secondsShort: (seconds) => `${seconds} s`,
   ftp: 'FTP',
   lthr: 'LTHF',
+  expandMap: 'Karte vergrößern (M)',
+  closeMap: 'Karte verkleinern (M)',
+  otherVideos: 'Weitere Videos',
 };

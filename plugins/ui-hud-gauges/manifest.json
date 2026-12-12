@@ -58,6 +58,7 @@
       ],
       "publish": [
         "activity.teleport-requested",
+        "activity.world-requested",
         "drivetrain.shift-requested",
         "trainer.erg-requested"
       ]

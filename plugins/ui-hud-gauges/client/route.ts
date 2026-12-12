@@ -380,3 +380,133 @@ export function headingAt(track: readonly Place[], index: number, ahead = 50): n
   }
   return 0;
 }
+
+/** `[west, south], [east, north]` bounds of `places` for fitting a map view; none when empty. */
+export function boundsOf(places: readonly Place[]): [[number, number], [number, number]] | undefined {
+  if (places.length === 0) return undefined;
+  let minLon = Number.POSITIVE_INFINITY;
+  let maxLon = Number.NEGATIVE_INFINITY;
+  let minLat = Number.POSITIVE_INFINITY;
+  let maxLat = Number.NEGATIVE_INFINITY;
+  for (const { latitude, longitude } of places) {
+    if (longitude < minLon) minLon = longitude;
+    if (longitude > maxLon) maxLon = longitude;
+    if (latitude < minLat) minLat = latitude;
+    if (latitude > maxLat) maxLat = latitude;
+  }
+  return [
+    [minLon, minLat],
+    [maxLon, maxLat],
+  ];
+}
+
+/** Where a pointer lies closest to a projected polyline: screen distance in px and m along it. */
+export interface PolylineHit {
+  readonly px: number;
+  readonly distance: number;
+}
+
+/**
+ * Projects `places` into viewport pixels and finds the closest point on any segment to `click`,
+ * linearly interpolating cumulative `distance` along that segment.
+ */
+export function nearestOnPolyline(
+  click: Point,
+  places: readonly MeasuredPlace[],
+  project: (place: Place) => Point,
+): PolylineHit | undefined {
+  if (places.length === 0) return undefined;
+  if (places.length === 1) {
+    const only = places[0] as MeasuredPlace;
+    const p = project(only);
+    return { px: Math.hypot(click.x - p.x, click.y - p.y), distance: only.distance };
+  }
+  let best: PolylineHit | undefined;
+  let pa = project(places[0] as MeasuredPlace);
+  for (let i = 0; i < places.length - 1; i += 1) {
+    const a = places[i] as MeasuredPlace;
+    const b = places[i + 1] as MeasuredPlace;
+    const pb = project(b);
+    const dx = pb.x - pa.x;
+    const dy = pb.y - pa.y;
+    const squared = dx * dx + dy * dy;
+    const t =
+      squared > 0 ? Math.min(1, Math.max(0, ((click.x - pa.x) * dx + (click.y - pa.y) * dy) / squared)) : 0;
+    const px = Math.hypot(click.x - (pa.x + t * dx), click.y - (pa.y + t * dy));
+    if (!best || px < best.px) {
+      best = {
+        px,
+        distance: t >= 1 ? b.distance : a.distance + t * (b.distance - a.distance),
+      };
+    }
+    pa = pb;
+  }
+  return best;
+}
+
+/** Another video route drawn on the big map, with its world target and measured track points. */
+export interface OtherMapTrack<W = unknown> {
+  readonly id: string;
+  readonly title: string;
+  readonly world: W;
+  readonly places: readonly MeasuredPlace[];
+}
+
+export type PickedMapTarget<W = unknown> =
+  | { readonly kind: 'active'; readonly distance: number; readonly px: number }
+  | {
+      readonly kind: 'other';
+      readonly id: string;
+      readonly title: string;
+      readonly world: W;
+      readonly distance: number;
+      readonly px: number;
+    };
+
+/** Maximum pointer distance (px) within which a click snaps onto a shown route or video track. */
+export const MAX_MAP_HIT_PX = 40;
+/** Within this distance (px) of the active route, shared roads stay on the active route. */
+const ACTIVE_PRIORITY_PX = 12;
+const ACTIVE_TIE_MARGIN_PX = 8;
+
+/**
+ * Chooses which shown track a click on the big map hits: the active route or another video on the
+ * device. Where another video runs along the same road as the active route, clicking that road
+ * stays on the active route; clicking a branch of another video switches onto it.
+ */
+export function pickMapTarget<W>(
+  click: Point,
+  project: (place: Place) => Point,
+  active: readonly MeasuredPlace[] | undefined,
+  others: readonly OtherMapTrack<W>[],
+  maxPx = MAX_MAP_HIT_PX,
+): PickedMapTarget<W> | undefined {
+  const activeCandidate = active ? nearestOnPolyline(click, active, project) : undefined;
+  const activeHit = activeCandidate && activeCandidate.px <= maxPx ? activeCandidate : undefined;
+
+  let otherHit: (PickedMapTarget<W> & { readonly kind: 'other' }) | undefined;
+  for (const video of others) {
+    const found = nearestOnPolyline(click, video.places, project);
+    if (!found || found.px > maxPx) continue;
+    if (!otherHit || found.px < otherHit.px) {
+      otherHit = {
+        kind: 'other',
+        id: video.id,
+        title: video.title,
+        world: video.world,
+        distance: found.distance,
+        px: found.px,
+      };
+    }
+  }
+
+  if (
+    activeHit &&
+    (!otherHit ||
+      activeHit.px <= otherHit.px ||
+      (activeHit.px <= ACTIVE_PRIORITY_PX && activeHit.px <= otherHit.px + ACTIVE_TIE_MARGIN_PX))
+  ) {
+    return { kind: 'active', distance: activeHit.distance, px: activeHit.px };
+  }
+  return otherHit ?? (activeHit ? { kind: 'active', distance: activeHit.distance, px: activeHit.px } : undefined);
+}

@@ -194,6 +194,65 @@ const gpxRouteOffer: RouteOffer = {
   world: { landscape: 'fixture-route-box/landscape', route: 'gpx' },
 };
 
+/** Another video route on the device that leaves `hill` to the west at 46.004, 7.0 (~618 m). */
+const BRANCH_POINTS = [
+  [46.004, 7.0],
+  [46.004, 6.996],
+  [46.004, 6.992],
+] as const;
+
+const branchOffer: RouteOffer = {
+  id: 'fixture-route-box/branch',
+  kind: 'video',
+  title: 'Valley Branch',
+  distance: 618,
+  ascent: 10,
+  sparkline: [120, 125, 130],
+  tags: {},
+  availability: {
+    state: 'ready',
+    files: {
+      'branch/branch.xml': file('application/xml', controlOf('Valley Branch')),
+      'branch/video.mp4': 'data:video/mp4;base64,',
+      'branch/track.gpx': file('application/gpx+xml', gpxOf('Valley Branch', BRANCH_POINTS)),
+    },
+  },
+  world: { landscape: 'fixture-route-box/landscape', route: 'branch' },
+};
+
+/** A catalog video offer not yet downloaded onto the device: has no local track to draw. */
+const undownloadedOffer: RouteOffer = {
+  id: 'fixture-route-box/undownloaded',
+  kind: 'video',
+  title: 'Remote Pass',
+  distance: 2000,
+  ascent: 120,
+  sparkline: [100, 160, 220],
+  tags: {},
+  availability: { state: 'fetchable', size: 100_000 },
+  world: { landscape: 'fixture-route-box/landscape', route: 'undownloaded' },
+};
+
+/** A downloaded video published only for GPX routes (ADR 0176): no standalone video route. */
+const routeOnlyVideoOffer: RouteOffer = {
+  id: 'fixture-route-box/route-only',
+  kind: 'video',
+  title: 'Route Only Snippet',
+  distance: 618,
+  ascent: 10,
+  onlyInRoutes: true,
+  tags: {},
+  availability: {
+    state: 'ready',
+    files: {
+      'only/only.xml': file('application/xml', controlOf('Route Only Snippet')),
+      'only/video.mp4': 'data:video/mp4;base64,',
+      'only/track.gpx': file('application/gpx+xml', gpxOf('Route Only Snippet', BRANCH_POINTS)),
+    },
+  },
+  world: { landscape: 'fixture-route-box/landscape', route: 'route-only' },
+};
+
 /** Downloaded routes with tracks and elevations, for the route box scenarios. */
 export default definePlugin({
   start(ctx) {
@@ -203,5 +262,8 @@ export default definePlugin({
     ctx.state.set(routeOfferState, flatOffer.id, flatOffer);
     ctx.state.set(routeOfferState, passOffer.id, passOffer);
     ctx.state.set(routeOfferState, gpxRouteOffer.id, gpxRouteOffer);
+    ctx.state.set(routeOfferState, branchOffer.id, branchOffer);
+    ctx.state.set(routeOfferState, undownloadedOffer.id, undownloadedOffer);
+    ctx.state.set(routeOfferState, routeOnlyVideoOffer.id, routeOnlyVideoOffer);
   },
 });

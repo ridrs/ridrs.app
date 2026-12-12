@@ -2,15 +2,25 @@
 
 import {
   activityStateChangedEvent,
+  listedOffers,
+  type RideWorld,
   type RouteOffer,
   routeOfferState,
   type WorldPosition,
 } from '@ridrs/contracts';
-import { besideControl, entryNamed, findControl, parseTrackPositions, type TrackPosition } from '@ridrs/ride';
+import {
+  besideControl,
+  entryNamed,
+  findControl,
+  parseTimedTrack,
+  parseTrackPositions,
+  plausibleTrack,
+  type TrackPosition,
+} from '@ridrs/ride';
 import type { UiContext } from '@ridrs/ui-sdk';
 import { useStateEntries } from '@ridrs/ui-sdk/react';
-import { useEffect, useRef, useState } from 'react';
-import { locateOnTrack, type MeasuredPlace, trackOffset } from './route.ts';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { locateOnTrack, type MeasuredPlace, measureTrack, thin, trackOffset } from './route.ts';
 
 /** The route of the ride: the offer whose world route the running ride rides; none for a free ride. */
 export function useRideRoute(ctx: UiContext): RouteOffer | undefined {
@@ -108,4 +118,133 @@ export function useTrackOffset(
     last.current = { track, distance: position.distance };
   }, [track, position, entry]);
   return track && position ? offset : 0;
+}
+
+/** Another downloaded video route on the device, ready to be drawn and clicked on the big map. */
+export interface OtherVideoTrack {
+  readonly id: string;
+  readonly title: string;
+  readonly world: RideWorld;
+  readonly places: readonly MeasuredPlace[];
+}
+
+const MAX_OTHER_POINTS = 1000;
+
+const cachedVideoTracks = new Map<
+  string,
+  { readonly signature: string; readonly places: readonly MeasuredPlace[] }
+>();
+
+async function readVideoPlaces(
+  files: Readonly<Record<string, string>>,
+): Promise<readonly MeasuredPlace[] | undefined> {
+  const paths = Object.keys(files);
+  const read = async (path: string) => new Uint8Array(await (await fetch(files[path] ?? '')).arrayBuffer());
+  const found = await findControl(paths, read);
+  const gpx = found
+    ? entryNamed(paths, besideControl(found.path, found.control.gpx))
+    : entryNamed(paths, ROUTE_FILE);
+  if (!gpx) return undefined;
+  const text = new TextDecoder().decode(await read(gpx));
+  const timed = parseTimedTrack(text);
+  if (timed.length >= 2) {
+    const { track } = plausibleTrack(timed);
+    const measured: MeasuredPlace[] = track.points.map((point, index) => ({
+      latitude: point.latitude,
+      longitude: point.longitude,
+      distance: track.distances[index] ?? 0,
+    }));
+    return thin(measured, MAX_OTHER_POINTS);
+  }
+  const positions = parseTrackPositions(text);
+  return positions.length >= 2 ? thin(measureTrack(positions), MAX_OTHER_POINTS) : undefined;
+}
+
+/** Whether at least one downloaded standalone video route is on the device. */
+export function useHasReadyVideos(ctx: UiContext): boolean {
+  const offers = useStateEntries(ctx, routeOfferState);
+  for (const offer of listedOffers(offers.values())) {
+    if (offer.kind === 'video' && offer.availability.state === 'ready' && offer.availability.files) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * The tracks of all other downloaded standalone video routes on the device (`listedOffers`, ADR 0176),
+ * loaded lazily once `enabled` (when the rider opens the big map) and cached across openings. Each
+ * point carries its plausible distance in m along the video's track, matching `RideWorld.entry` (ADR 0169).
+ */
+export function useOtherVideoTracks(
+  ctx: UiContext,
+  activeOfferId: string | undefined,
+  enabled: boolean,
+): readonly OtherVideoTrack[] {
+  const offers = useStateEntries(ctx, routeOfferState);
+  const candidates = useMemo(
+    () =>
+      listedOffers(offers.values())
+        .filter(
+          (
+            offer,
+          ): offer is RouteOffer & {
+            readonly availability: { readonly state: 'ready'; readonly files: Record<string, string> };
+          } =>
+            offer.kind === 'video' &&
+            offer.id !== activeOfferId &&
+            offer.availability.state === 'ready' &&
+            offer.availability.files !== undefined,
+        )
+        .sort((a, b) => a.id.localeCompare(b.id)),
+    [offers, activeOfferId],
+  );
+  const signature = useMemo(
+    () =>
+      enabled
+        ? JSON.stringify(candidates.map((c) => [c.id, c.title, c.world, c.availability.files]))
+        : '',
+    [candidates, enabled],
+  );
+  const [loaded, setLoaded] = useState<readonly OtherVideoTrack[]>([]);
+
+  useEffect(() => {
+    if (!enabled || signature === '') {
+      setLoaded([]);
+      return undefined;
+    }
+    let current = true;
+    const entries = JSON.parse(signature) as [
+      string,
+      string,
+      RideWorld,
+      Record<string, string>,
+    ][];
+    Promise.all(
+      entries.map(async ([id, title, world, files]): Promise<OtherVideoTrack | undefined> => {
+        const fileSig = JSON.stringify(files);
+        const hit = cachedVideoTracks.get(id);
+        if (hit?.signature === fileSig) {
+          return { id, title, world, places: hit.places };
+        }
+        try {
+          const places = await readVideoPlaces(files);
+          if (!places) return undefined;
+          cachedVideoTracks.set(id, { signature: fileSig, places });
+          return { id, title, world, places };
+        } catch {
+          return undefined;
+        }
+      }),
+    ).then((tracks) => {
+      if (current) {
+        setLoaded(tracks.filter((item): item is OtherVideoTrack => item !== undefined));
+      }
+    });
+    return () => {
+      current = false;
+    };
+  }, [enabled, signature]);
+
+  return loaded;
 }

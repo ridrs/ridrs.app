@@ -513,6 +513,7 @@ const HOST_OBSERVED_EVENTS: readonly EventDefinition[] = [
   controllerButtonsChangedEvent,
   activityStateChangedEvent,
   activityTeleportRequestedEvent,
+  activityWorldRequestedEvent,
   physicsStateEvent,
   physicsStateBatchEvent,
   worldPositionEvent,

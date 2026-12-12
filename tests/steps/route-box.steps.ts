@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import { Given, Then, When } from '@cucumber/cucumber';
 import {
   activityTeleportRequestedEvent,
+  activityWorldRequestedEvent,
   type PhysicsState,
   physicsStateEvent,
   worldPositionEvent,
@@ -349,5 +350,182 @@ Then(
     await waitFor(() =>
       assert.equal(Math.round(Number(profile.getAttribute('data-at')) * 100), percent),
     );
+  },
+);
+
+const METRES_PER_DEGREE = (Math.PI / 180) * 6_371_000;
+
+const FIXTURE_TRACKS: Readonly<Record<string, readonly (readonly [number, number])[]>> = {
+  Hill: [
+    [46.0, 7.0],
+    [46.002, 7.0],
+    [46.004, 7.0],
+    [46.006, 7.0],
+    [46.008, 7.003],
+  ],
+  Cut: [
+    [46.0, 7.0],
+    [46.002, 7.0],
+    [46.004, 7.0],
+    [46.02, 7.0],
+    [46.022, 7.0],
+    [46.024, 7.0],
+  ],
+  'Valley Branch': [
+    [46.004, 7.0],
+    [46.004, 6.996],
+    [46.004, 6.992],
+  ],
+};
+
+function projectBigMap(
+  points: readonly (readonly [number, number])[],
+  width: number,
+  height: number,
+  pad: number,
+  latitude: number,
+  longitude: number,
+): { x: number; y: number } {
+  const [originLat, originLon] = points[0] ?? [0, 0];
+  const east = Math.cos((originLat * Math.PI) / 180) * METRES_PER_DEGREE;
+  const toMetres = (lat: number, lon: number) => ({
+    x: (lon - originLon) * east,
+    y: (lat - originLat) * METRES_PER_DEGREE,
+  });
+  const projected = points.map(([lat, lon]) => toMetres(lat, lon));
+  const xs = projected.map((p) => p.x);
+  const ys = projected.map((p) => p.y);
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  const minY = Math.min(...ys);
+  const maxY = Math.max(...ys);
+  const scale = Math.min(
+    (width - 2 * pad) / Math.max(maxX - minX, 1),
+    (height - 2 * pad) / Math.max(maxY - minY, 1),
+  );
+  const offsetX = (width - (maxX - minX) * scale) / 2;
+  const offsetY = (height - (maxY - minY) * scale) / 2;
+  const { x, y } = toMetres(latitude, longitude);
+  return { x: offsetX + (x - minX) * scale, y: height - (offsetY + (y - minY) * scale) };
+}
+
+async function bigMap(world: RidrsWorld): Promise<HTMLElement> {
+  return within(ui(world)).findByTestId('route-big-map');
+}
+
+When('the rider clicks the mini route map', async function (this: RidrsWorld) {
+  const map = await within(await box(this)).findByTestId('route-map');
+  fireEvent.click(map, { button: 0 });
+  await this.settle();
+});
+
+When("the rider clicks the big map's close button", async function (this: RidrsWorld) {
+  const close = await within(await bigMap(this)).findByTestId('route-map-close');
+  fireEvent.click(close, { button: 0 });
+  await this.settle();
+});
+
+When(
+  'the rider clicks the big map at {float}, {float}',
+  async function (this: RidrsWorld, latitude: number, longitude: number) {
+    const panel = await bigMap(this);
+    const canvas = await within(panel).findByTestId('route-big-map-canvas');
+    // Wait until the track and the other video tracks have loaded into the SVG.
+    await waitFor(() => {
+      assert.ok(canvas.querySelector('[data-testid="route-track"]'));
+      assert.ok(canvas.querySelector('[data-testid="route-other-video"]'));
+    });
+    const title = within(panel).getByTestId('route-title').textContent ?? '';
+    const basis = FIXTURE_TRACKS[title];
+    assert.ok(basis, `Unknown fixture track "${title}"`);
+    const width = 800;
+    const height = 500;
+    const pad = 36;
+    canvas.getBoundingClientRect = () =>
+      ({
+        left: 0,
+        top: 0,
+        right: width,
+        bottom: height,
+        width,
+        height,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      }) as DOMRect;
+    const { x, y } = projectBigMap(basis, width, height, pad, latitude, longitude);
+    fireEvent.click(canvas, { button: 0, clientX: x, clientY: y });
+    await this.settle();
+  },
+);
+
+Then('the big route map is shown', async function (this: RidrsWorld) {
+  const panel = await bigMap(this);
+  assert.ok(panel, 'Expected the big route map');
+});
+
+Then('the big route map is not shown', async function (this: RidrsWorld) {
+  await this.settle();
+  await waitFor(() =>
+    assert.ok(
+      within(ui(this)).queryByTestId('route-big-map') === null,
+      'Expected no big route map',
+    ),
+  );
+});
+
+Then('the big route map is not tilted', async function (this: RidrsWorld) {
+  const panel = await bigMap(this);
+  await waitFor(() => assert.ok(panel.querySelector('[data-testid="route-track"]')));
+  assert.ok(panel.querySelector('[data-tilt]') === null, 'Expected no tilted plane in the big map');
+});
+
+Then(
+  'the big route map shows the title {string}',
+  async function (this: RidrsWorld, expected: string) {
+    const panel = await bigMap(this);
+    await waitFor(() =>
+      assert.equal(within(panel).getByTestId('route-title').textContent, expected),
+    );
+  },
+);
+
+Then('the big route map marks the rider', async function (this: RidrsWorld) {
+  const panel = await bigMap(this);
+  await waitFor(() =>
+    assert.ok(panel.querySelector('[data-testid="route-rider"]'), 'No rider on the big map'),
+  );
+});
+
+Then(
+  'the big route map draws the other video routes {string}',
+  async function (this: RidrsWorld, csv: string) {
+    const expected = csv
+      .split(',')
+      .map((s) => s.trim())
+      .sort();
+    const panel = await bigMap(this);
+    await waitFor(() => {
+      const drawn = [...panel.querySelectorAll('[data-testid="route-other-video"]')]
+        .map((el) => el.getAttribute('data-route') ?? '')
+        .sort();
+      assert.deepEqual(drawn, expected);
+    });
+  },
+);
+
+Then(
+  'the big route map asked to switch the ride to the route {string} on {string} at {int} m',
+  async function (this: RidrsWorld, route: string, landscape: string, entry: number) {
+    await waitFor(() => {
+      const asked = this.hostObserved.filter((e) => e.type === activityWorldRequestedEvent.id);
+      assert.ok(asked.length >= 1, 'Expected a world change request');
+      const last = asked.at(-1)?.payload as {
+        world?: { landscape: string; route?: string; entry?: number };
+      };
+      assert.equal(last.world?.landscape, landscape);
+      assert.equal(last.world?.route, route);
+      assert.equal(Math.round(last.world?.entry ?? -1), entry);
+    });
   },
 );

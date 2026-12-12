@@ -348,10 +348,10 @@ function useVideoWorld(
       session = 'sessionId' in payload ? payload.sessionId : undefined;
     });
     const initial = presentation.at(Number.MAX_SAFE_INTEGER);
+    const odometer = initial.status === 'available' && initial.sessionId === session ? initial.distance : 0;
     // The odometer at the route's 0 m: a route joined at a junction lies `entry` m behind it.
-    const startDistance =
-      (initial.status === 'available' && initial.sessionId === session ? initial.distance : 0) - entry;
-    publisher.mount(startDistance);
+    const startDistance = odometer - entry;
+    publisher.mount(startDistance, odometer);
 
     /** The distance from the route's start a presented state gives, as the canvas follows it: else `held` holds. */
     const routeDistanceOf = (shown: ReturnType<typeof presentation.at>, held: number | undefined) => {

@@ -11,6 +11,7 @@
 - **HDR as mastered,** on displays that can show it.
 - **Turn onto another video at a junction.** Where another video on the device crosses or forks off, a card offers it as the rider comes near; the arrows choose, and at the junction the ride goes on in the other video.
 - **Turn round with R.** Where another video on the device runs the same road the other way, R (or the button that says so) turns the ride round onto it, at the same place. A video that rides its own road back, up a pass and down again, turns round onto its own way back.
+- **Maximize the map with M.** M (or clicking the mini-map) opens an interactive overview map with the route and every other downloaded video on the device; clicking on the route teleports there, and clicking on another video jumps straight onto it at that spot.
 
 ## Why It Is Hard
 
@@ -126,5 +127,6 @@ Without a display, the scenarios run on fixtures with a decoder standing in for 
   - [ADR 0170](../decisions/0170-turning-round-onto-a-video-of-the-same-road.md): turning round onto a video of the same road.
   - [ADR 0171](../decisions/0171-turning-round-within-the-same-video.md): turning round within the same video.
   - [ADR 0176](../decisions/0176-videos-published-only-for-routes.md): videos published only for routes.
+  - [ADR 0179](../decisions/0179-maximize-the-route-map-with-m.md): maximizing the route map with M and teleporting by map click.
 - Tracks for videos that have none: [video2gpx](video2gpx.md).
 - Code: `plugins/ui-world-video/`, `plugins/ui-world-route/`, `packages/road-view/`, `packages/video-playback/`, `plugins/video-refine/`, `plugins/world-video-view-tauri/`, `plugins/world-road-window-tauri/`, `apps/native/road.html`, `packages/ride/`, `apps/native/src-tauri/helpers/`.

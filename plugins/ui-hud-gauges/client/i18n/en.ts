@@ -26,6 +26,9 @@ export const en = {
   secondsShort: (seconds: number) => `${seconds} s`,
   ftp: 'FTP',
   lthr: 'LTHR',
+  expandMap: 'Maximize map (M)',
+  closeMap: 'Minimize map (M)',
+  otherVideos: 'Other videos',
 };
 
 export type Messages = typeof en;

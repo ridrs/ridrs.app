@@ -88,4 +88,29 @@ describe('WorldPublisher', () => {
     expect(terrain).toHaveLength(1);
     expect(positions.map((p) => p.distance)).toEqual([3]);
   });
+
+  it('republishes a terrain window at once when a teleport moves the rider behind the current window', () => {
+    const { subject, terrain, positions } = publisher();
+    subject.rideState({ state: 'running', sessionId: 's-1', startedAt: 0 });
+    subject.mount();
+    subject.frame(shown(500));
+    expect(terrain.at(-1)?.originDistance).toBe(500);
+    // Teleport backwards to 120 m: behind the [500, 520] window.
+    subject.frame(shown(120));
+    expect(terrain.map((w) => [w.revision, w.originDistance])).toEqual([
+      [1, 0],
+      [2, 500],
+      [3, 120],
+    ]);
+    expect(positions.at(-1)?.distance).toBe(120);
+  });
+
+  it('publishes a non-negative origin at the odometer when mounted with a negative startDistance (entry > odometer)', () => {
+    const { subject, terrain } = publisher();
+    // Odometer is 100 m, joined another video at entry = 600 m -> startDistance = -500 m.
+    subject.mount(-500, 100.7);
+    expect(terrain).toHaveLength(1);
+    expect(terrain[0]?.originDistance).toBe(100);
+    expect(terrain[0]?.samples[0]?.gradient).toBeCloseTo(0.05, 3);
+  });
 });
