@@ -14,9 +14,10 @@ Feature: The workout in the HUD
   where a pause shows, and not during one; 3-2-1 shows in place of the time left before a step
   changes. Below the list, a footer shows the step the ride is in ("5/10") at its left, the time
   left in the workout in its middle and the workout's intensity ("100 %") at its right. The widget
-  only reads: `activity.state-changed`, `activity.athlete`, `workout.step-changed`,
+  reads `activity.state-changed`, `activity.athlete`, `workout.step-changed`,
   `workout.finished`, `workout.intensity-changed`, `workout.halt-changed` and the clock of the
-  frames; it takes no focus. Without a workout it does not show.
+  frames; it takes no focus, and asks only for the next step when the rider presses S
+  (workout-skip-step-key.feature). Without a workout it does not show.
 
   Here the scenarios publish those events directly, as the workout player does; the workout is
   5 times (4 minutes at 288 W with 95–105 rpm, 4 minutes at 125 W) for an athlete with an FTP of 250 W,

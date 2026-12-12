@@ -12,6 +12,7 @@ import {
   workoutFinishedEvent,
   workoutHaltChangedEvent,
   workoutIntensityChangedEvent,
+  workoutNextStepRequestedEvent,
   workoutStepChangedEvent,
 } from '@ridrs/contracts';
 import type { UiComponent, UiContext } from '@ridrs/ui-sdk';
@@ -21,6 +22,7 @@ import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client';
 import type { Messages } from './i18n/en.ts';
 import { messages } from './i18n/index.ts';
+import { isSkipStepKey } from './skip-key.ts';
 import {
   clock,
   countdownAt,
@@ -522,9 +524,27 @@ const CLOCK_ICON = (
   </svg>
 );
 
+/**
+ * S skips the step anywhere on the screen (ADR 0175), as + and - change the target or the gear:
+ * the widget only asks; the workout player decides, also whether a paused ride skips nothing.
+ */
+function useSkipStepKey(ctx: UiContext, active: boolean): void {
+  useEffect(() => {
+    if (!active) return undefined;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!isSkipStepKey(event)) return;
+      event.preventDefault();
+      ctx.events.publish(workoutNextStepRequestedEvent, {});
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [ctx, active]);
+}
+
 function WorkoutView({ ctx }: { readonly ctx: UiContext }) {
   const text = useMessages(ctx, messages);
   const { ride, ftp, step, finished, elapsed, paused, halt, intensity } = useWorkoutRide(ctx);
+  useSkipStepKey(ctx, ride !== undefined && !finished);
   const powerZones = usePowerZones(ctx);
   const timeline = useMemo(() => {
     if (!ride) return undefined;

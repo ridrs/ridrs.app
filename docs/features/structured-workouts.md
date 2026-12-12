@@ -35,6 +35,7 @@
 **The player derives the targets** ([ADR 0088](../decisions/0088-workout-player-derives-the-target-power.md)):
 - `workout-player` computes the target power at every whole second of ridden time from the ride's workout and clock. The targets are derived events, not inputs, so a replay recomputes and compares them, and a continued ride computes them again from the same step.
 - The rider's own actions ("Next step", ERG on and off) stay inputs.
+- During a ride, S skips the step the rider is in ([ADR 0175](../decisions/0175-s-skips-the-workout-step.md)).
 
 **The workout halts while the rider cannot hold its target** ([ADR 0113](../decisions/0113-the-workout-halts-while-the-rider-cannot-hold-its-target.md)):
 - **When:** no power in two reports in a row, or a spiral: below 45 rpm for 3 s while the power is below 85 % of the target or the cadence keeps falling.

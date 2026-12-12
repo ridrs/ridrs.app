@@ -27,7 +27,9 @@
         "workout.intensity-changed",
         "workout.halt-changed"
       ],
-      "publish": []
+      "publish": [
+        "workout.next-step-requested"
+      ]
     },
     "state": [
       "app.language",
