@@ -12,7 +12,6 @@ import recordingRatios from './recording-ratios.json' with { type: 'json' };
 import { SCENARIOS } from './scenarios.ts';
 import {
   costOf,
-  costsOf,
   drawTrainers,
   evaluateScenario,
   freewheelUse,
@@ -21,6 +20,7 @@ import {
   STUDY_DT,
   type Subset,
   shippedConfig,
+  variantCost,
 } from './study.ts';
 
 /*
@@ -29,6 +29,13 @@ import {
  * simulation feel worse than the road shows up. The full sweep and its table are
  * `pnpm exec tsx tests/research/freewheel/run.ts --write` (docs/research/freewheel-parameter-study.md).
  */
+
+/*
+ * The cases below that simulate every scenario for several configurations and trainers take one to
+ * three seconds alone and several times that while the whole suite runs in parallel: they get this
+ * timeout instead of Vitest's 5 s. Each case computes only the variants it asserts on.
+ */
+const HEAVY = { timeout: 30_000 };
 
 const scenario = (id: string) => {
   const found = SCENARIOS.find((s) => s.id === id);
@@ -136,22 +143,24 @@ describe('a steady rider is not put into the freewheel (the limit cycle of the r
   });
 });
 
-describe('what the option is worth', () => {
+describe('what the option is worth', HEAVY, () => {
+  const mode2 = FREEWHEEL_DEFAULTS.trainerShifting;
   it('mode 2: a large gain, also without the Amalfi windows and whether or not the trainer emulates inertia', () => {
-    const on = costsOf(FREEWHEEL_DEFAULTS.trainerShifting);
-    const off = costsOf(undefined);
-    expect(on['mode 2']).toBeLessThan(0.6 * off['mode 2']);
-    expect(on['mode 2, inertia emulated']).toBeLessThan(0.6 * off['mode 2, inertia emulated']);
-    expect(on['mode 2']).toBeLessThanOrEqual(4.91 * 1.1);
-    const without = costsOf(FREEWHEEL_DEFAULTS.trainerShifting, KICKR_CORE, 'without-amalfi');
-    const offWithout = costsOf(undefined, KICKR_CORE, 'without-amalfi');
-    expect(without['mode 2']).toBeLessThan(0.75 * offWithout['mode 2']);
+    const on = variantCost('mode 2', mode2);
+    expect(on).toBeLessThan(0.6 * variantCost('mode 2', undefined));
+    expect(variantCost('mode 2, inertia emulated', mode2)).toBeLessThan(
+      0.6 * variantCost('mode 2, inertia emulated', undefined),
+    );
+    expect(on).toBeLessThanOrEqual(4.91 * 1.1);
+    const without = variantCost('mode 2', mode2, KICKR_CORE, 'without-amalfi');
+    const offWithout = variantCost('mode 2', undefined, KICKR_CORE, 'without-amalfi');
+    expect(without).toBeLessThan(0.75 * offWithout);
   });
 
   it('mode 1: the gain over all scenarios is the Amalfi windows and coast-top-gear; elsewhere it loses (why it is hidden)', () => {
     const cost = (subset: Subset) => ({
-      on: costsOf(FREEWHEEL_DEFAULTS.appShifting, KICKR_CORE, subset)['mode 1'],
-      off: costsOf(undefined, KICKR_CORE, subset)['mode 1'],
+      on: variantCost('mode 1', FREEWHEEL_DEFAULTS.appShifting, KICKR_CORE, subset),
+      off: variantCost('mode 1', undefined, KICKR_CORE, subset),
     });
     const all = cost('all');
     expect(all.on).toBeLessThan(all.off);
@@ -168,12 +177,12 @@ describe('what the option is worth', () => {
 
   it('mode 2 keeps its gain without any road file and without coast-top-gear', () => {
     for (const subset of ['without-amalfi-gpx', 'without-amalfi-coast-top-gear'] as const) {
-      const on = costsOf(FREEWHEEL_DEFAULTS.trainerShifting, KICKR_CORE, subset);
-      const off = costsOf(undefined, KICKR_CORE, subset);
-      expect(on['mode 2'], subset).toBeLessThan(0.75 * off['mode 2']);
-      expect(on['mode 2, inertia emulated'], subset).toBeLessThan(
-        0.75 * off['mode 2, inertia emulated'],
-      );
+      for (const variant of ['mode 2', 'mode 2, inertia emulated'] as const) {
+        expect(
+          variantCost(variant, mode2, KICKR_CORE, subset),
+          `${subset}, ${variant}`,
+        ).toBeLessThan(0.75 * variantCost(variant, undefined, KICKR_CORE, subset));
+      }
     }
   });
 
@@ -203,30 +212,38 @@ describe('what the option is worth', () => {
   });
 });
 
-describe('the inertia compensation does not make any scenario worse (the reviews of dff4cba and 4728bd4)', () => {
-  // The average over all scenarios hid per-scenario load jumps: the bound is per run. It holds
-  // only with the virtual freewheel on (the compensation requires it), over every scenario, the
-  // nominal trainer and six draws, with and without inertia emulation.
-  const trainers = [KICKR_CORE, ...drawTrainers(6)].flatMap((t) => [
-    t,
-    { ...t, inertiaEmulation: 'ideal' as const },
-  ]);
-  it('mode 2 + freewheel: cost +0.1, surprise +3 N·m, jump +15 N·m/s at most, in every run', () => {
-    const config = shippedConfig(2);
-    const broken: string[] = [];
-    for (const trainer of trainers) {
-      for (const s of SCENARIOS) {
-        const a = evaluateScenario(s, config, trainer);
-        const b = evaluateScenario(s, { ...config, compensation: COMPENSATION_DEFAULTS }, trainer);
-        if (
-          b.cost - a.cost >= 0.1 ||
-          b.metrics.surprise - a.metrics.surprise >= 3 ||
-          b.metrics.jump - a.metrics.jump >= 15
-        ) {
-          broken.push(s.id);
+describe(
+  'the inertia compensation does not make any scenario worse (the reviews of dff4cba and 4728bd4)',
+  HEAVY,
+  () => {
+    // The average over all scenarios hid per-scenario load jumps: the bound is per run. It holds
+    // only with the virtual freewheel on (the compensation requires it), over every scenario, the
+    // nominal trainer and six draws, with and without inertia emulation.
+    const trainers = [KICKR_CORE, ...drawTrainers(6)].flatMap((t) => [
+      t,
+      { ...t, inertiaEmulation: 'ideal' as const },
+    ]);
+    it('mode 2 + freewheel: cost +0.1, surprise +3 N·m, jump +15 N·m/s at most, in every run', () => {
+      const config = shippedConfig(2);
+      const broken: string[] = [];
+      for (const trainer of trainers) {
+        for (const s of SCENARIOS) {
+          const a = evaluateScenario(s, config, trainer);
+          const b = evaluateScenario(
+            s,
+            { ...config, compensation: COMPENSATION_DEFAULTS },
+            trainer,
+          );
+          if (
+            b.cost - a.cost >= 0.1 ||
+            b.metrics.surprise - a.metrics.surprise >= 3 ||
+            b.metrics.jump - a.metrics.jump >= 15
+          ) {
+            broken.push(s.id);
+          }
         }
       }
-    }
-    expect(broken).toEqual([]);
-  });
-});
+      expect(broken).toEqual([]);
+    });
+  },
+);

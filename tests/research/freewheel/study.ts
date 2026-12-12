@@ -141,6 +141,22 @@ export interface Costs {
   readonly 'mode 2, inertia emulated': number;
 }
 
+/** The result of one variant for a parameter set (none: the freewheel off). */
+export function variantCost(
+  variant: Variant,
+  params: FreewheelParams | undefined,
+  base: TrainerModel = KICKR_CORE,
+  subset: Subset = 'all',
+  extra: Partial<Config> = {},
+): number {
+  const mode: Mode = variant === 'mode 1' ? 1 : 2;
+  const config: Config = params
+    ? { ...DEFAULT_CONFIG, mode, freewheel: true, params, ...extra }
+    : { ...OFF(mode), ...extra };
+  const inertiaEmulation = variant === 'mode 2, inertia emulated' ? 'ideal' : 'none';
+  return costOf(config, { ...base, inertiaEmulation }, subset);
+}
+
 /** The three results a parameter set gets: mode 1, mode 2, mode 2 with the trainer emulating inertia. */
 export function costsOf(
   params: FreewheelParams | undefined,
@@ -148,14 +164,16 @@ export function costsOf(
   subset: Subset = 'all',
   extra: Partial<Config> = {},
 ): Costs {
-  const config = (mode: Mode): Config =>
-    params
-      ? { ...DEFAULT_CONFIG, mode, freewheel: true, params, ...extra }
-      : { ...OFF(mode), ...extra };
   return {
-    'mode 1': costOf(config(1), { ...base, inertiaEmulation: 'none' }, subset),
-    'mode 2': costOf(config(2), { ...base, inertiaEmulation: 'none' }, subset),
-    'mode 2, inertia emulated': costOf(config(2), { ...base, inertiaEmulation: 'ideal' }, subset),
+    'mode 1': variantCost('mode 1', params, base, subset, extra),
+    'mode 2': variantCost('mode 2', params, base, subset, extra),
+    'mode 2, inertia emulated': variantCost(
+      'mode 2, inertia emulated',
+      params,
+      base,
+      subset,
+      extra,
+    ),
   };
 }
 
