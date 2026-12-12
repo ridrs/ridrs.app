@@ -12,7 +12,6 @@ export const en = {
   videoEnds: 'Video ends',
   /** The sources of the terrain around the road (ADR 0163). */
   terrainBy: (sources: string) => `Terrain: ${sources}`,
-  worldBy: (sources: string, licence: string) => `World: ${sources} (${licence})`,
   /** Godot builds the route's scenery (ADR 0166). */
   roadLoading: 'Loading the 3D road…',
   /** The app has no Godot here: no 3D road between the videos. */

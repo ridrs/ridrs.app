@@ -62,16 +62,7 @@ Feature: A GPX route is ridden in the route world
     Then eventually the route world shows the road of "Testpass", 3000 m long, at 0 m
     And eventually the route world credits the terrain to "Copernicus test" and "DTM test, CC BY 4.0"
 
-  Scenario: The route's world is credited beside its terrain
-    # The world of tests/fixtures/terrain lies along the same start (ADR 0168).
-    Given the downloaded route's folder holds the terrain file of tests/fixtures/terrain
-    And the downloaded route's folder holds the world file of tests/fixtures/terrain
-    When I press "Go"
-    Then eventually the route world shows the road of "Testpass", 3000 m long, at 0 m
-    And eventually the route world credits the world to "© OpenStreetMap contributors" and "DSM test, CC BY 4.0"
-
   Scenario: A route without a terrain file runs on the plain and credits no terrain
     When I press "Go"
     Then eventually the route world shows the road of "Testpass", 3000 m long, at 0 m
     And the route world credits no terrain
-    And the route world credits no world

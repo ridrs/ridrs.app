@@ -6,4 +6,3 @@ osmium==4.3.2
 shapely==2.2.0
 pyproj==3.8.0
 pmtiles==3.8.1
-mapbox-vector-tile==2.2.0   # MIT; writes the world's vector tiles (route-world, ADR 0168); brings protobuf (BSD-3) and pyclipper (MIT)

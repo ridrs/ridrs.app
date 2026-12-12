@@ -10,10 +10,8 @@
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "dependencies": {
-    "@mapbox/vector-tile": "3.0.0",
     "@ridrs/ride": "workspace:*",
     "fast-png": "8.0.0",
-    "pbf": "5.2.1",
     "pmtiles": "4.5.0"
   }
 }

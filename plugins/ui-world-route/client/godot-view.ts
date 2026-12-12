@@ -35,7 +35,7 @@ export class GodotLink {
 
   constructor(
     private readonly port: GodotViewPort,
-    private readonly files: { readonly route: string; readonly terrain?: string; readonly world?: string },
+    private readonly files: { readonly route: string; readonly terrain?: string },
     private readonly failed: (error: unknown) => void,
   ) {}
 
@@ -67,9 +67,8 @@ export class GodotLink {
 
   private start(): void {
     this.started = true;
-    const { route, terrain, world } = this.files;
-    const files = { route, ...(terrain ? { terrain } : {}), ...(terrain && world ? { world } : {}) };
-    void this.port.start({ scene: 'route', files }).catch((error: unknown) => {
+    const { route, terrain } = this.files;
+    void this.port.start({ scene: 'route', files: { route, ...(terrain ? { terrain } : {}) } }).catch((error: unknown) => {
       this.shown = { kind: 'failed', reason: String(error) };
       this.failed(error);
     });

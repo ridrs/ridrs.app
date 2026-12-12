@@ -3,12 +3,12 @@
 // Holds Godot's route scene (apps/godot-route, ADR 0166) to @ridrs/road-view: Godot builds the
 // road from the route's files in GDScript, the road view's TypeScript stays the reference the
 // scenarios check. Runs the scene headless in its check mode and compares the smoothed line, the
-// camera, the plain, the road's cross sections and vertices, the terrain's heights and the world's
-// buildings and trees (ADR 0168) at places along the route. Exits with 1 when a value differs.
+// camera, the plain, the road's cross sections and vertices and the terrain's heights at places
+// along the route. Exits with 1 when a value differs.
 //
-//   pnpm check:godot-route [<route folder> | <route.gpx> [<terrain.pmtiles> [<world.pmtiles>]]]
+//   pnpm check:godot-route [<route folder> | <route.gpx> [<terrain.pmtiles>]]
 //
-// Without arguments the test route's terrain and world (tests/fixtures/terrain). Godot is RIDRS_GODOT, else
+// Without arguments the test route's terrain (tests/fixtures/terrain). Godot is RIDRS_GODOT, else
 // tools/godot/Godot.app beside the checkout or beside its worktrees' folder.
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -20,7 +20,6 @@ import { buildTrack, parseRouteLine } from '@ridrs/ride';
 import {
   bytesSource,
   cameraAt,
-  groundOf,
   lineOf,
   lensWith,
   NO_STRUCTURES,
@@ -31,7 +30,6 @@ import {
   sections,
   Terrain,
   tileXY,
-  World,
 } from '@ridrs/road-view';
 
 /** How near Godot's values must come to the road view's. */
@@ -52,18 +50,13 @@ const PLACES = 9;
 
 const repository = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
-const fixture = join(repository, 'tests/fixtures/terrain');
-const [gpx, terrainFile, worldFile] =
+const [gpx, terrainFile] =
   args.length === 0
-    ? [join(fixture, 'route.gpx'), join(fixture, 'terrain.pmtiles'), join(fixture, 'world.pmtiles')]
+    ? [join(repository, 'tests/fixtures/terrain/route.gpx'), join(repository, 'tests/fixtures/terrain/terrain.pmtiles')]
     : args.length === 1 && !args[0]?.endsWith('.gpx')
-      ? ['route.gpx', 'terrain.pmtiles', 'world.pmtiles'].map((name) => join(args[0] as string, name))
-      : [args[0] as string, args[1], args[2]];
+      ? [join(args[0] as string, 'route.gpx'), join(args[0] as string, 'terrain.pmtiles')]
+      : [args[0] as string, args[1]];
 const terrainPath = terrainFile && existsSync(terrainFile) ? resolve(terrainFile) : undefined;
-const worldPath = terrainPath && worldFile && existsSync(worldFile) ? resolve(worldFile) : undefined;
-/** m around each place the world is compared within. */
-const WORLD_AROUND = 400;
-const WORLD_PLACES = 8;
 
 const godot =
   process.env.RIDRS_GODOT ??
@@ -81,22 +74,10 @@ const terrain = terrainPath
   ? await Terrain.open(bytesSource(new Uint8Array(await readFile(terrainPath)), 'terrain.pmtiles'))
   : undefined;
 const structures = terrain?.structures ?? NO_STRUCTURES;
-const world = worldPath
-  ? await World.open(bytesSource(new Uint8Array(await readFile(worldPath)), 'world.pmtiles'))
-  : undefined;
 
 // Places along the route, off the metre grid too, and each tunnel's and bridge's middle.
 const distances = Array.from({ length: PLACES }, (_, i) => (track.length * i) / PLACES + (i % 2) * 0.37);
 for (const [from, to] of [...structures.tunnels, ...structures.bridges]) distances.push((from + to) / 2 - ROAD / 2);
-// The world's places: every 500 m where it has buildings or trees, at most WORLD_PLACES of them.
-if (world) {
-  const found: number[] = [];
-  for (let d = 0; d < track.length && found.length < WORLD_PLACES; d += 500) {
-    const part = await world.around(line.at(d), WORLD_AROUND);
-    if (part.buildings.length + part.trees.length > 0) found.push(d + 0.21);
-  }
-  distances.push(...found);
-}
 
 const folder = await mkdtemp(join(tmpdir(), 'ridrs-godot-check-'));
 const out = join(folder, 'check.json');
@@ -119,7 +100,6 @@ try {
       '--',
       `--route=${resolve(gpx as string)}`,
       ...(terrainPath ? [`--terrain=${terrainPath}`] : []),
-      ...(worldPath ? [`--world=${worldPath}`] : []),
       `--check=${out}`,
       `--distances=${distances.join(',')}`,
       `--lens=${JSON.stringify(CHECK_LENS)}`,
@@ -142,8 +122,6 @@ try {
       sections: number;
       vertices: number;
       height?: number;
-      /** [id, height, roof, corners, ground]; [id, latitude, longitude, height, crown, ground]. */
-      world?: { buildings: [number, number, string, number, number | null][]; trees: number[][] };
       lens: { eye: [number, number, number]; forward: [number, number, number]; up: [number, number, number] };
     }[];
     tunnels?: [number, number][];
@@ -196,46 +174,6 @@ try {
         near(`terrain at ${d} m`, at.height, height, TOLERANCE.metres);
       }
     }
-    if (world && terrain) {
-      const part = await world.around(place, WORLD_AROUND);
-      const said = at.world ?? { buildings: [], trees: [] };
-      const loadUnder = async (latitude: number, longitude: number) => {
-        for (const z of terrain.zooms.filter((zoom) => zoom <= 15)) {
-          const [fx, fy] = tileXY(latitude, longitude, z);
-          await terrain.load(z, Math.floor(fx), Math.floor(fy));
-        }
-      };
-      const buildings = new Map(said.buildings.map((b) => [b[0], b]));
-      if (buildings.size !== part.buildings.length)
-        failures.push(`buildings at ${d} m: Godot ${buildings.size}, road view ${part.buildings.length}`);
-      for (const b of part.buildings) {
-        const g = buildings.get(b.id);
-        if (!g) {
-          failures.push(`building ${b.id} at ${d} m: not in Godot`);
-          continue;
-        }
-        for (const corner of b.footprint) await loadUnder(corner.latitude, corner.longitude);
-        const ground = groundOf(terrain, b);
-        near(`building ${b.id} height`, g[1], b.height, TOLERANCE.metres);
-        if (g[2] !== b.roof || g[3] !== b.footprint.length)
-          failures.push(`building ${b.id}: Godot ${g[2]} with ${g[3]} corners, road view ${b.roof} with ${b.footprint.length}`);
-        if (ground !== undefined && g[4] !== null) near(`building ${b.id} ground`, g[4], ground, TOLERANCE.metres);
-      }
-      const trees = new Map(said.trees.map((t) => [t[0], t]));
-      if (trees.size !== part.trees.length)
-        failures.push(`trees at ${d} m: Godot ${trees.size}, road view ${part.trees.length}`);
-      for (const t of part.trees) {
-        const g = trees.get(t.id);
-        if (!g) {
-          failures.push(`tree ${t.id} at ${d} m: not in Godot`);
-          continue;
-        }
-        near(`tree ${t.id} latitude`, g[1] as number, t.latitude, TOLERANCE.degrees);
-        near(`tree ${t.id} longitude`, g[2] as number, t.longitude, TOLERANCE.degrees);
-        near(`tree ${t.id} height`, g[3] as number, t.height, TOLERANCE.metres);
-        near(`tree ${t.id} crown`, g[4] as number, t.crown, TOLERANCE.metres);
-      }
-    }
   }
   if (terrain) {
     const same = (a: readonly (readonly number[])[] | undefined, b: readonly (readonly number[])[]) =>
@@ -245,7 +183,7 @@ try {
     if (!same(godotSays.bridges, structures.bridges)) failures.push('the bridges differ');
   }
   console.log(
-    `${(track.length / 1000).toFixed(1)} km, ${godotSays.at.length} places${terrain ? ', with terrain' : ''}${world ? ' and world' : ''}: ` +
+    `${(track.length / 1000).toFixed(1)} km, ${godotSays.at.length} places${terrain ? ', with terrain' : ''}: ` +
       (failures.length === 0 ? 'Godot builds the road as the road view does.' : `${failures.length} differences`),
   );
   for (const failure of failures) console.log(`  ${failure}`);

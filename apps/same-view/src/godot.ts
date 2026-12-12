@@ -43,7 +43,7 @@ function godotBinary(): string {
 
 /** Draws `shots` of the route in one run of Godot. */
 export async function capture(
-  route: { gpx: string; terrain?: string | undefined; world?: string | undefined },
+  route: { gpx: string; terrain?: string | undefined },
   shots: readonly Shot[],
 ): Promise<void> {
   if (shots.length === 0) return;
@@ -61,7 +61,6 @@ export async function capture(
         '--',
         `--route=${route.gpx}`,
         ...(route.terrain ? [`--terrain=${route.terrain}`] : []),
-        ...(route.terrain && route.world ? [`--world=${route.world}`] : []),
         `--capture=${job}`,
       ],
       { stdio: ['ignore', 'ignore', 'inherit'] },

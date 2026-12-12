@@ -95,13 +95,6 @@ def parse_args(argv):
     rt.add_argument("--dem-dir", default=None, help="the DEM directory (default RSM_DEM_DIR)")
     rt.add_argument("--sources", default=None, help="comma-separated extra source names (default: every enabled, verified source)")
     rt.add_argument("--no-fetch", action="store_true", help="do not download; use what is cached")
-    rw = sub.add_parser("route-world", help="the world along a route for ridrs' route scene: buildings and trees as vector tiles in one PMTiles file")
-    rw.add_argument("--gpx", required=True, help="the route GPX with heights (as route-elevation writes it)")
-    rw.add_argument("--pbf", required=True, help="local .osm.pbf (Geofabrik extract) covering the route")
-    rw.add_argument("--dest", required=True, help="the PMTiles file to write (world.pmtiles beside route.gpx)")
-    rw.add_argument("--report", default=None, help="JSON report to write (buildings, trees, tiles, sources, size)")
-    rw.add_argument("--dem-dir", default=None, help="the DEM directory holding the 1 m surface and terrain models (default RSM_DEM_DIR)")
-    rw.add_argument("--no-fetch", action="store_true", help="do not download; use what is cached")
     ins = sub.add_parser("inspect-series", help="per-second series of a finished run (speed, rotation, curvature video vs map, quality) and its weak stretches with causes; read only")
     ins.add_argument("--out", required=True, help="the finished run directory")
     ins.add_argument("--dest", default=None, help="the JSON to write (default: OUT/inspect/series.json)")
@@ -542,22 +535,6 @@ def main(argv=None) -> int:
             emit({"type": "log", "level": "error", "message": f"{type(e).__name__}: {e}"})
             return EXIT["data"]
         emit({"type": "result", "terrain": a.dest, "tiles": rep["tiles"], "size": rep["size"], "per_zoom": rep["per_zoom"]})
-        return 0
-    if a.cmd == "route-world":
-        from .dem import env_dem_dir
-        from .routeworld import SurfaceModel, route_world
-        dd = a.dem_dir or env_dem_dir()
-        if not dd or not Path(a.gpx).is_file() or not Path(a.pbf).is_file():
-            emit({"type": "log", "level": "error", "message": "need --gpx and --pbf (files) and a DEM directory (--dem-dir or RSM_DEM_DIR)"})
-            return EXIT["args"]
-        surface = SurfaceModel(Path(dd), fetch=not a.no_fetch)
-        try:
-            rep = route_world(Path(a.gpx), Path(a.dest), Path(a.pbf), surface, surface.sources,
-                              report=Path(a.report) if a.report else None, emit=emit)
-        except (ValueError, FileNotFoundError) as e:
-            emit({"type": "log", "level": "error", "message": f"{type(e).__name__}: {e}"})
-            return EXIT["data"]
-        emit({"type": "result", "world": a.dest, "buildings": rep["buildings"], "trees": rep["trees"], "size": rep["size"]})
         return 0
     if a.cmd == "route-elevation":
         from .dem import env_dem_dir

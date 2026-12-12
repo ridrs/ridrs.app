@@ -41,21 +41,14 @@ export const godotViewState = defineState('world.godot-view', godotViewSchema);
 /**
  * Starts Godot with a scene of its project and the files it reads, by their URLs in the media
  * storage (the app gives Godot their paths): for the scene `route`, `route` is the route's GPX
- * and `terrain` its terrain file (ADR 0163), if it has one, and `world` its world file (ADR 0168),
- * if it has one beside its terrain. Answers once Godot is started; the
+ * and `terrain` its terrain file (ADR 0163), if it has one. Answers once Godot is started; the
  * picture follows when the state says `shown`. A scene already running is stopped first.
  */
 export const godotViewStartService = defineService('world.godot-view.start', {
   request: z
     .object({
       scene: z.literal('route'),
-      files: z
-        .object({
-          route: z.string().min(1),
-          terrain: z.string().min(1).optional(),
-          world: z.string().min(1).optional(),
-        })
-        .strict(),
+      files: z.object({ route: z.string().min(1), terrain: z.string().min(1).optional() }).strict(),
     })
     .strict(),
   response: done,

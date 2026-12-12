@@ -13,4 +13,3 @@ export * from './lens.ts';
 export * from './line.ts';
 export * from './terrain.ts';
 export * from './terrain-lod.ts';
-export * from './world.ts';

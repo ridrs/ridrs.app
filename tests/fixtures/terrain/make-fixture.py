@@ -3,7 +3,6 @@
 
 The route: 2 km due north from 46.5 N, 10 E, climbing 5 % from 1000 m, a point every 5 m. The terrain: a valley along it whose sides
 rise 20 % on either side, 15 m of trees on it, a tunnel from 0.9 to 1.1 km, a bridge from 1.5 to 1.6 km. Zooms 12 (+-3 km), 13 (+-1.5 km), 15 (+-400 m).
-The world (ADR 0168): three buildings and a row of trees, as tests/features/world/route-world-file.feature describes them.
 
   cd apps/video2gpx/research/route-shape-matching && .venv/bin/python ../../../../tests/fixtures/terrain/make-fixture.py
 """
@@ -39,49 +38,3 @@ rep = T.route_terrain(HERE / "route.gpx", HERE / "terrain.pmtiles", heights=heig
                       licences={"glo30": "Copernicus", "test_dtm": "CC-BY-4.0"})
 (HERE / "elevation.json").unlink()
 print(json.dumps({k: rep[k] for k in ("tiles", "size", "per_zoom")}))
-
-# ------------------------------------------------------------------ the world (ADR 0168), with video2gpx route-world
-from rsm.pipeline import routeworld as W  # noqa: E402
-
-K = M * math.cos(math.radians(LAT0))
-
-
-def at(north, east):
-    return LAT0 + north / M, LON0 + east / K
-
-
-# buildings: (osm id, centre north, centre east, width east-west, depth north-south, nDSM height, tags)
-BUILDINGS = [(101, 300.0, 30.0, 10.0, 12.0, 8.0, {"building": "house", "roof:shape": "hipped"}),
-             (102, 600.0, -40.0, 20.0, 40.0, 6.0, {"building": "industrial"}),
-             (103, 1000.0, 1500.0, 10.0, 10.0, 7.0, {"building": "house"})]
-TREES = [(n, 15.0) for n in range(1200, 1401, 10)] + [(1300, 450.0)]
-nodes, ways = [], []
-for osm_id, n0, e0, wd, dp, _h, tags in BUILDINGS:
-    refs = []
-    for k, (dn, de) in enumerate(((-dp / 2, -wd / 2), (-dp / 2, wd / 2), (dp / 2, wd / 2), (dp / 2, -wd / 2))):
-        la, lo = at(n0 + dn, e0 + de)
-        nodes.append(f'<node id="{osm_id * 10 + k}" version="1" lat="{la:.8f}" lon="{lo:.8f}"/>')
-        refs.append(osm_id * 10 + k)
-    nd = "".join(f'<nd ref="{r}"/>' for r in refs + refs[:1])
-    tg = "".join(f'<tag k="{k}" v="{v}"/>' for k, v in tags.items())
-    ways.append(f'<way id="{osm_id}" version="1">{nd}{tg}</way>')
-osm = HERE / "world.osm"
-osm.write_text('<?xml version="1.0"?>\n<osm version="0.6" generator="make-fixture.py">\n' + "\n".join(nodes + ways) + "\n</osm>\n")
-
-
-def ndsm(la, lo):
-    north, east = (la - LAT0) * M, (lo - LON0) * K
-    z = np.zeros(len(la))
-    for _id, n0, e0, wd, dp, h, _t in BUILDINGS:
-        z[(np.abs(north - n0) <= dp / 2) & (np.abs(east - e0) <= wd / 2)] = h
-    for n0, e0 in TREES:   # crowns 20 m high, their top 1 m in radius, 4 m wide
-        z = np.maximum(z, 20.0 - 5.0 * np.maximum(0.0, np.hypot(north - n0, east - e0) - 1.0))
-    return z
-
-
-try:
-    rep = W.route_world(HERE / "route.gpx", HERE / "world.pmtiles", osm, ndsm,
-                        [{"name": "test_dsm", "attribution": "DSM test, CC BY 4.0", "licence": "CC-BY-4.0"}])
-finally:
-    osm.unlink()
-print(json.dumps({k: rep[k] for k in ("buildings", "trees", "tiles", "size")}))

@@ -3,7 +3,7 @@ Feature: G opens the road in 3D in a window of its own
   Riding a GPX route, the key G opens a second window of the app beside the video: the road in
   3D at the rider's distance, drawn by Godot under the window's page as in the route world where
   no video is (ADR 0162, ADR 0166). G again, or the ride's end, closes it. The route world gives
-  the window the route's GPX, terrain and world files once (ADR 0168), which Godot reads, and, with every physics
+  the window the route's GPX and terrain files once, which Godot reads, and, with every physics
   batch, the distance over the display's time as far as it is known, so the window draws with its
   own frames, as the native video layer does (ADR 0144). The
   window is an app call (`world.road-window.*`), not a ride input: a replay knows nothing of it.
@@ -51,25 +51,6 @@ Feature: G opens the road in 3D in a window of its own
     When I press the key "g"
     Then the road window was opened once, with the route "Testpass" and the GPX of the route "video-source-scenic/track-1"
     And the road window was given the terrain of the route "video-source-scenic/track-1"
-    And the road window was given no world
-
-  Scenario: The road window draws the route's world where the route has one beside its terrain
-    Given a stand-in opens the road window
-    And ridrs Scenic lists the terrain of tests/fixtures/terrain for "track-1"
-    And the host has started
-    And the main screen is 1400 px wide
-    And the ridrs UI is shown
-    And I press "Ride"
-    And I press "Testpass"
-    And I press "Download"
-    And the route details offer a "Go" button
-    And the downloaded route's folder holds the world file of tests/fixtures/terrain
-    And I press "Go"
-    And eventually the route world shows the road of "Testpass", 3000 m long, at 0 m
-    When I press the key "g"
-    Then the road window was opened once, with the route "Testpass" and the GPX of the route "video-source-scenic/track-1"
-    And the road window was given the terrain of the route "video-source-scenic/track-1"
-    And the road window was given the world beside the GPX of the route "video-source-scenic/track-1"
 
   Scenario: The road window follows the ride
     Given a stand-in opens the road window

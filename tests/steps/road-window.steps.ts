@@ -74,25 +74,6 @@ Then(
   },
 );
 
-Then('the road window was given no world', function (this: RidrsWorld) {
-  assert.equal(fixtureRoadWindow().opened[0]?.world, undefined);
-});
-
-Then(
-  'the road window was given the world beside the GPX of the route {string}',
-  function (this: RidrsWorld, key: string) {
-    const offer = this.ensureHost().getState('route.offer').get(key) as
-      | { availability?: { files?: Record<string, string> } }
-      | undefined;
-    const gpx = offer?.availability?.files?.['route.gpx'];
-    assert.ok(gpx, `"${key}" has a GPX file`);
-    assert.equal(
-      fixtureRoadWindow().opened[0]?.world,
-      `${gpx.slice(0, -'route.gpx'.length)}world.pmtiles`,
-    );
-  },
-);
-
 Then('the road window was never opened', function (this: RidrsWorld) {
   assert.equal(fixtureRoadWindow().opened.length, 0);
 });

@@ -2,7 +2,7 @@
 
 # ADR 0168: The World Along a Route, Built from Data
 
-Status: proposed on 2026-12-10 (brief 21, stage 2: the world from data; first Sölden km 0–3, then the whole Ötztaler).
+Status: withdrawn on 2026-12-12, on the maintainer's request: the world (buildings and trees) is far from mature and was removed from `main`. The road, the terrain and the lens ([ADR 0165](0165-the-road-view-seen-through-a-videos-lens.md)) stay. The code lives on in the history (commits `b9e7d551`, `701813a7` and `92b0a1de`). Proposed on 2026-12-10 (brief 21, stage 2: the world from data; first Sölden km 0–3, then the whole Ötztaler).
 
 ## Context
 
@@ -10,7 +10,7 @@ Brief 21 turns the terrain along a route ([ADR 0163](0163-the-road-view-draws-th
 
 ## Decision
 
-1. **The world file** (`world.pmtiles`, [ridrs-route-world-v1](../formats/ridrs-route-world-v1.md)): MVT tiles in one PMTiles v3 file, buildings at zoom 14 within 2 km of the road view's line, single trees at zoom 16 within 300 m. Each feature lies whole in the tile of its centre, so readers need no joins; ids are stable. Its metadata credits OpenStreetMap and the surface model and names the ODbL.
+1. **The world file** (`world.pmtiles`, ridrs-route-world-v1, removed with this ADR): MVT tiles in one PMTiles v3 file, buildings at zoom 14 within 2 km of the road view's line, single trees at zoom 16 within 300 m. Each feature lies whole in the tile of its centre, so readers need no joins; ids are stable. Its metadata credits OpenStreetMap and the surface model and names the ODbL.
 2. **video2gpx builds it** (`python -m rsm.pipeline route-world`, `rsm.pipeline.routeworld`): the building ways from the local OpenStreetMap extract, read in place by pyosmium (a file-backed location index for large extracts); heights from the nDSM (DSM − DTM) at 1 m (`SurfaceModel`): per place the first pair of models that has data there, BEV's ALS models in Austria (CC BY 4.0, by demsrc's COG reader), then South Tyrol's LiDAR models (0.5 m by WCS, averaged to 1 m, CC0), fetched in the trees' corridor and at each building's centre only, and credited only where they gave heights; trees as the nDSM's peaks clear of buildings. The road view's line is routeterrain's, so world and terrain agree.
 3. **Read like the terrain.** `@ridrs/road-view`'s `World` reads it by byte range (`around`, `groundOf`); Godot's `world.gd` reads it the same way (an MVT decoder in GDScript, which has no library for it) and `pnpm check:godot-route` holds them equal: the same buildings and trees at places along the route, their heights, roofs, corners, crowns and the ground under each building.
 4. **Godot draws it** on the terrain: per tile one mesh of buildings (walls from the lowest ground under them up to the roof; gable and hip roofs as planes cut to the footprint, the hips at 45°, the pitch 25° up to 45 % of the height; flat roofs flat) and one multimesh of trees (a spruce of a trunk and a cone, its crown down to 8 % of its height, scaled by height and crown). Needles reflect almost no light as a mirror would (`sheen` 0.05, Godot's `SPECULAR`; buildings 0.5): with the default a cone lit at a grazing angle burned out white. A tile is built once the terrain under it is read to zoom 15; one tile a frame while riding, all of them before the picture is ready and in the capture mode. The world's shader shares the terrain's air: the earth's fall, the grain fixed to the ground, the class colours.

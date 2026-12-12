@@ -323,11 +323,11 @@ async function downloadedRouteFolder(): Promise<string> {
 }
 
 Given(
-  /^the downloaded route's folder holds the (terrain|world) file of tests\/fixtures\/terrain$/,
-  async function (this: RidrsWorld, kind: string) {
+  "the downloaded route's folder holds the terrain file of tests\\/fixtures\\/terrain",
+  async function (this: RidrsWorld) {
     await copyFile(
-      resolve(FIXTURE, `${kind}.pmtiles`),
-      join(await downloadedRouteFolder(), `${kind}.pmtiles`),
+      resolve(FIXTURE, 'terrain.pmtiles'),
+      join(await downloadedRouteFolder(), 'terrain.pmtiles'),
     );
   },
 );
@@ -346,28 +346,6 @@ Then(
     );
   },
 );
-
-Then(
-  'eventually the route world credits the world to {string} and {string}',
-  async function (this: RidrsWorld, first: string, second: string) {
-    const root = this.uiViews[0]?.root;
-    assert.ok(root, 'Expected the app to be shown');
-    await waitFor(
-      () => {
-        const credits = within(root).getByTestId('route-world-credits').textContent ?? '';
-        assert.ok(credits.includes(first) && credits.includes(second), credits);
-      },
-      { timeout: 5000 },
-    );
-  },
-);
-
-Then('the route world credits no world', async function (this: RidrsWorld) {
-  const root = this.uiViews[0]?.root;
-  assert.ok(root, 'Expected the app to be shown');
-  await new Promise((done) => setTimeout(done, 200));
-  assert.equal(within(root).queryByTestId('route-world-credits'), null);
-});
 
 Then('the route world credits no terrain', async function (this: RidrsWorld) {
   const root = this.uiViews[0]?.root;

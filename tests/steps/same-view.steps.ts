@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
 import { Given, Then, When } from '@cucumber/cucumber';
 import { buildTrack, EARTH_RADIUS, type Track } from '@ridrs/ride';
 import {
@@ -19,14 +17,7 @@ import {
   type Vec3,
   VIEW_CLASSES,
 } from '@ridrs/road-view';
-import {
-  classOverlap,
-  FRAME_CLASSES,
-  fitLens,
-  type LensFit,
-  type SkylineFrame,
-  skylineOf,
-} from '@ridrs/same-view';
+import { fitLens, type LensFit, type SkylineFrame, skylineOf } from '@ridrs/same-view';
 import type { RidrsWorld } from '../support/world.ts';
 
 /*
@@ -575,72 +566,3 @@ Then(
     assert.ok(fit.median < px, `median ${fit.median.toFixed(3)} px`);
   },
 );
-
-/* The class score (ADR 0168, brief 21 W7): per view class the overlap of a segmented frame and the view. */
-
-const pictures = new WeakMap<object, { frame?: Uint8Array; view?: Uint8Array; size: number }>();
-
-/** Rows `from` to `to` of a `size` × `size` picture of class indices set to `index`. */
-function paint(rows: string, size: number, names: readonly string[]): Uint8Array {
-  const out = new Uint8Array(size * size).fill(255);
-  for (const part of rows.split(/, | and /)) {
-    const m = /^(\w+) in rows? (\d+)(?: to (\d+))?$/.exec(part.trim());
-    assert.ok(m, `cannot read "${part}"`);
-    const index = names.indexOf(m[1] as string);
-    assert.ok(index >= 0, `no class ${m[1]}`);
-    for (let y = Number(m[2]); y <= Number(m[3] ?? m[2]); y += 1)
-      out.fill(index, y * size, (y + 1) * size);
-  }
-  return out;
-}
-
-Given(
-  'a segmented frame {int} × {int} with {}',
-  function (this: object, size: number, _height: number, rows: string) {
-    pictures.set(this, { size, frame: paint(rows, size, FRAME_CLASSES) });
-  },
-);
-
-Given(
-  'the view in classes {int} × {int} with {}',
-  function (this: object, size: number, _height: number, rows: string) {
-    const found = pictures.get(this);
-    assert.ok(found, 'no frame was given');
-    found.view = paint(rows, size, VIEW_CLASSES);
-  },
-);
-
-function overlaps(world: object) {
-  const found = pictures.get(world);
-  assert.ok(found?.frame && found.view, 'no frame and view were given');
-  return classOverlap(found.frame, found.view);
-}
-
-Then(
-  'the overlap of the sky is {float}, of the trees {float}, of the buildings {float} and of the road {float}',
-  function (this: object, sky: number, tree: number, building: number, road: number) {
-    const o = overlaps(this);
-    within(o.sky as number, sky, 1e-9, 'sky');
-    within(o.tree as number, tree, 1e-9, 'trees');
-    within(o.building as number, building, 1e-9, 'buildings');
-    within(o.road as number, road, 1e-9, 'road');
-  },
-);
-
-Then('the terrain, which neither shows, has no overlap', function (this: object) {
-  assert.equal(overlaps(this).terrain, undefined);
-});
-
-Then("the frame's classes are those video2gpx's segmentation writes, in its order", async () => {
-  const source = await readFile(
-    resolve(
-      import.meta.dirname,
-      '../../apps/video2gpx/research/route-shape-matching/rsm/world/segment.py',
-    ),
-    'utf8',
-  );
-  const found = /^CLASSES = \(([^)]*)\)/m.exec(source);
-  assert.ok(found, 'segment.py names no CLASSES');
-  const names = [...(found[1] as string).matchAll(/"(\w+)"/g)].map((m) => m[1]);
-  assert.deepEqual(names, [...FRAME_CLASSES]);
-});

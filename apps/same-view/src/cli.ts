@@ -31,7 +31,7 @@ import {
   type Vec3,
   VIEW_CLASSES,
 } from '@ridrs/road-view';
-import { classOverlap, fitLens, type SkylineFrame, skylineOf } from '@ridrs/same-view';
+import { fitLens, type SkylineFrame, skylineOf } from '@ridrs/same-view';
 import { decode } from 'fast-png';
 import { serveFiles } from './files.ts';
 import { galleryHtml, type PairResult } from './gallery.ts';
@@ -69,7 +69,6 @@ const { positionals, values } = parseArgs({
     side: { type: 'string', default: '1.6' },
     fov: { type: 'string', default: '60' },
     port: { type: 'string', default: '4720' },
-    world: { type: 'string' },
   },
 });
 
@@ -81,23 +80,18 @@ const need = (value: string | undefined, name: string): string => {
   return resolve(value);
 };
 
-/**
- * A route folder's files: its GPX, its `segments.json`, and its terrain and world where it has
- * them (`--world` names another world file).
- */
+/** A route folder's files: its GPX, its `segments.json` and its terrain where it has one. */
 function routeFiles(routeFolder: string) {
   const gpx = join(routeFolder, 'route.gpx');
   const segments = join(routeFolder, 'segments.json');
   if (!existsSync(gpx) || !existsSync(segments))
     throw new Error(`${routeFolder} holds no route.gpx and segments.json`);
   const terrain = join(routeFolder, 'terrain.pmtiles');
-  const world = values.world ? resolve(values.world) : join(routeFolder, 'world.pmtiles');
   return {
     id: `${basename(resolve(routeFolder, '..'))}/${basename(routeFolder)}`,
     gpx,
     segments,
     terrain: existsSync(terrain) ? terrain : undefined,
-    world: existsSync(world) ? world : undefined,
   };
 }
 
@@ -245,8 +239,7 @@ async function compare() {
     side: Number(values.side),
   });
   const { width, height } = run;
-  const route = { gpx: files.gpx, terrain: files.terrain, world: files.world };
-  const frameClasses: Uint8Array[] = [];
+  const route = { gpx: files.gpx, terrain: files.terrain };
   const stemOf = (f: Run['frames'][number]) => basename(f.frame, extname(f.frame));
   await mkdir(join(dir, 'render'), { recursive: true });
   {
@@ -272,7 +265,6 @@ async function compare() {
       if (png.width !== width || png.height !== height)
         throw new Error(`${f.frame}: classes of ${png.width} × ${png.height}`);
       const frameSkyline = skylineOf(png.data as Uint8Array, width, height, 0);
-      frameClasses.push(png.data as Uint8Array);
       const classes = await classesOf(wideOf(f), WIDE.width, WIDE.height);
       skylines.push({
         distance: f.distance,
@@ -327,7 +319,6 @@ async function compare() {
         time: f.time,
         frame: f.frame,
         render: `render/${stem}.png`,
-        overlap: classOverlap(frameClasses[k] as Uint8Array, classes),
         skylineMedian: median(off),
         skyIoU: skyEither ? skyBoth / skyEither : Number.NaN,
         renderedSkyline: [...rendered],
@@ -348,14 +339,6 @@ async function compare() {
       median: fit.median,
       kept: fit.kept,
       columns: fit.columns,
-      world: files.world ?? null,
-      // Per class the median overlap over the pairs that show it (brief 21 W7, the class score).
-      overlap: Object.fromEntries(
-        VIEW_CLASSES.map((c) => {
-          const shown = pairs.map((p) => p.overlap[c]).filter((o) => o !== undefined);
-          return [c, shown.length ? median(shown) : null];
-        }),
-      ),
     };
     await writeFile(join(dir, 'lens.json'), JSON.stringify(result, null, 1));
     await writeFile(
@@ -371,9 +354,7 @@ async function compare() {
       galleryHtml(run.videoId, result.lens, pairs, width, height),
     );
     console.log(
-      `median skyline per pair: ${median(pairs.map((p) => p.skylineMedian)).toFixed(1)} px; overlap per class: ` +
-        VIEW_CLASSES.map((c) => `${c} ${result.overlap[c]?.toFixed(2) ?? '–'}`).join(', ') +
-        `; gallery: ${join(dir, 'gallery.html')}`,
+      `median skyline per pair: ${median(pairs.map((p) => p.skylineMedian)).toFixed(1)} px; gallery: ${join(dir, 'gallery.html')}`,
     );
   }
 }
