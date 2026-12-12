@@ -117,3 +117,23 @@ Then('the data matrix has the rows {string}', async function (this: RidrsWorld, 
     ),
   );
 });
+
+Then(
+  'the settings region {string} contains the choice {string}',
+  async function (this: RidrsWorld, name: string, choice: string) {
+    await waitFor(() => {
+      const section = within(shownScreen(this)).getByRole('region', { name });
+      within(section).getByRole('group', { name: choice });
+    });
+  },
+);
+
+Then(
+  'the choice {string} is described by its shifting status',
+  function (this: RidrsWorld, name: string) {
+    const panel = within(shownScreen(this));
+    const status = panel.getByTestId('shifting-status');
+    assert.ok(status.id && status.textContent);
+    assert.equal(panel.getByRole('group', { name }).getAttribute('aria-describedby'), status.id);
+  },
+);

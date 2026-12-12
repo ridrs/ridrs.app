@@ -192,5 +192,6 @@ How the decisions fit together, phase by phase and workstream by workstream: [ho
 | 0173 | [A Workout That Is a Test](0173-a-workout-that-is-a-test.md) | proposed |
 | 0175 | [S Skips the Workout Step](0175-s-skips-the-workout-step.md) | proposed |
 | 0176 | [Videos Published Only for Routes](0176-videos-published-only-for-routes.md) | proposed |
+| 0177 | [Settings in the Studio](0177-settings-in-the-studio.md) | proposed |
 
 ★ The number is used twice; see above.

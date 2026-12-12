@@ -21,3 +21,4 @@ Checks with real hardware that the automated tests cannot cover: a real trainer,
 - [Recording, Replay and FIT Export](recording-and-replay.md)
 - [Trainer Control](trainer-control.md)
 - [The FTP Ramp Test](ftp-ramp-test.md)
+- [Settings on Wide and Compact Displays](settings.md)

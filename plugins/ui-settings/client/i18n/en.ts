@@ -6,7 +6,7 @@ import type { ControllerButton, ControllerCommand, DataSourceStatus } from '@rid
 /** The settings' texts in English (ADR 0072): the shape of every language. */
 export const en = {
   title: 'Settings',
-  intro: 'Every change takes effect at once.',
+  intro: 'Changes are saved automatically.',
   basics: 'Basics',
   units: 'Units',
   metric: 'Metric',

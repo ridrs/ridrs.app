@@ -26,7 +26,7 @@ export function MediaPlaceSection({ ctx }: { readonly ctx: UiContext }) {
   };
   const busy = asking || place.moving;
   return (
-    <section className="pv-section" data-media-place>
+    <section className="pv-section st-card" data-media-place>
       <h2>{text.title}</h2>
       <p className="pv-muted">{text.intro}</p>
       <div className="pv-row">

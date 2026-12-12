@@ -31,9 +31,10 @@ import {
 } from '@ridrs/ui-preview';
 import type { UiContext } from '@ridrs/ui-sdk';
 import { useLanguage, useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
-import { useRef, useState } from 'react';
+import { type ReactNode, useId, useRef, useState } from 'react';
 import { z } from 'zod';
 import { appVersion } from './about.generated.ts';
+import { SETTINGS_CSS } from './style.ts';
 import { ControllerTab } from './controller-tab.tsx';
 import { DataMatrix, MATRIX_CSS } from './data-matrix.tsx';
 import { PluginsTab } from './plugins-tab.tsx';
@@ -69,6 +70,25 @@ const DEFAULT_LANGUAGE: Language = 'en';
  */
 const useSettings = userDocument({ name: 'preview', version: 1, schema: settingsSchema }, DEFAULTS);
 
+/** Keep the explanation with the choice even when the controls wrap below it. */
+function SettingRow({ name, children, status, testId }: {
+  readonly name: string;
+  readonly children: ReactNode;
+  readonly status?: string;
+  readonly testId?: string;
+}) {
+  const id = useId();
+  return (
+    <div className="st-setting" role="group" aria-label={name} aria-describedby={status ? id : undefined}>
+      <div>
+        <span>{name}</span>
+        {status ? <p className="pv-muted" role="status" id={id} data-testid={testId}>{status}</p> : null}
+      </div>
+      <div className="st-options">{children}</div>
+    </div>
+  );
+}
+
 /** One choice of a few: each option a button, the chosen one pressed. */
 function Choice<K extends keyof Settings>({
   ctx,
@@ -83,8 +103,7 @@ function Choice<K extends keyof Settings>({
 }) {
   const [state, change] = useSettings(ctx);
   return (
-    <div className="pv-row" role="group" aria-label={name}>
-      <span style={{ minWidth: 140 }}>{name}</span>
+    <SettingRow name={name}>
       {options.map((option) => (
         <button
           key={option.label}
@@ -96,7 +115,7 @@ function Choice<K extends keyof Settings>({
           {option.label}
         </button>
       ))}
-    </div>
+    </SettingRow>
   );
 }
 
@@ -108,8 +127,7 @@ function LanguageChoice({ ctx, name }: { readonly ctx: UiContext; readonly name:
       .call(appLanguageSetService, { language: next })
       .catch((error: unknown) => ctx.logger.warn(`Could not change the language: ${String(error)}`));
   return (
-    <div className="pv-row" role="group" aria-label={name}>
-      <span style={{ minWidth: 140 }}>{name}</span>
+    <SettingRow name={name}>
       {LANGUAGE_NAMES.map((option) => (
         <button
           key={option.value}
@@ -122,7 +140,7 @@ function LanguageChoice({ ctx, name }: { readonly ctx: UiContext; readonly name:
           {option.label}
         </button>
       ))}
-    </div>
+    </SettingRow>
   );
 }
 
@@ -144,24 +162,50 @@ function ShiftingChoice({ ctx }: { readonly ctx: UiContext }) {
     { value: 'trainer', label: text.shiftingTrainer },
   ];
   return (
+    <SettingRow
+      name={text.shifting}
+      testId="shifting-status"
+      status={text.shiftingStatus(chosen, shifting?.active ?? 'app', shifting?.zwift ?? 'idle', shifting?.connected ?? false)}
+    >
+      {options.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          className="pv-chip"
+          aria-pressed={chosen === option.value}
+          onClick={() => choose(option.value)}
+        >
+          {option.label}
+        </button>
+      ))}
+    </SettingRow>
+  );
+}
+
+function OnOff({ name, on, choose, offLabel, onLabel }: {
+  readonly name: string;
+  readonly on: boolean;
+  readonly choose: (enabled: boolean) => void;
+  readonly offLabel: string;
+  readonly onLabel: string;
+}) {
+  return (
     <>
-      <div className="pv-row" role="group" aria-label={text.shifting}>
-        <span style={{ minWidth: 140 }}>{text.shifting}</span>
-        {options.map((option) => (
+      {[false, true].map((enabled) => {
+        const label = enabled ? onLabel : offLabel;
+        return (
           <button
-            key={option.value}
+            key={label}
             type="button"
             className="pv-chip"
-            aria-pressed={chosen === option.value}
-            onClick={() => choose(option.value)}
+            aria-label={`${name}: ${label}`}
+            aria-pressed={on === enabled}
+            onClick={() => choose(enabled)}
           >
-            {option.label}
+            {label}
           </button>
-        ))}
-      </div>
-      <p className="pv-muted" role="status" data-testid="shifting-status">
-        {text.shiftingStatus(chosen, shifting?.active ?? 'app', shifting?.zwift ?? 'idle', shifting?.connected ?? false)}
-      </p>
+        );
+      })}
     </>
   );
 }
@@ -169,7 +213,7 @@ function ShiftingChoice({ ctx }: { readonly ctx: UiContext }) {
 /**
  * The virtual freewheel (ADR 0135): on, the app owns the virtual speed, the trainer gets its
  * minimum load while the pedals are slower than the bike, and the real load comes back in a ramp
- * when they catch up. Works with both ways of shifting; off by default.
+ * when they catch up. Off by default and offered only with trainer shifting.
  */
 function FreewheelChoice({ ctx }: { readonly ctx: UiContext }) {
   const text = useMessages(ctx, messages);
@@ -189,37 +233,18 @@ function FreewheelChoice({ ctx }: { readonly ctx: UiContext }) {
   if (chosen !== 'trainer') {
     return (
       <p className="pv-muted" role="status" data-testid="freewheel-status">
-        {text.freewheel}: {text.trainerOnly}
+        <strong>{text.freewheel}:</strong> {text.trainerOnly}
       </p>
     );
   }
   return (
-    <>
-      <div className="pv-row" role="group" aria-label={text.freewheel}>
-        <span style={{ minWidth: 140 }}>{text.freewheel}</span>
-        <button
-          type="button"
-          className="pv-chip"
-          aria-label={`${text.freewheel}: ${text.off}`}
-          aria-pressed={!on}
-          onClick={() => choose(false)}
-        >
-          {text.off}
-        </button>
-        <button
-          type="button"
-          className="pv-chip"
-          aria-label={`${text.freewheel}: ${text.on}`}
-          aria-pressed={on}
-          onClick={() => choose(true)}
-        >
-          {text.on}
-        </button>
-      </div>
-      <p className="pv-muted" role="status" data-testid="freewheel-status">
-        {!on ? text.freewheelOff : active ? text.freewheelOn : text.waitingForTrainerShifting}
-      </p>
-    </>
+    <SettingRow
+      name={text.freewheel}
+      testId="freewheel-status"
+      status={!on ? text.freewheelOff : active ? text.freewheelOn : text.waitingForTrainerShifting}
+    >
+      <OnOff name={text.freewheel} on={on} choose={choose} offLabel={text.off} onLabel={text.on} />
+    </SettingRow>
   );
 }
 
@@ -240,7 +265,7 @@ function CompensationChoice({ ctx }: { readonly ctx: UiContext }) {
   if (chosen !== 'trainer') {
     return (
       <p className="pv-muted" role="status" data-testid="compensation-status">
-        {text.compensation}: {text.compensationNeeds}
+        <strong>{text.compensation}:</strong> {text.compensationNeeds}
       </p>
     );
   }
@@ -249,38 +274,19 @@ function CompensationChoice({ ctx }: { readonly ctx: UiContext }) {
       .call(trainerCompensationSetService, { enabled })
       .catch((error: unknown) => ctx.logger.warn(`Could not change the compensation: ${String(error)}`));
   return (
-    <>
-      <div className="pv-row" role="group" aria-label={text.compensation}>
-        <span style={{ minWidth: 140 }}>{text.compensation}</span>
-        <button
-          type="button"
-          className="pv-chip"
-          aria-label={`${text.compensation}: ${text.off}`}
-          aria-pressed={!on}
-          onClick={() => choose(false)}
-        >
-          {text.off}
-        </button>
-        <button
-          type="button"
-          className="pv-chip"
-          aria-label={`${text.compensation}: ${text.on}`}
-          aria-pressed={on}
-          onClick={() => choose(true)}
-        >
-          {text.on}
-        </button>
-      </div>
-      <p className="pv-muted" role="status" data-testid="compensation-status">
-        {!on
-          ? text.compensationOff
-          : !freewheel
-            ? text.compensationWaitingForFreewheel
-            : active
-              ? text.compensationOn
-              : text.waitingForTrainerShifting}
-      </p>
-    </>
+    <SettingRow
+      name={text.compensation}
+      testId="compensation-status"
+      status={!on
+        ? text.compensationOff
+        : !freewheel
+          ? text.compensationWaitingForFreewheel
+          : active
+            ? text.compensationOn
+            : text.waitingForTrainerShifting}
+    >
+      <OnOff name={text.compensation} on={on} choose={choose} offLabel={text.off} onLabel={text.on} />
+    </SettingRow>
   );
 }
 
@@ -301,7 +307,7 @@ function CatchUpChoice({ ctx }: { readonly ctx: UiContext }) {
   if (chosen !== 'trainer') {
     return (
       <p className="pv-muted" role="status" data-testid="catch-up-status">
-        {text.catchUp}: {text.trainerOnly}
+        <strong>{text.catchUp}:</strong> {text.trainerOnly}
       </p>
     );
   }
@@ -310,38 +316,19 @@ function CatchUpChoice({ ctx }: { readonly ctx: UiContext }) {
       .call(trainerCatchUpSetService, { enabled })
       .catch((error: unknown) => ctx.logger.warn(`Could not change the catch-up assist: ${String(error)}`));
   return (
-    <>
-      <div className="pv-row" role="group" aria-label={text.catchUp}>
-        <span style={{ minWidth: 140 }}>{text.catchUp}</span>
-        <button
-          type="button"
-          className="pv-chip"
-          aria-label={`${text.catchUp}: ${text.off}`}
-          aria-pressed={!on}
-          onClick={() => choose(false)}
-        >
-          {text.off}
-        </button>
-        <button
-          type="button"
-          className="pv-chip"
-          aria-label={`${text.catchUp}: ${text.on}`}
-          aria-pressed={on}
-          onClick={() => choose(true)}
-        >
-          {text.on}
-        </button>
-      </div>
-      <p className="pv-muted" role="status" data-testid="catch-up-status">
-        {!on
-          ? text.catchUpOff
-          : freewheel
-            ? text.catchUpWaitingForFreewheel
-            : active
-              ? text.catchUpOn
-              : text.waitingForTrainerShifting}
-      </p>
-    </>
+    <SettingRow
+      name={text.catchUp}
+      testId="catch-up-status"
+      status={!on
+        ? text.catchUpOff
+        : freewheel
+          ? text.catchUpWaitingForFreewheel
+          : active
+            ? text.catchUpOn
+            : text.waitingForTrainerShifting}
+    >
+      <OnOff name={text.catchUp} on={on} choose={choose} offLabel={text.off} onLabel={text.on} />
+    </SettingRow>
   );
 }
 
@@ -355,6 +342,14 @@ const LANGUAGE_NAMES: readonly { readonly value: Language; readonly label: strin
 const TABS = ['general', 'connections', 'controller', 'plugins'] as const;
 
 type Tab = (typeof TABS)[number];
+
+// Simple line icons for the four destinations. The labels stay visible at every width.
+const TAB_PATHS: Record<Tab, string> = {
+  general: 'M3 7h3m4 0h11M3 17h11m4 0h3M10 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M18 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+  connections: 'M9 15l6-6M7 10l-3 3a5 5 0 0 0 7 7l3-3M10 7l3-3a5 5 0 0 1 7 7l-3 3',
+  controller: 'M8 5h8q4 0 5 6l1 6q0 5-6-1H8q-6 6-6 1l1-6q1-6 5-6ZM6 11h4m-2-2v4m7-1h.2M18 10h.2',
+  plugins: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 17.5h7m-3.5-3.5v7',
+};
 
 /** The menu of tabs on the left (ADR 0150): one button each, the shown one selected. */
 function Tabs({
@@ -383,48 +378,15 @@ function Tabs({
           aria-controls={`settings-panel-${each}`}
           onClick={() => onChoose(each)}
         >
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d={TAB_PATHS[each]} />
+          </svg>
           {names[each]}
         </button>
       ))}
     </div>
   );
 }
-
-/**
- * One size for every tab (ADR 0150): the title above, the menu on the left with About at its foot,
- * the shown tab beside it, which alone scrolls.
- */
-const SETTINGS_CSS = `
-.st-settings { display: grid; grid-template-columns: 248px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr);
-  height: 100%; min-height: 0; color: var(--ridrs-text); font: var(--ridrs-size-body)/1.4 var(--ridrs-font-text); }
-.st-settings { --pv-inset-x: var(--ridrs-space-6); --pv-inset-top: 32px; }
-.st-head { grid-column: 1 / -1; margin: var(--pv-inset-top) var(--pv-inset-x) var(--ridrs-space-5); }
-.st-menu { display: flex; flex-direction: column; gap: 20px; min-height: 0; overflow-y: auto;
-  padding: 6px 16px 24px 32px; }
-.st-tabs { display: flex; flex-direction: column; gap: 4px; }
-.st-tab { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 10px 14px; border: 0;
-  border-radius: var(--ridrs-radius); background: transparent; color: var(--ridrs-text-muted);
-  font: 500 15px var(--ridrs-font-text); text-align: left; cursor: pointer; }
-.st-tab[aria-selected="true"] { background: var(--ridrs-surface-raised); box-shadow: inset 3px 0 0 var(--ridrs-accent);
-  color: var(--ridrs-text); }
-.st-about { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-top: auto;
-  padding: 16px 14px 0; border-top: 1px solid var(--ridrs-line); color: var(--ridrs-text-muted); font-size: 13px;
-  line-height: 1.4; }
-.st-about h2 { margin: 0 0 4px; }
-.st-about p { margin: 0; }
-.st-about strong { color: var(--ridrs-text); font-weight: 500; }
-.st-panel { display: flex; flex-direction: column; gap: 28px; min-height: 0; min-width: 0; overflow: auto;
-  padding: 6px 40px 40px 24px; }
-.st-licenses { height: 100%; min-height: 0; overflow: auto; }
-[data-breakpoint="compact"] .st-settings { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); }
-[data-breakpoint="compact"] .st-settings { --pv-inset-x: var(--ridrs-space-4); --pv-inset-top: var(--ridrs-space-4); }
-[data-breakpoint="compact"] .st-head { margin-bottom: var(--ridrs-space-2); }
-[data-breakpoint="compact"] .st-menu { overflow: visible; padding: 0 16px; }
-[data-breakpoint="compact"] .st-tabs { flex-direction: row; flex-wrap: wrap; }
-[data-breakpoint="compact"] .st-tab { width: auto; }
-[data-breakpoint="compact"] .st-about { display: none; }
-[data-breakpoint="compact"] .st-panel { padding: 16px; }
-`;
 
 function SettingsView({ ctx, initialTab = 'general' }: { readonly ctx: UiContext; readonly initialTab?: Tab }) {
   const text = useMessages(ctx, messages);
@@ -467,6 +429,7 @@ function SettingsView({ ctx, initialTab = 'general' }: { readonly ctx: UiContext
   if (licenses) {
     return (
       <div className="st-licenses" data-dialog-fixed>
+        <style>{SETTINGS_CSS}</style>
         <LicensesPage
           text={text}
           chosen={chosen}
@@ -481,7 +444,7 @@ function SettingsView({ ctx, initialTab = 'general' }: { readonly ctx: UiContext
       <style>{PREVIEW_CSS}</style>
       <style>{SETTINGS_CSS}</style>
       <style>{MATRIX_CSS}</style>
-      <DialogHeader className="st-head" title={text.title} actions={<PreviewLabel />} intro={text.intro} />
+      <DialogHeader className="st-head" title={text.title} icon={SETTINGS} intro={text.intro} />
       <nav className="st-menu" data-settings-menu aria-label={text.title}>
         <Tabs tab={tab} tabs={tabs} names={text.tabs} label={text.title} onChoose={setTab} />
         {/* About ends the menu, so the settings end with it on every tab. */}
@@ -499,11 +462,11 @@ function SettingsView({ ctx, initialTab = 'general' }: { readonly ctx: UiContext
           </button>
         </section>
       </nav>
-      <div role="tabpanel" id={`settings-panel-${tab}`} aria-labelledby={`settings-tab-${tab}`} className="st-panel">
+      <div key={tab} role="tabpanel" id={`settings-panel-${tab}`} aria-labelledby={`settings-tab-${tab}`} className="st-panel">
         {tab === 'general' ? (
           <>
-            <section className="pv-section">
-              <h2>{text.basics}</h2>
+            <section className="pv-section st-card" aria-labelledby="st-basics">
+              <h2 id="st-basics">{text.basics}</h2>
               <Choice
                 ctx={ctx}
                 name={text.units}
@@ -514,32 +477,32 @@ function SettingsView({ ctx, initialTab = 'general' }: { readonly ctx: UiContext
                 ]}
               />
               <LanguageChoice ctx={ctx} name={text.language} />
-              <div className="pv-row">
-                <span style={{ minWidth: 140 }}>{text.sounds}</span>
+              <SettingRow name={text.sounds}>
                 <Toggle label={text.sounds} on={state.sounds} onChange={(on) => change((s) => ({ ...s, sounds: on }))}>
                   {state.sounds ? text.on : text.off}
                 </Toggle>
-              </div>
+              </SettingRow>
+              <div className="st-preview"><PreviewLabel /><span>{text.placeholder}</span></div>
             </section>
-            <section className="pv-section">
-              <h2>{text.trainer}</h2>
+            <section className="pv-section st-card" aria-labelledby="st-trainer">
+              <h2 id="st-trainer">{text.trainer}</h2>
               <ShiftingChoice ctx={ctx} />
               <FreewheelChoice ctx={ctx} />
               <CompensationChoice ctx={ctx} />
               <CatchUpChoice ctx={ctx} />
             </section>
             <MediaPlaceSection ctx={ctx} />
-            <section className="pv-section">
+            <section className="pv-section st-card">
               <div className="pv-row">
                 <button
                   type="button"
-                  className="pv-button"
+                  className="pv-button st-advanced"
                   aria-expanded={advanced}
                   onClick={() => setAdvanced((open) => !open)}
                 >
                   {text.advanced}
                 </button>
-                <button type="button" className="pv-button" onClick={reset}>
+                <button type="button" className={buttonClass('link')} onClick={reset}>
                   {text.reset}
                 </button>
               </div>
@@ -555,8 +518,7 @@ function SettingsView({ ctx, initialTab = 'general' }: { readonly ctx: UiContext
                       { value: '10s', label: text.seconds(10) },
                     ]}
                   />
-                  <div className="pv-row">
-                    <span style={{ minWidth: 140 }}>{text.frameRate}</span>
+                  <SettingRow name={text.frameRate}>
                     <Toggle
                       label={text.showFrameRate}
                       on={state.frameRate}
@@ -564,11 +526,10 @@ function SettingsView({ ctx, initialTab = 'general' }: { readonly ctx: UiContext
                     >
                       {state.frameRate ? text.shown : text.hidden}
                     </Toggle>
-                  </div>
+                  </SettingRow>
                 </>
               ) : null}
             </section>
-            <p className="pv-muted">{text.placeholder}</p>
           </>
         ) : null}
         {tab === 'connections' ? <DataMatrix ctx={ctx} /> : null}

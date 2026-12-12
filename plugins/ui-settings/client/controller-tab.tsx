@@ -75,14 +75,6 @@ function Cap({ button, held, label }: { readonly button: ControllerButton; reado
   );
 }
 
-const TABLE: CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: 'minmax(160px, 1fr) minmax(200px, 260px)',
-  gap: '6px 16px',
-  alignItems: 'center',
-  maxWidth: 560,
-};
-
 const SLOT: CSSProperties = { justifyContent: 'space-between', width: '100%' };
 
 /** The buttons held on any controller now, for the rider to see that it works. */
@@ -165,10 +157,10 @@ export function ControllerTab({
 
   return (
     <>
-      <section className="pv-section" aria-labelledby="controller-navigation">
+      <section className="pv-section st-card" aria-labelledby="controller-navigation">
         <h2 id="controller-navigation">{text.controller.navigation}</h2>
         <p className="pv-muted">{text.controller.intro}</p>
-        <div style={TABLE} role="table" aria-label={text.controller.navigation}>
+        <div className="st-bindings" role="table" aria-label={text.controller.navigation}>
           <div role="row" style={{ display: 'contents' }}>
             <span role="columnheader" className="pv-muted">
               {text.controller.command}
@@ -228,10 +220,10 @@ export function ControllerTab({
           </button>
         </div>
       </section>
-      <section className="pv-section" aria-labelledby="controller-ride">
+      <section className="pv-section st-card" aria-labelledby="controller-ride">
         <h2 id="controller-ride">{text.controller.ride}</h2>
         <p className="pv-muted">{text.controller.rideIntro}</p>
-        <div style={TABLE} role="table" aria-label={text.controller.ride}>
+        <div className="st-bindings" role="table" aria-label={text.controller.ride}>
           {FIXED.map((row) => (
             <div role="row" key={row.function} style={{ display: 'contents' }}>
               <span role="rowheader">{text.controller.fixed[row.function]}</span>

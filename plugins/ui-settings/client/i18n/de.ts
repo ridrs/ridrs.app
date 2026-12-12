@@ -6,7 +6,7 @@ import type { Messages } from './en.ts';
 /** The settings' texts in German (ADR 0072). */
 export const de: Messages = {
   title: 'Einstellungen',
-  intro: 'Jede Änderung gilt sofort.',
+  intro: 'Änderungen werden automatisch gespeichert.',
   basics: 'Grundlagen',
   units: 'Einheiten',
   metric: 'Metrisch',

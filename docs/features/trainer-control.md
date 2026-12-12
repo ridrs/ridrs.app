@@ -4,6 +4,8 @@
 
 ## What Riders Get
 
+Open Settings → General → Trainer to choose who shifts. The explanation next to Virtual gears shows what the trainer is doing, including any fallback to ridrs. Selecting Trainer (Zwift) reveals the individual assist controls and their requirements.
+
 - **Free ride:** the smart trainer gets harder uphill and easier downhill, following the route, and gravel feels heavier than asphalt.
 - **Virtual gears:** 24 gears from the shift buttons of a Zwift Ride. With a bicycle from the garage, its own drivetrain instead, shifted the way its groupset shifts:
   - Shimano Di2;

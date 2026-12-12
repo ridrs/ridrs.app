@@ -37,10 +37,19 @@ const CONNECTION_SLOT = 'settings/connection';
  * columns while each row stays one group for assistive technology and the arrows.
  */
 export const MATRIX_CSS = `
-.st-matrix-scroll { overflow-x: auto; padding: 4px; margin: -4px; }
-.st-matrix { display: grid; grid-template-columns: minmax(190px, 1.15fr) repeat(var(--st-columns), minmax(170px, 1fr));
-  min-width: calc(190px + var(--st-columns) * 170px); border-radius: var(--ridrs-radius-lg, 18px);
-  box-shadow: var(--ridrs-edge); background: rgb(7 12 22 / .55); overflow: hidden; }
+.st-matrix-scroll { overflow-x: auto; scroll-padding-left: var(--st-row-width); --st-row-width: 190px; padding: 4px; margin: -4px; }
+.st-matrix { display: grid; grid-template-columns: minmax(var(--st-row-width), 1.15fr) repeat(var(--st-columns), minmax(170px, 1fr));
+  min-width: calc(var(--st-row-width) + var(--st-columns) * 170px); border-radius: var(--ridrs-radius-lg, 18px);
+  box-shadow: var(--ridrs-edge); background: rgb(7 12 22 / .55); overflow: clip; }
+/* Keep the data type in sight when the service columns extend past the pane. */
+.st-corner, .st-rowhead { position: sticky; left: 0; z-index: 1; }
+.st-rowhead { background: var(--ridrs-card-bottom); border-right: 1px solid var(--ridrs-line); }
+@container settings (max-width: 540px) {
+  .st-matrix-scroll { --st-row-width: min(40cqi, 150px); }
+  .st-matrix .st-rowhead, .st-matrix .st-corner { padding: 12px 8px; overflow-wrap: anywhere; }
+  .st-matrix .st-col { padding: 12px; }
+  .st-matrix .st-band { position: sticky; left: 0; width: fit-content; padding-left: 8px; }
+}
 .st-corner, .st-col { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 18px 20px;
   background: linear-gradient(160deg, #16243d, #0c1424) #0f192c; border-bottom: 1px solid var(--ridrs-line); }
 .st-col { border-left: 1px solid var(--ridrs-line); }
@@ -74,9 +83,9 @@ export const MATRIX_CSS = `
 .st-dash { color: rgb(176 189 209 / .4); }
 .st-radio { position: relative; display: grid; place-items: center; width: 30px; height: 30px; padding: 0;
   border: 2px solid rgb(176 189 209 / .45); border-radius: 50%; background: transparent; cursor: pointer; }
-.st-radio[aria-checked="true"] { border-color: var(--ridrs-text); }
+.st-radio[aria-checked="true"] { border-color: var(--ridrs-accent); }
 .st-radio[aria-checked="true"]::after { content: ""; width: 14px; height: 14px; border-radius: 50%;
-  background: var(--ridrs-text); }
+  background: var(--ridrs-accent); }
 .st-status { color: var(--ridrs-text-muted); font-size: 12px; line-height: 1.3; }
 .st-status[data-tone="ok"] { color: var(--ridrs-ok); }
 .st-status[data-tone="warn"] { color: var(--ridrs-warn); }

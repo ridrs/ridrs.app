@@ -14,7 +14,8 @@ const reasonOf = (error: unknown) => (error instanceof Error ? error.message : S
  * and Reload starts the app anew. Off the ride path: pointer and keyboard as the controls give it.
  */
 export function PluginsTab({ ctx }: { readonly ctx: UiContext }) {
-  const text = useMessages(ctx, messages).plugins;
+  const copy = useMessages(ctx, messages);
+  const text = copy.plugins;
   const entries = [...useStateEntries(ctx, pluginsState).values()];
   const [refusal, setRefusal] = useState<string>();
   const call = (run: () => Promise<unknown>) => {
@@ -59,7 +60,8 @@ export function PluginsTab({ ctx }: { readonly ctx: UiContext }) {
     </li>
   );
   return (
-    <section className="pv-section">
+    <section className="pv-section st-card">
+      <h2>{copy.tabs.plugins}</h2>
       <p className="pv-muted">{text.intro}</p>
       {pending ? (
         <div className="pv-row" role="status">

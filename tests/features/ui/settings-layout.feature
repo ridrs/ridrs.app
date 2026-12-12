@@ -91,3 +91,9 @@ Feature: The settings keep one size, with a menu on the left and the data in one
     When I move the focus to "Workout library: intervals.icu"
     And I press Enter
     Then the row "Workout library" has the switches "ridrs (this device)" on
+
+  Scenario: General groups the choices and describes the active shifting mode
+    When I press "Settings"
+    Then the settings region "Basics" contains the choice "Language"
+    And the settings region "Trainer" contains the choice "Virtual gears"
+    And the choice "Virtual gears" is described by its shifting status
