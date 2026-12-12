@@ -3,7 +3,9 @@
 // ridrs Scenic side of the video2gpx-review skill: wishlist → job → headless run → payload → upload → publish.
 //
 //   node scenic.mjs pick    [--n 5] [--retry]   first wishlist videos that fit a headless run (queue order), with skip reasons
-//   node scenic.mjs prepare <id>                 job + route GPX into <id>/scenic/, prints the video2gpx-yt.sh options
+//   node scenic.mjs prepare <id> [--grow-km K] [--bbox S,W,N,E] [--no-hint] [--keep-hint]
+//                                                job + route GPX into <id>/scenic/, prints the video2gpx-yt.sh options; a wider search
+//                                                frame than the job's goes to <id>/scenic/frame.json
 //   node scenic.mjs payload <id>                 <id>/scenic/<id>.scenic.json from run/ + review/, checked like the server checks it
 //   node scenic.mjs upload  <id>                 POST the payload (Lokalisierungsstufe 2), response in <id>/scenic/upload.json
 //   node scenic.mjs publish <id>                 site_published = true (refused for hidden videos and opted-out channels)
@@ -17,7 +19,7 @@
 // The payload is built by the app's own code (apps/video2gpx/src/atlas.ts: qcChecks, buildPayload) and checked by the Scenic's own
 // validateResult (web/scenic/src/video2gpx.js), both imported from the ridrs_app checkout, so the contract (VIDEO2GPX-INTEGRATION.md
 // section 8) has one implementation. Node ≥ 23.6 strips the TypeScript types.
-import { readFileSync, writeFileSync, existsSync, mkdirSync, statSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync, statSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
@@ -46,6 +48,11 @@ function appBuild() {
 const BASE = 'https://ridrs.app/scenic';
 const STATE = join(RUNS, '_wishlist/state.json');
 const MAX_DURATION_S = 4 * 3600; // the Scenic takes at most 14,400 points
+// Upload gate (user decision 2026-12-12): a video is uploaded when the frames place it unambiguously (an `uncertain` pipeline verdict
+// passes only then) and the track has at most MAX_JUMPS position jumps without a detected cut (atlas.jumpCuts, entered as cuts).
+const MAX_JUMPS = 5;
+// A gap in the Scenic route longer than this breaks the hint corridor into parts the decoder cannot join (l4nELza3ohQ: 10.6 km).
+const HINT_GAP_M = 1000;
 const ID = /^[\w-]{11}$/;
 
 const atlas = await import(join(APP, 'apps/video2gpx/src/atlas.ts'));
@@ -135,21 +142,62 @@ async function pick(args) {
 // ------------------------------------------------------------------ prepare
 
 const box = (b) => (b ? b.join(',') : null);
-async function prepare(id) {
+const KM_PER_DEG = 111.32;
+/** [S, W, N, E] grown by km on every side, rounded outwards to 6 decimals */
+function growBox([s, w, n, e], km) {
+  const dLat = km / KM_PER_DEG, dLon = km / (KM_PER_DEG * Math.cos((((s + n) / 2) * Math.PI) / 180));
+  const dn = (x) => Math.floor(x * 1e6) / 1e6, up = (x) => Math.ceil(x * 1e6) / 1e6;
+  return [dn(s - dLat), dn(w - dLon), up(n + dLat), up(e + dLon)];
+}
+const unionBox = (a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])];
+const distM = ([la1, lo1], [la2, lo2]) => {
+  const k = Math.cos((((la1 + la2) / 2) * Math.PI) / 180);
+  return Math.hypot((lo2 - lo1) * k, la2 - la1) * KM_PER_DEG * 1000;
+};
+/** gaps between consecutive points of the route GPX longer than HINT_GAP_M: [{i, m, from, to}] ([lat, lon]) */
+function hintGaps(text) {
+  const gaps = [];
+  for (const line of gpxLines(text))
+    for (let i = 1; i < line.length; i++) { const m = distM(line[i - 1], line[i]); if (m > HINT_GAP_M) gaps.push({ i, m: Math.round(m), from: line[i - 1], to: line[i] }); }
+  return gaps;
+}
+const argVal = (args, name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
+
+async function prepare(id, args) {
   const d = dir(id);
   const job = await api('GET', `videos/${id}/video2gpx-job.json`);
   writeFileSync(join(d, 'job.json'), JSON.stringify(job, null, 2) + '\n');
   const plan = atlas.jobPlan(atlas.parseJob(JSON.stringify(job)));
-  const opts = [];
+  const opts = [], notes = [];
   if (!plan.bbox) die('the job has no search area: ask the user for one, or skip the video');
-  opts.push('--bbox', box(plan.bbox));
+  // The search frame may be wider than the job's (user decision 2026-12-12), e.g. when the drive leaves a pin-based frame. The wider
+  // frame is recorded in frame.json: `payload` accepts points outside the job's frame only inside it, and `upload` then confirms them
+  // to the Scenic (?outside_bbox=1, stored as bbox_override with the token's identity).
+  const growKm = argVal(args, '--grow-km'), extra = argVal(args, '--bbox');
+  let frame = plan.bbox;
+  if (growKm != null) { if (!(+growKm > 0)) die('--grow-km needs a positive number of km'); frame = growBox(frame, +growKm); }
+  if (extra != null) { const b = extra.split(',').map(Number); if (b.length !== 4 || b.some((x) => !Number.isFinite(x)) || b[0] >= b[2] || b[1] >= b[3]) die('--bbox needs S,W,N,E'); frame = unionBox(frame, b); }
+  const framePath = join(d, 'frame.json');
+  if (frame !== plan.bbox) {
+    writeFileSync(framePath, JSON.stringify({ job_bbox: plan.bbox, bbox: frame, grow_km: growKm != null ? +growKm : null, extra_bbox: extra ?? null, at: new Date().toISOString() }, null, 2) + '\n');
+    notes.push(`search frame widened beyond the job's (${box(plan.bbox)} → ${box(frame)}), recorded in ${framePath}`);
+  } else rmSync(framePath, { force: true });
+  opts.push('--bbox', box(frame));
   if (plan.start_frame) opts.push('--start-bbox', box(plan.start_frame));
   if (plan.end_frame) opts.push('--end-bbox', box(plan.end_frame));
+  let gaps = [];
   if (plan.hint) {
     const res = await fetch(plan.hint.url, { headers: headers(false) });
     if (!res.ok) die(`route GPX ${plan.hint.url}: HTTP ${res.status}`);
-    writeFileSync(join(d, 'route.gpx'), await res.text());
-    opts.push('--hint', join(d, 'route.gpx'), '--hint-buffer-m', String(plan.hint.buffer_m));
+    const gpx = await res.text();
+    writeFileSync(join(d, 'route.gpx'), gpx);
+    gaps = hintGaps(gpx);
+    // A gap breaks the corridor apart: the decoder then has to jump between the parts (l4nELza3ohQ). Without the hint the run searches
+    // the whole frame; start and end frame of the route stay.
+    const drop = args.includes('--no-hint') || (gaps.length && !args.includes('--keep-hint'));
+    if (gaps.length) notes.push(`Scenic route has ${gaps.length} gap(s) > ${HINT_GAP_M} m (longest ${Math.max(...gaps.map((g) => g.m))} m)${drop ? ': run without the hint' : ''}`);
+    if (drop) opts.push('--no-hint');
+    else opts.push('--hint', join(d, 'route.gpx'), '--hint-buffer-m', String(plan.hint.buffer_m));
   } else opts.push('--no-hint');
   opts.push('--vehicle', plan.vehicle);
   if (job.country) opts.push('--country', job.country);
@@ -160,7 +208,7 @@ async function prepare(id) {
     if (h && h !== appBuild().code_hash) opts.push('--fresh'); // an earlier run of other pipeline code: its steps are not reused
   }
   opts.push('--fine-dem'); // always load the finer elevation models along the route (user decision 2026-11-24)
-  out({ id, url: job.url, title: job.title, duration_s: job.duration_s, route_level: job.route_level, job: join(d, 'job.json'), options: opts,
+  out({ id, url: job.url, title: job.title, duration_s: job.duration_s, route_level: job.route_level, job: join(d, 'job.json'), notes, hint_gaps: gaps, options: opts,
     command: ['./video2gpx-yt.sh', id, ...opts].map((x) => (/[\s,]/.test(x) && !/^[\d.,-]+$/.test(x) ? `"${x}"` : x)).join(' ') });
 }
 
@@ -190,37 +238,49 @@ async function payload(id) {
   const rp = readJ(join(run, 'route_points.json')), pj = readJ(join(run, 'project.json'));
   const verdicts = readJ(join(rev, 'verdicts.json')), sq = readJ(join(rev, 'scenic-qc.json'));
 
-  // the skill's success gate: nothing the frames proved wrong, no override of a blocking check
+  // the skill's success gate: nothing the frames proved wrong, the video placed unambiguously, at most MAX_JUMPS jumps
   const problems = [];
-  if (rp.verdict !== 'confident') problems.push(`pipeline verdict is ${rp.verdict} (${rp.verdict_basis}), not confident`);
   const wrong = verdicts.filter((v) => v.verdict === 'wrong');
   if (wrong.length) problems.push(`spots judged wrong: ${wrong.map((v) => v.spot).join(', ')}`);
   const controls = verdicts.filter((v) => /^K/.test(v.spot)), okControls = controls.filter((v) => v.verdict === 'correct');
   if (!okControls.length) problems.push('no control spot judged correct');
   const unchecked = verdicts.filter((v) => !['wrong', 'correct', 'correct_uncertain', 'unclear'].includes(v.verdict));
   if (unchecked.length) problems.push(`spots not judged yet: ${unchecked.map((v) => v.spot).join(', ')}`);
+  // An `uncertain` verdict passes only when the frames place the whole drive (user decision 2026-12-12): every spot correct or
+  // correct_uncertain (none wrong, none unclear), a control spot correct, start, turn and end viewed. The verdict item is then
+  // overridden with that note, which goes into the payload's checklist.
+  const vw = sq.viewed ?? {}, overrides = {};
+  if (rp.verdict !== 'confident') {
+    const unclear = verdicts.filter((v) => v.verdict === 'unclear');
+    const placed = rp.verdict === 'uncertain' && !wrong.length && !unclear.length && !unchecked.length && okControls.length && vw.start && vw.turn && vw.end;
+    if (placed) overrides.verdict = `Frame-Review: eindeutig lokalisiert, ${verdicts.length} Stellen geprüft (${okControls.length} Kontrollstellen richtig), keine falsch oder unklar; Anfang, Kehre/Kreuzung und Ende angesehen.`;
+    else problems.push(`pipeline verdict is ${rp.verdict} (${rp.verdict_basis}) and the frames do not place it unambiguously${unclear.length ? ` (unclear: ${unclear.map((v) => v.spot).join(', ')})` : ''}`);
+  }
 
   const points = rp.points, standstills = (rp.standstills ?? []).map((s) => (Array.isArray(s) ? s : [s.t0, s.t1]));
   const cutTimes = rp.cuts?.times ?? [], introEnd = rp.cuts?.intro_end ?? null;
   const span = atlas.defaultSpan(points, introEnd);
-  const v = sq.viewed ?? {};
-  const state = { result: 'headless', t_start: sq.t_start ?? span.t_start, t_end: sq.t_end ?? span.t_end, overrides: {},
+  const v = vw;
+  const state = { result: 'headless', t_start: sq.t_start ?? span.t_start, t_end: sq.t_end ?? span.t_end, overrides,
     cuts_checked: sq.cuts_checked ?? [], viewed: { start: !!v.start, turn: !!v.turn, end: !!v.end },
     note: [sq.note, `Headless (video2gpx-yt.sh) und Frame-Review (Skill video2gpx-review). Angesehen: Anfang ${v.start || '–'}; Kehre/Kreuzung ${v.turn || '–'}; Ende ${v.end || '–'}.`].filter(Boolean).join(' ') };
   const hintLines = existsSync(join(d, 'route.gpx')) ? gpxLines(readFileSync(join(d, 'route.gpx'), 'utf8')) : null;
-  const items = atlas.qcChecks({ verdict: rp.verdict, points, standstills, cutTimes, hintLines, hasRoute: !!job.route_gpx, state });
-  const table = items.map((i) => ({ id: i.id, ok: i.ok, blocking: i.blocking, detail: i.detail }));
-  for (const i of items) if (i.blocking && !i.ok) problems.push(`QC ${i.id}: ${i.detail}`);
-  // the same pipeline as the app: a run made by other pipeline code (e.g. the frozen test runner) is not uploaded
-  const build = appBuild(), runHash = String(pj.pipeline_hash ?? pj.code_hash ?? '');
-  if (runHash !== build.code_hash) problems.push(`run made by pipeline ${runHash}, the app (${APP_REF}) has ${build.code_hash}: run it again with the options of "prepare" (--runner ${APP_RUNNER} --update --ref ${APP_REF} --fresh)`);
   // elevation (user decision 2026-11-24): the track always carries heights, from run/elevation_profile.json (`rsm.pipeline profile`,
   // made after --fine-dem), the same profile the app passes as eleAt; a profile older than the result is stale
   const profPath = join(run, 'elevation_profile.json');
-  let prof = null;
+  let prof = null, elevState = 'missing';
   if (!existsSync(profPath)) problems.push('no elevation profile: run `python -m rsm.pipeline profile --out <run> --dest <run>/elevation_profile.json --dem-dir <dem>` after --fine-dem');
-  else if (statSync(profPath).mtimeMs < statSync(join(run, 'refine', 'result.npz')).mtimeMs) problems.push('elevation profile is older than the result: make it again');
-  else prof = readJ(profPath);
+  else if (statSync(profPath).mtimeMs < statSync(join(run, 'refine', 'result.npz')).mtimeMs) { problems.push('elevation profile is older than the result: make it again'); elevState = 'stale'; }
+  else { prof = readJ(profPath); elevState = 'current'; }
+  const items = atlas.qcChecks({ verdict: rp.verdict, points, standstills, cutTimes, hintLines, hasRoute: !!job.route_gpx, state,
+    elevation: { state: elevState, source: prof?.source ?? null } });
+  const table = items.map((i) => ({ id: i.id, ok: i.ok, blocking: i.blocking, detail: i.detail }));
+  for (const i of items) if (i.blocking && !i.ok && !i.overridden) problems.push(`QC ${i.id}: ${i.detail}`);
+  const jumps = state.t_start != null && state.t_end != null ? atlas.jumpCuts(points, cutTimes, state.t_start, state.t_end) : [];
+  if (jumps.length > MAX_JUMPS) problems.push(`${jumps.length} position jumps without a detected cut (at most ${MAX_JUMPS}): ${jumps.map((j) => `${Math.round(j.t)} s ${j.m} m`).join(', ')}`);
+  // the same pipeline as the app: a run made by other pipeline code (e.g. the frozen test runner) is not uploaded
+  const build = appBuild(), runHash = String(pj.pipeline_hash ?? pj.code_hash ?? '');
+  if (runHash !== build.code_hash) problems.push(`run made by pipeline ${runHash}, the app (${APP_REF}) has ${build.code_hash}: run it again with the options of "prepare" (--runner ${APP_RUNNER} --update --ref ${APP_REF} --fresh)`);
   if (problems.length) { out({ id, ready: false, problems, qc: table }); process.exit(2); }
 
   const p = atlas.buildPayload({ job, verdict: rp.verdict, verdict_basis: rp.verdict_basis, points, standstills, cutTimes,
@@ -228,28 +288,42 @@ async function payload(id) {
     offset_m: typeof pj.effective?.offset_m === 'number' ? pj.effective.offset_m : null, app_version: build.version,
     state, items, eleAt: (a) => zAt(prof, a) });
   if (!p.e) die('the elevation profile does not cover every point of the track (arc_m outside the profile)');
-  // the server's own check (bbox, speeds, cuts, size); a point outside the job's frame is never overridden here
+  // the server's own check (bbox, speeds, cuts, size); points outside the job's frame pass only inside the frame of `prepare --grow-km
+  // / --bbox` (frame.json), never beyond it
+  const framePath = join(d, 'frame.json'), frame = existsSync(framePath) ? readJ(framePath).bbox : null;
+  const inFrame = ([lon, lat]) => lat >= frame[0] && lat <= frame[2] && lon >= frame[1] && lon <= frame[3];
   let checked;
-  try { checked = scenic.validateResult(p, rawJob, { durationS: rawJob.duration_s }); }
+  try { checked = scenic.validateResult(p, rawJob, { durationS: rawJob.duration_s, allowOutsideBbox: !!frame }); }
   catch (e) { out({ id, ready: false, problems: [`Scenic would refuse it: ${e.message}`], extra: e.extra ?? null, qc: table }); process.exit(2); }
+  if (checked.outside) {
+    const beyond = p.t.filter((_, k) => !inFrame(p.c[k]));
+    if (beyond.length) { out({ id, ready: false, problems: [`${beyond.length} points (${beyond[0]}–${beyond.at(-1)} s) lie outside the widened search frame ${box(frame)}`], qc: table }); process.exit(2); }
+  }
   const text = JSON.stringify(p);
   if (text.length > scenic.MAX_RESULT_BYTES) { out({ id, ready: false, problems: ['payload larger than 1.5 MB'] }); process.exit(2); }
   const file = join(d, atlas.payloadName(job));
   writeFileSync(file, text);
+  // what `upload` has to confirm to the Scenic; written with the payload, so a stale one never goes with another file
+  writeFileSync(join(d, 'gate.json'), JSON.stringify({ file, outside_bbox: checked.outside ? { ...checked.outside, frame } : null,
+    verdict_override: overrides.verdict ?? null, jumps: jumps.map(({ t, m }) => ({ t, m })) }, null, 2) + '\n');
   const agree = items.find((i) => i.id === 'route_agreement')?.value ?? null;
   out({ id, ready: true, file, points: p.t.length, t_start: p.t_start, t_end: p.t_end, route_km: p.route_km, coverage: p.coverage,
     confidence_mean: p.confidence_mean, route_agreement: agree, route_offer: !agree || agree.median_m > scenic.ROUTE_OFFER_M, qc: table,
-    outside_bbox: checked.outside, elevation: { source: prof.source, ascent_m: prof.ascent_m, min_m: Math.min(...p.e), max_m: Math.max(...p.e) } });
+    outside_bbox: checked.outside, verdict_override: overrides.verdict ?? null, jumps: jumps.map(({ t, m }) => ({ t, m })), elevation: { source: prof.source, ascent_m: prof.ascent_m, min_m: Math.min(...p.e), max_m: Math.max(...p.e) } });
 }
 
 // ------------------------------------------------------------------ upload / publish
 
 async function upload(id) {
   const d = dir(id), job = atlas.parseJob(readFileSync(join(d, 'job.json'), 'utf8')), file = join(d, atlas.payloadName(job));
-  if (!existsSync(file)) die(`missing ${file}: run "payload ${id}" first`);
-  const r = await api('POST', `videos/${id}/video2gpx`, readFileSync(file, 'utf8'));
-  writeFileSync(join(d, 'upload.json'), JSON.stringify({ base: BASE, at: new Date().toISOString(), response: r }, null, 2) + '\n');
-  out({ id, base: BASE, response: r });
+  const gatePath = join(d, 'gate.json');
+  if (!existsSync(file) || !existsSync(gatePath)) die(`missing ${file} or ${gatePath}: run "payload ${id}" first`);
+  if (statSync(gatePath).mtimeMs < statSync(file).mtimeMs) die(`${gatePath} is older than the payload: run "payload ${id}" again`);
+  const gate = readJ(gatePath);
+  // points outside the job's frame were accepted by `payload` inside the widened frame of `prepare`: confirm them to the Scenic
+  const r = await api('POST', `videos/${id}/video2gpx${gate.outside_bbox ? '?outside_bbox=1' : ''}`, readFileSync(file, 'utf8'));
+  writeFileSync(join(d, 'upload.json'), JSON.stringify({ base: BASE, at: new Date().toISOString(), outside_bbox: gate.outside_bbox, response: r }, null, 2) + '\n');
+  out({ id, base: BASE, outside_bbox: gate.outside_bbox, response: r });
 }
 
 async function publish(id) {
@@ -269,7 +343,7 @@ const [cmd, id, ...rest] = process.argv.slice(2);
 const needId = () => { if (!ID.test(id || '')) die('a YouTube id (11 characters) is needed'); };
 try {
   if (cmd === 'pick') await pick([id, ...rest].filter(Boolean));
-  else if (cmd === 'prepare') { needId(); await prepare(id); }
+  else if (cmd === 'prepare') { needId(); await prepare(id, rest); }
   else if (cmd === 'payload') { needId(); await payload(id); }
   else if (cmd === 'upload') { needId(); await upload(id); }
   else if (cmd === 'publish') { needId(); await publish(id); }

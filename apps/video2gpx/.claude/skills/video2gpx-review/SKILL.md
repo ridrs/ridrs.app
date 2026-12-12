@@ -74,8 +74,10 @@ Paths used below:
 - **Video material stays local.** Frames, snippets and the report contain third-party video. Do not upload them, do not publish an
   Artifact with them, and do not send them to web services. The report is a local Markdown file. The one thing that leaves the machine
   is the track payload `<id>.scenic.json` (video seconds, coordinates, QC results, no image), and only to ridrs Scenic in wishlist mode.
-- **No silent overrides.** The skill never overrides a blocking QC check, never uploads with `outside_bbox=1`, and never replaces the
-  Scenic route with the video2gpx line. Those are editor decisions: report them instead.
+- **No silent overrides.** The skill never overrides a blocking QC check, and never replaces the Scenic route with the video2gpx
+  line. Those are editor decisions: report them instead. Two exceptions, set by the user (2026-12-12) and applied only by
+  `scenic.mjs`: an `uncertain` verdict when the frames place the drive unambiguously (W4), and `outside_bbox=1` for points inside a
+  search frame widened with `prepare --grow-km/--bbox` (W2).
 - **Questions to the user come with exactly one video link** (user decision, 2026-11-24). Whenever you ask the user something about
   the video (a spot, a verdict, whether to accept a deviation, a hint), give exactly one YouTube link that opens at the second in
   question: `https://www.youtube.com/watch?v=<id>&t=<seconds>s` (whole seconds, a little before the event so it can be seen
@@ -337,7 +339,16 @@ node $S/scenic.mjs prepare <id>        # scenic/job.json + scenic/route.gpx; pri
 
 The options are what the app would set from the same job (`jobPlan`): `--bbox`, `--start-bbox`/`--end-bbox` (confirmed route only),
 `--hint` with 300 m (route level 4) or 1 km (level 5) corridor, `--vehicle`, `--country`, and always `--fine-dem`. Use them instead of the POV-atlas defaults of
-the run script. First run it with `--dry-run`: if it stops with `map download needs confirmation`, do not download in this mode. Record
+the run script.
+
+**Search frame and hint, when the job's do not fit** (user decision 2026-12-12):
+- the drive leaves the job's frame (a pin-based frame is 30 km around the pin; check the end against the research or the frames):
+  `prepare <id> --grow-km K` grows it on every side, `--bbox S,W,N,E` adds a box. The wider frame is written to `scenic/frame.json`;
+  `payload` then accepts points outside the job's frame only inside it, and `upload` confirms them to the Scenic (`?outside_bbox=1`,
+  stored there as `bbox_override` with the token's identity). Widen only as far as the drive needs. Without `frame.json` points outside the job's frame are refused as before.
+- the Scenic route has a gap longer than 1 km (`hint_gaps` in the output): its corridor falls apart and the decoder has to jump between
+  the parts. `prepare` then drops the hint by itself (`--no-hint`) and keeps the route's start and end frame; `--keep-hint` keeps it.
+  `--no-hint` drops it in any case. First run it with `--dry-run`: if it stops with `map download needs confirmation`, do not download in this mode. Record
 `state <id> skipped "map download needed: <region>, <size>"`, go back to W1 for the next pick, and list the needed map in the final
 report. Otherwise start the real run in the background (step 1 rules) and `state <id> running`. When it has finished, create the app
 project (step 1b); the Scenic job comes along from `scenic/job.json`.
@@ -379,12 +390,18 @@ node $S/scenic.mjs payload <id>        # exit 0: scenic/<id>.scenic.json written
 ```
 
 It writes the payload only when all of these hold:
-- the run was made by the app's pipeline (`main`), and the pipeline verdict is `confident` (no override of an `uncertain`);
+- the run was made by the app's pipeline (`main`);
+- the video is placed unambiguously: the pipeline verdict is `confident`, or it is `uncertain` and the frames place the whole drive:
+  every spot `correct` or `correct_uncertain` (none `wrong`, none `unclear`), a control spot `correct`, start, turn and end viewed.
+  Then the verdict item is overridden with that note in the payload's checklist (user decision 2026-12-12);
 - no spot is `wrong`, every spot is judged, and at least one control spot is `correct`;
+- at most 5 position jumps without a detected cut (`atlas.jumpCuts`; they go into the payload as cuts);
 - every blocking check of the app's list is green: coverage ≥ 90 % with no gap > 60 s, start/end inside the route, every cut piece
   checked, start/turn/end viewed;
 - the Scenic would accept it: id, strictly increasing time, speeds ≤ 252 km/h outside cuts, every point inside the job's search frame,
-  ≤ 14,400 points, ≤ 1.5 MB.
+  ≤ 14,400 points, ≤ 1.5 MB. Points outside the job's frame pass only inside the frame widened by `prepare` (`scenic/frame.json`).
+
+With exit 0 it also writes `scenic/gate.json` (outside points, the verdict override, the jumps), which `upload` reads.
 
 Route agreement with the Scenic route is shown, not blocking (the Scenic route can be the wrong one).
 
@@ -443,7 +460,7 @@ node $S/scenic.mjs state <id> published
 
 The upload is logged in the Scenic `edit_log` (undoable there) with the token's identity. The wish counts as done by itself
 once the track is a video2gpx track; do not change its status. If the upload is refused, record `state <id> failed "<server message>"`
-and report the message; do not retry with an override.
+and report the message; do not retry with an override beyond what `gate.json` records.
 
 `payload` reports `route_offer: true` when the line is more than 50 m (median) from the Scenic route or there is none. Then the admin
 offers "Route aus video2gpx übernehmen"; mention it in the report with the median and max distance, and leave it to the user.
