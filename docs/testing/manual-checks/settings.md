@@ -10,3 +10,7 @@ Use English and German at desktop and phone widths. Record the viewport, languag
 4. Check the Controller rows at phone width. Open Licenses & credits from About at the bottom, then go back.
 
 The [settings scenarios](../../../tests/features/ui/settings-layout.feature) cover grouping, the fixed frame and the data matrix without a display.
+
+## Selection and feedback
+
+Check that the active menu item is distinct from keyboard focus. Open Advanced and check the alignment of the choices. Start assigning a controller button, then cancel and verify that the waiting indication clears. On a host with Plugins, check a pending change and restore it. Open a component license and verify that long lines wrap.

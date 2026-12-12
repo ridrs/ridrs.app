@@ -29,7 +29,7 @@ export function MediaPlaceSection({ ctx }: { readonly ctx: UiContext }) {
     <section className="pv-section st-card" data-media-place>
       <h2>{text.title}</h2>
       <p className="pv-muted">{text.intro}</p>
-      <div className="pv-row">
+      <div className="pv-row st-location">
         <span style={{ minWidth: 140 }}>{place.external ? text.folder : text.device}</span>
         <span data-media-place-path style={{ overflowWrap: 'anywhere', minWidth: 0 }}>
           {place.path}

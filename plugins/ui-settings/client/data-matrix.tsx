@@ -43,7 +43,7 @@ export const MATRIX_CSS = `
   box-shadow: var(--ridrs-edge); background: rgb(7 12 22 / .55); overflow: clip; }
 /* Keep the data type in sight when the service columns extend past the pane. */
 .st-corner, .st-rowhead { position: sticky; left: 0; z-index: 1; }
-.st-rowhead { background: var(--ridrs-card-bottom); border-right: 1px solid var(--ridrs-line); }
+.st-rowhead { background: var(--ridrs-card-bottom); }
 @container settings (max-width: 540px) {
   .st-matrix-scroll { --st-row-width: min(40cqi, 150px); }
   .st-matrix .st-rowhead, .st-matrix .st-corner { padding: 12px 8px; overflow-wrap: anywhere; }
@@ -66,9 +66,10 @@ export const MATRIX_CSS = `
 .st-card-slot[hidden] { display: none; }
 .st-card-slot > [data-contribution] { display: flex; min-width: 0; }
 .st-card-slot > [data-contribution] > * { flex: 1 1 auto; min-width: 0; }
-.st-band { grid-column: 1 / -1; padding: 18px 20px 2px; color: var(--ridrs-text-muted);
+.st-band { grid-column: 1 / -1; padding: 12px 20px; color: var(--ridrs-info);
+  background: var(--ridrs-surface);
   font: 500 11px var(--ridrs-font-mono); letter-spacing: .12em; text-transform: uppercase; }
-.st-band[data-next] { margin-top: 6px; border-top: 1px solid var(--ridrs-line); }
+.st-band[data-next] { border-top: 1px solid var(--ridrs-line); }
 .st-matrix [data-row] { display: contents; }
 .st-rowhead { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: 76px;
   padding: 12px 20px; }
@@ -78,6 +79,9 @@ export const MATRIX_CSS = `
    stay on one line whatever stands below them. */
 .st-cell { display: grid; grid-template-rows: 1fr 32px 1fr; justify-items: center; align-items: center;
   min-height: 76px; padding: 6px 12px; text-align: center; }
+.st-cell { border-left: 1px solid var(--ridrs-line); }
+.st-matrix [data-row] + [data-row] > * { border-top: 1px solid var(--ridrs-line); }
+.st-matrix [data-row]:is(:focus-within, :hover) > * { background: var(--ridrs-surface-raised); }
 .st-cell > :first-child { grid-row: 2; }
 .st-cell > :nth-child(2) { grid-row: 3; align-self: start; padding-top: 4px; }
 .st-dash { color: rgb(176 189 209 / .4); }

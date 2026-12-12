@@ -97,3 +97,8 @@ Feature: The settings keep one size, with a menu on the left and the data in one
     Then the settings region "Basics" contains the choice "Language"
     And the settings region "Trainer" contains the choice "Virtual gears"
     And the choice "Virtual gears" is described by its shifting status
+
+  Scenario: Expanded preferences form a named section
+    When I press "Settings"
+    And I press "Advanced"
+    Then the settings region "Advanced" contains the choice "Power smoothing"

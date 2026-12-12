@@ -60,11 +60,11 @@ export function PluginsTab({ ctx }: { readonly ctx: UiContext }) {
     </li>
   );
   return (
-    <section className="pv-section st-card">
-      <h2>{copy.tabs.plugins}</h2>
+    <section className="pv-section st-card st-plugins" aria-labelledby="st-plugins">
+      <h2 id="st-plugins">{copy.tabs.plugins}</h2>
       <p className="pv-muted">{text.intro}</p>
       {pending ? (
-        <div className="pv-row" role="status">
+        <div className="pv-row st-pending" role="status">
           <span>{text.pending}</span>
           <button type="button" className="pv-button" onClick={() => window.location.reload()}>
             {text.reload}

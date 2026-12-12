@@ -122,7 +122,7 @@ Back goes to the component that registered `ctx.onBack(handler)` last and is sti
 
 ## Main screen layout
 
-The fixed Settings dialog uses a side menu and independently scrolling pane on wide displays. Compact layouts place About after the pane. In General, `SettingRow` groups the visible label and controls and links the live explanation with `aria-describedby`. Data providers continue to use `settings/connection` ([ADR 0177](../decisions/0177-settings-in-the-studio.md)).
+The fixed Settings dialog uses a side menu and independently scrolling pane on wide displays. A dot marks the selected tab independently of keyboard focus. Compact layouts place About after the pane. In General, `SettingRow` groups the visible label and controls and links the live explanation with `aria-describedby`. Data providers continue to use `settings/connection` ([ADR 0177](../decisions/0177-settings-in-the-studio.md)).
 
 The main screen is a layout, not content ([ADR 0058](../decisions/0058-main-screen-layout-by-configuration.md)). `ui-main-screen` offers `main/menu`, `main/top-bar` and `main/tile` and places exactly what its `layout.json` names: one contribution in the menu, one in the top bar, and the tiles in order, each in a cell of a 12-column grid with its span (`data-tile`, `data-columns`). A contribution the layout does not name is not mounted; a named one whose plugin does not run, or one that renders nothing, leaves its cell `hidden`. An invalid layout fails the screen. The width of the window decides the breakpoint on the layout's root (`data-breakpoint`): `wide` from 1200 px, `medium` from 768 px (the tiles' medium spans, the menu as an icon rail), `compact` below (no top bar, the menu at the bottom, every tile 12 wide).
 

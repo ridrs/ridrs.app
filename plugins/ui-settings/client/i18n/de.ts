@@ -99,7 +99,7 @@ export const de: Messages = {
     })[status],
   riding: 'Eine Fahrt läuft: Eine neue Quelle gilt ab der nächsten Fahrt.',
   placeholder:
-    'Einheiten, Töne und Glättung werden noch nicht ausgewertet; die Fahrt bleibt bei metrischen Einheiten.',
+    'Fahrten verwenden weiterhin metrische Einheiten. Töne und Leistungsglättung sind in der Vorschau.',
   mediaPlace: {
     title: 'Heruntergeladene Medien',
     intro:

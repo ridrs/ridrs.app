@@ -98,7 +98,7 @@ export const en = {
       loading: 'Loading…',
     })[status],
   riding: 'A ride is under way: a new source applies from the next ride.',
-  placeholder: 'Units, sounds and smoothing are not read yet; the ride keeps metric units.',
+  placeholder: 'Rides still use metric units. Sounds and power smoothing are in preview.',
   mediaPlace: {
     title: 'Downloaded media',
     intro: 'Where ridrs keeps videos and music. All media moves to a new place at once; you can keep using it meanwhile.',

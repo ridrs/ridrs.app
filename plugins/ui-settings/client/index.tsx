@@ -492,10 +492,11 @@ function SettingsView({ ctx, initialTab = 'general' }: { readonly ctx: UiContext
               <CatchUpChoice ctx={ctx} />
             </section>
             <MediaPlaceSection ctx={ctx} />
-            <section className="pv-section st-card">
+            <section className="pv-section st-card" aria-labelledby="st-advanced">
               <div className="pv-row">
                 <button
                   type="button"
+                  id="st-advanced"
                   className="pv-button st-advanced"
                   aria-expanded={advanced}
                   onClick={() => setAdvanced((open) => !open)}
