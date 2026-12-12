@@ -40,6 +40,7 @@ Feature: The buttons of the controller, and where to change them
       | Right           | Right  |
       | Confirm (Enter) | A      |
       | Back (Escape)   | B      |
+      | Next step (S)   | Z      |
     And the fixed controller buttons are "Shift harder, Shift easier, ERG target: lower (left), raise (right)"
 
   Scenario: A command goes on the next button pressed, as in a game

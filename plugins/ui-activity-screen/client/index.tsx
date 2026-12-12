@@ -81,6 +81,7 @@ const CONTROLS_CSS = `
 .as-control { display: grid; place-items: center; padding: 0; border: 0;
   background: var(--ridrs-card-quiet); box-shadow: var(--ridrs-edge), var(--ridrs-shadow);
   color: var(--ridrs-text); cursor: pointer; }
+.as-controls > :empty { display: none; }
 .as-control-icon { width: 24px; height: 24px; background: currentColor;
   mask: var(--icon) center / contain no-repeat; -webkit-mask: var(--icon) center / contain no-repeat; }
 /* A screen in a dialog over the ride (ADR 0098): the kit's backdrop, frame and close (pv-dialog-*),
@@ -236,9 +237,11 @@ function ActivityScreenView({ ctx }: { readonly ctx: UiContext }) {
     if (!container) {
       return undefined;
     }
-    const count = () => setControlCount(container.children.length);
+    // A contribution that shows nothing (Next step without a workout) takes no place in the row.
+    const count = () =>
+      setControlCount([...container.children].filter((child) => child.childElementCount > 0).length);
     const observer = new MutationObserver(count);
-    observer.observe(container, { childList: true });
+    observer.observe(container, { childList: true, subtree: true });
     const release = ctx.slot('activity/control', container);
     count();
     return () => {
@@ -385,6 +388,7 @@ function ActivityScreenView({ ctx }: { readonly ctx: UiContext }) {
       <div
         ref={controls}
         data-testid="slot-activity-control"
+        className="as-controls"
         style={{
           position: 'absolute',
           bottom: BUTTON_BOTTOM,

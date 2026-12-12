@@ -160,6 +160,7 @@ export const en = {
       right: 'Right',
       confirm: 'Confirm (Enter)',
       back: 'Back (Escape)',
+      nextStep: 'Next step (S)',
     } as Record<ControllerCommand, string>,
     buttonNames: {
       left: 'Left',

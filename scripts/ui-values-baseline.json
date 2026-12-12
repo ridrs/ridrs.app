@@ -230,7 +230,7 @@
   "ui-widget-workout": {
     "hex": 41,
     "fontSize": 14,
-    "radius": 4,
+    "radius": 5,
     "role": 0
   },
   "ui-workout-chart": {

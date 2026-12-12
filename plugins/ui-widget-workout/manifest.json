@@ -16,6 +16,12 @@
         "extensionPoint": "activity/hud",
         "export": "WorkoutWidget",
         "order": 5
+      },
+      {
+        "id": "next-step",
+        "extensionPoint": "activity/control",
+        "export": "NextStepButton",
+        "order": -1
       }
     ],
     "events": {

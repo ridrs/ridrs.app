@@ -23,6 +23,8 @@ import { createRoot } from 'react-dom/client';
 import type { Messages } from './i18n/en.ts';
 import { messages } from './i18n/index.ts';
 import { isSkipStepKey } from './skip-key.ts';
+
+const SKIP = new URL('./assets/icons/skip-forward.svg', import.meta.url).href;
 import {
   clock,
   countdownAt,
@@ -683,6 +685,59 @@ function WorkoutView({ ctx }: { readonly ctx: UiContext }) {
     </>
   );
 }
+
+/**
+ * "Next step", a round control of the activity screen between Pause and Finish ride
+ * (`activity/control`, ADR 0175), drawn like them, for the arrows and Enter or the controller
+ * (AGENTS.md rule 12). It is there only while a workout runs and is not done; it asks, as S does,
+ * and the workout player decides.
+ */
+function NextStepView({ ctx }: { readonly ctx: UiContext }) {
+  const text = useMessages(ctx, messages);
+  const { ride, finished } = useWorkoutRide(ctx);
+  if (!ride || finished) return null;
+  return (
+    <button
+      type="button"
+      aria-label={text.nextStep}
+      title={text.nextStepTip}
+      data-testid="workout-next-step"
+      onClick={() => ctx.events.publish(workoutNextStepRequestedEvent, {})}
+      style={{
+        width: 56,
+        height: 56,
+        borderRadius: '50%',
+        display: 'grid',
+        placeItems: 'center',
+        padding: 0,
+        border: 0,
+        background: 'var(--ridrs-card-quiet)',
+        boxShadow: 'var(--ridrs-edge), var(--ridrs-shadow)',
+        color: 'var(--ridrs-text)',
+        cursor: 'pointer',
+      }}
+    >
+      <span
+        aria-hidden="true"
+        style={
+          {
+            width: 24,
+            height: 24,
+            background: 'currentColor',
+            mask: `url("${SKIP}") center / contain no-repeat`,
+            WebkitMask: `url("${SKIP}") center / contain no-repeat`,
+          } as CSSProperties
+        }
+      />
+    </button>
+  );
+}
+
+export const NextStepButton: UiComponent = (container, ctx) => {
+  const root = createRoot(container);
+  root.render(<NextStepView ctx={ctx} />);
+  return () => root.unmount();
+};
 
 export const WorkoutWidget: UiComponent = (container, ctx) => {
   const root = createRoot(container);

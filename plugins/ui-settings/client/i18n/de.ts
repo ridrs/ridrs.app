@@ -162,6 +162,7 @@ export const de: Messages = {
       right: 'Rechts',
       confirm: 'Bestätigen (Enter)',
       back: 'Zurück (Escape)',
+      nextStep: 'Nächster Schritt (S)',
     },
     buttonNames: {
       left: 'Links',

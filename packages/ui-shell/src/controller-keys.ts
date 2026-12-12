@@ -26,6 +26,7 @@ const KEYS: Record<ControllerCommand, string> = {
   right: 'ArrowRight',
   confirm: 'Enter',
   back: 'Escape',
+  nextStep: 's',
 };
 
 /** The arrows repeat while held, as a key does: after this long first, then at this pace. */

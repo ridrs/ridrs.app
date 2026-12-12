@@ -19,6 +19,9 @@ export const en = {
   left: (time: string) => `${time} left`,
   countdown: (seconds: number) => `Next step in ${seconds}`,
   done: 'Workout done',
+  /** The ride's round button that skips the step (ADR 0175), and its tooltip with the key. */
+  nextStep: 'Next step',
+  nextStepTip: 'Next step (S)',
   barLabel: 'Time left in the step',
   /** "Segments": the list, read out. */
   segmentsLabel: 'Segments',

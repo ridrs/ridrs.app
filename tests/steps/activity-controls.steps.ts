@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict';
 import { Then } from '@cucumber/cucumber';
-import { within } from '@testing-library/dom';
+import { waitFor, within } from '@testing-library/dom';
 import type { RidrsWorld } from '../support/world.ts';
 
 /** The custom property by which the activity screen keeps room at the bottom of its HUD. */
@@ -82,3 +82,23 @@ Then(
     );
   },
 );
+
+Then('the ride has no button {string}', async function (this: RidrsWorld, name: string) {
+  await within(ui(this)).findByRole('button', { name: 'Finish ride' });
+  await waitFor(() => {
+    assert.equal(within(ui(this)).queryByRole('button', { name }), null, `"${name}" is there`);
+  });
+});
+
+/** No contributed control shows: the row closes up, Pause one button from Finish ride. */
+Then('Pause stands right beside Finish ride', async function (this: RidrsWorld) {
+  const pause = placed(await within(ui(this)).findByRole('button', { name: 'Pause' }));
+  const finish = placed(within(ui(this)).getByRole('button', { name: 'Finish ride' }));
+  await waitFor(() => {
+    assert.equal(
+      px(pause.style.right) - px(finish.style.right),
+      72,
+      `Pause at ${pause.style.right}`,
+    );
+  });
+});

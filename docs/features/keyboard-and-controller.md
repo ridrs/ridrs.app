@@ -9,7 +9,7 @@
   - choosing the bicycle, the route and the workout;
   - starting, riding, pausing, continuing an interrupted ride;
   - finishing, the debriefing, saving and uploading.
-- **Or with the controller on the handlebar.** The d-pad moves, A confirms, B goes back. The buttons can be rebound in the settings, as in a game.
+- **Or with the controller on the handlebar.** The d-pad moves, A confirms, B goes back, Z skips the step of a workout. The buttons can be rebound in the settings, as in a game.
 - **The focus is always visible, and nothing else looks focused.** One ring, the same on every screen. A toggle that is on is filled, never ringed, so "on" is never mistaken for "here".
 - **Arrows go where the eye goes.** On a grid of routes, Down goes to the card below, not to the next one in the list.
 - **The mouse gets out of the way.** In fullscreen the pointer hides after 2.5 s, and at once when a key or a button is pressed.
@@ -37,7 +37,7 @@
 - **Back is a stack:** each screen decides what Back means. During a ride, Back never finishes the ride; it offers Finish ride.
 
 **The controller becomes keys** ([ADR 0098](../decisions/0098-controller-buttons-as-keys.md)):
-- Six commands (up, down, left, right, confirm, back) are bound to buttons, not keys. Every command has exactly one button, and binding a taken button swaps the two.
+- Seven commands (up, down, left, right, confirm, back, and next step, which presses S: [ADR 0175](../decisions/0175-s-skips-the-workout-step.md)) are bound to buttons, not keys. Every command has exactly one button, and binding a taken button swaps the two. Bindings kept before a command existed get it on its default button, or the first free one.
 - Shift, power-up and on/off buttons keep their ride functions and cannot be bound, so a binding never shifts a gear or changes the ERG target by surprise.
 - The shell turns a button press into the bound key on the focused element. A component can take the press first.
 - The bindings are app state, not part of the ride, so they are not recorded.
@@ -47,7 +47,7 @@
 ## Measured
 
 - **Ride-path scenarios use the keyboard alone:** the device setup, Back during a ride, the focus staying put when a control disappears, and "Connect does not turn into Remove under the focus" (`tests/features/ui/keyboard-navigation.feature`, `ride-controls-keyboard.feature`).
-- **The controller:** the d-pad moves, A activates, B goes back; rebinding, swapping and the buttons that cannot be taken (`controller-bindings.feature`).
+- **The controller:** the d-pad moves, A activates, B goes back, Z skips a workout step (`workout-skip-step-key.feature`); rebinding, swapping and the buttons that cannot be taken (`controller-bindings.feature`).
 - **Modality and spatial navigation** have scenarios of their own (`input-modality-and-navigation.feature`).
 - **In the real app,** the debug bridge judges the geometry: cut-off text, overlap, targets under 24 px and contrast ([debugging](../agents/debugging.md)).
 

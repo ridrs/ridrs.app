@@ -20,6 +20,8 @@ export const de: Messages = {
   left: (time: string) => `noch ${time}`,
   countdown: (seconds: number) => `Nächster Schritt in ${seconds}`,
   done: 'Workout geschafft',
+  nextStep: 'Nächster Schritt',
+  nextStepTip: 'Nächster Schritt (S)',
   barLabel: 'Restzeit im Schritt',
   /** "Segments": the list, read out. */
   segmentsLabel: 'Segmente',

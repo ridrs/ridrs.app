@@ -7,9 +7,18 @@ import { defineService } from './services.ts';
 
 /**
  * What a controller button can stand for in the user interface (ADR 0098): the arrow keys, Enter
- * and Back, which make every screen of the ride path usable (AGENTS.md rule 12).
+ * and Back, which make every screen of the ride path usable (AGENTS.md rule 12), and S, which
+ * skips the step of a workout during a ride (ADR 0175).
  */
-export const CONTROLLER_COMMANDS = ['up', 'down', 'left', 'right', 'confirm', 'back'] as const;
+export const CONTROLLER_COMMANDS = [
+  'up',
+  'down',
+  'left',
+  'right',
+  'confirm',
+  'back',
+  'nextStep',
+] as const;
 
 export const controllerCommandSchema = z.enum(CONTROLLER_COMMANDS);
 
@@ -35,8 +44,37 @@ export const bindableControllerButtonSchema = z.enum(BINDABLE_CONTROLLER_BUTTONS
 
 export type BindableControllerButton = z.infer<typeof bindableControllerButtonSchema>;
 
+/**
+ * Bindings kept before a command existed lack it (ADR 0175: `nextStep`): it gets its default
+ * button, or the first button no other command has, so kept bindings stay valid.
+ */
+function withNewCommands(value: unknown): unknown {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return value;
+  const bindings = { ...(value as Record<string, unknown>) };
+  for (const command of CONTROLLER_COMMANDS) {
+    if (command in bindings) continue;
+    const taken = new Set(Object.values(bindings));
+    const free = [DEFAULT_CONTROLLER_BUTTON[command], ...BINDABLE_CONTROLLER_BUTTONS].find(
+      (button) => !taken.has(button),
+    );
+    if (free) bindings[command] = free;
+  }
+  return bindings;
+}
+
+/** As a Zwift Ride is used everywhere: the d-pad moves, A confirms, B goes back, Z skips a step. */
+const DEFAULT_CONTROLLER_BUTTON = {
+  up: 'up',
+  down: 'down',
+  left: 'left',
+  right: 'right',
+  confirm: 'a',
+  back: 'b',
+  nextStep: 'z',
+} as const satisfies Record<ControllerCommand, BindableControllerButton>;
+
 /** The button of each command; no two commands share one. */
-export const controllerBindingsSchema = z
+const strictBindingsSchema = z
   .object(
     Object.fromEntries(
       CONTROLLER_COMMANDS.map((c) => [c, bindableControllerButtonSchema]),
@@ -47,17 +85,12 @@ export const controllerBindingsSchema = z
     message: 'Two commands share a button',
   });
 
-export type ControllerBindings = z.infer<typeof controllerBindingsSchema>;
+/** The button of each command; no two commands share one. Kept bindings get new commands. */
+export const controllerBindingsSchema = z.preprocess(withNewCommands, strictBindingsSchema);
 
-/** As a Zwift Ride is used everywhere: the d-pad moves, A confirms, B goes back. */
-export const DEFAULT_CONTROLLER_BINDINGS: ControllerBindings = {
-  up: 'up',
-  down: 'down',
-  left: 'left',
-  right: 'right',
-  confirm: 'a',
-  back: 'b',
-};
+export type ControllerBindings = z.infer<typeof strictBindingsSchema>;
+
+export const DEFAULT_CONTROLLER_BINDINGS: ControllerBindings = DEFAULT_CONTROLLER_BUTTON;
 
 /** The one key of `controller.bindings`: one set of bindings for every controller. */
 export const CONTROLLER_BINDINGS_KEY = 'controller';
