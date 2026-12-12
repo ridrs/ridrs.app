@@ -249,7 +249,9 @@ async function payload(id) {
   // An `uncertain` verdict passes only when the frames place the whole drive (user decision 2026-12-12): every spot correct or
   // correct_uncertain (none wrong, none unclear), a control spot correct, start, turn and end viewed. The verdict item is then
   // overridden with that note, which goes into the payload's checklist.
-  const vw = sq.viewed ?? {}, overrides = {};
+  // Editor overrides (user decision 2026-12-12): scenic-qc.json may carry `overrides: { <check id>: "<note>" }` for a blocking QC
+  // check the maintainer accepted in the chat, as an editor does in the app's checklist. Only the maintainer's yes puts a note there.
+  const vw = sq.viewed ?? {}, overrides = Object.fromEntries(Object.entries(sq.overrides ?? {}).filter(([k, n]) => k !== 'verdict' && String(n ?? '').trim()));
   if (rp.verdict !== 'confident') {
     const unclear = verdicts.filter((v) => v.verdict === 'unclear');
     const placed = rp.verdict === 'uncertain' && !wrong.length && !unclear.length && !unchecked.length && okControls.length && vw.start && vw.turn && vw.end;

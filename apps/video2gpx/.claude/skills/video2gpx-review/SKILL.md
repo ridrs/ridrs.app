@@ -77,7 +77,8 @@ Paths used below:
 - **No silent overrides.** The skill never overrides a blocking QC check, and never replaces the Scenic route with the video2gpx
   line. Those are editor decisions: report them instead. Two exceptions, set by the user (2026-12-12) and applied only by
   `scenic.mjs`: an `uncertain` verdict when the frames place the drive unambiguously (W4), and `outside_bbox=1` for points inside a
-  search frame widened with `prepare --grow-km/--bbox` (W2).
+  search frame widened with `prepare --grow-km/--bbox` (W2). Any other blocking check is overridden only after the user's yes in the
+  chat for that video, as an editor note in `scenic-qc.json` (W3).
 - **Questions to the user come with exactly one video link** (user decision, 2026-11-24). Whenever you ask the user something about
   the video (a spot, a verdict, whether to accept a deviation, a hint), give exactly one YouTube link that opens at the second in
   question: `https://www.youtube.com/watch?v=<id>&t=<seconds>s` (whole seconds, a little before the event so it can be seen
@@ -375,6 +376,9 @@ Write `review/scenic-qc.json`:
 An entry in `viewed` is what the frames showed, never a placeholder; leave it out (empty) when that part could not be confirmed.
 `cuts_checked` lists the start of each piece after a scene cut that was checked in the frames (needed when the video has cuts).
 Optional `t_start` / `t_end` replace the first and last driving second when the default is wrong (an outro that is not driving).
+Optional `overrides` (`{"coverage": "<note>"}`, keyed by the id of an app checklist item) overrides that blocking check with the note,
+as an editor does in the app. Write one only after the user said yes for this video in the chat, and say in the note why and that the
+user approved it (user decision 2026-12-12: coverage below 90 % with every spot correct). The verdict item is not set this way.
 
 Then call `app_project.py <id>` again: the app project's Atlas checklist now shows these ticks for this result.
 
@@ -396,8 +400,8 @@ It writes the payload only when all of these hold:
   Then the verdict item is overridden with that note in the payload's checklist (user decision 2026-12-12);
 - no spot is `wrong`, every spot is judged, and at least one control spot is `correct`;
 - at most 5 position jumps without a detected cut (`atlas.jumpCuts`; they go into the payload as cuts);
-- every blocking check of the app's list is green: coverage ≥ 90 % with no gap > 60 s, start/end inside the route, every cut piece
-  checked, start/turn/end viewed;
+- every blocking check of the app's list is green or overridden by a note in `scenic-qc.json`: coverage ≥ 90 % with no gap > 60 s,
+  start/end inside the route, every cut piece checked, start/turn/end viewed;
 - the Scenic would accept it: id, strictly increasing time, speeds ≤ 252 km/h outside cuts, every point inside the job's search frame,
   ≤ 14,400 points, ≤ 1.5 MB. Points outside the job's frame pass only inside the frame widened by `prepare` (`scenic/frame.json`).
 
