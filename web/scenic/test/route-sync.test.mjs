@@ -2,7 +2,7 @@
 // node --test test/ — anchor interpolation, sync track building, level rules and Prüfmodus (site/lib/route-sync.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { kmAlong, project, pointAt, buildTrack, anchorLevel, trackAt, checkPoints, evaluateReview, speedModel, LOC_RULES } from '../site/lib/route-sync.js';
+import { kmAlong, project, pointAt, buildTrack, anchorLevel, trackAt, secondAtKm, checkPoints, evaluateReview, speedModel, LOC_RULES } from '../site/lib/route-sync.js';
 
 // Straight line along the equator, 0.1° = 11.132 km, a vertex every ~111 m.
 const LINE = Array.from({ length: 101 }, (_, i) => [i * 0.001, 0]);
@@ -98,4 +98,15 @@ test('Prüfmodus: at least 10 check points; 25 m along the road passes, more fai
   const wrong = evaluateReview({ line: LINE, track, points: pts.map((t, i) => ({ t, wrong_road: i === 0 })) });
   assert.equal(wrong.passed, false);
   assert.equal(evaluateReview({ line: LINE, track, points: pts.slice(0, 5).map((t) => ({ t })) }).passed, false); // too few points
+});
+
+test('secondAtKm: video second at a km along a track, the first one on a stop, clamped at the ends', () => {
+  // km 0 at 10 s, km 1 at 20 s, stop until 30 s, km 2 at 40 s.
+  const t = [10, 20, 30, 40], kms = [0, 1, 1, 2];
+  assert.equal(secondAtKm(t, kms, 0), 10);
+  assert.equal(secondAtKm(t, kms, 0.5), 15);
+  assert.equal(secondAtKm(t, kms, 1), 20);
+  assert.equal(secondAtKm(t, kms, 1.5), 35);
+  assert.equal(secondAtKm(t, kms, -1), 10);
+  assert.equal(secondAtKm(t, kms, 9), 40);
 });

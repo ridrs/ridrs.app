@@ -132,7 +132,7 @@ const climbMarks = (climbs, X, Y) => climbs.map((c) => {
   const label = climbText(c);
   return `<span class="climb-mark" role="img" title="${label}" aria-label="${label}" style="left:${((X(c.end / 1000) / PW) * 100).toFixed(2)}%;top:${((Y(c.summit) / PH) * 100).toFixed(2)}%">${esc(c.category)}</span>`;
 }).join('');
-// onSeek(km, total): a click or drag on the chart seeks (the route dialog); without it the chart only shows the position on hover.
+// onSeek(km, total, done): a click or drag on the chart seeks (the route dialog, the video dialog); without it the chart only shows the position on hover.
 function mountProfile(box, p, line, climbs = [], { onSeek = null } = {}) {
   const { kmMax, X, Y, svg } = profileSvg(p);
   // Summits beyond the chart (a climb measured on another track) are left out rather than drawn at its edge.
@@ -584,7 +584,9 @@ async function openVideo(id, start = 0, { stack = null, route = null } = {}) {
   }
   let line = v.route?.line?.map(([la, lo]) => [lo, la]);
   const pbox = body.querySelector('#profile');
-  profileCtl = pbox ? mountProfile(pbox, elevation.profile, line, v.climbs ?? []) : null;
+  // A click or drag on the profile seeks the video, like dragging its pointer on the map (once the video and its track are loaded).
+  profileCtl = pbox ? mountProfile(pbox, elevation.profile, line, v.climbs ?? [],
+    { onSeek: player ? (k, kmMax, done) => player?.scrubShare(k / (kmMax || 1), done) : null }) : null;
   if (!line && v.sync) line = (await fetch(v.sync.path).then((x) => x.json())).c;
   if (current !== id) return;
   if (line) drawRoute(line);

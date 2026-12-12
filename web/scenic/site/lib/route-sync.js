@@ -201,6 +201,20 @@ export function trackAt(track, s) {
 }
 
 /**
+ * Video second at which a track first reaches `km` (kms: cumulative km per track point, never falling), interpolated;
+ * clamped to the track's first and last second. Seeking from the elevation profile (site/player.js scrubShare) uses it.
+ */
+export function secondAtKm(t, kms, km) {
+  const n = t.length - 1;
+  if (km <= kms[0]) return t[0];
+  if (km >= kms[n]) return t[n];
+  let lo = 0, hi = n;
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (kms[mid] < km) lo = mid; else hi = mid; }
+  const f = (km - kms[lo]) / (kms[hi] - kms[lo]);
+  return t[lo] + f * (t[hi] - t[lo]);
+}
+
+/**
  * Check points for the Prüfmodus (concept 2.5): evenly over the track time, at least 10 (one per 3 minutes,
  * up to 20), plus up to 6 hairpins (curve radius under 30 m on the route). Junctions are not in the data yet.
  * @returns {number[]} video seconds, sorted

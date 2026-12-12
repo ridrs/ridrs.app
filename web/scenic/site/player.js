@@ -10,6 +10,7 @@
 // To be moved into a shared package with catalog-web once both are stable.
 import { Marker } from './vendor/maplibre-gl/maplibre-gl.mjs';
 import { t, num } from './i18n.js';
+import { secondAtKm } from './lib/route-sync.js';
 
 const km1 = (x) => num(x, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
@@ -127,7 +128,7 @@ export function ytPlayer(host, { videoId, start = 0, muted = false, controls = t
  * (youtube-nocookie.com) and, when `syncUrl` is given, a draggable pointer on `map`.
  * @param {{videoId: string, syncUrl?: string, track?: {t:number[], c:number[][]}, start?: number, readout?: HTMLElement, consent?: boolean,
  *   onTime?: (s:number, km:number, totalKm:number)=>void, onReady?: () => void}} opts
- * @returns {{destroy: () => void, seek: (s:number) => void, setTrack: (tr: object|null) => void, time: () => number, pause: () => void, play: () => void}}
+ * @returns {{destroy: () => void, seek: (s:number) => void, scrubShare: (f:number, done:boolean) => void, setTrack: (tr: object|null) => void, time: () => number, pause: () => void, play: () => void}}
  */
 export function mountPlayer(map, slot, { videoId, syncUrl, track: givenTrack = null, start = 0, readout, consent = true, onTime = () => {}, onReady = () => {} }) {
   let alive = true, yt = null, track = null, kms = null, dragging = false, raf = 0;
@@ -162,6 +163,16 @@ export function mountPlayer(map, slot, { videoId, syncUrl, track: givenTrack = n
   pointer.on('dragstart', () => { dragging = true; });
   pointer.on('drag', () => { const i = nearestIndex(track.c, pointer.getLngLat().toArray()); pointer.setLngLat(track.c[i]); show(track.t[i]); });
   pointer.on('dragend', () => { dragging = false; seek(track.t[nearestIndex(track.c, pointer.getLngLat().toArray())]); });
+  // From the elevation profile: `f` is the share (0–1) of the track's length, as the profile draws the position.
+  // While `done` is false the pointer and the readout follow it, on release the video seeks there.
+  // Without a track (no sync, or the video not loaded yet) it does nothing.
+  const scrubShare = (f, done) => {
+    if (!track) return;
+    const s = secondAtKm(track.t, kms, f * kms.at(-1));
+    dragging = !done;
+    show(s);
+    if (done) seek(s);
+  };
 
   let started = false;
   const setTrack = (tr) => {
@@ -192,7 +203,7 @@ export function mountPlayer(map, slot, { videoId, syncUrl, track: givenTrack = n
   else load();
 
   return {
-    seek, setTrack,
+    seek, setTrack, scrubShare,
     time,
     pause: () => yt?.pause(),
     play: () => yt?.play(),
