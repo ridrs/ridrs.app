@@ -8,6 +8,7 @@ import {
   athleteProfileState,
   dataSourceState,
   type EventDefinition,
+  listedOffers,
   type MetricReading,
   metricHeartRateEvent,
   metricPowerEvent,
@@ -1077,7 +1078,7 @@ export function RideMenu({
   useEffect(() => ctx.onBack(() => back.current()), [ctx]);
 
   const choiceAthlete = useMemo(() => resolveAthlete(profiles, sources, rideFtp), [profiles, sources, rideFtp]);
-  const sortedOffers = useMemo(() => [...offers.values()].sort((a, b) => a.title.localeCompare(b.title)), [offers]);
+  const sortedOffers = useMemo(() => listedOffers(offers.values()).sort((a, b) => a.title.localeCompare(b.title)), [offers]);
   const activeOffer = useMemo(() => offerOf(world, offers.values()), [world, offers]);
   const chartAthlete = useMemo<ChartInput['athlete']>(
     () => ({

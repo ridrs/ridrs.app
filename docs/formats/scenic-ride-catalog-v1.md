@@ -6,7 +6,7 @@ The video routes that ridrs Scenic (`web/scenic`, served under ridrs.app/scenic)
 
 - **Request:** `GET <scenic>/api/ride/v1/catalog.json`, e.g. `https://ridrs.app/scenic/api/ride/v1/catalog.json`.
 - **Caching:** the answer carries an `ETag` (a hash of the body) and `Cache-Control: public, max-age=600`. A request with `If-None-Match` set to the current tag gets `304 Not Modified` without a body.
-- **Visibility:** an entry is listed only while it is visible on the public site (published in the admin, not hidden). An entry that disappears from the list was withdrawn; a client keeps a route it already downloaded.
+- **Visibility:** an entry is listed only while it is visible on the public site (published in the admin, not hidden). An entry that disappears from the list was withdrawn; a client keeps a route it already downloaded. A video published only for routes ([ADR 0176](../decisions/0176-videos-published-only-for-routes.md)) is never in `routes`: it is in `track_videos` while one of `tracks` rides it.
 - **URLs** are absolute. Files of Scenic carry `?h=<first 12 hex digits of their SHA-256>`, so a changed file gets a new URL.
 - **Example:** `web/scenic/test/fixtures/ride-catalog/catalog.example.json`, the answer for the test catalog in `web/scenic/test/fixtures/vangestel/`; Scenic's tests check that the worker answers exactly that.
 
@@ -18,7 +18,8 @@ The video routes that ridrs Scenic (`web/scenic`, served under ridrs.app/scenic)
   "version": 1,
   "sources": { "<source id>": { "name": "…", "author": "…", "url": "…", "license": { "id": "CC-BY-NC-SA-4.0", "name": "…", "url": "…" } } },
   "routes": [ { … } ],
-  "tracks": [ { … } ]
+  "tracks": [ { … } ],
+  "track_videos": [ { … } ]
 }
 ```
 
@@ -64,8 +65,12 @@ Routes the editors uploaded as GPX in Scenic's admin (tab „Routen“), not tie
 | `ascent` | number | m climbed over the whole GPX (ups of at least 3 m). |
 | `sparkline` | number[] | 100 elevations in m, evenly spaced from start to end. |
 | `climbs` | object[] | Categorised climbs (ADR 0070) as for `routes`, computed from the route's profile, without names. |
-| `segments` | object[] | The route from 0 to `distance` in stretches, in order and without gaps: `from_m`, `to_m`, `video` (a `routes` id, or `null` for a stretch without video), for a video `t_from_s` and `t_to_s` (its seconds at both ends), and `at` (`[lon, lat]` where the stretch starts, for projecting it onto the GPX exactly; the m are scaled from the editors' line). An assigned video that is not among `routes`, or has no seconds at both ends, is a stretch without video; neighbouring ones are one. |
+| `segments` | object[] | The route from 0 to `distance` in stretches, in order and without gaps: `from_m`, `to_m`, `video` (a `routes` or `track_videos` id, or `null` for a stretch without video), for a video `t_from_s` and `t_to_s` (its seconds at both ends), and `at` (`[lon, lat]` where the stretch starts, for projecting it onto the GPX exactly; the m are scaled from the editors' line). An assigned video that is not among `routes` or `track_videos`, or has no seconds at both ends, is a stretch without video; neighbouring ones are one. |
 | `videos` | number | Different videos among `segments`. |
 | `video_share` | number | Share of `distance` with a video, 0 to 1. |
 | `attribution` | string, optional | The GPX's own `<metadata><desc>`: where its line and heights come from. A client that shows the route shows it with the route's details. |
 | `download` | object | The GPX: `kind` `ridrs-route`, `url` (`api/tracks/<number>/route.gpx?h=…`), `format` `gpx`, `size` (bytes), `sha256` (hex). Optional `terrain` (added on 2026-12-10 without a new version): the terrain around the route ([ridrs-route-terrain-v1](ridrs-route-terrain-v1.md), ADR 0163), downloaded with the GPX as `terrain.pmtiles` beside it: `url` (`api/tracks/<number>/terrain.pmtiles?h=…`, also served from a byte on), `format` `ridrs-route-terrain`, `size` (bytes), `sha256` (hex), `zooms` (coarse to fine) and `attribution` (its sources' attributions, joined by ` · `; a client shows them with the route). |
+
+### `track_videos[]`
+
+Videos the editors published only for routes ([ADR 0176](../decisions/0176-videos-published-only-for-routes.md)): they play along the stretches of `tracks` they are assigned to and are no routes of their own. Each has the shape of a `routes` entry and is listed only while one of `tracks` names it in its `segments`, in the order of their ids. Added on 2026-12-12 without a new version, always there (empty without such videos): a client that does not know the field sees their stretches as stretches without video. A client downloads them with the route that rides them and lists them nowhere as routes of their own.

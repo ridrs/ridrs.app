@@ -134,5 +134,10 @@ export function rideCatalog(rows, site, videos = [], tracks = []) {
     return route;
   });
   const all = [...routes, ...videos.map((r) => youtubeRoute(r, site))].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  return { format: 'ridrs-scenic-ride-catalog', version: 1, sources, routes: all, tracks };
+  // A video published only for routes (site_published 2, ADR 0176) is no route of its own: it goes to `track_videos`, and only while
+  // one of the listed tracks rides it.
+  const routeOnly = new Set([...rows, ...videos].filter((r) => r.site_published === 2).map((r) => r.video_id));
+  const ridden = new Set(tracks.flatMap((t) => t.segments.map((x) => x.video).filter(Boolean)));
+  return { format: 'ridrs-scenic-ride-catalog', version: 1, sources, routes: all.filter((r) => !routeOnly.has(r.id)), tracks,
+    track_videos: all.filter((r) => routeOnly.has(r.id) && ridden.has(r.id)) };
 }

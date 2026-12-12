@@ -81,3 +81,20 @@ Feature: Routes of ridrs Scenic ridden by their GPX
     Then the route offer "video-source-scenic/track-1" is "failed"
     And the route folder "video-source-scenic/track-1" holds no GPX
     And the route folder "video-source-scenic/track-1" holds no terrain
+
+  # A video published only for routes (ADR 0176): ridrs Scenic lists it in the catalog's
+  # `track_videos`, not in `routes`. It comes with its route like any video of a route, but it is
+  # no route of its own: its offer says so, and the app lists it nowhere.
+  Scenario: A video published only for routes is offered for its route, not as a route of its own
+    Given ridrs Scenic publishes "vg-col-de-pennes" only for routes
+    When the host has started
+    Then the video source "video-source-scenic" offers 24 routes
+    And the route offer "video-source-scenic/vg-col-de-pennes" is offered only for routes
+    And the route offer "video-source-scenic/vg-cdp-aucelon-roanne" is offered as a route of its own
+
+  Scenario: A video published only for routes comes with the download of its route
+    Given ridrs Scenic publishes "vg-col-de-pennes" only for routes
+    And the host has started
+    When the UI bridge calls "route.fetch" with '{"key":"video-source-scenic/track-1"}'
+    Then the route offer "video-source-scenic/track-1" is "ready"
+    And the route offer "video-source-scenic/vg-col-de-pennes" is "ready"

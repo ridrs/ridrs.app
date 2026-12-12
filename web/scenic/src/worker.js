@@ -36,7 +36,13 @@ import { vote } from './wishlist.js';
 import { catalogTracks, publicGpx, publicTerrain, publicTracks, publicTrack } from './tracks.js';
 
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8' };
-const VISIBLE = "v.site_published = 1 AND v.hidden = 0 AND (v.status IS NULL OR v.status = 'public') AND NOT EXISTS (SELECT 1 FROM channel_optout o WHERE o.channel_id = v.channel_id)";
+// video.site_published: 0 = not published, 1 = published, 2 = published only for routes (ADR 0176): such a video plays where a
+// published route rides it (route dialog, the app's tracks) and is nowhere a video of its own (map, lines, search, dialog, GPX).
+const SHOWN = "v.hidden = 0 AND (v.status IS NULL OR v.status = 'public') AND NOT EXISTS (SELECT 1 FROM channel_optout o WHERE o.channel_id = v.channel_id)";
+const VISIBLE = `v.site_published = 1 AND ${SHOWN}`;
+/** Visible, or published only for routes and assigned to a published route: what a route needs of a video. */
+const IN_ROUTE = `(v.site_published = 1 OR (v.site_published = 2 AND EXISTS (SELECT 1 FROM track_video tv JOIN track tr ON tr.track_id = tv.track_id
+  WHERE tv.video_id = v.video_id AND tr.published = 1))) AND ${SHOWN}`;
 const ID = VIDEO_ID;
 
 const json = (data, { status = 200, maxAge = 300 } = {}) =>
@@ -227,11 +233,11 @@ async function reindex(env, videoIds, channelIds) {
 }
 
 /** Is the video publicly visible? (for the static per-video assets) */
-const isVisible = (env, id) => env.DB.prepare(`SELECT 1 AS ok FROM video v WHERE v.video_id = ?1 AND ${VISIBLE}`).bind(id).first();
+const isVisible = (env, id, where = VISIBLE) => env.DB.prepare(`SELECT 1 AS ok FROM video v WHERE v.video_id = ?1 AND ${where}`).bind(id).first();
 
-/** A static per-video asset (gpx/<id>.gpx, sync/<id>.json) of the build, only for a visible video. */
-async function videoAsset(env, request, id) {
-  if (!ID.test(id) || !(await isVisible(env, id))) return new Response('Not found', { status: 404 });
+/** A static per-video asset (gpx/<id>.gpx, sync/<id>.json, vg/<slug>/…) of the build, only for a visible video (`where`). */
+async function videoAsset(env, request, id, where = VISIBLE) {
+  if (!ID.test(id) || !(await isVisible(env, id, where))) return new Response('Not found', { status: 404 });
   return env.ASSETS.fetch(request);
 }
 
@@ -247,7 +253,7 @@ const LEVEL_NAME = { 1: 'Verifiziert', 2: 'Verankert', 3: 'Geschätzt synchron' 
 /** Track computed from manual anchors (D1 sync_track). */
 async function syncJson(env, id) {
   if (!ID.test(id)) return json({ error: 'bad id' }, { status: 400 });
-  const r = await env.DB.prepare(`SELECT t.json, t.hash FROM sync_track t JOIN video v ON v.video_id = t.video_id WHERE t.video_id = ?1 AND ${VISIBLE}`).bind(id).first();
+  const r = await env.DB.prepare(`SELECT t.json, t.hash FROM sync_track t JOIN video v ON v.video_id = t.video_id WHERE t.video_id = ?1 AND ${IN_ROUTE}`).bind(id).first();
   if (!r) return json({ error: 'not found' }, { status: 404 });
   return new Response(r.json, { headers: { ...JSON_HEADERS, 'cache-control': 'public, max-age=300', etag: `"${r.hash}"` } });
 }
@@ -285,7 +291,7 @@ async function video2gpxJob(env, id, origin) {
 async function packageResponse(env, id, request) {
   if (!ID.test(id)) return json({ error: 'bad id' }, { status: 400 });
   const row = await env.DB.prepare(`SELECT p.package, p.overlay, p.page_url, v.title, s.name AS source_name, s.author, s.license_name, s.license_url
-    FROM ride_package p JOIN video v ON v.video_id = p.video_id LEFT JOIN source s ON s.source_id = v.source WHERE p.video_id = ?1 AND ${VISIBLE}`).bind(id).first();
+    FROM ride_package p JOIN video v ON v.video_id = p.video_id LEFT JOIN source s ON s.source_id = v.source WHERE p.video_id = ?1 AND ${IN_ROUTE}`).bind(id).first();
   if (!row) return json({ error: 'not found' }, { status: 404 });
   const zip = await packageZip(env, row, `${new URL(request.url).origin}${basePath(env)}/vg/${slugOf(id)}`);
   return new Response(zip, { headers: { 'content-type': 'application/zip', 'content-disposition': `attachment; filename="${slugOf(id)}.zip"`,
@@ -294,19 +300,20 @@ async function packageResponse(env, id, request) {
 
 /** The ride catalog of the app, with an ETag of its body (304 for a client that has it). */
 async function rideCatalogResponse(env, request, site) {
-  const { results } = await env.DB.prepare(`SELECT v.video_id, v.title, v.country, v.duration_s, v.source, p.*, s.name AS source_name, s.author,
+  // Videos published only for routes come too while a published route rides them: `track_videos`, not `routes` (ADR 0176).
+  const { results } = await env.DB.prepare(`SELECT v.video_id, v.title, v.country, v.duration_s, v.source, v.site_published, p.*, s.name AS source_name, s.author,
       s.url AS source_url, s.license_id, s.license_name, s.license_url, ${AI_PICTURES}
-    FROM ride_package p JOIN video v ON v.video_id = p.video_id LEFT JOIN source s ON s.source_id = v.source WHERE ${VISIBLE} ORDER BY v.video_id`).all();
+    FROM ride_package p JOIN video v ON v.video_id = p.video_id LEFT JOIN source s ON s.source_id = v.source WHERE ${IN_ROUTE} ORDER BY v.video_id`).all();
   // YouTube videos with an Incyclist package (from level MIN_LEVEL) and elevations, from their synced track or their
   // route's profile: the YouTube downloader of the app fetches the package and the video (ridrs_app ADR 0105).
-  const { results: candidates } = await env.DB.prepare(`SELECT v.video_id, v.title, v.place, v.country, v.duration_s, v.source,
+  const { results: candidates } = await env.DB.prepare(`SELECT v.video_id, v.title, v.place, v.country, v.duration_s, v.source, v.site_published,
       c.name AS channel, t.fps, t.bitrate_kbps, r.distance_km, r.ascent_m, r.profile, rs.method AS sync_method,
       rs.path AS sync_path, rs.hash AS sync_hash, s.name AS source_name, s.author, s.url AS source_url, s.license_id, s.license_name, s.license_url,
       (SELECT i.image_id FROM video_image i WHERE i.video_id = v.video_id AND i.role = 'preview' ORDER BY i.is_primary DESC, i.uploaded_at DESC LIMIT 1) AS image_id, ${AI_PICTURES}
     FROM video v JOIN localization l ON l.video_id = v.video_id LEFT JOIN route r ON r.video_id = v.video_id
     LEFT JOIN route_sync rs ON rs.video_id = v.video_id LEFT JOIN channel c ON c.channel_id = v.channel_id
     LEFT JOIN video_tech t ON t.video_id = v.video_id LEFT JOIN source s ON s.source_id = v.source
-    WHERE ${VISIBLE} AND v.source = 'youtube' AND l.loc_level <= ?1 AND v.duration_s > 0
+    WHERE ${IN_ROUTE} AND v.source = 'youtube' AND l.loc_level <= ?1 AND v.duration_s > 0
       AND (rs.video_id IS NOT NULL OR (r.profile IS NOT NULL AND r.distance_km > 0)) ORDER BY v.video_id`).bind(MIN_LEVEL).all();
   const videos = [], approved = await approvedClimbs(env);
   for (const row of candidates) {
@@ -328,7 +335,7 @@ async function rideCatalogResponse(env, request, site) {
 /** A picture of a visible video. Whoever links to one that AI made labels it: the dialog and the app (ADR 0133). */
 async function imageResponse(env, iid) {
   if (!/^[0-9a-f]{24}$/.test(iid) || !env.IMAGES) return json({ error: 'not found' }, { status: 404 });
-  const img = await env.DB.prepare(`SELECT i.r2_key, i.mime FROM video_image i JOIN video v ON v.video_id = i.video_id WHERE i.image_id = ?1 AND ${VISIBLE}`).bind(iid).first();
+  const img = await env.DB.prepare(`SELECT i.r2_key, i.mime FROM video_image i JOIN video v ON v.video_id = i.video_id WHERE i.image_id = ?1 AND ${IN_ROUTE}`).bind(iid).first();
   const obj = img && (await env.IMAGES.get(img.r2_key));
   if (!obj) return json({ error: 'not found' }, { status: 404 });
   return new Response(obj.body, { headers: { 'content-type': img.mime, 'cache-control': 'public, max-age=86400, immutable' } });
@@ -338,7 +345,7 @@ async function imageResponse(env, iid) {
 async function incyclist(env, id, request, ctx) {
   if (!ID.test(id)) return json({ error: 'bad id' }, { status: 400 });
   const origin = new URL(request.url).origin + basePath(env);
-  const v = await env.DB.prepare(`SELECT v.video_id, v.title, v.place, v.region, v.country, v.duration_s, v.position_exact FROM video v WHERE v.video_id = ?1 AND ${VISIBLE}`).bind(id).first();
+  const v = await env.DB.prepare(`SELECT v.video_id, v.title, v.place, v.region, v.country, v.duration_s, v.position_exact FROM video v WHERE v.video_id = ?1 AND ${IN_ROUTE}`).bind(id).first();
   if (!v) return json({ error: 'not found' }, { status: 404 });
   const [loc, sync, route, tech, img] = await env.DB.batch([
     env.DB.prepare('SELECT loc_level FROM localization WHERE video_id = ?1').bind(id),
@@ -417,7 +424,7 @@ export default {
       if (request.method !== 'GET' && request.method !== 'HEAD') return json({ error: 'method not allowed' }, { status: 405 });
       if (p === '/api/points') return await points(env);
       if (p === '/api/tracks') return json(await publicTracks(env), { maxAge: 120 });
-      if ((m0 = /^\/api\/tracks\/(\d+)$/.exec(p))) { const t = await publicTrack(env, m0[1], VISIBLE); return t ? json(t) : json({ error: 'not found' }, { status: 404 }); }
+      if ((m0 = /^\/api\/tracks\/(\d+)$/.exec(p))) { const t = await publicTrack(env, m0[1], IN_ROUTE); return t ? json(t) : json({ error: 'not found' }, { status: 404 }); }
       if ((m0 = /^\/api\/tracks\/(\d+)\/route\.gpx$/.exec(p))) {
         const g = await publicGpx(env, m0[1]);
         return g ? new Response(g.body, { headers: { 'content-type': 'application/gpx+xml', 'cache-control': 'public, max-age=86400, immutable',
@@ -438,9 +445,10 @@ export default {
       if ((m = /^\/api\/images\/([\w-]+)$/.exec(p))) return await imageResponse(env, m[1]);
       if (p.startsWith('/api/')) return json({ error: 'not found' }, { status: 404 });
       if (p === '/lines.json') return await linesJson(env, request);
-      if ((m = /^\/gpx\/([^/]+)\.gpx$/.exec(p)) || (m = /^\/sync\/([^/]+)\.json$/.exec(p))) return await videoAsset(env, request, m[1]);
+      if ((m = /^\/gpx\/([^/]+)\.gpx$/.exec(p))) return await videoAsset(env, request, m[1]);
+      if ((m = /^\/sync\/([^/]+)\.json$/.exec(p))) return await videoAsset(env, request, m[1], IN_ROUTE);
       if (p.startsWith('/gpx/') || p.startsWith('/sync/')) return new Response('Not found', { status: 404 });
-      if ((m = /^\/vg\/([a-z0-9-]+)\/./.exec(p))) return await videoAsset(env, request, `vg-${m[1]}`);
+      if ((m = /^\/vg\/([a-z0-9-]+)\/./.exec(p))) return await videoAsset(env, request, `vg-${m[1]}`, IN_ROUTE);
       if (p.startsWith('/vg/')) return new Response('Not found', { status: 404 });
     } catch (err) {
       if (err instanceof HttpError) return ajson({ ...err.extra, error: err.message }, err.status);

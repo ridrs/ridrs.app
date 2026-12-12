@@ -137,3 +137,30 @@ test('replacing the GPX keeps name and publication, moves the assignments onto t
   assert.deepEqual(track.segments.map((x) => [Math.round(x.from_m / 100), x.video]), [[0, null], [30, RIDE]]);
   assert.equal((await admin('PUT', `tracks/${t.track_id}/gpx`, form('nope'))).status, 415);
 });
+
+// Published only for routes (ADR 0176): the app gets such a video in `track_videos`, never in `routes`, and only while a
+// published route in the catalog rides it.
+test('a video published only for routes is in track_videos while a published route rides it, and never in routes', async () => {
+  const { env, admin, get, form } = setup();
+  env.ASSETS = { fetch: async () => new Response('file') }; // the ride's package files, as the build serves them
+  await admin('PATCH', `videos/${RIDE}`, { site_published: 2 });
+  const catalog = async () => (await get('api/ride/v1/catalog.json')).json();
+  let c = await catalog();
+  assert.deepEqual([c.routes.map((r) => r.id), c.track_videos], [[], []]);
+  assert.equal((await get(`api/videos/${RIDE}/package.zip`)).status, 404);
+  const t = await admin('POST', 'tracks', form(gpx(pts), { published: '1' }));
+  await admin('PUT', `tracks/${t.track_id}/videos`, { segments: [{ from_km: 2, video_id: RIDE, t_from_s: 10, t_to_s: 400 }] });
+  c = await catalog();
+  assert.deepEqual(c.routes.map((r) => r.id), []);
+  assert.deepEqual(c.track_videos.map((r) => r.id), [RIDE]);
+  assert.deepEqual(Object.keys(c.track_videos[0]).filter((k) => ['download', 'overlay', 'title', 'source'].includes(k)).sort(),
+    ['download', 'overlay', 'source', 'title']);
+  assert.ok(c.sources[c.track_videos[0].source]);
+  assert.deepEqual(c.tracks[0].segments.map((s) => s.video), [null, RIDE]);
+  assert.equal((await get(`api/videos/${RIDE}/package.zip`)).status, 200);
+  assert.equal((await get(`api/videos/${RIDE}`)).status, 404);
+  // Published as a video of its own: back in routes.
+  await admin('PATCH', `videos/${RIDE}`, { site_published: 1 });
+  c = await catalog();
+  assert.deepEqual([c.routes.map((r) => r.id), c.track_videos], [[RIDE], []]);
+});

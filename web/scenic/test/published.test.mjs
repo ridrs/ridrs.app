@@ -64,7 +64,7 @@ test('public API, lines, GPX and sync assets only for published videos', async (
 
 test('admin: publish and unpublish with edit log, list filter and undo', async () => {
   const { get, admin } = setup();
-  assert.equal((await admin('GET', `videos/${DRAFT}`)).site_published, false);
+  assert.equal((await admin('GET', `videos/${DRAFT}`)).site_published, 0);
   await admin('PATCH', `videos/${DRAFT}`, { site_published: true });
   assert.equal((await get(`api/videos/${DRAFT}`)).status, 200);
   const list = await admin('GET', 'videos?only=unpublished');
@@ -83,4 +83,59 @@ test('admin map view: all videos with position, published or not, with the list 
   assert.deepEqual(all.fields.slice(0, 6), ['id', 'title', 'lon', 'lat', 'loc', 'pub']);
   assert.deepEqual(all.rows.map((r) => [r[0], r[5]]).sort(), [[DRAFT, 0], [PUB, 1]]);
   assert.deepEqual((await admin('GET', 'videos?map=1&only=unpublished')).rows.map((r) => r[0]), [DRAFT]);
+});
+
+// Published only for routes (site_published = 2, ADR 0176): the video plays in a published route that it is assigned to, and is
+// nowhere on the public site as a video of its own.
+test('route only: plays in its published route, serves its sync track for it, and is no video of its own', async () => {
+  const { DB, get } = setup();
+  const ONLY = 'ROUTEONLY01';
+  DB.raw.exec(importSql([vid(PUB, 2), vid(DRAFT, 4), vid(ONLY, 2)]));
+  DB.raw.exec(`UPDATE video SET site_published = 2, embeddable = 1, duration_s = 600 WHERE video_id = '${ONLY}';
+    INSERT OR REPLACE INTO route_sync (video_id, method, path) VALUES ('${ONLY}', 'anchors', 'api/sync/${ONLY}.json');
+    INSERT INTO sync_track (video_id, json, hash, built_at) VALUES ('${ONLY}', '{"t":[0]}', 'h1', 'x');`);
+  const track = (published) => Number(DB.raw.prepare(`INSERT INTO track (name, color, published, line, distance_km, profile, created_at, updated_at)
+    VALUES ('R', '#d6336c', ?, '[[[7,45],[7.02,45]]]', 1.6, '[[0,100],[1.6,120]]', 'x', 'x')`).run(published).lastInsertRowid);
+  const own = async () => [
+    (await (await get('api/points')).json()).rows.map((r) => r[0]).includes(ONLY),
+    (await get(`api/videos/${ONLY}`)).status,
+    Object.keys(await (await get('lines.json')).json()).includes(ONLY),
+    (await get(`gpx/${ONLY}.gpx`)).status,
+    (await get(`api/videos/${ONLY}/route.gpx`)).status,
+  ];
+  // Not yet in any route: nothing of it is public.
+  assert.equal((await get(`api/sync/${ONLY}.json`)).status, 404);
+  assert.equal((await get(`sync/${ONLY}.json`)).status, 404);
+  const id = track(1), draft = track(0);
+  DB.raw.prepare('INSERT INTO track_video (track_id, from_km, video_id, t_from_s, t_to_s) VALUES (?, 0, ?, 0, 100)').run(draft, ONLY);
+  assert.equal((await get(`api/sync/${ONLY}.json`)).status, 404, 'an unpublished route does not publish it');
+  DB.raw.prepare('INSERT INTO track_video (track_id, from_km, video_id, t_from_s, t_to_s) VALUES (?, 0, ?, 0, 100)').run(id, ONLY);
+  const t = await (await get(`api/tracks/${id}`)).json();
+  assert.deepEqual(t.segments.map((s) => s.video_id), [ONLY]);
+  assert.deepEqual(t.videos.map((v) => [v.id, v.playable]), [[ONLY, true]]);
+  assert.equal((await get(`api/sync/${ONLY}.json`)).status, 200);
+  assert.equal((await get(`sync/${ONLY}.json`)).status, 200);
+  assert.deepEqual(await own(), [false, 404, false, 404, 404]);
+  // Hidden stays hidden, in a route too.
+  DB.raw.exec(`UPDATE video SET hidden = 1 WHERE video_id = '${ONLY}'`);
+  assert.deepEqual((await (await get(`api/tracks/${id}`)).json()).videos, []);
+  assert.equal((await get(`api/sync/${ONLY}.json`)).status, 404);
+});
+
+test('admin: the three publication states, the list filter „nur in Routen“ and the map', async () => {
+  const { admin } = setup();
+  assert.equal((await admin('GET', `videos/${PUB}`)).site_published, 1);
+  assert.equal((await admin('GET', `videos/${DRAFT}`)).site_published, 0);
+  await admin('PATCH', `videos/${DRAFT}`, { site_published: 2 });
+  assert.equal((await admin('GET', `videos/${DRAFT}`)).site_published, 2);
+  assert.deepEqual((await admin('GET', 'videos?only=route_only')).rows.map((r) => r.video_id), [DRAFT]);
+  assert.deepEqual((await admin('GET', 'videos?only=site_published')).rows.map((r) => r.video_id), [PUB]);
+  assert.deepEqual((await admin('GET', 'videos?only=unpublished')).rows.map((r) => r.video_id), []);
+  assert.deepEqual((await admin('GET', 'videos?map=1')).rows.map((r) => [r[0], r[5]]).sort(), [[DRAFT, 2], [PUB, 1]]);
+  await assert.rejects(admin('PATCH', `videos/${DRAFT}`, { site_published: 3 }), /Veröffentlichung/);
+  // true and false still mean published and not published.
+  await admin('PATCH', `videos/${DRAFT}`, { site_published: true });
+  assert.equal((await admin('GET', `videos/${DRAFT}`)).site_published, 1);
+  await admin('PATCH', `videos/${DRAFT}`, { site_published: false });
+  assert.equal((await admin('GET', `videos/${DRAFT}`)).site_published, 0);
 });

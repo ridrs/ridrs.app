@@ -51,7 +51,12 @@ export const VIDEO_FIELDS = {
   editor_note: { cols: ['editor_note'], parse: str(2000) },
   hidden: { cols: ['hidden'], parse: (v) => (v ? 1 : 0) },
   // Shown on the public site (migrations/0006_site_published.sql); not in the import, so it is not a manual field.
-  site_published: { cols: ['site_published'], parse: (v) => (v ? 1 : 0) },
+  // 0 not published, 1 published, 2 published only for routes (ADR 0176); true and false still mean 1 and 0.
+  site_published: { cols: ['site_published'], parse: (v) => {
+    const n = v === true ? 1 : v === false || v == null ? 0 : +v;
+    if (![0, 1, 2].includes(n)) bad('Veröffentlichung: 0 (nicht), 1 (veröffentlicht) oder 2 (nur in Routen)');
+    return n;
+  } },
   place: { cols: ['place'], manual: true, parse: str(200) },
   region: { cols: ['region'], manual: true, parse: str(80) },
   country: { cols: ['country', 'country_name'], manual: true, parse: (v) => {
@@ -533,7 +538,7 @@ async function videoDetail(env, id, origin) {
   return {
     id, title: v.title, channel: { id: v.channel_id, name: v.channel_name, optout: !!v.channel_optout }, duration_s: v.duration_s, status: v.status,
     embeddable: !!v.embeddable, published: v.published_at, views: v.view_count,
-    stars: v.stars, editors_pick: !!v.editors_pick, editor_note: v.editor_note, hidden: !!v.hidden, site_published: !!v.site_published,
+    stars: v.stars, editors_pick: !!v.editors_pick, editor_note: v.editor_note, hidden: !!v.hidden, site_published: v.site_published,
     place: v.place, region: v.region, country: v.country, country_name: v.country_name, lat: v.lat, lon: v.lon, position_exact: !!v.position_exact,
     tech: tech.results[0] ?? null,
     route: r ? { distance_km: r.distance_km, method: r.method, via: parse(r.manual_via), line, km: routeKm, profile: parse(r.profile), gpx: r.gpx_path } : null,
@@ -575,7 +580,7 @@ async function listVideos(env, url) {
     where.push(`(v.video_id = ?${binds.length} OR v.title LIKE ?${binds.length - 1} OR v.place LIKE ?${binds.length - 1} OR c.name LIKE ?${binds.length - 1})`);
   }
   if (loc) { binds.push(loc); where.push(`l.loc_level <= ?${binds.length}`); }
-  const ONLY = { site_published: 'v.site_published = 1', unpublished: 'v.site_published = 0', hidden: 'v.hidden = 1', pick: 'v.editors_pick = 1', stars: 'v.stars IS NOT NULL', note: 'v.editor_note IS NOT NULL',
+  const ONLY = { site_published: 'v.site_published = 1', route_only: 'v.site_published = 2', unpublished: 'v.site_published = 0', hidden: 'v.hidden = 1', pick: 'v.editors_pick = 1', stars: 'v.stars IS NOT NULL', note: 'v.editor_note IS NOT NULL',
     manual: 'EXISTS (SELECT 1 FROM manual_field m WHERE m.video_id = v.video_id)', anchors: 'EXISTS (SELECT 1 FROM sync_anchor a WHERE a.video_id = v.video_id)',
     review: 'l.loc_level = 2', wish: `EXISTS (SELECT 1 FROM wish w LEFT JOIN route_sync s ON s.video_id = w.video_id LEFT JOIN localization l ON l.video_id = w.video_id
       WHERE w.video_id = v.video_id AND w.status = 'open' AND NOT ${REFINED})`, route: 'r.video_id IS NOT NULL', optout: 'o.channel_id IS NOT NULL',
@@ -914,7 +919,7 @@ async function exportManual(env) {
   const q = (sql) => env.DB.prepare(sql).all().then((r) => r.results);
   const [videos, manual, routes, locs, anchors, syncs, cols, items, opt, imgs, log, loclog, wishes, tracks, climbSets] = await Promise.all([
     q(`SELECT video_id, stars, editors_pick, editor_note, hidden, site_published, place, region, lat, lon, position_exact, country, country_name FROM video
-       WHERE stars IS NOT NULL OR editors_pick = 1 OR editor_note IS NOT NULL OR hidden = 1 OR site_published = 1 OR video_id IN (SELECT video_id FROM manual_field)`),
+       WHERE stars IS NOT NULL OR editors_pick = 1 OR editor_note IS NOT NULL OR hidden = 1 OR site_published > 0 OR video_id IN (SELECT video_id FROM manual_field)`),
     q('SELECT video_id, field, who, at FROM manual_field'),
     q(`SELECT m.video_id, r.distance_km, r.method, r.polyline, r.manual_via, r.profile, r.ascent_m, r.descent_m, (r.video_id IS NULL) AS discarded
        FROM manual_field m LEFT JOIN route r USING (video_id) WHERE m.field = 'route'`),
@@ -937,7 +942,7 @@ async function exportManual(env) {
   for (const v of videos) {
     const mf = fields.get(v.video_id) ?? [];
     lines.push({ type: 'video', video_id: v.video_id,
-      editorial: { stars: v.stars, editors_pick: !!v.editors_pick, editor_note: v.editor_note, hidden: !!v.hidden, site_published: !!v.site_published },
+      editorial: { stars: v.stars, editors_pick: !!v.editors_pick, editor_note: v.editor_note, hidden: !!v.hidden, site_published: v.site_published },
       manual: Object.fromEntries(mf.filter((f) => f in v).map((f) => [f, v[f]])), manual_fields: mf });
   }
   for (const r of routes) lines.push({ type: 'route', video_id: r.video_id, discarded: !!r.discarded, method: r.method, distance_km: r.distance_km,

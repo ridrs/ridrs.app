@@ -13,6 +13,11 @@ export interface RideCatalog {
   readonly routes: readonly CatalogRoute[];
   /** The routes ridden by their GPX, with videos along stretches of them (ADR 0153); absent in older catalogs. */
   readonly tracks?: readonly CatalogTrack[];
+  /**
+   * Videos published only for routes (ADR 0176): ridden along `tracks`, never a route of their own.
+   * {@link parseCatalog} moves them into `routes`, marked {@link CatalogRoute.onlyInRoutes}.
+   */
+  readonly track_videos?: readonly CatalogRoute[];
 }
 
 /** A stretch of a track: a video from `t_from_s` to `t_to_s` of it, or none (`video` null). */
@@ -73,6 +78,8 @@ export interface CatalogSource {
 export interface CatalogRoute {
   /** Scenic's id, e.g. `vg-col-de-pennes`. */
   readonly id: string;
+  /** Not Scenic's: a video of `track_videos`, offered only for the routes that ride it (ADR 0176). */
+  readonly onlyInRoutes?: true;
   readonly source: string;
   readonly title: string;
   readonly page: string;
@@ -124,13 +131,19 @@ export interface CachedCatalog {
 /** Where the last catalog is kept, in the app files: `training/`, like the intervals.icu plan cache. */
 export const CACHE_PATH = 'training/scenic-ride-catalog.json';
 
-/** A catalog of this format and major version, or none. */
+/**
+ * A catalog of this format and major version, or none. Its `track_videos` join its `routes`, each
+ * marked as offered only for routes (ADR 0176), so that they are downloaded and kept like any.
+ */
 export function parseCatalog(value: unknown): RideCatalog | undefined {
   const catalog = value as Partial<RideCatalog> | null;
   if (catalog?.format !== 'ridrs-scenic-ride-catalog' || catalog.version !== 1) return undefined;
   if (!Array.isArray(catalog.routes) || typeof catalog.sources !== 'object' || catalog.sources === null) return undefined;
   if (catalog.tracks !== undefined && !Array.isArray(catalog.tracks)) return undefined;
-  return catalog as RideCatalog;
+  if (catalog.track_videos !== undefined && !Array.isArray(catalog.track_videos)) return undefined;
+  const { track_videos: onlyInRoutes = [], ...rest } = catalog as RideCatalog;
+  if (onlyInRoutes.length === 0) return rest;
+  return { ...rest, routes: [...rest.routes, ...onlyInRoutes.map((route) => ({ ...route, onlyInRoutes: true as const }))] };
 }
 
 export async function readCache(files: AppFiles): Promise<CachedCatalog | undefined> {

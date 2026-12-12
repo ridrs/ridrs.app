@@ -44,6 +44,7 @@ table.adm .t { font-weight: 600; }
 /* Publication: the first and most important switch of the editorial card */
 .chk.publish { font-weight: 600; padding: .35rem .5rem; margin-bottom: .4rem; border: 1px solid var(--border); border-radius: 10px; }
 .chk.publish:has(input:checked) { border-color: var(--l2); }
+.field.publish:has(option[value="1"]:checked) select { border-color: var(--l2); }
 .wrap { padding: 0 1rem 1.5rem; }
 
 /* Video editor: tools left, map right */

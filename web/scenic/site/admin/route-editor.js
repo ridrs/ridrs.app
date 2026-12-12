@@ -336,7 +336,7 @@ function renderCands() {
       <div class="t">${on ? `<i class="swatch" style="background:${colorOf(id)}"></i>` : ''}${esc(m?.title || id)}</div>
       <div class="meta">${esc(m?.channel || '')}${m?.duration_s ? ` · ${fmt(m.duration_s)}` : ''} · <span class="mono">${esc(id)}</span></div>
       <div class="row">${lvl(m?.loc_level)}${m?.synced ? '<span class="tag hi">synchron</span>' : '<span class="tag warn">ohne Sync</span>'}
-        ${m?.embeddable === false ? '<span class="tag warn">nicht einbettbar</span>' : ''}${m && !m.site_published ? '<span class="tag">nicht veröffentlicht</span>' : ''}
+        ${m?.embeddable === false ? '<span class="tag warn">nicht einbettbar</span>' : ''}${m && !m.site_published ? '<span class="tag">nicht veröffentlicht</span>' : ''}${m?.site_published === 2 ? '<span class="tag" title="Kein eigenes Video, spielt nur in veröffentlichten Routen">nur in Routen</span>' : ''}
         <span class="meta">fährt km ${km1(iv.from_km)}–${km1(iv.to_km)}</span><span class="mono" data-time="${esc(id)}"></span></div>
       <div class="row">${on ? '<span class="tag ok">zugeordnet</span>' : `<button type="button" class="btn small btn-primary" data-assign="${esc(id)}">Ab hier zuordnen</button>`}
         <button type="button" class="btn small ${r.preview === id ? 'on' : ''}" data-preview="${esc(id)}">Vorschau</button></div></div>`).join('')

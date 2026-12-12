@@ -99,7 +99,7 @@ async function renderList() {
     v.innerHTML = `<div class="list-tools">
       <input id="list-q" type="search" placeholder="Titel, Ort, Kanal oder Video-ID" aria-label="Suchen" value="${esc(listState.q)}">
       <select id="list-only" aria-label="Nur">
-        <option value="">alle Videos</option><option value="site_published">veröffentlicht</option><option value="unpublished">nicht veröffentlicht</option><option value="pick">Editor's Pick</option><option value="stars">mit Sternen</option><option value="note">mit Notiz</option>
+        <option value="">alle Videos</option><option value="site_published">veröffentlicht</option><option value="route_only">nur in Routen</option><option value="unpublished">nicht veröffentlicht</option><option value="pick">Editor's Pick</option><option value="stars">mit Sternen</option><option value="note">mit Notiz</option>
         <option value="hidden">ausgeblendet</option><option value="manual">von Hand geändert</option><option value="anchors">mit Ankern</option>
         <option value="wish">auf der Wunschliste</option><option value="review">Stufe 2 (zu prüfen)</option><option value="noimage">Stufe 1–2 ohne Vorschaubild</option><option value="route">mit Route</option><option value="optout">Kanal mit Opt-out</option></select>
       <select id="list-loc" aria-label="Lokalisierungsstufe"><option value="">jede Stufe</option>${[1, 2, 3, 4, 5, 6].map((l) => `<option value="${l}">Stufe ≤ ${l}</option>`).join('')}</select>
@@ -169,7 +169,7 @@ async function loadList() {
     ${rows.map((r) => `<tr class="click" data-id="${r.video_id}" tabindex="0"><td><span class="t">${esc(r.title || r.video_id)}</span><br><span class="meta">${r.source && r.source !== 'youtube' ? `<span class="tag">${esc(sourceName(r.source))}</span> ` : ''}${esc(r.channel || '')} · <span class="mono">${r.video_id}</span></span></td>
       <td>${esc(r.place || '')}${r.country ? ` (${esc(r.country)})` : ''}${r.distance_km ? `<br><span class="meta">${r.distance_km} km</span>` : ''}</td>
       <td>${lvl(r.loc_level)}${r.synced ? '<br><span class="tag hi">synchron</span>' : ''}${r.anchors ? ` <span class="tag">${r.anchors} Anker</span>` : ''}</td>
-      <td><span class="tags">${r.site_published ? '<span class="tag ok">öffentlich</span>' : ''}${r.stars ? `<span class="tag hi">${'★'.repeat(r.stars)}</span>` : ''}${r.editors_pick ? '<span class="tag hi">Pick</span>' : ''}${wishTag(r.wish_status, r.wish_votes)}${r.hidden ? '<span class="tag warn">ausgeblendet</span>' : ''}${r.optout ? '<span class="tag warn">Opt-out</span>' : ''}</span></td>
+      <td><span class="tags">${r.site_published === 1 ? '<span class="tag ok">öffentlich</span>' : r.site_published === 2 ? '<span class="tag" title="Spielt nur in veröffentlichten Routen, kein eigenes Video">nur in Routen</span>' : ''}${r.stars ? `<span class="tag hi">${'★'.repeat(r.stars)}</span>` : ''}${r.editors_pick ? '<span class="tag hi">Pick</span>' : ''}${wishTag(r.wish_status, r.wish_votes)}${r.hidden ? '<span class="tag warn">ausgeblendet</span>' : ''}${r.optout ? '<span class="tag warn">Opt-out</span>' : ''}</span></td>
       <td>${upkeepTags(r)}</td>
       <td class="mono">${fmt(r.duration_s)}</td><td class="mono">${num(r.view_count)}</td></tr>`).join('')}</tbody></table>
     ${!rows.length ? '<p class="meta">Nichts gefunden.</p>' : ''}
@@ -183,6 +183,10 @@ async function loadList() {
 }
 
 // --- video map (view "Karte"): every video matching the filters, published or not; a click opens the editor ---
+// On the admin map a video counts as public (pub 1) only as a video of its own; route 1 = published only for routes (ADR 0176).
+const pubProps = (x) => { const shown = !x.hidden && !x.optout; return { pub: x.pub === 1 && shown ? 1 : 0, route: x.pub === 2 && shown ? 1 : 0 }; };
+const pubNote = (p) => (p.route ? 'nur in Routen' : 'nicht veröffentlicht');
+
 async function loadMap() {
   const p = new URLSearchParams({ ...listParams(), map: '1' });
   const { fields, rows } = await api('GET', `videos?${p}`);
@@ -190,7 +194,7 @@ async function loadMap() {
   if (!body || listState.view !== 'map') return;
   const vids = rows.map((r) => Object.fromEntries(fields.map((f, i) => [f, r[i]])));
   const data = { type: 'FeatureCollection', features: vids.map((x) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [x.lon, x.lat] },
-    properties: { id: x.id, title: x.title || x.id, loc: x.loc, pub: x.pub && !x.hidden && !x.optout ? 1 : 0 } })) };
+    properties: { id: x.id, title: x.title || x.id, loc: x.loc, ...pubProps(x) } })) };
   const nPub = data.features.filter((f) => f.properties.pub).length;
   listVids = vids;
   if (listMap) {
@@ -253,10 +257,10 @@ async function loadMap() {
   map.on('click', 'pt', (e) => {
     const fs = map.queryRenderedFeatures(e.point, { layers: ['pt'] });
     if (fs.length === 1) { location.hash = `v=${fs[0].properties.id}`; return; }
-    new Popup({ maxWidth: '320px' }).setLngLat(e.lngLat).setHTML(`<ul class="lmap-pick">${fs.slice(0, 20).map((f) => `<li><a href="#v=${f.properties.id}">${lvl(f.properties.loc)} ${esc(f.properties.title)}${f.properties.pub ? '' : ' <span class="tag">nicht veröffentlicht</span>'}</a></li>`).join('')}</ul>`).addTo(map);
+    new Popup({ maxWidth: '320px' }).setLngLat(e.lngLat).setHTML(`<ul class="lmap-pick">${fs.slice(0, 20).map((f) => `<li><a href="#v=${f.properties.id}">${lvl(f.properties.loc)} ${esc(f.properties.title)}${f.properties.pub ? '' : ` <span class="tag">${pubNote(f.properties)}</span>`}</a></li>`).join('')}</ul>`).addTo(map);
   });
   const tip = new Popup({ closeButton: false, closeOnClick: false, offset: 10, className: 'lmap-tip' });
-  map.on('mousemove', 'pt', (e) => { const f = e.features[0].properties; tip.setLngLat(e.lngLat).setHTML(`${esc(f.title)}${f.pub ? '' : ' · <em>nicht veröffentlicht</em>'}`).addTo(map); });
+  map.on('mousemove', 'pt', (e) => { const f = e.features[0].properties; tip.setLngLat(e.lngLat).setHTML(`${esc(f.title)}${f.pub ? '' : ` · <em>${pubNote(f)}</em>`}`).addTo(map); });
   map.on('mouseleave', 'pt', () => tip.remove());
   let hoverId = null;
   const setHover = (id) => {
@@ -269,7 +273,7 @@ async function loadMap() {
   map.on('mousemove', 'lines-hit', (e) => {
     if (onPoint(e)) return setHover(null);
     const f = e.features[0]; setHover(f.id);
-    tip.setLngLat(e.lngLat).setHTML(`${esc(f.properties.title)}${f.properties.pub ? '' : ' · <em>nicht veröffentlicht</em>'}`).addTo(map);
+    tip.setLngLat(e.lngLat).setHTML(`${esc(f.properties.title)}${f.properties.pub ? '' : ` · <em>${pubNote(f.properties)}</em>`}`).addTo(map);
   });
   map.on('mouseleave', 'lines-hit', () => { setHover(null); tip.remove(); });
   map.on('click', 'tracks-hit', (e) => { if (!onPoint(e)) location.hash = 'tracks'; });
@@ -290,7 +294,7 @@ function setListLines() {
   const src = listMap?.getSource('lines');
   if (!src || !listLines) return;
   src.setData(fc(listVids.filter((x) => listLines.has(x.id)).map((x) => ({ type: 'Feature', geometry: { type: 'LineString', coordinates: listLines.get(x.id) },
-    properties: { id: x.id, title: x.title || x.id, loc: x.loc, pub: x.pub && !x.hidden && !x.optout ? 1 : 0 } }))));
+    properties: { id: x.id, title: x.title || x.id, loc: x.loc, ...pubProps(x) } }))));
 }
 
 // --- video editor ---
@@ -445,7 +449,9 @@ function renderSections() {
   const pin = ed.pendingPin ?? [D.lon, D.lat];
   box.innerHTML = `
   <section class="card"><h2>Redaktion</h2>
-    <label class="chk publish"><input type="checkbox" id="f-published" ${D.site_published ? 'checked' : ''}> Veröffentlicht (auf der öffentlichen Seite sichtbar)</label>
+    <label class="field publish"><span>Veröffentlichung</span><select id="f-published">${[[0, 'Nicht veröffentlicht'],
+      [1, 'Veröffentlicht (auf der öffentlichen Seite sichtbar)'], [2, 'Nur in Routen (spielt in veröffentlichten Routen, kein eigenes Video)']]
+      .map(([v, label]) => `<option value="${v}" ${D.site_published === v ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
     <div class="field"><span>Sterne</span><div class="stars" id="f-stars">${[0, 1, 2, 3, 4, 5].map((n) => `<label class="${n && n <= (D.stars ?? 0) ? 'on' : ''}" title="${n ? `${n} Sterne` : 'keine'}">
       <input type="radio" name="stars" value="${n}" ${(D.stars ?? 0) === n ? 'checked' : ''}>${n ? '★' : '∅'}</label>`).join('')}</div></div>
     <label class="chk"><input type="checkbox" id="f-pick" ${D.editors_pick ? 'checked' : ''}> Editor's Pick</label>
@@ -660,7 +666,7 @@ function bindSections() {
     const patch = {};
     if (stars !== (D.stars ?? null)) patch.stars = stars;
     if ($('#f-pick').checked !== D.editors_pick) patch.editors_pick = $('#f-pick').checked;
-    if ($('#f-published').checked !== D.site_published) patch.site_published = $('#f-published').checked;
+    if (+$('#f-published').value !== D.site_published) patch.site_published = +$('#f-published').value;
     if ($('#f-hidden') && $('#f-hidden').checked !== D.hidden) patch.hidden = $('#f-hidden').checked;
     if ($('#f-note').value.trim() !== (D.editor_note ?? '')) patch.editor_note = $('#f-note').value;
     if (!Object.keys(patch).length) return toast('Nichts geändert');

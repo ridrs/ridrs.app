@@ -149,6 +149,7 @@ export function catalogOffers(
         : {}),
       availability: availability(id) ?? { state: 'fetchable', size: route.download.size },
       world: { landscape: 'ui-world-video/landscape', route: id },
+      ...(route.onlyInRoutes ? { onlyInRoutes: true as const } : {}),
     };
   });
 }

@@ -114,6 +114,30 @@ Given('ridrs Scenic also lists the GPX route {string}', function (this: RidrsWor
   scenic(this).tracks.add(id);
 });
 
+Given('ridrs Scenic publishes {string} only for routes', function (this: RidrsWorld, id: string) {
+  scenic(this).routeOnly.add(id);
+});
+
+Then(
+  'the route offer {string} is offered only for routes',
+  async function (this: RidrsWorld, key: string) {
+    await this.waitForIo(
+      () => (offerOf(this, key) as { onlyInRoutes?: boolean } | undefined)?.onlyInRoutes === true,
+      `"${key}" offered only for routes`,
+    );
+  },
+);
+
+Then(
+  'the route offer {string} is offered as a route of its own',
+  async function (this: RidrsWorld, key: string) {
+    await this.waitForIo(
+      () => offerOf(this, key) !== undefined && !('onlyInRoutes' in (offerOf(this, key) ?? {})),
+      `"${key}" offered as a route of its own`,
+    );
+  },
+);
+
 Given('ridrs Scenic serves the GPX of {string} damaged', function (this: RidrsWorld, id: string) {
   scenic(this).damageGpx(id);
 });

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { routeOfferSchema } from '@ridrs/contracts';
+import { listedOffers, routeOfferSchema } from '@ridrs/contracts';
 import { describe, expect, it } from 'vitest';
 // The answer of ridrs Scenic for the scenarios, and the test vector of the format, shared with Scenic's own tests.
 import scenic from '../../tests/fixtures/scenic/ride-catalog.json' with { type: 'json' };
@@ -204,5 +204,30 @@ describe('a YouTube video', () => {
     expect(routeOfferSchema.safeParse(offer).error).toBeUndefined();
     expect(offer?.tile).toBe(tile);
     expect(offer?.thumbnail).toBe(tile);
+  });
+});
+
+describe('videos published only for routes (ADR 0176)', () => {
+  const [ride] = (vector as unknown as { routes: Record<string, unknown>[] }).routes;
+  const routeOnly = catalogOf({ ...vector, routes: [], track_videos: [ride] });
+
+  it('joins the routes, marked, and stays so when the cached catalog is read again', () => {
+    expect(routeOnly.routes.map((route) => [route.id, route.onlyInRoutes])).toEqual([['vg-test-climb', true]]);
+    expect('track_videos' in routeOnly).toBe(false);
+    expect(catalogOf(JSON.parse(JSON.stringify(routeOnly))).routes).toEqual(routeOnly.routes);
+  });
+
+  it('is downloaded like any video, and its offer says it is offered only for routes', () => {
+    expect(routeDownloads(routeOnly).map((download) => download.id)).toEqual(['video-source-scenic/vg-test-climb']);
+    const [offer] = catalogOffers(routeOnly);
+    expect(offer?.onlyInRoutes).toBe(true);
+    expect(routeOfferSchema.safeParse(offer).error).toBeUndefined();
+    expect(catalogOffers(catalogOf(vector))[0]).not.toHaveProperty('onlyInRoutes');
+  });
+
+  it('is listed nowhere as a route of its own', () => {
+    expect(listedOffers([...catalogOffers(routeOnly), ...catalogOffers(catalogOf(scenic))])).toHaveLength(
+      catalogOf(scenic).routes.length,
+    );
   });
 });

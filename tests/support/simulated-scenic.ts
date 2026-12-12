@@ -64,6 +64,8 @@ export class SimulatedScenic {
   readonly youtube = new Set<string>();
   /** Routes ridden by their GPX the catalog lists (`tracks`), by their ids `track-<n>`: the invented one of the fixture. */
   readonly tracks = new Set<string>();
+  /** Rides published only for routes (ADR 0176): the catalog lists them in `track_videos`, not in `routes`. */
+  readonly routeOnly = new Set<string>();
 
   /** Tracks whose catalog entry lists their terrain (ADR 0163), by their ids. */
   readonly terrains = new Set<string>();
@@ -134,6 +136,10 @@ export class SimulatedScenic {
           },
         }));
       }
+      (catalog as { track_videos?: unknown[] }).track_videos = catalog.routes.filter((route) =>
+        this.routeOnly.has(route.id),
+      );
+      catalog.routes = catalog.routes.filter((route) => !this.routeOnly.has(route.id));
       const body = JSON.stringify(catalog);
       const etag = `"${createHash('sha1').update(body).digest('hex')}"`;
       const asked = Object.entries(request.headers ?? {}).find(

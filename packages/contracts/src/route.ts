@@ -152,10 +152,23 @@ export const routeOfferSchema = z
     ]),
     /** What Go puts into `activity.start-requested`. */
     world: rideWorldSchema,
+    /**
+     * Of a `video`: offered only as a video along the routes that name it in `videos.offers`, not
+     * as a route of its own (ADR 0176). It is downloaded and ridden with them; the UI lists it
+     * nowhere ({@link listedOffers}).
+     */
+    onlyInRoutes: z.literal(true).optional(),
   })
   .strict();
 
 export type RouteOffer = z.infer<typeof routeOfferSchema>;
+
+/** The offers the UI lists as routes of their own: all but those offered only for routes (ADR 0176). */
+export function listedOffers<Offer extends Pick<RouteOffer, 'onlyInRoutes'>>(
+  offers: Iterable<Offer>,
+): Offer[] {
+  return [...offers].filter((offer) => offer.onlyInRoutes !== true);
+}
 
 /**
  * Every offer of every provider, by its id (ADR 0068): each provider owns the keys of its offers

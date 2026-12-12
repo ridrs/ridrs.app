@@ -12,6 +12,7 @@ import {
   type DeviceStatus,
   deviceStatusState,
   equipmentBicycleChangedEvent,
+  listedOffers,
   mergeDeviceStatuses,
   type RideBriefing,
   type RideWorkout,
@@ -367,7 +368,7 @@ function Loaded({
     () => workoutOptions(libraries, withoutBinned(calendars, bin), localDate(Date.now())),
     [libraries, calendars, bin],
   );
-  const sortedOffers = useMemo(() => [...offers].sort((a, b) => a.title.localeCompare(b.title)), [offers]);
+  const sortedOffers = useMemo(() => listedOffers(offers).sort((a, b) => a.title.localeCompare(b.title)), [offers]);
 
   const metrics = useMemo(
     () => (found.state === 'found' ? workoutMetrics(found.ride.workout, athlete) : undefined),

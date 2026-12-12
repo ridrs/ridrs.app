@@ -68,6 +68,7 @@ A video player plays at a rate. A rider does not ride at a rate: they speed up, 
 - `route-junctions` finds where the downloaded video routes meet, from their tracks alone: a crossing, the fork of a shared road, a video that starts on another. The same road ridden the other way, hairpins included, is no junction; nor is one with less than 1 km left. The junctions are kept beside the routes, with each track's hash, so a start with the same routes finds nothing again.
 - From 300 m ahead (or 30 s) the video world shows the ways, Straight on focused; from 50 m ahead the choice holds. A turn is a change of the route with the metre where the rider joins it: recorded, replayed and continued like any route change.
 - A way is offered only once its video can be opened in the middle at once (its fragment index read); the briefing readies them, and the way chosen is opened ahead.
+- A video Scenic published only for routes is no way to turn onto: it comes with the GPX route it plays along, and the ride page, the briefing and the ride menu list it nowhere on its own ([ADR 0176](../decisions/0176-videos-published-only-for-routes.md)).
 - Measured on 29 routes: 16 ways at 10 places in 3.7 s; at 7 of 10 checked places one frame of each video showed the same crossing.
 - Where another video runs the same road the other way, R or the button "Turn round" turns the ride onto it, joined where the rider is ([ADR 0170](../decisions/0170-turning-round-onto-a-video-of-the-same-road.md)). The same index keeps these stretches. A video that rides its own road back for at least 300 m is turned round onto itself, 200 m or more along it ([ADR 0171](../decisions/0171-turning-round-within-the-same-video.md)).
 
@@ -124,5 +125,6 @@ Without a display, the scenarios run on fixtures with a decoder standing in for 
   - [ADR 0169](../decisions/0169-turning-onto-another-video-at-a-junction.md): turning onto another video at a junction.
   - [ADR 0170](../decisions/0170-turning-round-onto-a-video-of-the-same-road.md): turning round onto a video of the same road.
   - [ADR 0171](../decisions/0171-turning-round-within-the-same-video.md): turning round within the same video.
+  - [ADR 0176](../decisions/0176-videos-published-only-for-routes.md): videos published only for routes.
 - Tracks for videos that have none: [video2gpx](video2gpx.md).
 - Code: `plugins/ui-world-video/`, `plugins/ui-world-route/`, `packages/road-view/`, `packages/video-playback/`, `plugins/video-refine/`, `plugins/world-video-view-tauri/`, `plugins/world-road-window-tauri/`, `apps/native/road.html`, `packages/ride/`, `apps/native/src-tauri/helpers/`.

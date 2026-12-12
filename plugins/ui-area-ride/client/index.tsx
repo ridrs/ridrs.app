@@ -2,6 +2,7 @@
 
 import {
   activityStartRequestedEvent,
+  listedOffers,
   type RouteDownloadOption,
   type RouteImport,
   type RouteOffer,
@@ -880,13 +881,15 @@ function RouteSections({
   const [state, change] = useRide(ctx);
   const offers = useOffers(ctx);
   const importers = useImporters(ctx);
-  const shown = filterRoutes(offers, state.filters, state.favourites);
+  // A video offered only for routes is no card of its own (ADR 0176).
+  const listed = listedOffers(offers);
+  const shown = filterRoutes(listed, state.filters, state.favourites);
   const toggleFilter = (filter: Filter, on: boolean) =>
     change((s) => ({ ...s, filters: on ? [...s.filters, filter] : s.filters.filter((f) => f !== filter) }));
   const section = (title: string, kinds: readonly RouteOffer['kind'][], none: string) => {
     const routes = shown.filter((offer) => kinds.includes(offer.kind));
     const imports = [...importers].filter(([, state]) => kinds.includes(state.kind));
-    const any = offers.some((offer) => kinds.includes(offer.kind));
+    const any = listed.some((offer) => kinds.includes(offer.kind));
     return (
       <section className="pv-section" aria-label={title}>
         <h2>{title}</h2>

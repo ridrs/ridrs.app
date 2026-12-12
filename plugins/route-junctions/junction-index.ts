@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { MediaFiles, RouteJunction, RouteOffer, RouteReversal } from '@ridrs/contracts';
+import { listedOffers, type MediaFiles, type RouteJunction, type RouteOffer, type RouteReversal } from '@ridrs/contracts';
 import {
   besideControl,
   decodeText,
@@ -55,9 +55,12 @@ type Stored = Omit<z.infer<typeof storedSchema>, 'junctions' | 'reversals'> & {
   readonly reversals: Readonly<Record<string, readonly Reversal[]>>;
 };
 
-/** A video route on the device that takes part: its offer's key and its media folder. */
+/**
+ * A video route on the device that takes part: its offer's key and its media folder. A video
+ * offered only for routes (ADR 0176) is no route to turn onto.
+ */
 export function routesTakingPart(offers: Iterable<RouteOffer>): string[] {
-  return [...offers]
+  return listedOffers(offers)
     .filter(
       (offer) =>
         offer.kind === 'video' &&

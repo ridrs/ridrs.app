@@ -581,6 +581,7 @@ export {
 } from './road-window.ts';
 export {
   cardPicture,
+  listedOffers,
   type RouteDownload,
   type RouteDownloader,
   type RouteDownloadOption,
