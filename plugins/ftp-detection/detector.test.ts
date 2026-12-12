@@ -21,6 +21,7 @@ const ramp: Workout = {
   sport: 'virtual-ride',
   source: { kind: 'user' },
   steps: Array.from({ length: 10 }, (_, i) => step(`${i}`, 60, 100 + 20 * i)),
+  test: { kind: 'ftp-ramp', rampFrom: '0' },
 };
 
 const WINDOW = { seconds: 10, from: 'ridrs' } as const;

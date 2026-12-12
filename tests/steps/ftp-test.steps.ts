@@ -237,6 +237,44 @@ Then(
   },
 );
 
+Then(
+  'the FTP tile on the HUD shows {string}, the target {string} and {string}, without an FTP',
+  async function (this: RidrsWorld, label: string, target: string, step: string) {
+    await this.flushState();
+    const tile = await within(screen(this)).findByTestId('widget-ftp-estimate');
+    await waitFor(() => {
+      const read = (id: string) => within(tile).getByTestId(id).textContent;
+      assert.deepEqual([read('label'), read('target'), read('step')], [label, target, step]);
+      assert.equal(within(tile).queryByTestId('value'), null);
+    });
+  },
+);
+
+Then(
+  "the ramp test's result fills the screen: {string}, {string} and {string}",
+  async function (this: RidrsWorld, ftp: string, before: string, change: string) {
+    await this.flushState();
+    const shown = await within(screen(this)).findByTestId('ftp-result');
+    await waitFor(() => {
+      const read = (id: string) =>
+        within(shown).getByTestId(id).textContent?.replace(/\s+/g, ' ').trim();
+      assert.deepEqual(
+        [
+          read('result-ftp')?.replace(/(\d)W$/, '$1 W'),
+          read('result-before'),
+          read('result-change'),
+        ],
+        [ftp, before, change],
+      );
+    });
+  },
+);
+
+Then("the ramp test's result does not fill the screen", async function (this: RidrsWorld) {
+  await this.flushState();
+  await waitFor(() => assert.equal(within(screen(this)).queryByTestId('ftp-result'), null));
+});
+
 Then('the FTP window {string} is chosen', async function (this: RidrsWorld, label: string) {
   const section = await within(screen(this)).findByTestId('ftp-window');
   await waitFor(() => {

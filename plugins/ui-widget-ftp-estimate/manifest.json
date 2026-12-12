@@ -16,6 +16,12 @@
         "extensionPoint": "hud/widget",
         "export": "FtpEstimateWidget",
         "order": 8
+      },
+      {
+        "id": "ftp-result",
+        "extensionPoint": "activity/hud",
+        "export": "FtpResultOverlay",
+        "order": 9
       }
     ],
     "events": {

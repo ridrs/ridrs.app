@@ -67,7 +67,7 @@ export class WorkoutRun {
   private current: Current | undefined;
   private over = false;
 
-  constructor(workout: Workout) {
+  constructor(readonly workout: Workout) {
     const timeline = workoutTimeline(workout);
     this.segments = timeline.segments;
     this.songs = timeline.music.map((song) => ({
@@ -164,6 +164,14 @@ export class WorkoutRun {
       return [];
     }
     return [...this.enter(current.segment.index + 1, progress), ...this.advance(progress)];
+  }
+
+  /** The current step ends now and the step at `index` of the timeline begins (ADR 0173). */
+  jump(index: number, progress: Progress): StepBegan[] {
+    if (!this.current || this.over) {
+      return [];
+    }
+    return [...this.enter(index, progress), ...this.advance(progress)];
   }
 
   /**

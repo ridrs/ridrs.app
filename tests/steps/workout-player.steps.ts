@@ -789,3 +789,35 @@ Then('the workout halted and ran again', function (this: RidrsWorld) {
   assert.ok(states.includes('halted'), `Halts: ${states.join(', ')}`);
   assert.equal(states.at(-1), 'running', `Halts: ${states.join(', ')}`);
 });
+
+// ---- A workout that is a test (ADR 0173) -----------------------------------------------------
+
+Given(
+  'the workout {string} is an FTP ramp test from its step {int}',
+  function (this: RidrsWorld, name: string, step: number) {
+    const workouts = scenarioOf(this).workouts;
+    const workout = workouts.get(name);
+    assert.ok(workout, `No workout "${name}"`);
+    const from = workout.steps[step - 1];
+    assert.ok(from, `The workout "${name}" has no step ${step}`);
+    workouts.set(name, { ...workout, test: { kind: 'ftp-ramp', rampFrom: from.id } });
+  },
+);
+
+Then(
+  'the workout went from step {int} on to step {int} at {string}',
+  function (this: RidrsWorld, from: number, to: number, text: string) {
+    const changes = stepChanges(this).map((e) => e.payload as WorkoutStepChangedPayload);
+    const at = changes.findIndex((change) => change.index === to - 1);
+    const all = changes
+      .map((change) => `${change.index + 1} at ${label(this, change.startedAt)}`)
+      .join(', ');
+    assert.ok(at > 0, `Step ${to} did not begin; steps: ${all}`);
+    assert.equal(changes[at - 1]?.index, from - 1, `Steps: ${all}`);
+    assert.equal(
+      label(this, changes[at]?.startedAt ?? 0),
+      label(this, sinceStart(this, text)),
+      `Steps: ${all}`,
+    );
+  },
+);

@@ -848,6 +848,7 @@ export {
   type WorkoutStep,
   type WorkoutTarget,
   type WorkoutTargetUnit,
+  type WorkoutTest,
   workoutChartCapability,
   workoutCueSchema,
   workoutDetailsCapability,
@@ -868,6 +869,7 @@ export {
   workoutStepSchema,
   workoutTargetSchema,
   workoutTargetUnitSchema,
+  workoutTestSchema,
 } from './workout.ts';
 export {
   WORKOUT_INTENSITY,

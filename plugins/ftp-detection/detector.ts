@@ -162,11 +162,14 @@ export class FtpDetector {
   private rampSummary(): RideFtpTest['ramp'] {
     if (!this.ramp) return undefined;
     const estimate = this.estimate;
+    const watts = this.step ? this.ramp.steps[this.step.offset]?.watts : undefined;
+    const target = watts === undefined ? 0 : Math.round(watts * this.scale);
     return {
       state: this.rampState,
       ...(estimate && estimate.ftp > 0
         ? { estimate: estimate.ftp, map: estimate.map, step: estimate.offset + 1 }
         : {}),
+      ...(target > 0 ? { target } : {}),
       steps: this.ramp.steps.length,
     };
   }

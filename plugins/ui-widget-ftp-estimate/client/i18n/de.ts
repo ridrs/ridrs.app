@@ -10,4 +10,12 @@ export const de: Messages = {
   step: (step, steps) => `Stufe ${step}/${steps}`,
   change: (watts) => `${watts > 0 ? '+' : watts < 0 ? '−' : '±'}${Math.abs(watts)} W`,
   changeLabel: 'im Vergleich zu deiner FTP',
+  running: 'Stufentest',
+  target: (watts) => `${watts} W`,
+  finished: 'Stufentest beendet',
+  yourFtp: 'Deine FTP',
+  before: (watts) => `Deine FTP bisher: ${watts} W`,
+  adoptLater: 'Übernimm sie, wenn du die Fahrt beendest. Jetzt locker ausrollen.',
+  spinDown: 'Jetzt locker ausrollen.',
+  continue: 'Weiter',
 };

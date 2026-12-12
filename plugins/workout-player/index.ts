@@ -22,6 +22,7 @@ import {
   workoutNextStepRequestedEvent,
   workoutStepChangedEvent,
 } from '@ridrs/contracts';
+import { FTP_TEST, type Ramp, rampOf } from '@ridrs/workout';
 import { HALT_DEFAULTS, type HaltView, WorkoutHalt } from './halt.ts';
 import { type ConditionUnit, type Progress, type StepBegan, WorkoutRun } from './player.ts';
 
@@ -51,6 +52,10 @@ interface Ride {
   /** J of work up to `workAt` (ridden ms). */
   work: number;
   workAt: number;
+  /** The ramp of a workout that is an FTP ramp test (ADR 0173). */
+  readonly ramp?: Ramp;
+  /** ms of the ride's clock since which the rider rides the ramp below its target. */
+  lowSince?: number;
   /** Whether the workout halted itself, and how it runs again (ADR 0113). */
   readonly halt: WorkoutHalt;
   /** The looks at the halt, every 250 ms of the ride's clock while the ride runs. */
@@ -230,18 +235,46 @@ export default definePlugin({
       return Math.max(0, last.status === 'available' ? last.value : read.value);
     };
 
+    /**
+     * An FTP ramp test ends when the rider can no longer hold its step (ADR 0173): when the workout
+     * would halt, or after `lowMs` below `lowShare` of the step's target. It does not wait for the
+     * rider to come back: the step after the ramp begins at once. True when it ended.
+     */
+    const endsRamp = (current: Ride, watts: number | undefined, halting: boolean): boolean => {
+      const ramp = current.ramp;
+      const index = current.run.step?.index;
+      const offset = ramp && index !== undefined ? index - ramp.firstIndex : -1;
+      if (!ramp || offset < 0 || offset >= ramp.steps.length) {
+        current.lowSince = undefined;
+        return false;
+      }
+      const now = ctx.clock.now();
+      const target = ((ramp.steps[offset]?.watts ?? 0) * current.intensity) / 100;
+      if (watts !== undefined) {
+        current.lowSince = watts < FTP_TEST.lowShare * target ? (current.lowSince ?? now) : undefined;
+      }
+      if (!halting && (current.lowSince === undefined || now - current.lowSince < FTP_TEST.lowMs)) {
+        return false;
+      }
+      current.halt.reset();
+      current.lowSince = undefined;
+      const progress = progressOf(current);
+      apply(current, current.run.jump(ramp.firstIndex + ramp.steps.length, progress), progress);
+      return true;
+    };
+
     /** One look at the halt, and what follows from it. */
     const look = (current: Ride): void => {
       const before = current.halt.current;
       const progress = progressOf(current);
+      const watts = reported(readers.watts);
       const view = current.halt.look(
-        {
-          at: ctx.clock.now(),
-          watts: reported(readers.watts),
-          rpm: reported(readers.rpm),
-        },
+        { at: ctx.clock.now(), watts, rpm: reported(readers.rpm) },
         haltTarget(current, progress),
       );
+      if (endsRamp(current, watts, before === 'running' && view.state !== 'running')) {
+        return;
+      }
       publishHalt(current, view);
       if (before === 'running' && view.state !== 'running') {
         freeze(current);
@@ -362,9 +395,11 @@ export default definePlugin({
       paused = false,
     ): void => {
       waiting = undefined;
+      const ramp = rampOf(run.workout);
       const current: Ride = {
         sessionId: currentSessionId,
         run,
+        ...(ramp ? { ramp } : {}),
         intensity,
         released: false,
         halt: new WorkoutHalt(),

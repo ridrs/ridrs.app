@@ -9,7 +9,7 @@
 - **A built-in catalogue** of 16 workouts, from recovery to VO2max and openers, licensed CC-BY-SA-4.0. The rider's own workouts live beside them, made in an editor with a live chart: the steps as a compact tree with blocks inside blocks, the selected step or block edited beside it, walked and rearranged by mouse or keyboard ([ADR 0151](../decisions/0151-workout-editor-tree-and-inspector.md)).
 - **ERG that knows the workout.** The trainer holds each step's target. A ramp ramps, % FTP and zones become watts from the athlete profile of the moment the ride starts.
 - **A workout that waits.** A rider who stops pedalling in ERG, to drink or because the interval was too hard, is not left facing a wall of resistance. The workout halts, the trainer lets go, and a countdown eases back into the step.
-- **An FTP test that shows its result while you ride.** A workout of equal steps rising by the same amount is a ramp test: the HUD shows the FTP the rider would have if they stopped now, and the halt ends the test ([the FTP test](ftp-test.md)).
+- **An FTP test that shows its result while you ride.** A workout marked as a ramp test is a workout and a script: the HUD shows the FTP the rider would have if they stopped now, and the moment the rider can no longer hold the step, the cool-down begins ([the FTP test](ftp-test.md)).
 - **Tabata to music.** A tabata step can carry a song, and the workout follows the song's beat.
 
 ## Why It Is Hard

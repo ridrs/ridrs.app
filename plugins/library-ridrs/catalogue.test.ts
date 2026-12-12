@@ -4,13 +4,12 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { catalogue } from './catalogue.ts';
-import { canonicalText, convertSource } from './convert.ts';
+import { canonicalText, convertSource, sourceOf } from './convert.ts';
 
 const dir = resolve(import.meta.dirname, 'resources/workouts');
 const read = (...path: string[]) => readFileSync(resolve(dir, ...path), 'utf8');
-const sources = readdirSync(resolve(dir, 'sources'))
-  .filter((file) => file.endsWith('.zwo'))
-  .map((file) => file.slice(0, -'.zwo'.length));
+const sourceFiles = readdirSync(resolve(dir, 'sources')).flatMap((file) => sourceOf(file) ?? []);
+const sources = sourceFiles.map((source) => source.name);
 const canonical = readdirSync(dir)
   .filter((file) => file.endsWith('.json'))
   .map((file) => file.slice(0, -'.json'.length));
@@ -28,9 +27,17 @@ describe('the built-in catalogue (ADR 0086)', () => {
     ).toEqual(canonical);
   });
 
-  it.each(sources)('%s: valid, with author and licence, and equal to its conversion', (name) => {
+  it.each(sourceFiles)('$name: valid, with author and licence, and equal to its conversion', (source) => {
+    const { name, extension, format } = source;
     const meta = JSON.parse(read('sources', `${name}.meta.json`));
-    const converted = convertSource(name, read('sources', `${name}.zwo`), meta);
+    const converted = convertSource(
+      name,
+      format === 'fit'
+        ? readFileSync(resolve(dir, 'sources', `${name}.${extension}`))
+        : read('sources', `${name}.${extension}`),
+      meta,
+      format,
+    );
     expect(converted.author).toBeTruthy();
     expect(converted.license).toBe('CC-BY-SA-4.0');
     expect(converted.source.kind).toBe('builtin');

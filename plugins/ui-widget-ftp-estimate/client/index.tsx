@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { activityStateChangedEvent, type RideFtpTest, rideFtpTestState } from '@ridrs/contracts';
+import { Button, KIT_CSS } from '@ridrs/ui-preview';
 import type { UiComponent, UiContext } from '@ridrs/ui-sdk';
 import { useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
-import { useEffect, useState } from 'react';
+import { estimateShown } from '@ridrs/workout';
+import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { messages } from './i18n/index.ts';
 
@@ -20,22 +22,33 @@ function useRideSession(ctx: UiContext): string | undefined {
   return session;
 }
 
+/** The FTP test of the ride under way, if its workout is an FTP ramp test. */
+function useRideTest(ctx: UiContext): RideFtpTest | undefined {
+  const session = useRideSession(ctx);
+  const tests = useStateEntries(ctx, rideFtpTestState);
+  return session ? tests.get(session) : undefined;
+}
+
+const signed = (watts: number) => `${watts > 0 ? '+' : watts < 0 ? '−' : '±'}${Math.abs(watts)} W`;
+
 /**
- * The ramp test's FTP on the HUD (ADR 0172): from the ramp's first step on, the FTP the rider
- * would have if they stopped now, as `ftp-detection` derives it, with the difference to the FTP
- * the ride is ridden with (green once above) and the step. Once the ramp ended, its result, still.
- * Not shown in a ride without a ramp. It only reads (AGENTS.md rule 10).
+ * The ramp test on the HUD (ADR 0172, ADR 0173): from the ramp's first step on, the step and its
+ * target; once the FTP the rider would have if they stopped now says something (75 % of the ride's
+ * FTP, or the third step without one), that FTP, counted up as `ftp-detection` derives it, with
+ * the difference to the ride's FTP (green once above). Once the ramp ended, its result, still. Not
+ * shown in a ride without a ramp test. It only reads (AGENTS.md rule 10).
  */
 function FtpEstimateView({ ctx }: { readonly ctx: UiContext }) {
   const text = useMessages(ctx, messages);
-  const session = useRideSession(ctx);
-  const tests = useStateEntries(ctx, rideFtpTestState);
-  const test: RideFtpTest | undefined = session ? tests.get(session) : undefined;
+  const test = useRideTest(ctx);
   const ramp = test?.ramp;
-  if (!ramp || ramp.state === 'before' || ramp.estimate === undefined) return null;
+  if (!ramp || ramp.state === 'before') return null;
 
   const ended = ramp.state === 'ended';
-  const change = test.rideFtp === undefined ? undefined : ramp.estimate - test.rideFtp;
+  const estimate = ramp.estimate;
+  const shown =
+    estimate !== undefined && (ended || estimateShown(estimate, ramp.step ?? 1, test.rideFtp));
+  const change = !shown || test.rideFtp === undefined ? undefined : estimate - test.rideFtp;
   return (
     <section
       data-testid="widget-ftp-estimate"
@@ -63,15 +76,29 @@ function FtpEstimateView({ ctx }: { readonly ctx: UiContext }) {
           color: ended ? 'var(--ridrs-accent)' : 'var(--ridrs-info)',
         }}
       >
-        {ended ? text.result : text.title}
+        {ended ? text.result : shown ? text.title : text.running}
       </div>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
-        <span data-testid="value" style={{ fontSize: 'var(--ridrs-size-hero)', fontWeight: 500, fontVariantNumeric: 'tabular-nums' }}>
-          {ramp.estimate}
-        </span>
-        <span data-testid="unit" style={{ fontSize: 'var(--ridrs-size-body)' }}>
-          {text.unit}
-        </span>
+        {shown ? (
+          <>
+            <span
+              data-testid="value"
+              style={{ fontSize: 'var(--ridrs-size-hero)', fontWeight: 500, fontVariantNumeric: 'tabular-nums' }}
+            >
+              {estimate}
+            </span>
+            <span data-testid="unit" style={{ fontSize: 'var(--ridrs-size-body)' }}>
+              {text.unit}
+            </span>
+          </>
+        ) : ramp.target === undefined ? null : (
+          <span
+            data-testid="target"
+            style={{ fontSize: 'var(--ridrs-size-value)', fontWeight: 500, fontVariantNumeric: 'tabular-nums' }}
+          >
+            {text.target(ramp.target)}
+          </span>
+        )}
       </div>
       <div style={{ display: 'flex', gap: 12, fontSize: 'var(--ridrs-size-small)', fontVariantNumeric: 'tabular-nums' }}>
         {change === undefined ? null : (
@@ -93,8 +120,96 @@ function FtpEstimateView({ ctx }: { readonly ctx: UiContext }) {
   );
 }
 
+const RESULT_CSS = `
+.fr-layer { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: auto;
+  background: color-mix(in srgb, var(--ridrs-bg) 55%, transparent); }
+.fr-card { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 36px 48px;
+  border-radius: var(--ridrs-radius); background: var(--ridrs-card); box-shadow: var(--ridrs-edge), var(--ridrs-shadow);
+  color: var(--ridrs-text); font-family: var(--ridrs-font-text); text-align: center; }
+.fr-kicker { font-family: var(--ridrs-font-mono); font-size: var(--ridrs-size-label); letter-spacing: .14em;
+  text-transform: uppercase; color: var(--ridrs-accent); }
+.fr-label { font-size: var(--ridrs-size-title); color: var(--ridrs-text-muted); }
+.fr-ftp { font-family: var(--ridrs-font-display, var(--ridrs-font-text)); font-weight: 600; line-height: 1;
+  font-size: calc(var(--ridrs-size-hero) * 2.4); color: var(--ridrs-accent); font-variant-numeric: tabular-nums; }
+.fr-ftp small { font-size: var(--ridrs-size-value); margin-left: 8px; }
+.fr-facts { display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; font-size: var(--ridrs-size-body);
+  font-variant-numeric: tabular-nums; }
+.fr-up { color: var(--ridrs-ok); font-weight: 600; }
+.fr-line { margin: 0; max-width: 40ch; font-size: var(--ridrs-size-body); line-height: 1.5; }
+`;
+
+/** The sessions whose result the rider closed: it comes once per ride. */
+const closed = new Set<string>();
+
+/**
+ * The ramp test's result over the ride (ADR 0173): when the workout player ended the ramp, the FTP
+ * fills the screen, with the FTP so far and the gain, while the cool-down goes on beneath it.
+ * Continue (focused), Enter or Back closes it; the tile keeps the result. Adopting it waits for the
+ * finish (ADR 0172). Keyboard and controller usable (AGENTS.md rule 12); it only reads (rule 10).
+ */
+function FtpResultView({ ctx }: { readonly ctx: UiContext }) {
+  const text = useMessages(ctx, messages);
+  const test = useRideTest(ctx);
+  const [, setClosedCount] = useState(0);
+  const button = useRef<HTMLButtonElement>(null);
+  const ramp = test?.ramp;
+  const open =
+    test !== undefined && ramp?.state === 'ended' && ramp.estimate !== undefined && !closed.has(test.sessionId);
+
+  const close = useRef(() => {});
+  close.current = () => {
+    if (!test) return;
+    closed.add(test.sessionId);
+    setClosedCount((count) => count + 1);
+  };
+  useEffect(() => {
+    if (!open) return undefined;
+    button.current?.focus();
+    return ctx.onBack(() => close.current());
+  }, [ctx, open]);
+
+  if (!open || !test || ramp?.estimate === undefined) return null;
+  const change = test.rideFtp === undefined ? undefined : ramp.estimate - test.rideFtp;
+  return (
+    <div className="fr-layer" data-testid="ftp-result" role="dialog" aria-labelledby="fr-label">
+      <style>{KIT_CSS}</style>
+      <style>{RESULT_CSS}</style>
+      <div className="fr-card">
+        <span className="fr-kicker">{text.finished}</span>
+        <span className="fr-label" id="fr-label">
+          {text.yourFtp}
+        </span>
+        <span className="fr-ftp" data-testid="result-ftp">
+          {ramp.estimate}
+          <small>{text.unit}</small>
+        </span>
+        {test.rideFtp === undefined ? null : (
+          <div className="fr-facts">
+            <span data-testid="result-before">{text.before(test.rideFtp)}</span>
+            {change === undefined ? null : (
+              <span data-testid="result-change" className={change > 0 ? 'fr-up' : undefined}>
+                {signed(change)}
+              </span>
+            )}
+          </div>
+        )}
+        <p className="fr-line">{change === undefined || change > 0 ? text.adoptLater : text.spinDown}</p>
+        <Button ref={button} variant="primary" size="lg" onClick={() => close.current()}>
+          {text.continue}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 export const FtpEstimateWidget: UiComponent = (container, ctx) => {
   const root = createRoot(container);
   root.render(<FtpEstimateView ctx={ctx} />);
+  return () => root.unmount();
+};
+
+export const FtpResultOverlay: UiComponent = (container, ctx) => {
+  const root = createRoot(container);
+  root.render(<FtpResultView ctx={ctx} />);
   return () => root.unmount();
 };

@@ -29,7 +29,7 @@ export const rideFtpTestSchema = z
     sessionId: z.string().min(1),
     /** The FTP the ride is ridden with (`activity.athlete`), W. */
     rideFtp: wattsSchema.optional(),
-    /** Only for a ride whose workout has a ramp. */
+    /** Only for a ride whose workout is an FTP ramp test (ADR 0173). */
     ramp: z
       .object({
         /** `before` the ramp's first step; `running` while it can still rise; `ended`, frozen. */
@@ -40,6 +40,8 @@ export const rideFtpTestSchema = z
         map: z.number().positive().optional(),
         /** 1-based: the ramp step the estimate is in. */
         step: z.number().int().positive().optional(),
+        /** W, the target of the ramp step the rider is in, at the workout's intensity (ADR 0173). */
+        target: wattsSchema.optional(),
         /** Of the ramp's steps. */
         steps: z.number().int().positive(),
       })

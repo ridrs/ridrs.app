@@ -11,6 +11,7 @@ import type {
   WorkoutTarget,
   WorkoutTargetUnit,
 } from '@ridrs/contracts';
+import { startTestRamp } from '../ftp/index.ts';
 import { type TrainingZones, zoneBounds } from './zones.ts';
 
 /**
@@ -231,5 +232,10 @@ export function resolveWorkout(workout: Workout, athlete: WorkoutAthlete): Worko
     return { ...original, duration, effort: effort(original.effort, original.id) };
   };
 
-  return { workout: { ...workout, steps: workout.steps.map(step) }, issues };
+  const resolved = { ...workout, steps: workout.steps.map(step) };
+  // A ramp test starts from the athlete's FTP (ADR 0173); its slope stays in watts.
+  return {
+    workout: athlete.ftp === undefined ? resolved : startTestRamp(resolved, athlete.ftp),
+    issues,
+  };
 }

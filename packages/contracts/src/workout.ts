@@ -274,6 +274,19 @@ export const WORKOUT_FORMAT = 'ridrs-workout';
 export const WORKOUT_FORMAT_VERSION = 1;
 
 /** A cycling workout in the canonical format: a file of its own, or part of a library. */
+/**
+ * A workout that is a test as well as a workout (ADR 0173): its steps stay an ordinary workout,
+ * which every format exports; the test says what ridrs does beyond them. `ftp-ramp`: the ramp
+ * begins at the top-level step `rampFrom` and runs on while the steps rise by the same watts at
+ * the same length. ridrs starts it from the athlete's FTP (the stored watts are the ramp without
+ * one), shows the FTP the rider would have if they stopped now, and goes on with the step after
+ * the ramp once the rider can no longer hold it.
+ */
+export const workoutTestSchema = z
+  .object({ kind: z.literal('ftp-ramp'), rampFrom: z.string().min(1) })
+  .strict();
+export type WorkoutTest = z.infer<typeof workoutTestSchema>;
+
 export const workoutSchema = z
   .object({
     format: z.literal(WORKOUT_FORMAT),
@@ -294,6 +307,8 @@ export const workoutSchema = z
     subcategory: z.string().optional(),
     tags: z.array(z.string()).optional(),
     focus: z.enum(WORKOUT_FOCUSES).optional(),
+    /** A workout that is a test too: how ridrs rides it beyond its steps (ADR 0173). */
+    test: workoutTestSchema.optional(),
     /** W, the `FTP=` of an ERG or MRC header: information only, nothing is converted with it. */
     referenceFtp: z.number().positive().optional(),
     /** What the source states about itself; ridrs derives its own values. */

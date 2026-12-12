@@ -1,0 +1,40 @@
+Warmup
+- Warm up. The trainer warms up too. <!> 5m ramp 45-60% intensity=warmup
+- 3m 60% intensity=warmup
+
+Openers 2x
+- Openers: 15 s hard, then easy. <!> 15s 110% intensity=interval
+- 45s 50% intensity=recovery
+
+- 30^Next: the ramp. Stay seated, keep a steady cadence. <!> 1m 50% intensity=recovery
+
+Ramp: 20 W more every minute, the same for every rider
+- The ramp: every minute 20 W harder. Ride until you can no longer hold the target. Stay seated. <!> 1m 100w intensity=interval
+- 1m 120w intensity=interval
+- 1m 140w intensity=interval
+- 1m 160w intensity=interval
+- 1m 180w intensity=interval
+- 1m 200w intensity=interval
+- 1m 220w intensity=interval
+- 1m 240w intensity=interval
+- 1m 260w intensity=interval
+- 1m 280w intensity=interval
+- 1m 300w intensity=interval
+- 1m 320w intensity=interval
+- 1m 340w intensity=interval
+- 1m 360w intensity=interval
+- 1m 380w intensity=interval
+- 1m 400w intensity=interval
+- 1m 420w intensity=interval
+- 1m 440w intensity=interval
+- 1m 460w intensity=interval
+- 1m 480w intensity=interval
+- 1m 500w intensity=interval
+- 1m 520w intensity=interval
+- 1m 540w intensity=interval
+- 1m 560w intensity=interval
+- 1m 580w intensity=interval
+- 1m 600w intensity=interval
+
+Cooldown
+- Done. Spin down. <!> 10m ramp 50-35% intensity=cooldown

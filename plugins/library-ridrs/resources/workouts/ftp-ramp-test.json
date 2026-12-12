@@ -3,16 +3,20 @@
   "version": 1,
   "id": "ftp-ramp-test",
   "name": "FTP Ramp Test",
-  "description": "Finds your FTP: after ten minutes of warm-up with two short openers, the target rises by 6 % FTP every minute until you can no longer hold it. Your FTP is 0.75 × the power you reached, interpolated within the last step; the screen shows it live, as the FTP you would have if you stopped now. Ride it rested, with the same warm-up every time.",
+  "description": "Finds your FTP: after ten minutes of warm-up with two short openers, the ramp starts at 100 W and rises by 20 W every minute until you can no longer hold the target. The ramp is the same for every rider, so two tests compare. Your FTP is 0.75 × the power you reached, interpolated within the last step; the screen shows it live, as the FTP you would have if you stopped now. Ride it rested, with the same warm-up every time.",
   "sport": "virtual-ride",
   "author": "ridrs",
   "license": "CC-BY-SA-4.0",
   "category": "Test",
   "focus": "test",
+  "test": {
+    "kind": "ftp-ramp",
+    "rampFrom": "5"
+  },
   "source": {
     "kind": "builtin",
-    "format": "zwo",
-    "fileName": "ftp-ramp-test.zwo"
+    "format": "intervals",
+    "fileName": "ftp-ramp-test.txt"
   },
   "steps": [
     {
@@ -42,21 +46,12 @@
           "offsetSeconds": 0,
           "text": "Warm up. The trainer warms up too."
         }
-      ],
-      "extensions": {
-        "zwo": {
-          "element": "Warmup",
-          "attributeOrder": [
-            "Duration",
-            "PowerLow",
-            "PowerHigh"
-          ]
-        }
-      }
+      ]
     },
     {
       "kind": "interval",
       "id": "2",
+      "intensity": "warm-up",
       "duration": {
         "kind": "time",
         "seconds": 180
@@ -69,15 +64,6 @@
             "low": 60,
             "high": 60
           }
-        }
-      },
-      "extensions": {
-        "zwo": {
-          "element": "SteadyState",
-          "attributeOrder": [
-            "Duration",
-            "Power"
-          ]
         }
       }
     },
@@ -106,7 +92,13 @@
                 "high": 110
               }
             }
-          }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Openers: 15 s hard, then easy."
+            }
+          ]
         },
         {
           "kind": "interval",
@@ -129,30 +121,16 @@
         }
       ],
       "extensions": {
-        "zwo": {
-          "element": "IntervalsT",
-          "attributeOrder": [
-            "Repeat",
-            "OnDuration",
-            "OffDuration",
-            "OnPower",
-            "OffPower"
-          ],
-          "textevents": [
-            {
-              "index": 0,
-              "attributes": {
-                "timeoffset": "0",
-                "message": "Openers: 15 s hard, then easy."
-              }
-            }
-          ]
+        "intervals": {
+          "header": "Openers 2x",
+          "name": "Openers"
         }
       }
     },
     {
       "kind": "interval",
       "id": "4",
+      "intensity": "recovery",
       "duration": {
         "kind": "time",
         "seconds": 60
@@ -172,20 +150,12 @@
           "offsetSeconds": 30,
           "text": "Next: the ramp. Stay seated, keep a steady cadence."
         }
-      ],
-      "extensions": {
-        "zwo": {
-          "element": "SteadyState",
-          "attributeOrder": [
-            "Duration",
-            "Power"
-          ]
-        }
-      }
+      ]
     },
     {
       "kind": "interval",
       "id": "5",
+      "intensity": "interval",
       "duration": {
         "kind": "time",
         "seconds": 60
@@ -193,32 +163,24 @@
       "effort": {
         "kind": "target",
         "primary": {
-          "unit": "percent-ftp",
+          "unit": "watts",
           "start": {
-            "low": 50,
-            "high": 50
+            "low": 100,
+            "high": 100
           }
         }
       },
       "cues": [
         {
           "offsetSeconds": 0,
-          "text": "The ramp: every minute 6 % FTP harder. Ride until you can no longer hold the target. Stay seated."
+          "text": "The ramp: every minute 20 W harder. Ride until you can no longer hold the target. Stay seated."
         }
-      ],
-      "extensions": {
-        "zwo": {
-          "element": "SteadyState",
-          "attributeOrder": [
-            "Duration",
-            "Power"
-          ]
-        }
-      }
+      ]
     },
     {
       "kind": "interval",
       "id": "6",
+      "intensity": "interval",
       "duration": {
         "kind": "time",
         "seconds": 60
@@ -226,26 +188,18 @@
       "effort": {
         "kind": "target",
         "primary": {
-          "unit": "percent-ftp",
+          "unit": "watts",
           "start": {
-            "low": 56,
-            "high": 56
+            "low": 120,
+            "high": 120
           }
-        }
-      },
-      "extensions": {
-        "zwo": {
-          "element": "SteadyState",
-          "attributeOrder": [
-            "Duration",
-            "Power"
-          ]
         }
       }
     },
     {
       "kind": "interval",
       "id": "7",
+      "intensity": "interval",
       "duration": {
         "kind": "time",
         "seconds": 60
@@ -253,26 +207,18 @@
       "effort": {
         "kind": "target",
         "primary": {
-          "unit": "percent-ftp",
+          "unit": "watts",
           "start": {
-            "low": 62,
-            "high": 62
+            "low": 140,
+            "high": 140
           }
-        }
-      },
-      "extensions": {
-        "zwo": {
-          "element": "SteadyState",
-          "attributeOrder": [
-            "Duration",
-            "Power"
-          ]
         }
       }
     },
     {
       "kind": "interval",
       "id": "8",
+      "intensity": "interval",
       "duration": {
         "kind": "time",
         "seconds": 60
@@ -280,26 +226,18 @@
       "effort": {
         "kind": "target",
         "primary": {
-          "unit": "percent-ftp",
+          "unit": "watts",
           "start": {
-            "low": 68,
-            "high": 68
+            "low": 160,
+            "high": 160
           }
-        }
-      },
-      "extensions": {
-        "zwo": {
-          "element": "SteadyState",
-          "attributeOrder": [
-            "Duration",
-            "Power"
-          ]
         }
       }
     },
     {
       "kind": "interval",
       "id": "9",
+      "intensity": "interval",
       "duration": {
         "kind": "time",
         "seconds": 60
@@ -307,26 +245,18 @@
       "effort": {
         "kind": "target",
         "primary": {
-          "unit": "percent-ftp",
+          "unit": "watts",
           "start": {
-            "low": 74,
-            "high": 74
+            "low": 180,
+            "high": 180
           }
-        }
-      },
-      "extensions": {
-        "zwo": {
-          "element": "SteadyState",
-          "attributeOrder": [
-            "Duration",
-            "Power"
-          ]
         }
       }
     },
     {
       "kind": "interval",
       "id": "10",
+      "intensity": "interval",
       "duration": {
         "kind": "time",
         "seconds": 60
@@ -334,26 +264,18 @@
       "effort": {
         "kind": "target",
         "primary": {
-          "unit": "percent-ftp",
+          "unit": "watts",
           "start": {
-            "low": 80,
-            "high": 80
+            "low": 200,
+            "high": 200
           }
-        }
-      },
-      "extensions": {
-        "zwo": {
-          "element": "SteadyState",
-          "attributeOrder": [
-            "Duration",
-            "Power"
-          ]
         }
       }
     },
     {
       "kind": "interval",
       "id": "11",
+      "intensity": "interval",
       "duration": {
         "kind": "time",
         "seconds": 60
@@ -361,26 +283,18 @@
       "effort": {
         "kind": "target",
         "primary": {
-          "unit": "percent-ftp",
+          "unit": "watts",
           "start": {
-            "low": 86,
-            "high": 86
+            "low": 220,
+            "high": 220
           }
-        }
-      },
-      "extensions": {
-        "zwo": {
-          "element": "SteadyState",
-          "attributeOrder": [
-            "Duration",
-            "Power"
-          ]
         }
       }
     },
     {
       "kind": "interval",
       "id": "12",
+      "intensity": "interval",
       "duration": {
         "kind": "time",
         "seconds": 60
@@ -388,26 +302,18 @@
       "effort": {
         "kind": "target",
         "primary": {
-          "unit": "percent-ftp",
+          "unit": "watts",
           "start": {
-            "low": 92,
-            "high": 92
+            "low": 240,
+            "high": 240
           }
-        }
-      },
-      "extensions": {
-        "zwo": {
-          "element": "SteadyState",
-          "attributeOrder": [
-            "Duration",
-            "Power"
-          ]
         }
       }
     },
     {
       "kind": "interval",
       "id": "13",
+      "intensity": "interval",
       "duration": {
         "kind": "time",
         "seconds": 60
@@ -415,26 +321,18 @@
       "effort": {
         "kind": "target",
         "primary": {
-          "unit": "percent-ftp",
+          "unit": "watts",
           "start": {
-            "low": 98,
-            "high": 98
+            "low": 260,
+            "high": 260
           }
-        }
-      },
-      "extensions": {
-        "zwo": {
-          "element": "SteadyState",
-          "attributeOrder": [
-            "Duration",
-            "Power"
-          ]
         }
       }
     },
     {
       "kind": "interval",
       "id": "14",
+      "intensity": "interval",
       "duration": {
         "kind": "time",
         "seconds": 60
@@ -442,26 +340,18 @@
       "effort": {
         "kind": "target",
         "primary": {
-          "unit": "percent-ftp",
+          "unit": "watts",
           "start": {
-            "low": 104,
-            "high": 104
+            "low": 280,
+            "high": 280
           }
-        }
-      },
-      "extensions": {
-        "zwo": {
-          "element": "SteadyState",
-          "attributeOrder": [
-            "Duration",
-            "Power"
-          ]
         }
       }
     },
     {
       "kind": "interval",
       "id": "15",
+      "intensity": "interval",
       "duration": {
         "kind": "time",
         "seconds": 60
@@ -469,26 +359,18 @@
       "effort": {
         "kind": "target",
         "primary": {
-          "unit": "percent-ftp",
+          "unit": "watts",
           "start": {
-            "low": 110,
-            "high": 110
+            "low": 300,
+            "high": 300
           }
-        }
-      },
-      "extensions": {
-        "zwo": {
-          "element": "SteadyState",
-          "attributeOrder": [
-            "Duration",
-            "Power"
-          ]
         }
       }
     },
     {
       "kind": "interval",
       "id": "16",
+      "intensity": "interval",
       "duration": {
         "kind": "time",
         "seconds": 60
@@ -496,26 +378,18 @@
       "effort": {
         "kind": "target",
         "primary": {
-          "unit": "percent-ftp",
+          "unit": "watts",
           "start": {
-            "low": 116,
-            "high": 116
+            "low": 320,
+            "high": 320
           }
-        }
-      },
-      "extensions": {
-        "zwo": {
-          "element": "SteadyState",
-          "attributeOrder": [
-            "Duration",
-            "Power"
-          ]
         }
       }
     },
     {
       "kind": "interval",
       "id": "17",
+      "intensity": "interval",
       "duration": {
         "kind": "time",
         "seconds": 60
@@ -523,26 +397,18 @@
       "effort": {
         "kind": "target",
         "primary": {
-          "unit": "percent-ftp",
+          "unit": "watts",
           "start": {
-            "low": 122,
-            "high": 122
+            "low": 340,
+            "high": 340
           }
-        }
-      },
-      "extensions": {
-        "zwo": {
-          "element": "SteadyState",
-          "attributeOrder": [
-            "Duration",
-            "Power"
-          ]
         }
       }
     },
     {
       "kind": "interval",
       "id": "18",
+      "intensity": "interval",
       "duration": {
         "kind": "time",
         "seconds": 60
@@ -550,26 +416,18 @@
       "effort": {
         "kind": "target",
         "primary": {
-          "unit": "percent-ftp",
+          "unit": "watts",
           "start": {
-            "low": 128,
-            "high": 128
+            "low": 360,
+            "high": 360
           }
-        }
-      },
-      "extensions": {
-        "zwo": {
-          "element": "SteadyState",
-          "attributeOrder": [
-            "Duration",
-            "Power"
-          ]
         }
       }
     },
     {
       "kind": "interval",
       "id": "19",
+      "intensity": "interval",
       "duration": {
         "kind": "time",
         "seconds": 60
@@ -577,26 +435,18 @@
       "effort": {
         "kind": "target",
         "primary": {
-          "unit": "percent-ftp",
+          "unit": "watts",
           "start": {
-            "low": 134,
-            "high": 134
+            "low": 380,
+            "high": 380
           }
-        }
-      },
-      "extensions": {
-        "zwo": {
-          "element": "SteadyState",
-          "attributeOrder": [
-            "Duration",
-            "Power"
-          ]
         }
       }
     },
     {
       "kind": "interval",
       "id": "20",
+      "intensity": "interval",
       "duration": {
         "kind": "time",
         "seconds": 60
@@ -604,26 +454,18 @@
       "effort": {
         "kind": "target",
         "primary": {
-          "unit": "percent-ftp",
+          "unit": "watts",
           "start": {
-            "low": 140,
-            "high": 140
+            "low": 400,
+            "high": 400
           }
-        }
-      },
-      "extensions": {
-        "zwo": {
-          "element": "SteadyState",
-          "attributeOrder": [
-            "Duration",
-            "Power"
-          ]
         }
       }
     },
     {
       "kind": "interval",
       "id": "21",
+      "intensity": "interval",
       "duration": {
         "kind": "time",
         "seconds": 60
@@ -631,26 +473,18 @@
       "effort": {
         "kind": "target",
         "primary": {
-          "unit": "percent-ftp",
+          "unit": "watts",
           "start": {
-            "low": 146,
-            "high": 146
+            "low": 420,
+            "high": 420
           }
-        }
-      },
-      "extensions": {
-        "zwo": {
-          "element": "SteadyState",
-          "attributeOrder": [
-            "Duration",
-            "Power"
-          ]
         }
       }
     },
     {
       "kind": "interval",
       "id": "22",
+      "intensity": "interval",
       "duration": {
         "kind": "time",
         "seconds": 60
@@ -658,26 +492,18 @@
       "effort": {
         "kind": "target",
         "primary": {
-          "unit": "percent-ftp",
+          "unit": "watts",
           "start": {
-            "low": 152,
-            "high": 152
+            "low": 440,
+            "high": 440
           }
-        }
-      },
-      "extensions": {
-        "zwo": {
-          "element": "SteadyState",
-          "attributeOrder": [
-            "Duration",
-            "Power"
-          ]
         }
       }
     },
     {
       "kind": "interval",
       "id": "23",
+      "intensity": "interval",
       "duration": {
         "kind": "time",
         "seconds": 60
@@ -685,26 +511,18 @@
       "effort": {
         "kind": "target",
         "primary": {
-          "unit": "percent-ftp",
+          "unit": "watts",
           "start": {
-            "low": 158,
-            "high": 158
+            "low": 460,
+            "high": 460
           }
-        }
-      },
-      "extensions": {
-        "zwo": {
-          "element": "SteadyState",
-          "attributeOrder": [
-            "Duration",
-            "Power"
-          ]
         }
       }
     },
     {
       "kind": "interval",
       "id": "24",
+      "intensity": "interval",
       "duration": {
         "kind": "time",
         "seconds": 60
@@ -712,26 +530,18 @@
       "effort": {
         "kind": "target",
         "primary": {
-          "unit": "percent-ftp",
+          "unit": "watts",
           "start": {
-            "low": 164,
-            "high": 164
+            "low": 480,
+            "high": 480
           }
-        }
-      },
-      "extensions": {
-        "zwo": {
-          "element": "SteadyState",
-          "attributeOrder": [
-            "Duration",
-            "Power"
-          ]
         }
       }
     },
     {
       "kind": "interval",
       "id": "25",
+      "intensity": "interval",
       "duration": {
         "kind": "time",
         "seconds": 60
@@ -739,26 +549,18 @@
       "effort": {
         "kind": "target",
         "primary": {
-          "unit": "percent-ftp",
+          "unit": "watts",
           "start": {
-            "low": 170,
-            "high": 170
+            "low": 500,
+            "high": 500
           }
-        }
-      },
-      "extensions": {
-        "zwo": {
-          "element": "SteadyState",
-          "attributeOrder": [
-            "Duration",
-            "Power"
-          ]
         }
       }
     },
     {
       "kind": "interval",
       "id": "26",
+      "intensity": "interval",
       "duration": {
         "kind": "time",
         "seconds": 60
@@ -766,26 +568,18 @@
       "effort": {
         "kind": "target",
         "primary": {
-          "unit": "percent-ftp",
+          "unit": "watts",
           "start": {
-            "low": 176,
-            "high": 176
+            "low": 520,
+            "high": 520
           }
-        }
-      },
-      "extensions": {
-        "zwo": {
-          "element": "SteadyState",
-          "attributeOrder": [
-            "Duration",
-            "Power"
-          ]
         }
       }
     },
     {
       "kind": "interval",
       "id": "27",
+      "intensity": "interval",
       "duration": {
         "kind": "time",
         "seconds": 60
@@ -793,26 +587,18 @@
       "effort": {
         "kind": "target",
         "primary": {
-          "unit": "percent-ftp",
+          "unit": "watts",
           "start": {
-            "low": 182,
-            "high": 182
+            "low": 540,
+            "high": 540
           }
-        }
-      },
-      "extensions": {
-        "zwo": {
-          "element": "SteadyState",
-          "attributeOrder": [
-            "Duration",
-            "Power"
-          ]
         }
       }
     },
     {
       "kind": "interval",
       "id": "28",
+      "intensity": "interval",
       "duration": {
         "kind": "time",
         "seconds": 60
@@ -820,26 +606,18 @@
       "effort": {
         "kind": "target",
         "primary": {
-          "unit": "percent-ftp",
+          "unit": "watts",
           "start": {
-            "low": 188,
-            "high": 188
+            "low": 560,
+            "high": 560
           }
-        }
-      },
-      "extensions": {
-        "zwo": {
-          "element": "SteadyState",
-          "attributeOrder": [
-            "Duration",
-            "Power"
-          ]
         }
       }
     },
     {
       "kind": "interval",
       "id": "29",
+      "intensity": "interval",
       "duration": {
         "kind": "time",
         "seconds": 60
@@ -847,26 +625,18 @@
       "effort": {
         "kind": "target",
         "primary": {
-          "unit": "percent-ftp",
+          "unit": "watts",
           "start": {
-            "low": 194,
-            "high": 194
+            "low": 580,
+            "high": 580
           }
-        }
-      },
-      "extensions": {
-        "zwo": {
-          "element": "SteadyState",
-          "attributeOrder": [
-            "Duration",
-            "Power"
-          ]
         }
       }
     },
     {
       "kind": "interval",
       "id": "30",
+      "intensity": "interval",
       "duration": {
         "kind": "time",
         "seconds": 60
@@ -874,20 +644,11 @@
       "effort": {
         "kind": "target",
         "primary": {
-          "unit": "percent-ftp",
+          "unit": "watts",
           "start": {
-            "low": 200,
-            "high": 200
+            "low": 600,
+            "high": 600
           }
-        }
-      },
-      "extensions": {
-        "zwo": {
-          "element": "SteadyState",
-          "attributeOrder": [
-            "Duration",
-            "Power"
-          ]
         }
       }
     },
@@ -918,29 +679,25 @@
           "offsetSeconds": 0,
           "text": "Done. Spin down."
         }
-      ],
-      "extensions": {
-        "zwo": {
-          "element": "Cooldown",
-          "attributeOrder": [
-            "Duration",
-            "PowerLow",
-            "PowerHigh"
-          ]
-        }
-      }
+      ]
     }
   ],
   "extensions": {
-    "zwo": {
-      "elementOrder": [
-        "author",
-        "name",
-        "description",
-        "sportType",
-        "workout"
-      ],
-      "sportType": "bike"
+    "intervals": {
+      "lines": [
+        {
+          "text": "Warmup",
+          "before": "1"
+        },
+        {
+          "text": "Ramp: 20 W more every minute, the same for every rider",
+          "before": "5"
+        },
+        {
+          "text": "Cooldown",
+          "before": "31"
+        }
+      ]
     }
   }
 }

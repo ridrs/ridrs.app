@@ -37,9 +37,10 @@ apps/native  (one process: the Tauri WebView)
                                                           and the route (tilted map, profile, gradient, top right)
                                 ◄─ ui-widget-workout     the workout player, top left
                                 ◄─ ui-debug-trainer      the trainer's control, bottom right above the ride's buttons
+                                ◄─ ui-widget-ftp-estimate  the ramp test's result over the ride (ADR 0173)
                └─ hud/widget    ◄─ ui-widget-power, ui-widget-cadence,
                                    ui-widget-heart-rate, ui-widget-power-heart-rate-ratio (Phase 4)
-                                ◄─ ui-widget-ftp-estimate  the ramp test's FTP if you stop now (ADR 0172)
+                                ◄─ ui-widget-ftp-estimate  the ramp test's step, then its FTP if you stop now (ADR 0172, 0173)
 
 activity-session  (headless)   activity.start-requested / finish-requested → activity.state-changed
 ```

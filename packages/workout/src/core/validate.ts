@@ -8,6 +8,7 @@ import type {
   WorkoutTarget,
 } from '@ridrs/contracts';
 import type { WorkoutDiagnostic } from '../codec.ts';
+import { hasTestRamp } from '../ftp/index.ts';
 
 /**
  * The editor's limits (structured-workouts.md, section 12), beyond what the schema checks: a
@@ -87,5 +88,12 @@ export function validateWorkout(workout: Workout): WorkoutDiagnostic[] {
   };
 
   workout.steps.forEach(step);
+  if (workout.test && !hasTestRamp(workout)) {
+    add(
+      'test-ramp-missing',
+      `The ramp test has no ramp from step ${workout.test.rampFrom}: at least five timed steps of one length, rising by the same watts`,
+      workout.test.rampFrom,
+    );
+  }
   return found;
 }
