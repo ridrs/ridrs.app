@@ -10,6 +10,9 @@ import {
   routeCancelService,
   routeDownloadOptionsService,
   routeFetchService,
+  type StreamStart,
+  streamStart,
+  streamStartState,
   routeImportService,
   routeImportState,
   routeOfferState,
@@ -598,9 +601,12 @@ function RouteDetails({
   onDownload,
   choosing,
   videos,
+  offers,
 }: {
   readonly ctx: UiContext;
   readonly offer: RouteOffer;
+  /** Every offer: Go waits for the route's videos it streams. */
+  readonly offers: readonly RouteOffer[];
   readonly onClose: () => void;
   readonly onDownload: Download;
   /** While Download asks for the quality: its dialog over the details. */
@@ -630,6 +636,30 @@ function RouteDetails({
   const call = (run: () => Promise<unknown>) => {
     setRefusal(undefined);
     run().catch((error: unknown) => setRefusal(reasonOf(error)));
+  };
+  // Go streams what is missing where it can (ADR 0178): a route not on the device, or the videos a
+  // download left missing, and goes on once they are there, as with a route on the device.
+  const streams =
+    offer.streamable === true && (fetchable || (availability.state === 'ready' && videos?.loadable === true));
+  const [streaming, setStreaming] = useState<StreamStart>();
+  const streamState = streaming ? streamStartState(offer.id, streaming, offers) : undefined;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only the stream's state decides.
+  useEffect(() => {
+    if (streamState === 'ready') go(offer);
+    if (streamState !== undefined && streamState !== 'waiting') setStreaming(undefined);
+  }, [streamState]);
+  const goOn = () => {
+    if (!streams) {
+      go(offer);
+      return;
+    }
+    setStreaming(streamStart(offer, offers));
+    call(() =>
+      ctx.call(routeFetchService, { key: offer.id, stream: true }).catch((error: unknown) => {
+        setStreaming(undefined);
+        throw error;
+      }),
+    );
   };
   const refinement = useRefinement(ctx, offer.id);
   const state = refusal ?? downloadState(offer, text) ?? refinementState(refinement, text);
@@ -667,31 +697,27 @@ function RouteDetails({
         </dl>
         {choosing ? null : (
         <div className="pv-row">
-          {availability.state === 'ready' ? (
-            <button ref={first} type="button" className="pv-button pv-primary" onClick={() => go(offer)}>
+          {availability.state === 'ready' || streams || streaming ? (
+            <button
+              ref={availability.state === 'fetching' ? undefined : first}
+              type="button"
+              className="pv-button pv-primary"
+              aria-busy={streaming ? true : undefined}
+              onClick={goOn}
+            >
               <span className="pv-glyph" aria-hidden="true" style={iconStyle(BIKE)} />
               {text.go}
             </button>
           ) : null}
           {fetchable ? (
             <button
-              ref={first}
+              ref={streams ? undefined : first}
               type="button"
-              className="pv-button pv-primary"
+              className={streams ? 'pv-button' : 'pv-button pv-primary'}
               onClick={() => call(() => onDownload(offer))}
             >
               <span className="pv-glyph" aria-hidden="true" style={iconStyle(DOWNLOAD)} />
               {text.download}
-            </button>
-          ) : null}
-          {fetchable && offer.streamable ? (
-            <button
-              type="button"
-              className="pv-button"
-              onClick={() => call(() => ctx.call(routeFetchService, { key: offer.id, stream: true }))}
-            >
-              <span className="pv-glyph" aria-hidden="true" style={iconStyle(VIDEO)} />
-              {text.stream}
             </button>
           ) : null}
           {availability.state === 'fetching' ? (
@@ -713,16 +739,6 @@ function RouteDetails({
             >
               <span className="pv-glyph" aria-hidden="true" style={iconStyle(DOWNLOAD)} />
               {text.loadVideos}
-            </button>
-          ) : null}
-          {availability.state === 'ready' && videos?.loadable && offer.streamable ? (
-            <button
-              type="button"
-              className="pv-button"
-              onClick={() => call(() => ctx.call(routeFetchService, { key: offer.id, stream: true }))}
-            >
-              <span className="pv-glyph" aria-hidden="true" style={iconStyle(VIDEO)} />
-              {text.streamVideos}
             </button>
           ) : null}
           <FavouriteToggle ctx={ctx} offer={offer} label={text.favourite} />
@@ -1053,6 +1069,7 @@ function RideAreaView({ ctx }: { readonly ctx: UiContext }) {
         onClose={() => (choice ? cancelChoice() : close())}
         onDownload={download}
         videos={routeVideos(open, offers)}
+        offers={offers}
         choosing={
           choice?.id === open.id ? (
             <QualityDialog

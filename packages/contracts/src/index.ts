@@ -609,6 +609,9 @@ export {
   routeRefreshService,
   routeRemoveService,
   routeReversalSchema,
+  type StreamStart,
+  streamStart,
+  streamStartState,
 } from './route.ts';
 export {
   defineService,

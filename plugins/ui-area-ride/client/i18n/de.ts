@@ -21,8 +21,6 @@ export const de: Messages = {
     count === 0 ? 'Noch kein Video' : `${count} ${count === 1 ? 'Video' : 'Videos'} · ${share} % mit Video`,
   videosLoaded: (loaded: number, total: number) => `${loaded} von ${total} Videos geladen`,
   loadVideos: 'Videos laden',
-  stream: 'Streamen',
-  streamVideos: 'Videos streamen',
   streamedVideos: 'Gestreamte Videos brauchen beim Fahren Internet',
   streamed: 'Gestreamt: braucht beim Fahren Internet',
   routeSources: (sources: string) => `Quellen der Route: ${sources}`,

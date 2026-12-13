@@ -1,10 +1,11 @@
 @ui
-Feature: The videos of a route can be streamed instead of downloaded
+Feature: A route whose videos can be streamed is ridden without a download
   A video whose downloader can stream it (ADR 0178) need not be downloaded before the ride: its
-  bytes come from the internet into a cache on the device, minutes ahead of the rider. Where a
-  route's videos can be streamed, its details and the briefing offer "Stream" beside "Download",
-  and "Stream videos" beside "Load videos". The route's own files are downloaded; its videos are
-  streamed, count as loaded, and the route says that they need the internet while riding.
+  bytes come from the internet into a cache on the device, minutes ahead of the rider. Streaming
+  is the normal way to ride such a route: Go in its details and Start in the briefing stream what
+  is missing and then go on, as they do with a route on the device. Download stays beside Go, to
+  ride offline. The route's own files are downloaded; its videos are streamed, count as loaded,
+  and the route says that they need the internet while riding.
 
   The route is the invented Testpass of tests/fixtures/scenic with its one video
   "vg-col-de-pennes", whose downloader here streams it but cannot download it.
@@ -19,35 +20,44 @@ Feature: The videos of a route can be streamed instead of downloaded
     When I press "Ride"
     And I press "Testpass"
 
-  Scenario: The route's details stream its videos
+  Scenario: Go streams the route's videos and goes on to the briefing
     Then the route offer "video-source-scenic/track-1" can be streamed
-    And the route details offer a "Stream" button
-    When I press "Stream"
+    And the route details offer a "Go" button
+    And the route details offer a "Download" button
+    And the page offers no "Stream" button
+    And the focus is on "Go"
+    When I press Enter
     Then the test downloader was asked to stream the route "video-source-scenic/vg-col-de-pennes"
     And eventually the route offer "video-source-scenic/track-1" is on the device
     And eventually the route offer "video-source-scenic/vg-col-de-pennes" is streamed
-    And the route details read "1 of 1 videos loaded"
-    And the route details read "Streamed videos need the internet while riding"
+    And the "briefing" screen is shown
+    When I press "No workout"
+    And I press "Confirm"
+    Then the briefing's route reads "1 of 1 videos loaded"
+    And the briefing's route reads "Needs the internet"
 
-  Scenario: The route's details stream the videos a download left missing
+  Scenario: Go streams the videos a download left missing
     When I press "Download"
     Then the route offer "video-source-scenic/vg-col-de-pennes" is "failed"
-    And the route details offer a "Stream videos" button
-    When I press "Stream videos"
-    Then eventually the route offer "video-source-scenic/vg-col-de-pennes" is streamed
-    And the route details read "1 of 1 videos loaded"
     And the page offers no "Stream videos" button
-
-  Scenario: The briefing streams the missing videos with the arrows and Enter
-    When I press "Download"
-    Then the route offer "video-source-scenic/vg-col-de-pennes" is "failed"
     When I press "Go"
+    Then eventually the route offer "video-source-scenic/vg-col-de-pennes" is streamed
+    And the "briefing" screen is shown
+
+  Scenario: Start in the briefing streams a route not on the device and starts the ride
+    When I press "Go"
+    And eventually the route offer "video-source-scenic/vg-col-de-pennes" is streamed
     Then the "briefing" screen is shown
     When I press "No workout"
     And I press "Confirm"
-    And I move the focus to "Stream videos"
+    And I press "Change route"
+    And I press "All"
+    And I press "Grimone - 1 - Gorges des Gâts"
+    And I press "Confirm"
+    Then the page offers no "Stream route" button
+    And the page offers a "Download route" button
+    When I move the focus to "Start Ride"
     And I press Enter
-    Then eventually the route offer "video-source-scenic/vg-col-de-pennes" is streamed
-    And the briefing's route reads "1 of 1 videos loaded"
-    And the briefing's route reads "Needs the internet"
-    And the focus is on "Change route"
+    Then the test downloader was asked to stream the route "video-source-scenic/vg-col-de-grimone-1"
+    And eventually the route offer "video-source-scenic/vg-col-de-grimone-1" is streamed
+    And eventually the ride was requested in the world "ui-world-video/landscape" on the route "video-source-scenic/vg-col-de-grimone-1"

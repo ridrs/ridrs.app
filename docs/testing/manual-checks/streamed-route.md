@@ -6,7 +6,7 @@ The decision: [ADR 0178](../../decisions/0178-a-video-streamed-into-a-cache-on-t
 
 Check on the Mac (run the app with `tauri dev`, see [getting started](../../guide/getting-started.md#the-native-app)) with the YouTube downloader 0.5.1 or later installed and `yt-dlp` up to date. Take a GPX route whose videos are YouTube videos and not on the device, such as the Ötztaler Radmarathon:
 
-- The route's details offer "Stream" beside "Download". Stream downloads the route in seconds; its videos count as loaded, and the details say they need the internet while riding.
+- The route's details offer Go, with Download beside it. Go streams the videos and opens the briefing within seconds; the briefing counts them as loaded and says the route needs the internet. In the briefing, a route chosen that is not on the device starts with Start Ride, streamed, too.
 - A ride that starts in the second piece shows its video within a few seconds, not the road for long.
 - Teleport far ahead in the route profile: the video shows the new place within a few seconds.
 - Turn round with R onto a video of the same road, where there is one: it plays as a downloaded one does.

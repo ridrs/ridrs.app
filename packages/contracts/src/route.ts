@@ -178,6 +178,52 @@ export function listedOffers<Offer extends Pick<RouteOffer, 'onlyInRoutes'>>(
 }
 
 /**
+ * What Go waits for when it streams a route (ADR 0178): the availability, as it was when Go was
+ * pressed, of the route if it is not on the device and of each of its missing videos that can be
+ * streamed. A downloader says `fetching` only once it knows what it fetches, so a key counts as
+ * done once it is `ready`, or once its availability changed and is no longer on its way.
+ */
+export type StreamStart = ReadonlyMap<string, RouteOffer['availability']>;
+
+/** The route and the videos Go streams before it goes on; empty where nothing is missing. */
+export function streamStart(
+  offer: RouteOffer,
+  offers: readonly Pick<RouteOffer, 'id' | 'availability' | 'streamable'>[],
+): StreamStart {
+  const missing = new Map<string, RouteOffer['availability']>();
+  if (offer.availability.state !== 'ready') missing.set(offer.id, offer.availability);
+  for (const key of offer.videos?.offers ?? []) {
+    const video = offers.find(({ id }) => id === key);
+    if (video && video.streamable === true && video.availability.state !== 'ready')
+      missing.set(key, video.availability);
+  }
+  return missing;
+}
+
+/**
+ * Where a streaming Go stands: `waiting` while the route or a video is still coming, `failed` if
+ * the route itself could not come, else `ready`. A video that could not come leaves its stretch to
+ * the road, as one that was never loaded (ADR 0159).
+ */
+export function streamStartState(
+  routeKey: string,
+  started: StreamStart,
+  offers: readonly Pick<RouteOffer, 'id' | 'availability'>[],
+): 'waiting' | 'ready' | 'failed' {
+  let waiting = false;
+  for (const [key, before] of started) {
+    const now = offers.find(({ id }) => id === key)?.availability;
+    const done =
+      now === undefined ||
+      now.state === 'ready' ||
+      (now !== before && (now.state === 'failed' || now.state === 'fetchable'));
+    if (!done) waiting = true;
+    else if (key === routeKey && now?.state !== 'ready') return 'failed';
+  }
+  return waiting ? 'waiting' : 'ready';
+}
+
+/**
  * Every offer of every provider, by its id (ADR 0068): each provider owns the keys of its offers
  * and changes one key at a time, e.g. for a download's progress. The ride page watches the topic.
  */

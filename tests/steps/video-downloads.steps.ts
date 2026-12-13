@@ -180,6 +180,19 @@ Then(
 );
 
 Then(
+  'eventually the ride was requested in the world {string} on the route {string}',
+  async function (this: RidrsWorld, landscape: string, route: string) {
+    await this.waitForIo(() => {
+      const requests = this.tapped
+        .filter((envelope) => envelope.type === activityStartRequestedEvent.id)
+        .map((envelope) => (envelope.payload as { world?: RideWorld }).world);
+      const last = requests.at(-1);
+      return last?.landscape === landscape && last.route === route;
+    }, `a ride on "${route}"`);
+  },
+);
+
+Then(
   /^after the start only "([^"]*)" of the "([^"]*)" state changed, in at least (\d+) steps$/,
   function (this: RidrsWorld, key: string, topic: string, steps: string) {
     // The first write of every key is its offer at start; every later one is a change.
