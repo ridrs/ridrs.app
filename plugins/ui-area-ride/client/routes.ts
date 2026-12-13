@@ -36,17 +36,21 @@ export interface RouteVideos {
   readonly total: number;
   /** Some are missing, can be downloaded and none of them is loading (ADR 0159). */
   readonly loadable: boolean;
+  /** How many of those on the device are streamed (ADR 0178): they need the internet while riding. */
+  readonly streamed: number;
 }
 
 /** The videos of a route ridden by its GPX (ADR 0155); none for any other route. */
 export function routeVideos(offer: RouteOffer, offers: readonly RouteOffer[]): RouteVideos | undefined {
   const keys = offer.videos?.offers ?? [];
   if (keys.length === 0) return undefined;
-  const states = keys.map((key) => offers.find(({ id }) => id === key)?.availability.state);
+  const availabilities = keys.map((key) => offers.find(({ id }) => id === key)?.availability);
+  const states = availabilities.map((availability) => availability?.state);
   return {
     loaded: states.filter((state) => state === 'ready').length,
     total: keys.length,
     loadable: states.some((state) => state === 'fetchable' || state === 'failed') && !states.includes('fetching'),
+    streamed: availabilities.filter((availability) => availability?.state === 'ready' && availability.streamed).length,
   };
 }
 

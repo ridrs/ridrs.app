@@ -100,6 +100,15 @@ export const de: Messages = {
   riding: 'Eine Fahrt läuft: Eine neue Quelle gilt ab der nächsten Fahrt.',
   placeholder:
     'Fahrten verwenden weiterhin metrische Einheiten. Töne und Leistungsglättung sind in der Vorschau.',
+  streamCache: {
+    title: 'Gestreamte Videos',
+    intro:
+      'Gestreamte Videos bleiben auf diesem Gerät, damit die nächste Fahrt sie von hier liest. Über der Grenze gehen die am längsten nicht gelesenen zuerst.',
+    usage: (used: string, limit: string) => `${used} von ${limit}`,
+    limit: 'Cachegrenze in GB',
+    clear: 'Cache leeren',
+    gb: (value: string) => `${value} GB`,
+  },
   mediaPlace: {
     title: 'Heruntergeladene Medien',
     intro:

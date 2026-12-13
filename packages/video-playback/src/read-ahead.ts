@@ -16,6 +16,8 @@ export const READ_AHEAD = Object.freeze({
   parallel: 2,
   /** Bytes a read may start after the end of the last one and still go on from it. */
   gapBytes: 64 * 1024,
+  /** s of video a stream behind the URL fetches ahead onto the device (ADR 0178). */
+  streamAheadSeconds: 300,
 });
 
 export interface ReadAheadOptions {
@@ -233,12 +235,14 @@ export function readAhead(
 
 /**
  * A video whose file is read through `cache`: the samples it gives measure the video's bitrate,
- * and the cache keeps `aheadSeconds` of video at that bitrate read ahead.
+ * and the cache keeps `aheadSeconds` of video at that bitrate read ahead. `bitrate` hears the
+ * measured bytes per second of video.
  */
 export function readAheadVideo(
   video: VideoSource,
   cache: ReadAhead,
   aheadSeconds: number = READ_AHEAD.aheadSeconds,
+  bitrate: (bytesPerSecond: number) => void = () => undefined,
 ): VideoSource {
   return {
     ...video,
@@ -258,6 +262,7 @@ export function readAheadVideo(
         // Once a second of video was given, the bitrate is good enough to size the stretch ahead.
         if (to - from >= 1) {
           cache.aheadBytes((bytes / (to - from)) * aheadSeconds);
+          bitrate(bytes / (to - from));
         }
         return batch;
       };

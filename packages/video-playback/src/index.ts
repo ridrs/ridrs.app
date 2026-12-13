@@ -13,6 +13,7 @@ export * from './fragment-index.ts';
 export * from './frame-player.ts';
 export * from './library.ts';
 export * from './native-feed.ts';
+export * from './open-read-ahead.ts';
 export * from './open-video.ts';
 export * from './read-ahead.ts';
 export * from './timetable.ts';

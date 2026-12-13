@@ -16,11 +16,14 @@ serde_json = "1"
 # The same reqwest and TLS stack as tauri-plugin-http: no second one in the app.
 reqwest = { version = "0.12.28", default-features = false, features = ["rustls-tls-webpki-roots", "http2", "stream"] }
 futures-util = "0.3.34"
-tokio = { version = "1.54.1", features = ["fs", "io-util", "rt"] }
+tokio = { version = "1.54.1", features = ["fs", "io-util", "rt", "time"] }
 # ZIP64 and deflate (flate2 on zlib-rs); the packages of the video sources (docs/ideas/video-sources.md).
 # Pinned: the newest release older than two weeks (ADR 0067).
 # Range requests of the ridrs-media:// scheme (protocol.rs); the version Tauri itself uses.
 http-range = "0.1.6"
+# The ranges a stream's cache holds and the gaps of a read (ADR 0178). Pinned: the newest release
+# older than two weeks.
+rangemap = "=1.9.0"
 zip = { version = "=9.1.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 # `fsync` for network drives, which lack the full flush of `File::sync_all` (ADR 0131); the version
@@ -30,4 +33,4 @@ rustix = { version = "1.1.6", features = ["fs"] }
 
 [dev-dependencies]
 tempfile = "3.27.0"
-tokio = { version = "1.54.1", features = ["fs", "io-util", "rt", "macros", "rt-multi-thread"] }
+tokio = { version = "1.54.1", features = ["fs", "io-util", "rt", "time", "macros", "rt-multi-thread"] }

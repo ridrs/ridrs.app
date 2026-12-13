@@ -21,6 +21,14 @@ export const en = {
   videosLoaded: (loaded: number, total: number) => `${loaded} of ${total} videos loaded`,
   /** Downloads the missing videos of a downloaded GPX route (ADR 0159). */
   loadVideos: 'Load videos',
+  /** Streams a route's video instead of downloading it (ADR 0178). */
+  stream: 'Stream',
+  /** Streams the missing videos of a downloaded GPX route (ADR 0178). */
+  streamVideos: 'Stream videos',
+  /** Of a GPX route some of whose videos are streamed. */
+  streamedVideos: 'Streamed videos need the internet while riding',
+  /** Of a video that is streamed. */
+  streamed: 'Streamed: needs the internet while riding',
   routeSources: (sources: string) => `Sources of the route: ${sources}`,
   part: (tour: string, part: number) => `${tour}, part ${part}`,
   /** A country of a route's tags, by its English name; others as they are. */

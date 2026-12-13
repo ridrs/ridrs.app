@@ -684,6 +684,16 @@ function RouteDetails({
               {text.download}
             </button>
           ) : null}
+          {fetchable && offer.streamable ? (
+            <button
+              type="button"
+              className="pv-button"
+              onClick={() => call(() => ctx.call(routeFetchService, { key: offer.id, stream: true }))}
+            >
+              <span className="pv-glyph" aria-hidden="true" style={iconStyle(VIDEO)} />
+              {text.stream}
+            </button>
+          ) : null}
           {availability.state === 'fetching' ? (
             <button
               ref={first}
@@ -703,6 +713,16 @@ function RouteDetails({
             >
               <span className="pv-glyph" aria-hidden="true" style={iconStyle(DOWNLOAD)} />
               {text.loadVideos}
+            </button>
+          ) : null}
+          {availability.state === 'ready' && videos?.loadable && offer.streamable ? (
+            <button
+              type="button"
+              className="pv-button"
+              onClick={() => call(() => ctx.call(routeFetchService, { key: offer.id, stream: true }))}
+            >
+              <span className="pv-glyph" aria-hidden="true" style={iconStyle(VIDEO)} />
+              {text.streamVideos}
             </button>
           ) : null}
           <FavouriteToggle ctx={ctx} offer={offer} label={text.favourite} />
@@ -739,6 +759,11 @@ function RouteDetails({
       {state ? (
         <p role="status" className="pv-muted">
           {state}
+        </p>
+      ) : null}
+      {availability.state === 'ready' && (availability.streamed || (videos?.streamed ?? 0) > 0) ? (
+        <p className="pv-muted" data-streamed>
+          {availability.streamed ? text.streamed : text.streamedVideos}
         </p>
       ) : null}
       {offer.videos ? (

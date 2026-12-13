@@ -91,7 +91,8 @@
       "trainer.compensation",
       "trainer.catch-up",
       "plugins.list",
-      "storage.media-place"
+      "storage.media-place",
+      "storage.stream-cache"
     ],
     "calls": [
       "app.set-language",
@@ -105,6 +106,7 @@
       "plugins.set-enabled",
       "plugins.remove",
       "storage.set-media-place",
+      "storage.set-stream-cache",
       "data.toggle-library"
     ]
   }

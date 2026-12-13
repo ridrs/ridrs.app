@@ -645,11 +645,24 @@ export {
   assertAppFilePath,
   type MediaEntry,
   type MediaFiles,
+  type MediaStream,
+  type MediaStreamNeed,
+  type MediaStreamSource,
+  type MediaStreamState,
   type Secrets,
   storageAppFilesCapability,
   storageMediaCapability,
   storageSecretsCapability,
 } from './storage.ts';
+export {
+  STREAM_CACHE_KEY,
+  type StreamCache,
+  type StreamCacheUsage,
+  streamCacheCapability,
+  streamCacheSchema,
+  streamCacheSetService,
+  streamCacheState,
+} from './stream-cache.ts';
 export type {
   EstimationStrategy,
   Freshness,

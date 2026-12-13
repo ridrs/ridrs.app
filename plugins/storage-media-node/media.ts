@@ -6,10 +6,21 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { assertAppFilePath, type MediaFiles } from '@ridrs/contracts';
 import { readPackageEntry, routeEntries } from './entries.ts';
+import { NodeStreams } from './streams.ts';
 
-/** `storage.media` on a folder of the device: media paths below `root`, file URLs for the UI. */
-export function createNodeMediaFiles(root: string): MediaFiles {
+/** How the media storage of the headless host behaves where tests need it otherwise. */
+export interface NodeMediaOptions {
+  /** How long a read of a stream waits for its bytes, a new URL included (ADR 0178). */
+  readonly streamReadTimeout?: number;
+}
+
+/**
+ * `storage.media` on a folder of the device: media paths below `root`, file URLs for the UI. A
+ * streamed path is served from its source by a server on the loopback, without a cache (ADR 0178).
+ */
+export function createNodeMediaFiles(root: string, options: NodeMediaOptions = {}): MediaFiles {
   const location = (path: string): string => join(root, ...assertAppFilePath(path).split('/'));
+  const streams = new NodeStreams(options.streamReadTimeout);
   return {
     async exists(path) {
       return access(location(path)).then(
@@ -40,8 +51,9 @@ export function createNodeMediaFiles(root: string): MediaFiles {
       await rm(location(path), { recursive: true, force: true });
     },
     location,
-    url: (path) => pathToFileURL(location(path)).href,
+    url: (path) => streams.url(assertAppFilePath(path)) ?? pathToFileURL(location(path)).href,
     entries: (folder) => routeEntries(location(folder)),
+    stream: (path, source, onChange) => streams.open(assertAppFilePath(path), source, onChange),
     async writeFrom(url, path) {
       const target = location(path);
       await mkdir(dirname(target), { recursive: true });

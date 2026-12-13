@@ -1,0 +1,16 @@
+{
+  "id": "media-stream-cache",
+  "name": "Cache of streamed videos",
+  "version": "0.1.0",
+  "types": ["storage"],
+  "provides": [],
+  "requires": [],
+  "optionalRequires": ["storage.stream-cache"],
+  "entry": "index.ts",
+  "state": {
+    "owns": ["storage.stream-cache"]
+  },
+  "services": {
+    "provides": ["storage.set-stream-cache"]
+  }
+}

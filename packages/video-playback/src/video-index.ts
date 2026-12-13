@@ -73,16 +73,21 @@ const totalOf = (range: string | null) => Number(range?.split('/')[1] ?? Number.
  * Reads byte ranges of a file served over HTTP; nothing past its end. A server may answer a range
  * with less than asked (the app's media scheme sends at most 16 MB): the rest is asked for again.
  * The file's size, learnt from the first answer, keeps every later read within the file, so a
- * read at its end costs no request.
+ * read at its end costs no request. `headers` are sent with every request, as they are then.
  */
-export function httpRangeReader(url: string): HttpRangeReader {
+export function httpRangeReader(
+  url: string,
+  headers: () => Record<string, string> = () => ({}),
+): HttpRangeReader {
   let size = Number.POSITIVE_INFINITY;
   const read: RangeReader = async (offset, length) => {
     const parts: Uint8Array[] = [];
     let at = offset;
     while (at < Math.min(offset + length, size)) {
       const end = Math.min(offset + length, size);
-      const response = await fetch(url, { headers: { Range: `bytes=${at}-${end - 1}` } });
+      const response = await fetch(url, {
+        headers: { ...headers(), Range: `bytes=${at}-${end - 1}` },
+      });
       if (response.status === 416) {
         // From the end of the file on there is nothing.
         size = Math.min(size, totalOf(response.headers.get('content-range')) || at);

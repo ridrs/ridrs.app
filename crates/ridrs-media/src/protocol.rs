@@ -6,6 +6,8 @@
 //! The URL's path is the media path, percent-encoded (`convertFileSrc(path, 'ridrs-media')`), never
 //! a path of the device. Every answer allows any origin of the app's WebView, a 416 and the CORS
 //! preflight included, and a range answer is cut at `MAX_RANGE`: the reader asks for the rest.
+//! A path with a stream open (ADR 0178) is answered from the stream, before any file there; a read
+//! may say how far to read ahead (`Ridrs-Read-Ahead`).
 
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
@@ -15,6 +17,7 @@ use tauri::http::{header, Method, Request, Response, StatusCode};
 
 use crate::paths::resolve;
 use crate::ride::{self, Place, PACKAGE};
+use crate::stream::{ReadError, Streams};
 
 /// The scheme's name, as registered by the app and named in the CSP.
 pub const SCHEME: &str = "ridrs-media";
@@ -24,6 +27,9 @@ pub const MAX_RANGE: u64 = 16 * 1024 * 1024;
 
 /// A file without a range is sent whole only up to this size: `route.json` and the track, not a video.
 pub const MAX_WHOLE: u64 = 64 * 1024 * 1024;
+
+/// The header of a read of a stream that names how many bytes to read ahead of it (ADR 0178).
+pub const READ_AHEAD: &str = "ridrs-read-ahead";
 
 fn answer(status: StatusCode) -> tauri::http::response::Builder {
     Response::builder()
@@ -67,12 +73,15 @@ pub fn valid(path: &str) -> bool {
     resolve(Path::new(""), path).is_ok()
 }
 
-/// The answer to a request for the media below `root`.
-pub fn respond(root: &Path, request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
+/// The answer to a request for the media below `root`, or of a stream of `streams`. A read of a
+/// stream waits for its bytes: call it off the main thread and off the streams' runtime.
+pub fn respond(root: &Path, request: &Request<Vec<u8>>, streams: &Streams) -> Response<Vec<u8>> {
     if request.method() == Method::OPTIONS {
         return answer(StatusCode::NO_CONTENT)
             .header(header::ACCESS_CONTROL_ALLOW_METHODS, "GET, HEAD, OPTIONS")
-            .header(header::ACCESS_CONTROL_ALLOW_HEADERS, "range")
+            .header(header::ACCESS_CONTROL_ALLOW_HEADERS, format!("range, {READ_AHEAD}"))
+            // A read of a stream names how far to read ahead: one preflight for ten minutes, not one per read.
+            .header(header::ACCESS_CONTROL_MAX_AGE, "600")
             .body(Vec::new())
             .expect("a valid response");
     }
@@ -83,7 +92,8 @@ pub fn respond(root: &Path, request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
         Some(path) => path,
         None => return empty(StatusCode::BAD_REQUEST),
     };
-    let mut source = match source(root, &path) {
+    let streamed = streams.size(&path);
+    let mut source = match streamed.map_or_else(|| source(root, &path), |size| Ok(Source::Stream { size })) {
         Ok(source) => source,
         Err(status) => return empty(status),
     };
@@ -111,6 +121,21 @@ pub fn respond(root: &Path, request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
     if request.method() == Method::HEAD {
         return builder.body(Vec::new()).expect("a valid response");
     }
+    if let Source::Stream { .. } = source {
+        let ahead = request
+            .headers()
+            .get(READ_AHEAD)
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(0);
+        return match streams.read(&path, start, length, ahead) {
+            Ok(body) => builder.body(body).expect("a valid response"),
+            // The player holds its picture; the ride goes on (AGENTS.md rule 10).
+            Err(ReadError::TimedOut) => empty(StatusCode::GATEWAY_TIMEOUT),
+            Err(ReadError::Failed(_)) => empty(StatusCode::BAD_GATEWAY),
+            Err(ReadError::Closed) => empty(StatusCode::NOT_FOUND),
+        };
+    }
     match source.read(start, length) {
         Ok(body) => builder.body(body).expect("a valid response"),
         Err(_) => empty(StatusCode::INTERNAL_SERVER_ERROR),
@@ -118,10 +143,11 @@ pub fn respond(root: &Path, request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
 }
 
 /// Where the bytes of a media path lie: `len` bytes of a file from `base` (a file, or a stored
-/// entry of a route's package), or a compressed entry's bytes.
+/// entry of a route's package), a compressed entry's bytes, or a stream, which `respond` reads.
 enum Source {
     File { file: File, base: u64, len: u64 },
     Bytes(Vec<u8>),
+    Stream { size: u64 },
 }
 
 impl Source {
@@ -129,6 +155,7 @@ impl Source {
         match self {
             Source::File { len, .. } => *len,
             Source::Bytes(bytes) => bytes.len() as u64,
+            Source::Stream { size } => *size,
         }
     }
 
@@ -141,6 +168,7 @@ impl Source {
                 Ok(body)
             }
             Source::Bytes(bytes) => Ok(bytes[start as usize..(start + length) as usize].to_vec()),
+            Source::Stream { .. } => unreachable!("respond reads a stream from its streams"),
         }
     }
 }
@@ -211,6 +239,16 @@ mod tests {
 
     const VIDEO: &str = "videos%2Fa%2Fvideo.mp4";
 
+    /// The app's streams, none open.
+    fn no_streams() -> &'static Streams {
+        static NONE: std::sync::OnceLock<Streams> = std::sync::OnceLock::new();
+        NONE.get_or_init(crate::stream::tests::streams)
+    }
+
+    fn respond(root: &Path, request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
+        super::respond(root, request, no_streams())
+    }
+
     #[test]
     fn answers_a_range_with_its_bytes_and_the_total() {
         let root = media();
@@ -235,7 +273,8 @@ mod tests {
         let root = media();
         let response = respond(root.path(), &request(Method::OPTIONS, VIDEO, None));
         assert_eq!(response.status(), StatusCode::NO_CONTENT);
-        assert_eq!(response.headers()[header::ACCESS_CONTROL_ALLOW_HEADERS], "range");
+        assert_eq!(response.headers()[header::ACCESS_CONTROL_ALLOW_HEADERS], "range, ridrs-read-ahead");
+        assert_eq!(response.headers()[header::ACCESS_CONTROL_MAX_AGE], "600");
     }
 
     #[test]
@@ -310,5 +349,59 @@ mod tests {
         assert_eq!(content_type("videos/a/Col.xml"), "application/octet-stream");
         assert_eq!(content_type("plugins/a/index.js"), "text/javascript");
         assert_eq!(content_type("music/tabata/x.MP3"), "audio/mpeg");
+    }
+
+    /// A stream at `videos/a/video.mp4`, beside a file of the same path, from a range server.
+    fn streamed(
+        settings: crate::stream::Settings,
+    ) -> (tempfile::TempDir, Streams, std::sync::Arc<std::sync::Mutex<crate::stream::tests::Server>>) {
+        use crate::stream::tests::{runtime, serve, server, source};
+        let root = media();
+        let server = server();
+        let url = serve(server.clone());
+        let streams = Streams::new(reqwest::Client::new(), runtime(), settings);
+        streams.open("videos/a/video.mp4", &root.path().join("streams/1"), source(&url, "a"), |_| {}).unwrap();
+        (root, streams, server)
+    }
+
+    #[test]
+    fn answers_a_stream_by_range_before_a_file_at_its_path() {
+        let (root, streams, _) = streamed(crate::stream::tests::SETTINGS);
+        let response = super::respond(root.path(), &request(Method::GET, VIDEO, Some("bytes=1000-1999")), &streams);
+        assert_eq!(response.status(), StatusCode::PARTIAL_CONTENT);
+        let size = crate::stream::tests::SIZE;
+        assert_eq!(response.headers()[header::CONTENT_RANGE], format!("bytes 1000-1999/{size}").as_str());
+        assert_eq!(response.headers()[header::CONTENT_TYPE], "video/mp4");
+        assert_eq!(response.body(), &crate::stream::tests::data()[1000..2000]);
+    }
+
+    #[test]
+    fn reads_a_stream_as_far_ahead_as_the_request_names() {
+        let (root, streams, _) = streamed(crate::stream::tests::SETTINGS);
+        let mut ahead = request(Method::GET, VIDEO, Some("bytes=0-999"));
+        ahead.headers_mut().insert(READ_AHEAD, "200000".parse().unwrap());
+        super::respond(root.path(), &ahead, &streams);
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while streams.state("videos/a/video.mp4").unwrap().cached < 201_000 {
+            assert!(std::time::Instant::now() < until, "read ahead within 5 s");
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+    }
+
+    #[test]
+    fn heads_a_stream_without_fetching_it() {
+        let (root, streams, server) = streamed(crate::stream::tests::SETTINGS);
+        let response = super::respond(root.path(), &request(Method::HEAD, VIDEO, Some("bytes=0-99")), &streams);
+        assert_eq!(response.status(), StatusCode::PARTIAL_CONTENT);
+        assert!(server.lock().unwrap().requests.is_empty());
+    }
+
+    #[test]
+    fn a_stream_whose_read_times_out_is_504() {
+        let (root, streams, server) = streamed(crate::stream::tests::SETTINGS);
+        server.lock().unwrap().token = "renewed".into();
+        let response = super::respond(root.path(), &request(Method::GET, VIDEO, Some("bytes=0-99")), &streams);
+        assert_eq!(response.status(), StatusCode::GATEWAY_TIMEOUT);
+        assert_eq!(response.headers()[header::ACCESS_CONTROL_ALLOW_ORIGIN], "*");
     }
 }

@@ -177,6 +177,52 @@ export async function readFragmentIndex(
 }
 
 /**
+ * The fragment index of a fragmented MP4 from its segment index (`sidx`, ISO/IEC 14496-12, 8.16.3),
+ * which a DASH file such as YouTube's carries before its first fragment: each fragment's size and
+ * duration. Only the headers of the boxes up to it and the box itself are read. None where there is
+ * none, or where it refers to other segment indexes rather than to fragments.
+ *
+ * Its times are presentation times in its own time scale, which YouTube and ffmpeg write in the
+ * track's; a reader that finds a fragment a little off steps back to the one before.
+ */
+export async function segmentIndexOf(read: RangeReader): Promise<FragmentIndex | undefined> {
+  for (let offset = 0; ; ) {
+    const box = boxAt(await read(offset, FRAGMENT_INDEX.headerBytes), 0);
+    if (!box || box.size < box.header || box.type === 'moof' || box.type === 'mdat')
+      return undefined;
+    if (box.type === 'sidx') return segmentIndexIn(await read(offset, box.size), box, offset);
+    offset += box.size;
+  }
+}
+
+function segmentIndexIn(bytes: Uint8Array, box: Box, offset: number): FragmentIndex | undefined {
+  if (bytes.length < box.size) return undefined;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
+  let at = box.header;
+  const version = bytes[at];
+  const track = view.getUint32(at + 4);
+  at += 12; // version, flags, reference_ID, timescale
+  const wide = (where: number) =>
+    version === 0 ? view.getUint32(where) : Number(view.getBigUint64(where));
+  let time = wide(at);
+  const first = wide(at + (version === 0 ? 4 : 8));
+  at += version === 0 ? 8 : 16;
+  const count = view.getUint16(at + 2);
+  at += 4;
+  let place = offset + box.size + first;
+  const fragments: Fragment[] = [];
+  for (let i = 0; i < count; i += 1, at += 12) {
+    const reference = view.getUint32(at);
+    // A reference to another segment index, not to a fragment.
+    if (reference >>> 31 === 1) return undefined;
+    fragments.push({ time, offset: place });
+    place += reference & 0x7fffffff;
+    time += view.getUint32(at + 4);
+  }
+  return fragments.length === 0 ? undefined : { track, fragments };
+}
+
+/**
  * The fragment index as an `mfra` box: a `tfra` (version 1, a sync sample at the first sample of
  * every fragment) and the `mfro` whose last four bytes give the size of the box, as a reader looks
  * for it at the end of the file.
@@ -251,7 +297,7 @@ export function keptFragmentIndex(
 
 /**
  * The fragment index of a fragmented MP4 of `size` bytes as an `mfra` box: kept from an earlier
- * reading, else read and kept. None where there is none to read; a store that fails is passed by.
+ * reading, else read and kept: from its segment index where it has one, else fragment by fragment. None where there is none to read; a store that fails is passed by.
  * A file that carries an `mfra` of its own is given this one after it, which a reader takes.
  */
 export function fragmentIndexOf(
@@ -264,7 +310,8 @@ export function fragmentIndexOf(
     found = (async () => {
       const kept = await keptFragmentIndex(access, size);
       if (kept) return kept;
-      const index = await readFragmentIndex(access.read, size);
+      const index =
+        (await segmentIndexOf(access.read)) ?? (await readFragmentIndex(access.read, size));
       if (!index) return undefined;
       const mfra = mfraOf(index);
       await access.store.set(key, mfra).catch(() => undefined);

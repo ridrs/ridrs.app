@@ -71,6 +71,54 @@ export interface MediaFiles {
    * without case) or add one. Hidden files are none; a missing folder has none.
    */
   entries(folder: string): Promise<readonly MediaEntry[]>;
+  /**
+   * Streams `source` at the media path `path` (ADR 0178): from then on {@link MediaFiles.url} of
+   * `path` serves the source's bytes by range, before any file there. A read waits until its bytes
+   * came; the native app keeps them in a cache on the device. `onChange` hears when the stream needs
+   * a new URL or fails. Streaming at a path again replaces the stream there.
+   */
+  stream(
+    path: string,
+    source: MediaStreamSource,
+    onChange: (state: MediaStreamState) => void,
+  ): Promise<MediaStream>;
+}
+
+/** Where the bytes of a stream come from: a URL of a file of `size` bytes that answers ranges. */
+export interface MediaStreamSource {
+  readonly url: string;
+  readonly size: number;
+  /** Headers of every request to the URL. */
+  readonly headers?: Readonly<Record<string, string>>;
+  /** When the URL stops working, in milliseconds since 1970, where the source says so. */
+  readonly expires?: number;
+  /** The least rate in bytes per second the stream should reach; below it the URL is throttled. */
+  readonly minRate?: number;
+}
+
+/**
+ * Why a stream needs a new URL: it expires within 30 minutes, the source refused it (403 or 410),
+ * or it came slower than its least rate for 20 s.
+ */
+export type MediaStreamNeed = 'expiring' | 'refused' | 'throttled';
+
+/** What a stream holds, and what it needs. */
+export interface MediaStreamState {
+  readonly size: number;
+  /** Bytes in the cache on the device; 0 where the provider keeps none. */
+  readonly cached: number;
+  readonly needsUrl?: MediaStreamNeed;
+  /** Why the stream gave up, such as a new URL of another size. */
+  readonly failed?: string;
+}
+
+/** A stream at a media path. */
+export interface MediaStream {
+  /** Gives the stream a new URL of the same size; one of another size fails the stream. */
+  renew(source: MediaStreamSource): Promise<void>;
+  state(): Promise<MediaStreamState>;
+  /** Ends the stream; its path serves its file again, if there is one. The cache stays. */
+  close(): Promise<void>;
 }
 
 /** An entry of a video route's folder: its path in the folder, `/`-separated, and its bytes. */

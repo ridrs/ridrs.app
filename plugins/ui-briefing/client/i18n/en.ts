@@ -77,6 +77,13 @@ export const en = {
   videosLoaded: (loaded: number, total: number) => `${loaded} of ${total} videos loaded`,
   /** Downloads the missing videos of a downloaded GPX route (ADR 0159). */
   loadVideos: 'Load videos',
+  /** Streams a route's videos instead of downloading them (ADR 0178). */
+  stream: 'Stream',
+  streamRoute: 'Stream route',
+  /** Streams the missing videos of a downloaded GPX route (ADR 0178). */
+  streamVideos: 'Stream videos',
+  /** Of a route some of whose videos are streamed: they need the internet while riding. */
+  needsInternet: 'Needs the internet',
 };
 
 export type Messages = typeof en;

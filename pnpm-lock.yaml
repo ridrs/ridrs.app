@@ -782,6 +782,12 @@ importers:
         specifier: workspace:*
         version: link:../../packages/contracts
 
+  plugins/media-stream-cache:
+    dependencies:
+      '@ridrs/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+
   plugins/metric-cadence:
     dependencies:
       '@ridrs/contracts':

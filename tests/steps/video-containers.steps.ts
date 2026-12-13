@@ -121,6 +121,7 @@ function padded(file: Uint8Array, kB: number): Uint8Array {
     } else parts.push(box);
     offset += size;
   }
+  resizeSegmentIndex(parts);
   const joined = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
   let at = 0;
   for (const part of parts) {
@@ -128,6 +129,24 @@ function padded(file: Uint8Array, kB: number): Uint8Array {
     at += part.length;
   }
   return joined;
+}
+
+/** A segment index (`sidx`) among `parts` gets the sizes of the fragments after it, padded or not. */
+function resizeSegmentIndex(parts: Uint8Array[]): void {
+  const type = (part: Uint8Array) => String.fromCharCode(...part.subarray(4, 8));
+  const sidx = parts.find((part) => type(part) === 'sidx');
+  if (!sidx) return;
+  const view = new DataView(sidx.buffer, sidx.byteOffset, sidx.length);
+  const first = 8 + 4 + 4 + 4 + (sidx[8] === 0 ? 8 : 16) + 2 + 2;
+  const fragments: number[] = [];
+  parts.forEach((part, i) => {
+    const next = parts[i + 1];
+    if (type(part) === 'moof')
+      fragments.push(part.length + (next && type(next) === 'mdat' ? next.length : 0));
+  });
+  fragments.forEach((size, i) => {
+    view.setUint32(first + i * 12, size & 0x7fffffff);
+  });
 }
 
 Given(
@@ -198,6 +217,36 @@ Given('the fragment index of the video is kept', async function (this: RidrsWorl
   await fragmentIndexOf({ read: reader(s, []), store: s.store, key: 'video' }, s.file?.length ?? 0);
   s.bytesRead = 0;
 });
+
+When('the fragment index of the video is read', async function (this: RidrsWorld) {
+  const s = scenario(this);
+  s.store ??= new MemoryFragmentIndexes();
+  await fragmentIndexOf(
+    { read: reader(s, s.indexReads), store: s.store, key: 'video' },
+    s.file?.length ?? 0,
+  );
+});
+
+Then(
+  'the video world keeps a fragment index of {int} fragments for the video',
+  async function (this: RidrsWorld, count: number) {
+    const s = scenario(this);
+    const kept = await s.store?.get(`video ${s.file?.length}`);
+    assert.ok(kept, 'No fragment index is kept');
+    assert.equal(fragmentCount(kept), count);
+  },
+);
+
+Then(
+  "reading the fragment index read nothing past the first fragment's start",
+  function (this: RidrsWorld) {
+    const s = scenario(this);
+    const first = boxes(s).find(({ type }) => type === 'moof')?.offset ?? 0;
+    assert.ok(s.indexReads.length > 0, 'The fragment index was not read');
+    const past = s.indexReads.find(([offset, length]) => offset + length > first);
+    assert.equal(past, undefined, `Read ${past} past ${first}`);
+  },
+);
 
 Given('no fragment index can be kept', function (this: RidrsWorld) {
   scenario(this).store = {

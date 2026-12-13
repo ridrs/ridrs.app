@@ -78,4 +78,8 @@ export const de: Messages = {
   },
   videosLoaded: (loaded: number, total: number) => `${loaded} von ${total} Videos geladen`,
   loadVideos: 'Videos laden',
+  stream: 'Streamen',
+  streamRoute: 'Route streamen',
+  streamVideos: 'Videos streamen',
+  needsInternet: 'Braucht Internet',
 };

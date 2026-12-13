@@ -15,6 +15,8 @@ import {
   type FragmentIndexAccess,
   fragmentIndexOf,
   keptFragmentIndex,
+  mfraOf,
+  segmentIndexOf,
   withFragmentIndex,
 } from './fragment-index.ts';
 import {
@@ -83,7 +85,7 @@ export interface OpenVideoOptions {
 /**
  * Opens a video read by range: an MP4, M4V or QuickTime file by its sample table (mp4box.js, ADR
  * 0061), a Matroska or WebM file by its cues (mediabunny, ADR 0101), a fragmented MP4 by its
- * fragment index where `options` give one (ADR 0161). `size` is the file's size in bytes, known
+ * fragment index where `options` give one (ADR 0161) or its segment index (ADR 0178). `size` is the file's size in bytes, known
  * once the first read was answered.
  */
 export async function openVideo(
@@ -104,7 +106,10 @@ export async function openVideo(
   if (index.offsets.length === 0) {
     // Fragmented MP4 (e.g. DASH): moov has no sample table, samples live in moof/mdat fragments.
     const fragments = options.fragments;
-    const mfra = fragments ? await keptFragmentIndex(fragments, size()) : undefined;
+    // Kept from an earlier reading, or from the file's own segment index (ADR 0178).
+    const kept = fragments ? await keptFragmentIndex(fragments, size()) : undefined;
+    const segments = kept ? undefined : await segmentIndexOf(read);
+    const mfra = kept ?? (segments && mfraOf(segments));
     if (mfra) {
       const indexed = withFragmentIndex(read, size, mfra);
       return openWithMediabunny(indexed.read, indexed.size, [MP4, QTFF]);

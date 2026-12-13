@@ -113,6 +113,11 @@ export const routeOfferSchema = z
       .strict()
       .optional(),
     /**
+     * Whether `route.fetch` can stream the offer's video instead of downloading it (ADR 0178): a
+     * video's downloader can, or, of a route ridden by its GPX, that of one of its videos.
+     */
+    streamable: z.literal(true).optional(),
+    /**
      * `ready` can be ridden now; `fetchable` needs a download of `size` bytes first, `fetching` is
      * downloading it, `failed` could not and says why; `importing` is a route the rider brought
      * that becomes one now (ADR 0093), listed at once and ridden once it is `ready`. A downloaded route names the URL of each of
@@ -125,6 +130,8 @@ export const routeOfferSchema = z
           state: z.literal('ready'),
           files: z.record(z.string().min(1), z.string().min(1)).optional(),
           removable: z.boolean().optional(),
+          /** A video streamed into a cache on the device (ADR 0178): it needs the internet while riding. */
+          streamed: z.literal(true).optional(),
         })
         .strict(),
       z.object({ state: z.literal('fetchable'), size: z.number().int().positive() }).strict(),
@@ -262,9 +269,15 @@ export const routeDownloadOptionsService = defineService('route.download-options
  * (the first without one): answered by the offer's provider once the download started (its
  * progress and a failure are the offer's state), rejected with the reason when it cannot start.
  * An offer that is `ready` or `fetching` stays as it is.
+ *
+ * With `stream`, a `streamable` offer's video is streamed instead of downloaded (ADR 0178): a
+ * video's own, or the videos along a route ridden by its GPX, whose own files are downloaded; a
+ * video along it that cannot be streamed is downloaded. A video that cannot be streamed refuses.
  */
 export const routeFetchService = defineService('route.fetch', {
-  request: routeKeyRequest.extend({ option: z.string().min(1).optional() }).strict(),
+  request: routeKeyRequest
+    .extend({ option: z.string().min(1).optional(), stream: z.literal(true).optional() })
+    .strict(),
   response: z.object({}).strict(),
   keyedBy: routeOfferState,
 });
@@ -425,11 +438,17 @@ export interface RouteDownloads {
   setRoutes(routes: readonly RouteDownload[]): Promise<void>;
   availability(id: string): RouteOffer['availability'];
   pictures(id: string): RoutePictures;
-  /** Why a download of the route in the quality `option` cannot start now; none when it can. */
-  refusal(id: string, option?: string): string | undefined;
+  /** Why a download of the route in the quality `option`, or its stream, cannot start now; none when it can. */
+  refusal(id: string, option?: string, stream?: boolean): string | undefined;
   options(id: string): Promise<readonly RouteDownloadOption[]>;
-  /** Resolves once the download is done, failed or cancelled; its course is the availability. */
-  fetch(id: string, option?: string): Promise<void>;
+  /**
+   * Resolves once the download is done, failed or cancelled; its course is the availability. With
+   * `stream`, the route's video is streamed instead (ADR 0178), in a quality the downloader picks,
+   * and is `ready` and `streamed` once its stream is open.
+   */
+  fetch(id: string, option?: string, stream?: boolean): Promise<void>;
+  /** Whether the route's video can be streamed (ADR 0178); none for a downloader that never streams. */
+  streams?(id: string): boolean;
   cancel(id: string): void;
   remove(id: string): Promise<void>;
   /** Reads the files of a route on the device anew (ADR 0110); a downloader without it offers them from the next start on. */

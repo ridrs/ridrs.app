@@ -42,6 +42,10 @@ export default definePlugin({
     /** The download started last of each route, and the routes whose download has not ended. */
     const started = new Map<string, NonNullable<RouteOffer['download']>>();
     const underWay = new Set<string>();
+    /** Whether a route's video can be streamed (ADR 0178): its own, or one along a track. */
+    const streams = (id: string): boolean =>
+      routes.get(id)?.streams?.(id) === true ||
+      (videosOf.get(id) ?? []).some((video) => routes.get(video)?.streams?.(video) === true);
     const show = (id: string) => {
       const offer = offers.get(id);
       const downloads = routes.get(id);
@@ -52,6 +56,7 @@ export default definePlugin({
         ctx.state.set(routeOfferState, id, {
           ...withPictures(offer, downloads.pictures(id)),
           ...(download ? { download } : {}),
+          ...(streams(id) ? { streamable: true as const } : {}),
           availability,
         });
       }
@@ -97,9 +102,9 @@ export default definePlugin({
       options: [...(await downloadsOf(key).options(key))],
     }));
     /** Starts the download of a route; says why it cannot. */
-    const start = (key: string, option: string | undefined) => {
+    const start = (key: string, option: string | undefined, stream = false) => {
       const downloads = downloadsOf(key);
-      const refusal = downloads.refusal(key, option);
+      const refusal = downloads.refusal(key, option, stream);
       if (refusal) {
         throw new Error(refusal);
       }
@@ -109,19 +114,24 @@ export default definePlugin({
       started.set(key, option === undefined ? {} : { option });
       underWay.add(key);
       downloads
-        .fetch(key, option)
+        .fetch(key, option, stream)
         .catch(failed)
         .finally(() => underWay.delete(key));
     };
-    ctx.services.provide(routeFetchService, ({ key, option }) => {
-      start(key, option);
+    ctx.services.provide(routeFetchService, ({ key, option, stream }) => {
+      const videos = videosOf.get(key);
+      // A video streams itself; a track streams its videos, and its own files are downloaded.
+      if (stream && !videos && downloadsOf(key).streams?.(key) !== true) {
+        throw new Error("This route's video cannot be streamed");
+      }
+      start(key, option, stream === true && !videos);
       // A track's videos come with it (ADR 0155), each a download and a job of its own in its
-      // usual quality; one already on the device stays as it is, and one that cannot come leaves
-      // its stretch to the road.
-      for (const video of videosOf.get(key) ?? []) {
+      // usual quality, or streamed where asked and their downloader can (ADR 0178); one already on
+      // the device stays as it is, and one that cannot come leaves its stretch to the road.
+      for (const video of videos ?? []) {
         if (!routes.has(video)) continue;
         try {
-          start(video, undefined);
+          start(video, undefined, stream === true && routes.get(video)?.streams?.(video) === true);
         } catch (error) {
           ctx.logger.warn({ video, reason: error instanceof Error ? error.message : String(error) }, 'video-source-scenic: a video of a track cannot be downloaded');
         }

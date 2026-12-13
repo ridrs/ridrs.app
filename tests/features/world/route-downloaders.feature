@@ -29,3 +29,19 @@ Feature: A downloader for each kind of download
     When the UI bridge calls "route.fetch" with '{"key":"video-source-scenic/vg-col-de-pennes","option":"720p"}'
     Then the test downloader was asked for the route "video-source-scenic/vg-col-de-pennes" in "720p"
     And the route offer "video-source-scenic/vg-col-de-pennes" is "fetching"
+
+  Scenario: A downloader that can stream gets the route to stream it
+    Given the ridrs plugins "video-source-scenic, data-archive-node, storage-media-node" together with the simulated downloads
+    And a test downloader streams ride packages but cannot download them
+    And the host has started
+    Then the route offer "video-source-scenic/vg-col-de-pennes" can be streamed
+    When the UI bridge calls "route.fetch" with '{"key":"video-source-scenic/vg-col-de-pennes","stream":true}'
+    Then the test downloader was asked to stream the route "video-source-scenic/vg-col-de-pennes"
+    And eventually the route offer "video-source-scenic/vg-col-de-pennes" is streamed
+
+  Scenario: A route whose downloader cannot stream is not streamed
+    Given the ridrs plugins "video-source-scenic, download-ride-package, data-archive-node, storage-media-node" together with the simulated downloads
+    And the host has started
+    Then the route offer "video-source-scenic/vg-col-de-pennes" cannot be streamed
+    When the UI bridge calls "route.fetch" with '{"key":"video-source-scenic/vg-col-de-pennes","stream":true}'
+    Then the call was rejected with "service-failed" and the message "This route's video cannot be streamed"

@@ -22,6 +22,7 @@ use ridrs_ble::commands as ble;
 use ridrs_bridge::client as bridge;
 use ridrs_media::commands as media;
 use ridrs_media::protocol as media_protocol;
+use ridrs_media::stream::{Settings as StreamSettings, Streams};
 use ridrs_secrets::commands as secrets;
 
 use tauri::Manager;
@@ -52,6 +53,7 @@ pub fn run() {
         .plugin(tauri_plugin_websocket::init())
         // The media storage's files for the WebView, by range (ADR 0067): the video world reads
         // downloaded routes through it. Answered off the main thread; a request is at most 16 MB.
+        // A path with a stream open is answered from the stream, waiting for its bytes (ADR 0178).
         .register_asynchronous_uri_scheme_protocol(media_protocol::SCHEME, |context, request, responder| {
             let app = context.app_handle().clone();
             tauri::async_runtime::spawn_blocking(move || {
@@ -62,7 +64,7 @@ pub fn run() {
                     held => held.map(|held| (held.root().to_path_buf(), Some(held))),
                 });
                 let response = match &held {
-                    Ok((root, _held)) => media_protocol::respond(root, &request),
+                    Ok((root, _held)) => media_protocol::respond(root, &request, &app.state::<Streams>()),
                     Err(error) => tauri::http::Response::builder()
                         .status(500)
                         .header("Access-Control-Allow-Origin", "*")
@@ -95,6 +97,12 @@ pub fn run() {
         .manage(keep_awake::KeepAwakeState::default())
         .manage(bridge::ClientState::default())
         .manage(media::MediaState::default())
+        // The videos streamed into a cache (ADR 0178), opened through `storage.media`'s `stream`.
+        .manage(Streams::new(
+            Default::default(),
+            tauri::async_runtime::handle().inner().clone(),
+            StreamSettings::default(),
+        ))
         .manage(media_pick::PickState::default())
         .manage(media_drop::DropState::default())
         .manage(process_run::Processes::default())
@@ -151,6 +159,13 @@ pub fn run() {
             media::media_fetch,
             media::media_fetch_cancel,
             media::media_extract,
+            media::media_stream_open,
+            media::media_stream_renew,
+            media::media_stream_state,
+            media::media_stream_close,
+            media::media_stream_cache,
+            media::media_stream_cache_limit,
+            media::media_stream_cache_clear,
             media_pick::media_pick,
             media_pick::media_pick_copy,
             media_pick::media_pick_extract,

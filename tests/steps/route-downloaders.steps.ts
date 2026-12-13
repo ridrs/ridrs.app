@@ -14,8 +14,8 @@ import { splitCsv } from './devices-and-metrics.steps.ts';
 
 type Availability = RouteOffer['availability'];
 
-/** What a test downloader was asked for: the route and the quality, in order. */
-const asked = new WeakMap<RidrsWorld, { id: string; option?: string }[]>();
+/** What a test downloader was asked for: the route and the quality, or to stream it, in order. */
+const asked = new WeakMap<RidrsWorld, { id: string; option?: string; stream?: true }[]>();
 /** How the test downloader reads its qualities: held until released, or failing first. */
 const readings = new WeakMap<
   RidrsWorld,
@@ -60,6 +60,8 @@ function testDownloader(
   world: RidrsWorld,
   qualities: readonly string[],
   kind: string,
+  /** Streams every route at once, and fails every download (ADR 0178). */
+  streams = false,
 ): RouteDownloader {
   const options: RouteDownloadOption[] = qualities.map((quality) => {
     const label = quality.replace(/\s*\(recommended\)$/, '');
@@ -74,7 +76,7 @@ function testDownloader(
       ...(label === quality ? {} : { recommended: true }),
     };
   });
-  const calls: { id: string; option?: string }[] = [];
+  const calls: { id: string; option?: string; stream?: true }[] = [];
   asked.set(world, calls);
   return {
     kinds: [kind],
@@ -100,8 +102,24 @@ function testDownloader(
           if (reading?.held) await reading.held;
           return options;
         },
-        async fetch(id, option) {
-          calls.push({ id, ...(option ? { option } : {}) });
+        ...(streams ? { streams: () => true } : {}),
+        async fetch(id, option, stream) {
+          calls.push({
+            id,
+            ...(option ? { option } : {}),
+            ...(stream ? { stream: true as const } : {}),
+          });
+          if (streams) {
+            const size = routes.find((route) => route.id === id)?.size ?? 1;
+            states.set(
+              id,
+              stream
+                ? { state: 'ready', files: {}, removable: true, streamed: true }
+                : { state: 'failed', reason: 'The server is busy', size },
+            );
+            changed(id);
+            return;
+          }
           states.set(id, {
             state: 'fetching',
             received: 0,
@@ -136,6 +154,54 @@ for (const [kinds, kind] of [
     },
   );
 }
+
+Given(
+  'a test downloader streams ride packages but cannot download them',
+  async function (this: RidrsWorld) {
+    this.getBehavior('test-downloader').providedImplementations.set(
+      'route.downloader',
+      testDownloader(this, [], 'ride-package', true),
+    );
+    await this.writeProbePluginFolder({
+      folder: 'test-downloader',
+      id: 'test-downloader',
+      types: ['test'],
+      provides: ['route.downloader'],
+    });
+  },
+);
+
+Then(
+  'the test downloader was asked to stream the route {string}',
+  async function (this: RidrsWorld, id: string) {
+    await this.waitForIo(
+      () => (asked.get(this) ?? []).some((call) => call.id === id && call.stream),
+      `the test downloader to be asked to stream "${id}"`,
+    );
+  },
+);
+
+const offerOf = (world: RidrsWorld, key: string) =>
+  world.ensureHost().getState('route.offer').get(key) as RouteOffer | undefined;
+
+Then('the route offer {string} can be streamed', async function (this: RidrsWorld, key: string) {
+  await this.waitForIo(() => offerOf(this, key)?.streamable === true, `"${key}" to be streamable`);
+});
+
+Then('the route offer {string} cannot be streamed', async function (this: RidrsWorld, key: string) {
+  await this.waitForIo(() => offerOf(this, key) !== undefined, `"${key}" to be offered`);
+  assert.equal(offerOf(this, key)?.streamable, undefined);
+});
+
+Then(
+  'eventually the route offer {string} is streamed',
+  async function (this: RidrsWorld, key: string) {
+    await this.waitForIo(() => {
+      const availability = offerOf(this, key)?.availability;
+      return availability?.state === 'ready' && availability.streamed === true;
+    }, `"${key}" to be streamed`);
+  },
+);
 
 Then(
   'the test downloader was handed the route {string} with the details {string}',

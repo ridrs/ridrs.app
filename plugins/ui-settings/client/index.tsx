@@ -40,6 +40,7 @@ import { DataMatrix, MATRIX_CSS } from './data-matrix.tsx';
 import { PluginsTab } from './plugins-tab.tsx';
 import { messages } from './i18n/index.ts';
 import { MediaPlaceSection } from './media-place.tsx';
+import { StreamCacheSection } from './stream-cache.tsx';
 import { type Chosen, LicensesPage } from './licenses-page.tsx';
 
 /** Where the source code of ridrs is offered (AGPL-3.0 section 13). */
@@ -492,6 +493,7 @@ function SettingsView({ ctx, initialTab = 'general' }: { readonly ctx: UiContext
               <CatchUpChoice ctx={ctx} />
             </section>
             <MediaPlaceSection ctx={ctx} />
+            <StreamCacheSection ctx={ctx} />
             <section className="pv-section st-card" aria-labelledby="st-advanced">
               <div className="pv-row">
                 <button

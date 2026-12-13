@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { fragmentIndexOf, fragmentIndexStore, isFragmented } from './fragment-index.ts';
-import { readAhead, readAheadVideo } from './read-ahead.ts';
+import { openReadAhead } from './open-read-ahead.ts';
 import { openRemoteVideo, type Port, type RemoteVideo } from './video-channel.ts';
 import { httpRangeReader } from './video-index.ts';
-import { openVideo } from './video-source.ts';
 
 /**
  * Opens a route's video (or a refined stretch's) read far ahead in a worker of its own (plan
@@ -13,10 +12,7 @@ import { openVideo } from './video-source.ts';
  */
 export async function openRouteVideo(url: string): Promise<RemoteVideo> {
   if (typeof Worker === 'undefined') {
-    const http = httpRangeReader(url);
-    const cache = readAhead(http, http.size);
-    const fragments = { read: http, store: fragmentIndexStore(), key: url };
-    const video = readAheadVideo(await openVideo(cache.read, http.size, { fragments }), cache);
+    const { video, cache } = await openReadAhead(url);
     return {
       ...video,
       get readAhead() {

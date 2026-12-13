@@ -194,6 +194,7 @@ How the decisions fit together, phase by phase and workstream by workstream: [ho
 | 0175 | [S Skips the Workout Step](0175-s-skips-the-workout-step.md) | proposed |
 | 0176 | [Videos Published Only for Routes](0176-videos-published-only-for-routes.md) | proposed |
 | 0177 | [Settings in the Studio](0177-settings-in-the-studio.md) | proposed |
+| 0178 | [A Video Streamed into a Cache on the Device](0178-a-video-streamed-into-a-cache-on-the-device.md) | proposed |
 | 0179 | [Maximize the Route Map with M](0179-maximize-the-route-map-with-m.md) | proposed |
 
 ★ The number is used twice; see above.

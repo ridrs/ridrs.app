@@ -564,9 +564,9 @@ function Loaded({
   const heartRate = devices.find((device) => device.kind === 'heart-rate');
   const downloadable = offer && (offer.availability.state === 'fetchable' || offer.availability.state === 'failed');
   const recommended = qualities?.find((option) => option.recommended) ?? qualities?.[0];
-  const fetchRoute = (key: string, option?: string) =>
+  const fetchRoute = (key: string, option?: string, stream = false) =>
     ctx
-      .call(routeFetchService, { key, ...(option ? { option } : {}) })
+      .call(routeFetchService, { key, ...(option ? { option } : {}), ...(stream ? { stream: true as const } : {}) })
       .catch((error: unknown) => ctx.logger.warn('The route could not be downloaded', error));
   /**
    * Downloads the route: in its one quality at once, or asks which where its source offers several;
@@ -595,7 +595,12 @@ function Loaded({
   // A route ridden by its GPX: how many of its videos are on the device (ADR 0155). A stretch
   // whose video is missing is ridden on the road in 3D.
   const videoKeys = offer?.videos?.offers ?? [];
-  const videoStates = videoKeys.map((key) => offers.find(({ id }) => id === key)?.availability.state);
+  const videoAvailabilities = videoKeys.map((key) => offers.find(({ id }) => id === key)?.availability);
+  const videoStates = videoAvailabilities.map((availability) => availability?.state);
+  // Streamed videos (ADR 0178), or a streamed video chosen as the route: they need the internet.
+  const streamed =
+    (offer?.availability.state === 'ready' && offer.availability.streamed === true) ||
+    videoAvailabilities.some((availability) => availability?.state === 'ready' && availability.streamed === true);
   const videoCount =
     videoKeys.length > 0
       ? {
@@ -606,11 +611,14 @@ function Loaded({
             videoStates.some((state) => state === 'fetchable' || state === 'failed') && !videoStates.includes('fetching'),
         }
       : undefined;
-  /** Downloads the route's missing videos (ADR 0159); the focus goes on in the route's row. */
-  const loadVideos = () => {
+  /**
+   * Downloads the route's missing videos (ADR 0159), or streams them (ADR 0178); the focus goes on
+   * in the route's row.
+   */
+  const loadVideos = (stream = false) => {
     if (!offer) return;
     focusNext.current = 'change-route';
-    ctx.call(routeFetchService, { key: offer.id }).catch((error: unknown) =>
+    ctx.call(routeFetchService, { key: offer.id, ...(stream ? { stream: true as const } : {}) }).catch((error: unknown) =>
       ctx.logger.warn(`The videos of "${offer.id}" cannot be loaded`, error),
     );
   };
@@ -692,6 +700,7 @@ function Loaded({
                 <span><Icon name="road" />{kilometres(offer.distance, language)}</span>
                 <span><Icon name="ascent" />{metresUp(offer.ascent, text)}</span>
                 {videoCount ? <span>{text.videosLoaded(videoCount.loaded, videoCount.total)}</span> : null}
+                {streamed ? <span data-streamed>{text.needsInternet}</span> : null}
               </p>
             ) : null}
             <div className="br-preview">{offer ? <RoutePreview ctx={ctx} offer={offer} /> : null}</div>
@@ -713,9 +722,21 @@ function Loaded({
                 data-highlight="delegate"
                 aria-label={text.loadVideos}
                 title={text.loadVideos}
-                onClick={loadVideos}
+                onClick={() => loadVideos()}
               >
                 <Icon name="download" />
+              </button>
+            ) : null}
+            {routeReady && videoCount?.loadable && offer?.streamable ? (
+              <button
+                type="button"
+                className="br-load"
+                data-highlight="delegate"
+                aria-label={text.streamVideos}
+                title={text.streamVideos}
+                onClick={() => loadVideos(true)}
+              >
+                <Icon name="play" />
               </button>
             ) : null}
       </section>
@@ -827,9 +848,21 @@ function Loaded({
                 ))}
               </div>
             ) : downloadable ? (
-              <button type="button" className={buttonClass('secondary', 'sm')} aria-label={text.downloadRoute} onClick={() => download(offer.id)}>
-                {text.download}
-              </button>
+              <span className="br-choices">
+                <button type="button" className={buttonClass('secondary', 'sm')} aria-label={text.downloadRoute} onClick={() => download(offer.id)}>
+                  {text.download}
+                </button>
+                {offer.streamable ? (
+                  <button
+                    type="button"
+                    className={buttonClass('secondary', 'sm')}
+                    aria-label={text.streamRoute}
+                    onClick={() => fetchRoute(offer.id, undefined, true)}
+                  >
+                    {text.stream}
+                  </button>
+                ) : null}
+              </span>
             ) : null}
           </div>
         ) : null}

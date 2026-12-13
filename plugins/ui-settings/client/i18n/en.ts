@@ -99,6 +99,15 @@ export const en = {
     })[status],
   riding: 'A ride is under way: a new source applies from the next ride.',
   placeholder: 'Rides still use metric units. Sounds and power smoothing are in preview.',
+  streamCache: {
+    title: 'Streamed videos',
+    intro:
+      'Streamed videos stay on this device, so that the next ride reads them from here. Over the limit, those read longest ago go first.',
+    usage: (used: string, limit: string) => `${used} of ${limit}`,
+    limit: 'Cache limit in GB',
+    clear: 'Clear cache',
+    gb: (value: string) => `${value} GB`,
+  },
   mediaPlace: {
     title: 'Downloaded media',
     intro: 'Where ridrs keeps videos and music. All media moves to a new place at once; you can keep using it meanwhile.',

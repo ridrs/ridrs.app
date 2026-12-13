@@ -3,19 +3,21 @@
 //! The Tauri commands of `storage-media-tauri`, `data-fetch-tauri` and `data-archive-tauri`. The
 //! media root is `media` in the app data directory, or for videos and music the place the rider
 //! chose (place.rs, ADR 0131); the `ridrs-media://` scheme (protocol.rs) serves it to the WebView,
-//! by range for the video world.
+//! by range for the video world, and the videos it streams (`media_stream_*`, ADR 0178).
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, UNIX_EPOCH};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::ipc::{Channel, Response};
 use tauri::{AppHandle, Manager, State};
 
 use crate::place::{Held, Place, Places};
+use crate::stream::{self, Streams};
+use crate::stream_cache;
 use crate::{archive, fetch, files, paths, ride};
 
 /// The HTTP client of all downloads and the cancel flags of the running ones, by job id.
@@ -313,4 +315,166 @@ pub async fn media_extract(
     })
         .await
         .map_err(|e| e.to_string())?
+}
+
+/// A stream's source as the page gives it (`MediaStreamSource`): `expires` in milliseconds since 1970.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StreamSource {
+    url: String,
+    size: u64,
+    #[serde(default)]
+    headers: HashMap<String, String>,
+    expires: Option<u64>,
+    min_rate: Option<u64>,
+}
+
+/// A stream's state as the page reads it (`MediaStreamState`).
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StreamState {
+    size: u64,
+    cached: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    needs_url: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    failed: Option<String>,
+}
+
+/// The stream's source, from what the page gave; only a URL over TLS, as for downloads.
+fn stream_source(source: StreamSource) -> Result<stream::Source, String> {
+    if !source.url.starts_with("https://") {
+        return Err(format!("{}: only https streams", source.url));
+    }
+    Ok(stream::Source {
+        url: source.url,
+        size: source.size,
+        headers: source.headers.into_iter().collect(),
+        expires: source.expires.map(|ms| UNIX_EPOCH + Duration::from_millis(ms)),
+        min_rate: source.min_rate,
+    })
+}
+
+fn stream_state(state: &stream::State) -> StreamState {
+    StreamState {
+        size: state.size,
+        cached: state.cached,
+        needs_url: state.needs_url.as_ref().map(|need| match need {
+            stream::Need::Expiring => "expiring",
+            stream::Need::Refused(_) => "refused",
+            stream::Need::Throttled => "throttled",
+        }),
+        failed: state.failed.clone(),
+    }
+}
+
+/// Streams `source` at the media path `path` (ADR 0178), cached below `streams` in the app's own
+/// media folder, never on a share; `on_change` hears when the stream needs a new URL or fails.
+#[tauri::command(async)]
+pub fn media_stream_open(
+    app: AppHandle,
+    streams: State<'_, Streams>,
+    path: String,
+    source: StreamSource,
+    on_change: Channel<StreamState>,
+) -> Result<(), String> {
+    paths::resolve(Path::new(""), &path)?;
+    let dir = streams_dir(&app)?;
+    let cache = paths::resolve(&dir, &path)?;
+    streams.open(&path, &cache, stream_source(source)?, move |state| {
+        let _ = on_change.send(stream_state(state));
+    })?;
+    stream_cache::make_room(&dir, stream_cache::limit(&dir), &streams.caches());
+    Ok(())
+}
+
+/// The folder of the caches of streamed videos: in the app's own media folder, never on a share.
+fn streams_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    Ok(places(app)?.device().join("streams"))
+}
+
+/// Gives the stream at `path` a new URL.
+#[tauri::command(async)]
+pub fn media_stream_renew(streams: State<'_, Streams>, path: String, source: StreamSource) -> Result<(), String> {
+    streams.renew(&path, stream_source(source)?)
+}
+
+#[tauri::command(async)]
+pub fn media_stream_state(streams: State<'_, Streams>, path: String) -> Result<StreamState, String> {
+    streams.state(&path).map(|state| stream_state(&state)).ok_or_else(|| format!("no stream at \"{path}\""))
+}
+
+/// Ends the stream at `path`; its cache stays, within the cache's limit.
+#[tauri::command(async)]
+pub fn media_stream_close(app: AppHandle, streams: State<'_, Streams>, path: String) -> Result<(), String> {
+    streams.close(&path);
+    let dir = streams_dir(&app)?;
+    stream_cache::make_room(&dir, stream_cache::limit(&dir), &streams.caches());
+    Ok(())
+}
+
+/// What the cache of streamed videos holds, and its limit, in bytes.
+#[derive(Serialize)]
+pub struct StreamCacheUsage {
+    bytes: u64,
+    limit: u64,
+}
+
+#[tauri::command(async)]
+pub fn media_stream_cache(app: AppHandle) -> Result<StreamCacheUsage, String> {
+    let dir = streams_dir(&app)?;
+    Ok(StreamCacheUsage { bytes: stream_cache::usage(&dir), limit: stream_cache::limit(&dir) })
+}
+
+/// Keeps `bytes` as the cache's limit and makes room under it at once.
+#[tauri::command(async)]
+pub fn media_stream_cache_limit(app: AppHandle, streams: State<'_, Streams>, bytes: u64) -> Result<(), String> {
+    let dir = streams_dir(&app)?;
+    stream_cache::set_limit(&dir, bytes)?;
+    stream_cache::make_room(&dir, bytes, &streams.caches());
+    Ok(())
+}
+
+/// Removes every streamed video from the cache but those being streamed.
+#[tauri::command(async)]
+pub fn media_stream_cache_clear(app: AppHandle, streams: State<'_, Streams>) -> Result<(), String> {
+    stream_cache::clear(&streams_dir(&app)?, &streams.caches());
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn source(json: &str) -> Result<stream::Source, String> {
+        stream_source(serde_json::from_str(json).unwrap())
+    }
+
+    #[test]
+    fn takes_a_streams_source_as_the_page_gives_it() {
+        let taken = source(
+            r#"{"url":"https://v.example/a","size":42,"headers":{"User-Agent":"x"},"expires":1765569600000,"minRate":9000}"#,
+        )
+        .unwrap();
+        assert_eq!(taken.size, 42);
+        assert_eq!(taken.headers, vec![("User-Agent".to_owned(), "x".to_owned())]);
+        assert_eq!(taken.expires, Some(UNIX_EPOCH + Duration::from_secs(1_765_569_600)));
+        assert_eq!(taken.min_rate, Some(9000));
+        let bare = source(r#"{"url":"https://v.example/a","size":42}"#).unwrap();
+        assert!(bare.headers.is_empty() && bare.expires.is_none() && bare.min_rate.is_none());
+    }
+
+    #[test]
+    fn streams_only_over_tls() {
+        assert!(source(r#"{"url":"http://v.example/a","size":42}"#).is_err());
+    }
+
+    #[test]
+    fn tells_the_page_what_a_stream_needs() {
+        let state = stream::State { size: 9, cached: 3, needs_url: Some(stream::Need::Refused(403)), failed: None };
+        assert_eq!(
+            serde_json::to_value(stream_state(&state)).unwrap(),
+            serde_json::json!({ "size": 9, "cached": 3, "needsUrl": "refused" })
+        );
+    }
 }

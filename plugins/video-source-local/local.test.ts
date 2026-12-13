@@ -36,6 +36,9 @@ function memoryMedia(files = new Map<string, Uint8Array>()): MediaFiles & { file
       [...files]
         .filter(([file]) => file.startsWith(`${folder}/`))
         .map(([file, bytes]) => ({ path: file.slice(folder.length + 1), size: bytes.length })),
+    stream: async () => {
+      throw new Error('the memory media streams nothing');
+    },
   };
 }
 
