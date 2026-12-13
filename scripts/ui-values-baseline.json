@@ -72,8 +72,8 @@
     "role": 0
   },
   "ui-hud-gauges": {
-    "hex": 46,
-    "fontSize": 3,
+    "hex": 38,
+    "fontSize": 2,
     "radius": 1,
     "role": 0
   },

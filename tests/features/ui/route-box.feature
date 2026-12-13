@@ -114,3 +114,16 @@ Feature: A box at the top right shows the route being ridden
   Scenario: A ride without a route hides the route box
     When I start a free ride
     Then the route box is not shown
+
+  Scenario: The map and profile advance between world fixes
+    Given "test-device" asks to start a ride on the landscape "fixture-route-box/landscape" along the route "hill"
+    And the world reports the rider at 46.0000, 7.0000 after 0 m
+    And the route map marks the rider
+    When "test-device" reports the odometer at 3.0 m in a "physics.state-batch"
+    Then the route map marks the rider 3 m along the first stretch
+    And the highlighted profile reaches the rider at 3 m of 1200 m
+
+  Scenario: The last few metres remain readable
+    Given "test-device" asks to start a ride on the landscape "fixture-route-box/landscape" along the route "hill"
+    When the physics reports a road gradient of 2.0 % after 1162 m
+    Then the route profile shows the distance "38 m / 1.2 km"

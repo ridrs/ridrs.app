@@ -529,3 +529,36 @@ Then(
     });
   },
 );
+
+Then(
+  'the route map marks the rider {int} m along the first stretch',
+  async function (this: RidrsWorld, meters: number) {
+    const map = await within(await box(this)).findByTestId('route-map');
+    await waitFor(() => {
+      const [start, end] = ys(within(map).getByTestId('route-track').getAttribute('points'));
+      assert.ok(start && end);
+      const y = Number(
+        within(map).getByTestId('route-rider').querySelector('circle')?.getAttribute('cy'),
+      );
+      const expected = start + ((end - start) * meters) / (0.002 * METRES_PER_DEGREE);
+      assert.ok(Math.abs(y - expected) < 0.1, `Expected rider at ${expected}, got ${y}`);
+      const tail = within(map).getByTestId('route-ridden-tip');
+      assert.equal(Number(tail.getAttribute('y2')), y);
+    });
+  },
+);
+
+Then(
+  'the highlighted profile reaches the rider at {int} m of {int} m',
+  async function (this: RidrsWorld, meters: number, total: number) {
+    const profile = await within(await box(this)).findByTestId('route-profile');
+    await waitFor(() => {
+      const x = Number(within(profile).getByTestId('route-profile-rider').getAttribute('cx'));
+      const width = Number(
+        within(profile).getByTestId('route-profile-progress').getAttribute('width'),
+      );
+      assert.equal(x, 344 * (meters / total));
+      assert.equal(width, x);
+    });
+  },
+);

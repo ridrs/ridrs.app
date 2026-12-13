@@ -5,17 +5,17 @@ import {
   activityTeleportRequestedEvent,
   activityWorldRequestedEvent,
   type Language,
-  type PhysicsState,
   physicsStateEvent,
   type RideWorld,
   type RouteOffer,
   type WorldPosition,
   worldPositionEvent,
 } from '@ridrs/contracts';
+import { createPhysicsPresentation } from '@ridrs/presentation';
 import type { TrackPosition } from '@ridrs/ride';
 import { formatDecimal, localizeNumber, type UiContext } from '@ridrs/ui-sdk';
 import { useLanguage, useMessages } from '@ridrs/ui-sdk/react';
-import { type MouseEvent, useCallback, useEffect, useId, useMemo, useState } from 'react';
+import { memo, type MouseEvent, useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { HUD_PANEL_GLASS } from './hud-style.ts';
 import { messages } from './i18n/index.ts';
 import { BigLiveMap, canDrawMap, LiveMap, MAP_ATTRIBUTION } from './live-map.tsx';
@@ -36,44 +36,25 @@ import {
   type MeasuredPlace,
   measureTrack,
   type PickedMapTarget,
-  type Point,
   pickMapTarget,
   polyline,
   profileOf,
   profileYAt,
+  riderAt,
   thin,
 } from './route.ts';
 
 const WIDTH = 344;
 const MAP = { width: WIDTH, height: 252, pad: 18 } as const;
 /** What shows of the map once it leans back: the plane's foot stays, its top recedes. */
-const MAP_VIEW = 164;
+const MAP_VIEW = 178;
 const PROFILE = { width: WIDTH, height: 76 } as const;
 /**
  * The strip below the elevation drawing: the map's attribution reads in it, under the profile
  * rather than over it, with a little space above.
  */
 const PROFILE_FOOT = 18;
-/** How far the ground's colour bands go on below the profile's drawing: through the attribution strip. */
-const GROUND_BELOW = PROFILE_FOOT;
-/** The drawing with the ground below it. */
-const DRAWN = PROFILE.height + GROUND_BELOW;
-/**
- * The ground is solid at the elevation line and eases, over this depth below it, to `GROUND_LOW`
- * of its strength. Steps of 2 px, each a copy of the line moved down, so it follows the line.
- */
-const GROUND_EASE = 32;
-const GROUND_LOW = 0.3;
-const GROUND_STEPS = Array.from({ length: GROUND_EASE / 2 + 1 }, (_, i) => i * 2);
-
-/** The ground from `depth` below the elevation line down to `foot`, as SVG points. */
-function groundBelow(line: readonly Point[], depth: number, foot: number): string {
-  const first = line[0];
-  const last = line.at(-1);
-  if (first === undefined || last === undefined) return '';
-  const moved = line.map((point) => ({ x: point.x, y: Math.min(point.y + depth, foot) }));
-  return polyline([...moved, { x: last.x, y: foot }, { x: first.x, y: foot }]);
-}
+const DRAWN = PROFILE.height + PROFILE_FOOT;
 /** Points of the track the map draws at most: enough for its size, cheap to redraw. */
 const MAX_POINTS = 400;
 /** The lines of the map's ground grid; below the plane's foot it goes on under the profile. */
@@ -88,8 +69,8 @@ const SINGLE_LINE_TITLE = {
   display: 'block',
   minWidth: 0,
   flex: 1,
-  fontSize: 'var(--ridrs-size-small)',
-  fontWeight: 500,
+  fontSize: 'var(--ridrs-size-body)',
+  fontWeight: 600,
   lineHeight: 1.3,
   color: '#f1f5f9',
   whiteSpace: 'nowrap',
@@ -103,7 +84,7 @@ const SINGLE_LINE_TITLE = {
  * over many stops (an eased curve), so no edge shows where it ends.
  */
 const TITLE_SCRIM =
-  'linear-gradient(180deg, rgb(8 13 22 / .56) 0%, rgb(8 13 22 / .46) 22%, rgb(8 13 22 / .3) 46%, rgb(8 13 22 / .15) 68%, rgb(8 13 22 / .05) 86%, transparent 100%)';
+  'linear-gradient(180deg, rgb(8 13 22 / .85) 0%, rgb(8 13 22 / .65) 22%, rgb(8 13 22 / .3) 46%, rgb(8 13 22 / .15) 68%, rgb(8 13 22 / .05) 86%, transparent 100%)';
 
 /**
  * A scrim at the foot of the map, where it goes on behind the elevation profile: it darkens the
@@ -111,7 +92,7 @@ const TITLE_SCRIM =
  * edge where the map ends and the profile begins.
  */
 const PROFILE_SCRIM =
-  'linear-gradient(180deg, transparent 0%, rgb(8 13 22 / .14) 22%, rgb(8 13 22 / .34) 48%, rgb(8 13 22 / .52) 74%, rgb(8 13 22 / .62) 100%)';
+  'linear-gradient(180deg, transparent 0%, rgb(8 13 22 / .62) 25%, rgb(8 13 22 / .8) 55%, rgb(8 13 22 / .96) 100%)';
 
 function MapProfileScrim({ under }: { readonly under: number }) {
   if (under <= 0) return null;
@@ -120,7 +101,7 @@ function MapProfileScrim({ under }: { readonly under: number }) {
       style={{
         position: 'absolute',
         inset: 'auto 0 0 0',
-        height: under + 28,
+        height: under + 46,
         background: PROFILE_SCRIM,
         pointerEvents: 'none',
       }}
@@ -136,14 +117,19 @@ function MapTitleScrim({ title }: { readonly title: string }) {
         inset: '0 0 auto 0',
         display: 'flex',
         alignItems: 'center',
-        padding: '9px 12px 30px',
+        padding: '12px 42px 30px 14px',
         background: TITLE_SCRIM,
         pointerEvents: 'none',
       }}
     >
-      <span data-testid="route-title" style={SINGLE_LINE_TITLE}>
-        {title}
-      </span>
+      <div style={{ minWidth: 0 }}>
+        <span data-testid="route-title" style={SINGLE_LINE_TITLE}>{title}</span>
+      </div>
+      <svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16"
+        style={{ position: 'absolute', right: 14, top: 14, opacity: 0.8 }}>
+        <path d="M2 6V2H6 M10 2H14V6 M14 10V14H10 M6 14H2V10"
+          fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
     </div>
   );
 }
@@ -155,90 +141,80 @@ function MapTitleScrim({ title }: { readonly title: string }) {
  */
 function TrackMap({
   track,
-  title,
   position,
   under,
-  onExpand,
 }: {
-  readonly track: TrackPosition[];
-  readonly title: string;
-  readonly position?: WorldPosition;
+  readonly track: readonly MeasuredPlace[];
+  readonly position?: MeasuredPlace;
   readonly under: number;
-  readonly onExpand?: () => void;
 }) {
-  const shown = useMemo(() => thin(measureTrack(track), MAX_POINTS), [track]);
-  const project = useMemo(() => fitPlaces(shown, MAP.width, MAP.height, MAP.pad), [shown]);
+  const shown = useMemo(() => thin(track, MAX_POINTS), [track]);
+  // Reserve the bottom of the tilted plane for the distance on high profiles.
+  const project = useMemo(
+    () => fitPlaces(shown, MAP.width, MAP.height - (under ? 34 : 0), MAP.pad),
+    [shown, under],
+  );
   const points = useMemo(() => shown.map(project), [shown, project]);
   const here = position ? indexAtDistance(shown, position.distance) : undefined;
-  const rider = position ? project(position) : undefined;
+  const trackLine = useMemo(() => polyline(points), [points]);
+  const ridden = useMemo(() => here === undefined ? '' : polyline(points.slice(0, here + 1)), [points, here]);
+  const tip = here === undefined ? undefined : points[here];
+  // Stay exactly on the drawn line, even when the overview omits intermediate vertices.
+  const at = position ? riderAt(shown, position.distance) : undefined;
+  const rider = at ? project(at) : undefined;
 
   return (
     <div
-      data-testid="route-map"
-      data-map="track"
-      data-under={under}
-      {...(onExpand ? { onClick: onExpand } : {})}
-      style={{
-        position: 'relative',
-        height: MAP_VIEW + under,
-        overflow: 'hidden',
-        background: `radial-gradient(95% 85% at 50% ${MAP_VIEW}px, rgb(30 52 88 / .34), transparent)`,
-        ...(onExpand ? { pointerEvents: 'auto', cursor: 'pointer' } : {}),
-      }}
+      data-tilt=""
+      style={{ transform: TILT, transformOrigin: `50% ${MAP.height}px`, marginTop: MAP_VIEW - MAP.height }}
     >
-      <div
-        data-tilt=""
-        style={{ transform: TILT, transformOrigin: `50% ${MAP.height}px`, marginTop: MAP_VIEW - MAP.height }}
+      <svg
+        viewBox={`0 0 ${MAP.width} ${MAP.height + under}`}
+        width="100%"
+        height={MAP.height + under}
+        aria-hidden="true"
+        style={{ display: 'block' }}
       >
-        <svg
-          viewBox={`0 0 ${MAP.width} ${MAP.height + under}`}
-          width="100%"
-          height={MAP.height + under}
-          aria-hidden="true"
-          style={{ display: 'block' }}
-        >
-          {GRID_X.map((x) => (
-            <line key={`x${x}`} x1={x} y1={0} x2={x} y2={MAP.height + under} stroke="rgb(255 255 255 / .06)" />
-          ))}
-          {gridY(under).map((y) => (
-            <line key={`y${y}`} x1={0} y1={y} x2={MAP.width} y2={y} stroke="rgb(255 255 255 / .06)" />
-          ))}
+        {GRID_X.map((x) => (
+          <line key={`x${x}`} x1={x} y1={0} x2={x} y2={MAP.height + under} stroke="rgb(255 255 255 / .06)" />
+        ))}
+        {gridY(under).map((y) => (
+          <line key={`y${y}`} x1={0} y1={y} x2={MAP.width} y2={y} stroke="rgb(255 255 255 / .06)" />
+        ))}
+        <polyline
+          data-testid="route-track"
+          points={trackLine}
+          fill="none"
+          stroke="rgb(241 245 249 / .86)"
+          strokeWidth={3.5}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        {here !== undefined && here > 0 ? (
           <polyline
-            data-testid="route-track"
-            points={polyline(points)}
+            data-testid="route-ridden"
+            points={ridden}
             fill="none"
-            stroke="rgb(255 255 255 / .56)"
-            strokeWidth={3}
+            stroke="var(--ridrs-accent)"
+            strokeWidth={3.5}
             strokeLinecap="round"
             strokeLinejoin="round"
           />
-          {here !== undefined && here > 0 ? (
-            <polyline
-              data-testid="route-ridden"
-              points={polyline(points.slice(0, here + 1))}
-              fill="none"
-              stroke="var(--ridrs-accent)"
-              strokeWidth={3.5}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          ) : null}
-          {rider ? (
-            <g data-testid="route-rider">
-              <circle cx={rider.x} cy={rider.y} r={8.5} fill="rgb(204 255 0 / .24)" />
-              <circle cx={rider.x} cy={rider.y} r={4.8} fill="var(--ridrs-accent)" stroke="#080d16" strokeWidth={2} />
-            </g>
-          ) : null}
-        </svg>
-      </div>
-      <MapProfileScrim under={under} />
-      <MapTitleScrim title={title} />
+        ) : null}
+        {rider && tip ? (
+          <line data-testid="route-ridden-tip" x1={tip.x} y1={tip.y} x2={rider.x} y2={rider.y}
+            stroke="var(--ridrs-accent)" strokeWidth={3.5} strokeLinecap="round" />
+        ) : null}
+        {rider ? (
+          <g data-testid="route-rider" style={{ transformBox: 'fill-box', transformOrigin: 'center', transform: 'scaleY(1.6)' }}>
+            <circle cx={rider.x} cy={rider.y} r={12} fill="rgb(204 255 0 / .24)" />
+            <circle cx={rider.x} cy={rider.y} r={6} fill="var(--ridrs-accent)" stroke="#080d16" strokeWidth={2} />
+          </g>
+        ) : null}
+      </svg>
     </div>
   );
 }
-
-/** The live map's height in the box above the profile: full-bleed to the outer edges. */
-const LIVE_HEIGHT = 196;
 
 /**
  * The map of the route: a real map leaning back where the page can draw one (ADR 0097), else the
@@ -251,63 +227,64 @@ function RouteMap({
   position,
   under,
   onExpand,
+  expandLabel,
 }: {
-  readonly track: TrackPosition[];
+  readonly track: readonly MeasuredPlace[];
   readonly title: string;
-  readonly position?: WorldPosition;
+  readonly position?: MeasuredPlace;
   readonly under: number;
-  readonly onExpand?: () => void;
+  readonly onExpand: () => void;
+  readonly expandLabel: string;
 }) {
   const [failed, setFailed] = useState(false);
   const live = useMemo(() => canDrawMap(), []);
-  if (!live || failed) {
-    return (
-      <TrackMap
-        track={track}
-        title={title}
-        under={under}
-        {...(position ? { position } : {})}
-        {...(onExpand ? { onExpand } : {})}
-      />
-    );
-  }
+  const showLive = live && !failed;
   return (
     <div
       data-testid="route-map"
-      data-map="live"
+      data-map={showLive ? 'live' : 'track'}
+      title={expandLabel}
       data-under={under}
-      {...(onExpand ? { onClick: onExpand } : {})}
+      onClick={onExpand}
       style={{
         position: 'relative',
-        height: LIVE_HEIGHT + under,
+        height: MAP_VIEW + under,
         overflow: 'hidden',
-        ...(onExpand ? { pointerEvents: 'auto', cursor: 'pointer' } : {}),
+        background: `radial-gradient(95% 85% at 50% ${MAP_VIEW}px, rgb(30 52 88 / .34), transparent)`,
+        pointerEvents: 'auto',
+        cursor: 'pointer',
       }}
     >
-      <LiveMap
-        track={track}
-        {...(position ? { position } : {})}
-        height={LIVE_HEIGHT + under}
-        cover={under}
-        onFail={() => setFailed(true)}
-      />
+      {showLive ? (
+        <LiveMap
+          track={track}
+          {...(position ? { position } : {})}
+          height={MAP_VIEW + under}
+          cover={under}
+          onFail={() => setFailed(true)}
+        />
+      ) : (
+        <TrackMap track={track} {...(position ? { position } : {})} under={under} />
+      )}
       <MapProfileScrim under={under} />
       <MapTitleScrim title={title} />
-      <span
-        style={{
-          position: 'absolute',
-          // In the strip below the profile's drawing.
-          left: 8,
-          bottom: 3,
-          fontSize: 8,
-          lineHeight: 1.2,
-          // Required by the data's licences, so it stays legible, but recedes behind the profile.
-          color: 'rgb(255 255 255 / .4)',
-          textShadow: '0 1px 2px rgb(0 0 0 / .5)',
-        }}
-      >
-        {MAP_ATTRIBUTION}
-      </span>
+      {showLive ? (
+        <span
+          style={{
+            position: 'absolute',
+            // In the strip below the profile's drawing.
+            left: 12,
+            bottom: 3,
+            fontSize: 'var(--ridrs-size-label)',
+            lineHeight: 1.2,
+            // Required by the data's licences, so it stays legible, but recedes behind the profile.
+            color: 'rgb(241 245 249 / .72)',
+            textShadow: '0 1px 2px rgb(0 0 0 / .5)',
+          }}
+        >
+          {MAP_ATTRIBUTION}
+        </span>
+      ) : null}
     </div>
   );
 }
@@ -326,7 +303,12 @@ function RemainingDistance({
   return (
     <>
       <span style={{ fontSize: REMAINING_SIZE, fontWeight: 600, letterSpacing: '-.01em', color: '#ffffff' }}>
-        {km(Math.max(0, remaining))}
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"
+          style={{ marginRight: 5, verticalAlign: 'baseline', color: 'var(--ridrs-accent)' }}>
+          <path d="M2 15V2m0 0c4-3 7 3 12 0v7c-5 3-8-3-12 0" fill="none" stroke="currentColor"
+            strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" />
+        </svg>
+        {remaining < 100 ? `${Math.ceil(Math.max(0, remaining))} m` : km(remaining)}
       </span>
       <span style={{ fontSize: TOTAL_SIZE, fontWeight: 500, color: 'rgb(241 245 249 / .78)' }}>
         {` / ${km(total)} km`}
@@ -336,10 +318,10 @@ function RemainingDistance({
 }
 
 /** Text sizes of the distance; the large remaining distance and the total beside it. */
-const REMAINING_SIZE = 22;
+const REMAINING_SIZE = 24;
 const TOTAL_SIZE = 13;
 /** How far the distance keeps from the profile's edges. */
-const DISTANCE_INSET = { x: 12, y: 7 } as const;
+const DISTANCE_INSET = { x: 14, y: 6 } as const;
 /** Width of a character of the monospaced distance, as a share of its size. */
 const MONO_ADVANCE = 0.62;
 
@@ -349,7 +331,7 @@ const MONO_ADVANCE = 0.62;
  */
 function distanceBox(total: string) {
   return {
-    width: Math.ceil(total.length * REMAINING_SIZE * MONO_ADVANCE + ` / ${total} km`.length * TOTAL_SIZE * MONO_ADVANCE),
+    width: Math.ceil(21 + Math.max(total.length, 4) * REMAINING_SIZE * MONO_ADVANCE + ` / ${total} km`.length * TOTAL_SIZE * MONO_ADVANCE),
     height: REMAINING_SIZE,
     inset: DISTANCE_INSET,
   };
@@ -362,6 +344,20 @@ const DISTANCE_TEXT = {
   whiteSpace: 'nowrap',
   textShadow: '0 1px 4px rgb(8 13 22 / .95), 0 0 10px rgb(8 13 22 / .9)',
 } as const;
+
+/** One fill for the whole slope, avoiding seams between adjacent grade bands. */
+const GradeBands = memo(function GradeBands({ id, profile }: {
+  readonly id: string;
+  readonly profile: ReturnType<typeof profileOf>;
+}) {
+  return (
+    <linearGradient id={id}>
+      {profile.stretches.map(({ from, to, colour }) => (
+        <stop key={from} offset={(from + to) / 2} stopColor={colour} />
+      ))}
+    </linearGradient>
+  );
+});
 
 /**
  * Full-bleed elevation profile laid over the foot of the map (`overMap`), with no line between
@@ -389,25 +385,34 @@ function RouteProfile({
   const id = useId().replace(/[^A-Za-z0-9-]/g, '');
   const fadeId = `route-fade-${id}`;
   const maskId = `route-mask-${id}`;
-  const lineMaskId = `route-line-mask-${id}`;
-  const { stretches, line } = useMemo(
-    () => profileOf(offer.sparkline ?? [], offer.distance, PROFILE.width, PROFILE.height, DRAWN),
+  const bandsId = `route-bands-${id}`;
+  const pinId = `route-pin-${id}`;
+  const clipId = `route-progress-${id}`;
+  const profile = useMemo(
+    () => profileOf(offer.sparkline ?? [], offer.distance, PROFILE.width, PROFILE.height),
     [offer],
   );
+  const { line } = profile;
+  const outline = useMemo(() => polyline(line), [line]);
+  const ground = useMemo(() => `${outline} ${WIDTH},${DRAWN} 0,${DRAWN}`, [outline]);
   const at =
     distance === undefined || offer.distance <= 0 ? undefined : Math.min(Math.max(distance / offer.distance, 0), 1);
   const x = at === undefined ? undefined : at * PROFILE.width;
   const riderY = x === undefined ? undefined : (profileYAt(line, x) ?? 4);
-  const corner = useMemo(
-    () =>
-      distanceCorner(
-        line,
-        PROFILE.width,
-        PROFILE.height,
-        distanceBox(localizeNumber(formatDecimal(offer.distance / 1000, 1), language)),
-      ),
-    [line, offer.distance, language],
-  );
+  // Keep the label still through the ride. Where even the best corner contains terrain,
+  // lift it into the scrim above the skyline so neither the pin nor a summit can cross it.
+  const { corner, labelTop } = useMemo(() => {
+    const box = distanceBox(localizeNumber(formatDecimal(offer.distance / 1000, 1), language));
+    const corner = distanceCorner(line, WIDTH, PROFILE.height, box);
+    const left = corner.endsWith('left') ? box.inset.x : WIDTH - box.inset.x - box.width;
+    const right = left + box.width;
+    let peak = Math.min(profileYAt(line, left) ?? DRAWN, profileYAt(line, right) ?? DRAWN);
+    for (const point of line) {
+      if (point.x > left && point.x < right) peak = Math.min(peak, point.y);
+    }
+    const labelTop = Math.min(box.inset.y, Math.floor(peak) - box.height - 8);
+    return { corner, labelTop };
+  }, [line, offer.distance, language]);
 
   return (
     <div
@@ -426,7 +431,7 @@ function RouteProfile({
       style={{
         position: 'relative',
         height: PROFILE.height + PROFILE_FOOT,
-        ...(overMap ? { marginTop: -(PROFILE.height + PROFILE_FOOT) } : {}),
+        marginTop: overMap ? -DRAWN : Math.max(0, -labelTop),
         // The box lets the pointer through to the ride; the profile takes clicks to teleport.
         ...(onTeleport ? { pointerEvents: 'auto', cursor: 'pointer' } : {}),
       }}
@@ -439,73 +444,31 @@ function RouteProfile({
         style={{ display: 'block' }}
       >
         <defs>
-          {/* Below the elevation line: solid at it, easing to GROUND_LOW over GROUND_EASE. The mask reads
-              brightness; each step is opaque and covers the one above it from its depth on. */}
-          <mask
-            id={lineMaskId}
-            maskUnits="userSpaceOnUse"
-            x={0}
-            y={0}
-            width={PROFILE.width}
-            height={DRAWN}
-            style={{ colorInterpolation: 'sRGB' }}
-          >
-            {GROUND_STEPS.map((depth) => {
-              const level = Math.round(255 * (1 - ((1 - GROUND_LOW) * depth) / GROUND_EASE));
-              return (
-                <polygon
-                  key={depth}
-                  points={groundBelow(line, depth, DRAWN)}
-                  fill={`rgb(${level} ${level} ${level})`}
-                />
-              );
-            })}
-          </mask>
-          {/* At the foot, below the lowest the line can reach: one soft fade out, through the attribution strip. */}
-          <linearGradient id={fadeId} gradientUnits="userSpaceOnUse" x1={0} y1={PROFILE.height} x2={0} y2={DRAWN}>
-            <stop offset="0%" stopColor="#ffffff" stopOpacity={1} />
-            <stop offset="40%" stopColor="#ffffff" stopOpacity={0.35} />
-            <stop offset="100%" stopColor="#ffffff" stopOpacity={0} />
+          <GradeBands id={bandsId} profile={profile} />
+          <linearGradient id={pinId} gradientUnits="userSpaceOnUse" x1="0" y1={PROFILE.height} x2="0" y2={DRAWN}>
+            <stop offset="0%" stopColor="var(--ridrs-accent)" />
+            <stop offset="60%" stopColor="var(--ridrs-accent)" stopOpacity="0" />
           </linearGradient>
-          <mask id={maskId} maskUnits="userSpaceOnUse" x={0} y={0} width={PROFILE.width} height={DRAWN}>
-            <rect x={0} y={0} width={PROFILE.width} height={DRAWN} fill={`url(#${fadeId})`} />
+          <linearGradient id={fadeId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="white" stopOpacity=".85" />
+            <stop offset="80%" stopColor="white" stopOpacity=".46" />
+            <stop offset="100%" stopColor="white" stopOpacity="0" />
+          </linearGradient>
+          <mask id={maskId}>
+            <rect width={WIDTH} height={DRAWN} fill={`url(#${fadeId})`} />
           </mask>
+          <clipPath id={clipId}>
+            <rect data-testid="route-profile-progress" width={x ?? 0} height={DRAWN} />
+          </clipPath>
         </defs>
         <g mask={`url(#${maskId})`}>
-          <g mask={`url(#${lineMaskId})`}>
-          {stretches.map((stretch) => (
-            <polygon
-              key={stretch.from}
-              points={stretch.polygon}
-              fill={stretch.colour}
-              stroke={stretch.colour}
-              strokeWidth={0.6}
-            />
-          ))}
-          {/* The part ahead is shaded, not see-through; one group, so no seams show where stretches meet. */}
-          <g opacity={0.28}>
-            {stretches
-              .filter((stretch) => at === undefined || stretch.to > at)
-              .map((stretch) => (
-                <polygon
-                  key={stretch.from}
-                  points={stretch.polygon}
-                  fill="#080d16"
-                  stroke="#080d16"
-                  strokeWidth={0.6}
-                />
-              ))}
-          </g>
-          </g>
+          <polygon points={ground} fill={`url(#${bandsId})`} />
+          <polygon points={ground} clipPath={`url(#${clipId})`} fill="rgb(8 13 22 / .55)" />
         </g>
-        <polyline
-          data-testid="route-profile-line"
-          points={polyline(line)}
-          fill="none"
-          stroke="rgb(255 255 255 / .88)"
-          strokeWidth={1.5}
-          strokeLinejoin="round"
-        />
+        <polyline data-testid="route-profile-line" points={outline} fill="none"
+          stroke="rgb(241 245 249 / .96)" strokeWidth={1.8} strokeLinejoin="round" />
+        <polyline points={outline} fill="none" stroke="var(--ridrs-accent)" strokeWidth={2}
+          strokeLinejoin="round" clipPath={`url(#${clipId})`} />
         {x === undefined || riderY === undefined ? null : (
           <g>
             <line
@@ -514,17 +477,17 @@ function RouteProfile({
               y1={riderY}
               x2={x}
               y2={DRAWN}
-              stroke="var(--ridrs-accent)"
-              strokeWidth={1.4}
+              stroke={`url(#${pinId})`}
+              strokeWidth={1.6}
             />
             <circle
               data-testid="route-profile-rider"
               cx={x}
               cy={riderY}
-              r={3.2}
+              r={4.5}
               fill="var(--ridrs-accent)"
               stroke="#080d16"
-              strokeWidth={1.5}
+              strokeWidth={2}
             />
           </g>
         )}
@@ -537,9 +500,8 @@ function RouteProfile({
             ...DISTANCE_TEXT,
             position: 'absolute',
             ...(corner.endsWith('left') ? { left: DISTANCE_INSET.x } : { right: DISTANCE_INSET.x }),
-            ...(corner.startsWith('top')
-              ? { top: DISTANCE_INSET.y }
-              : { bottom: PROFILE_FOOT + DISTANCE_INSET.y }),
+            top: labelTop,
+            pointerEvents: 'none',
           }}
         >
           <RemainingDistance remaining={offer.distance - (distance ?? 0)} total={offer.distance} language={language} />
@@ -698,7 +660,7 @@ function BigTrackMap({
  * The maximized route map over the HUD (ADR 0179): shows the ride's route alongside all other
  * downloaded video routes on the device, with click-to-teleport and click-to-switch-video.
  */
-function BigRouteMap({
+const BigRouteMap = memo(function BigRouteMap({
   title,
   track,
   measured,
@@ -868,7 +830,7 @@ function BigRouteMap({
       ) : null}
     </section>
   );
-}
+});
 
 /**
  * The route navigator at the top right, a flat full-bleed frosted sheet (`padding: 0`): the map
@@ -890,19 +852,47 @@ export function RouteBoxView({
   const track = useTrack(offer);
   const hasVideos = useHasReadyVideos(ctx);
   const [maximized, setMaximized] = useState(false);
-  const [state, setState] = useState<PhysicsState>();
+  const closeMap = useCallback(() => setMaximized(false), []);
   const [position, setPosition] = useState<WorldPosition>();
-  useEffect(() => ctx.events.subscribe(physicsStateEvent, ({ payload }) => setState(payload)), [ctx]);
-  useEffect(() => ctx.events.subscribe(worldPositionEvent, ({ payload }) => setPosition(payload)), [ctx]);
-  useEffect(
-    () =>
-      ctx.events.subscribe(activityStateChangedEvent, ({ payload }) => {
-        if (payload.state === 'idle' || payload.state === 'finished') {
-          setMaximized(false);
-        }
-      }),
-    [ctx],
-  );
+  const [distance, setDistance] = useState<number>();
+  useEffect(() => {
+    const presentation = createPhysicsPresentation(ctx.events);
+    let session: string | undefined;
+    let route: string | undefined;
+    let presented: number | undefined;
+    const stopActivity = ctx.events.subscribe(activityStateChangedEvent, ({ payload }) => {
+      const ended = payload.state === 'idle' || payload.state === 'finished';
+      const next = ended ? undefined : payload.sessionId;
+      const nextRoute = ended ? undefined : payload.world?.route;
+      if (next !== session || route !== nextRoute) {
+        setPosition(undefined);
+        setDistance(undefined);
+        presented = undefined;
+      }
+      if (ended) setMaximized(false);
+      session = next;
+      route = nextRoute;
+    });
+    const stopPosition = ctx.events.subscribe(worldPositionEvent, ({ payload }) => setPosition(payload));
+    // A standalone state still supplies the profile when no batches are available.
+    const stopState = ctx.events.subscribe(physicsStateEvent, ({ payload }) => {
+      if (presented === undefined) setDistance(payload.distance);
+    });
+    const stopFrames = ctx.frames.onFrame(({ time }) => {
+      if (!session || !route) return;
+      const shown = presentation.at(time);
+      if (shown.status !== 'available' || shown.sessionId !== session || shown.distance === presented) return;
+      presented = shown.distance;
+      setDistance(presented);
+    });
+    return () => {
+      stopFrames();
+      stopState();
+      stopPosition();
+      stopActivity();
+      presentation.dispose();
+    };
+  }, [ctx]);
 
   const canOpenMap = offer !== undefined || hasVideos;
   useEffect(() => {
@@ -918,8 +908,8 @@ export function RouteBoxView({
 
   useEffect(() => {
     if (!maximized) return undefined;
-    return ctx.onBack(() => setMaximized(false));
-  }, [ctx, maximized]);
+    return ctx.onBack(closeMap);
+  }, [ctx, maximized, closeMap]);
 
   const measured = useMemo(() => (track ? measureTrack(track) : undefined), [track]);
   const offset = useTrackOffset(measured, position, entry);
@@ -951,6 +941,12 @@ export function RouteBoxView({
     [ctx, offer, entry, offset],
   );
 
+  const trackDistance = distance === undefined ? placed?.distance : distance + offset;
+  const rider = useMemo(
+    () => measured && trackDistance !== undefined ? riderAt(measured, trackDistance) : undefined,
+    [measured, trackDistance],
+  );
+
   if (maximized) {
     return (
       <BigRouteMap
@@ -960,7 +956,7 @@ export function RouteBoxView({
         closeLabel={text.closeMap}
         otherVideosLabel={text.otherVideos}
         onPick={onPickMapTarget}
-        onClose={() => setMaximized(false)}
+        onClose={closeMap}
         {...(track ? { track } : {})}
         {...(measured ? { measured } : {})}
         {...(placed ? { position: placed } : {})}
@@ -971,7 +967,6 @@ export function RouteBoxView({
   if (!offer) return null;
 
   const hasProfile = (offer.sparkline?.length ?? 0) > 1;
-  const trackDistance = state ? state.distance + offset : undefined;
 
   return (
     <section
@@ -992,13 +987,14 @@ export function RouteBoxView({
         pointerEvents: 'none',
       }}
     >
-      {track ? (
+      {measured ? (
         <RouteMap
-          track={track}
+          track={measured}
           title={offer.title}
-          under={hasProfile ? PROFILE.height + PROFILE_FOOT : 0}
+          expandLabel={text.expandMap}
+          under={hasProfile ? DRAWN : 0}
           onExpand={() => setMaximized(true)}
-          {...(placed ? { position: placed } : {})}
+          {...(rider ? { position: rider } : {})}
         />
       ) : (
         <div

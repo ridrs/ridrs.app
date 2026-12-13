@@ -11,3 +11,11 @@ Check (run the app with `tauri dev` or `tauri android dev`, see [getting started
 - At ride finish the landscape logs `Landscape presentation at ride finish: {frames, exact, interpolated, held, none}` (WebView developer tools console).
 
 Record the platform and its display refresh rate, the share of `held` frames at ride finish, visible stutter (yes/no), and frame drops from the WebView's developer tools, if available. This is the evidence for or against moving the physics to a Web Worker later. Without hardware the same composition runs in `tests/features/apps/ride-with-moving-road.feature` with the `simulated-trainer` fixture and a 60 FPS frame source.
+
+## Route widget
+
+On a downloaded route with a hairpin, ride at climbing speed and then at descending speed. Watch the position relative to the road at trainer distance. The map should move between world reports, turn continuously through north and stay fixed when paused. Confirm the lime track reaches the marker. Without tiles, the marker should move along the tilted track.
+
+Check that the remaining distance clears the elevation trace, counts down in metres below 100 m and leaves the attribution legible. [Jump along the route](teleport.md) and verify that the map settles immediately at the new bend. Open and close the overview with M.
+
+Record the route, speed, display refresh rate, live or offline map and the distance of any visible stutter, drift or text overlap.

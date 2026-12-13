@@ -2,6 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import {
+  cameraBearing,
   distanceCorner,
   fitPlaces,
   gradeColour,
@@ -14,6 +15,7 @@ import {
   pickMapTarget,
   profileOf,
   profileYAt,
+  riderAt,
   thin,
   trackOffset,
 } from './route.ts';
@@ -274,5 +276,53 @@ describe('nearestOnPolyline and pickMapTarget', () => {
 
   it('ignores clicks far from every track', () => {
     expect(pickMapTarget({ x: 0, y: 0 }, project, ACTIVE, others, 15)).toBeUndefined();
+  });
+});
+
+describe('route camera', () => {
+  const corner = measureTrack([
+    { latitude: 0, longitude: 0 },
+    { latitude: 0.001, longitude: 0 },
+    { latitude: 0.001, longitude: 0 },
+    { latitude: 0.001, longitude: 0.001 },
+  ]);
+  const bend = corner[1]?.distance ?? 0;
+
+  it('moves through the actual vertex between reports, including repeated points', () => {
+    expect(riderAt(corner, bend / 2)?.latitude).toBeCloseTo(0.0005, 8);
+    expect(riderAt(corner, bend)?.longitude).toBe(0);
+    expect(riderAt(corner, bend + 1)?.longitude).toBeCloseTo(0.000009, 7);
+    expect(riderAt(corner, -1)).toEqual(corner[0]);
+    expect(riderAt(corner, 500)).toEqual(corner.at(-1));
+    expect(riderAt([], 0)).toBeUndefined();
+  });
+
+  it('rotates continuously through a sparse corner and holds the arrival direction', () => {
+    expect(cameraBearing(corner, bend - 20)).toBe(0);
+    expect(cameraBearing(corner, bend)).toBeCloseTo(45);
+    expect(cameraBearing(corner, bend + 20)).toBeCloseTo(90);
+    expect(cameraBearing(corner, 500)).toBeCloseTo(90);
+    for (let i = -200; i < 200; i += 1) {
+      const delta = cameraBearing(corner, bend + (i + 1) / 10) - cameraBearing(corner, bend + i / 10);
+      expect(delta).toBeGreaterThanOrEqual(0);
+      expect(delta).toBeLessThan(0.35);
+    }
+  });
+
+  it('crosses north directly and turns smoothly even on a retraced road', () => {
+    const north = measureTrack([
+      { latitude: 0, longitude: 0.0001 },
+      { latitude: 0.001, longitude: 0 },
+      { latitude: 0.002, longitude: 0.0001 },
+    ]);
+    const apex = north[1]?.distance ?? 0;
+    expect(cameraBearing(north, apex - 1)).toBeGreaterThan(359);
+    expect(cameraBearing(north, apex + 1)).toBeLessThan(1);
+    const back = measureTrack([corner[0]!, corner[1]!, corner[0]!]);
+    expect(cameraBearing(back, bend - 20)).toBe(0);
+    expect(cameraBearing(back, bend)).toBeCloseTo(270);
+    expect(cameraBearing(back, bend + 20)).toBeCloseTo(180);
+    const returning = riderAt(back, bend + 4)!;
+    expect(locateOnTrack(back, returning, bend + 4)).toBeCloseTo(bend + 4);
   });
 });

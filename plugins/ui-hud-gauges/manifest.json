@@ -47,6 +47,7 @@
         "activity.state-changed",
         "activity.athlete",
         "physics.state",
+        "physics.state-batch",
         "world.position",
         "world.terrain-preview",
         "drivetrain.gear-changed",

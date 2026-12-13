@@ -162,13 +162,10 @@ export function localProfileOf(
   for (let i = 0; i < sliced.length - 1; i += 1) {
     const a = sliced[i] as ElevationPoint;
     const b = sliced[i + 1] as ElevationPoint;
-    const start = line[i] as Point;
-    const end = line[i + 1] as Point;
     const dx = b.distance - a.distance;
     const grade = dx > 0 ? ((b.elevation - a.elevation) / dx) * 100 : 0;
     if (Math.abs(grade) > maxAbsGrade) maxAbsGrade = Math.abs(grade);
     stretches.push({
-      polygon: polyline([start, end, { x: end.x, y: height }, { x: start.x, y: height }]),
       colour: gradeColour(grade),
       from: (a.distance - windowStart) / distSpan,
       to: (b.distance - windowStart) / distSpan,

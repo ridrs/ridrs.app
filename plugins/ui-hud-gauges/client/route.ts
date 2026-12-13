@@ -105,7 +105,7 @@ export function locateOnTrack(
   };
   let near: { off: number; along: number } | undefined;
   let ahead = -1;
-  for (let i = 0; i < track.length - 1; i += 1) {
+  for (let i = indexAtDistance(track, expected - NEAR); i < track.length - 1; i += 1) {
     const from = (track[i] as MeasuredPlace).distance;
     const to = (track[i + 1] as MeasuredPlace).distance;
     if (to < expected - NEAR) continue;
@@ -114,7 +114,10 @@ export function locateOnTrack(
       break;
     }
     const found = onStretch(i);
-    if (!near || found.off < near.off) near = found;
+    if (!near || found.off < near.off - 1e-6 ||
+        (Math.abs(found.off - near.off) <= 1e-6 && Math.abs(found.along - expected) < Math.abs(near.along - expected))) {
+      near = found;
+    }
   }
   if (near && near.off <= ON_TRACK) return near.along;
   if (ahead < 0) return undefined;
@@ -130,6 +133,43 @@ export function locateOnTrack(
     return found.along;
   }
   return undefined;
+}
+
+/** The rider on the original GPX, including the fraction of the current segment already ridden. */
+export function riderAt(track: readonly MeasuredPlace[], distance: number): MeasuredPlace | undefined {
+  const index = indexAtDistance(track, distance);
+  const a = track[index];
+  const b = track[index + 1];
+  if (!a || !b || distance <= a.distance) return a;
+  const fraction = (distance - a.distance) / (b.distance - a.distance);
+  return {
+    distance,
+    latitude: a.latitude + fraction * (b.latitude - a.latitude),
+    longitude: a.longitude + fraction * (b.longitude - a.longitude),
+  };
+}
+
+/**
+ * Spread each change of direction across the 20 m either side of the bend. Integrating signed
+ * turns keeps north crossings short and a U-turn continuous even where its two legs coincide.
+ * The weight and its derivative match at the window edges, independent of speed and frame rate.
+ */
+export function cameraBearing(track: readonly MeasuredPlace[], distance: number): number {
+  const radius = 20;
+  const start = indexAtDistance(track, Math.max(0, distance - radius));
+  let previous = headingAt(track, start, 1);
+  let bearing = previous;
+  for (let i = start + 1; i < track.length - 1; i += 1) {
+    const point = track[i] as MeasuredPlace;
+    if (point.distance >= distance + radius) break;
+    if (point.distance === track[i + 1]?.distance) continue;
+    const next = headingAt(track, i, 1);
+    const turn = ((next - previous + 540) % 360) - 180;
+    const t = (distance + radius - point.distance) / (2 * radius);
+    bearing += turn * t * t * (3 - 2 * t);
+    previous = next;
+  }
+  return (bearing % 360 + 360) % 360;
 }
 
 /**
@@ -266,9 +306,8 @@ export function distanceCorner(
   return best;
 }
 
-/** One stretch of the profile: its outline in the drawing and its colour. */
+/** The grade colour and extent of one stretch of the profile. */
 export interface ProfileStretch {
-  readonly polygon: string;
   readonly colour: string;
   /** Where it starts and ends along the route, 0 to 1. */
   readonly from: number;
@@ -300,15 +339,13 @@ export function profileYAt(line: readonly Point[], x: number): number | undefine
 /**
  * The elevation profile of a route `distance` m long from its evenly spaced elevations, as
  * stretches between neighbouring samples in a `width` × `height` drawing, each coloured by its
- * gradient and reaching down to `ground` (the drawing's foot unless the ground goes on below it);
- * and the line along their tops.
+ * gradient, and the line along their tops.
  */
 export function profileOf(
   elevations: readonly number[],
   distance: number,
   width: number,
   height: number,
-  ground = height,
 ): { readonly stretches: ProfileStretch[]; readonly line: Point[] } {
   if (elevations.length < 2) return { stretches: [], line: [] };
   const low = Math.min(...elevations);
@@ -322,11 +359,9 @@ export function profileOf(
     y: top + (1 - ((elevations[index] ?? low) - low) / span) * (height - top - 2),
   });
   const line = elevations.map((_, index) => at(index));
-  const stretches = line.slice(1).map((end, i) => {
-    const start = line[i] as Point;
+  const stretches = line.slice(1).map((_, i) => {
     const grade = step > 0 ? (((elevations[i + 1] ?? 0) - (elevations[i] ?? 0)) / step) * 100 : 0;
     return {
-      polygon: polyline([start, end, { x: end.x, y: ground }, { x: start.x, y: ground }]),
       colour: gradeColour(grade),
       from: i / (elevations.length - 1),
       to: (i + 1) / (elevations.length - 1),

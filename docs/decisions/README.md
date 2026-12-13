@@ -198,5 +198,6 @@ How the decisions fit together, phase by phase and workstream by workstream: [ho
 | 0179 | [Maximize the Route Map with M](0179-maximize-the-route-map-with-m.md) | proposed |
 | 0180 | [Guidance below the ride facts](0180-ride-guidance.md) | proposed |
 | 0181 | [Workout step trail and row tint](0181-workout-step-trail.md) | proposed |
+| 0182 | [Follow the presented ride on the route map](0182-route-widget-motion.md) | proposed |
 
 ★ The number is used twice; see above.

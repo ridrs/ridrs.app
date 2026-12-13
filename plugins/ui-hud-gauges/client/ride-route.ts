@@ -33,7 +33,10 @@ export function useRideRoute(ctx: UiContext): RouteOffer | undefined {
     [ctx],
   );
   const offers = useStateEntries(ctx, routeOfferState);
-  return route === undefined ? undefined : [...offers.values()].find((offer) => offer.world?.route === route);
+  return useMemo(
+    () => route === undefined ? undefined : [...offers.values()].find((offer) => offer.world?.route === route),
+    [route, offers],
+  );
 }
 
 /**
@@ -163,12 +166,9 @@ async function readVideoPlaces(
 /** Whether at least one downloaded standalone video route is on the device. */
 export function useHasReadyVideos(ctx: UiContext): boolean {
   const offers = useStateEntries(ctx, routeOfferState);
-  for (const offer of listedOffers(offers.values())) {
-    if (offer.kind === 'video' && offer.availability.state === 'ready' && offer.availability.files) {
-      return true;
-    }
-  }
-  return false;
+  return useMemo(() => listedOffers(offers.values()).some((offer) =>
+    offer.kind === 'video' && offer.availability.state === 'ready' && offer.availability.files,
+  ), [offers]);
 }
 
 /**
