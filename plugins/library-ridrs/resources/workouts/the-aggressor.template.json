@@ -1,0 +1,158 @@
+{
+  "format": "ridrs-workout-template",
+  "version": 2,
+  "id": "the-aggressor",
+  "name": "The Aggressor",
+  "description": "Race simulation: two breakaways (1 minute at 115 % FTP, then 4 at 95 %), 20 minutes of sweet spot, then three attacks: 35 seconds at 150 %, straight into 2 minutes at 105 %. Practises going hard and then holding the pace instead of sitting up.",
+  "sport": "virtual-ride",
+  "author": "ridrs",
+  "license": "CC-BY-SA-4.0",
+  "category": "Anaerobic",
+  "focus": "anaerobic",
+  "recovery": 3,
+  "duration": {
+    "range": "50m..1h50m",
+    "step": "5m"
+  },
+  "strategy": {
+    "core": 0.3,
+    "intensity": 0.5,
+    "prefer": "length",
+    "rests": "fixed",
+    "optional": "late"
+  },
+  "blocks": [
+    {
+      "type": "warmup",
+      "time": "15m",
+      "power": "50%..75%",
+      "range": "7m..20m",
+      "cues": [
+        {
+          "text": "Roll in."
+        }
+      ]
+    },
+    {
+      "type": "intervals",
+      "id": "breaks",
+      "repeat": 2,
+      "repeatRange": "1..3",
+      "steps": [
+        {
+          "time": "1m",
+          "power": "115%",
+          "cadence": "100..110",
+          "cues": [
+            {
+              "text": "Breakaway {rep} of {reps}: go hard for a minute."
+            }
+          ]
+        },
+        {
+          "time": "4m",
+          "power": "95%",
+          "cadence": "92",
+          "cues": [
+            {
+              "text": "Hold the gap. Don't ease off."
+            }
+          ]
+        }
+      ],
+      "rest": {
+        "time": "3m",
+        "power": "55%",
+        "cues": [
+          {
+            "text": "Easy."
+          }
+        ]
+      },
+      "adjust": {
+        "up": "4%"
+      }
+    },
+    {
+      "type": "intervals",
+      "id": "bunch",
+      "repeat": 1,
+      "steps": [
+        {
+          "time": "20m",
+          "power": "92%",
+          "cadence": "95",
+          "cues": [
+            {
+              "text": "{min} minutes in the bunch: steady sweet spot."
+            },
+            {
+              "at": "50%",
+              "text": "Halfway."
+            },
+            {
+              "at": "end-15s",
+              "text": "First attack in 15 seconds."
+            }
+          ]
+        }
+      ],
+      "stretch": "10m..30m",
+      "adjust": {
+        "up": "2%",
+        "max": "94%"
+      }
+    },
+    {
+      "type": "intervals",
+      "id": "attacks",
+      "repeat": 3,
+      "repeatRange": "2..5",
+      "steps": [
+        {
+          "time": "35s",
+          "power": "150%",
+          "cadence": "105..115",
+          "cues": [
+            {
+              "text": "Attack {rep} of {reps}: out of the saddle."
+            }
+          ]
+        },
+        {
+          "time": "2m",
+          "power": "105%",
+          "cadence": "100",
+          "cues": [
+            {
+              "text": "Hold it. Don't sit up."
+            }
+          ]
+        }
+      ],
+      "rest": {
+        "time": "4m",
+        "power": "50%",
+        "cues": [
+          {
+            "text": "Easy."
+          }
+        ]
+      },
+      "adjust": {
+        "up": "5%"
+      }
+    },
+    {
+      "type": "cooldown",
+      "time": "10m",
+      "power": "50%..35%",
+      "range": "3m..15m",
+      "cues": [
+        {
+          "text": "Spin down."
+        }
+      ]
+    }
+  ]
+}

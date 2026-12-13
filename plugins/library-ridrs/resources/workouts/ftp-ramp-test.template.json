@@ -1,0 +1,94 @@
+{
+  "format": "ridrs-workout-template",
+  "version": 2,
+  "id": "ftp-ramp-test",
+  "name": "FTP Ramp Test",
+  "description": "Finds your FTP: after ten minutes of warm-up with two short openers, the ramp starts at 100 W and rises by 20 W every minute until you can no longer hold the target. The ramp is the same for every rider, so two tests compare. Your FTP is 0.75 × the power you reached, interpolated within the last step; the screen shows it live, as the FTP you would have if you stopped now. Ride it rested, with the same warm-up every time.",
+  "sport": "virtual-ride",
+  "author": "ridrs",
+  "license": "CC-BY-SA-4.0",
+  "category": "Test",
+  "focus": "test",
+  "recovery": 2,
+  "blocks": [
+    {
+      "type": "warmup",
+      "time": "5m",
+      "power": "45%..60%",
+      "cues": [
+        {
+          "text": "Warm up. The trainer warms up too."
+        }
+      ]
+    },
+    {
+      "type": "warmup",
+      "time": "3m",
+      "power": "60%"
+    },
+    {
+      "type": "fixed",
+      "id": "openers",
+      "repeat": 2,
+      "steps": [
+        {
+          "time": "15s",
+          "power": "110%",
+          "intensity": "interval",
+          "cues": [
+            {
+              "text": "Openers: 15 s hard, then easy."
+            }
+          ]
+        },
+        {
+          "time": "45s",
+          "power": "50%",
+          "intensity": "recovery"
+        }
+      ]
+    },
+    {
+      "type": "easy",
+      "time": "1m",
+      "power": "50%",
+      "intensity": "recovery",
+      "cues": [
+        {
+          "at": "30s",
+          "text": "Next: the ramp. Stay seated, keep a steady cadence."
+        }
+      ]
+    },
+    {
+      "type": "ramp",
+      "id": "ramp",
+      "from": "100w",
+      "rise": "20w",
+      "every": "1m",
+      "count": 26,
+      "intensity": "interval",
+      "cues": [
+        {
+          "first": "The ramp: every minute 20 W harder. Ride until you can no longer hold the target. Stay seated."
+        }
+      ]
+    },
+    {
+      "type": "cooldown",
+      "time": "10m",
+      "power": "50%..35%",
+      "cues": [
+        {
+          "text": "Done. Spin down."
+        }
+      ]
+    }
+  ],
+  "script": [
+    {
+      "kind": "ftp-ramp",
+      "block": "ramp"
+    }
+  ]
+}

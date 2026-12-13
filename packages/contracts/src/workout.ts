@@ -327,6 +327,26 @@ export const workoutSchema = z
   .strict();
 export type Workout = z.infer<typeof workoutSchema>;
 
+/**
+ * A workout template, format `ridrs-workout-template` version 2 (ADR 0174,
+ * docs/formats/ridrs-workout-template-v2.md): what a workout is at any length within its range,
+ * with its texts and its script. Here only its frame is checked; `compileTemplate` of
+ * `@ridrs/workout` reads the blocks and says what is wrong with them, by path.
+ */
+export const workoutTemplateFileSchema = z
+  .object({
+    format: z.literal('ridrs-workout-template'),
+    version: z.number().int().positive(),
+    id: z.string().min(1),
+    name: z.string().min(1),
+    blocks: z.array(z.record(z.string(), z.unknown())).min(1),
+  })
+  .catchall(z.unknown());
+export type WorkoutTemplateFile = z.infer<typeof workoutTemplateFileSchema>;
+
+/** A length in whole seconds, chosen for a workout template (ADR 0174). */
+export const templateDurationSchema = z.number().int().positive();
+
 /** How much the chart shows (ADR 0083, structured-workouts.md section 5.1). */
 export const WORKOUT_CHART_VARIANTS = ['micro', 'mini', 'full', 'edit', 'hud'] as const;
 
@@ -411,7 +431,13 @@ export const workoutEditorCapability = defineUiCapability('ui.workout-editor', {
       .object({ kind: z.literal('edit'), from: providerIdSchema, workoutId: z.string().min(1) })
       .strict(),
     z
-      .object({ kind: z.literal('copy'), from: providerIdSchema, workoutId: z.string().min(1) })
+      .object({
+        kind: z.literal('copy'),
+        from: providerIdSchema,
+        workoutId: z.string().min(1),
+        /** A template copied at this length (ADR 0174); absent: its usual length. */
+        durationSeconds: z.number().int().positive().optional(),
+      })
       .strict(),
   ]),
   output: {
@@ -477,6 +503,8 @@ export const rideBriefingSchema = z
             kind: z.literal('library'),
             from: providerIdSchema,
             workoutId: z.string().min(1),
+            /** The length chosen for a template (ADR 0174); absent: its usual length. */
+            durationSeconds: templateDurationSchema.optional(),
           })
           .strict(),
         z

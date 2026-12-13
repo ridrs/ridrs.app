@@ -59,6 +59,9 @@ const CSS = `${SELECTION_CSS}
 .br-section > h2 { grid-row: 2; margin: 0 0 6px; }
 .br-section > .br-value { grid-row: 3; }
 .br-section > .br-meta { grid-row: 4; }
+/* The length of a template (ADR 0174) under the workout's name, above the row's own button. */
+.br-section > .br-length { position: relative; z-index: 1; grid-column: 2; grid-row: 4; justify-self: start; margin-top: 6px; }
+:root[data-input-mode="keyboard"] .br-length [role="spinbutton"]:focus { outline: var(--ridrs-focus-ring); outline-offset: -2px; }
 .br-section > .br-preview { grid-column: 3; grid-row: 1 / -1; align-self: center; display: grid;
   align-items: center; justify-items: center; min-width: 0; }
 .br-section > .br-change { grid-column: 4; grid-row: 1 / -1; align-self: center; }

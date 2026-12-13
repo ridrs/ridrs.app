@@ -20,7 +20,8 @@ import {
 } from '@ridrs/contracts';
 import type { UiCapabilityComponent, UiCapabilityHandle, UiContext } from '@ridrs/ui-sdk';
 import { useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
-import { defaultPowerZones, type WorkoutAthlete, workoutMetrics } from '@ridrs/workout';
+import { DurationStepper } from '@ridrs/ui-preview';
+import { defaultPowerZones, lengthWithin, templateLengths, type WorkoutAthlete, workoutMetrics } from '@ridrs/workout';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
@@ -36,7 +37,7 @@ import {
 } from './format.ts';
 import { openBriefing } from './briefing.ts';
 import { type Messages, messages } from './i18n/index.ts';
-import { chosenAthlete, type EditRef, editRef, type Library, shownWorkout } from './subject.ts';
+import { chosenAthlete, type EditRef, editRef, type Library, shownWorkout, templateFileOf } from './subject.ts';
 import { DetailsStyles } from './theme.tsx';
 
 type ChartInput = UiCapabilityInput<typeof workoutChartCapability>;
@@ -293,9 +294,12 @@ function Details({
   text,
   edit,
   ride,
+  length,
 }: {
   readonly edit?: ReactNode;
   readonly ride?: ReactNode;
+  /** The length of a template to choose (ADR 0174). */
+  readonly length?: ReactNode;
   readonly ctx: UiContext;
   readonly workout: Workout;
   readonly plannedFor: string | undefined;
@@ -331,6 +335,7 @@ function Details({
         {plannedFor ? <span className="wd-eyebrow">{text.plannedFor(dayText(plannedFor, text))}</span> : null}
         <h1 className="wd-title">{workout.name}</h1>
         {byline ? <span className="wd-byline">{byline}</span> : null}
+        {length}
         {ride}
         {edit}
       </header>
@@ -362,24 +367,36 @@ function Details({
   );
 }
 
+/** A chosen length as a field, where there is one. */
+const lengthOf = (durationSeconds: number | undefined) => (durationSeconds === undefined ? {} : { durationSeconds });
+
+/** A length to choose in steps of minutes: "63 min". */
+const minutesText = (seconds: number) => `${Math.round(seconds / 60)} min`;
+
 /** Leads into the briefing with the shown workout fixed: a calendar entry stays the planned one. */
-function rideThrough(ctx: UiContext, subject: WorkoutDetailsSubject): void {
+function rideThrough(ctx: UiContext, subject: WorkoutDetailsSubject, durationSeconds: number | undefined): void {
   openBriefing(
     ctx,
     {
       workout:
         subject.kind === 'library'
-          ? { kind: 'library', from: subject.from, workoutId: subject.workoutId }
+          ? { kind: 'library', from: subject.from, workoutId: subject.workoutId, ...lengthOf(durationSeconds) }
           : { kind: 'planned', from: subject.from, id: subject.id },
     },
   );
 }
 
 /** Puts the shown workout into the next ride (ADR 0123): a calendar entry stays the planned one. */
-function rideNext(ctx: UiContext, subject: WorkoutDetailsSubject, name: string, plannedFor: string | undefined): void {
+function rideNext(
+  ctx: UiContext,
+  subject: WorkoutDetailsSubject,
+  name: string,
+  plannedFor: string | undefined,
+  durationSeconds: number | undefined,
+): void {
   const workout: DraggedWorkout | undefined =
     subject.kind === 'library'
-      ? { kind: 'library', from: subject.from, workoutId: subject.workoutId, name }
+      ? { kind: 'library', from: subject.from, workoutId: subject.workoutId, name, ...lengthOf(durationSeconds) }
       : plannedFor
         ? { kind: 'planned', from: subject.from, id: subject.id, name, date: plannedFor }
         : undefined;
@@ -416,7 +433,15 @@ function DetailsView({
   const [saved, setSaved] = useState<{ readonly of: string; readonly subject: WorkoutDetailsSubject }>();
   const subjectKey = JSON.stringify(subject);
   const current = saved?.of === subjectKey ? saved.subject : subject;
-  const shown = useMemo(() => shownWorkout(current, libraries, calendars), [current, libraries, calendars]);
+  // The length chosen for a template (ADR 0174), for the subject it was chosen for.
+  const [chosen, setChosen] = useState<{ readonly of: string; readonly seconds: number }>();
+  const template = templateFileOf(current, libraries);
+  const lengths = useMemo(() => templateLengths(template), [template]);
+  const length = lengthWithin(template, chosen?.of === subjectKey ? chosen.seconds : undefined);
+  const shown = useMemo(
+    () => shownWorkout(current, libraries, calendars, length),
+    [current, libraries, calendars, length],
+  );
   const ref = useMemo(() => editRef(current, libraries, calendars), [current, libraries, calendars]);
   const athlete = useMemo(() => chosenAthlete(profiles, choices), [profiles, choices]);
   const back = useRef<HTMLButtonElement>(null);
@@ -431,7 +456,11 @@ function DetailsView({
     queueMicrotask(() => back.current?.focus());
   };
   const startEdit = (from: EditRef) =>
-    setEditing({ kind: from.own ? 'edit' : 'copy', from: from.from, workoutId: from.workoutId });
+    setEditing(
+      from.own
+        ? { kind: 'edit', from: from.from, workoutId: from.workoutId }
+        : { kind: 'copy', from: from.from, workoutId: from.workoutId, ...lengthOf(length) },
+    );
 
   const name = shown.state === 'shown' ? shown.workout.name : '';
   if (exporting) {
@@ -480,6 +509,21 @@ function DetailsView({
           plannedFor={shown.plannedFor}
           athlete={athlete}
           text={text}
+          length={
+            lengths && lengths.choices.length > 1 ? (
+              <span className="wd-length">
+                <DurationStepper
+                  label={text.length}
+                  shorter={text.shorter}
+                  longer={text.longer}
+                  choices={lengths.choices}
+                  value={length ?? lengths.usual}
+                  format={minutesText}
+                  onChange={(seconds) => setChosen({ of: subjectKey, seconds })}
+                />
+              </span>
+            ) : undefined
+          }
           ride={
             // Only where a briefing is there to ride it through (structured-workouts.md, section 11).
             ctx.hasScreen('briefing') || nextRide ? (
@@ -490,7 +534,7 @@ function DetailsView({
                     className="wd-back wd-ride"
                     data-testid="workout-details-ride"
                     aria-label={text.rideThis(shown.workout.name)}
-                    onClick={() => rideThrough(ctx, current)}
+                    onClick={() => rideThrough(ctx, current, length)}
                   >
                     {text.ride}
                   </button>
@@ -500,7 +544,7 @@ function DetailsView({
                     type="button"
                     className="wd-back"
                     data-testid="workout-details-ride-next"
-                    onClick={() => rideNext(ctx, current, shown.workout.name, shown.plannedFor)}
+                    onClick={() => rideNext(ctx, current, shown.workout.name, shown.plannedFor, length)}
                   >
                     {text.rideNext}
                   </button>

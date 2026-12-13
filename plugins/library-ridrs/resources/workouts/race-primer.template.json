@@ -1,0 +1,147 @@
+{
+  "format": "ridrs-workout-template",
+  "version": 2,
+  "id": "race-primer",
+  "name": "Race Primer",
+  "description": "The day before a race or test: three high-cadence spin-ups, two 4-minute efforts at FTP and one 15-second sprint. Enough intensity to feel sharp, not enough to tire you.",
+  "sport": "virtual-ride",
+  "author": "ridrs",
+  "license": "CC-BY-SA-4.0",
+  "category": "Openers",
+  "recovery": 1,
+  "duration": {
+    "range": "30m..1h5m",
+    "step": "5m"
+  },
+  "strategy": {
+    "core": 0.7,
+    "intensity": 0,
+    "prefer": "length",
+    "rests": "fixed",
+    "optional": "late"
+  },
+  "blocks": [
+    {
+      "type": "warmup",
+      "time": "15m",
+      "power": "50%..75%",
+      "range": "10m..20m",
+      "cues": [
+        {
+          "text": "Roll in."
+        }
+      ]
+    },
+    {
+      "type": "easy",
+      "time": "3m",
+      "power": "50%",
+      "range": "1m..4m",
+      "cues": [
+        {
+          "text": "Easy."
+        },
+        {
+          "at": "end-15s",
+          "text": "Next: {reps:spins|word} spin-ups at 110 rpm."
+        }
+      ]
+    },
+    {
+      "type": "intervals",
+      "id": "spins",
+      "repeat": 3,
+      "repeatRange": "2..4",
+      "steps": [
+        {
+          "time": "30s",
+          "power": "115%",
+          "cadence": "110",
+          "intensity": "interval"
+        }
+      ],
+      "rest": {
+        "time": "1m30s",
+        "power": "60%",
+        "cadence": "85",
+        "intensity": "recovery"
+      }
+    },
+    {
+      "type": "easy",
+      "time": "3m",
+      "power": "60%",
+      "range": "1m..4m",
+      "cues": [
+        {
+          "text": "Easy."
+        },
+        {
+          "at": "end-15s",
+          "text": "Next: {reps:ftp} × {min:ftp} minutes at FTP. Race pace, controlled."
+        }
+      ]
+    },
+    {
+      "type": "intervals",
+      "id": "ftp",
+      "repeat": 2,
+      "repeatRange": "1..3",
+      "steps": [
+        {
+          "time": "4m",
+          "power": "100%",
+          "intensity": "interval"
+        }
+      ],
+      "rest": {
+        "time": "4m",
+        "power": "60%",
+        "intensity": "recovery"
+      },
+      "stretch": "3m..5m",
+      "stretchStep": "30s"
+    },
+    {
+      "type": "easy",
+      "time": "2m",
+      "power": "60%",
+      "range": "1m..3m",
+      "cues": [
+        {
+          "text": "Easy."
+        },
+        {
+          "at": "end-15s",
+          "text": "Next: one 15-second sprint, out of the saddle."
+        }
+      ]
+    },
+    {
+      "type": "fixed",
+      "steps": [
+        {
+          "time": "15s",
+          "power": "150%",
+          "cadence": "110",
+          "cues": [
+            {
+              "text": "Full gas."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "cooldown",
+      "time": "10m",
+      "power": "50%..35%",
+      "range": "5m..15m",
+      "cues": [
+        {
+          "text": "Done. Keep the rest of the day easy."
+        }
+      ]
+    }
+  ]
+}

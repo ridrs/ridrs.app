@@ -1,0 +1,147 @@
+{
+  "format": "ridrs-workout-template",
+  "version": 2,
+  "id": "vo2max-30-15",
+  "name": "VO2max 30/15",
+  "description": "Short intervals after Rønnestad's 30/15 protocol: three sets of thirteen 30-second efforts at 120 % FTP with 15 seconds easy, then 20 minutes of zone 2. The short rests keep oxygen uptake high, so you collect a lot of time near VO2max.",
+  "sport": "virtual-ride",
+  "author": "ridrs",
+  "license": "CC-BY-SA-4.0",
+  "category": "VO2max",
+  "focus": "vo2max",
+  "recovery": 3,
+  "optimal": "protocol",
+  "duration": {
+    "range": "40m..1h50m",
+    "step": "5m"
+  },
+  "strategy": {
+    "core": 0.5,
+    "intensity": 0,
+    "prefer": "reps",
+    "rests": "fixed",
+    "optional": "early"
+  },
+  "blocks": [
+    {
+      "type": "warmup",
+      "time": "20m",
+      "power": "45%..70%",
+      "range": "8m..25m",
+      "cues": [
+        {
+          "text": "Roll in."
+        },
+        {
+          "at": "end-15s",
+          "text": "Next: {reps:openers|word} openers.",
+          "when": "openers"
+        }
+      ]
+    },
+    {
+      "type": "fixed",
+      "id": "openers",
+      "optional": true,
+      "repeat": 2,
+      "steps": [
+        {
+          "time": "30s",
+          "power": "110%",
+          "intensity": "interval"
+        },
+        {
+          "time": "30s",
+          "power": "50%",
+          "intensity": "recovery"
+        }
+      ]
+    },
+    {
+      "type": "easy",
+      "time": "2m",
+      "power": "50%",
+      "range": "1m..3m",
+      "cues": [
+        {
+          "text": "Easy."
+        },
+        {
+          "at": "end-15s",
+          "text": "Next: set 1 of {sets:sets}, {reps:sets} × 30/15."
+        }
+      ]
+    },
+    {
+      "type": "intervals",
+      "id": "sets",
+      "sets": 3,
+      "setsRange": "2..4",
+      "repeat": 13,
+      "repeatRange": "9..15",
+      "steps": [
+        {
+          "time": "30s",
+          "power": "120%",
+          "intensity": "interval"
+        }
+      ],
+      "rest": {
+        "time": "15s",
+        "power": "50%",
+        "intensity": "recovery"
+      },
+      "setRest": {
+        "time": "5m",
+        "power": "50%",
+        "cues": [
+          {
+            "text": "Easy."
+          },
+          {
+            "at": "end-15s",
+            "text": "Next: set {next} of {sets}.",
+            "last": "Next: set {next} of {sets}, the last one."
+          }
+        ]
+      },
+      "adjust": {
+        "up": "5%"
+      }
+    },
+    {
+      "type": "easy",
+      "time": "5m",
+      "power": "55%",
+      "range": "2m..7m",
+      "cues": [
+        {
+          "text": "Easy."
+        }
+      ]
+    },
+    {
+      "type": "endurance",
+      "time": "20m",
+      "power": "68%",
+      "range": "5m..45m",
+      "optional": true,
+      "cues": [
+        {
+          "text": "Zone 2 by heart rate: adjust the power if needed."
+        }
+      ]
+    },
+    {
+      "type": "cooldown",
+      "time": "5m",
+      "power": "50%..35%",
+      "range": "3m..10m",
+      "cues": [
+        {
+          "text": "Spin down."
+        }
+      ]
+    }
+  ]
+}

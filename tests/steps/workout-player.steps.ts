@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { type DataTable, Given, Then, When } from '@cucumber/cucumber';
 import {
   type ActivityState,
@@ -37,7 +38,13 @@ import {
   workoutStepChangedEvent,
   worldTerrainPreviewEvent,
 } from '@ridrs/contracts';
-import { tabataStep } from '@ridrs/workout';
+import {
+  compileTemplate,
+  resolveWorkout,
+  tabataStep,
+  templateWorkout,
+  workoutMetrics,
+} from '@ridrs/workout';
 import type { RidrsWorld } from '../support/world.ts';
 import { useRealPlugins } from './devices-and-metrics.steps.ts';
 import { addProbe, usePhysicsPlugins } from './physics.steps.ts';
@@ -819,5 +826,34 @@ Then(
       label(this, sinceStart(this, text)),
       `Steps: ${all}`,
     );
+  },
+);
+
+// ---- A built-in workout at a chosen length (ADR 0174) -----------------------------------------
+
+Given(
+  'the built-in workout {string} at {int} min with an FTP of {int} W for the workout player',
+  function (this: RidrsWorld, id: string, minutes: number, ftp: number) {
+    const file = JSON.parse(
+      readFileSync(
+        new URL(
+          `../../plugins/library-ridrs/resources/workouts/${id}.template.json`,
+          import.meta.url,
+        ),
+        'utf8',
+      ),
+    ) as unknown;
+    const { template, errors } = compileTemplate(file);
+    assert.ok(template, `The template ${id} does not compile: ${JSON.stringify(errors)}`);
+    const { workout, issues } = resolveWorkout(templateWorkout(template, minutes * 60), { ftp });
+    assert.deepEqual(issues, []);
+    scenarioOf(this).workouts.set(id, workout);
+  },
+);
+
+Then(
+  'the workout {string} lasts {int} min',
+  function (this: RidrsWorld, name: string, minutes: number) {
+    assert.equal(workoutMetrics(workoutNamed(this, name)).durationSeconds, minutes * 60);
   },
 );

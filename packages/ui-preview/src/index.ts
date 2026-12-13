@@ -15,6 +15,8 @@ export {
   type DialogFooterProps,
   DialogHeader,
   type DialogHeaderProps,
+  DurationStepper,
+  type DurationStepperProps,
   IconButton,
   type IconButtonProps,
 } from './kit.tsx';

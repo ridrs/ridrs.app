@@ -110,6 +110,14 @@ Then('the focus is on {string}', async function (this: RidrsWorld, name: string)
   });
 });
 
+Then('the focus is not on {string}', async function (this: RidrsWorld, name: string) {
+  await waitFor(() => {
+    const focused = document.activeElement;
+    assert.ok(focused && ui(this).contains(focused), 'Nothing in the UI has the focus');
+    assert.notEqual(nameOf(focused), name);
+  });
+});
+
 Then('nothing has the focus', async function (this: RidrsWorld) {
   await waitFor(() => {
     const focused = document.activeElement;

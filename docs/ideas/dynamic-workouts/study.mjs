@@ -1,17 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// The study: checks that every template reproduces its library workout exactly, runs the variant
-// search for every workout, writes the best strategy into each template file (field "strategy") and the results the
-// ridrs Workouts site shows (web/workouts/site/lib/dynamic/results.json). Engine and templates live in the site.
+// The study: checks that every template reproduces its library workout exactly (the test vector of ADR 0174), runs
+// the variant search for every workout, writes the best strategy and the recommended range into each template file
+// of the app's library (fields "strategy" and "duration") and the results the ridrs Workouts site shows
+// (web/workouts/site/lib/dynamic/results.json). The format and the resolver are @ridrs/workout's; the simulator and
+// the evaluation live in the site.
 //   node docs/ideas/dynamic-workouts/study.mjs
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import * as E from '../../../web/workouts/site/lib/dynamic/engine.js';
 import { TEMPLATES } from '../../../web/workouts/site/lib/dynamic/templates.js';
-import { strategyToFile } from '../../../web/workouts/site/lib/dynamic/template-format.js';
+import { formatTime, strategyToFile, templateWorkout } from '../../../web/workouts/site/lib/template.js';
 
 const here = (p) => new URL(p, import.meta.url);
 const LIB = here('../../../plugins/library-ridrs/resources/workouts/');
+/** The library's workouts at their usual length (ADR 0174): what each template must give there. */
+const NOMINAL = JSON.parse(readFileSync(here('../../../packages/workout/test-vectors/templates-nominal.json'), 'utf8')).workouts;
 
 function flatten(steps, out = []) {
   for (const s of steps) {
@@ -67,8 +71,7 @@ function roundOptimal(o, [lo, hi]) {
 const results = [];
 const t0 = Date.now();
 for (const t of TEMPLATES) {
-  const doc = JSON.parse(readFileSync(new URL(`${t.id}.json`, LIB), 'utf8'));
-  const lib = flatten(doc.steps).map(norm);
+  const lib = flatten(NOMINAL[t.id].steps).map(norm);
   const D0 = E.nominalDuration(t);
   const res0 = E.resolve(t, D0, {});
   const mine = res0.steps.map(norm);
@@ -82,7 +85,7 @@ for (const t of TEMPLATES) {
   // What the site needs: the original, the tested durations, the recommended range and the chosen strategy.
   results.push({
     id: t.id,
-    name: t.name,
+    name: templateWorkout(t).name,
     category: t.category,
     D0,
     nominal: { primary: nom.primary },
@@ -91,11 +94,14 @@ for (const t of TEMPLATES) {
     optimal: roundOptimal(optimal(t, nom, D0, best.range, best.variant), best.range),
     best: { total: +best.total.toFixed(4) },
   });
-  // The chosen strategy goes into the template's file (the site and the editor use the file's strategy).
-  const filePath = here(`../../../web/workouts/site/lib/dynamic/templates/${t.id}.json`);
+  // The chosen strategy and the recommended range go into the template's file: the app offers that range
+  // (ADR 0174), the site and the editor use the file's strategy.
+  const filePath = new URL(`${t.id}.template.json`, LIB);
   const file = JSON.parse(readFileSync(filePath, 'utf8'));
-  const { blocks, strategy: _old, ...head } = file;
-  writeFileSync(filePath, `${JSON.stringify({ ...head, strategy: strategyToFile(best.variant), blocks }, null, 2)}\n`);
+  const { blocks, script, duration: _range, strategy: _old, ...head } = file;
+  const duration = { range: `${formatTime(best.range[0])}..${formatTime(best.range[1])}`, step: '5m' };
+  const written = { ...head, duration, strategy: strategyToFile(best.variant), blocks, ...(script ? { script } : {}) };
+  writeFileSync(filePath, `${JSON.stringify(written, null, 2)}\n`);
   console.log(`${t.id.padEnd(22)} exact ✓  best ${best.total.toFixed(3)} range ${best.range[0] / 60}–${best.range[1] / 60} min | proportional ${base.proportional.total.toFixed(3)} (${base.proportional.range.map((x) => x / 60).join('–')}) | supports only ${base.supportsOnly.total.toFixed(3)} (${base.supportsOnly.range.map((x) => x / 60).join('–')})`);
 }
 const meta = { generated: new Date().toISOString().slice(0, 10), seconds: (Date.now() - t0) / 1000, variants: E.variantGrid().length };

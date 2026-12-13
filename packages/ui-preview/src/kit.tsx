@@ -6,6 +6,7 @@
  * may set the classes itself; the values live in one place either way.
  */
 import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode, Ref } from 'react';
+import { useState } from 'react';
 import { iconStyle } from './parts.tsx';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'link';
@@ -182,5 +183,98 @@ export function DialogFooter({ start, children, className, ...rest }: DialogFoot
       {start}
       <div className="pv-dialog-foot-end">{children}</div>
     </footer>
+  );
+}
+
+export interface DurationStepperProps {
+  /** Its name, e.g. "Duration". */
+  readonly label: string;
+  /** The lengths to choose from, in seconds, shortest first. */
+  readonly choices: readonly number[];
+  readonly value: number;
+  readonly onChange: (seconds: number) => void;
+  /** How a length reads, e.g. "1 h 5 min". */
+  readonly format: (seconds: number) => string;
+  /** The names of the pointer's buttons. */
+  readonly shorter: string;
+  readonly longer: string;
+}
+
+/**
+ * A length chosen from a list (ADR 0174). The keyboard and the controller reach one control whose
+ * arrows move the focus like everywhere else (AGENTS.md rule 12); Enter starts adjusting, then Up
+ * and Down step through the choices, and Enter, Back or leaving the control end it. − and + are
+ * for the pointer, which the keyboard skips.
+ */
+export function DurationStepper({
+  label,
+  choices,
+  value,
+  onChange,
+  format,
+  shorter,
+  longer,
+}: DurationStepperProps) {
+  const [adjusting, setAdjusting] = useState(false);
+  const at = Math.max(0, choices.indexOf(value));
+  const step = (by: number) => {
+    const next = choices[Math.min(choices.length - 1, Math.max(0, at + by))];
+    if (next !== undefined && next !== value) onChange(next);
+  };
+  const first = choices[0] ?? value;
+  const last = choices.at(-1) ?? value;
+  return (
+    <div className="pv-duration">
+      <button
+        type="button"
+        className="pv-icon pv-sm"
+        tabIndex={-1}
+        aria-label={shorter}
+        disabled={value <= first}
+        onClick={() => step(-1)}
+      >
+        −
+      </button>
+      <button
+        type="button"
+        role="spinbutton"
+        data-duration=""
+        {...(adjusting ? { 'data-adjusting': '' } : {})}
+        aria-label={label}
+        aria-valuenow={value}
+        aria-valuemin={first}
+        aria-valuemax={last}
+        aria-valuetext={format(value)}
+        className="pv-duration-value"
+        onClick={() => setAdjusting((was) => !was)}
+        onBlur={() => setAdjusting(false)}
+        onKeyDown={(event) => {
+          if (!adjusting) return;
+          if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+            // While adjusting, Up and Down change the length instead of moving the focus.
+            event.preventDefault();
+            step(event.key === 'ArrowDown' ? -1 : 1);
+          } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+            event.preventDefault();
+          } else if (event.key === 'Escape' || event.key === 'Backspace') {
+            // Back ends adjusting and stays in the view.
+            event.preventDefault();
+            setAdjusting(false);
+          }
+        }}
+      >
+        {format(value)}
+      </button>
+      <button
+        type="button"
+        className="pv-icon pv-sm"
+        tabIndex={-1}
+        aria-label={longer}
+        disabled={value >= last}
+        onClick={() => step(1)}
+      >
+        +
+      </button>
+    </div>
   );
 }

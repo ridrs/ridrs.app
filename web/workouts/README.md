@@ -16,12 +16,11 @@ npm test
 | `scripts/lib/convert.mjs` | track → catalog entry / timeline; skips tracks below confidence 0.8; never publishes local paths |
 | `site/lib/recipes.js` | recipes in % FTP with their evidence (Classic 140/40, Norwegian 125/105), resolver, overlay events |
 | `site/app.js` | router: overview (`./`, `#f=<focus>`), workout page (`#w=<workout>&d=<seconds>`), Tabata list (`#tabata`), video page (`#v=<id>&r=<recipe>`): two-click YouTube player, recipe picker, workout panel right of the video, timeline (click / ←→ to seek); FTP in localStorage |
-| `scripts/exporters.mjs` | bundles `exportZwo` and `exportFit` of `@ridrs/workout` into `dist/workouts/lib/exporters.js` (ADR 0119) |
+| `scripts/exporters.mjs` | bundles `exportZwo` and `exportFit` of `@ridrs/workout` into `dist/workouts/lib/exporters.js` (ADR 0119), and the templates into `dist/workouts/lib/template.js` (ADR 0174) |
 | `site/generator.js` | the generator on the home page (picker, duration, chart, numbers, what it trains, frequency, recovery, sources, `.zwo`/`.fit` download) |
-| `site/lib/dynamic/templates/*.json` | the 16 built-in workouts as files of the ridrs workout template format (CC-BY-SA-4.0) |
-| `site/lib/dynamic/template-format.js` | the format: units, strategy, validation with paths, compiling a file for the engine; documented on the site under `#format` |
+| `site/lib/template.js` | the app's template format and resolver (`packages/workout/src/template/`, [ADR 0174](../../docs/decisions/0174-workout-templates-with-a-chosen-duration.md)) and the built-in templates of `plugins/library-ridrs/resources/workouts/` (CC-BY-SA-4.0); the build replaces it with a bundle (`scripts/exporters.mjs`). Documented on the site under `#format` |
 | `site/format-page.js`, `site/chart.js` | the format page (reference, examples that run, editor with downloads) and the shared power chart |
-| `site/lib/dynamic/` | `engine.js` (resolver, simulator, classifier, evaluation; no texts), `templates.js` and `sources.js` (CC-BY-SA-4.0, with the sources per workout), `format.js`, `results.json` (ranges and chosen strategy, written by `node docs/ideas/dynamic-workouts/study.mjs`) |
+| `site/lib/dynamic/` | `engine.js` (simulator, classifier, evaluation; no texts), `templates.js` (the compiled templates) and `sources.js` (CC-BY-SA-4.0, with the sources per workout), `format.js`, `results.json` (ranges and chosen strategy, written by `node docs/ideas/dynamic-workouts/study.mjs`) |
 | `site/i18n.js`, `site/locales/` | the ten languages of Scenic; English and German complete, the other eight translate the interface and fall back to English for the workout descriptions |
 | `site/yt.js` | trimmed copy of Scenic's `ytPlayer` |
 

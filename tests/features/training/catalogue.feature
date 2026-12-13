@@ -1,8 +1,8 @@
 @training
 Feature: The built-in workout catalogue
   The plugin library-ridrs is the provider "ridrs" of the workout library (ADR 0075, ADR 0086):
-  seventeen workouts, one or more of each kind from recovery to openers and an FTP ramp test, loaded from canonical
-  files, read only. Each has an author and the
+  seventeen workouts, one or more of each kind from recovery to openers and an FTP ramp test, loaded from their
+  templates (ADR 0174) at their usual length, read only. Each has an author and the
   licence CC-BY-SA-4.0, its steps, and a length and load derived from them.
 
   Background:

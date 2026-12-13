@@ -2,7 +2,7 @@
 
 # ridrs workout v1
 
-A ridrs workout is one structured cycling workout in the canonical format every source maps to without loss: ZWO, FIT, ERG, MRC, TCX and intervals.icu. The built-in catalogue ships in it, the rider's own and imported workouts are kept in it, and every export starts from it.
+A ridrs workout is one structured cycling workout in the canonical format every source maps to without loss: ZWO, FIT, ERG, MRC, TCX and intervals.icu. The built-in workouts are [templates](ridrs-workout-template-v2.md) that resolve into it at the length the rider chose, the rider's own and imported workouts are kept in it, and every ride and every export starts from it.
 
 - Media type: `application/vnd.ridrs.workout+json`; file name `<id>.json`
 - JSON Schema: [ridrs-workout-v1.schema.json](ridrs-workout-v1.schema.json) (generated from `packages/contracts/src/workout.ts` by `scripts/generate-workout-schema.ts`; a test fails when it is out of date)
@@ -30,7 +30,7 @@ After an edit, layers 1 and 2 hold; the original file stays as provenance only.
   "author": "ridrs",
   "license": "CC-BY-SA-4.0",
   "focus": "sweet-spot",
-  "source": { "kind": "builtin", "format": "zwo", "fileName": "sweet-spot-3x12.zwo" },
+  "source": { "kind": "builtin", "fileName": "sweet-spot-3x12.template.json" },
   "steps": [
     {
       "kind": "interval", "id": "1", "intensity": "warm-up",
@@ -60,6 +60,6 @@ After an edit, layers 1 and 2 hold; the original file stays as provenance only.
 - **Durations:** `time`, `distance`, `energy` (kcal), `open` (until the lap button) and `until` (a value above or below a bound). A repeat ends after a `count`, or like a FIT `repeat_until_*` step.
 - **Ids** of steps are stable within the workout: the editor, the player and the calendar sync refer to steps by them. An importer gives them by path (`1`, `2`, `2.1`) unless the source has its own.
 - **Derived, not stored:** duration (estimated and marked for distance, open and `until` durations), training load, intensity factor, normalised power, kJ, time per zone. What a source states about itself is kept in `declared`.
-- **A test** (`test`, optional, [ADR 0173](../decisions/0173-a-workout-that-is-a-test.md)) says what ridrs does beyond the steps, which stay an ordinary workout that every format exports. `{ "kind": "ftp-ramp", "rampFrom": "<step id>" }`: the ramp begins at that top-level step and runs on while the steps rise by the same watts at the same length (at least five). ridrs starts it from the athlete's FTP (the stored watts are the ramp without one), shows the FTP the rider would have if they stopped now, and goes on with the step after the ramp once the rider can no longer hold it.
+- **A test** (`test`, optional, [ADR 0173](../decisions/0173-a-workout-that-is-a-test.md)) says what ridrs does beyond the steps, which stay an ordinary workout that every format exports. `{ "kind": "ftp-ramp", "rampFrom": "<step id>" }`: the ramp begins at that top-level step and runs on while the steps rise by the same watts at the same length (at least five). ridrs starts it from the athlete's FTP (the stored watts are the ramp without one), shows the FTP the rider would have if they stopped now, and goes on with the step after the ramp once the rider can no longer hold it. A [template](ridrs-workout-template-v2.md) writes it as a `script` on its ramp block.
 - **Built-in workouts** carry `author` and `license` (`CC-BY-SA-4.0`, [ADR 0086](../decisions/0086-built-in-workout-catalogue.md)).
 - **Extensibility.** New optional fields are additive and keep `version: 1`; only an incompatible change increments it, and a reader refuses higher versions. Unknown fields are refused (`strict`), so that nothing a writer meant is silently dropped.

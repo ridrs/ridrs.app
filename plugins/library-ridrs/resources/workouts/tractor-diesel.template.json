@@ -1,0 +1,138 @@
+{
+  "format": "ridrs-workout-template",
+  "version": 2,
+  "id": "tractor-diesel",
+  "name": "Tractor Diesel",
+  "description": "Low-cadence work: four 8-minute blocks at 60–65 rpm, rising from 88 to 94 % FTP, then 36 minutes of zone 2 at your normal cadence. Practises sweet-spot power at a climbing cadence. Stay seated and keep the stroke smooth; if your knees complain, raise the cadence.",
+  "sport": "virtual-ride",
+  "author": "ridrs",
+  "license": "CC-BY-SA-4.0",
+  "category": "Low cadence",
+  "focus": "sweet-spot",
+  "tags": [
+    "low-cadence"
+  ],
+  "recovery": 2,
+  "duration": {
+    "range": "45m..2h15m",
+    "step": "5m"
+  },
+  "strategy": {
+    "core": 0,
+    "intensity": 0,
+    "prefer": "balanced",
+    "rests": "fixed",
+    "optional": "late"
+  },
+  "blocks": [
+    {
+      "type": "warmup",
+      "time": "10m",
+      "power": "45%..70%",
+      "range": "7m..15m",
+      "cues": [
+        {
+          "text": "Roll in."
+        },
+        {
+          "at": "end-15s",
+          "text": "Next: two fast spin-ups to open the legs.",
+          "when": "spinups"
+        }
+      ]
+    },
+    {
+      "type": "fixed",
+      "id": "spinups",
+      "optional": true,
+      "repeat": 2,
+      "steps": [
+        {
+          "time": "1m",
+          "power": "100%",
+          "cadence": "110",
+          "intensity": "interval"
+        },
+        {
+          "time": "1m30s",
+          "power": "50%",
+          "cadence": "85",
+          "intensity": "recovery"
+        }
+      ]
+    },
+    {
+      "type": "intervals",
+      "id": "blocks",
+      "repeat": 4,
+      "repeatRange": "2..6",
+      "steps": [
+        {
+          "time": "8m",
+          "power": "88%",
+          "cadence": "60..65",
+          "cues": [
+            {
+              "text": "Block {rep} of {reps}.",
+              "first": "Block {rep} of {reps}: seated, quiet upper body.",
+              "nth": {
+                "2": "Block {rep} of {reps}: a little more pressure, same cadence.",
+                "3": "Block {rep} of {reps}. Knees complaining? Raise the cadence."
+              },
+              "last": "Last block. Stay seated."
+            }
+          ]
+        }
+      ],
+      "rest": {
+        "time": "4m",
+        "power": "50%",
+        "cadence": "85..95",
+        "cues": [
+          {
+            "text": "Spin out light and quick."
+          }
+        ]
+      },
+      "restAfterLast": false,
+      "restRange": "3m..5m",
+      "stretch": "5m..12m",
+      "progression": {
+        "per": "rep",
+        "power": [
+          "88%",
+          "90%",
+          "92%",
+          "94%"
+        ]
+      },
+      "adjust": {
+        "up": "3%",
+        "max": "95%"
+      }
+    },
+    {
+      "type": "endurance",
+      "time": "36m",
+      "power": "70%",
+      "range": "10m..1h",
+      "optional": true,
+      "cues": [
+        {
+          "text": "Normal cadence now. Steady zone 2 to the end."
+        }
+      ]
+    },
+    {
+      "type": "cooldown",
+      "time": "5m",
+      "power": "50%..40%",
+      "range": "3m..10m",
+      "cues": [
+        {
+          "text": "Spin down."
+        }
+      ]
+    }
+  ]
+}

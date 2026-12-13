@@ -33,10 +33,10 @@ import {
   trashItemState,
   withoutBinned,
 } from '@ridrs/contracts';
-import { Button, buttonClass, DialogHeader } from '@ridrs/ui-preview';
+import { Button, buttonClass, DialogHeader, DurationStepper } from '@ridrs/ui-preview';
 import { localizeNumber, type UiCapabilityHandle, type UiComponent, type UiContext } from '@ridrs/ui-sdk';
 import { useLanguage, useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
-import { type WorkoutAthlete, type WorkoutMetrics, workoutMetrics } from '@ridrs/workout';
+import { templateLengths, type WorkoutAthlete, type WorkoutMetrics, workoutMetrics } from '@ridrs/workout';
 import { type MouseEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
@@ -100,6 +100,9 @@ function durationText(seconds: number): string {
   if (m > 0) return total % 60 > 0 ? `${m} min ${total % 60} s` : `${m} min`;
   return `${total} s`;
 }
+
+/** A length to choose in steps of minutes: "63 min". */
+const minutesText = (seconds: number) => `${Math.round(seconds / 60)} min`;
 
 /** The rider's local date of `now`, `YYYY-MM-DD`: the UI reads the wall clock and drives nothing with it. */
 function localDate(now: number): string {
@@ -374,6 +377,19 @@ function Loaded({
     () => (found.state === 'found' ? workoutMetrics(found.ride.workout, athlete) : undefined),
     [found, athlete],
   );
+
+  // The lengths a library template can be ridden at (ADR 0174); none for any other workout.
+  const lengths = useMemo(() => {
+    const pick = answers.workout;
+    if (pick?.kind !== 'library') return undefined;
+    const entry = libraries.get(pick.from)?.data?.workouts.find((each) => each.id === pick.workoutId);
+    return templateLengths(entry?.template);
+  }, [answers.workout, libraries]);
+  const length = found.state === 'found' ? (found.ride.library?.durationSeconds ?? lengths?.usual) : undefined;
+  const chooseLength = (durationSeconds: number) => {
+    setAnswers((a) => (a.workout?.kind === 'library' ? { ...a, workout: { ...a.workout, durationSeconds } } : a));
+    setProblem(undefined);
+  };
 
   // Where the focus goes after the next render: the first open choice, the start, or back to the
   // control whose choice was just made (the one that opened it vanished).
@@ -724,6 +740,19 @@ function Loaded({
                 </span>
               )}
             </div>
+            {lengths && lengths.choices.length > 1 && length !== undefined ? (
+              <div className="br-length" data-testid="briefing-duration">
+                <DurationStepper
+                  label={text.length}
+                  shorter={text.shorter}
+                  longer={text.longer}
+                  choices={lengths.choices}
+                  value={length}
+                  format={minutesText}
+                  onChange={chooseLength}
+                />
+              </div>
+            ) : null}
             <ChangeButton
               focus="change-workout"
               title={workoutName}

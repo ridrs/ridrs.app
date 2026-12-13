@@ -1,0 +1,93 @@
+{
+  "format": "ridrs-workout-template",
+  "version": 2,
+  "id": "recovery-spin-ups",
+  "name": "Recovery Spin-Ups",
+  "description": "An easy hour at 55 % FTP with four 1-minute spin-ups at 100–110 rpm: the legs move, the load stays low. For the day after a hard session. If the legs don't come around, cut it short.",
+  "sport": "virtual-ride",
+  "author": "ridrs",
+  "license": "CC-BY-SA-4.0",
+  "category": "Recovery",
+  "focus": "recovery",
+  "recovery": 1,
+  "duration": {
+    "range": "25m..1h15m",
+    "step": "5m"
+  },
+  "strategy": {
+    "core": 0.7,
+    "intensity": 0,
+    "prefer": "balanced",
+    "rests": "fixed",
+    "optional": "late"
+  },
+  "blocks": [
+    {
+      "type": "warmup",
+      "time": "10m",
+      "power": "40%..55%",
+      "range": "5m..15m",
+      "cues": [
+        {
+          "text": "Easy hour. Keep it truly easy."
+        }
+      ]
+    },
+    {
+      "type": "endurance",
+      "time": "20m",
+      "power": "55%",
+      "range": "5m..40m",
+      "cues": [
+        {
+          "text": "Conversational pace. Nothing here should feel like work."
+        },
+        {
+          "at": "end-15s",
+          "text": "Next: {reps:spins} spin-ups. Faster legs, same easy power."
+        }
+      ]
+    },
+    {
+      "type": "intervals",
+      "id": "spins",
+      "repeat": 4,
+      "repeatRange": "2..6",
+      "steps": [
+        {
+          "time": "1m",
+          "power": "55%",
+          "cadence": "100..110",
+          "intensity": "interval"
+        }
+      ],
+      "rest": {
+        "time": "2m",
+        "power": "55%",
+        "intensity": "recovery"
+      }
+    },
+    {
+      "type": "endurance",
+      "time": "8m",
+      "power": "55%",
+      "range": "2m..30m",
+      "cues": [
+        {
+          "text": "Back to your natural cadence."
+        }
+      ]
+    },
+    {
+      "type": "cooldown",
+      "time": "10m",
+      "power": "55%..40%",
+      "range": "5m..15m",
+      "cues": [
+        {
+          "text": "Spin down."
+        }
+      ]
+    }
+  ]
+}

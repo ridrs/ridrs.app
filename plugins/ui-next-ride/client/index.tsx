@@ -141,7 +141,15 @@ function fixedOf(next: NextRide): RideBriefing {
   return {
     ...(route ? { world: route.world } : {}),
     ...(workout?.kind === 'library'
-      ? { workout: { kind: 'library' as const, from: workout.from, workoutId: workout.workoutId } }
+      ? {
+          workout: {
+            kind: 'library' as const,
+            from: workout.from,
+            workoutId: workout.workoutId,
+            // The length chosen for a template goes on into the briefing (ADR 0174).
+            ...(workout.durationSeconds === undefined ? {} : { durationSeconds: workout.durationSeconds }),
+          },
+        }
       : workout?.kind === 'planned'
         ? { workout: { kind: 'planned' as const, from: workout.from, id: workout.id } }
         : {}),

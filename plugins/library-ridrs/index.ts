@@ -15,14 +15,14 @@ import { WorkoutStore } from './store.ts';
 
 /**
  * The library of the provider `ridrs` (ADR 0075, ADR 0086): the built-in workouts, read only,
- * from the canonical files of `resources/workouts/`, and the rider's own and imported ones, kept
+ * from the templates of `resources/workouts/` (ADR 0174), and the rider's own and imported ones, kept
  * as app files (`store.ts`). It is writable when app files are there; a built-in id is never
  * overwritten or removed ("Edit" saves a copy under a new id).
  */
 export default definePlugin({
   async start(ctx) {
     const builtIn = catalogue();
-    const builtInIds = new Set(builtIn.map((workout) => workout.id));
+    const builtInIds = new Set(builtIn.map(({ workout }) => workout.id));
     const files = ctx.capabilities.find(storageAppFilesCapability);
     const store = files
       ? new WorkoutStore(files, (message, error) => ctx.logger.warn({ error }, message))
@@ -33,7 +33,7 @@ export default definePlugin({
         ? [...store.workouts.values()]
             .filter((workout) => !builtInIds.has(workout.id))
             .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
-            .map(libraryWorkout)
+            .map((workout) => libraryWorkout(workout))
         : [];
       ctx.state.set(trainingLibraryState, 'ridrs', {
         provider: 'ridrs',
@@ -41,7 +41,7 @@ export default definePlugin({
         status: 'ready',
         writable: store !== undefined,
         fetchedAt: ctx.clock.now(),
-        data: { workouts: [...builtIn.map(libraryWorkout), ...own] },
+        data: { workouts: [...builtIn.map(({ workout, template }) => libraryWorkout(workout, template)), ...own] },
       });
     };
 

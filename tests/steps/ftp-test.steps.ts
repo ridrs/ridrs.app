@@ -15,7 +15,14 @@ import {
   type Workout,
   workoutSchema,
 } from '@ridrs/contracts';
-import { rampOf, resolveWorkout, type TimelineSegment, workoutTimeline } from '@ridrs/workout';
+import {
+  compileTemplate,
+  rampOf,
+  resolveWorkout,
+  type TimelineSegment,
+  templateWorkout,
+  workoutTimeline,
+} from '@ridrs/workout';
 import { waitFor, within } from '@testing-library/dom';
 import type { RidrsWorld } from '../support/world.ts';
 
@@ -181,9 +188,12 @@ function describeSegment(segment: TimelineSegment): string {
 Then(
   'the built-in workout {string} for an FTP of {int} W has:',
   function (this: RidrsWorld, id: string, ftp: number, table: DataTable) {
-    const workout: Workout = workoutSchema.parse(
-      JSON.parse(readFileSync(resolve(WORKOUTS, `${id}.json`), 'utf8')),
+    // The built-in workout at its usual length, from its template (ADR 0174).
+    const { template } = compileTemplate(
+      JSON.parse(readFileSync(resolve(WORKOUTS, `${id}.template.json`), 'utf8')),
     );
+    assert.ok(template, `The template ${id} does not compile`);
+    const workout: Workout = workoutSchema.parse(templateWorkout(template));
     assert.equal(workout.focus, 'test');
     const resolution = resolveWorkout(workout, { ftp });
     assert.deepEqual(resolution.issues, []);

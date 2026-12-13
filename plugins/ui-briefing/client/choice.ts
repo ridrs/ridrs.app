@@ -15,7 +15,7 @@ import {
   WORKOUT_FORMAT_VERSION,
   type Workout,
 } from '@ridrs/contracts';
-import { resolveWorkout, type WorkoutAthlete } from '@ridrs/workout';
+import { lengthWithin, resolveWorkout, type WorkoutAthlete, workoutAtLength } from '@ridrs/workout';
 
 /**
  * What the briefing decides before a ride (docs/ideas/structured-workouts.md, section 11), apart
@@ -108,11 +108,18 @@ export function findWorkout(
   if (pick.kind === 'library') {
     const entry = libraries.get(pick.from)?.data?.workouts.find((each) => each.id === pick.workoutId);
     if (!entry) return { state: 'missing' };
+    // A template's length goes with the pick while it is one of its choices (ADR 0174).
+    const durationSeconds = lengthWithin(entry.template, pick.durationSeconds);
+    const workout = entry.workout ?? fromEntry(entry);
     return {
       state: 'found',
       ride: {
-        workout: entry.workout ?? fromEntry(entry),
-        library: { from: pick.from, workoutId: pick.workoutId },
+        workout: workoutAtLength(entry.template, durationSeconds, workout),
+        library: {
+          from: pick.from,
+          workoutId: pick.workoutId,
+          ...(durationSeconds === undefined ? {} : { durationSeconds }),
+        },
       },
     };
   }
@@ -198,7 +205,17 @@ export function rememberedChoice(
   const library = found.state === 'found' ? found.ride.library : undefined;
   return {
     ...(world ? { world } : {}),
-    workout: library ? { kind: 'library', from: library.from, workoutId: library.workoutId } : { kind: 'none' },
+    workout: library
+      ? {
+          kind: 'library',
+          from: library.from,
+          workoutId: library.workoutId,
+          // The length goes with the workout it was chosen for (ADR 0174).
+          ...(found.state === 'found' && found.ride.planned === undefined && library.durationSeconds !== undefined
+            ? { durationSeconds: library.durationSeconds }
+            : {}),
+        }
+      : { kind: 'none' },
     ...(bicycle ? { bicycle } : {}),
   };
 }

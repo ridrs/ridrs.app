@@ -1,0 +1,77 @@
+{
+  "format": "ridrs-workout-template",
+  "version": 2,
+  "id": "threshold-3x15",
+  "name": "Threshold Foundation {reps:threshold}×{min:threshold}",
+  "description": "Three 15-minute blocks at 98 % FTP and 85–95 rpm with 5 easy minutes between them. Close to your limit but sustainable; if you can't hold the power, take 2–3 % off and finish the block.",
+  "sport": "virtual-ride",
+  "author": "ridrs",
+  "license": "CC-BY-SA-4.0",
+  "category": "Threshold",
+  "focus": "threshold",
+  "recovery": 2,
+  "duration": {
+    "range": "40m..2h15m",
+    "step": "5m"
+  },
+  "strategy": {
+    "core": 0.7,
+    "intensity": 0.5,
+    "prefer": "balanced",
+    "rests": "scaled",
+    "optional": "late"
+  },
+  "blocks": [
+    {
+      "type": "warmup",
+      "time": "20m",
+      "power": "50%..75%",
+      "range": "8m..25m",
+      "cues": [
+        {
+          "text": "Roll in."
+        },
+        {
+          "at": "end-15s",
+          "text": "Next: {reps:threshold} × {min:threshold} minutes at threshold. Pace the first one."
+        }
+      ]
+    },
+    {
+      "type": "intervals",
+      "id": "threshold",
+      "repeat": 3,
+      "repeatRange": "2..4",
+      "steps": [
+        {
+          "time": "15m",
+          "power": "98%",
+          "cadence": "85..95",
+          "intensity": "interval"
+        }
+      ],
+      "rest": {
+        "time": "5m",
+        "power": "50%",
+        "intensity": "recovery"
+      },
+      "restRange": "3m..6m",
+      "stretch": "8m..20m",
+      "adjust": {
+        "up": "5%",
+        "max": "105%"
+      }
+    },
+    {
+      "type": "cooldown",
+      "time": "10m",
+      "power": "50%..35%",
+      "range": "3m..15m",
+      "cues": [
+        {
+          "text": "Spin down."
+        }
+      ]
+    }
+  ]
+}

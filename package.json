@@ -20,7 +20,6 @@
     "check:ui-values": "tsx scripts/check-ui-values.ts",
     "report:refinement": "NODE_OPTIONS=--max-old-space-size=1024 tsx scripts/refinement-report.ts",
     "fetch:video-catalog": "tsx scripts/fetch-video-catalog.ts",
-    "workouts:convert": "tsx scripts/convert-workouts.ts",
     "debug:app": "node scripts/debug-app.mjs",
     "check:native-bundle": "pnpm --filter @ridrs/native build && node scripts/check-native-bundle.mjs"
   },

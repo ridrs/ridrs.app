@@ -58,7 +58,7 @@ export default {
   'fmt.units.range': 'Bereich einer Zeit oder Anzahl. Der Nominalwert muss darin liegen.',
   'fmt.file.title': 'Die Datei',
   'fmt.f.format': 'Immer "ridrs-workout-template".',
-  'fmt.f.version': 'Version des Formats: 1.',
+  'fmt.f.version': 'Version des Formats: 2. Dateien der Version 1 werden weiter gelesen.',
   'fmt.f.name': 'Name des Workouts. Pflicht.',
   'fmt.f.id': 'Kurze Kennung aus Buchstaben, Ziffern und Bindestrichen; fehlt sie, wird sie aus dem Namen gebildet.',
   'fmt.f.meta': 'Freier Text: was es ist, wer es gemacht hat, seine Lizenz (zum Beispiel "CC-BY-SA-4.0"), eine Gruppe.',

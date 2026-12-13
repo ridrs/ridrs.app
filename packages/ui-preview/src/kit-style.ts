@@ -41,6 +41,14 @@ export const KIT_CSS = `
 .pv-icon[aria-pressed="true"] .pv-glyph { background: currentColor; }
 .pv-favourite[aria-pressed="true"] .pv-glyph { background: var(--ridrs-favourite); }
 
+/* A length chosen from a list (ADR 0174): − value +; Enter on the value starts adjusting, which shows in volt. */
+.pv-duration { display: inline-flex; align-items: center; gap: var(--ridrs-space-2); }
+.pv-duration .pv-icon { width: var(--ridrs-control-sm); min-height: var(--ridrs-control-sm); font-size: 18px; }
+.pv-duration-value { min-width: 84px; padding: 4px 8px; border-radius: var(--ridrs-radius); text-align: center;
+  border: 0; background: transparent; color: inherit;
+  font: 500 var(--ridrs-size-body) var(--ridrs-font-mono); font-variant-numeric: tabular-nums; cursor: pointer; }
+.pv-duration-value[data-adjusting] { background: var(--ridrs-accent); color: var(--ridrs-accent-text); }
+
 /* A count at the top right of a round entry (the jobs, the bin): raised, or volt with data-tone="accent". */
 .pv-count { position: absolute; top: -4px; right: -6px; min-width: 20px; padding: 1px 6px;
   border-radius: var(--ridrs-radius-pill); background: var(--ridrs-surface-raised); box-shadow: var(--ridrs-edge);

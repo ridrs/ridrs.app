@@ -13,7 +13,7 @@ import {
   type Workout,
   type WorkoutDetailsSubject,
 } from '@ridrs/contracts';
-import type { WorkoutAthlete } from '@ridrs/workout';
+import { type WorkoutAthlete, workoutAtLength } from '@ridrs/workout';
 
 /** A provider's library as the app state holds it (ADR 0075). */
 export type Library = DataSource<{ readonly workouts: readonly LibraryWorkout[] }>;
@@ -54,11 +54,13 @@ export function shownWorkout(
   subject: WorkoutDetailsSubject,
   libraries: ReadonlyMap<string, Library>,
   calendars: ReadonlyMap<string, DataSource<TrainingCalendar>>,
+  /** The length chosen for a library workout's template (ADR 0174); absent: its usual length. */
+  durationSeconds?: number,
 ): Shown {
   if (subject.kind === 'library') {
     const library = libraries.get(subject.from);
     const entry = library?.data?.workouts.find((workout) => workout.id === subject.workoutId);
-    if (entry) return { state: 'shown', workout: entry.workout ?? fromEntry(entry) };
+    if (entry) return { state: 'shown', workout: workoutAtLength(entry.template, durationSeconds, entry.workout ?? fromEntry(entry)) };
     return pending(library) ? { state: 'loading' } : { state: 'missing' };
   }
   const calendar = calendars.get(subject.from);
@@ -101,6 +103,15 @@ export function chosenAthlete(
     ...(powerZones === undefined ? {} : { powerZones }),
     ...(heartRateZones === undefined ? {} : { heartRateZones }),
   };
+}
+
+/** The template of the subject where it is a library workout with one (ADR 0174). */
+export function templateFileOf(
+  subject: WorkoutDetailsSubject,
+  libraries: ReadonlyMap<string, Library>,
+): LibraryWorkout['template'] {
+  if (subject.kind !== 'library') return undefined;
+  return libraries.get(subject.from)?.data?.workouts.find((each) => each.id === subject.workoutId)?.template;
 }
 
 /** What the details offer to change: the library workout behind the subject, and whether it is the rider's own. */

@@ -6,7 +6,7 @@ import { MIN_SCORE, evaluate, resolve, simulateResolved, workoutKind } from './l
 import { TEMPLATES } from './lib/dynamic/templates.js';
 import { SOURCES, citedIn } from './lib/dynamic/sources.js';
 import { failText, fmtMinutes, rich } from './lib/dynamic/format.js';
-import { toWorkout } from './lib/dynamic/to-workout.js';
+import { workoutOf } from './lib/template.js';
 import { PowerChart, sparkSvg, zoneLegend } from './chart.js';
 import { getLang, num, t } from './i18n.js';
 
@@ -140,11 +140,13 @@ export async function mountGenerator({ getFtp }) {
     if (!st.res) return;
     const r = R[st.id];
     const E = await import('./lib/exporters.js');
-    const workout = toWorkout(st.res.steps, {
+    // The app's workout at this length (ADR 0174), with its cues, named for the file.
+    const workout = {
+      ...workoutOf(byId[st.id], st.res),
       id: `${st.id}-${Math.round(st.D / 60)}min`,
       name: `${r.name} (${min(st.D)} min)`,
       description: `${t(`w.${st.id}.trains`).replace(/\s*\[\d+\]/g, '')} ${t('gen.file_desc', { n: min(st.D) })}`,
-    });
+    };
     const out = { zwo: E.exportZwo, fit: E.exportFit }[format](workout);
     if (!out.ok) return;
     const type = format === 'fit' ? 'application/vnd.ant.fit' : 'application/xml';

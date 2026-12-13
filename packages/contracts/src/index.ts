@@ -821,6 +821,7 @@ export {
   rideBriefingSetService,
   rideBriefingState,
   routeProfileCapability,
+  templateDurationSchema,
   WORKOUT_CHART_VARIANTS,
   WORKOUT_FOCUSES,
   WORKOUT_FORMAT,
@@ -849,6 +850,7 @@ export {
   type WorkoutStep,
   type WorkoutTarget,
   type WorkoutTargetUnit,
+  type WorkoutTemplateFile,
   type WorkoutTest,
   workoutChartCapability,
   workoutCueSchema,
@@ -870,6 +872,7 @@ export {
   workoutStepSchema,
   workoutTargetSchema,
   workoutTargetUnitSchema,
+  workoutTemplateFileSchema,
   workoutTestSchema,
 } from './workout.ts';
 export {

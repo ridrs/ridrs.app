@@ -1,0 +1,87 @@
+{
+  "format": "ridrs-workout-template",
+  "version": 2,
+  "id": "vo2max-4x4",
+  "name": "VO2max {reps:vo2}×{min:vo2}",
+  "description": "Four 4-minute efforts at 115 % FTP with 4 easy minutes between them: the classic VO2max set in under an hour. Aim for even power across all four; the last should be hard, not a fight.",
+  "sport": "virtual-ride",
+  "author": "ridrs",
+  "license": "CC-BY-SA-4.0",
+  "category": "VO2max",
+  "focus": "vo2max",
+  "recovery": 3,
+  "duration": {
+    "range": "30m..1h35m",
+    "step": "5m"
+  },
+  "strategy": {
+    "core": 0.7,
+    "intensity": 1,
+    "prefer": "balanced",
+    "rests": "scaled",
+    "optional": "late"
+  },
+  "blocks": [
+    {
+      "type": "warmup",
+      "time": "10m",
+      "power": "45%..70%",
+      "range": "7m..15m",
+      "cues": [
+        {
+          "text": "Roll in."
+        }
+      ]
+    },
+    {
+      "type": "easy",
+      "time": "4m",
+      "power": "65%",
+      "range": "2m..6m",
+      "cues": [
+        {
+          "text": "Settle in."
+        },
+        {
+          "at": "end-15s",
+          "text": "Next: {reps:vo2} × {min:vo2} minutes. Even pacing across all {reps:vo2|word}."
+        }
+      ]
+    },
+    {
+      "type": "intervals",
+      "id": "vo2",
+      "repeat": 4,
+      "repeatRange": "3..6",
+      "steps": [
+        {
+          "time": "4m",
+          "power": "115%",
+          "intensity": "interval"
+        }
+      ],
+      "rest": {
+        "time": "4m",
+        "power": "50%",
+        "intensity": "recovery"
+      },
+      "restRange": "2m30s..5m",
+      "stretch": "3m..5m",
+      "stretchStep": "30s",
+      "adjust": {
+        "up": "8%"
+      }
+    },
+    {
+      "type": "cooldown",
+      "time": "7m",
+      "power": "50%..35%",
+      "range": "3m..15m",
+      "cues": [
+        {
+          "text": "Spin down."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,103 @@
+{
+  "format": "ridrs-workout-template",
+  "version": 2,
+  "id": "gentle-waves",
+  "name": "Gentle Waves",
+  "description": "Zone 2 with some movement: three 15-minute waves rising from 60 to 70 % FTP, 5 easy minutes after each, then 20 steady minutes at 65 %. Aerobic volume, less monotony than a flat line.",
+  "sport": "virtual-ride",
+  "author": "ridrs",
+  "license": "CC-BY-SA-4.0",
+  "category": "Endurance",
+  "focus": "endurance",
+  "recovery": 1,
+  "duration": {
+    "range": "55m..3h25m",
+    "step": "5m"
+  },
+  "strategy": {
+    "core": 0,
+    "intensity": 0.5,
+    "prefer": "balanced",
+    "rests": "scaled",
+    "optional": "late"
+  },
+  "blocks": [
+    {
+      "type": "warmup",
+      "time": "15m",
+      "power": "45%..60%",
+      "range": "5m..20m",
+      "cues": [
+        {
+          "text": "Roll in."
+        }
+      ]
+    },
+    {
+      "type": "intervals",
+      "id": "waves",
+      "repeat": 3,
+      "repeatRange": "1..5",
+      "steps": [
+        {
+          "time": "15m",
+          "power": "60%..70%",
+          "cues": [
+            {
+              "text": "Wave {rep} of {reps}.",
+              "first": "Wave {rep} of {reps}: a slow rise to 70 %. Breathing stays easy."
+            }
+          ]
+        }
+      ],
+      "rest": {
+        "time": "5m",
+        "power": "55%",
+        "cues": [
+          {
+            "text": "Ease off.",
+            "first": "Ease off. Good moment to drink."
+          }
+        ]
+      },
+      "restRange": "3m..5m",
+      "stretch": "10m..20m",
+      "adjust": {
+        "up": "3%",
+        "max": "75%"
+      }
+    },
+    {
+      "type": "intervals",
+      "id": "steady",
+      "repeat": 1,
+      "steps": [
+        {
+          "time": "20m",
+          "power": "65%",
+          "cues": [
+            {
+              "text": "{min} minutes steady. Smooth, even pedalling."
+            }
+          ]
+        }
+      ],
+      "stretch": "10m..45m",
+      "adjust": {
+        "up": "3%",
+        "max": "75%"
+      }
+    },
+    {
+      "type": "cooldown",
+      "time": "10m",
+      "power": "55%..40%",
+      "range": "5m..15m",
+      "cues": [
+        {
+          "text": "Spin down."
+        }
+      ]
+    }
+  ]
+}

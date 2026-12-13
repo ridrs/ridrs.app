@@ -8,12 +8,14 @@ import { CLASSES, evaluate, nominalDuration, resolve, simulateResolved, workoutK
 import { TEMPLATES } from '../site/lib/dynamic/templates.js';
 import { SOURCES, citedIn } from '../site/lib/dynamic/sources.js';
 import { rich } from '../site/lib/dynamic/format.js';
-import { toWorkout } from '../site/lib/dynamic/to-workout.js';
+import { workoutOf } from '../site/lib/template.js';
 import { bundleExporters } from '../scripts/exporters.mjs';
 import en from '../site/locales/en.js';
 import de from '../site/locales/de.js';
 
 const LIB = new URL('../../../plugins/library-ridrs/resources/workouts/', import.meta.url);
+/** The library's workouts at their usual length, as they were before they became templates (ADR 0174). */
+const NOMINAL = JSON.parse(readFileSync(new URL('../../../packages/workout/test-vectors/templates-nominal.json', import.meta.url), 'utf8')).workouts;
 const RESULTS = JSON.parse(readFileSync(new URL('../site/lib/dynamic/results.json', import.meta.url), 'utf8'));
 const byId = Object.fromEntries(RESULTS.results.map((r) => [r.id, r]));
 
@@ -28,15 +30,17 @@ function flatten(steps, out = []) {
 }
 const norm = (s) => ({ d: s.d, p0: s.p0, p1: s.p1 ?? s.p0, cadLo: s.cadLo ?? s.cad, cadHi: s.cadHi ?? s.cad });
 
-test('every built-in workout has a template, and the results cover every template', () => {
-  const files = readdirSync(LIB).filter((f) => f.endsWith('.json')).map((f) => f.replace(/\.json$/, '')).sort();
-  assert.deepEqual(TEMPLATES.map((x) => x.id).sort(), files);
-  assert.deepEqual(RESULTS.results.map((r) => r.id).sort(), files);
+test('the site offers every built-in template with a range, and the results cover every one', () => {
+  const files = readdirSync(LIB).filter((f) => f.endsWith('.template.json')).map((f) => f.replace(/\.template\.json$/, ''));
+  const ranged = files.filter((id) => JSON.parse(readFileSync(new URL(`${id}.template.json`, LIB), 'utf8')).duration).sort();
+  assert.deepEqual(ranged, files.filter((id) => id !== 'ftp-ramp-test').sort());
+  assert.deepEqual(TEMPLATES.map((x) => x.id).sort(), ranged);
+  assert.deepEqual(RESULTS.results.map((r) => r.id).sort(), ranged);
 });
 
 for (const tpl of TEMPLATES) {
   test(`${tpl.id}: at its original length the template gives exactly the library workout`, () => {
-    const lib = flatten(JSON.parse(readFileSync(new URL(`${tpl.id}.json`, LIB), 'utf8')).steps);
+    const lib = flatten(NOMINAL[tpl.id].steps);
     const D0 = nominalDuration(tpl);
     assert.equal(byId[tpl.id].D0, D0);
     for (const variant of [tpl.strategy, {}]) {
@@ -89,7 +93,7 @@ test('every workout downloads as ZWO and FIT through the exporters of @ridrs/wor
   for (const tpl of TEMPLATES) {
     const r = byId[tpl.id];
     const res = resolve(tpl, r.optimal.D, tpl.strategy);
-    const w = toWorkout(res.steps, { id: tpl.id, name: `${tpl.name} & co`, description: 'x' });
+    const w = { ...workoutOf(tpl, res), name: `${tpl.id} & co`, description: 'x' };
     const zwo = E.exportZwo(w);
     assert.ok(zwo.ok, `${tpl.id} zwo`);
     assert.match(zwo.data, /<name>.*&amp; co<\/name>/);

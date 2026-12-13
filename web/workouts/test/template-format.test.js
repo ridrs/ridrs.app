@@ -2,7 +2,7 @@
 // The ridrs workout template format: units, problems with their path, extensibility, and the examples of the format page.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compileTemplate, formatTime, parsePower, parseRange, parseTime, strategyToFile } from '../site/lib/dynamic/template-format.js';
+import { compileTemplate, formatTime, parsePower, parseRange, parseTime, strategyToFile } from '../site/lib/template.js';
 import { DEFAULT_VARIANT, variantGrid } from '../site/lib/dynamic/engine.js';
 import { nominalDuration, resolve } from '../site/lib/dynamic/engine.js';
 import { TEMPLATE_FILES } from '../site/lib/dynamic/templates.js';

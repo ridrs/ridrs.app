@@ -1,0 +1,6809 @@
+{
+  "//": "The built-in workouts at their usual length (ADR 0174). Written from the canonical v1 files of 2026-12-12 they replace, without source and extensions.zwo; a change to a template shows here.",
+  "workouts": {
+    "diesel-and-punch": {
+      "format": "ridrs-workout",
+      "version": 1,
+      "id": "diesel-and-punch",
+      "name": "Diesel and Punch",
+      "description": "Two 20-minute sweet-spot blocks at 90 % FTP, then twenty 30/30s at 135 %. The 30/30s come on tired legs, like surges late in a race.",
+      "sport": "virtual-ride",
+      "author": "ridrs",
+      "license": "CC-BY-SA-4.0",
+      "category": "Sweet spot",
+      "focus": "sweet-spot",
+      "source": {
+        "kind": "builtin",
+        "fileName": "diesel-and-punch.template.json"
+      },
+      "steps": [
+        {
+          "kind": "interval",
+          "id": "1",
+          "intensity": "warm-up",
+          "duration": {
+            "kind": "time",
+            "seconds": 900
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 45,
+                "high": 45
+              },
+              "end": {
+                "low": 70,
+                "high": 70
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Roll in."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "2",
+          "duration": {
+            "kind": "time",
+            "seconds": 120
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 50,
+                "high": 50
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Next: 2 × 20 minutes sweet spot."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "3",
+          "duration": {
+            "kind": "time",
+            "seconds": 1200
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 90,
+                "high": 90
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Block 1 of 2: smooth and steady."
+            },
+            {
+              "offsetSeconds": 600,
+              "text": "Halfway."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "4",
+          "duration": {
+            "kind": "time",
+            "seconds": 300
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 50,
+                "high": 50
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Easy."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "5",
+          "duration": {
+            "kind": "time",
+            "seconds": 1200
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 90,
+                "high": 90
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Block 2 of 2. Same pressure, stay patient."
+            },
+            {
+              "offsetSeconds": 600,
+              "text": "Halfway."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "6",
+          "duration": {
+            "kind": "time",
+            "seconds": 300
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 50,
+                "high": 50
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Easy."
+            },
+            {
+              "offsetSeconds": 285,
+              "text": "Next: 20 × 30/30. Hard on, really easy off."
+            }
+          ]
+        },
+        {
+          "kind": "repeat",
+          "id": "7",
+          "until": {
+            "kind": "count",
+            "reps": 20
+          },
+          "steps": [
+            {
+              "kind": "interval",
+              "id": "7.1",
+              "intensity": "interval",
+              "duration": {
+                "kind": "time",
+                "seconds": 30
+              },
+              "effort": {
+                "kind": "target",
+                "primary": {
+                  "unit": "percent-ftp",
+                  "start": {
+                    "low": 135,
+                    "high": 135
+                  }
+                }
+              }
+            },
+            {
+              "kind": "interval",
+              "id": "7.2",
+              "intensity": "recovery",
+              "duration": {
+                "kind": "time",
+                "seconds": 30
+              },
+              "effort": {
+                "kind": "target",
+                "primary": {
+                  "unit": "percent-ftp",
+                  "start": {
+                    "low": 50,
+                    "high": 50
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "8",
+          "intensity": "cool-down",
+          "duration": {
+            "kind": "time",
+            "seconds": 600
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 50,
+                "high": 50
+              },
+              "end": {
+                "low": 35,
+                "high": 35
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Spin down. Solid work."
+            }
+          ]
+        }
+      ]
+    },
+    "ftp-ramp-test": {
+      "format": "ridrs-workout",
+      "version": 1,
+      "id": "ftp-ramp-test",
+      "name": "FTP Ramp Test",
+      "description": "Finds your FTP: after ten minutes of warm-up with two short openers, the ramp starts at 100 W and rises by 20 W every minute until you can no longer hold the target. The ramp is the same for every rider, so two tests compare. Your FTP is 0.75 × the power you reached, interpolated within the last step; the screen shows it live, as the FTP you would have if you stopped now. Ride it rested, with the same warm-up every time.",
+      "sport": "virtual-ride",
+      "author": "ridrs",
+      "license": "CC-BY-SA-4.0",
+      "category": "Test",
+      "focus": "test",
+      "test": {
+        "kind": "ftp-ramp",
+        "rampFrom": "5"
+      },
+      "source": {
+        "kind": "builtin",
+        "fileName": "ftp-ramp-test.template.json"
+      },
+      "steps": [
+        {
+          "kind": "interval",
+          "id": "1",
+          "intensity": "warm-up",
+          "duration": {
+            "kind": "time",
+            "seconds": 300
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 45,
+                "high": 45
+              },
+              "end": {
+                "low": 60,
+                "high": 60
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Warm up. The trainer warms up too."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "2",
+          "intensity": "warm-up",
+          "duration": {
+            "kind": "time",
+            "seconds": 180
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 60,
+                "high": 60
+              }
+            }
+          }
+        },
+        {
+          "kind": "repeat",
+          "id": "3",
+          "until": {
+            "kind": "count",
+            "reps": 2
+          },
+          "steps": [
+            {
+              "kind": "interval",
+              "id": "3.1",
+              "intensity": "interval",
+              "duration": {
+                "kind": "time",
+                "seconds": 15
+              },
+              "effort": {
+                "kind": "target",
+                "primary": {
+                  "unit": "percent-ftp",
+                  "start": {
+                    "low": 110,
+                    "high": 110
+                  }
+                }
+              },
+              "cues": [
+                {
+                  "offsetSeconds": 0,
+                  "text": "Openers: 15 s hard, then easy."
+                }
+              ]
+            },
+            {
+              "kind": "interval",
+              "id": "3.2",
+              "intensity": "recovery",
+              "duration": {
+                "kind": "time",
+                "seconds": 45
+              },
+              "effort": {
+                "kind": "target",
+                "primary": {
+                  "unit": "percent-ftp",
+                  "start": {
+                    "low": 50,
+                    "high": 50
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "4",
+          "intensity": "recovery",
+          "duration": {
+            "kind": "time",
+            "seconds": 60
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 50,
+                "high": 50
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 30,
+              "text": "Next: the ramp. Stay seated, keep a steady cadence."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "5",
+          "intensity": "interval",
+          "duration": {
+            "kind": "time",
+            "seconds": 60
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "watts",
+              "start": {
+                "low": 100,
+                "high": 100
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "The ramp: every minute 20 W harder. Ride until you can no longer hold the target. Stay seated."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "6",
+          "intensity": "interval",
+          "duration": {
+            "kind": "time",
+            "seconds": 60
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "watts",
+              "start": {
+                "low": 120,
+                "high": 120
+              }
+            }
+          }
+        },
+        {
+          "kind": "interval",
+          "id": "7",
+          "intensity": "interval",
+          "duration": {
+            "kind": "time",
+            "seconds": 60
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "watts",
+              "start": {
+                "low": 140,
+                "high": 140
+              }
+            }
+          }
+        },
+        {
+          "kind": "interval",
+          "id": "8",
+          "intensity": "interval",
+          "duration": {
+            "kind": "time",
+            "seconds": 60
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "watts",
+              "start": {
+                "low": 160,
+                "high": 160
+              }
+            }
+          }
+        },
+        {
+          "kind": "interval",
+          "id": "9",
+          "intensity": "interval",
+          "duration": {
+            "kind": "time",
+            "seconds": 60
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "watts",
+              "start": {
+                "low": 180,
+                "high": 180
+              }
+            }
+          }
+        },
+        {
+          "kind": "interval",
+          "id": "10",
+          "intensity": "interval",
+          "duration": {
+            "kind": "time",
+            "seconds": 60
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "watts",
+              "start": {
+                "low": 200,
+                "high": 200
+              }
+            }
+          }
+        },
+        {
+          "kind": "interval",
+          "id": "11",
+          "intensity": "interval",
+          "duration": {
+            "kind": "time",
+            "seconds": 60
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "watts",
+              "start": {
+                "low": 220,
+                "high": 220
+              }
+            }
+          }
+        },
+        {
+          "kind": "interval",
+          "id": "12",
+          "intensity": "interval",
+          "duration": {
+            "kind": "time",
+            "seconds": 60
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "watts",
+              "start": {
+                "low": 240,
+                "high": 240
+              }
+            }
+          }
+        },
+        {
+          "kind": "interval",
+          "id": "13",
+          "intensity": "interval",
+          "duration": {
+            "kind": "time",
+            "seconds": 60
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "watts",
+              "start": {
+                "low": 260,
+                "high": 260
+              }
+            }
+          }
+        },
+        {
+          "kind": "interval",
+          "id": "14",
+          "intensity": "interval",
+          "duration": {
+            "kind": "time",
+            "seconds": 60
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "watts",
+              "start": {
+                "low": 280,
+                "high": 280
+              }
+            }
+          }
+        },
+        {
+          "kind": "interval",
+          "id": "15",
+          "intensity": "interval",
+          "duration": {
+            "kind": "time",
+            "seconds": 60
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "watts",
+              "start": {
+                "low": 300,
+                "high": 300
+              }
+            }
+          }
+        },
+        {
+          "kind": "interval",
+          "id": "16",
+          "intensity": "interval",
+          "duration": {
+            "kind": "time",
+            "seconds": 60
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "watts",
+              "start": {
+                "low": 320,
+                "high": 320
+              }
+            }
+          }
+        },
+        {
+          "kind": "interval",
+          "id": "17",
+          "intensity": "interval",
+          "duration": {
+            "kind": "time",
+            "seconds": 60
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "watts",
+              "start": {
+                "low": 340,
+                "high": 340
+              }
+            }
+          }
+        },
+        {
+          "kind": "interval",
+          "id": "18",
+          "intensity": "interval",
+          "duration": {
+            "kind": "time",
+            "seconds": 60
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "watts",
+              "start": {
+                "low": 360,
+                "high": 360
+              }
+            }
+          }
+        },
+        {
+          "kind": "interval",
+          "id": "19",
+          "intensity": "interval",
+          "duration": {
+            "kind": "time",
+            "seconds": 60
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "watts",
+              "start": {
+                "low": 380,
+                "high": 380
+              }
+            }
+          }
+        },
+        {
+          "kind": "interval",
+          "id": "20",
+          "intensity": "interval",
+          "duration": {
+            "kind": "time",
+            "seconds": 60
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "watts",
+              "start": {
+                "low": 400,
+                "high": 400
+              }
+            }
+          }
+        },
+        {
+          "kind": "interval",
+          "id": "21",
+          "intensity": "interval",
+          "duration": {
+            "kind": "time",
+            "seconds": 60
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "watts",
+              "start": {
+                "low": 420,
+                "high": 420
+              }
+            }
+          }
+        },
+        {
+          "kind": "interval",
+          "id": "22",
+          "intensity": "interval",
+          "duration": {
+            "kind": "time",
+            "seconds": 60
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "watts",
+              "start": {
+                "low": 440,
+                "high": 440
+              }
+            }
+          }
+        },
+        {
+          "kind": "interval",
+          "id": "23",
+          "intensity": "interval",
+          "duration": {
+            "kind": "time",
+            "seconds": 60
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "watts",
+              "start": {
+                "low": 460,
+                "high": 460
+              }
+            }
+          }
+        },
+        {
+          "kind": "interval",
+          "id": "24",
+          "intensity": "interval",
+          "duration": {
+            "kind": "time",
+            "seconds": 60
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "watts",
+              "start": {
+                "low": 480,
+                "high": 480
+              }
+            }
+          }
+        },
+        {
+          "kind": "interval",
+          "id": "25",
+          "intensity": "interval",
+          "duration": {
+            "kind": "time",
+            "seconds": 60
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "watts",
+              "start": {
+                "low": 500,
+                "high": 500
+              }
+            }
+          }
+        },
+        {
+          "kind": "interval",
+          "id": "26",
+          "intensity": "interval",
+          "duration": {
+            "kind": "time",
+            "seconds": 60
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "watts",
+              "start": {
+                "low": 520,
+                "high": 520
+              }
+            }
+          }
+        },
+        {
+          "kind": "interval",
+          "id": "27",
+          "intensity": "interval",
+          "duration": {
+            "kind": "time",
+            "seconds": 60
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "watts",
+              "start": {
+                "low": 540,
+                "high": 540
+              }
+            }
+          }
+        },
+        {
+          "kind": "interval",
+          "id": "28",
+          "intensity": "interval",
+          "duration": {
+            "kind": "time",
+            "seconds": 60
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "watts",
+              "start": {
+                "low": 560,
+                "high": 560
+              }
+            }
+          }
+        },
+        {
+          "kind": "interval",
+          "id": "29",
+          "intensity": "interval",
+          "duration": {
+            "kind": "time",
+            "seconds": 60
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "watts",
+              "start": {
+                "low": 580,
+                "high": 580
+              }
+            }
+          }
+        },
+        {
+          "kind": "interval",
+          "id": "30",
+          "intensity": "interval",
+          "duration": {
+            "kind": "time",
+            "seconds": 60
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "watts",
+              "start": {
+                "low": 600,
+                "high": 600
+              }
+            }
+          }
+        },
+        {
+          "kind": "interval",
+          "id": "31",
+          "intensity": "cool-down",
+          "duration": {
+            "kind": "time",
+            "seconds": 600
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 50,
+                "high": 50
+              },
+              "end": {
+                "low": 35,
+                "high": 35
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Done. Spin down."
+            }
+          ]
+        }
+      ]
+    },
+    "gentle-waves": {
+      "format": "ridrs-workout",
+      "version": 1,
+      "id": "gentle-waves",
+      "name": "Gentle Waves",
+      "description": "Zone 2 with some movement: three 15-minute waves rising from 60 to 70 % FTP, 5 easy minutes after each, then 20 steady minutes at 65 %. Aerobic volume, less monotony than a flat line.",
+      "sport": "virtual-ride",
+      "author": "ridrs",
+      "license": "CC-BY-SA-4.0",
+      "category": "Endurance",
+      "focus": "endurance",
+      "source": {
+        "kind": "builtin",
+        "fileName": "gentle-waves.template.json"
+      },
+      "steps": [
+        {
+          "kind": "interval",
+          "id": "1",
+          "intensity": "warm-up",
+          "duration": {
+            "kind": "time",
+            "seconds": 900
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 45,
+                "high": 45
+              },
+              "end": {
+                "low": 60,
+                "high": 60
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Roll in."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "2",
+          "duration": {
+            "kind": "time",
+            "seconds": 900
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 60,
+                "high": 60
+              },
+              "end": {
+                "low": 70,
+                "high": 70
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Wave 1 of 3: a slow rise to 70 %. Breathing stays easy."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "3",
+          "duration": {
+            "kind": "time",
+            "seconds": 300
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 55,
+                "high": 55
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Ease off. Good moment to drink."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "4",
+          "duration": {
+            "kind": "time",
+            "seconds": 900
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 60,
+                "high": 60
+              },
+              "end": {
+                "low": 70,
+                "high": 70
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Wave 2 of 3."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "5",
+          "duration": {
+            "kind": "time",
+            "seconds": 300
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 55,
+                "high": 55
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Ease off."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "6",
+          "duration": {
+            "kind": "time",
+            "seconds": 900
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 60,
+                "high": 60
+              },
+              "end": {
+                "low": 70,
+                "high": 70
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Wave 3 of 3."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "7",
+          "duration": {
+            "kind": "time",
+            "seconds": 300
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 55,
+                "high": 55
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Ease off."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "8",
+          "duration": {
+            "kind": "time",
+            "seconds": 1200
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 65,
+                "high": 65
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "20 minutes steady. Smooth, even pedalling."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "9",
+          "intensity": "cool-down",
+          "duration": {
+            "kind": "time",
+            "seconds": 600
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 55,
+                "high": 55
+              },
+              "end": {
+                "low": 40,
+                "high": 40
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Spin down."
+            }
+          ]
+        }
+      ]
+    },
+    "half-hour-twice": {
+      "format": "ridrs-workout",
+      "version": 1,
+      "id": "half-hour-twice",
+      "name": "Half Hour Twice",
+      "description": "Long tempo: two 30-minute blocks at 83 % FTP with 5 easy minutes between them. Breathing deeper but under control; it should feel steady, not like a threshold effort.",
+      "sport": "virtual-ride",
+      "author": "ridrs",
+      "license": "CC-BY-SA-4.0",
+      "category": "Tempo",
+      "focus": "tempo",
+      "source": {
+        "kind": "builtin",
+        "fileName": "half-hour-twice.template.json"
+      },
+      "steps": [
+        {
+          "kind": "interval",
+          "id": "1",
+          "intensity": "warm-up",
+          "duration": {
+            "kind": "time",
+            "seconds": 900
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 45,
+                "high": 45
+              },
+              "end": {
+                "low": 70,
+                "high": 70
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Easy spin to open the legs."
+            },
+            {
+              "offsetSeconds": 885,
+              "text": "Next: 2 × 30 minutes tempo. Settle in, don't chase it."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "2",
+          "duration": {
+            "kind": "time",
+            "seconds": 1800
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 83,
+                "high": 83
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Block 1 of 2: breathing deeper, still controlled."
+            },
+            {
+              "offsetSeconds": 900,
+              "text": "Halfway."
+            },
+            {
+              "offsetSeconds": 1500,
+              "text": "Last 5 minutes."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "3",
+          "duration": {
+            "kind": "time",
+            "seconds": 300
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 55,
+                "high": 55
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Easy."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "4",
+          "duration": {
+            "kind": "time",
+            "seconds": 1800
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 83,
+                "high": 83
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Block 2 of 2. Same rhythm as the first."
+            },
+            {
+              "offsetSeconds": 900,
+              "text": "Halfway."
+            },
+            {
+              "offsetSeconds": 1500,
+              "text": "Last 5 minutes."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "5",
+          "duration": {
+            "kind": "time",
+            "seconds": 300
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 55,
+                "high": 55
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Easy."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "6",
+          "intensity": "cool-down",
+          "duration": {
+            "kind": "time",
+            "seconds": 300
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 55,
+                "high": 55
+              },
+              "end": {
+                "low": 40,
+                "high": 40
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Spin down."
+            }
+          ]
+        }
+      ]
+    },
+    "heartbreaker-40-20": {
+      "format": "ridrs-workout",
+      "version": 1,
+      "id": "heartbreaker-40-20",
+      "name": "Heartbreaker 40/20",
+      "description": "Three sets of fourteen 40/20s at 115, 118 and 120 % FTP, 5 minutes between sets, then 15 minutes of zone 2. Each set a little harder than the last.",
+      "sport": "virtual-ride",
+      "author": "ridrs",
+      "license": "CC-BY-SA-4.0",
+      "category": "VO2max",
+      "focus": "vo2max",
+      "source": {
+        "kind": "builtin",
+        "fileName": "heartbreaker-40-20.template.json"
+      },
+      "steps": [
+        {
+          "kind": "interval",
+          "id": "1",
+          "intensity": "warm-up",
+          "duration": {
+            "kind": "time",
+            "seconds": 600
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 45,
+                "high": 45
+              },
+              "end": {
+                "low": 65,
+                "high": 65
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Roll in."
+            },
+            {
+              "offsetSeconds": 585,
+              "text": "Next: three 10-second primers."
+            }
+          ]
+        },
+        {
+          "kind": "repeat",
+          "id": "2",
+          "until": {
+            "kind": "count",
+            "reps": 3
+          },
+          "steps": [
+            {
+              "kind": "interval",
+              "id": "2.1",
+              "intensity": "interval",
+              "duration": {
+                "kind": "time",
+                "seconds": 10
+              },
+              "effort": {
+                "kind": "target",
+                "primary": {
+                  "unit": "percent-ftp",
+                  "start": {
+                    "low": 150,
+                    "high": 150
+                  }
+                }
+              }
+            },
+            {
+              "kind": "interval",
+              "id": "2.2",
+              "intensity": "recovery",
+              "duration": {
+                "kind": "time",
+                "seconds": 50
+              },
+              "effort": {
+                "kind": "target",
+                "primary": {
+                  "unit": "percent-ftp",
+                  "start": {
+                    "low": 50,
+                    "high": 50
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "3",
+          "duration": {
+            "kind": "time",
+            "seconds": 180
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 50,
+                "high": 50
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Easy."
+            },
+            {
+              "offsetSeconds": 165,
+              "text": "Next: set 1 of 3. Find the rhythm."
+            }
+          ]
+        },
+        {
+          "kind": "repeat",
+          "id": "4",
+          "until": {
+            "kind": "count",
+            "reps": 14
+          },
+          "steps": [
+            {
+              "kind": "interval",
+              "id": "4.1",
+              "intensity": "interval",
+              "duration": {
+                "kind": "time",
+                "seconds": 40
+              },
+              "effort": {
+                "kind": "target",
+                "primary": {
+                  "unit": "percent-ftp",
+                  "start": {
+                    "low": 115,
+                    "high": 115
+                  }
+                }
+              }
+            },
+            {
+              "kind": "interval",
+              "id": "4.2",
+              "intensity": "recovery",
+              "duration": {
+                "kind": "time",
+                "seconds": 20
+              },
+              "effort": {
+                "kind": "target",
+                "primary": {
+                  "unit": "percent-ftp",
+                  "start": {
+                    "low": 50,
+                    "high": 50
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "5",
+          "duration": {
+            "kind": "time",
+            "seconds": 300
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 50,
+                "high": 50
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Easy."
+            },
+            {
+              "offsetSeconds": 285,
+              "text": "Next: set 2 of 3, a little harder."
+            }
+          ]
+        },
+        {
+          "kind": "repeat",
+          "id": "6",
+          "until": {
+            "kind": "count",
+            "reps": 14
+          },
+          "steps": [
+            {
+              "kind": "interval",
+              "id": "6.1",
+              "intensity": "interval",
+              "duration": {
+                "kind": "time",
+                "seconds": 40
+              },
+              "effort": {
+                "kind": "target",
+                "primary": {
+                  "unit": "percent-ftp",
+                  "start": {
+                    "low": 118,
+                    "high": 118
+                  }
+                }
+              }
+            },
+            {
+              "kind": "interval",
+              "id": "6.2",
+              "intensity": "recovery",
+              "duration": {
+                "kind": "time",
+                "seconds": 20
+              },
+              "effort": {
+                "kind": "target",
+                "primary": {
+                  "unit": "percent-ftp",
+                  "start": {
+                    "low": 50,
+                    "high": 50
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "7",
+          "duration": {
+            "kind": "time",
+            "seconds": 300
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 50,
+                "high": 50
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Easy."
+            },
+            {
+              "offsetSeconds": 285,
+              "text": "Next: set 3 of 3. This is where it counts."
+            }
+          ]
+        },
+        {
+          "kind": "repeat",
+          "id": "8",
+          "until": {
+            "kind": "count",
+            "reps": 14
+          },
+          "steps": [
+            {
+              "kind": "interval",
+              "id": "8.1",
+              "intensity": "interval",
+              "duration": {
+                "kind": "time",
+                "seconds": 40
+              },
+              "effort": {
+                "kind": "target",
+                "primary": {
+                  "unit": "percent-ftp",
+                  "start": {
+                    "low": 120,
+                    "high": 120
+                  }
+                }
+              }
+            },
+            {
+              "kind": "interval",
+              "id": "8.2",
+              "intensity": "recovery",
+              "duration": {
+                "kind": "time",
+                "seconds": 20
+              },
+              "effort": {
+                "kind": "target",
+                "primary": {
+                  "unit": "percent-ftp",
+                  "start": {
+                    "low": 50,
+                    "high": 50
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "9",
+          "duration": {
+            "kind": "time",
+            "seconds": 120
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 50,
+                "high": 50
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Easy."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "10",
+          "duration": {
+            "kind": "time",
+            "seconds": 900
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 65,
+                "high": 65
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Zone 2 by heart rate: adjust the power if needed."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "11",
+          "intensity": "cool-down",
+          "duration": {
+            "kind": "time",
+            "seconds": 300
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 50,
+                "high": 50
+              },
+              "end": {
+                "low": 35,
+                "high": 35
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Spin down."
+            }
+          ]
+        }
+      ]
+    },
+    "hour-power-peak": {
+      "format": "ridrs-workout",
+      "version": 1,
+      "id": "hour-power-peak",
+      "name": "Hour Power Peak",
+      "description": "75 minutes without a break between 87 and 98 % FTP (about 92 % on average), with the cadence changing from 80 to 100 rpm. Long sustained work near threshold, as on a long climb or in a time trial; the gear changes keep it from going stale.",
+      "sport": "virtual-ride",
+      "author": "ridrs",
+      "license": "CC-BY-SA-4.0",
+      "category": "Threshold",
+      "focus": "threshold",
+      "source": {
+        "kind": "builtin",
+        "fileName": "hour-power-peak.template.json"
+      },
+      "steps": [
+        {
+          "kind": "interval",
+          "id": "1",
+          "intensity": "warm-up",
+          "duration": {
+            "kind": "time",
+            "seconds": 600
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 50,
+                "high": 50
+              },
+              "end": {
+                "low": 70,
+                "high": 70
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Roll in."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "2",
+          "duration": {
+            "kind": "time",
+            "seconds": 300
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 60,
+                "high": 60
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Easy. Three short openers next."
+            }
+          ]
+        },
+        {
+          "kind": "repeat",
+          "id": "3",
+          "until": {
+            "kind": "count",
+            "reps": 3
+          },
+          "steps": [
+            {
+              "kind": "interval",
+              "id": "3.1",
+              "intensity": "interval",
+              "duration": {
+                "kind": "time",
+                "seconds": 30
+              },
+              "effort": {
+                "kind": "target",
+                "primary": {
+                  "unit": "percent-ftp",
+                  "start": {
+                    "low": 105,
+                    "high": 105
+                  }
+                },
+                "secondary": [
+                  {
+                    "unit": "rpm",
+                    "start": {
+                      "low": 100,
+                      "high": 100
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "kind": "interval",
+              "id": "3.2",
+              "intensity": "recovery",
+              "duration": {
+                "kind": "time",
+                "seconds": 90
+              },
+              "effort": {
+                "kind": "target",
+                "primary": {
+                  "unit": "percent-ftp",
+                  "start": {
+                    "low": 50,
+                    "high": 50
+                  }
+                },
+                "secondary": [
+                  {
+                    "unit": "rpm",
+                    "start": {
+                      "low": 85,
+                      "high": 85
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "4",
+          "duration": {
+            "kind": "time",
+            "seconds": 120
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 50,
+                "high": 50
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Easy. Next: 75 minutes, no break."
+            },
+            {
+              "offsetSeconds": 105,
+              "text": "Start controlled."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "5",
+          "duration": {
+            "kind": "time",
+            "seconds": 600
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 90,
+                "high": 90
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 85,
+                  "high": 85
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "1 of 8: find the rhythm."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "6",
+          "duration": {
+            "kind": "time",
+            "seconds": 480
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 95,
+                "high": 95
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 92,
+                  "high": 92
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "2 of 8: first surge, cadence up."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "7",
+          "duration": {
+            "kind": "time",
+            "seconds": 720
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 88,
+                "high": 88
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 80,
+                  "high": 80
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "3 of 8: heavier gear. Keep it above 80 rpm."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "8",
+          "duration": {
+            "kind": "time",
+            "seconds": 420
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 97,
+                "high": 97
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 100,
+                  "high": 100
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "4 of 8: high cadence, same smooth pressure."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "9",
+          "duration": {
+            "kind": "time",
+            "seconds": 900
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 91,
+                "high": 91
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 85,
+                  "high": 85
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "5 of 8: the long one. Steady, no spikes."
+            },
+            {
+              "offsetSeconds": 450,
+              "text": "Halfway."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "10",
+          "duration": {
+            "kind": "time",
+            "seconds": 540
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 93,
+                "high": 93
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 82,
+                  "high": 82
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "6 of 8: heavy gear again."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "11",
+          "duration": {
+            "kind": "time",
+            "seconds": 360
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 98,
+                "high": 98
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 95,
+                  "high": 95
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "7 of 8: the hardest section."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "12",
+          "duration": {
+            "kind": "time",
+            "seconds": 480
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 87,
+                "high": 87
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 88,
+                  "high": 88
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Last section. A touch easier; hold it to the end."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "13",
+          "intensity": "cool-down",
+          "duration": {
+            "kind": "time",
+            "seconds": 600
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 50,
+                "high": 50
+              },
+              "end": {
+                "low": 35,
+                "high": 35
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Done. 75 minutes near threshold."
+            }
+          ]
+        }
+      ]
+    },
+    "lactate-shuttle": {
+      "format": "ridrs-workout",
+      "version": 1,
+      "id": "lactate-shuttle",
+      "name": "Over-Unders 4×12",
+      "description": "Over-unders: four 12-minute sets alternating 2 minutes at 90 % FTP and 1 minute at 110 %, with 5 easy minutes between sets. You hold a hard pace while recovering from surges above threshold, which is what a race asks of you.",
+      "sport": "virtual-ride",
+      "author": "ridrs",
+      "license": "CC-BY-SA-4.0",
+      "category": "Over-unders",
+      "focus": "threshold",
+      "source": {
+        "kind": "builtin",
+        "fileName": "lactate-shuttle.template.json"
+      },
+      "steps": [
+        {
+          "kind": "interval",
+          "id": "1",
+          "intensity": "warm-up",
+          "duration": {
+            "kind": "time",
+            "seconds": 900
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 40,
+                "high": 40
+              },
+              "end": {
+                "low": 75,
+                "high": 75
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Roll in."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "2",
+          "duration": {
+            "kind": "time",
+            "seconds": 120
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 50,
+                "high": 50
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Next: 4 sets of over-unders."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "3",
+          "duration": {
+            "kind": "time",
+            "seconds": 120
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 90,
+                "high": 90
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 95,
+                  "high": 95
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Set 1 of 4. Under: let the breathing settle."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "4",
+          "duration": {
+            "kind": "time",
+            "seconds": 60
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 110,
+                "high": 110
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 105,
+                  "high": 105
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Over: cadence up, push through."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "5",
+          "duration": {
+            "kind": "time",
+            "seconds": 120
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 90,
+                "high": 90
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 95,
+                  "high": 95
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Under."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "6",
+          "duration": {
+            "kind": "time",
+            "seconds": 60
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 110,
+                "high": 110
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 105,
+                  "high": 105
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Over."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "7",
+          "duration": {
+            "kind": "time",
+            "seconds": 120
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 90,
+                "high": 90
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 95,
+                  "high": 95
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Under."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "8",
+          "duration": {
+            "kind": "time",
+            "seconds": 60
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 110,
+                "high": 110
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 105,
+                  "high": 105
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Over."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "9",
+          "duration": {
+            "kind": "time",
+            "seconds": 120
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 90,
+                "high": 90
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 95,
+                  "high": 95
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Under."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "10",
+          "duration": {
+            "kind": "time",
+            "seconds": 60
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 110,
+                "high": 110
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 105,
+                  "high": 105
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Last over of the set."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "11",
+          "duration": {
+            "kind": "time",
+            "seconds": 300
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 50,
+                "high": 50
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Easy."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "12",
+          "duration": {
+            "kind": "time",
+            "seconds": 120
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 90,
+                "high": 90
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 95,
+                  "high": 95
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Set 2 of 4. Under: let the breathing settle."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "13",
+          "duration": {
+            "kind": "time",
+            "seconds": 60
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 110,
+                "high": 110
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 105,
+                  "high": 105
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Over: cadence up, push through."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "14",
+          "duration": {
+            "kind": "time",
+            "seconds": 120
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 90,
+                "high": 90
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 95,
+                  "high": 95
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Under."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "15",
+          "duration": {
+            "kind": "time",
+            "seconds": 60
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 110,
+                "high": 110
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 105,
+                  "high": 105
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Over."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "16",
+          "duration": {
+            "kind": "time",
+            "seconds": 120
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 90,
+                "high": 90
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 95,
+                  "high": 95
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Under."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "17",
+          "duration": {
+            "kind": "time",
+            "seconds": 60
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 110,
+                "high": 110
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 105,
+                  "high": 105
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Over."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "18",
+          "duration": {
+            "kind": "time",
+            "seconds": 120
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 90,
+                "high": 90
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 95,
+                  "high": 95
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Under."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "19",
+          "duration": {
+            "kind": "time",
+            "seconds": 60
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 110,
+                "high": 110
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 105,
+                  "high": 105
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Last over of the set."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "20",
+          "duration": {
+            "kind": "time",
+            "seconds": 300
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 50,
+                "high": 50
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Easy."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "21",
+          "duration": {
+            "kind": "time",
+            "seconds": 120
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 90,
+                "high": 90
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 95,
+                  "high": 95
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Set 3 of 4. Under: let the breathing settle."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "22",
+          "duration": {
+            "kind": "time",
+            "seconds": 60
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 110,
+                "high": 110
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 105,
+                  "high": 105
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Over: cadence up, push through."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "23",
+          "duration": {
+            "kind": "time",
+            "seconds": 120
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 90,
+                "high": 90
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 95,
+                  "high": 95
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Under."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "24",
+          "duration": {
+            "kind": "time",
+            "seconds": 60
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 110,
+                "high": 110
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 105,
+                  "high": 105
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Over."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "25",
+          "duration": {
+            "kind": "time",
+            "seconds": 120
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 90,
+                "high": 90
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 95,
+                  "high": 95
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Under."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "26",
+          "duration": {
+            "kind": "time",
+            "seconds": 60
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 110,
+                "high": 110
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 105,
+                  "high": 105
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Over."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "27",
+          "duration": {
+            "kind": "time",
+            "seconds": 120
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 90,
+                "high": 90
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 95,
+                  "high": 95
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Under."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "28",
+          "duration": {
+            "kind": "time",
+            "seconds": 60
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 110,
+                "high": 110
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 105,
+                  "high": 105
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Last over of the set."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "29",
+          "duration": {
+            "kind": "time",
+            "seconds": 300
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 50,
+                "high": 50
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Easy."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "30",
+          "duration": {
+            "kind": "time",
+            "seconds": 120
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 90,
+                "high": 90
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 95,
+                  "high": 95
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Set 4 of 4. Under: let the breathing settle."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "31",
+          "duration": {
+            "kind": "time",
+            "seconds": 60
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 110,
+                "high": 110
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 105,
+                  "high": 105
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Over: cadence up, push through."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "32",
+          "duration": {
+            "kind": "time",
+            "seconds": 120
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 90,
+                "high": 90
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 95,
+                  "high": 95
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Under."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "33",
+          "duration": {
+            "kind": "time",
+            "seconds": 60
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 110,
+                "high": 110
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 105,
+                  "high": 105
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Over."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "34",
+          "duration": {
+            "kind": "time",
+            "seconds": 120
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 90,
+                "high": 90
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 95,
+                  "high": 95
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Under."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "35",
+          "duration": {
+            "kind": "time",
+            "seconds": 60
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 110,
+                "high": 110
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 105,
+                  "high": 105
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Over."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "36",
+          "duration": {
+            "kind": "time",
+            "seconds": 120
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 90,
+                "high": 90
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 95,
+                  "high": 95
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Under."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "37",
+          "duration": {
+            "kind": "time",
+            "seconds": 60
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 110,
+                "high": 110
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 105,
+                  "high": 105
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Last over."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "38",
+          "intensity": "cool-down",
+          "duration": {
+            "kind": "time",
+            "seconds": 600
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 50,
+                "high": 50
+              },
+              "end": {
+                "low": 35,
+                "high": 35
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Spin down."
+            }
+          ]
+        }
+      ]
+    },
+    "long-endurance-2x50": {
+      "format": "ridrs-workout",
+      "version": 1,
+      "id": "long-endurance-2x50",
+      "name": "Long Endurance 2×50",
+      "description": "The long ride indoors: two 50-minute blocks at 70 % FTP with a short break, then 15 minutes at 75 %. Fuel it like a long ride outside (60–90 g of carbohydrate per hour) and drink more than usual: indoors there is little airflow to cool you.",
+      "sport": "virtual-ride",
+      "author": "ridrs",
+      "license": "CC-BY-SA-4.0",
+      "category": "Endurance",
+      "focus": "endurance",
+      "source": {
+        "kind": "builtin",
+        "fileName": "long-endurance-2x50.template.json"
+      },
+      "steps": [
+        {
+          "kind": "interval",
+          "id": "1",
+          "intensity": "warm-up",
+          "duration": {
+            "kind": "time",
+            "seconds": 900
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 40,
+                "high": 40
+              },
+              "end": {
+                "low": 65,
+                "high": 65
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Roll in. Food and bottles within reach."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "2",
+          "duration": {
+            "kind": "time",
+            "seconds": 3000
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 70,
+                "high": 70
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Block 1 of 2: a pace you could hold all day."
+            },
+            {
+              "offsetSeconds": 1200,
+              "text": "Eat and drink."
+            },
+            {
+              "offsetSeconds": 2400,
+              "text": "Eat and drink."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "3",
+          "duration": {
+            "kind": "time",
+            "seconds": 300
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 55,
+                "high": 55
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Short break: sit up, stretch, drink."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "4",
+          "duration": {
+            "kind": "time",
+            "seconds": 3000
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 70,
+                "high": 70
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Block 2 of 2. Same pace; shift your position now and then."
+            },
+            {
+              "offsetSeconds": 1200,
+              "text": "Eat and drink."
+            },
+            {
+              "offsetSeconds": 2400,
+              "text": "Eat and drink."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "5",
+          "duration": {
+            "kind": "time",
+            "seconds": 300
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 55,
+                "high": 55
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Short break."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "6",
+          "duration": {
+            "kind": "time",
+            "seconds": 900
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 75,
+                "high": 75
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Last 15 minutes: a little more, still conversational."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "7",
+          "intensity": "cool-down",
+          "duration": {
+            "kind": "time",
+            "seconds": 600
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 55,
+                "high": 55
+              },
+              "end": {
+                "low": 40,
+                "high": 40
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Spin down. Long one done."
+            }
+          ]
+        }
+      ]
+    },
+    "oxygen-thief": {
+      "format": "ridrs-workout",
+      "version": 1,
+      "id": "oxygen-thief",
+      "name": "Oxygen Thief 7×4",
+      "description": "Seven 4-minute VO2max efforts that start with 45 seconds at 135 % FTP, then hold 115 %. The fast start raises oxygen uptake sooner, so more of each rep is spent near VO2max. 3½ easy minutes between reps, zone 2 to finish.",
+      "sport": "virtual-ride",
+      "author": "ridrs",
+      "license": "CC-BY-SA-4.0",
+      "category": "VO2max",
+      "focus": "vo2max",
+      "source": {
+        "kind": "builtin",
+        "fileName": "oxygen-thief.template.json"
+      },
+      "steps": [
+        {
+          "kind": "interval",
+          "id": "1",
+          "intensity": "warm-up",
+          "duration": {
+            "kind": "time",
+            "seconds": 900
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 50,
+                "high": 50
+              },
+              "end": {
+                "low": 75,
+                "high": 75
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Roll in."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "2",
+          "duration": {
+            "kind": "time",
+            "seconds": 120
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 50,
+                "high": 50
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Next: three short openers."
+            }
+          ]
+        },
+        {
+          "kind": "repeat",
+          "id": "3",
+          "until": {
+            "kind": "count",
+            "reps": 3
+          },
+          "steps": [
+            {
+              "kind": "interval",
+              "id": "3.1",
+              "intensity": "interval",
+              "duration": {
+                "kind": "time",
+                "seconds": 15
+              },
+              "effort": {
+                "kind": "target",
+                "primary": {
+                  "unit": "percent-ftp",
+                  "start": {
+                    "low": 150,
+                    "high": 150
+                  }
+                },
+                "secondary": [
+                  {
+                    "unit": "rpm",
+                    "start": {
+                      "low": 110,
+                      "high": 110
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "kind": "interval",
+              "id": "3.2",
+              "intensity": "recovery",
+              "duration": {
+                "kind": "time",
+                "seconds": 45
+              },
+              "effort": {
+                "kind": "target",
+                "primary": {
+                  "unit": "percent-ftp",
+                  "start": {
+                    "low": 50,
+                    "high": 50
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "4",
+          "duration": {
+            "kind": "time",
+            "seconds": 120
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 50,
+                "high": 50
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Easy. Next: 7 × 4 minutes, each with a hard start."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "5",
+          "duration": {
+            "kind": "time",
+            "seconds": 45
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 135,
+                "high": 135
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 100,
+                  "high": 110
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Rep 1 of 7: hard start, 45 seconds."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "6",
+          "duration": {
+            "kind": "time",
+            "seconds": 195
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 115,
+                "high": 115
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 95,
+                  "high": 105
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Settle in. If you fade, take 5 % off; don't stop."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "7",
+          "duration": {
+            "kind": "time",
+            "seconds": 210
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 50,
+                "high": 50
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Easy."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "8",
+          "duration": {
+            "kind": "time",
+            "seconds": 45
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 135,
+                "high": 135
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 100,
+                  "high": 110
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Rep 2 of 7: hard start, 45 seconds."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "9",
+          "duration": {
+            "kind": "time",
+            "seconds": 195
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 115,
+                "high": 115
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 95,
+                  "high": 105
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Settle in. If you fade, take 5 % off; don't stop."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "10",
+          "duration": {
+            "kind": "time",
+            "seconds": 210
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 50,
+                "high": 50
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Easy."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "11",
+          "duration": {
+            "kind": "time",
+            "seconds": 45
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 135,
+                "high": 135
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 100,
+                  "high": 110
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Rep 3 of 7: hard start, 45 seconds."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "12",
+          "duration": {
+            "kind": "time",
+            "seconds": 195
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 115,
+                "high": 115
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 95,
+                  "high": 105
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Settle in. If you fade, take 5 % off; don't stop."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "13",
+          "duration": {
+            "kind": "time",
+            "seconds": 210
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 50,
+                "high": 50
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Easy."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "14",
+          "duration": {
+            "kind": "time",
+            "seconds": 45
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 135,
+                "high": 135
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 100,
+                  "high": 110
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Rep 4 of 7: hard start, 45 seconds."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "15",
+          "duration": {
+            "kind": "time",
+            "seconds": 195
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 115,
+                "high": 115
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 95,
+                  "high": 105
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Settle in. If you fade, take 5 % off; don't stop."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "16",
+          "duration": {
+            "kind": "time",
+            "seconds": 210
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 50,
+                "high": 50
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Easy."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "17",
+          "duration": {
+            "kind": "time",
+            "seconds": 45
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 135,
+                "high": 135
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 100,
+                  "high": 110
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Rep 5 of 7: hard start, 45 seconds."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "18",
+          "duration": {
+            "kind": "time",
+            "seconds": 195
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 115,
+                "high": 115
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 95,
+                  "high": 105
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Settle in. If you fade, take 5 % off; don't stop."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "19",
+          "duration": {
+            "kind": "time",
+            "seconds": 210
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 50,
+                "high": 50
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Easy."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "20",
+          "duration": {
+            "kind": "time",
+            "seconds": 45
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 135,
+                "high": 135
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 100,
+                  "high": 110
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Rep 6 of 7: hard start, 45 seconds."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "21",
+          "duration": {
+            "kind": "time",
+            "seconds": 195
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 115,
+                "high": 115
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 95,
+                  "high": 105
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Settle in. If you fade, take 5 % off; don't stop."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "22",
+          "duration": {
+            "kind": "time",
+            "seconds": 210
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 50,
+                "high": 50
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Easy."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "23",
+          "duration": {
+            "kind": "time",
+            "seconds": 45
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 135,
+                "high": 135
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 100,
+                  "high": 110
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Last rep: hard start, 45 seconds."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "24",
+          "duration": {
+            "kind": "time",
+            "seconds": 195
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 115,
+                "high": 115
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 95,
+                  "high": 105
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Settle in. If you fade, take 5 % off; don't stop."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "25",
+          "duration": {
+            "kind": "time",
+            "seconds": 210
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 50,
+                "high": 50
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Easy."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "26",
+          "duration": {
+            "kind": "time",
+            "seconds": 900
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 68,
+                "high": 68
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Zone 2 to finish. Smooth pedalling."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "27",
+          "intensity": "cool-down",
+          "duration": {
+            "kind": "time",
+            "seconds": 300
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 50,
+                "high": 50
+              },
+              "end": {
+                "low": 35,
+                "high": 35
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Spin down. Seven done."
+            }
+          ]
+        }
+      ]
+    },
+    "race-primer": {
+      "format": "ridrs-workout",
+      "version": 1,
+      "id": "race-primer",
+      "name": "Race Primer",
+      "description": "The day before a race or test: three high-cadence spin-ups, two 4-minute efforts at FTP and one 15-second sprint. Enough intensity to feel sharp, not enough to tire you.",
+      "sport": "virtual-ride",
+      "author": "ridrs",
+      "license": "CC-BY-SA-4.0",
+      "category": "Openers",
+      "source": {
+        "kind": "builtin",
+        "fileName": "race-primer.template.json"
+      },
+      "steps": [
+        {
+          "kind": "interval",
+          "id": "1",
+          "intensity": "warm-up",
+          "duration": {
+            "kind": "time",
+            "seconds": 900
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 50,
+                "high": 50
+              },
+              "end": {
+                "low": 75,
+                "high": 75
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Roll in."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "2",
+          "duration": {
+            "kind": "time",
+            "seconds": 180
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 50,
+                "high": 50
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Easy."
+            },
+            {
+              "offsetSeconds": 165,
+              "text": "Next: three spin-ups at 110 rpm."
+            }
+          ]
+        },
+        {
+          "kind": "repeat",
+          "id": "3",
+          "until": {
+            "kind": "count",
+            "reps": 3
+          },
+          "steps": [
+            {
+              "kind": "interval",
+              "id": "3.1",
+              "intensity": "interval",
+              "duration": {
+                "kind": "time",
+                "seconds": 30
+              },
+              "effort": {
+                "kind": "target",
+                "primary": {
+                  "unit": "percent-ftp",
+                  "start": {
+                    "low": 115,
+                    "high": 115
+                  }
+                },
+                "secondary": [
+                  {
+                    "unit": "rpm",
+                    "start": {
+                      "low": 110,
+                      "high": 110
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "kind": "interval",
+              "id": "3.2",
+              "intensity": "recovery",
+              "duration": {
+                "kind": "time",
+                "seconds": 90
+              },
+              "effort": {
+                "kind": "target",
+                "primary": {
+                  "unit": "percent-ftp",
+                  "start": {
+                    "low": 60,
+                    "high": 60
+                  }
+                },
+                "secondary": [
+                  {
+                    "unit": "rpm",
+                    "start": {
+                      "low": 85,
+                      "high": 85
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "4",
+          "duration": {
+            "kind": "time",
+            "seconds": 180
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 60,
+                "high": 60
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Easy."
+            },
+            {
+              "offsetSeconds": 165,
+              "text": "Next: 2 × 4 minutes at FTP. Race pace, controlled."
+            }
+          ]
+        },
+        {
+          "kind": "repeat",
+          "id": "5",
+          "until": {
+            "kind": "count",
+            "reps": 2
+          },
+          "steps": [
+            {
+              "kind": "interval",
+              "id": "5.1",
+              "intensity": "interval",
+              "duration": {
+                "kind": "time",
+                "seconds": 240
+              },
+              "effort": {
+                "kind": "target",
+                "primary": {
+                  "unit": "percent-ftp",
+                  "start": {
+                    "low": 100,
+                    "high": 100
+                  }
+                }
+              }
+            },
+            {
+              "kind": "interval",
+              "id": "5.2",
+              "intensity": "recovery",
+              "duration": {
+                "kind": "time",
+                "seconds": 240
+              },
+              "effort": {
+                "kind": "target",
+                "primary": {
+                  "unit": "percent-ftp",
+                  "start": {
+                    "low": 60,
+                    "high": 60
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "6",
+          "duration": {
+            "kind": "time",
+            "seconds": 120
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 60,
+                "high": 60
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Easy."
+            },
+            {
+              "offsetSeconds": 105,
+              "text": "Next: one 15-second sprint, out of the saddle."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "7",
+          "duration": {
+            "kind": "time",
+            "seconds": 15
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 150,
+                "high": 150
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 110,
+                  "high": 110
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Full gas."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "8",
+          "intensity": "cool-down",
+          "duration": {
+            "kind": "time",
+            "seconds": 600
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 50,
+                "high": 50
+              },
+              "end": {
+                "low": 35,
+                "high": 35
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Done. Keep the rest of the day easy."
+            }
+          ]
+        }
+      ]
+    },
+    "recovery-spin-ups": {
+      "format": "ridrs-workout",
+      "version": 1,
+      "id": "recovery-spin-ups",
+      "name": "Recovery Spin-Ups",
+      "description": "An easy hour at 55 % FTP with four 1-minute spin-ups at 100–110 rpm: the legs move, the load stays low. For the day after a hard session. If the legs don't come around, cut it short.",
+      "sport": "virtual-ride",
+      "author": "ridrs",
+      "license": "CC-BY-SA-4.0",
+      "category": "Recovery",
+      "focus": "recovery",
+      "source": {
+        "kind": "builtin",
+        "fileName": "recovery-spin-ups.template.json"
+      },
+      "steps": [
+        {
+          "kind": "interval",
+          "id": "1",
+          "intensity": "warm-up",
+          "duration": {
+            "kind": "time",
+            "seconds": 600
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 40,
+                "high": 40
+              },
+              "end": {
+                "low": 55,
+                "high": 55
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Easy hour. Keep it truly easy."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "2",
+          "duration": {
+            "kind": "time",
+            "seconds": 1200
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 55,
+                "high": 55
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Conversational pace. Nothing here should feel like work."
+            },
+            {
+              "offsetSeconds": 1185,
+              "text": "Next: 4 spin-ups. Faster legs, same easy power."
+            }
+          ]
+        },
+        {
+          "kind": "repeat",
+          "id": "3",
+          "until": {
+            "kind": "count",
+            "reps": 4
+          },
+          "steps": [
+            {
+              "kind": "interval",
+              "id": "3.1",
+              "intensity": "interval",
+              "duration": {
+                "kind": "time",
+                "seconds": 60
+              },
+              "effort": {
+                "kind": "target",
+                "primary": {
+                  "unit": "percent-ftp",
+                  "start": {
+                    "low": 55,
+                    "high": 55
+                  }
+                },
+                "secondary": [
+                  {
+                    "unit": "rpm",
+                    "start": {
+                      "low": 100,
+                      "high": 110
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "kind": "interval",
+              "id": "3.2",
+              "intensity": "recovery",
+              "duration": {
+                "kind": "time",
+                "seconds": 120
+              },
+              "effort": {
+                "kind": "target",
+                "primary": {
+                  "unit": "percent-ftp",
+                  "start": {
+                    "low": 55,
+                    "high": 55
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "4",
+          "duration": {
+            "kind": "time",
+            "seconds": 480
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 55,
+                "high": 55
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Back to your natural cadence."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "5",
+          "intensity": "cool-down",
+          "duration": {
+            "kind": "time",
+            "seconds": 600
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 55,
+                "high": 55
+              },
+              "end": {
+                "low": 40,
+                "high": 40
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Spin down."
+            }
+          ]
+        }
+      ]
+    },
+    "sweet-spot-3x12": {
+      "format": "ridrs-workout",
+      "version": 1,
+      "id": "sweet-spot-3x12",
+      "name": "Sweet Spot 3×12",
+      "description": "The short classic: three 12-minute blocks at 90 % FTP with 4 easy minutes between them. Hard but sustainable; a lot of aerobic work for an hour.",
+      "sport": "virtual-ride",
+      "author": "ridrs",
+      "license": "CC-BY-SA-4.0",
+      "category": "Sweet spot",
+      "focus": "sweet-spot",
+      "source": {
+        "kind": "builtin",
+        "fileName": "sweet-spot-3x12.template.json"
+      },
+      "steps": [
+        {
+          "kind": "interval",
+          "id": "1",
+          "intensity": "warm-up",
+          "duration": {
+            "kind": "time",
+            "seconds": 600
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 50,
+                "high": 50
+              },
+              "end": {
+                "low": 75,
+                "high": 75
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Roll in."
+            },
+            {
+              "offsetSeconds": 585,
+              "text": "Next: 3 × 12 minutes. Hard, but sustainable."
+            }
+          ]
+        },
+        {
+          "kind": "repeat",
+          "id": "2",
+          "until": {
+            "kind": "count",
+            "reps": 3
+          },
+          "steps": [
+            {
+              "kind": "interval",
+              "id": "2.1",
+              "intensity": "interval",
+              "duration": {
+                "kind": "time",
+                "seconds": 720
+              },
+              "effort": {
+                "kind": "target",
+                "primary": {
+                  "unit": "percent-ftp",
+                  "start": {
+                    "low": 90,
+                    "high": 90
+                  }
+                }
+              }
+            },
+            {
+              "kind": "interval",
+              "id": "2.2",
+              "intensity": "recovery",
+              "duration": {
+                "kind": "time",
+                "seconds": 240
+              },
+              "effort": {
+                "kind": "target",
+                "primary": {
+                  "unit": "percent-ftp",
+                  "start": {
+                    "low": 55,
+                    "high": 55
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "3",
+          "intensity": "cool-down",
+          "duration": {
+            "kind": "time",
+            "seconds": 300
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 65,
+                "high": 65
+              },
+              "end": {
+                "low": 45,
+                "high": 45
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Spin down."
+            }
+          ]
+        }
+      ]
+    },
+    "the-aggressor": {
+      "format": "ridrs-workout",
+      "version": 1,
+      "id": "the-aggressor",
+      "name": "The Aggressor",
+      "description": "Race simulation: two breakaways (1 minute at 115 % FTP, then 4 at 95 %), 20 minutes of sweet spot, then three attacks: 35 seconds at 150 %, straight into 2 minutes at 105 %. Practises going hard and then holding the pace instead of sitting up.",
+      "sport": "virtual-ride",
+      "author": "ridrs",
+      "license": "CC-BY-SA-4.0",
+      "category": "Anaerobic",
+      "focus": "anaerobic",
+      "source": {
+        "kind": "builtin",
+        "fileName": "the-aggressor.template.json"
+      },
+      "steps": [
+        {
+          "kind": "interval",
+          "id": "1",
+          "intensity": "warm-up",
+          "duration": {
+            "kind": "time",
+            "seconds": 900
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 50,
+                "high": 50
+              },
+              "end": {
+                "low": 75,
+                "high": 75
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Roll in."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "2",
+          "duration": {
+            "kind": "time",
+            "seconds": 60
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 115,
+                "high": 115
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 100,
+                  "high": 110
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Breakaway 1 of 2: go hard for a minute."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "3",
+          "duration": {
+            "kind": "time",
+            "seconds": 240
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 95,
+                "high": 95
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 92,
+                  "high": 92
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Hold the gap. Don't ease off."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "4",
+          "duration": {
+            "kind": "time",
+            "seconds": 180
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 55,
+                "high": 55
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Easy."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "5",
+          "duration": {
+            "kind": "time",
+            "seconds": 60
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 115,
+                "high": 115
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 100,
+                  "high": 110
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Breakaway 2 of 2: go hard for a minute."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "6",
+          "duration": {
+            "kind": "time",
+            "seconds": 240
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 95,
+                "high": 95
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 92,
+                  "high": 92
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Hold the gap. Don't ease off."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "7",
+          "duration": {
+            "kind": "time",
+            "seconds": 180
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 55,
+                "high": 55
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Easy."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "8",
+          "duration": {
+            "kind": "time",
+            "seconds": 1200
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 92,
+                "high": 92
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 95,
+                  "high": 95
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "20 minutes in the bunch: steady sweet spot."
+            },
+            {
+              "offsetSeconds": 600,
+              "text": "Halfway."
+            },
+            {
+              "offsetSeconds": 1185,
+              "text": "First attack in 15 seconds."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "9",
+          "duration": {
+            "kind": "time",
+            "seconds": 35
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 150,
+                "high": 150
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 105,
+                  "high": 115
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Attack 1 of 3: out of the saddle."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "10",
+          "duration": {
+            "kind": "time",
+            "seconds": 120
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 105,
+                "high": 105
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 100,
+                  "high": 100
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Hold it. Don't sit up."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "11",
+          "duration": {
+            "kind": "time",
+            "seconds": 240
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 50,
+                "high": 50
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Easy."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "12",
+          "duration": {
+            "kind": "time",
+            "seconds": 35
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 150,
+                "high": 150
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 105,
+                  "high": 115
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Attack 2 of 3: out of the saddle."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "13",
+          "duration": {
+            "kind": "time",
+            "seconds": 120
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 105,
+                "high": 105
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 100,
+                  "high": 100
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Hold it. Don't sit up."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "14",
+          "duration": {
+            "kind": "time",
+            "seconds": 240
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 50,
+                "high": 50
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Easy."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "15",
+          "duration": {
+            "kind": "time",
+            "seconds": 35
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 150,
+                "high": 150
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 105,
+                  "high": 115
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Attack 3 of 3: out of the saddle."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "16",
+          "duration": {
+            "kind": "time",
+            "seconds": 120
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 105,
+                "high": 105
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 100,
+                  "high": 100
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Hold it. Don't sit up."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "17",
+          "duration": {
+            "kind": "time",
+            "seconds": 240
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 50,
+                "high": 50
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Easy."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "18",
+          "intensity": "cool-down",
+          "duration": {
+            "kind": "time",
+            "seconds": 600
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 50,
+                "high": 50
+              },
+              "end": {
+                "low": 35,
+                "high": 35
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Spin down."
+            }
+          ]
+        }
+      ]
+    },
+    "threshold-3x15": {
+      "format": "ridrs-workout",
+      "version": 1,
+      "id": "threshold-3x15",
+      "name": "Threshold Foundation 3×15",
+      "description": "Three 15-minute blocks at 98 % FTP and 85–95 rpm with 5 easy minutes between them. Close to your limit but sustainable; if you can't hold the power, take 2–3 % off and finish the block.",
+      "sport": "virtual-ride",
+      "author": "ridrs",
+      "license": "CC-BY-SA-4.0",
+      "category": "Threshold",
+      "focus": "threshold",
+      "source": {
+        "kind": "builtin",
+        "fileName": "threshold-3x15.template.json"
+      },
+      "steps": [
+        {
+          "kind": "interval",
+          "id": "1",
+          "intensity": "warm-up",
+          "duration": {
+            "kind": "time",
+            "seconds": 1200
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 50,
+                "high": 50
+              },
+              "end": {
+                "low": 75,
+                "high": 75
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Roll in."
+            },
+            {
+              "offsetSeconds": 1185,
+              "text": "Next: 3 × 15 minutes at threshold. Pace the first one."
+            }
+          ]
+        },
+        {
+          "kind": "repeat",
+          "id": "2",
+          "until": {
+            "kind": "count",
+            "reps": 3
+          },
+          "steps": [
+            {
+              "kind": "interval",
+              "id": "2.1",
+              "intensity": "interval",
+              "duration": {
+                "kind": "time",
+                "seconds": 900
+              },
+              "effort": {
+                "kind": "target",
+                "primary": {
+                  "unit": "percent-ftp",
+                  "start": {
+                    "low": 98,
+                    "high": 98
+                  }
+                },
+                "secondary": [
+                  {
+                    "unit": "rpm",
+                    "start": {
+                      "low": 85,
+                      "high": 95
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "kind": "interval",
+              "id": "2.2",
+              "intensity": "recovery",
+              "duration": {
+                "kind": "time",
+                "seconds": 300
+              },
+              "effort": {
+                "kind": "target",
+                "primary": {
+                  "unit": "percent-ftp",
+                  "start": {
+                    "low": 50,
+                    "high": 50
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "3",
+          "intensity": "cool-down",
+          "duration": {
+            "kind": "time",
+            "seconds": 600
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 50,
+                "high": 50
+              },
+              "end": {
+                "low": 35,
+                "high": 35
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Spin down."
+            }
+          ]
+        }
+      ]
+    },
+    "tractor-diesel": {
+      "format": "ridrs-workout",
+      "version": 1,
+      "id": "tractor-diesel",
+      "name": "Tractor Diesel",
+      "description": "Low-cadence work: four 8-minute blocks at 60–65 rpm, rising from 88 to 94 % FTP, then 36 minutes of zone 2 at your normal cadence. Practises sweet-spot power at a climbing cadence. Stay seated and keep the stroke smooth; if your knees complain, raise the cadence.",
+      "sport": "virtual-ride",
+      "author": "ridrs",
+      "license": "CC-BY-SA-4.0",
+      "category": "Low cadence",
+      "tags": ["low-cadence"],
+      "focus": "sweet-spot",
+      "source": {
+        "kind": "builtin",
+        "fileName": "tractor-diesel.template.json"
+      },
+      "steps": [
+        {
+          "kind": "interval",
+          "id": "1",
+          "intensity": "warm-up",
+          "duration": {
+            "kind": "time",
+            "seconds": 600
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 45,
+                "high": 45
+              },
+              "end": {
+                "low": 70,
+                "high": 70
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Roll in."
+            },
+            {
+              "offsetSeconds": 585,
+              "text": "Next: two fast spin-ups to open the legs."
+            }
+          ]
+        },
+        {
+          "kind": "repeat",
+          "id": "2",
+          "until": {
+            "kind": "count",
+            "reps": 2
+          },
+          "steps": [
+            {
+              "kind": "interval",
+              "id": "2.1",
+              "intensity": "interval",
+              "duration": {
+                "kind": "time",
+                "seconds": 60
+              },
+              "effort": {
+                "kind": "target",
+                "primary": {
+                  "unit": "percent-ftp",
+                  "start": {
+                    "low": 100,
+                    "high": 100
+                  }
+                },
+                "secondary": [
+                  {
+                    "unit": "rpm",
+                    "start": {
+                      "low": 110,
+                      "high": 110
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "kind": "interval",
+              "id": "2.2",
+              "intensity": "recovery",
+              "duration": {
+                "kind": "time",
+                "seconds": 90
+              },
+              "effort": {
+                "kind": "target",
+                "primary": {
+                  "unit": "percent-ftp",
+                  "start": {
+                    "low": 50,
+                    "high": 50
+                  }
+                },
+                "secondary": [
+                  {
+                    "unit": "rpm",
+                    "start": {
+                      "low": 85,
+                      "high": 85
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "3",
+          "duration": {
+            "kind": "time",
+            "seconds": 480
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 88,
+                "high": 88
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 60,
+                  "high": 65
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Block 1 of 4: seated, quiet upper body."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "4",
+          "duration": {
+            "kind": "time",
+            "seconds": 240
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 50,
+                "high": 50
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 85,
+                  "high": 95
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Spin out light and quick."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "5",
+          "duration": {
+            "kind": "time",
+            "seconds": 480
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 90,
+                "high": 90
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 60,
+                  "high": 65
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Block 2 of 4: a little more pressure, same cadence."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "6",
+          "duration": {
+            "kind": "time",
+            "seconds": 240
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 50,
+                "high": 50
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 85,
+                  "high": 95
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Spin out light and quick."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "7",
+          "duration": {
+            "kind": "time",
+            "seconds": 480
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 92,
+                "high": 92
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 60,
+                  "high": 65
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Block 3 of 4. Knees complaining? Raise the cadence."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "8",
+          "duration": {
+            "kind": "time",
+            "seconds": 240
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 50,
+                "high": 50
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 85,
+                  "high": 95
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Spin out light and quick."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "9",
+          "duration": {
+            "kind": "time",
+            "seconds": 480
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 94,
+                "high": 94
+              }
+            },
+            "secondary": [
+              {
+                "unit": "rpm",
+                "start": {
+                  "low": 60,
+                  "high": 65
+                }
+              }
+            ]
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Last block. Stay seated."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "10",
+          "duration": {
+            "kind": "time",
+            "seconds": 2160
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 70,
+                "high": 70
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Normal cadence now. Steady zone 2 to the end."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "11",
+          "intensity": "cool-down",
+          "duration": {
+            "kind": "time",
+            "seconds": 300
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 50,
+                "high": 50
+              },
+              "end": {
+                "low": 40,
+                "high": 40
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Spin down."
+            }
+          ]
+        }
+      ]
+    },
+    "vo2max-30-15": {
+      "format": "ridrs-workout",
+      "version": 1,
+      "id": "vo2max-30-15",
+      "name": "VO2max 30/15",
+      "description": "Short intervals after Rønnestad's 30/15 protocol: three sets of thirteen 30-second efforts at 120 % FTP with 15 seconds easy, then 20 minutes of zone 2. The short rests keep oxygen uptake high, so you collect a lot of time near VO2max.",
+      "sport": "virtual-ride",
+      "author": "ridrs",
+      "license": "CC-BY-SA-4.0",
+      "category": "VO2max",
+      "focus": "vo2max",
+      "source": {
+        "kind": "builtin",
+        "fileName": "vo2max-30-15.template.json"
+      },
+      "steps": [
+        {
+          "kind": "interval",
+          "id": "1",
+          "intensity": "warm-up",
+          "duration": {
+            "kind": "time",
+            "seconds": 1200
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 45,
+                "high": 45
+              },
+              "end": {
+                "low": 70,
+                "high": 70
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Roll in."
+            },
+            {
+              "offsetSeconds": 1185,
+              "text": "Next: two openers."
+            }
+          ]
+        },
+        {
+          "kind": "repeat",
+          "id": "2",
+          "until": {
+            "kind": "count",
+            "reps": 2
+          },
+          "steps": [
+            {
+              "kind": "interval",
+              "id": "2.1",
+              "intensity": "interval",
+              "duration": {
+                "kind": "time",
+                "seconds": 30
+              },
+              "effort": {
+                "kind": "target",
+                "primary": {
+                  "unit": "percent-ftp",
+                  "start": {
+                    "low": 110,
+                    "high": 110
+                  }
+                }
+              }
+            },
+            {
+              "kind": "interval",
+              "id": "2.2",
+              "intensity": "recovery",
+              "duration": {
+                "kind": "time",
+                "seconds": 30
+              },
+              "effort": {
+                "kind": "target",
+                "primary": {
+                  "unit": "percent-ftp",
+                  "start": {
+                    "low": 50,
+                    "high": 50
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "3",
+          "duration": {
+            "kind": "time",
+            "seconds": 120
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 50,
+                "high": 50
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Easy."
+            },
+            {
+              "offsetSeconds": 105,
+              "text": "Next: set 1 of 3, 13 × 30/15."
+            }
+          ]
+        },
+        {
+          "kind": "repeat",
+          "id": "4",
+          "until": {
+            "kind": "count",
+            "reps": 13
+          },
+          "steps": [
+            {
+              "kind": "interval",
+              "id": "4.1",
+              "intensity": "interval",
+              "duration": {
+                "kind": "time",
+                "seconds": 30
+              },
+              "effort": {
+                "kind": "target",
+                "primary": {
+                  "unit": "percent-ftp",
+                  "start": {
+                    "low": 120,
+                    "high": 120
+                  }
+                }
+              }
+            },
+            {
+              "kind": "interval",
+              "id": "4.2",
+              "intensity": "recovery",
+              "duration": {
+                "kind": "time",
+                "seconds": 15
+              },
+              "effort": {
+                "kind": "target",
+                "primary": {
+                  "unit": "percent-ftp",
+                  "start": {
+                    "low": 50,
+                    "high": 50
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "5",
+          "duration": {
+            "kind": "time",
+            "seconds": 300
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 50,
+                "high": 50
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Easy."
+            },
+            {
+              "offsetSeconds": 285,
+              "text": "Next: set 2 of 3."
+            }
+          ]
+        },
+        {
+          "kind": "repeat",
+          "id": "6",
+          "until": {
+            "kind": "count",
+            "reps": 13
+          },
+          "steps": [
+            {
+              "kind": "interval",
+              "id": "6.1",
+              "intensity": "interval",
+              "duration": {
+                "kind": "time",
+                "seconds": 30
+              },
+              "effort": {
+                "kind": "target",
+                "primary": {
+                  "unit": "percent-ftp",
+                  "start": {
+                    "low": 120,
+                    "high": 120
+                  }
+                }
+              }
+            },
+            {
+              "kind": "interval",
+              "id": "6.2",
+              "intensity": "recovery",
+              "duration": {
+                "kind": "time",
+                "seconds": 15
+              },
+              "effort": {
+                "kind": "target",
+                "primary": {
+                  "unit": "percent-ftp",
+                  "start": {
+                    "low": 50,
+                    "high": 50
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "7",
+          "duration": {
+            "kind": "time",
+            "seconds": 300
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 50,
+                "high": 50
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Easy."
+            },
+            {
+              "offsetSeconds": 285,
+              "text": "Next: set 3 of 3, the last one."
+            }
+          ]
+        },
+        {
+          "kind": "repeat",
+          "id": "8",
+          "until": {
+            "kind": "count",
+            "reps": 13
+          },
+          "steps": [
+            {
+              "kind": "interval",
+              "id": "8.1",
+              "intensity": "interval",
+              "duration": {
+                "kind": "time",
+                "seconds": 30
+              },
+              "effort": {
+                "kind": "target",
+                "primary": {
+                  "unit": "percent-ftp",
+                  "start": {
+                    "low": 120,
+                    "high": 120
+                  }
+                }
+              }
+            },
+            {
+              "kind": "interval",
+              "id": "8.2",
+              "intensity": "recovery",
+              "duration": {
+                "kind": "time",
+                "seconds": 15
+              },
+              "effort": {
+                "kind": "target",
+                "primary": {
+                  "unit": "percent-ftp",
+                  "start": {
+                    "low": 50,
+                    "high": 50
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "9",
+          "duration": {
+            "kind": "time",
+            "seconds": 300
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 55,
+                "high": 55
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Easy."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "10",
+          "duration": {
+            "kind": "time",
+            "seconds": 1200
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 68,
+                "high": 68
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Zone 2 by heart rate: adjust the power if needed."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "11",
+          "intensity": "cool-down",
+          "duration": {
+            "kind": "time",
+            "seconds": 300
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 50,
+                "high": 50
+              },
+              "end": {
+                "low": 35,
+                "high": 35
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Spin down."
+            }
+          ]
+        }
+      ]
+    },
+    "vo2max-4x4": {
+      "format": "ridrs-workout",
+      "version": 1,
+      "id": "vo2max-4x4",
+      "name": "VO2max 4×4",
+      "description": "Four 4-minute efforts at 115 % FTP with 4 easy minutes between them: the classic VO2max set in under an hour. Aim for even power across all four; the last should be hard, not a fight.",
+      "sport": "virtual-ride",
+      "author": "ridrs",
+      "license": "CC-BY-SA-4.0",
+      "category": "VO2max",
+      "focus": "vo2max",
+      "source": {
+        "kind": "builtin",
+        "fileName": "vo2max-4x4.template.json"
+      },
+      "steps": [
+        {
+          "kind": "interval",
+          "id": "1",
+          "intensity": "warm-up",
+          "duration": {
+            "kind": "time",
+            "seconds": 600
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 45,
+                "high": 45
+              },
+              "end": {
+                "low": 70,
+                "high": 70
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Roll in."
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "2",
+          "duration": {
+            "kind": "time",
+            "seconds": 240
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 65,
+                "high": 65
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Settle in."
+            },
+            {
+              "offsetSeconds": 225,
+              "text": "Next: 4 × 4 minutes. Even pacing across all four."
+            }
+          ]
+        },
+        {
+          "kind": "repeat",
+          "id": "3",
+          "until": {
+            "kind": "count",
+            "reps": 4
+          },
+          "steps": [
+            {
+              "kind": "interval",
+              "id": "3.1",
+              "intensity": "interval",
+              "duration": {
+                "kind": "time",
+                "seconds": 240
+              },
+              "effort": {
+                "kind": "target",
+                "primary": {
+                  "unit": "percent-ftp",
+                  "start": {
+                    "low": 115,
+                    "high": 115
+                  }
+                }
+              }
+            },
+            {
+              "kind": "interval",
+              "id": "3.2",
+              "intensity": "recovery",
+              "duration": {
+                "kind": "time",
+                "seconds": 240
+              },
+              "effort": {
+                "kind": "target",
+                "primary": {
+                  "unit": "percent-ftp",
+                  "start": {
+                    "low": 50,
+                    "high": 50
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "kind": "interval",
+          "id": "4",
+          "intensity": "cool-down",
+          "duration": {
+            "kind": "time",
+            "seconds": 420
+          },
+          "effort": {
+            "kind": "target",
+            "primary": {
+              "unit": "percent-ftp",
+              "start": {
+                "low": 50,
+                "high": 50
+              },
+              "end": {
+                "low": 35,
+                "high": 35
+              }
+            }
+          },
+          "cues": [
+            {
+              "offsetSeconds": 0,
+              "text": "Spin down."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

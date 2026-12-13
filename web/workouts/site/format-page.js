@@ -1,18 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The documentation page of the ridrs workout template format (#format): reference, examples that run (edit the JSON,
-// the chart follows) and an editor with downloads. Every player compiles its text with template-format.js and resolves
-// it with the same engine as the workout pages.
+// the chart follows) and an editor with downloads. Every player compiles its text with the app's template format
+// (@ridrs/workout, ADR 0174) and resolves it with the same resolver as the workout pages and the app.
 import { nominalDuration, resolve, runVariant, simulateResolved } from './lib/dynamic/engine.js';
-import { compileTemplate, formatTime, strategyToFile } from './lib/dynamic/template-format.js';
-import { TEMPLATES } from './lib/dynamic/templates.js';
-import { TEMPLATE_FILES } from './lib/dynamic/templates.js';
-import { toWorkout } from './lib/dynamic/to-workout.js';
+import { TEMPLATE_FILES, TEMPLATES } from './lib/dynamic/templates.js';
+import { compileTemplate, formatTime, strategyToFile, templateWorkout, TEMPLATE_VERSION, workoutOf } from './lib/template.js';
 import { fmtMinutes, rich } from './lib/dynamic/format.js';
 import { PowerChart, zoneLegend } from './chart.js';
 import { getLang, num, t } from './i18n.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const head = { format: 'ridrs-workout-template', version: 1 };
+const head = { format: 'ridrs-workout-template', version: TEMPLATE_VERSION };
 const show = (o) => JSON.stringify({ ...head, ...o }, null, 2);
 
 /** The examples of the page, from the smallest template to optional parts. */
@@ -142,7 +140,7 @@ export function mountFormatPage({ getFtp }) {
       ${fields([['core', 'fmt.s.core'], ['intensity', 'fmt.s.intensity'], ['prefer', 'fmt.s.prefer'], ['rests', 'fmt.s.rests'], ['optional', 'fmt.s.optional']])}
       <p class="prose">${rich(t('fmt.strategy.builtin'))}</p>
       <div class="scroll"><table class="ftable stable"><thead><tr><th>${esc(t('fmt.col.workout'))}</th>${['core', 'intensity', 'prefer', 'rests', 'optional'].map((k) => `<th><code>${k}</code></th>`).join('')}<th></th></tr></thead><tbody>
-        ${TEMPLATES.map((tp, i) => { const s = strategyToFile(tp.strategy); return `<tr><td>${esc(tp.name)}</td>${['core', 'intensity', 'prefer', 'rests', 'optional'].map((k) => `<td><code>${esc(s[k])}</code></td>`).join('')}<td><button type="button" class="link" data-builtin="${i}">${esc(t('fmt.open'))}</button></td></tr>`; }).join('')}
+        ${TEMPLATES.map((tp, i) => { const s = strategyToFile(tp.strategy); return `<tr><td>${esc(templateWorkout(tp).name)}</td>${['core', 'intensity', 'prefer', 'rests', 'optional'].map((k) => `<td><code>${esc(s[k])}</code></td>`).join('')}<td><button type="button" class="link" data-builtin="${i}">${esc(t('fmt.open'))}</button></td></tr>`; }).join('')}
       </tbody></table></div>
       <h3>${esc(t('fmt.resolve.title'))}</h3><p class="prose">${rich(t('fmt.resolve.text'))}</p>
       <h3>${esc(t('fmt.ext.title'))}</h3><p class="prose">${rich(t('fmt.ext.text'))}</p>
@@ -150,7 +148,7 @@ export function mountFormatPage({ getFtp }) {
     <section class="fsec" id="format-editor"><h2>${esc(t('fmt.play.title'))}</h2>
       <div class="actions"><label class="muted small">${esc(t('fmt.play.start'))}
         <select id="fx-start">${ex.map((e, i) => `<option value="e${i}">${esc(t(`fmt.${e.key}.title`))}</option>`).join('')}
-          <optgroup label="${esc(t('fmt.play.builtin'))}">${TEMPLATE_FILES.map((f, i) => `<option value="b${i}">${esc(f.name)}</option>`).join('')}</optgroup></select></label>
+          <optgroup label="${esc(t('fmt.play.builtin'))}">${TEMPLATES.map((tp, i) => `<option value="b${i}">${esc(templateWorkout(tp).name)}</option>`).join('')}</optgroup></select></label>
         <span class="muted small">${esc(t('gen.download'))}</span>
         <button type="button" class="btn" data-dl="json">.json</button><button type="button" class="btn btn-primary" data-dl="zwo">.zwo</button><button type="button" class="btn btn-primary" data-dl="fit">.fit</button>
       </div>
@@ -183,7 +181,9 @@ export function mountFormatPage({ getFtp }) {
     if (b.dataset.dl !== 'json') {
       if (!editor.res) return;
       const E = await import('./lib/exporters.js');
-      const out = (b.dataset.dl === 'zwo' ? E.exportZwo : E.exportFit)(toWorkout(editor.res.steps, { id: name, name: `${editor.template.name} (${formatTime(editor.D)})` }));
+      // The app's workout at this length (ADR 0174), with its cues, named for the file.
+      const workout = workoutOf(editor.template, editor.res, { source: { kind: 'user' } });
+      const out = (b.dataset.dl === 'zwo' ? E.exportZwo : E.exportFit)({ ...workout, id: name, name: `${workout.name} (${formatTime(editor.D)})` });
       if (!out.ok) return;
       data = out.data;
       type = b.dataset.dl === 'fit' ? 'application/vnd.ant.fit' : 'application/xml';

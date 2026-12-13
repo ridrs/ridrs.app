@@ -3,7 +3,7 @@
 import { z } from 'zod';
 import { providerIdSchema } from './data-sources.ts';
 import { defineEvent } from './events.ts';
-import { workoutSchema } from './workout.ts';
+import { templateDurationSchema, workoutSchema } from './workout.ts';
 
 /**
  * Where a ride takes place: the landscape that shows it and, within that world, the route. A ride
@@ -40,9 +40,13 @@ export const rideWorkoutSchema = z
       .object({ provider: providerIdSchema, id: z.string().min(1) })
       .strict()
       .optional(),
-    /** The library workout it is. */
+    /** The library workout it is; for a template, at the length chosen (ADR 0174). */
     library: z
-      .object({ from: providerIdSchema, workoutId: z.string().min(1) })
+      .object({
+        from: providerIdSchema,
+        workoutId: z.string().min(1),
+        durationSeconds: templateDurationSchema.optional(),
+      })
       .strict()
       .optional(),
   })

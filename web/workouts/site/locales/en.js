@@ -59,7 +59,7 @@ export default {
   'fmt.units.range': 'Range of a time or a count. The nominal value must lie inside.',
   'fmt.file.title': 'The file',
   'fmt.f.format': 'Always "ridrs-workout-template".',
-  'fmt.f.version': 'Version of the format: 1.',
+  'fmt.f.version': 'Version of the format: 2. Files of version 1 are still read.',
   'fmt.f.name': 'Name of the workout. Required.',
   'fmt.f.id': 'Short id of letters, digits and dashes; made from the name when missing.',
   'fmt.f.meta': 'Free text: what it is, who made it, its licence (for example "CC-BY-SA-4.0"), a group.',

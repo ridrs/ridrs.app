@@ -22,7 +22,7 @@
 ## How ridrs Solves It
 
 - **Kuipers' interpolation** (1985): the step before plus the increment × the share of the current step held. It rises with time alone, so it is the live value and the result alike; × 0.75 gives the FTP, as Zwift, TrainerRoad, Rouvy and Garmin take it.
-- **A workout and a script**: the workout is marked as a test (`test` in the format, ADR 0173). Its steps stay an ordinary workout that every format exports; the mark tells ridrs where the ramp begins and how to ride it.
+- **A workout and a script**: the workout is marked as a test (`test` in the format, ADR 0173). Its steps stay an ordinary workout that every format exports; the mark tells ridrs where the ramp begins and how to ride it. The built-in test is a [workout template](../formats/ridrs-workout-template-v2.md) like the other built-in workouts: its ramp is one `ramp` block and the mark a `script` on it ([ADR 0174](../decisions/0174-workout-templates-with-a-chosen-duration.md)); it has one length, so it offers no duration.
 - **The ramp is in watts, started from the FTP**: 20 W per minute for everyone; it starts at half the FTP and no lower than 12 steps below the expected maximal power, so it lasts 7 to 12 minutes. The warm-up and the openers follow the FTP.
 - **The workout player ends the ramp** when the workout would halt (ADR 0113) or after 5 s below 80 % of the target, and goes on with the cool-down at once: on the bus, so a replay ends it at the same second. The time below the target is taken out of the result.
 - The tile shows the estimate from 75 % of the rider's FTP on: in the first steps it would show a number far below theirs.

@@ -1,0 +1,76 @@
+{
+  "format": "ridrs-workout-template",
+  "version": 2,
+  "id": "sweet-spot-3x12",
+  "name": "Sweet Spot {reps:ss}×{min:ss}",
+  "description": "The short classic: three 12-minute blocks at 90 % FTP with 4 easy minutes between them. Hard but sustainable; a lot of aerobic work for an hour.",
+  "sport": "virtual-ride",
+  "author": "ridrs",
+  "license": "CC-BY-SA-4.0",
+  "category": "Sweet spot",
+  "focus": "sweet-spot",
+  "recovery": 2,
+  "duration": {
+    "range": "45m..2h5m",
+    "step": "5m"
+  },
+  "strategy": {
+    "core": 0.5,
+    "intensity": 0.5,
+    "prefer": "balanced",
+    "rests": "fixed",
+    "optional": "late"
+  },
+  "blocks": [
+    {
+      "type": "warmup",
+      "time": "10m",
+      "power": "50%..75%",
+      "range": "7m..20m",
+      "cues": [
+        {
+          "text": "Roll in."
+        },
+        {
+          "at": "end-15s",
+          "text": "Next: {reps:ss} × {min:ss} minutes. Hard, but sustainable."
+        }
+      ]
+    },
+    {
+      "type": "intervals",
+      "id": "ss",
+      "repeat": 3,
+      "repeatRange": "2..5",
+      "steps": [
+        {
+          "time": "12m",
+          "power": "90%",
+          "intensity": "interval"
+        }
+      ],
+      "rest": {
+        "time": "4m",
+        "power": "55%",
+        "intensity": "recovery"
+      },
+      "restRange": "3m..5m",
+      "stretch": "8m..20m",
+      "adjust": {
+        "up": "4%",
+        "max": "94%"
+      }
+    },
+    {
+      "type": "cooldown",
+      "time": "5m",
+      "power": "65%..45%",
+      "range": "3m..15m",
+      "cues": [
+        {
+          "text": "Spin down."
+        }
+      ]
+    }
+  ]
+}

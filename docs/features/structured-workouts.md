@@ -6,7 +6,7 @@
 
 - **Workouts from anywhere.** ridrs imports ZWO, ERG, MRC, FIT, TCX and intervals.icu workouts, by drag and drop or from the intervals.icu plan, and exports them to the same formats.
 - **Nothing is lost on the way.** A workout in watts stays in watts, a zone target stays a zone, a range stays a range and a ramp stays a ramp. Exporting to the format it came from gives back what the source held.
-- **A built-in catalogue** of 16 workouts, from recovery to VO2max and openers, licensed CC-BY-SA-4.0. The rider's own workouts live beside them, made in an editor with a live chart: the steps as a compact tree with blocks inside blocks, the selected step or block edited beside it, walked and rearranged by mouse or keyboard ([ADR 0151](../decisions/0151-workout-editor-tree-and-inspector.md)).
+- **A built-in catalogue** of 17 workouts, from recovery to VO2max and openers and an FTP ramp test, licensed CC-BY-SA-4.0. Each is a template: in the briefing and in its details the rider chooses its **duration** in 5-minute steps within its recommended range (Enter on the row "Duration", then Up and Down), and the name, the chart, the numbers and the cues follow; at its usual length it is the workout it always was ([ADR 0174](../decisions/0174-workout-templates-with-a-chosen-duration.md)). The rider's own workouts live beside them, made in an editor with a live chart: the steps as a compact tree with blocks inside blocks, the selected step or block edited beside it, walked and rearranged by mouse or keyboard ([ADR 0151](../decisions/0151-workout-editor-tree-and-inspector.md)).
 - **ERG that knows the workout.** The trainer holds each step's target. A ramp ramps, % FTP and zones become watts from the athlete profile of the moment the ride starts.
 - **A workout that waits.** A rider who stops pedalling in ERG, to drink or because the interval was too hard, is not left facing a wall of resistance. The workout halts, the trainer lets go, and a countdown eases back into the step.
 - **An FTP test that shows its result while you ride.** A workout marked as a ramp test is a workout and a script: the HUD shows the FTP the rider would have if they stopped now, and the moment the rider can no longer hold the step, the cool-down begins ([the FTP test](ftp-test.md)).
@@ -30,7 +30,7 @@
 - **No conversion on import.** Targets keep their unit. % FTP and zones are resolved only when a ride starts, with the athlete profile of that moment, and enter the ride as an input. An export converts only where the target format cannot express a unit, and always says so.
 - **Pure codecs.** Every importer and exporter is a pure function in `@ridrs/workout`, headless and without I/O. ZWO and TCX use `fast-xml-parser`; ERG, MRC and the intervals.icu text have own parsers; FIT has an own decoder and encoder.
 - **Stable step ids,** by path (`1`, `2.1`) unless the source has its own, so the editor, the player and the calendar sync refer to the same step.
-- **One catalogue pipeline.** `pnpm workouts:convert` writes the built-in workouts from their sources with the same importers as the rider's import, and a test fails when a canonical file does not match its source ([ADR 0086](../decisions/0086-built-in-workout-catalogue.md)).
+- **One template per workout.** The built-in workouts are [workout templates](../formats/ridrs-workout-template-v2.md), the same files the ridrs Workouts website shows; the app resolves them into the canonical format before a ride, and a test vector holds every one at its usual length ([ADR 0086](../decisions/0086-built-in-workout-catalogue.md), [ADR 0174](../decisions/0174-workout-templates-with-a-chosen-duration.md)).
 
 **The player derives the targets** ([ADR 0088](../decisions/0088-workout-player-derives-the-target-power.md)):
 - `workout-player` computes the target power at every whole second of ridden time from the ride's workout and clock. The targets are derived events, not inputs, so a replay recomputes and compares them, and a continued ride computes them again from the same step.
@@ -71,6 +71,7 @@ In the native app: open a workout from the Workouts section of the Training area
   - [ADR 0082](../decisions/0082-zones-in-the-athlete-profile.md): zones in the athlete profile;
   - [ADR 0084](../decisions/0084-own-fit-decoder.md): the FIT decoder;
   - [ADR 0086](../decisions/0086-built-in-workout-catalogue.md): the built-in catalogue;
+  - [ADR 0174](../decisions/0174-workout-templates-with-a-chosen-duration.md): the built-in workouts as templates with a chosen duration;
   - [ADR 0087](../decisions/0087-calendar-sync-with-content-intervals-icu.md): planned workouts on intervals.icu;
   - [ADR 0088](../decisions/0088-workout-player-derives-the-target-power.md): the player;
   - [ADR 0113](../decisions/0113-the-workout-halts-while-the-rider-cannot-hold-its-target.md): the halt;

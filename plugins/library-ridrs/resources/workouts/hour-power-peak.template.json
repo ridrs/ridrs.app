@@ -1,0 +1,193 @@
+{
+  "format": "ridrs-workout-template",
+  "version": 2,
+  "id": "hour-power-peak",
+  "name": "Hour Power Peak",
+  "description": "75 minutes without a break between 87 and 98 % FTP (about 92 % on average), with the cadence changing from 80 to 100 rpm. Long sustained work near threshold, as on a long climb or in a time trial; the gear changes keep it from going stale.",
+  "sport": "virtual-ride",
+  "author": "ridrs",
+  "license": "CC-BY-SA-4.0",
+  "category": "Threshold",
+  "focus": "threshold",
+  "recovery": 3,
+  "duration": {
+    "range": "55m..2h15m",
+    "step": "5m"
+  },
+  "strategy": {
+    "core": 0.3,
+    "intensity": 0.5,
+    "prefer": "length",
+    "rests": "fixed",
+    "optional": "late"
+  },
+  "blocks": [
+    {
+      "type": "warmup",
+      "time": "10m",
+      "power": "50%..70%",
+      "range": "7m..15m",
+      "cues": [
+        {
+          "text": "Roll in."
+        }
+      ]
+    },
+    {
+      "type": "easy",
+      "time": "5m",
+      "power": "60%",
+      "range": "2m..7m",
+      "cues": [
+        {
+          "text": "Easy. {reps:openers|Word} short openers next.",
+          "when": "openers",
+          "otherwise": "Easy."
+        }
+      ]
+    },
+    {
+      "type": "fixed",
+      "id": "openers",
+      "optional": true,
+      "repeat": 3,
+      "steps": [
+        {
+          "time": "30s",
+          "power": "105%",
+          "cadence": "100",
+          "intensity": "interval"
+        },
+        {
+          "time": "1m30s",
+          "power": "50%",
+          "cadence": "85",
+          "intensity": "recovery"
+        }
+      ]
+    },
+    {
+      "type": "easy",
+      "time": "2m",
+      "power": "50%",
+      "range": "1m..3m",
+      "cues": [
+        {
+          "text": "Easy. Next: {total:hour} minutes, no break."
+        },
+        {
+          "at": "end-15s",
+          "text": "Start controlled."
+        }
+      ]
+    },
+    {
+      "type": "intervals",
+      "id": "hour",
+      "repeat": 1,
+      "steps": [
+        {
+          "time": "10m",
+          "power": "90%",
+          "cadence": "85",
+          "cues": [
+            {
+              "text": "1 of 8: find the rhythm."
+            }
+          ]
+        },
+        {
+          "time": "8m",
+          "power": "95%",
+          "cadence": "92",
+          "cues": [
+            {
+              "text": "2 of 8: first surge, cadence up."
+            }
+          ]
+        },
+        {
+          "time": "12m",
+          "power": "88%",
+          "cadence": "80",
+          "cues": [
+            {
+              "text": "3 of 8: heavier gear. Keep it above 80 rpm."
+            }
+          ]
+        },
+        {
+          "time": "7m",
+          "power": "97%",
+          "cadence": "100",
+          "cues": [
+            {
+              "text": "4 of 8: high cadence, same smooth pressure."
+            }
+          ]
+        },
+        {
+          "time": "15m",
+          "power": "91%",
+          "cadence": "85",
+          "cues": [
+            {
+              "text": "5 of 8: the long one. Steady, no spikes."
+            },
+            {
+              "at": "50%",
+              "text": "Halfway."
+            }
+          ]
+        },
+        {
+          "time": "9m",
+          "power": "93%",
+          "cadence": "82",
+          "cues": [
+            {
+              "text": "6 of 8: heavy gear again."
+            }
+          ]
+        },
+        {
+          "time": "6m",
+          "power": "98%",
+          "cadence": "95",
+          "cues": [
+            {
+              "text": "7 of 8: the hardest section."
+            }
+          ]
+        },
+        {
+          "time": "8m",
+          "power": "87%",
+          "cadence": "88",
+          "cues": [
+            {
+              "text": "Last section. A touch easier; hold it to the end."
+            }
+          ]
+        }
+      ],
+      "stretch": "4m..15m",
+      "stretchStep": "30s",
+      "adjust": {
+        "up": "5%",
+        "max": "105%"
+      }
+    },
+    {
+      "type": "cooldown",
+      "time": "10m",
+      "power": "50%..35%",
+      "range": "3m..15m",
+      "cues": [
+        {
+          "text": "Done. {total:hour} minutes near threshold."
+        }
+      ]
+    }
+  ]
+}

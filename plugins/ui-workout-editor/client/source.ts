@@ -13,7 +13,7 @@ import {
   type Workout,
   type WorkoutEditorSubject,
 } from '@ridrs/contracts';
-import type { WorkoutAthlete } from '@ridrs/workout';
+import { type WorkoutAthlete, workoutAtLength } from '@ridrs/workout';
 
 /** The library the editor saves to (structured-workouts.md, section 12). */
 export const OWN_LIBRARY = 'ridrs';
@@ -57,8 +57,10 @@ export function startingWorkout(
     const pending = !library || (library.data === undefined && library.status === 'loading');
     return pending ? { state: 'loading' } : { state: 'missing' };
   }
-  const workout = entry.workout ?? fromEntry(entry);
-  if (subject.kind === 'edit') return { state: 'ready', workout };
+  const whole = entry.workout ?? fromEntry(entry);
+  if (subject.kind === 'edit') return { state: 'ready', workout: whole };
+  // A template is copied at the length chosen for it (ADR 0174).
+  const workout = workoutAtLength(entry.template, subject.durationSeconds, whole);
   const { declared: _declared, ...rest } = workout;
   return {
     state: 'ready',

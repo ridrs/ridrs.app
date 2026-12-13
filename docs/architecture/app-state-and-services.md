@@ -86,6 +86,8 @@ A data type that several providers can offer is defined with `defineDataType(id,
 
 The chosen profile enters a ride as an input, like the garage's bicycle: the owner of `data.source` accepts `athlete.profile-changed { provider, ftp?, weight? }` once all plugins have started (`core.host.started`) and after every change of the chosen profile, and again when a ride finishes; `activity-session` freezes it for a new session as `activity.athlete`, and `physics-rider` takes the frozen weight (origin `profile`) ([recording-and-replay.md](recording-and-replay.md)).
 
+**Workout templates (ADR 0174).** The `ridrs` library (`library-ridrs`) holds each built-in workout once: `training.library` carries the workout at its usual length in `workout` and its [template](../formats/ridrs-workout-template-v2.md) in `template`. A length chosen for it is app state beside the pick: `durationSeconds` on the briefing's library pick (`ride.briefing`), on the dragged workout of the next ride and on the editor's copy. The UI resolves the template at that length with `@ridrs/workout` (`workoutAtLength`) and hands the ride an ordinary workout v1, with `library.durationSeconds` on `activity.start-requested`; a replay needs neither the library nor the template.
+
 ## What lives where
 
 | Thing | Channel |

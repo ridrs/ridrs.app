@@ -1,0 +1,105 @@
+{
+  "format": "ridrs-workout-template",
+  "version": 2,
+  "id": "lactate-shuttle",
+  "name": "Over-Unders {sets:ou}×{setmin:ou}",
+  "description": "Over-unders: four 12-minute sets alternating 2 minutes at 90 % FTP and 1 minute at 110 %, with 5 easy minutes between sets. You hold a hard pace while recovering from surges above threshold, which is what a race asks of you.",
+  "sport": "virtual-ride",
+  "author": "ridrs",
+  "license": "CC-BY-SA-4.0",
+  "category": "Over-unders",
+  "focus": "threshold",
+  "recovery": 3,
+  "duration": {
+    "range": "50m..2h",
+    "step": "5m"
+  },
+  "strategy": {
+    "core": 0.5,
+    "intensity": 0,
+    "prefer": "reps",
+    "rests": "fixed",
+    "optional": "late"
+  },
+  "blocks": [
+    {
+      "type": "warmup",
+      "time": "15m",
+      "power": "40%..75%",
+      "range": "7m..20m",
+      "cues": [
+        {
+          "text": "Roll in."
+        }
+      ]
+    },
+    {
+      "type": "easy",
+      "time": "2m",
+      "power": "50%",
+      "range": "1m..3m",
+      "cues": [
+        {
+          "text": "Next: {sets:ou} sets of over-unders."
+        }
+      ]
+    },
+    {
+      "type": "intervals",
+      "id": "ou",
+      "sets": 4,
+      "setsRange": "2..6",
+      "repeat": 4,
+      "repeatRange": "3..5",
+      "steps": [
+        {
+          "time": "2m",
+          "power": "90%",
+          "cadence": "95",
+          "cues": [
+            {
+              "text": "Under.",
+              "first": "Set {set} of {sets}. Under: let the breathing settle."
+            }
+          ]
+        },
+        {
+          "time": "1m",
+          "power": "110%",
+          "cadence": "105",
+          "cues": [
+            {
+              "text": "Over.",
+              "first": "Over: cadence up, push through.",
+              "last": "Last over of the set.",
+              "final": "Last over."
+            }
+          ]
+        }
+      ],
+      "setRest": {
+        "time": "5m",
+        "power": "50%",
+        "cues": [
+          {
+            "text": "Easy."
+          }
+        ]
+      },
+      "adjust": {
+        "up": "3%"
+      }
+    },
+    {
+      "type": "cooldown",
+      "time": "10m",
+      "power": "50%..35%",
+      "range": "3m..15m",
+      "cues": [
+        {
+          "text": "Spin down."
+        }
+      ]
+    }
+  ]
+}

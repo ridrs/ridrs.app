@@ -5,7 +5,7 @@ import { readFile, writeFile, mkdir, rm, cp, stat } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { toCatalogEntry, toVideoTimeline, validTrack } from './lib/convert.mjs';
-import { bundleExporters } from './exporters.mjs';
+import { bundleExporters, bundleTemplates } from './exporters.mjs';
 import { vendorFonts } from '../../scenic/scripts/lib/fonts.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -33,6 +33,7 @@ await rm(join(root, 'dist'), { recursive: true, force: true });
 await mkdir(join(out, 'v'), { recursive: true });
 await cp(join(root, 'site'), out, { recursive: true });
 await bundleExporters(join(out, 'lib', 'exporters.js'));
+await bundleTemplates(join(out, 'lib', 'template.js'));
 
 // The ridrs typefaces, self-hosted the same way as Scenic (shared helper, fonts from this site's node_modules).
 vendorFonts(root, out);

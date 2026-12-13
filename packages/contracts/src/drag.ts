@@ -28,6 +28,8 @@ export const draggedWorkoutSchema = z.discriminatedUnion('kind', [
       from: providerIdSchema,
       workoutId: z.string().min(1),
       name: z.string().min(1),
+      /** The length chosen for a template (ADR 0174); absent: its usual length. */
+      durationSeconds: z.number().int().positive().optional(),
     })
     .strict(),
   z

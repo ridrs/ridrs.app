@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { defineState } from './app-state.ts';
 import { defineDataType, providerIdSchema } from './data-sources.ts';
 import { defineService } from './services.ts';
-import { workoutSchema, workoutStepSchema } from './workout.ts';
+import { workoutSchema, workoutStepSchema, workoutTemplateFileSchema } from './workout.ts';
 
 /**
  * The rider's planning services (ADR 0048): their account, their uploads and the planned workouts
@@ -108,7 +108,12 @@ export type PlannedWorkout = z.infer<typeof plannedWorkoutSchema>;
  */
 export const libraryWorkoutSchema = plannedWorkoutSchema
   .omit({ date: true, library: true })
-  .extend({ folder: z.string().optional(), workout: workoutSchema.optional() })
+  .extend({
+    folder: z.string().optional(),
+    workout: workoutSchema.optional(),
+    /** The template the workout is at its usual length (ADR 0174): it can be ridden at other lengths. */
+    template: workoutTemplateFileSchema.optional(),
+  })
   .strict();
 export type LibraryWorkout = z.infer<typeof libraryWorkoutSchema>;
 

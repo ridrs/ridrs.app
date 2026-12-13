@@ -1,0 +1,149 @@
+{
+  "format": "ridrs-workout-template",
+  "version": 2,
+  "id": "oxygen-thief",
+  "name": "Oxygen Thief {reps:reps}×{min:reps}",
+  "description": "Seven 4-minute VO2max efforts that start with 45 seconds at 135 % FTP, then hold 115 %. The fast start raises oxygen uptake sooner, so more of each rep is spent near VO2max. 3½ easy minutes between reps, zone 2 to finish.",
+  "sport": "virtual-ride",
+  "author": "ridrs",
+  "license": "CC-BY-SA-4.0",
+  "category": "VO2max",
+  "focus": "vo2max",
+  "recovery": 3,
+  "duration": {
+    "range": "40m..1h50m",
+    "step": "5m"
+  },
+  "strategy": {
+    "core": 0.7,
+    "intensity": 0,
+    "prefer": "balanced",
+    "rests": "scaled",
+    "optional": "early"
+  },
+  "blocks": [
+    {
+      "type": "warmup",
+      "time": "15m",
+      "power": "50%..75%",
+      "range": "7m..20m",
+      "cues": [
+        {
+          "text": "Roll in."
+        }
+      ]
+    },
+    {
+      "type": "easy",
+      "time": "2m",
+      "power": "50%",
+      "range": "1m..3m",
+      "cues": [
+        {
+          "text": "Next: {reps:openers|word} short openers.",
+          "when": "openers"
+        }
+      ]
+    },
+    {
+      "type": "fixed",
+      "id": "openers",
+      "optional": true,
+      "repeat": 3,
+      "steps": [
+        {
+          "time": "15s",
+          "power": "150%",
+          "cadence": "110",
+          "intensity": "interval"
+        },
+        {
+          "time": "45s",
+          "power": "50%",
+          "intensity": "recovery"
+        }
+      ]
+    },
+    {
+      "type": "easy",
+      "time": "2m",
+      "power": "50%",
+      "range": "1m..3m",
+      "cues": [
+        {
+          "text": "Easy. Next: {reps:reps} × {min:reps} minutes, each with a hard start."
+        }
+      ]
+    },
+    {
+      "type": "intervals",
+      "id": "reps",
+      "repeat": 7,
+      "repeatRange": "4..8",
+      "steps": [
+        {
+          "time": "45s",
+          "power": "135%",
+          "cadence": "100..110",
+          "cues": [
+            {
+              "text": "Rep {rep} of {reps}: hard start, 45 seconds.",
+              "last": "Last rep: hard start, 45 seconds."
+            }
+          ]
+        },
+        {
+          "time": "3m15s",
+          "power": "115%",
+          "cadence": "95..105",
+          "cues": [
+            {
+              "text": "Settle in. If you fade, take 5 % off; don't stop."
+            }
+          ]
+        }
+      ],
+      "rest": {
+        "time": "3m30s",
+        "power": "50%",
+        "cues": [
+          {
+            "text": "Easy."
+          }
+        ]
+      },
+      "restRange": "2m30s..4m",
+      "stretch": "2m15s..4m15s",
+      "stretchStep": "15s",
+      "stretchSteps": [
+        1
+      ],
+      "adjust": {
+        "up": "6%"
+      }
+    },
+    {
+      "type": "endurance",
+      "time": "15m",
+      "power": "68%",
+      "range": "5m..30m",
+      "optional": true,
+      "cues": [
+        {
+          "text": "Zone 2 to finish. Smooth pedalling."
+        }
+      ]
+    },
+    {
+      "type": "cooldown",
+      "time": "5m",
+      "power": "50%..35%",
+      "range": "3m..10m",
+      "cues": [
+        {
+          "text": "Spin down. {reps:reps|Word} done."
+        }
+      ]
+    }
+  ]
+}
