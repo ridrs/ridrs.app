@@ -4,7 +4,7 @@
 
 ## What riders see
 
-Time, distance and speed stay put. Look left for the workout plan and right for the route. Look just below the ride facts for the next adjustment or the crest ahead.
+The three [chosen ride facts](hud-settings.md) stay put. They start as time, distance and speed. Look left for the workout plan and right for the route. Look just below the ride facts for the next adjustment or the crest ahead.
 
 | Situation | What to look for |
 |---|---|

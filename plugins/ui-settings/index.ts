@@ -2,6 +2,11 @@
 
 import {
   APP_LANGUAGE_KEY,
+  DEFAULT_HUD,
+  HUD_KEY,
+  hudSettingsSchema,
+  hudSettingsSetService,
+  hudSettingsState,
   activityStateChangedEvent,
   CONTROLLER_BINDINGS_KEY,
   controllerBindingsSchema,
@@ -221,6 +226,19 @@ export default definePlugin({
       await catchUpKept
         .write({ enabled })
         .catch((error: unknown) => ctx.logger.warn(`Could not keep the catch-up assist: ${String(error)}`));
+      return {};
+    });
+
+    // Display preferences never enter the ride recording. The settings store orders writes.
+    const hud = ctx.settings.user({ name: 'hud', version: 1, schema: hudSettingsSchema });
+    const display = await hud.read();
+    ctx.state.set(hudSettingsState, HUD_KEY, display ?? DEFAULT_HUD);
+    ctx.services.provide(hudSettingsSetService, async (patch) => {
+      const current = ctx.state.entries(hudSettingsState).get(HUD_KEY) ?? DEFAULT_HUD;
+      const settings = hudSettingsSchema.parse({ ...current, ...patch });
+      ctx.state.set(hudSettingsState, HUD_KEY, settings);
+      await hud.write(settings)
+        .catch((error: unknown) => ctx.logger.warn(`Could not keep HUD settings: ${String(error)}`));
       return {};
     });
 

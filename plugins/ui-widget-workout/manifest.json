@@ -39,6 +39,7 @@
     },
     "state": [
       "app.language",
+      "hud.settings",
       "athlete.profile",
       "data.source"
     ]

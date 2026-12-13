@@ -5,6 +5,9 @@ import {
   activityStateChangedEvent,
   athleteProfileState,
   DEFAULT_PROVIDER,
+  DEFAULT_HUD,
+  HUD_KEY,
+  hudSettingsState,
   dataSourceState,
   WORKOUT_INTENSITY,
   type Workout,
@@ -272,14 +275,14 @@ const WORKOUT_CSS = `
   display: flex; flex-direction: column; gap: 0; }
 .wk-block .wk-list { margin: 0; border-top: 0; }
 .wk-block-item { list-style: none; margin: 0; padding: 0; }
-/* Repeat block: 1 level deep, flush right edge, continuous 6 px spine bar on the left. */
+/* Repeat block: up to two levels deep, flush right edge, continuous 6 px spine bar on the left. */
 .wk-block { position: relative; padding: 0 0 0 8px;
   background: rgb(13 25 45 / .45); display: flex; flex-direction: column; gap: 0; }
 .wk-block[data-state="done"] { opacity: .45; }
-.wk-block[data-state="done"] .wk-step[data-state="done"] { opacity: 1; }
+.wk-block[data-state="done"] .wk-block, .wk-block[data-state="done"] .wk-step[data-state="done"] { opacity: 1; }
 .wk-block-spine { position: absolute; left: 0; top: 1px; bottom: 1px; width: 6px; border-radius: 2px;
   background: linear-gradient(180deg, #64748b, #475569); pointer-events: none; }
-.wk-block[data-state="active"] .wk-block-spine {
+.wk-block[data-state="active"] > .wk-block-spine {
   background: linear-gradient(180deg, #fbbf24, #f59e0b);
   box-shadow: 0 0 10px rgb(245 158 11 / .3); }
 .wk-block-head { display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -514,15 +517,11 @@ function EntryItem({
           </span>
         </div>
         <ol className="wk-list">
-          {entry.steps.map(({ segment, state }) => (
-            <StepRow
-              key={segment.index}
-              step={stepView(segment, ftp)}
-              state={state}
-              zone={zones[segment.index]}
-              zoneCount={zoneCount}
-              {...(segment === current && live ? { live } : {})}
-              text={text}
+          {entry.steps.map((child) => (
+            <EntryItem
+              key={child.kind === 'step' ? child.segment.index : child.id}
+              entry={child} ftp={ftp} zones={zones} zoneCount={zoneCount}
+              current={current} live={live} progress={progress} text={text}
             />
           ))}
         </ol>
@@ -557,6 +556,7 @@ function useSkipStepKey(ctx: UiContext, active: boolean): void {
 
 function WorkoutView({ ctx }: { readonly ctx: UiContext }) {
   const text = useMessages(ctx, messages);
+  const hud = useStateEntries(ctx, hudSettingsState).get(HUD_KEY) ?? DEFAULT_HUD;
   const { ride, ftp, rowRef, step, finished, elapsed, paused, halt, intensity } = useWorkoutRide(ctx);
   useSkipStepKey(ctx, ride !== undefined && !finished);
   const powerZones = usePowerZones(ctx);
@@ -583,7 +583,7 @@ function WorkoutView({ ctx }: { readonly ctx: UiContext }) {
   const { segments } = timeline;
   const current: TimelineSegment | undefined = finished || !step ? undefined : segments[step.index];
   const at = finished ? segments.length : current ? current.index + 1 : 0;
-  const shown = finished ? [] : workoutEntries(segments, current?.index, WINDOW_LINES);
+  const shown = finished ? [] : workoutEntries(segments, current?.index, WINDOW_LINES, hud.repeatDepth);
 
   const currentZone = current ? zones[current.index] : undefined;
   const timed = current?.duration.kind === 'time';
@@ -596,7 +596,7 @@ function WorkoutView({ ctx }: { readonly ctx: UiContext }) {
         remaining,
         percent: timed && current.durationSeconds > 0 ? Math.round((inStep / current.durationSeconds) * 100) : 0,
         // While a song plays, the song counts (ADR 0115): the widget does not count over it.
-        countdown: timeline.music.some(
+        countdown: !hud.countdown || timeline.music.some(
           (song) => current.startSeconds < song.repeatEndSeconds && current.startSeconds + current.durationSeconds > song.startSeconds,
         )
           ? undefined

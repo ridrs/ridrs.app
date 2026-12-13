@@ -251,33 +251,25 @@ export function inkOn(hex: string): string {
   return (luminance + 0.05) / 0.056 >= 0.96 / (luminance + 0.05) ? '#0b1220' : '#f2f5fa';
 }
 
-/** A step inside the list or inside a 1-level repeat block. */
-export interface StepEntryRow {
+interface StepEntryRow {
+  readonly kind: 'step';
   readonly segment: TimelineSegment;
   readonly state: 'done' | 'current' | 'coming';
 }
 
-/**
- * One top-level entry of the HUD workout list: either a standalone step, or a 1-level repeat block
- * (outer repeats that wrap inner repeats are unwrapped so blocks nest at most one level deep).
- */
-export type WorkoutEntry =
-  | {
-      readonly kind: 'step';
-      readonly segment: TimelineSegment;
-      readonly state: 'done' | 'current' | 'coming';
-    }
-  | {
-      readonly kind: 'repeat';
-      readonly id: string;
-      readonly state: 'done' | 'active' | 'coming';
-      readonly count: number | undefined;
-      readonly round: number | undefined;
-      readonly durationSeconds: number;
-      readonly endSeconds: number;
-      /** One round's steps (the last ridden round once `state === 'done'`). */
-      readonly steps: readonly StepEntryRow[];
-    };
+interface RepeatRow<T> {
+  readonly kind: 'repeat';
+  readonly id: string;
+  readonly state: 'done' | 'active' | 'coming';
+  readonly count: number | undefined;
+  readonly round: number | undefined;
+  readonly durationSeconds: number;
+  readonly endSeconds: number;
+  /** One round, including its grouped children. Finished blocks show the last round. */
+  readonly steps: readonly T[];
+}
+
+export type WorkoutEntry = StepEntryRow | RepeatRow<WorkoutEntry>;
 
 /** "3/5" while riding a repeat, "5×" before or after it ("↻" without a fixed count). */
 export function repeatLabel(count: number | undefined, round: number | undefined): string {
@@ -286,40 +278,42 @@ export function repeatLabel(count: number | undefined, round: number | undefined
 }
 
 interface RawBlock {
+  readonly index?: number;
   readonly key?: string;
   readonly count?: number;
   readonly rounds: TimelineSegment[][];
 }
 
-function groupBlocks(segments: readonly TimelineSegment[]): RawBlock[] {
-  const outerIds = new Set<string>();
-  for (const segment of segments) {
-    for (let index = 0; index + 1 < segment.repeats.length; index++) {
-      const outer = segment.repeats[index];
-      if (outer) outerIds.add(outer.repeatId);
+/** Hide repeat headers above the requested depth, counted from the leaves.
+ * Keep the unwrapped ancestors in the key so consecutive rounds never merge. */
+function groupBlocks(segments: readonly TimelineSegment[], depth: number, start = 0): RawBlock[] {
+  const unwrapped = new Set<string>();
+  for (const { repeats } of segments) {
+    for (let i = start; i + depth < repeats.length; i++) {
+      const position = repeats[i];
+      if (position) unwrapped.add(position.repeatId);
     }
   }
 
   const blocks: RawBlock[] = [];
   for (const segment of segments) {
-    const leaf = segment.repeats.at(-1);
-    if (!leaf || outerIds.has(leaf.repeatId)) {
+    const index = segment.repeats.findIndex((r, i) => i >= start && !unwrapped.has(r.repeatId));
+    const repeat = segment.repeats[index];
+    if (!repeat) {
       blocks.push({ rounds: [[segment]] });
       continue;
     }
-    const prefix = segment.repeats
-      .slice(0, -1)
-      .map((position) => `${position.repeatId}:${position.iteration}`)
-      .join('/');
-    const key = `${prefix}#${leaf.repeatId}`;
+    const prefix = segment.repeats.slice(0, index)
+      .map((position) => `${position.repeatId}:${position.iteration}`).join('/');
+    const key = `${prefix}#${repeat.repeatId}`;
     const last = blocks.at(-1);
     if (last?.key === key) {
-      if (last.rounds.length < leaf.iteration) last.rounds.push([]);
+      if (last.rounds.length < repeat.iteration) last.rounds.push([]);
       last.rounds.at(-1)?.push(segment);
     } else {
       blocks.push({
-        key,
-        ...(leaf.count === undefined ? {} : { count: leaf.count }),
+        key, index,
+        ...(repeat.count === undefined ? {} : { count: repeat.count }),
         rounds: [[segment]],
       });
     }
@@ -335,86 +329,62 @@ function blockTiming(block: RawBlock): { readonly durationSeconds: number; reado
   return { durationSeconds: endSeconds - first.startSeconds, endSeconds };
 }
 
-/**
- * Builds the HUD workout list with outer repeats unwrapped and innermost repeats shown as 1-level
- * blocks: one completed entry before the active one, the active entry, and upcoming entries up to
- * `windowLines`; near the end of the workout, earlier completed entries are prepended so the list
- * does not collapse to a couple of rows.
- */
+/** The active entry, its predecessor and a window of upcoming entries. Backfill at the end. */
 export function workoutEntries(
-  segments: readonly TimelineSegment[],
-  current: number | undefined,
-  windowLines: number,
+  segments: readonly TimelineSegment[], current: number | undefined, windowLines: number,
+): readonly (StepEntryRow | RepeatRow<StepEntryRow>)[];
+export function workoutEntries(
+  segments: readonly TimelineSegment[], current: number | undefined, windowLines: number, depth: 0 | 1 | 2,
+): readonly WorkoutEntry[];
+export function workoutEntries(
+  segments: readonly TimelineSegment[], current: number | undefined, windowLines: number, depth = 1,
 ): readonly WorkoutEntry[] {
-  const blocks = groupBlocks(segments);
-  const at =
-    current === undefined
-      ? -1
-      : blocks.findIndex((block) =>
-          block.rounds.some((round) => round.some((segment) => segment.index === current)),
-        );
+  const blocks = groupBlocks(segments, depth);
+  const stateOf = (block: RawBlock) => {
+    if (current === undefined || current < (block.rounds[0]?.[0]?.index ?? 0)) return 'coming';
+    return current > (block.rounds.at(-1)?.at(-1)?.index ?? 0) ? 'done' : 'active';
+  };
+  const at = blocks.findIndex((block) => stateOf(block) === 'active');
 
-  const rowOf = (segment: TimelineSegment): StepEntryRow => ({
-    segment,
-    state:
-      current === undefined || segment.index > current
-        ? 'coming'
-        : segment.index < current
-          ? 'done'
-          : 'current',
-  });
-
-  const toEntry = (
-    block: RawBlock,
-    state: 'done' | 'active' | 'coming',
-    roundIndex?: number,
-  ): WorkoutEntry => {
-    if (block.key === undefined) {
+  const toEntry = (block: RawBlock): WorkoutEntry => {
+    const state = stateOf(block);
+    if (block.key === undefined || block.index === undefined) {
       const segment = block.rounds[0]?.[0] as TimelineSegment;
-      return {
-        kind: 'step',
-        segment,
-        state: state === 'active' ? 'current' : state,
-      };
+      return { kind: 'step', segment, state: state === 'active' ? 'current' : state };
     }
-    const { durationSeconds, endSeconds } = blockTiming(block);
-    const chosenRound = state === 'done' ? block.rounds.at(-1) : block.rounds[roundIndex ?? 0];
-    const chosen = (chosenRound ?? []).map(rowOf);
+    const riding = state === 'active'
+      ? block.rounds.findIndex((round) => round.some((segment) => segment.index === current))
+      : undefined;
+    const chosen = block.rounds.at(state === 'done' ? -1 : riding ?? 0) ?? [];
     return {
-      kind: 'repeat',
-      id: block.key,
-      state,
-      count: block.count,
-      round: state === 'active' && roundIndex !== undefined ? roundIndex + 1 : undefined,
-      durationSeconds,
-      endSeconds,
-      steps: chosen,
+      kind: 'repeat', id: block.key, state, count: block.count,
+      round: riding === undefined ? undefined : riding + 1,
+      ...blockTiming(block),
+      steps: groupBlocks(chosen, 1, block.index + 1).map(toEntry),
     };
   };
 
-  const linesOf = (entry: WorkoutEntry) => (entry.kind === 'repeat' ? 1 + entry.steps.length : 1);
+  const linesOf = (entry: WorkoutEntry): number => entry.kind === 'step' ? 1 :
+    1 + entry.steps.reduce((sum, child) => sum + linesOf(child), 0);
 
   const entries: WorkoutEntry[] = [];
   let totalLines = 0;
   if (at >= 0) {
     const previous = blocks[at - 1];
     if (previous) {
-      const done = toEntry(previous, 'done');
+      const done = toEntry(previous);
       entries.push(done);
       totalLines += linesOf(done);
     }
     const active = blocks[at] as RawBlock;
-    const ridingRound = active.rounds.findIndex((round) =>
-      round.some((segment) => segment.index === current),
-    );
-    const now = toEntry(active, 'active', Math.max(0, ridingRound));
+    const now = toEntry(active);
     entries.push(now);
     totalLines += linesOf(now);
   }
 
   for (const block of blocks.slice(at + 1)) {
     if (totalLines >= windowLines) break;
-    const next = toEntry(block, 'coming', 0);
+    const next = toEntry(block);
     entries.push(next);
     totalLines += linesOf(next);
   }
@@ -422,7 +392,7 @@ export function workoutEntries(
   for (let index = at - 2; index >= 0; index--) {
     const earlier = blocks[index];
     if (!earlier) continue;
-    const done = toEntry(earlier, 'done');
+    const done = toEntry(earlier);
     const cost = linesOf(done);
     if (totalLines + cost > windowLines && totalLines >= 6) break;
     entries.unshift(done);

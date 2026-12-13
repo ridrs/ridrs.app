@@ -63,6 +63,7 @@ The recorder observes the bus ([recording-and-replay.md](recording-and-replay.md
 
 | Owner | Topics (key) | Services (keyed by) | Clients |
 |---|---|---|---|
+| `ui-settings` | `hud.settings` (key `hud`, [ADR 0183](../decisions/0183-configurable-ride-hud.md)) | `hud.set-settings` | `ui-hud-gauges`, `ui-widget-workout`, `ui-settings` |
 | `ui-settings` | `app.language` (`app`, ADR 0072), `data.source` (the data type, ADR 0075), `data.upload-targets` (`targets`, ADR 0116), `data.library-sources` (`sources`, ADR 0150); watches `athlete.profile`, `training.calendar`, `training.account`, `training.library` | `app.set-language`, `data.select` (`data.source`), `data.toggle-upload`, `data.toggle-library` | every UI plugin, `ui-area-me`, `ui-debriefing`, `planner-intervals-icu` (watches `data.library-sources`) |
 | `profile-local` | `athlete.profile` (`ridrs`, ADR 0075) | `athlete.profile.update` (`athlete.profile`) | `ui-settings`, `ui-area-me` |
 | `ui-landscape-demo` | `route.offer` (`ui-landscape-demo/demo-course`) | — | `ui-area-ride` |

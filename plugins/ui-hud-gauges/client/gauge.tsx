@@ -106,7 +106,7 @@ export interface GaugeProps {
   readonly average?: { readonly label: string; readonly value: number | undefined };
   /** The threshold marked on the scale in red: the FTP, or the LTHR in Me's preview; absent: no mark. */
   readonly threshold?: number | undefined;
-  /** The workout target on the scale; while present, the FTP and average marks on the scale hide. */
+  /** The workout target on the scale; while present, the average marker hides. */
   readonly target?: GaugeTarget | undefined;
   /**
    * The virtual gear, shown at the bottom in place of an average and focusable: Up and Down on it
@@ -248,13 +248,14 @@ export function Gauge({
     <section
       data-testid={`gauge-${kind}`}
       data-status={display.status}
+      data-min={String(scale.min)}
       data-max={String(scale.max)}
       {...(band ? { 'data-zone': String(band.zone) } : {})}
       aria-label={spoken}
       style={{
         position: 'relative',
         pointerEvents: 'auto',
-        width: 'clamp(168px, 14vw, 240px)',
+        width: 'var(--hud-dial-width, clamp(168px, 14vw, 240px))',
         aspectRatio: '1',
         borderRadius: '50%',
         boxSizing: 'border-box',
@@ -542,7 +543,7 @@ export function Gauge({
         ) : null}
 
         {/* The threshold (FTP, LTHR): a red line across the scale and a red triangle inside it. */}
-        {threshold !== undefined && !target ? (
+        {threshold !== undefined && threshold >= scale.min && threshold <= scale.max ? (
           <g
             data-testid={kind === 'power' ? 'ftp-marker' : 'threshold-marker'}
             data-value={String(Math.round(threshold))}
@@ -569,7 +570,7 @@ export function Gauge({
         ) : null}
 
         {/* The average: a white triangle on the rim, pointing into the scale. */}
-        {averageValue !== undefined && !target ? (
+        {averageValue !== undefined && averageValue >= scale.min && averageValue <= scale.max && !target ? (
           <g data-testid="average-marker" data-value={String(averageValue)} transform={towards(angleOf(scale, averageValue))}>
             <polygon
               points={`${C - 5.5},0.8 ${C + 5.5},0.8 ${C},${AVERAGE_TIP}`}

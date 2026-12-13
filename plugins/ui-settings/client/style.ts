@@ -65,6 +65,24 @@ export const SETTINGS_CSS = `
   width: min(272px, 100%); }
 .st-options .pv-chip { overflow-wrap: anywhere; }
 .st-preview .pv-label { border-color: currentColor; }
+.st-hud-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.st-hud-grid label { display: grid; gap: 4px; min-width: 0; color: var(--ridrs-text-muted);
+  font-size: var(--ridrs-size-small); }
+.st-hud-grid :is(select, input) { min-width: 0; width: 100%; box-sizing: border-box; padding: 8px;
+  min-height: var(--ridrs-control); border: 1px solid var(--ridrs-line); border-radius: var(--ridrs-radius-sm);
+  color: var(--ridrs-text); background: var(--ridrs-bg); font: inherit; font-variant-numeric: tabular-nums; }
+.st-hud-grid input::placeholder { color: var(--ridrs-text-muted); }
+.st-hud-preview { --hud-dial-width: min(100%, 162px); }
+.st-hud-preview:empty { display: none; }
+.st-hud-range { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; align-content: start; }
+.st-hud-range > span, .st-hud-range > p { grid-column: 1 / -1; overflow-wrap: anywhere; }
+.st-hud-range [role=alert] { color: var(--ridrs-warn); }
+.st-hud-range [aria-invalid=true] { border-color: var(--ridrs-warn); }
+.st-hud-reset { align-self: flex-start; }
+@container settings (max-width: 540px) {
+  .st-hud-grid { grid-template-columns: 1fr; gap: 8px; }
+  .st-hud-fields label { grid-template-columns: 1fr 2fr; align-items: center; }
+}
 .st-card .st-location, .st-plugins .st-pending { padding: 12px 14px; background: var(--ridrs-surface);
   border-radius: var(--ridrs-radius-sm); }
 .st-location [data-media-place-path] { color: var(--ridrs-text-muted); font: var(--ridrs-size-small)/1.5 var(--ridrs-font-mono); }

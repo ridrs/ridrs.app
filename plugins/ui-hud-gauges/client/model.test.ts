@@ -10,6 +10,7 @@ import {
   dimmed,
   drawsOnHdrCanvas,
   formatDuration,
+  gaugeWindow,
   heartRateScale,
   interpolateTarget,
   LIT_LIGHTNESS,
@@ -120,6 +121,35 @@ describe('cadenceScale', () => {
     expect(cadenceScale().bands.map((band) => band.colour)).toEqual([...CADENCE_COLOURS]);
     expect(bandAt(cadenceScale(), 95)?.colour).toBe('#3ddc84');
     expect(bandAt(cadenceScale(), 120)?.colour).toBe('#ffb62e');
+  });
+});
+
+describe('gaugeWindow', () => {
+  it('keeps the original scale on auto, and labels both ends of a custom window', () => {
+    const original = powerScale(250, undefined);
+    expect(gaugeWindow(original, { min: null, max: null })).toBe(original);
+    const scale = gaugeWindow(original, { min: 151, max: 357 });
+    expect(scale.bands.map(b => [b.zone, b.from, b.to])).toEqual([
+      [2, 151, 188], [3, 188, 225], [4, 225, 263], [5, 263, 300], [6, 300, 357],
+    ]);
+    const labels = ticksOf(scale).filter(tick => tick.major).map(tick => tick.value);
+    expect(labels).toEqual([151, 201, 251, 301, 357]);
+    expect(bandAt(scale, 100)?.zone).toBe(1);
+    expect(bandAt(scale, 405)?.zone).toBe(7);
+  });
+
+  it('keeps a valid span with a single manual endpoint outside the original scale', () => {
+    expect(gaugeWindow(cadenceScale(), { min: 160, max: null })).toMatchObject({ min: 160, max: 170 });
+    expect(gaugeWindow(heartRateScale(undefined, 170, undefined), { min: null, max: 90 }))
+      .toMatchObject({ min: 80, max: 90 });
+  });
+
+  it('recovers all profile zones when extending a dial beyond a low maximum heart rate', () => {
+    const original = heartRateScale([{ upTo: 120 }, { upTo: 165 }, {}], undefined, 150);
+    const scale = gaugeWindow(original, { min: 110, max: 190 });
+    expect(scale.bands.map(b => [b.zone, b.from, b.to])).toEqual([
+      [1, 110, 120], [2, 120, 165], [3, 165, 190],
+    ]);
   });
 });
 

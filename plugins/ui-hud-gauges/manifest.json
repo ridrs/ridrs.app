@@ -12,6 +12,11 @@
     "client": "client/index.tsx",
     "contributions": [
       {
+        "id": "preview",
+        "extensionPoint": "settings/hud-preview",
+        "export": "HudPreview"
+      },
+      {
         "id": "hud",
         "extensionPoint": "activity/hud",
         "export": "GaugeHud",
@@ -66,6 +71,7 @@
     },
     "state": [
       "app.language",
+      "hud.settings",
       "athlete.profile",
       "data.source",
       "ride.screenshot-capture",

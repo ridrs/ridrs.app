@@ -39,6 +39,7 @@ export const en = {
     category === 'HC' ? 'HC' : `Cat ${category}`,
   /** Countdown to summit, e.g. `7 s`. */
   secondsShort: (seconds: number) => `${seconds} s`,
+  percentFtp: 'FTP %',
   ftp: 'FTP',
   lthr: 'LTHR',
   expandMap: 'Maximize map (M)',

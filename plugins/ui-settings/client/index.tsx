@@ -2,6 +2,8 @@
 
 import {
   appLanguageSetService,
+  DEFAULT_HUD,
+  hudSettingsSetService,
   type Language,
   type TrainerShiftingMode,
   TRAINER_CATCH_UP_KEY,
@@ -35,6 +37,7 @@ import { type ReactNode, useId, useRef, useState } from 'react';
 import { z } from 'zod';
 import { appVersion } from './about.generated.ts';
 import { SETTINGS_CSS } from './style.ts';
+import { HudTab } from './hud-tab.tsx';
 import { ControllerTab } from './controller-tab.tsx';
 import { DataMatrix, MATRIX_CSS } from './data-matrix.tsx';
 import { PluginsTab } from './plugins-tab.tsx';
@@ -340,12 +343,13 @@ const LANGUAGE_NAMES: readonly { readonly value: Language; readonly label: strin
 ];
 
 /** The tabs of the settings, in this order. */
-const TABS = ['general', 'connections', 'controller', 'plugins'] as const;
+const TABS = ['general', 'hud', 'connections', 'controller', 'plugins'] as const;
 
 type Tab = (typeof TABS)[number];
 
-// Simple line icons for the four destinations. The labels stay visible at every width.
+// Simple line icons for the destinations. The labels stay visible at every width.
 const TAB_PATHS: Record<Tab, string> = {
+  hud: 'M3 19a10 10 0 1 1 18 0H3ZM12 15l5-6M6 13h1m5-7v1m5 6h1',
   general: 'M3 7h3m4 0h11M3 17h11m4 0h3M10 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M18 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
   connections: 'M9 15l6-6M7 10l-3 3a5 5 0 0 0 7 7l3-3M10 7l3-3a5 5 0 0 1 7 7l-3 3',
   controller: 'M8 5h8q4 0 5 6l1 6q0 5-6-1H8q-6 6-6 1l1-6q1-6 5-6ZM6 11h4m-2-2v4m7-1h.2M18 10h.2',
@@ -400,7 +404,9 @@ function SettingsView({ ctx, initialTab = 'general' }: { readonly ctx: UiContext
   const [tab, setTab] = useState<Tab>(initialTab);
   // The plugins page where the plugin manager lists plugins (ADR 0106).
   const plugins = useStateEntries(ctx, pluginsState).size > 0;
-  const tabs = TABS.filter((each) => each !== 'plugins' || plugins);
+  const tabs = TABS.filter((each) =>
+    each === 'hud' ? ctx.hasScreen('activity') : each !== 'plugins' || plugins,
+  );
   const tabBack = useRef<() => boolean>(undefined);
   useBack(ctx, () => {
     if (tabBack.current?.()) {
@@ -421,6 +427,7 @@ function SettingsView({ ctx, initialTab = 'general' }: { readonly ctx: UiContext
   const warn = (what: string) => (error: unknown) => ctx.logger.warn(`Could not change ${what}: ${String(error)}`);
   const reset = () => {
     change(() => DEFAULTS);
+    ctx.call(hudSettingsSetService, DEFAULT_HUD).catch(warn('the HUD'));
     ctx.call(trainerCatchUpSetService, { enabled: false }).catch(warn('the catch-up assist'));
     ctx.call(trainerCompensationSetService, { enabled: false }).catch(warn('the compensation'));
     ctx.call(trainerFreewheelSetService, { enabled: false }).catch(warn('the freewheel'));
@@ -535,6 +542,7 @@ function SettingsView({ ctx, initialTab = 'general' }: { readonly ctx: UiContext
             </section>
           </>
         ) : null}
+        {tab === 'hud' ? <HudTab ctx={ctx} /> : null}
         {tab === 'connections' ? <DataMatrix ctx={ctx} /> : null}
         {tab === 'controller' ? <ControllerTab ctx={ctx} backRef={tabBack} /> : null}
         {tab === 'plugins' ? <PluginsTab ctx={ctx} /> : null}

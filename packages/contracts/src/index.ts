@@ -342,6 +342,19 @@ export type {
   PluginHostAccess,
 } from './host.ts';
 export {
+  DEFAULT_HUD,
+  HUD_KEY,
+  HUD_LIMITS,
+  HUD_METRICS,
+  HUD_MIN_SPAN,
+  type HudMetric,
+  type HudRange,
+  type HudSettings,
+  hudSettingsSchema,
+  hudSettingsSetService,
+  hudSettingsState,
+} from './hud.ts';
+export {
   type Job,
   jobCancelService,
   jobDismissService,

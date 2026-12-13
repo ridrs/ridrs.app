@@ -220,6 +220,28 @@ describe('repeatLabel and workoutEntries', () => {
     ],
   };
 
+  it('keeps the two innermost counters separate across unwrapped outer rounds', () => {
+    const workout: Workout = {
+      ...nested,
+      steps: [{ kind: 'repeat', id: 'course', until: { kind: 'count', reps: 2 }, steps: nested.steps }],
+    };
+    const { segments } = workoutTimeline(workout);
+    const entries = workoutEntries(segments, 19 + 16, 20, 2);
+    expect(entries.map(entry => entry.state)).toEqual(['done', 'done', 'active', 'coming']);
+    expect(entries[2]).toMatchObject({
+      kind: 'repeat', count: 2, round: 2, durationSeconds: 700,
+      steps: [
+        { kind: 'step', state: 'done' },
+        { kind: 'repeat', round: 4, count: 4, steps: [{ kind: 'step', state: 'current' }] },
+        { kind: 'step', state: 'coming' },
+      ],
+    });
+    const flat = workoutEntries(segments, 35, 10, 0);
+    expect(flat).toHaveLength(10);
+    expect(flat.every(row => row.kind === 'step')).toBe(true);
+    expect(flat.filter(row => row.state === 'current')).toHaveLength(1);
+  });
+
   it('formats active rounds as n/m and upcoming or done repeats as m×', () => {
     expect(repeatLabel(4, 3)).toBe('3/4');
     expect(repeatLabel(4, undefined)).toBe('4×');

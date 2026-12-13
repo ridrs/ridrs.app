@@ -21,6 +21,7 @@
       "trainer.catch-up",
       "data.upload-targets",
       "controller.bindings",
+      "hud.settings",
       "data.library-sources"
     ],
     "watches": [
@@ -40,6 +41,7 @@
       "trainer.set-catch-up",
       "data.toggle-upload",
       "controller.set-bindings",
+      "hud.set-settings",
       "data.toggle-library"
     ]
   },
@@ -50,14 +52,16 @@
         "id": "settings",
         "export": "SettingsScreen",
         "extensionPoints": [
-          "settings/connection"
+          "settings/connection",
+          "settings/hud-preview"
         ]
       },
       {
         "id": "settings-connections",
         "export": "SettingsConnectionsScreen",
         "extensionPoints": [
-          "settings/connection"
+          "settings/connection",
+          "settings/hud-preview"
         ]
       }
     ],
@@ -79,6 +83,7 @@
     "state": [
       "app.language",
       "controller.bindings",
+      "hud.settings",
       "athlete.profile",
       "data.source",
       "data.library-sources",
@@ -103,6 +108,7 @@
       "trainer.set-catch-up",
       "data.toggle-upload",
       "controller.set-bindings",
+      "hud.set-settings",
       "plugins.set-enabled",
       "plugins.remove",
       "storage.set-media-place",

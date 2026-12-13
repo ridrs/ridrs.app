@@ -185,7 +185,7 @@ function formatTarget(target: GaugeTarget): string {
 }
 
 /** Formats a signed gradient percentage (`+4.5`, `-8.0`, `0.0`). */
-function formatGrade(percent: number, language: Language): string {
+export function formatGrade(percent: number, language: Language): string {
   const rounded = Number(percent.toFixed(1));
   const abs = localizeNumber(formatDecimal(Math.abs(rounded), 1), language);
   if (rounded > 0) return `+${abs}`;

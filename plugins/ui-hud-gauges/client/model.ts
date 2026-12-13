@@ -4,6 +4,8 @@ import {
   type ActivityAthletePayload,
   type ActivityState,
   type HeartRateZones,
+  HUD_MIN_SPAN,
+  type HudRange,
   type PowerZones,
   WORKOUT_INTENSITY,
   type WorkoutFinishedPayload,
@@ -44,6 +46,8 @@ export interface Scale {
   /** Ticks between them. */
   readonly minor: number;
   readonly bands: readonly Band[];
+  /** A cropped track still reports the real zone of an out-of-window reading. */
+  readonly allBands?: readonly Band[];
 }
 
 /**
@@ -218,7 +222,10 @@ export function heartRateScale(
   if (end !== undefined && end > low) {
     const major = niceStep(end - low);
     const min = Math.max(0, end - Math.ceil((end - low) / major) * major);
-    return { min, max: end, major, minor: minorOf(major), bands: bandsOf(used, identity, min, end) };
+    return {
+      min, max: end, major, minor: minorOf(major), bands: bandsOf(used, identity, min, end),
+      ...(end <= Math.round(top) ? { allBands: bandsOf(used, identity, min, Math.round(top) + 1) } : {}),
+    };
   }
   const min = low;
   const reach = top + 10;
@@ -248,9 +255,26 @@ export function cadenceScale(): Scale {
   return { min: 0, max: 150, major: 30, minor: 10, bands };
 }
 
+/** Crop the visible scale only. Rebuild the bands from the same zone limits, including
+ * those below the automatic heart-rate scale. Leave space for a single manual endpoint. */
+export function gaugeWindow(scale: Scale, range: HudRange): Scale {
+  if (range.min === null && range.max === null) return scale;
+  const min = range.min ?? Math.min(scale.min, (range.max ?? scale.max) - HUD_MIN_SPAN);
+  const max = range.max ?? Math.max(scale.max, min + HUD_MIN_SPAN);
+  const major = niceStep(max - min, max >= 1000 ? 4 : 6);
+  const allBands = scale.allBands ?? scale.bands;
+  const bands = allBands.flatMap((band, index) => {
+    const from = index === 0 ? min : Math.max(min, band.from);
+    const to = Math.min(max, band.limit === undefined ? max : Math.round(band.limit));
+    return to > from ? [{ ...band, from, to }] : [];
+  });
+  return { min, max, major, minor: minorOf(major), bands, allBands };
+}
+
 /** The band a value lies in, by the exact bounds (inclusive, as `zoneOf`); none on a neutral scale. */
 export function bandAt(scale: Scale, value: number): Band | undefined {
-  return scale.bands.find((band) => band.limit === undefined || value <= band.limit) ?? scale.bands.at(-1);
+  const bands = scale.allBands ?? scale.bands;
+  return bands.find((band) => band.limit === undefined || value <= band.limit) ?? bands.at(-1);
 }
 
 /** How far, as a share of the scale, a value must pass a zone's bound before the zone changes. */
@@ -263,12 +287,13 @@ export const ZONE_HYSTERESIS = 0.01;
  */
 export function bandNear(scale: Scale, value: number, shown: number | undefined): Band | undefined {
   const exact = bandAt(scale, value);
-  const previous = scale.bands.find((band) => band.zone === shown);
+  const bands = scale.allBands ?? scale.bands;
+  const previous = bands.find((band) => band.zone === shown);
   if (!exact || !previous || exact.zone === previous.zone) {
     return exact;
   }
   const margin = (scale.max - scale.min) * ZONE_HYSTERESIS;
-  const below = scale.bands.find((band) => band.zone === previous.zone - 1);
+  const below = bands.find((band) => band.zone === previous.zone - 1);
   const lower = below?.limit ?? Number.NEGATIVE_INFINITY;
   const upper = previous.limit ?? Number.POSITIVE_INFINITY;
   return value > lower - margin && value <= upper + margin ? previous : exact;
@@ -288,11 +313,12 @@ export function angleOf(scale: Scale, value: number): number {
 /** The values of the scale that carry a tick, with whether it is a major one. */
 export function ticksOf(scale: Scale): { readonly value: number; readonly major: boolean }[] {
   const ticks: { value: number; major: boolean }[] = [];
-  const count = Math.round((scale.max - scale.min) / scale.minor);
-  for (let index = 0; index <= count; index += 1) {
-    const value = scale.min + index * scale.minor;
-    ticks.push({ value, major: (value - scale.min) % scale.major === 0 });
+  for (let value = scale.min; value <= scale.max - scale.minor; value += scale.minor) {
+    // The chosen upper bound always gets a label. Avoid crowding it on uneven spans.
+    const major = (value - scale.min) % scale.major === 0 && scale.max - value >= scale.major * 0.7;
+    ticks.push({ value, major });
   }
+  ticks.push({ value: scale.max, major: true });
   return ticks;
 }
 
