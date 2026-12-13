@@ -15,7 +15,7 @@ import {
   WORKOUT_FORMAT_VERSION,
   type Workout,
 } from '@ridrs/contracts';
-import { resolveWorkout, type WorkoutAthlete } from '@ridrs/workout';
+import { lengthWithin, resolveWorkout, type WorkoutAthlete, workoutAtLength } from '@ridrs/workout';
 
 export type Library = DataSource<{ readonly workouts: readonly LibraryWorkout[] }>;
 export type Calendar = DataSource<TrainingCalendar>;
@@ -26,7 +26,24 @@ export interface WorkoutChoice {
   readonly date?: string;
   /** The folder of a library workout, where its library has folders. */
   readonly folder?: string;
+  /** The template of a library workout (ADR 0174): it can be ridden at another length. */
+  readonly template?: object;
   readonly ride: RideWorkout;
+}
+
+/**
+ * A choice at a length (ADR 0174): a library template at one of its lengths, with the length in
+ * its link; anything else, or a length it does not offer, as it is.
+ */
+export function choiceAtLength(choice: WorkoutChoice, seconds: number | undefined): RideWorkout {
+  const length = lengthWithin(choice.template, seconds);
+  const library = choice.ride.library;
+  if (length === undefined || !library || choice.ride.planned) return choice.ride;
+  return {
+    ...choice.ride,
+    workout: workoutAtLength(choice.template, length, choice.ride.workout),
+    library: { ...library, durationSeconds: length },
+  };
 }
 
 export type Refusal = 'no-ftp' | 'no-power-zones';
@@ -117,6 +134,7 @@ export function availableWorkouts(
             key: `library/${from}/${entry.id}`,
             name: entry.name,
             ...(entry.folder ? { folder: entry.folder } : {}),
+            ...(entry.template ? { template: entry.template } : {}),
             ride: {
               workout: entry.workout ?? fromEntry(entry),
               library: { from, workoutId: entry.id },

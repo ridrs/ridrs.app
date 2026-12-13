@@ -132,6 +132,9 @@ export const RIDE_MENU_CSS = `
 
 /* The choice of a workout or a route, in place of the dashboard: the briefing's list (ui-selection,
    ADR 0130), its head and rows, Cancel and Confirm beneath, in the same frame. */
+/* A template's length beside Confirm (ADR 0174); its ring drawn inside, as the briefing's. */
+.rm-length { display: inline-flex; align-items: center; }
+:root[data-input-mode="keyboard"] .rm-length [role="spinbutton"]:focus { outline: var(--ridrs-focus-ring); outline-offset: -2px; }
 .rm-select { --br-x: 0px; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: var(--rm-gap); min-height: 0; }
 .rm-select .br-select { padding-top: 0; }
 

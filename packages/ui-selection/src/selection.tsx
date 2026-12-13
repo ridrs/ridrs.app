@@ -155,6 +155,7 @@ export function SelectionView({
   cancelLabel,
   onCancel,
   onConfirm,
+  adjust,
 }: {
   readonly kind: 'route' | 'workout';
   readonly text: SelectionMessages;
@@ -170,6 +171,8 @@ export function SelectionView({
   readonly cancelLabel: string;
   readonly onCancel: () => void;
   readonly onConfirm: (key: string) => void;
+  /** What can be set for the selected item before Confirm takes it, beside Confirm (a workout's length). */
+  readonly adjust?: (key: string) => ReactNode;
 }) {
   const [draft, setDraft] = useState(committed);
   const [query, setQuery] = useState('');
@@ -276,6 +279,7 @@ export function SelectionView({
           ) : null}
         </p>
         <div className="pv-dialog-foot-end">
+          {selected && adjust ? adjust(selected.key) : null}
           <Button
             ref={confirm}
             variant="primary"

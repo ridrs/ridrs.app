@@ -401,7 +401,8 @@ export const workoutChartCapability = defineUiCapability('ui.workout-chart', {
  * The input says *which* workout, never the workout itself: an entry of a provider's library or a
  * planned entry of a provider's calendar. The provider reads it, the athlete profile and the
  * language from the app state, so the details stay current while shown. `back`: the rider left
- * the details; the consumer closes them and gives the focus back.
+ * the details; the consumer closes them and gives the focus back. `plan`: the rider wants the
+ * library workout on a day; a consumer with a calendar asks for one.
  */
 export const workoutDetailsCapability = defineUiCapability('ui.workout-details', {
   input: z.discriminatedUnion('kind', [
@@ -412,7 +413,14 @@ export const workoutDetailsCapability = defineUiCapability('ui.workout-details',
       .object({ kind: z.literal('planned'), from: providerIdSchema, id: z.string().min(1) })
       .strict(),
   ]),
-  output: { back: z.object({}).strict() },
+  output: {
+    back: z.object({}).strict(),
+    /**
+     * Plan the shown library workout (ADR 0174): the consumer asks for a day. A template at the
+     * length the details show; absent: its usual length.
+     */
+    plan: z.object({ durationSeconds: z.number().int().positive().optional() }).strict(),
+  },
 });
 
 export type WorkoutDetailsSubject = z.infer<typeof workoutDetailsCapability.input>;

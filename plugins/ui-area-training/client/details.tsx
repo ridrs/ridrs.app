@@ -30,15 +30,20 @@ export function WorkoutDetailsView({
   ctx,
   subject,
   onClose,
+  onPlan,
 }: {
   readonly ctx: UiContext;
   readonly subject: WorkoutDetailsSubject;
   readonly onClose: () => void;
+  /** The rider wants the shown library workout on a day, a template at this length (ADR 0174). */
+  readonly onPlan: (durationSeconds: number | undefined) => void;
 }) {
   const place = useRef<HTMLDivElement>(null);
   const handle = useRef<ReturnType<typeof ctx.render<typeof workoutDetailsCapability>>>(undefined);
   const close = useRef(onClose);
   close.current = onClose;
+  const plan = useRef(onPlan);
+  plan.current = onPlan;
   const drawn = useRef(subject);
   drawn.current = subject;
 
@@ -53,6 +58,7 @@ export function WorkoutDetailsView({
           if (!available) close.current();
         }),
         details.on('back', () => close.current()),
+        details.on('plan', ({ durationSeconds }) => plan.current(durationSeconds)),
       ];
       return () => {
         for (const stop of stops) stop();

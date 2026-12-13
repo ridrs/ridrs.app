@@ -82,7 +82,16 @@ export type Drag =
       readonly name: string;
       readonly removals: readonly { readonly provider: string; readonly id: string }[];
     }
-  | { readonly kind: 'library'; readonly provider: string; readonly workoutId: string; readonly name: string };
+  | LibraryDrag;
+
+/** A workout of a library on its way into the calendar; a template at a chosen length (ADR 0174). */
+export interface LibraryDrag {
+  readonly kind: 'library';
+  readonly provider: string;
+  readonly workoutId: string;
+  readonly name: string;
+  readonly durationSeconds?: number;
+}
 
 /** What the pointer shows: a workout of a catalog is copied into the calendar (a plus), an entry of it moved. */
 export const effectOf = (drag: Drag): 'copy' | 'move' => (drag.kind === 'library' ? 'copy' : 'move');
@@ -139,6 +148,8 @@ export function useWeek(ctx: UiContext) {
   const today = localToday();
   const [offset, setOffset] = useState(0);
   const [drag, setDrag] = useState<Drag>();
+  // A workout the details want planned (ADR 0174): the days that take it offer "Plan on …".
+  const [placing, setPlacing] = useState<LibraryDrag>();
   const [refusal, setRefusal] = useState<string>();
   // Plans and moves a provider has not answered: shown at once, with a sign that they are not kept yet.
   const [pending, setPending] = useState<readonly Pending[]>([]);
@@ -271,9 +282,9 @@ export function useWeek(ctx: UiContext) {
    * Only today and the days after it take a workout; the calendar of ridrs only this week's. A
    * ride done, and a rest day, a note or an outdoor ride of a day that has passed, keep their day.
    */
-  const droppable = (date: string) =>
-    drag?.kind !== 'ride' &&
-    !(drag?.kind === 'entry' && drag.onlyIntoBin) &&
+  const droppable = (date: string, carried: Drag | undefined = drag) =>
+    carried?.kind !== 'ride' &&
+    !(carried?.kind === 'entry' && carried.onlyIntoBin) &&
     date >= today &&
     (!ownEntriesOnly || thisWeeksDay(date) !== undefined);
 
@@ -301,8 +312,9 @@ export function useWeek(ctx: UiContext) {
       },
     );
   };
-  const drop = (date: string) => {
-    if (drag === undefined || drag.kind === 'ride' || !droppable(date)) return;
+  const drop = (date: string, carried: Drag | undefined = drag) => {
+    const drag = carried;
+    if (drag === undefined || drag.kind === 'ride' || !droppable(date, drag)) return;
     const day = thisWeeksDay(date) ?? 'Monday';
     setRefusal(undefined);
     if (drag.kind === 'entry') {
@@ -318,13 +330,23 @@ export function useWeek(ctx: UiContext) {
           day,
           kind: 'workout',
           title: drag.name,
-          library: { from: drag.provider, workoutId: drag.workoutId },
+          library: {
+            from: drag.provider,
+            workoutId: drag.workoutId,
+            ...(drag.durationSeconds === undefined ? {} : { durationSeconds: drag.durationSeconds }),
+          },
         }),
       );
     } else {
       written(
         { date, title: drag.name },
-        ctx.call(trainingCalendarPlanService, { key: chosen, date, workoutId: drag.workoutId, from: drag.provider }),
+        ctx.call(trainingCalendarPlanService, {
+          key: chosen,
+          date,
+          workoutId: drag.workoutId,
+          from: drag.provider,
+          ...(drag.durationSeconds === undefined ? {} : { durationSeconds: drag.durationSeconds }),
+        }),
       );
     }
   };
@@ -389,6 +411,14 @@ export function useWeek(ctx: UiContext) {
     day,
     droppable,
     drop,
+    placing,
+    setPlacing,
+    /** Plans the workout that waits for a day on `date`, and asks for none any more. */
+    place: (date: string) => {
+      if (!placing) return;
+      drop(date, placing);
+      setPlacing(undefined);
+    },
     removalsOf,
     keepable,
     keep,
@@ -456,6 +486,11 @@ export const WEEK_CSS = `
 .tw-current { margin-left: 10px; padding: 2px 4px; border: 0; border-radius: var(--ridrs-radius-sm); background: none;
   color: var(--ridrs-info); font: inherit; font-size: var(--ridrs-size-label); letter-spacing: .02em; text-transform: inherit;
   text-decoration: underline; text-underline-offset: 3px; cursor: pointer; vertical-align: middle; }
+/* While a workout of the details waits for a day (ADR 0174): the question, and "Plan here" in each day that takes it. */
+.tw-placing { display: flex; align-items: center; gap: var(--ridrs-space-2); }
+.tw-plan-day { width: 100%; margin: 4px 0; padding: 6px 8px; border: 1px dashed var(--ridrs-accent); border-radius: var(--ridrs-radius);
+  background: none; color: var(--ridrs-text); font: inherit; font-size: var(--ridrs-size-small); cursor: pointer; }
+.tw-plan-day:hover { background: var(--ridrs-accent); color: var(--ridrs-accent-text); }
 /* The box of the rider's workouts' tiles: where a planned workout is dropped to become one of the workouts. */
 .tr-workouts-drop { position: relative; min-height: 96px; border-radius: var(--ridrs-radius-lg); transition: box-shadow var(--ridrs-ease); }
 .tr-workouts-drop[data-dragging] { box-shadow: 0 0 0 2px rgb(204 255 0 / .5); }
@@ -559,6 +594,17 @@ function Day({
       }}
     >
       {head}
+      {week.placing && week.droppable(date, week.placing) ? (
+        <button
+          type="button"
+          className="tw-plan-day"
+          data-plan-day=""
+          aria-label={text.planOn(text.weekdays[weekdayOf(date)])}
+          onClick={() => week.place(date)}
+        >
+          {text.planHere}
+        </button>
+      ) : null}
       <ul className="tw-list">
         {open.map((entry) => {
           const subject = week.detailsOf(entry);
@@ -694,6 +740,34 @@ function Bar({
   );
 }
 
+/** The weekday of a date, `YYYY-MM-DD`. */
+const weekdayOf = (date: string): Weekday => WEEKDAYS[(at(date).getDay() + 6) % 7] as Weekday;
+
+/**
+ * The question for a day while a workout of the details waits for one (ADR 0174): the focus goes
+ * to the first day that takes it; Cancel, like Back, plans nothing.
+ */
+function Placing({ ctx, week }: { readonly ctx: UiContext; readonly week: Week }) {
+  const text = useMessages(ctx, messages);
+  const place = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    place.current?.closest('.tw')?.querySelector<HTMLElement>('[data-plan-day]')?.focus();
+  }, []);
+  const { placing } = week;
+  if (!placing) return null;
+  return (
+    <div ref={place} className="tw-note tw-placing" role="status" data-testid="week-placing">
+      <span>
+        {text.chooseDay(placing.name)}
+        {placing.durationSeconds === undefined ? '' : ` · ${Math.round(placing.durationSeconds / 60)} min`}
+      </span>
+      <button type="button" className="tw-current" onClick={() => week.setPlacing(undefined)}>
+        {text.cancel}
+      </button>
+    </div>
+  );
+}
+
 /** The week as seven days from left to right: plans and rides together in each day. */
 export function WeekCalendar({
   ctx,
@@ -730,6 +804,7 @@ export function WeekCalendar({
         </p>
       ) : null}
       {week.ownEntriesOnly && offset !== 0 ? <p className="tw-note">{text.thisWeekOnly}</p> : null}
+      {week.placing ? <Placing ctx={ctx} week={week} /> : null}
       <div className="tw-grid">
         {WEEKDAYS.map((day) => {
           const date = week.dateOf(day);

@@ -550,6 +550,19 @@ Then(
   },
 );
 
+Then(
+  'the event created in intervals.icu lasts {int} min',
+  async function (this: RidrsWorld, minutes: number) {
+    const simulation = intervals(this);
+    await this.waitForIo(
+      () => simulation.eventLog.some((entry) => entry.method === 'POST'),
+      'the event to reach intervals.icu',
+    );
+    const created = simulation.eventLog.filter((entry) => entry.method === 'POST').at(-1);
+    assert.equal(created?.body.moving_time, minutes * 60);
+  },
+);
+
 function eventNamed(world: RidrsWorld, name: string): string {
   const event = intervals(world).events.find((candidate) => candidate.name === name);
   assert.ok(event, `intervals.icu plans no "${name}"`);

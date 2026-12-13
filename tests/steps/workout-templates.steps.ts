@@ -6,7 +6,14 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Then } from '@cucumber/cucumber';
-import { activityStartRequestedEvent, type RideWorkout, type Workout } from '@ridrs/contracts';
+import {
+  activityStartRequestedEvent,
+  activityWorkoutRequestedEvent,
+  type PlannedWorkout,
+  type RideWorkout,
+  trainingCalendarState,
+  type Workout,
+} from '@ridrs/contracts';
 import { resolveWorkout, workoutMetrics } from '@ridrs/workout';
 import { waitFor, within } from '@testing-library/dom';
 import type { RidrsWorld } from '../support/world.ts';
@@ -80,7 +87,8 @@ Then('the briefing offers the duration {string}', async function (this: RidrsWor
 Then('the briefing has no duration to choose', async function (this: RidrsWorld) {
   await waitFor(() => {
     assert.ok(within(briefing(this)).getByTestId('briefing-workout-chosen'));
-    assert.equal(durationIn(briefing(this)), null);
+    // Booleans, not elements: a failed comparison of a DOM node inspects all of jsdom.
+    assert.ok(!durationIn(briefing(this)), 'The briefing has a duration row');
   });
 });
 
@@ -133,6 +141,149 @@ Then(
     );
   },
 );
+
+// ---- The ride menu's workout choice ----------------------------------------------------------
+
+/** The duration beside Confirm in the workout choice of the ride menu. */
+const choiceDuration = (world: RidrsWorld) =>
+  ui(world).querySelector<HTMLElement>(
+    '[data-testid="selection-duration"] [role="spinbutton"][data-duration]',
+  );
+
+Then(
+  'the workout choice offers the duration {string}',
+  async function (this: RidrsWorld, text: string) {
+    await waitFor(() => {
+      const row = choiceDuration(this);
+      assert.ok(row, 'The workout choice has no duration row');
+      assert.equal(row.getAttribute('aria-valuetext'), text);
+    });
+  },
+);
+
+Then('the workout choice has no duration to choose', async function (this: RidrsWorld) {
+  await waitFor(() => {
+    assert.ok(within(ui(this)).getByTestId('briefing-select-workout'));
+    assert.match(plain(ui(this).querySelector('.br-picked')?.textContent), /\S/);
+    assert.ok(!choiceDuration(this), 'The workout choice has a duration row');
+  });
+});
+
+Then(
+  'the latest workout request names the library workout {string} at {int} min',
+  async function (this: RidrsWorld, id: string, minutes: number) {
+    await waitFor(() => {
+      const requests = this.tapped.filter((e) => e.type === activityWorkoutRequestedEvent.id);
+      const ride = (requests.at(-1)?.payload as { workout?: RideWorkout } | undefined)?.workout;
+      assert.deepEqual(ride?.library, {
+        from: 'ridrs',
+        workoutId: id,
+        durationSeconds: minutes * 60,
+      });
+      assert.equal(workoutMetrics(ride.workout).durationSeconds, minutes * 60);
+    });
+  },
+);
+
+// ---- Planning at a length ---------------------------------------------------------------------
+
+/** The week's question for a day, while a workout waits for one. */
+const placing = (world: RidrsWorld) =>
+  ui(world).querySelector<HTMLElement>('[data-testid="week-placing"]');
+
+Then('the week asks for a day for {string}', async function (this: RidrsWorld, name: string) {
+  await waitFor(() => {
+    const banner = placing(this);
+    assert.ok(banner, 'The week asks for no day');
+    assert.ok(plain(banner.textContent).includes(name), plain(banner.textContent));
+  });
+});
+
+Then('the week asks for no day', async function (this: RidrsWorld) {
+  await waitFor(() => {
+    assert.ok(!placing(this), 'The week still asks for a day');
+    assert.ok(!ui(this).querySelector('[data-plan-day]'), 'A day still offers to plan');
+  });
+});
+
+Then('the week offers no day before {string}', async function (this: RidrsWorld, day: string) {
+  await waitFor(() => {
+    const offered = [...ui(this).querySelectorAll<HTMLElement>('[data-plan-day]')].map(
+      (button) => button.getAttribute('aria-label') ?? '',
+    );
+    assert.ok(
+      offered.includes(`Plan on ${day}`),
+      `No "Plan on ${day}" among ${offered.join(', ')}`,
+    );
+    for (const earlier of [
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday',
+    ].slice(
+      0,
+      ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].indexOf(day),
+    )) {
+      assert.ok(!offered.includes(`Plan on ${earlier}`), `"Plan on ${earlier}" is offered`);
+    }
+  });
+});
+
+function plannedIn(world: RidrsWorld, provider: string): readonly PlannedWorkout[] {
+  const calendar = world.ensureHost().getState(trainingCalendarState.id).get(provider) as
+    | { data?: { workouts: PlannedWorkout[] } }
+    | undefined;
+  return calendar?.data?.workouts ?? [];
+}
+
+Then(
+  'the calendar of {string} plans {string} on {string} with a workout of {int} min',
+  async function (this: RidrsWorld, provider: string, name: string, date: string, minutes: number) {
+    await waitFor(() => {
+      const entry = plannedIn(this, provider).find((each) => each.name === name);
+      assert.ok(
+        entry,
+        `"${name}" is not planned in ${provider}: ${plannedIn(this, provider)
+          .map((each) => each.name)
+          .join(', ')}`,
+      );
+      assert.equal(entry.date, date);
+      assert.equal(entry.durationSeconds, minutes * 60);
+      const workout = {
+        format: 'ridrs-workout',
+        version: 1,
+        id: entry.id,
+        name,
+        sport: 'ride',
+        source: { kind: 'provider' },
+        steps: entry.steps,
+      } as Workout;
+      assert.equal(workoutMetrics(workout).durationSeconds, minutes * 60);
+    });
+  },
+);
+
+Then(
+  'the calendar of {string} plans {string} from the library workout {string} at {int} min',
+  async function (this: RidrsWorld, provider: string, name: string, id: string, minutes: number) {
+    await waitFor(() => {
+      const entry = plannedIn(this, provider).find((each) => each.name === name);
+      assert.deepEqual(entry?.library, {
+        from: 'ridrs',
+        workoutId: id,
+        durationSeconds: minutes * 60,
+      });
+    });
+  },
+);
+
+Then('the calendar of {string} plans nothing', async function (this: RidrsWorld, provider: string) {
+  await this.settle();
+  assert.deepEqual(plannedIn(this, provider), []);
+});
 
 const NOMINAL = new URL(
   '../../packages/workout/test-vectors/templates-nominal.json',

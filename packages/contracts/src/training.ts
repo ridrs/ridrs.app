@@ -93,7 +93,12 @@ export const plannedWorkoutSchema = z
      * changed in the calendar's own service, which ridrs never silently overwrites.
      */
     library: z
-      .object({ from: providerIdSchema, workoutId: z.string().min(1) })
+      .object({
+        from: providerIdSchema,
+        workoutId: z.string().min(1),
+        /** The length a template was planned at (ADR 0174); absent: its usual length. */
+        durationSeconds: z.number().int().positive().optional(),
+      })
       .strict()
       .optional(),
   })
@@ -163,12 +168,18 @@ const localDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 /**
  * The calendar as a data type: one chosen source, written by `training.calendar.plan` (a library
- * workout of the provider `from`, with its steps, on a day), `.move` and `.remove`. The key of a
+ * workout of the provider `from`, with its steps, on a day, a template at a chosen length), `.move` and `.remove`. The key of a
  * call is the provider of the calendar.
  */
 export const trainingCalendarType = defineDataType('training.calendar', trainingCalendarSchema, {
   plan: z
-    .object({ date: localDateSchema, workoutId: z.string().min(1), from: providerIdSchema })
+    .object({
+      date: localDateSchema,
+      workoutId: z.string().min(1),
+      from: providerIdSchema,
+      /** A template planned at this length (ADR 0174); absent: its usual length. */
+      durationSeconds: z.number().int().positive().optional(),
+    })
     .strict(),
   move: z.object({ id: z.string().min(1), date: localDateSchema }).strict(),
   remove: z.object({ id: z.string().min(1) }).strict(),

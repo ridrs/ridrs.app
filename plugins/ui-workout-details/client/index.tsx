@@ -414,10 +414,12 @@ function DetailsView({
   ctx,
   subject,
   onBack,
+  onPlan,
 }: {
   readonly ctx: UiContext;
   readonly subject: WorkoutDetailsSubject;
   readonly onBack: () => void;
+  readonly onPlan: (durationSeconds: number | undefined) => void;
 }) {
   const text = useMessages(ctx, messages);
   const libraries = useStateEntries(ctx, trainingLibraryState) as ReadonlyMap<string, Library>;
@@ -555,6 +557,17 @@ function DetailsView({
           edit={
             ref ? (
               <>
+                {current.kind === 'library' ? (
+                  // The consumer asks for a day: a library workout, a template at the length shown (ADR 0174).
+                  <button
+                    type="button"
+                    className="wd-back"
+                    data-testid="workout-details-plan"
+                    onClick={() => onPlan(length)}
+                  >
+                    {text.plan}
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   className="wd-back"
@@ -591,8 +604,9 @@ export const WorkoutDetails: UiCapabilityComponent<typeof workoutDetailsCapabili
 ) => {
   const root = createRoot(container);
   const onBack = () => emit('back', {});
+  const onPlan = (durationSeconds: number | undefined) => emit('plan', lengthOf(durationSeconds));
   const draw = (subject: WorkoutDetailsSubject) =>
-    root.render(<DetailsView ctx={ctx} subject={subject} onBack={onBack} />);
+    root.render(<DetailsView ctx={ctx} subject={subject} onBack={onBack} onPlan={onPlan} />);
   draw(input);
   return { update: draw, release: () => root.unmount() };
 };

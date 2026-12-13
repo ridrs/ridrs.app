@@ -32,6 +32,8 @@ export const contentSync: { send: 'description' | 'workout_doc' } = { send: 'des
 export interface Link {
   readonly from: string;
   readonly workoutId: string;
+  /** The length a template was planned at (ADR 0174); absent: its usual length. */
+  readonly durationSeconds?: number;
   readonly date: string;
   readonly mode: 'description' | 'workout_doc';
   readonly content: string;

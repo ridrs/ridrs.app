@@ -26,11 +26,11 @@ import {
   workoutChartCapability,
   withoutBinned,
 } from '@ridrs/contracts';
-import { buttonClass } from '@ridrs/ui-preview';
+import { buttonClass, DurationStepper } from '@ridrs/ui-preview';
 import type { UiCapabilityHandle, UiContext } from '@ridrs/ui-sdk';
 import { useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
 import { type SelectionFilter, type SelectionItem, SELECTION_CSS, SelectionView } from '@ridrs/ui-selection';
-import { type TrainingZones, type WorkoutAthlete, workoutMetrics } from '@ridrs/workout';
+import { type TrainingZones, templateLengths, type WorkoutAthlete, workoutMetrics } from '@ridrs/workout';
 import {
   type CSSProperties,
   memo,
@@ -57,6 +57,7 @@ import type { Messages } from './i18n/en.ts';
 import { messages } from './i18n/index.ts';
 import {
   availableWorkouts,
+  choiceAtLength,
   offerOf,
   type Refusal,
   resolveAthlete,
@@ -919,6 +920,29 @@ function WorkoutChoice({
   ]);
   const committed =
     workout === undefined ? NONE : all.find((each) => sameRideWorkout(workout, each.ride))?.key;
+  // The length chosen for each template (ADR 0174); the ridden one's to begin with, else its usual length.
+  const [lengths, setLengths] = useState<Readonly<Record<string, number>>>({});
+  const lengthOf = (key: string): number | undefined =>
+    lengths[key] ?? (key === committed ? workout?.library?.durationSeconds : undefined);
+  const adjust = (key: string) => {
+    const choice = all.find((each) => each.key === key);
+    const offered = choice?.ride.planned ? undefined : templateLengths(choice?.template);
+    if (!offered || offered.choices.length < 2) return null;
+    const value = lengthOf(key);
+    return (
+      <span className="rm-length" data-testid="selection-duration">
+        <DurationStepper
+          label={text.length}
+          shorter={text.shorter}
+          longer={text.longer}
+          choices={offered.choices}
+          value={value !== undefined && offered.choices.includes(value) ? value : offered.usual}
+          format={(seconds) => `${Math.round(seconds / 60)} min`}
+          onChange={(seconds) => setLengths((was) => ({ ...was, [key]: seconds }))}
+        />
+      </span>
+    );
+  };
   return (
     <div className="rm-select">
       <SelectionView
@@ -931,7 +955,11 @@ function WorkoutChoice({
         credits={[]}
         cancelLabel={text.cancel}
         onCancel={onCancel}
-        onConfirm={(key) => onPick(key === NONE ? undefined : all.find((each) => each.key === key)?.ride)}
+        adjust={adjust}
+        onConfirm={(key) => {
+          const choice = key === NONE ? undefined : all.find((each) => each.key === key);
+          onPick(choice ? choiceAtLength(choice, lengthOf(key)) : undefined);
+        }}
       />
     </div>
   );

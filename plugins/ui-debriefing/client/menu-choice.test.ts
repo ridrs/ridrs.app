@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { readFileSync } from 'node:fs';
 import type { AthleteProfile, DataSource, RideWorkout, Workout } from '@ridrs/contracts';
+import { compileTemplate, templateWorkout, workoutMetrics } from '@ridrs/workout';
 import { describe, expect, it } from 'vitest';
 import {
   availableWorkouts,
+  choiceAtLength,
   type Calendar,
   type Library,
   offerOf,
@@ -115,5 +118,37 @@ describe('menu-choice', () => {
         },
       ])?.title,
     ).toBe('Loop');
+  });
+});
+
+describe('choiceAtLength', () => {
+  const file = JSON.parse(
+    readFileSync(
+      new URL('../../library-ridrs/resources/workouts/sweet-spot-3x12.template.json', import.meta.url),
+      'utf8',
+    ),
+  ) as object;
+  const template = compileTemplate(file).template;
+  if (!template) throw new Error('The template does not compile');
+  const usual = templateWorkout(template);
+  const choice = {
+    key: 'library/ridrs/sweet-spot-3x12',
+    name: usual.name,
+    template: file,
+    ride: { workout: usual, library: { from: 'ridrs', workoutId: 'sweet-spot-3x12' } },
+  };
+
+  it('rides a library template at a length it offers, with the length in its link', () => {
+    const ride = choiceAtLength(choice, 55 * 60);
+    expect(ride.workout.name).toBe('Sweet Spot 3×11');
+    expect(workoutMetrics(ride.workout).durationSeconds).toBe(55 * 60);
+    expect(ride.library).toEqual({ from: 'ridrs', workoutId: 'sweet-spot-3x12', durationSeconds: 55 * 60 });
+  });
+
+  it('keeps the choice without a length, at one not offered, and for a planned workout', () => {
+    expect(choiceAtLength(choice, undefined)).toBe(choice.ride);
+    expect(choiceAtLength(choice, 61)).toBe(choice.ride);
+    const planned = { ...choice, ride: { ...choice.ride, planned: { provider: 'ridrs', id: 'p1' } } };
+    expect(choiceAtLength(planned, 55 * 60)).toBe(planned.ride);
   });
 });

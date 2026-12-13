@@ -9,6 +9,7 @@ export const en = {
   ride: 'Ride',
   rideThis: (name: string) => `Ride ${name}`,
   rideNext: 'Ride next',
+  plan: 'Plan',
   edit: 'Edit',
   export: 'Export',
   exportMissing: 'The export of workouts is not installed.',

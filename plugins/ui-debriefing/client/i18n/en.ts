@@ -36,6 +36,9 @@ export const en = {
   chooseRoute: 'Choose a route',
   notDownloaded: 'Not on this device',
   /** The choice of a workout or a route, drawn as in the briefing (ADR 0130). */
+  length: 'Duration',
+  shorter: 'Shorter',
+  longer: 'Longer',
   cancel: 'Cancel',
   confirm: 'Confirm',
   selected: 'Selected:',

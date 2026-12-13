@@ -12,4 +12,5 @@ export * from './codecs/text/index.ts';
 export * from './core/index.ts';
 export * from './ftp/index.ts';
 export * from './plan/index.ts';
+export { libraryEntryAtLength } from './template/entry.ts';
 export * from './template/index.ts';

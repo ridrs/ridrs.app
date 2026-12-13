@@ -11,6 +11,7 @@ import {
 import type { UiContext } from '@ridrs/ui-sdk';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
+import { libraryEntryAtLength } from '@ridrs/workout';
 import {
   type CatalogueFilter,
   type CatalogueItem,
@@ -337,9 +338,43 @@ function TrainingAreaView({ ctx }: { readonly ctx: UiContext }) {
     focusBack(returnTo.current);
     returnTo.current = undefined;
   }, [opened, creating]);
+  // "Plan" in the details (ADR 0174): they close, and the week asks for a day. Once it has one, or
+  // the rider cancelled, the focus goes back to the card that opened them.
+  const { placing, setPlacing } = week;
+  const planOpened = useCallback(
+    (durationSeconds: number | undefined) => {
+      const request = current.current;
+      if (request?.subject.kind !== 'library') return;
+      const { from, workoutId } = request.subject;
+      const entry = libraries.get(from)?.data?.workouts.find((workout) => workout.id === workoutId);
+      if (!entry) return;
+      afterPlacing.current = request.focusKey;
+      setOpened(undefined);
+      setLarge(false);
+      setPlacing({
+        kind: 'library',
+        provider: from,
+        workoutId,
+        name: libraryEntryAtLength(entry, durationSeconds).name,
+        ...(durationSeconds === undefined ? {} : { durationSeconds }),
+      });
+    },
+    [libraries, setPlacing],
+  );
+  const afterPlacing = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (placing !== undefined || afterPlacing.current === undefined) return;
+    focusBack(afterPlacing.current);
+    afterPlacing.current = undefined;
+  }, [placing]);
   // The large calendar is a subpage of the area: Back leaves it for the area first.
   const [large, setLarge] = useState(false);
   useBack(ctx, () => {
+    // Back while a workout waits for a day plans nothing.
+    if (week.placing) {
+      week.setPlacing(undefined);
+      return true;
+    }
     if (creating) {
       setCreating(false);
       returnTo.current = NEW_WORKOUT;
@@ -379,7 +414,7 @@ function TrainingAreaView({ ctx }: { readonly ctx: UiContext }) {
   }
 
   if (opened) {
-    return <WorkoutDetailsView ctx={ctx} subject={opened.subject} onClose={close} />;
+    return <WorkoutDetailsView ctx={ctx} subject={opened.subject} onClose={close} onPlan={planOpened} />;
   }
 
   if (large) {

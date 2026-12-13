@@ -7,7 +7,7 @@ import {
   type PlannedWorkout,
   type Workout as CanonicalWorkout,
 } from '@ridrs/contracts';
-import { type RidrsSessions, type RideSource, ridrsSessions, sameRide } from '@ridrs/workout';
+import { libraryEntryAtLength, type RidrsSessions, type RideSource, ridrsSessions, sameRide } from '@ridrs/workout';
 
 // The rules of which ride did which plan are shared with the next ride (ADR 0123).
 export {
@@ -39,8 +39,11 @@ export interface Entry {
   readonly day: Weekday;
   readonly kind: EntryKind;
   readonly title: string;
-  /** The library workout a workout entry was dropped from; its steps follow that workout. */
-  readonly library?: { readonly from: string; readonly workoutId: string };
+  /**
+   * The library workout a workout entry was dropped from; its steps follow that workout. A
+   * template planned at a length (ADR 0174) keeps it.
+   */
+  readonly library?: { readonly from: string; readonly workoutId: string; readonly durationSeconds?: number };
 }
 
 /** The calendar and the states before its last changes, newest last, so Undo survives a restart. */
@@ -146,9 +149,10 @@ export function plannedWorkouts(
     .sort((a, b) => a.date.localeCompare(b.date))
     .map(({ entry, date }): PlannedWorkout => {
       const link = entry.library;
-      const source = link
+      const found = link
         ? libraries.get(link.from)?.data?.workouts.find((workout) => workout.id === link.workoutId)
         : undefined;
+      const source = found ? libraryEntryAtLength(found, link?.durationSeconds) : undefined;
       return {
         id: entry.id,
         date,
@@ -157,7 +161,15 @@ export function plannedWorkouts(
         ...(source?.durationSeconds === undefined ? {} : { durationSeconds: source.durationSeconds }),
         ...(source?.trainingLoad === undefined ? {} : { trainingLoad: source.trainingLoad }),
         steps: source ? [...source.steps] : [],
-        ...(link ? { library: { from: link.from, workoutId: link.workoutId } } : {}),
+        ...(link
+          ? {
+              library: {
+                from: link.from,
+                workoutId: link.workoutId,
+                ...(link.durationSeconds === undefined ? {} : { durationSeconds: link.durationSeconds }),
+              },
+            }
+          : {}),
       };
     });
 }

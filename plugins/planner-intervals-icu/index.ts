@@ -66,6 +66,7 @@ import {
   spanDays,
   withSpan,
 } from '@ridrs/remote-provider';
+import { lengthWithin, libraryEntryAtLength } from '@ridrs/workout';
 import {
   ftpField,
   heartRateTop,
@@ -934,7 +935,14 @@ async function writeProfile(
 
 /** A change of the calendar: a library workout on a day, a workout moved, a workout removed. */
 type CalendarChange =
-  | { readonly plan: { readonly date: string; readonly workoutId: string; readonly from: string } }
+  | {
+      readonly plan: {
+        readonly date: string;
+        readonly workoutId: string;
+        readonly from: string;
+        readonly durationSeconds?: number;
+      };
+    }
   | { readonly move: { readonly id: string; readonly date: string } }
   | { readonly remove: { readonly id: string } };
 
@@ -950,11 +958,14 @@ async function writeCalendar(env: Env, change: CalendarChange): Promise<DataWrit
   const loaded = held.cache;
   let workouts = loaded?.workouts ?? [];
   if ('plan' in change) {
-    const { date, workoutId, from } = change.plan;
-    const workout = ctx.state
+    const { date, workoutId, from, durationSeconds } = change.plan;
+    const found = ctx.state
       .entries(trainingLibraryState)
       .get(from)
       ?.data?.workouts.find((candidate) => candidate.id === workoutId);
+    // A template at the length chosen (ADR 0174); one it does not offer plans its usual length.
+    const length = lengthWithin(found?.template, durationSeconds);
+    const workout = found ? libraryEntryAtLength(found, length) : undefined;
     // A workout of the library of intervals.icu goes with its document as intervals.icu has it:
     // nothing is rewritten.
     const doc = from === SERVICE ? held.libraryDocs[workoutId] : undefined;
@@ -988,6 +999,7 @@ async function writeCalendar(env: Env, change: CalendarChange): Promise<DataWrit
         [String(created.id)]: {
           from,
           workoutId,
+          ...(length === undefined ? {} : { durationSeconds: length }),
           date,
           mode,
           content: eventHash(created, mode),
@@ -1385,17 +1397,40 @@ function linksOf(value: unknown): Record<string, Link> {
       if (!isRecord(link)) {
         return [];
       }
-      const { from, workoutId, date, mode, content, source } = link;
+      const { from, workoutId, durationSeconds, date, mode, content, source } = link;
       return typeof from === 'string' &&
         typeof workoutId === 'string' &&
+        (durationSeconds === undefined || (Number.isInteger(durationSeconds) && (durationSeconds as number) > 0)) &&
         typeof date === 'string' &&
         (mode === 'description' || mode === 'workout_doc') &&
         typeof content === 'string' &&
         typeof source === 'string'
-        ? [[id, { from, workoutId, date, mode, content, source }]]
+        ? [
+            [
+              id,
+              {
+                from,
+                workoutId,
+                ...(durationSeconds === undefined ? {} : { durationSeconds: durationSeconds as number }),
+                date,
+                mode,
+                content,
+                source,
+              },
+            ],
+          ]
         : [];
     }),
   );
+}
+
+/** The library workout of a link, a template at the length it was planned at (ADR 0174). */
+function linkedEntry(
+  libraries: ReadonlyMap<string, { readonly data?: { readonly workouts: readonly LibraryWorkout[] } }>,
+  link: Link,
+): LibraryWorkout | undefined {
+  const entry = libraries.get(link.from)?.data?.workouts.find((candidate) => candidate.id === link.workoutId);
+  return entry ? libraryEntryAtLength(entry, link.durationSeconds) : undefined;
 }
 
 /** Notes of the exporter: what intervals.icu cannot hold of a workout, for the log. */
@@ -1430,10 +1465,18 @@ function linkedWorkouts(env: Env, body: unknown, full: boolean): PlannedWorkout[
       return workout;
     }
     links[workout.id] = { ...link, date: workout.date };
-    const entry = libraries.get(link.from)?.data?.workouts.find((candidate) => candidate.id === link.workoutId);
+    const entry = linkedEntry(libraries, link);
     // The library's own steps, as long as they are what was sent; intervals.icu's reading of them otherwise.
     const steps = entry && sourceHash(entry) === link.source ? workoutOf(entry).steps : workout.steps;
-    return { ...workout, steps: [...steps], library: { from: link.from, workoutId: link.workoutId } };
+    return {
+      ...workout,
+      steps: [...steps],
+      library: {
+        from: link.from,
+        workoutId: link.workoutId,
+        ...(link.durationSeconds === undefined ? {} : { durationSeconds: link.durationSeconds }),
+      },
+    };
   });
   if (full) {
     const first = localDate(ctx.clock.now());
@@ -1463,8 +1506,7 @@ async function followLibraries(env: Env, now: number): Promise<void> {
   }
   const today = localDate(now);
   const libraries = ctx.state.entries(trainingLibraryState);
-  const entryOf = (link: Link) =>
-    libraries.get(link.from)?.data?.workouts.find((candidate) => candidate.id === link.workoutId);
+  const entryOf = (link: Link) => linkedEntry(libraries, link);
   const due = () =>
     Object.entries(held.links).filter(([, link]) => {
       const entry = entryOf(link);
