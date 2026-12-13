@@ -60,3 +60,19 @@ Feature: The central HUD extends with the current segment below time, distance a
     And the central HUD draws a workout progress ring with 36 segments and 9 filled
     When the workout player reports the workout finished
     Then the current segment is not shown
+
+  Scenario: A categorised climb announces its foot, then keeps its summit in view
+    Given "test-device" asks to start a ride on the landscape "fixture-route-box/landscape" along the route "pass"
+    When the physics reports a road gradient of 0 % at 6 m/s after 50 m
+    Then the terrain cue reads "Climb in" and "150 m"
+    When the physics reports a road gradient of 10 % at 6 m/s after 300 m
+    Then the current segment draws a climb-only local profile ending at the summit
+    And the summit countdown on the left shows "700 m"
+    When the physics reports a road gradient of -10 % at 6 m/s after 1050 m
+    Then the current segment is shown in "snippet" mode
+
+  Scenario: An uncategorised hill shows the distance to a confirmed crest
+    Given "test-device" asks to start a ride on the landscape "fixture-route-box/landscape" along the route "out-and-back"
+    When the physics reports a road gradient of 4.5 % at 5 m/s after 300 m
+    Then the terrain cue reads "Crest in" and "145 m"
+    And the local profile marks the crest

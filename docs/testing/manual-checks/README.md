@@ -7,6 +7,7 @@ Checks with real hardware that the automated tests cannot cover: a real trainer,
 - [Power and Cadence in the Native App](power-and-cadence.md)
 - [Heart Rate and Values at Different Rates](heart-rate.md)
 - [Virtual Speed](virtual-speed.md)
+- [Ride guidance](ride-guidance.md)
 - [Climbs and Descents](climbs-and-descents.md)
 - [Smooth Rendering](smooth-rendering.md)
 - [Route Videos on the Native Layer](route-videos-on-the-native-layer.md)

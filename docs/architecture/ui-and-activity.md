@@ -150,6 +150,12 @@ Most content is a placeholder of the early alpha and marked "Preview" (`[data-pr
 
 `ui-widget-heart-rate` (`widget-heart-rate`, bpm, order 2) and `ui-widget-power-heart-rate-ratio` (`widget-power-heart-rate-ratio`, W/bpm with two decimals, order 3) follow the Phase 3 widgets: same test ids (`value`, `unit`, `reason`, `data-status`), same display rules, one subscribed metric event each. `ride-with-heart-rate.feature` runs `startRidrsApp` with the `simulated-ride` fixture (trainer and heart-rate band).
 
+## Guidance below the ride facts
+
+The top-centre contribution of `ui-hud-gauges` reads the activity, workout timeline and frame clock through `WorkoutTargetTracker`. The dials interpolate between steps. The centre reads the actual step targets and compares the end of the step to the beginning of the next one. Its feedback uses available `metric.cadence` and `metric.power` samples and the ERG state from `trainer.target-power`. The active workout owns the space even when a cue is suppressed.
+
+Outside a workout, the route offer, measured GPX track and track offset locate the rider and the current climb. The offer's sparkline and then integrated terrain preview provide fallbacks. The local profile uses a binary search at each boundary and caps the drawing work for a dense ascent. The centre derives the display without changing ride state or knowing which other HUD contributions are mounted. See [ADR 0180](../decisions/0180-ride-guidance.md) and [ride guidance](../features/ride-guidance.md).
+
 ## Physics Widgets
 
 `ui-widget-virtual-speed` (`widget-virtual-speed`, km/h with one decimal, order 4) and `ui-widget-virtual-distance` (`widget-virtual-distance`, km with two decimals, order 5) show the virtual rider of the physics engine (see [physics.md](physics.md)). They subscribe to `physics.state` instead of a metric event, use the same test ids (`value`, `unit`, `data-status`) and show an en dash before the first state. Both round with `formatDecimal` from `@ridrs/ui-sdk`, the half-up formatter `describeMetricReading` uses too; no widget rounds on its own. The activity session starts and stops the simulation through `activity.state-changed`. `ride-with-virtual-speed.feature` runs `startRidrsApp` with the `simulated-trainer` fixture.

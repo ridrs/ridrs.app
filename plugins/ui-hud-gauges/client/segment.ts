@@ -2,7 +2,7 @@
 
 import type { RouteOffer, TerrainPreview } from '@ridrs/contracts';
 import type { TrackPosition } from '@ridrs/ride';
-import { gradeColour, measureTrack, type Point, polyline, type ProfileStretch } from './route.ts';
+import { gradeColour, indexAtDistance, measureTrack, type Point, polyline, type ProfileStretch } from './route.ts';
 
 /** An elevation sample along the route: cumulative distance (m) and elevation (m). */
 export interface ElevationPoint {
@@ -95,13 +95,8 @@ export function elevationAt(points: readonly ElevationPoint[], distance: number)
   const last = points.at(-1) as ElevationPoint;
   if (distance <= first.distance) return first.elevation;
   if (distance >= last.distance) return last.elevation;
-  let low = 0;
-  let high = points.length - 1;
-  while (low + 1 < high) {
-    const mid = (low + high) >> 1;
-    if ((points[mid]?.distance ?? 0) <= distance) low = mid;
-    else high = mid;
-  }
+  const low = indexAtDistance(points, distance);
+  const high = low + 1;
   const a = points[low] as ElevationPoint;
   const b = points[high] as ElevationPoint;
   const span = b.distance - a.distance;
@@ -129,9 +124,18 @@ export function localProfileOf(
   if (startEle === undefined || endEle === undefined) return undefined;
 
   const sliced: ElevationPoint[] = [{ distance: windowStart, elevation: startEle }];
-  for (const point of points) {
-    if (point.distance > windowStart && point.distance < windowEnd) {
-      sliced.push(point);
+  // Bound the SVG work even when a whole multi-kilometre pass is in view.
+  const firstInside = indexAtDistance(points, windowStart) + 1;
+  const lastInside = indexAtDistance(points, windowEnd);
+  if (lastInside - firstInside > width * 2) {
+    for (let i = 1; i < width; i++) {
+      const distance = windowStart + ((windowEnd - windowStart) * i) / width;
+      sliced.push({ distance, elevation: elevationAt(points, distance) ?? startEle });
+    }
+  } else {
+    for (let i = firstInside; i <= lastInside; i++) {
+      const point = points[i];
+      if (point && point.distance < windowEnd) sliced.push(point);
     }
   }
   sliced.push({ distance: windowEnd, elevation: endEle });
@@ -142,8 +146,8 @@ export function localProfileOf(
   const elevationSpan = high - low;
   // Keep small undulations legible while preventing flat noise from stretching full height.
   const verticalSpan = Math.max(elevationSpan, 12);
-  const top = 5;
-  const bottomPad = 2;
+  const top = 7;
+  const bottomPad = 5;
   const distSpan = windowEnd - windowStart;
 
   const project = (distance: number, elevation: number): Point => ({
@@ -193,10 +197,44 @@ export function isFlatTerrain(
   return profile.elevationSpan < FLAT_SPAN_M && profile.maxAbsGrade < FLAT_GRADE_PERCENT;
 }
 
+/** The next decision on the road. Only a known climb has a trustworthy foot. */
+export interface TerrainCue {
+  readonly kind: 'climbIn' | 'crestIn';
+  readonly distance: number;
+}
+
 /**
- * Finds the active categorised climb the rider is on (or within 10 s of its summit), together with
- * its summit countdown (when ≤ 10 s away) and climbed / total vertical gain in metres.
+ * Require a real rise and fall either side of a local high. Use fixed route points so the
+ * destination stays put while the rider approaches. A preview ending uphill proves no crest.
  */
+export function terrainCueOf(
+  points: readonly ElevationPoint[],
+  climbs: RouteOffer['climbs'],
+  distance: number,
+): TerrainCue | undefined {
+  const foot = climbs?.find((climb) => climb.start > distance)?.start;
+  const limit = distance + LOCAL_LOOKAHEAD_M;
+  const approach = foot !== undefined && foot <= limit ? { kind: 'climbIn' as const, distance: foot } : undefined;
+  const flank = 150;
+  for (let i = indexAtDistance(points, distance) + 1; i < points.length - 1; i++) {
+    const peak = points[i] as ElevationPoint;
+    if (peak.distance > (approach?.distance ?? limit)) break;
+    const before = points[i - 1] as ElevationPoint;
+    const after = points[i + 1] as ElevationPoint;
+    if (peak.elevation <= before.elevation || peak.elevation < after.elevation) continue;
+    const left = elevationAt(points, peak.distance - flank) ?? peak.elevation;
+    const right = elevationAt(points, peak.distance + flank) ?? peak.elevation;
+    if (peak.elevation - Math.max(left, right) < 3) continue;
+    // Ignore isolated GPS spikes. The shoulders should still stand above the approach and exit.
+    const shoulder = Math.max(left, right) + 1;
+    if ((elevationAt(points, peak.distance - 30) ?? 0) < shoulder ||
+        (elevationAt(points, peak.distance + 30) ?? 0) < shoulder) continue;
+    return { kind: 'crestIn', distance: peak.distance };
+  }
+  return approach;
+}
+
+/** A climb owns the centre from its foot through its summit. */
 export function activeClimbOf(
   climbs: RouteOffer['climbs'],
   distance: number,
@@ -204,12 +242,7 @@ export function activeClimbOf(
   points: readonly ElevationPoint[],
   altitude: number | undefined,
 ): ActiveClimb | undefined {
-  if (!climbs || climbs.length === 0) return undefined;
-  const climb = climbs.find((candidate) => {
-    if (distance >= candidate.start && distance <= candidate.end) return true;
-    const remaining = candidate.end - distance;
-    return remaining > 0 && speed > 0 && remaining / speed <= SUMMIT_COUNTDOWN_SECONDS;
-  });
+  const climb = climbs?.find((candidate) => distance >= candidate.start && distance <= candidate.end);
   if (!climb) return undefined;
 
   const remainingMeters = Math.max(0, climb.end - distance);

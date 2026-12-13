@@ -487,7 +487,12 @@ function sameTarget(a: GaugeTarget | undefined, b: GaugeTarget | undefined): boo
   return Math.round(a.low) === Math.round(b.low) && Math.round(a.high) === Math.round(b.high);
 }
 
+export type StepTargets = ReturnType<typeof stepTargets>;
+
 export interface ActiveWorkoutStepInfo {
+  readonly targets: StepTargets;
+  readonly end: StepTargets;
+  readonly next: StepTargets | undefined;
   readonly index: number;
   readonly elapsedSeconds: number;
   readonly durationSeconds: number | undefined;
@@ -596,6 +601,12 @@ export class WorkoutTargetTracker {
     this.intensity = { at: timestamp, percent: payload.percent };
   }
 
+  private get intensityPercent(): number {
+    return this.intensity && this.intensity.at >= this.startedAt
+      ? this.intensity.percent
+      : WORKOUT_INTENSITY.default;
+  }
+
   at(
     now: number,
     ftp = this.ftp,
@@ -622,11 +633,7 @@ export class WorkoutTargetTracker {
     }
     const clock = this.pausedAt ?? now;
     const elapsedMs = Math.max(0, clock - this.step.startedAt - this.pausedMs);
-    const percent =
-      this.intensity && this.intensity.at >= this.startedAt
-        ? this.intensity.percent
-        : WORKOUT_INTENSITY.default;
-    const raw = stepTargets(segment, ftp, percent, elapsedMs);
+    const raw = stepTargets(segment, ftp, this.intensityPercent, elapsedMs);
     const power = interpolateTarget(this.step.fromPower, raw.power, elapsedMs);
     const cadence = interpolateTarget(this.step.fromCadence, raw.cadence, elapsedMs);
     const powerMoving =
@@ -672,7 +679,12 @@ export class WorkoutTargetTracker {
       durationSeconds !== undefined && durationSeconds > 0
         ? Math.min(Math.max(elapsedMs / (durationSeconds * 1000), 0), 1)
         : 0;
+    const next = this.segments[this.step.index + 1];
+    // The card reads the prescription directly. Only the dial animates between steps.
     return {
+      targets: stepTargets(segment, this.ftp, this.intensityPercent, elapsedMs),
+      end: stepTargets(segment, this.ftp, this.intensityPercent, segment.durationSeconds * 1000),
+      next: next && stepTargets(next, this.ftp, this.intensityPercent),
       index: this.step.index,
       elapsedSeconds,
       durationSeconds,

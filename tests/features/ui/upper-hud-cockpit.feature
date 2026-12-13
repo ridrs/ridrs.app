@@ -58,3 +58,33 @@ Feature: The upper HUD forms a flat, lean frosted cockpit without nested boxes o
     Then the central HUD metric "segment-gradient" carries the label "Gradient" at least 11 px high
     And the central HUD metric "segment-climb" carries the label "Climb" at least 11 px high
     And the summit header items are flat text without pill backgrounds
+
+  Scenario: The live centre coaches cadence while the left player owns time and power
+    Given a ride with the workout "VO2max 5×4" starts for an athlete with an FTP of 250 W
+    And the workout player reports step 1 of the workout
+    And 60 seconds go by
+    When "test-device" publishes a cadence measurement of 82 rpm from device "trainer-1"
+    Then the workout HUD shows the current step "3:00 288 W" on one line
+    And the centre gives just the cue "Spin faster" with "95–105 rpm"
+    And 1 second goes by
+    When "test-device" publishes a cadence measurement of 100 rpm from device "trainer-1"
+    Then the centre gives just the cue "Hold cadence" with "95–105 rpm"
+    When the workout player reports the workout "halted"
+    Then the centre gives no workout cue
+
+  Scenario: The upcoming effort change accounts for intensity, repeats and the last recovery
+    Given a ride with the workout "VO2max 5×4" starts for an athlete with an FTP of 250 W
+    And the workout player reports step 2 of the workout
+    And the workout's intensity changes to 110 %
+    When 232 seconds go by
+    Then the centre gives just the cue "Next effort" with "+179 W"
+    When the workout player reports step 10 of the workout
+    And 232 seconds go by
+    Then the centre gives just the cue "Workout ends" with "8 s"
+
+  Scenario: A power-only step gives a correction to the target, without an empty cadence column
+    Given a ride with the workout "VO2max 5×4" starts for an athlete with an FTP of 250 W
+    And the workout player reports step 2 of the workout
+    And 30 seconds go by
+    When "test-device" publishes a power measurement of 160 W from device "trainer-1"
+    Then the centre gives just the cue "Ease off" with "−35 W"

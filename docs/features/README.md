@@ -13,6 +13,7 @@ What ridrs does, why it is hard and how it is solved, one feature per page. Each
 | [A phone as the Bluetooth link](companion-bridge.md) | The companion app forwards raw Bluetooth traffic over Wi-Fi, paired by QR code, with both sides always agreeing on the state. |
 | [Physics at 100 Hz, rendering at the display's rate](physics.md) | Measured power moves a virtual rider in fixed logical steps, one plugin per force, and every display frame reads an interpolated state without driving it. |
 | [Values that arrive at their own rate](data-layers.md) | Every sensor's rate and freshness is learned, values are asked for at a time or a distance, and all estimation lives in two pure layers. |
+| [Guidance below the ride facts](ride-guidance.md) | A single workout cue or the road to the next crest, below time, distance and speed. |
 | [Structured workouts without loss](structured-workouts.md) | One canonical format for six workout formats, targets derived on replay, and a workout that halts and eases back in when the rider stops. |
 | [An FTP test that shows its result while you ride](ftp-test.md) | A ramp test in watts from the rider's FTP that ends when they can no longer hold it, its FTP rising live by Kuipers, and a new FTP from any ride's best 20 or 30 minutes, adopted with one key. |
 | [FIT without Garmin's SDK](fit-files.md) | An own FIT encoder and decoder, checked by the official SDK in tests only, so ridrs can stay open source. |

@@ -3,6 +3,9 @@
 import {
   activityStateChangedEvent,
   type Language,
+  metricCadenceEvent,
+  metricPowerEvent,
+  trainerTargetPowerEvent,
   type PhysicsState,
   type RouteOffer,
   type TerrainPreview,
@@ -15,6 +18,7 @@ import {
 import type { TrackPosition } from '@ridrs/ride';
 import { formatDecimal, localizeNumber, type UiContext } from '@ridrs/ui-sdk';
 import { type CSSProperties, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type Feedback, ridingCue, transitionCue, type WorkoutCue } from './guidance.ts';
 import { HUD_LABEL, HUD_UNIT } from './hud-style.ts';
 import type { Messages } from './i18n/en.ts';
 import {
@@ -37,14 +41,14 @@ import {
   localProfileOf,
   perimeterRing,
   type RouteClimb,
+  terrainCueOf,
   WORKOUT_RING_SEGMENTS,
 } from './segment.ts';
 
-const PROFILE = { width: 320, height: 36 } as const;
-const RING_STROKE = 2.5;
-const RING_RADIUS = 14;
+const PROFILE = { width: 128, height: 40 } as const;
+const RING_STROKE = 1.75;
+const RING_RADIUS = 12;
 const FALLBACK_RING_SIZE = { width: 356, height: 124 } as const;
-const EN_DASH = '–';
 
 const VALUE_SECONDARY: CSSProperties = {
   fontSize: 20,
@@ -56,8 +60,8 @@ const VALUE_SECONDARY: CSSProperties = {
 };
 
 export interface WorkoutSegmentState {
-  readonly power: GaugeTarget | undefined;
-  readonly cadence: GaugeTarget | undefined;
+  readonly feedback: Feedback;
+  readonly received: boolean;
   readonly step: ActiveWorkoutStepInfo | undefined;
 }
 
@@ -71,40 +75,49 @@ export function useWorkoutSegment(
 ): WorkoutSegmentState {
   const tracker = useRef(new WorkoutTargetTracker());
   const clock = useRef(0);
-  const [snapshot, setSnapshot] = useState<WorkoutSegmentState>({
-    power: undefined,
-    cadence: undefined,
-    step: undefined,
-  });
+  const [step, setStep] = useState<ActiveWorkoutStepInfo>();
+  const [feedback, setFeedback] = useState<Feedback>({ power: undefined, cadence: undefined, erg: false });
+  const [received, setReceived] = useState(false);
 
-  tracker.current.setFtp(ftp);
-
-  const commit = useCallback((at: number, currentFtp?: number) => {
-    const targets = tracker.current.at(at, currentFtp);
-    const step = tracker.current.stepAt(at);
-    setSnapshot((prev) => {
-      if (
-        prev.step?.index === step?.index &&
-        prev.step?.elapsedSeconds === step?.elapsedSeconds &&
-        prev.step?.durationSeconds === step?.durationSeconds &&
-        prev.step?.running === step?.running &&
-        Math.round((prev.step?.progress ?? 0) * WORKOUT_RING_SEGMENTS) ===
-          Math.round((step?.progress ?? 0) * WORKOUT_RING_SEGMENTS) &&
-        Math.round(prev.power?.low ?? -1) === Math.round(targets.power?.low ?? -1) &&
-        Math.round(prev.power?.high ?? -1) === Math.round(targets.power?.high ?? -1) &&
-        Math.round(prev.cadence?.low ?? -1) === Math.round(targets.cadence?.low ?? -1) &&
-        Math.round(prev.cadence?.high ?? -1) === Math.round(targets.cadence?.high ?? -1)
-      ) {
-        return prev;
-      }
-      return { power: targets.power, cadence: targets.cadence, step };
+  const commit = useCallback((at: number, force = false) => {
+    const next = tracker.current.stepAt(at);
+    setStep((prev) => {
+      if (!force && prev?.elapsedSeconds === next?.elapsedSeconds &&
+        Math.round((prev?.progress ?? 0) * WORKOUT_RING_SEGMENTS) ===
+          Math.round((next?.progress ?? 0) * WORKOUT_RING_SEGMENTS)) return prev;
+      return next;
     });
   }, []);
+
+  const active = step !== undefined;
+  useEffect(() => {
+    if (!active) return undefined;
+    const stopErg = ctx.events.subscribe(trainerTargetPowerEvent, ({ payload }) =>
+      setFeedback((previous) => ({ ...previous, erg: payload.watts !== null })));
+    const stopCadence = ctx.events.subscribe(metricCadenceEvent, ({ payload }) => {
+      const cadence = payload.status === 'available' ? payload.value : undefined;
+      setReceived(true);
+      setFeedback((previous) => ({ ...previous, cadence }));
+    });
+    let samples: { watts: number; at: number }[] = [];
+    const stopPower = ctx.events.subscribe(metricPowerEvent, ({ payload }) => {
+      setReceived(true);
+      if (payload.status === 'available') {
+        samples = samples.filter(({ at }) => at > payload.measuredAt - 3000);
+        samples.push({ watts: payload.value, at: payload.measuredAt });
+      } else {
+        samples = [];
+      }
+      const power = samples.length ? samples.reduce((sum, s) => sum + s.watts, 0) / samples.length : undefined;
+      setFeedback((previous) => ({ ...previous, power }));
+    });
+    return () => { stopErg(); stopCadence(); stopPower(); };
+  }, [ctx, active]);
 
   useLayoutEffect(() => {
     const sync = (at: number) => {
       clock.current = Math.max(clock.current, at);
-      commit(clock.current);
+      commit(clock.current, true);
     };
     const stopState = ctx.events.subscribe(activityStateChangedEvent, ({ payload, timestamp }) => {
       tracker.current.activity(payload);
@@ -141,11 +154,12 @@ export function useWorkoutSegment(
     };
   }, [ctx, commit]);
 
-  useEffect(() => {
-    commit(clock.current, ftp);
+  useLayoutEffect(() => {
+    tracker.current.setFtp(ftp);
+    commit(clock.current, true);
   }, [ftp, commit]);
 
-  const running = snapshot.step?.running === true;
+  const running = step?.running === true;
   useEffect(() => {
     if (!running) return undefined;
     return ctx.frames.onFrame(({ time }) => {
@@ -154,7 +168,7 @@ export function useWorkoutSegment(
     });
   }, [ctx, running, commit]);
 
-  return snapshot;
+  return { step, feedback, received };
 }
 
 /** Formats a target value or range (e.g. `288` or `95–105`). */
@@ -178,7 +192,7 @@ function formatClimbDistance(meters: number, language: Language): string {
   if (meters >= 1000) {
     return `${localizeNumber(formatDecimal(meters / 1000, 1), language)} km`;
   }
-  return `${Math.round(meters)} m`;
+  return `${meters > 0 ? Math.max(1, Math.round(meters)) : 0} m`;
 }
 
 /** Flat typographic accent colour by climb category (HC / 1 coral-red, 2 / 3 amber, 4 cyan). */
@@ -269,9 +283,11 @@ export function WorkoutProgressRing({
 function LocalElevationProfile({
   profile,
   summitEdge,
+  crestX,
 }: {
   readonly profile: LocalProfile;
   readonly summitEdge: boolean;
+  readonly crestX: number | undefined;
 }) {
   const id = useId().replace(/[^A-Za-z0-9-]/g, '');
   const fadeId = `seg-fade-${id}`;
@@ -287,7 +303,8 @@ function LocalElevationProfile({
       width="100%"
       height={PROFILE.height}
       aria-hidden="true"
-      style={{ display: 'block' }}
+      preserveAspectRatio="none"
+      style={{ display: 'block', gridColumn: 2, minWidth: 0, overflow: 'visible' }}
     >
       <defs>
         <linearGradient id={fadeId} x1="0" y1="0" x2="0" y2="1">
@@ -299,7 +316,7 @@ function LocalElevationProfile({
         </mask>
         <linearGradient id={bandsId} gradientUnits="userSpaceOnUse" x1={0} y1={0} x2={PROFILE.width} y2={0}>
           {profile.stretches.flatMap((stretch) => {
-            const opacity = stretch.to <= riderShare ? 0.96 : 0.62;
+            const opacity = stretch.to <= riderShare ? 0.32 : 0.94;
             return [
               <stop key={`${stretch.from}-from`} offset={stretch.from} stopColor={stretch.colour} stopOpacity={opacity} />,
               <stop key={`${stretch.from}-to`} offset={stretch.to} stopColor={stretch.colour} stopOpacity={opacity} />,
@@ -333,6 +350,9 @@ function LocalElevationProfile({
         stroke="#080d16"
         strokeWidth={1.5}
       />
+      {crestX !== undefined ? (
+        <path data-testid="crest-marker" d={`M${crestX - 4} 0 l4 5 4 -5 Z`} fill="var(--ridrs-info)" />
+      ) : null}
       {summitEdge ? (
         <g data-testid="summit-marker">
           <line
@@ -353,331 +373,129 @@ function LocalElevationProfile({
   );
 }
 
-/** Workout step segment: 3 labelled columns aligned directly with TIME / DISTANCE / SPEED above. */
-function WorkoutSegment({
-  workout,
-  text,
-}: {
-  readonly workout: WorkoutSegmentState;
-  readonly text: Messages;
-}) {
-  const { step, power, cadence } = workout;
-  if (!step) return null;
-  const remaining =
-    step.durationSeconds !== undefined
-      ? formatDuration(Math.max(0, step.durationSeconds - step.elapsedSeconds))
-      : formatDuration(step.elapsedSeconds);
-  const total = step.durationSeconds !== undefined ? `/ ${formatDuration(step.durationSeconds)}` : undefined;
+const METRIC: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 };
+const SECTION: CSSProperties = {
+  borderTop: '1px solid var(--ridrs-line)',
+  padding: '9px 16px 10px',
+  display: 'grid',
+  alignItems: 'center',
+  gap: '6px 12px',
+};
 
+function Metric({ id, label, value, unit, colour, right }: {
+  id: string;
+  label: string;
+  value: string;
+  unit?: string;
+  colour?: string;
+  right?: boolean;
+}) {
   return (
-    <div
-      style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-        columnGap: 20,
-        alignItems: 'start',
-      }}
-    >
-      <div
-        data-testid="segment-workout-time"
-        style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}
-      >
-        <span data-testid="label" style={HUD_LABEL}>
-          {text.step}
-        </span>
+    <div data-testid={id} style={{ ...METRIC, ...(right && { gridColumn: 3, alignItems: 'flex-end' }) }}>
+      <span data-testid="label" style={HUD_LABEL}>{label}</span>
+      <span style={{ display: 'flex', alignItems: 'baseline', gap: 4, whiteSpace: 'nowrap' }}>
+        <span data-testid="value" style={{ ...VALUE_SECONDARY, color: colour ?? 'var(--ridrs-text)' }}>{value}</span>
+        {unit && <span data-testid="unit" style={HUD_UNIT}>{unit}</span>}
+      </span>
+    </div>
+  );
+}
+
+/** Before telemetry arrives the prescription can stand on its own, including in a gauges-only HUD. */
+function Prescription({ step, text }: { step: ActiveWorkoutStepInfo; text: Messages }) {
+  const { power, cadence } = step.targets;
+  const { durationSeconds: total, elapsedSeconds } = step;
+  return (
+    <>
+      <div data-testid="segment-workout-time" style={METRIC}>
+        <span data-testid="label" style={HUD_LABEL}>{text.step}</span>
         <span style={{ display: 'flex', alignItems: 'baseline', gap: 4, whiteSpace: 'nowrap' }}>
           <span data-testid="remaining" style={VALUE_SECONDARY}>
-            {remaining}
+            {formatDuration(total === undefined ? elapsedSeconds : Math.max(0, total - elapsedSeconds))}
           </span>
-          {total ? (
-            <span data-testid="total" style={HUD_UNIT}>
-              {total}
-            </span>
-          ) : null}
+          {total !== undefined && <span data-testid="total" style={HUD_UNIT}>/ {formatDuration(total)}</span>}
         </span>
       </div>
-
-      {power ? (
-        <div
-          data-testid="segment-workout-power"
-          style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}
-        >
-          <span data-testid="label" style={{ ...HUD_LABEL, color: 'var(--ridrs-accent)' }}>
-            {text.target}
-          </span>
-          <span style={{ display: 'flex', alignItems: 'baseline', gap: 4, whiteSpace: 'nowrap' }}>
-            <span
-              data-testid="value"
-              style={{
-                ...VALUE_SECONDARY,
-                fontSize: 22,
-                color: 'var(--ridrs-accent)',
-              }}
-            >
-              {formatTarget(power)}
-            </span>
-            <span data-testid="unit" style={HUD_UNIT}>
-              W
-            </span>
-          </span>
-        </div>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-          <span style={HUD_LABEL}>{text.target}</span>
-          <span style={{ ...VALUE_SECONDARY, color: 'var(--ridrs-text-muted)' }}>{EN_DASH}</span>
-        </div>
-      )}
-
-      {cadence ? (
-        <div
-          data-testid="segment-workout-cadence"
-          style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}
-        >
-          <span data-testid="label" style={HUD_LABEL}>
-            {text.cadence}
-          </span>
-          <span style={{ display: 'flex', alignItems: 'baseline', gap: 4, whiteSpace: 'nowrap' }}>
-            <span data-testid="value" style={VALUE_SECONDARY}>
-              {formatTarget(cadence)}
-            </span>
-            <span data-testid="unit" style={HUD_UNIT}>
-              rpm
-            </span>
-          </span>
-        </div>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-          <span style={HUD_LABEL}>{text.cadence}</span>
-          <span style={{ ...VALUE_SECONDARY, color: 'var(--ridrs-text-muted)' }}>{EN_DASH}</span>
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** Labelled gradient metric shared by summit and hilly route snippet modes. */
-function GradientMetric({
-  gradePercent,
-  language,
-  label,
-}: {
-  readonly gradePercent: number;
-  readonly language: Language;
-  readonly label: string;
-}) {
-  return (
-    <div data-testid="segment-gradient" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-      <span data-testid="label" style={HUD_LABEL}>
-        {label}
-      </span>
-      <span style={{ display: 'flex', alignItems: 'baseline', gap: 4, whiteSpace: 'nowrap' }}>
-        <span
-          data-testid="value"
-          style={{
-            ...VALUE_SECONDARY,
-            color: gradeTextColour(gradePercent),
-          }}
-        >
-          {formatGrade(gradePercent, language)}
-        </span>
-        <span data-testid="unit" style={HUD_UNIT}>
-          %
-        </span>
-      </span>
-    </div>
-  );
-}
-
-/** Summit segment: flat countdown left, peak + category right, frameless climb profile, labelled grade + climb gain. */
-function SummitSegment({
-  active,
-  profile,
-  summitEdge,
-  gradePercent,
-  language,
-  text,
-}: {
-  readonly active: ActiveClimb;
-  readonly profile: LocalProfile | undefined;
-  readonly summitEdge: boolean;
-  readonly gradePercent: number | undefined;
-  readonly language: Language;
-  readonly text: Messages;
-}) {
-  const counting = active.countdownSeconds !== undefined;
-  const leftText = counting
-    ? text.secondsShort(active.countdownSeconds as number)
-    : formatClimbDistance(active.remainingMeters, language);
-
-  return (
-    <>
-      <div
-        data-testid="segment-summit-header"
-        style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10 }}
-      >
-        <span
-          data-testid="segment-countdown"
-          style={
-            counting
-              ? {
-                  flexShrink: 0,
-                  fontFamily: 'var(--ridrs-font-display)',
-                  fontStyle: 'italic',
-                  fontSize: 15,
-                  fontWeight: 600,
-                  lineHeight: 1.1,
-                  fontVariantNumeric: 'tabular-nums',
-                  color: 'var(--ridrs-accent)',
-                }
-              : {
-                  flexShrink: 0,
-                  fontFamily: 'var(--ridrs-font-mono)',
-                  fontSize: 13,
-                  fontWeight: 500,
-                  lineHeight: 1.1,
-                  fontVariantNumeric: 'tabular-nums',
-                  color: '#f1f5f9',
-                }
-          }
-        >
-          {leftText}
-        </span>
-        <div
-          data-testid="segment-summit-info"
-          style={{ display: 'flex', alignItems: 'baseline', gap: 7, minWidth: 0 }}
-        >
-          {active.climb.name ? (
-            <span
-              style={{
-                fontSize: 13,
-                fontWeight: 500,
-                color: '#f1f5f9',
-                whiteSpace: 'nowrap',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-              }}
-            >
-              {active.climb.name}
-            </span>
-          ) : null}
-          <span
-            data-testid="segment-climb-category"
-            style={{
-              flexShrink: 0,
-              fontFamily: 'var(--ridrs-font-display)',
-              fontStyle: 'italic',
-              fontSize: 12,
-              fontWeight: 600,
-              letterSpacing: '.06em',
-              textTransform: 'uppercase',
-              color: climbCategoryColour(active.climb.category),
-            }}
-          >
-            {text.climbCategory(active.climb.category)}
-          </span>
-        </div>
-      </div>
-
-      {profile ? <LocalElevationProfile profile={profile} summitEdge={summitEdge} /> : null}
-
-      <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
-        {gradePercent !== undefined ? (
-          <GradientMetric gradePercent={gradePercent} language={language} label={text.gradient} />
-        ) : (
-          <span />
-        )}
-        <div
-          data-testid="segment-climb"
-          style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 2 }}
-        >
-          <span data-testid="label" style={HUD_LABEL}>
-            {text.climb}
-          </span>
-          <span
-            data-testid="segment-climb-gain"
-            style={{
-              ...VALUE_SECONDARY,
-              fontSize: 18,
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {`${active.climbedGain} / ${active.totalGain} hm`}
-          </span>
-        </div>
-      </div>
+      {power && <Metric id="segment-workout-power" label={text.target} value={formatTarget(power)}
+        unit="W" colour="var(--ridrs-accent)" />}
+      {cadence && <Metric id="segment-workout-cadence" label={text.cadence} value={formatTarget(cadence)} unit="rpm" />}
     </>
   );
 }
 
-/** Local route snippet: frameless profile, labelled gradient and labelled local elevation. */
-function LocalSnippetSegment({
-  profile,
-  gradePercent,
-  elevation,
-  language,
-  text,
-}: {
-  readonly profile: LocalProfile | undefined;
-  readonly gradePercent: number | undefined;
-  readonly elevation: number | undefined;
-  readonly language: Language;
-  readonly text: Messages;
-}) {
+function CoachingLine({ cue, text }: { cue: WorkoutCue; text: Messages }) {
+  const detail = 'rpm' in cue ? `${formatTarget(cue.rpm)} rpm`
+    : 'watts' in cue ? `${formatTarget(cue.watts)} W`
+    : 'delta' in cue ? `${cue.delta > 0 ? '+' : '−'}${Math.abs(cue.delta)} W`
+    : 'seconds' in cue ? text.secondsShort(cue.seconds) : undefined;
+  const compact = text[cue.action].length + (detail?.length ?? 0) > 26;
+  const upcoming = cue.action === 'nextEffort' || cue.action === 'nextCadence' ||
+    cue.action === 'workoutEnds' || cue.action === 'release';
+  const steady = cue.action === 'holdCadence' || cue.action === 'onTarget';
+  const up = cue.action === 'rampUp' || cue.action === 'push' || cue.action === 'faster';
+  const down = cue.action === 'rampDown' || cue.action === 'ease' || cue.action === 'slower';
+  const colour = upcoming ? 'var(--ridrs-info)' : steady ? 'var(--ridrs-ok)' : 'var(--ridrs-accent)';
   return (
-    <>
-      {profile ? <LocalElevationProfile profile={profile} summitEdge={false} /> : null}
-      <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
-        {gradePercent !== undefined ? (
-          <GradientMetric gradePercent={gradePercent} language={language} label={text.gradient} />
-        ) : (
-          <span />
-        )}
-        {elevation !== undefined ? (
-          <div
-            data-testid="segment-elevation"
-            style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 2 }}
-          >
-            <span data-testid="label" style={HUD_LABEL}>
-              {text.elevation}
-            </span>
-            <span style={{ display: 'flex', alignItems: 'baseline', gap: 4, whiteSpace: 'nowrap' }}>
-              <span data-testid="value" style={VALUE_SECONDARY}>
-                {String(Math.round(elevation))}
-              </span>
-              <span data-testid="unit" style={HUD_UNIT}>
-                m
-              </span>
-            </span>
-          </div>
-        ) : null}
-      </div>
-    </>
+    <div style={{ display: 'flex', gap: 10, alignItems: 'center', minHeight: 32, color: colour }}>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        strokeWidth={2.25} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d={upcoming ? 'M5 6l6 6-6 6 M13 6l6 6-6 6' : steady ? 'M4 12l5 5L20 6'
+          : up ? 'M5 12l7-7 7 7 M12 5v15' : down ? 'M5 12l7 7 7-7 M12 19V4' : 'M3 12h5l3-7 3 14 3-7h4'} />
+      </svg>
+      <span data-testid="cue-action" style={{ fontSize: compact ? 'var(--ridrs-size-body)' : 'var(--ridrs-size-title)', fontWeight: 600, color: 'var(--ridrs-text)' }}>
+        {text[cue.action]}
+      </span>
+      {detail && <span data-testid="cue-detail" style={{ ...VALUE_SECONDARY, marginLeft: 'auto', color: colour, whiteSpace: 'nowrap' }}>{detail}</span>}
+    </div>
   );
 }
 
-/**
- * The context-aware "Current Segment" section below TIME / DISTANCE / SPEED, sitting flat on the
- * same glass surface (separated only by a 1 px hairline, with no nested boxes):
- * - Workout step: labelled step timer, target watts and target cadence aligned with the 3 columns.
- * - Summit / climb: flat countdown left, peak & category right, frameless climb-only profile,
- *   labelled gradient and climbed / total gain (`hm`).
- * - Local snippet: frameless local elevation profile, labelled gradient, and labelled elevation.
- * - Flat road (no workout step or climb): hidden completely.
- */
+function WorkoutSegment({ workout, live, text }: { workout: WorkoutSegmentState; live: boolean; text: Messages }) {
+  const { step, feedback, received } = workout;
+  if (!step?.running) return null;
+  const setup = !live && !received && !feedback.erg && (step.targets.power || step.targets.cadence);
+  const cue = transitionCue(step) ?? (setup ? undefined : ridingCue(step, feedback));
+  if (!cue && !setup) return null;
+  return (
+    <div data-testid="current-segment" data-mode="workout"
+      style={{ ...SECTION, gridAutoFlow: 'column', justifyContent: cue ? 'stretch' : 'space-between' }}>
+      {cue ? <CoachingLine cue={cue} text={text} /> : <Prescription step={step} text={text} />}
+    </div>
+  );
+}
+
+function SummitHeader({ active, language, text }: { active: ActiveClimb; language: Language; text: Messages }) {
+  const { countdownSeconds, remainingMeters, climb } = active;
+  const remaining = countdownSeconds !== undefined
+    ? text.secondsShort(countdownSeconds) : formatClimbDistance(remainingMeters, language);
+  return (
+    <div data-testid="segment-summit-header"
+      style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10 }}>
+      <span data-testid="segment-countdown" aria-label={`${text.summit} · ${remaining}`}
+        style={{ ...VALUE_SECONDARY, flexShrink: 0, fontWeight: 600, color: 'var(--ridrs-accent)' }}>
+        <svg width="20" height="16" viewBox="0 0 20 16" aria-hidden="true" style={{ marginRight: 6 }}>
+          <path d="M1 15L10 2l9 13M6 8l4 2 4-2" stroke="currentColor" strokeWidth="1.8" fill="none" />
+        </svg>
+        {remaining}
+      </span>
+      <div data-testid="segment-summit-info" style={{ display: 'flex', alignItems: 'baseline', gap: 8, minWidth: 0 }}>
+        <span style={{ fontSize: 'var(--ridrs-size-body)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          {climb.name || text.summit}
+        </span>
+        <span data-testid="segment-climb-category" style={{ ...HUD_LABEL, flexShrink: 0, color: climbCategoryColour(climb.category) }}>
+          {text.climbCategory(climb.category)}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/** The first line is always ride facts. Below, one live workout cue takes precedence over terrain. */
 export function CurrentSegmentView({
-  workout,
-  offer,
-  track,
-  state,
-  position,
-  terrainPreview,
-  language,
-  text,
-  entry = 0,
+  workout, offer, track, state, position, terrainPreview, language, text, entry = 0,
 }: {
   readonly workout: WorkoutSegmentState;
   readonly offer: RouteOffer | undefined;
-  /** m along the route where the ride joined it (ADR 0169). */
   readonly entry?: number;
   readonly track: readonly TrackPosition[] | undefined;
   readonly state: PhysicsState | undefined;
@@ -688,84 +506,46 @@ export function CurrentSegmentView({
 }) {
   const measured = useMemo(() => (track ? measureTrack(track) : undefined), [track]);
   const offset = useTrackOffset(measured, position, entry);
+  const routePoints = useMemo(() => elevationPointsOf(track, offer, undefined), [track, offer]);
   const points = useMemo(
-    () => elevationPointsOf(track, offer, terrainPreview),
-    [track, offer, terrainPreview],
+    () => routePoints.length ? routePoints : elevationPointsOf(undefined, undefined, terrainPreview),
+    [routePoints, terrainPreview],
   );
-  const distance = (state?.distance ?? 0) + offset;
-  const speed = state?.speed ?? 0;
-  const gradePercent = state ? state.road.gradient * 100 : undefined;
+  if (workout.step) return <WorkoutSegment workout={workout} live={!!state} text={text} />;
+  if (!state) return null;
 
-  const activeClimb = useMemo(
-    () =>
-      workout.step
-        ? undefined
-        : activeClimbOf(offer?.climbs, distance, speed, points, position?.altitude),
-    [workout.step, offer?.climbs, distance, speed, points, position?.altitude],
-  );
+  const distance = state.distance + offset;
+  const grade = state.road.gradient * 100;
+  const active = activeClimbOf(offer?.climbs, distance, state.speed, routePoints, position?.altitude);
+  const cue = active ? undefined : terrainCueOf(points, offer?.climbs, distance);
+  const start = active?.climb.start ?? Math.max(points[0]?.distance ?? 0, distance - LOCAL_LOOKBACK_M);
+  const end = active?.climb.end ?? Math.min(points.at(-1)?.distance ?? 0, distance + LOCAL_LOOKAHEAD_M);
+  const profile = localProfileOf(active ? routePoints : points, distance, start, end, PROFILE.width, PROFILE.height);
+  if (!active && !cue && isFlatTerrain(profile, grade)) return null;
 
-  const summitWindow = useMemo(() => {
-    if (!activeClimb) return undefined;
-    const windowStart = Math.max(activeClimb.climb.start, distance - LOCAL_LOOKBACK_M);
-    const windowEnd = Math.min(activeClimb.climb.end, Math.max(distance + LOCAL_LOOKAHEAD_M, windowStart + 100));
-    const clampedEnd = Math.min(windowEnd, activeClimb.climb.end);
-    const start = Math.min(windowStart, Math.max(activeClimb.climb.start, clampedEnd - 100));
-    return {
-      profile: localProfileOf(points, distance, start, clampedEnd, PROFILE.width, PROFILE.height),
-      summitEdge: clampedEnd >= activeClimb.climb.end - 0.5,
-    };
-  }, [activeClimb, distance, points]);
-
-  const localProfile = useMemo(() => {
-    if (workout.step || activeClimb) return undefined;
-    const windowStart = Math.max(0, distance - LOCAL_LOOKBACK_M);
-    const windowEnd = windowStart + LOCAL_LOOKBACK_M + LOCAL_LOOKAHEAD_M;
-    return localProfileOf(points, distance, windowStart, windowEnd, PROFILE.width, PROFILE.height);
-  }, [workout.step, activeClimb, distance, points]);
-
-  const mode: 'workout' | 'summit' | 'snippet' | 'hidden' = workout.step
-    ? 'workout'
-    : activeClimb
-      ? 'summit'
-      : state && !isFlatTerrain(localProfile, gradePercent)
-        ? 'snippet'
-        : 'hidden';
-
-  if (mode === 'hidden') return null;
-
-  const localElevation = position?.altitude ?? elevationAt(points, distance);
-
+  // Integrated terrain-preview gradients have a relative zero, never an altitude above sea level.
+  const elevation = position?.altitude ?? elevationAt(routePoints, distance);
+  const crestX = cue?.kind === 'crestIn' && end > start
+    ? ((cue.distance - start) / (end - start)) * PROFILE.width : undefined;
   return (
-    <div
-      data-testid="current-segment"
-      data-mode={mode}
-      style={{
-        borderTop: '1px solid rgb(255 255 255 / .08)',
-        padding: '9px 16px 10px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 6,
-      }}
-    >
-      {mode === 'workout' ? <WorkoutSegment workout={workout} text={text} /> : null}
-      {mode === 'summit' && activeClimb ? (
-        <SummitSegment
-          active={activeClimb}
-          profile={summitWindow?.profile}
-          summitEdge={summitWindow?.summitEdge ?? false}
-          gradePercent={gradePercent}
-          language={language}
-          text={text}
-        />
-      ) : null}
-      {mode === 'snippet' ? (
-        <LocalSnippetSegment
-          profile={localProfile}
-          gradePercent={gradePercent}
-          elevation={localElevation}
-          language={language}
-          text={text}
-        />
+    <div data-testid="current-segment" data-mode={active ? 'summit' : 'snippet'}
+      style={{ ...SECTION, gridTemplateColumns: 'max-content minmax(0, 1fr) max-content' }}>
+      {active && <SummitHeader active={active} language={language} text={text} />}
+      <Metric id="segment-gradient" label={text.gradient} value={formatGrade(grade, language)}
+        unit="%" colour={gradeTextColour(grade)} />
+      {profile && <LocalElevationProfile profile={profile} summitEdge={!!active} crestX={crestX} />}
+      {active ? (
+        <div data-testid="segment-climb" style={{ ...METRIC, gridColumn: 3, alignItems: 'flex-end' }}>
+          <span data-testid="label" style={HUD_LABEL}>{text.climb}</span>
+          <span data-testid="segment-climb-gain" style={{ ...VALUE_SECONDARY, fontSize: 'var(--ridrs-size-body)', whiteSpace: 'nowrap' }}>
+            {`${active.climbedGain} / ${active.totalGain} hm`}
+          </span>
+        </div>
+      ) : cue ? (
+        <Metric id="terrain-cue" label={text[cue.kind]} value={formatClimbDistance(cue.distance - distance, language)}
+          colour="var(--ridrs-accent)" right />
+      ) : elevation !== undefined ? (
+        <Metric id="segment-elevation" label={text.elevation} value={String(Math.round(elevation))} unit="m" right />
       ) : null}
     </div>
   );

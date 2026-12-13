@@ -391,7 +391,7 @@ function Fact({
         <span
           data-testid="value"
           style={{
-            fontSize: 'var(--ridrs-size-value)',
+            fontSize: 'inherit',
             fontWeight: 500,
             fontVariantNumeric: 'tabular-nums',
             letterSpacing: '-.02em',
@@ -438,6 +438,8 @@ function RideFactsView({ ctx }: { readonly ctx: UiContext }) {
   );
   const number = (value: number, decimals: number) => localizeNumber(formatDecimal(value, decimals), language);
 
+  // Keep the units clear of the next column on century rides and multi-hour sessions.
+  const longReadout = state && (state.distance >= 99995 || riddenSeconds(state) >= 36000);
   return (
     <section
       ref={cardRef}
@@ -451,6 +453,7 @@ function RideFactsView({ ctx }: { readonly ctx: UiContext }) {
         left: '50%',
         transform: 'translateX(-50%)',
         width: 'clamp(336px, 26vw, 392px)',
+        containerType: 'inline-size',
         boxSizing: 'border-box',
         display: 'flex',
         flexDirection: 'column',
@@ -462,7 +465,8 @@ function RideFactsView({ ctx }: { readonly ctx: UiContext }) {
         style={{
           display: 'grid',
           gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-          columnGap: 20,
+          columnGap: 12,
+          fontSize: longReadout ? 'min(var(--ridrs-size-value), 6.6cqw)' : 'var(--ridrs-size-value)',
           padding: '10px 16px',
         }}
       >

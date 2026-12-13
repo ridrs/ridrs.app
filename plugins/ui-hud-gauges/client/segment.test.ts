@@ -8,6 +8,7 @@ import {
   isFlatTerrain,
   localProfileOf,
   perimeterRing,
+  terrainCueOf,
   WORKOUT_RING_SEGMENTS,
 } from './segment.ts';
 import { polyline } from './route.ts';
@@ -139,5 +140,34 @@ describe('perimeterRing', () => {
     expect(ring.filled).toBe(9);
     expect(ring.segmentLength).toBeGreaterThan(2);
     expect(ring.perimeter).toBeGreaterThan(800);
+  });
+});
+
+describe('terrain guidance', () => {
+  const path = (heights: number[]) =>
+    heights.map((elevation, i) => ({ distance: i * 50, elevation }));
+
+  it('keeps the first confirmed high fixed until crossed and then picks the next one', () => {
+    const points = path([0, 3, 6, 3, 0, 3, 7, 3, 0]);
+    expect(terrainCueOf(points, undefined, 0)).toEqual({ kind: 'crestIn', distance: 100 });
+    expect(terrainCueOf(points, undefined, 99)?.distance).toBe(100);
+    expect(terrainCueOf(points, undefined, 100)?.distance).toBe(300);
+    expect(terrainCueOf(points, undefined, 300)).toBeUndefined();
+  });
+
+  it('rejects drift, a single spike, a truncated climb and a crest beyond the horizon', () => {
+    expect(terrainCueOf(path([0, 1, 2, 1, 0]), undefined, 0)).toBeUndefined();
+    expect(terrainCueOf([{ distance: 0, elevation: 0 }, { distance: 5, elevation: 12 },
+      { distance: 10, elevation: 0 }], undefined, 0)).toBeUndefined();
+    expect(terrainCueOf(path([0, 3, 6, 9]), undefined, 0)).toBeUndefined();
+    expect(terrainCueOf(path([...Array(10).fill(0), 5, 10, 5, 0]), undefined, 0)).toBeUndefined();
+  });
+
+  it('bounds drawing cost on a long dense climb without losing the endpoints or rider', () => {
+    const points = Array.from({ length: 30001 }, (_, distance) => ({ distance, elevation: distance / 20 }));
+    const profile = localProfileOf(points, 15000, 0, 30000, 128, 40);
+    expect(profile?.line).toHaveLength(129);
+    expect(profile?.rider.x).toBe(64);
+    expect(profile?.line.at(-1)?.x).toBe(128);
   });
 });

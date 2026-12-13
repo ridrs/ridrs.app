@@ -253,3 +253,39 @@ Then(
     });
   },
 );
+
+Then(
+  'the centre gives just the cue {string} with {string}',
+  async function (this: RidrsWorld, action: string, detail: string) {
+    const card = await rideFacts(this);
+    await waitFor(() => {
+      const segment = within(card).getByTestId('current-segment');
+      assert.equal(within(segment).getByTestId('cue-action').textContent, action);
+      assert.equal(within(segment).getByTestId('cue-detail').textContent, detail);
+      assert.equal(segment.textContent?.trim(), action + detail);
+    });
+  },
+);
+
+Then('the centre gives no workout cue', async function (this: RidrsWorld) {
+  const card = await rideFacts(this);
+  await waitFor(() => assert.ok(within(card).queryByTestId('current-segment') === null));
+});
+
+Then(
+  'the terrain cue reads {string} and {string}',
+  async function (this: RidrsWorld, label: string, value: string) {
+    const card = await rideFacts(this);
+    await waitFor(() => {
+      const cue = within(card).getByTestId('terrain-cue');
+      assert.equal(within(cue).getByTestId('label').textContent, label);
+      assert.equal(within(cue).getByTestId('value').textContent, value);
+      assert.ok(within(card).queryByTestId('segment-elevation') === null);
+    });
+  },
+);
+
+Then('the local profile marks the crest', async function (this: RidrsWorld) {
+  const card = await rideFacts(this);
+  await within(card).findByTestId('crest-marker');
+});
