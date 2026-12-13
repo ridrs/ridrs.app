@@ -21,7 +21,7 @@ A correction during a trainer adjustment can set the rider chasing watts. An ear
 
 ## How guidance works
 
-- The workout takes priority over terrain. The segmented edge follows step progress. Before the first ride data arrives, the centre can show the step prescription. During a pause or workout halt, guidance stops.
+- The workout takes priority over terrain. On a timed step, a short trail moves clockwise from the top centre, once around the card. The border closes in the final 5%. The same colour fills the active row from the left, behind the time and target. Both stop when the step clock stops. Before the first ride data arrives, the centre can show the step prescription. During a pause or workout halt, guidance stops.
 - Cadence outside the requested range takes priority over power corrections. A single rpm target allows two rpm either way. Without a cadence reading only the prescribed range is available.
 - Manual power corrections use the last three seconds of samples, wait three seconds after a step begins and allow the larger of 5 W or 3% of the lower target. Adjustments to the nearest edge round to 5 W. ERG suppresses manual power corrections.
 - An upcoming change can take over for the last ten seconds at most, capped at one third of the timed interval. It compares the end of this step with the start of the next, including repeats and intensity. The last step counts down to the end of the workout.

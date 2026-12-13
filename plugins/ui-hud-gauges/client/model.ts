@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {
+  type ActivityAthletePayload,
   type ActivityState,
   type HeartRateZones,
   type PowerZones,
@@ -17,6 +18,7 @@ import {
   type TimelineSegment,
   type TrainingZones,
   workoutTimeline,
+  zoneOf,
 } from '@ridrs/workout';
 
 /** One zone on a gauge's scale, in the gauge's unit. */
@@ -98,6 +100,21 @@ export const TRACK_LIGHTNESS = 0.5;
  */
 export function dimmed(hex: string): string {
   return `oklch(from ${hex} ${TRACK_LIGHTNESS} calc(c * 0.6) h)`;
+}
+
+export const NEUTRAL = '#38bdf8';
+
+/** Match the workout list: a ramp keeps its destination colour throughout the step. */
+export function stepColour(percentFtp: number | undefined, zones = defaultPowerZones()): string {
+  return vivid(percentFtp === undefined ? NEUTRAL : zoneColour(zoneOf(percentFtp, zones), zones.length));
+}
+
+export function stepPercentFtp(effort: TimelineSegment['effort'], ftp: number | undefined, intensity: number) {
+  if (effort.kind !== 'target') return undefined;
+  const { unit, start, end = start } = effort.primary;
+  const middle = ((end.low * intensity) / 100 + (end.high * intensity) / 100) / 2;
+  if (unit === 'percent-ftp') return middle;
+  return unit === 'watts' && ftp ? (middle * 100) / ftp : undefined;
 }
 
 /** The colour of a 1-based zone, spreading `count` zones over the ramp as the chart does. */
@@ -490,6 +507,7 @@ function sameTarget(a: GaugeTarget | undefined, b: GaugeTarget | undefined): boo
 export type StepTargets = ReturnType<typeof stepTargets>;
 
 export interface ActiveWorkoutStepInfo {
+  readonly percentFtp?: number | undefined;
   readonly targets: StepTargets;
   readonly end: StepTargets;
   readonly next: StepTargets | undefined;
@@ -519,8 +537,11 @@ export class WorkoutTargetTracker {
   private intensity: { readonly at: number; readonly percent: number } | undefined;
   private ftp: number | undefined;
 
-  setFtp(ftp: number | undefined): void {
+  private ride: ActivityAthletePayload | undefined;
+
+  setFtp(ftp: number | undefined, ride?: ActivityAthletePayload): void {
     this.ftp = ftp;
+    this.ride = ride;
   }
 
   activity(state: ActivityState): void {
@@ -680,9 +701,12 @@ export class WorkoutTargetTracker {
         ? Math.min(Math.max(elapsedMs / (durationSeconds * 1000), 0), 1)
         : 0;
     const next = this.segments[this.step.index + 1];
+    // The list uses only this ride's FTP for zones, even if a profile supplied the dial scale.
+    const rideFtp = this.ride && this.ride.sessionId === this.sessionId ? this.ride.athlete.ftp : undefined;
     // The card reads the prescription directly. Only the dial animates between steps.
     return {
       targets: stepTargets(segment, this.ftp, this.intensityPercent, elapsedMs),
+      percentFtp: stepPercentFtp(segment.effort, rideFtp, this.intensityPercent),
       end: stepTargets(segment, this.ftp, this.intensityPercent, segment.durationSeconds * 1000),
       next: next && stepTargets(next, this.ftp, this.intensityPercent),
       index: this.step.index,

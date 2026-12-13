@@ -154,6 +154,8 @@ Most content is a placeholder of the early alpha and marked "Preview" (`[data-pr
 
 The top-centre contribution of `ui-hud-gauges` reads the activity, workout timeline and frame clock through `WorkoutTargetTracker`. The dials interpolate between steps. The centre reads the actual step targets and compares the end of the step to the beginning of the next one. Its feedback uses available `metric.cadence` and `metric.power` samples and the ERG state from `trainer.target-power`. The active workout owns the space even when a cue is suppressed.
 
+The trail and the active row tint each read elapsed time from the ride clock. Frame updates move the SVG strokes and the row background without rendering the panel on every frame. Both use the power zone at the midpoint of the scaled final target range, so a ramp keeps one colour. Watt targets use the ride's FTP for colour. A percentage target carries its own level. See [ADR 0181](../decisions/0181-workout-step-trail.md).
+
 Outside a workout, the route offer, measured GPX track and track offset locate the rider and the current climb. The offer's sparkline and then integrated terrain preview provide fallbacks. The local profile uses a binary search at each boundary and caps the drawing work for a dense ascent. The centre derives the display without changing ride state or knowing which other HUD contributions are mounted. See [ADR 0180](../decisions/0180-ride-guidance.md) and [ride guidance](../features/ride-guidance.md).
 
 ## Physics Widgets

@@ -88,3 +88,22 @@ Feature: The upper HUD forms a flat, lean frosted cockpit without nested boxes o
     And 30 seconds go by
     When "test-device" publishes a power measurement of 160 W from device "trainer-1"
     Then the centre gives just the cue "Ease off" with "−35 W"
+
+  Scenario: The clockwise trail and active row tint follow the same step
+    Given a ride with the workout "VO2max 5×4" starts for an athlete with an FTP of 250 W
+    And the workout player reports step 1 of the workout
+    When 60 seconds go by
+    Then the trail and row tint match the current step colour at 25 %
+    When the workout's intensity changes to 110 %
+    Then the trail and row tint match the current step colour at 25 %
+    When the workout player reports step 2 of the workout
+    Then the trail and row tint match the current step colour at 0 %
+    When the workout player reports the workout "halted"
+    And 30 seconds go by
+    Then the trail and row tint match the current step colour at 0 %
+
+  Scenario: A watt step without ride FTP keeps the neutral row colour on the trail
+    Given a ride with the workout "VO2max 5×4" starts for an athlete without an FTP
+    And the workout player reports step 1 of the workout
+    When 120 seconds go by
+    Then the trail and row tint match the current step colour at 50 %

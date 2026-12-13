@@ -18,7 +18,10 @@ import {
   RideAverage,
   START_ANGLE,
   SWEEP,
+  stepColour,
+  stepPercentFtp,
   stepTargets,
+  zoneColour,
   TARGET_TRANSITION_MS,
   TRACK_LIGHTNESS,
   targetWindow,
@@ -26,6 +29,27 @@ import {
   vivid,
   WorkoutTargetTracker,
 } from './model.ts';
+
+describe('workout step colour', () => {
+  it('uses the scaled destination range of a ramp and the chosen zone boundaries', () => {
+    const ramp = {
+      kind: 'target',
+      primary: { unit: 'watts', start: { low: 90, high: 110 }, end: { low: 190, high: 210 } },
+    } as const;
+    const zones = [{ upTo: 80 }, {}];
+    expect(stepColour(stepPercentFtp(ramp, 250, 100), zones)).toBe(vivid(zoneColour(1, 2)));
+    expect(stepColour(stepPercentFtp(ramp, 250, 110), zones)).toBe(vivid(zoneColour(2, 2)));
+    expect(stepPercentFtp(ramp, undefined, 100)).toBeUndefined();
+  });
+
+  it('keeps relative targets in colour without a ride FTP', () => {
+    const effort = {
+      kind: 'target',
+      primary: { unit: 'percent-ftp', start: { low: 75, high: 85 } },
+    } as const;
+    expect(stepPercentFtp(effort, undefined, 110)).toBe(88);
+  });
+});
 
 describe('powerScale', () => {
   it('colours Coggan zones in watts of the FTP and ends on a round number above them', () => {

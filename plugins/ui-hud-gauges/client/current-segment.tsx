@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {
+  type ActivityAthletePayload,
   activityStateChangedEvent,
   type Language,
   metricCadenceEvent,
@@ -46,7 +47,7 @@ import {
 } from './segment.ts';
 
 const PROFILE = { width: 128, height: 40 } as const;
-const RING_STROKE = 1.75;
+const RING_STROKE = 4;
 const RING_RADIUS = 12;
 const FALLBACK_RING_SIZE = { width: 356, height: 124 } as const;
 
@@ -60,6 +61,7 @@ const VALUE_SECONDARY: CSSProperties = {
 };
 
 export interface WorkoutSegmentState {
+  readonly trailRef: React.RefObject<SVGSVGElement | null>;
   readonly feedback: Feedback;
   readonly received: boolean;
   readonly step: ActiveWorkoutStepInfo | undefined;
@@ -72,15 +74,19 @@ export interface WorkoutSegmentState {
 export function useWorkoutSegment(
   ctx: UiContext,
   ftp: number | undefined,
+  ride: ActivityAthletePayload | undefined,
 ): WorkoutSegmentState {
   const tracker = useRef(new WorkoutTargetTracker());
   const clock = useRef(0);
+  const trailRef = useRef<SVGSVGElement>(null);
   const [step, setStep] = useState<ActiveWorkoutStepInfo>();
   const [feedback, setFeedback] = useState<Feedback>({ power: undefined, cadence: undefined, erg: false });
   const [received, setReceived] = useState(false);
 
   const commit = useCallback((at: number, force = false) => {
     const next = tracker.current.stepAt(at);
+    // Only the SVG moves between clock ticks. Keep the rest of the cockpit out of the frame loop.
+    if (next && trailRef.current) paintTrail(trailRef.current, next.progress);
     setStep((prev) => {
       if (!force && prev?.elapsedSeconds === next?.elapsedSeconds &&
         Math.round((prev?.progress ?? 0) * WORKOUT_RING_SEGMENTS) ===
@@ -155,9 +161,9 @@ export function useWorkoutSegment(
   }, [ctx, commit]);
 
   useLayoutEffect(() => {
-    tracker.current.setFtp(ftp);
+    tracker.current.setFtp(ftp, ride);
     commit(clock.current, true);
-  }, [ftp, commit]);
+  }, [ftp, ride, commit]);
 
   const running = step?.running === true;
   useEffect(() => {
@@ -168,7 +174,7 @@ export function useWorkoutSegment(
     });
   }, [ctx, running, commit]);
 
-  return { step, feedback, received };
+  return { step, feedback, received, trailRef };
 }
 
 /** Formats a target value or range (e.g. `288` or `95–105`). */
@@ -202,13 +208,20 @@ function climbCategoryColour(category: RouteClimb['category']): string {
   return 'var(--ridrs-info)';
 }
 
-/** Fine-segmented rounded-rectangle progress ring hugging the outer border of `ride-facts`. */
+function paintTrail(svg: SVGSVGElement, progress: number) {
+  svg.style.setProperty('--progress', String(progress));
+  const finish = Math.max(0, (progress - 0.95) / 0.05);
+  svg.style.setProperty('--closure', String(0.8 * finish * finish * (3 - 2 * finish)));
+}
+
+/** Overlapping strokes end at a common tip. A long gap clips the tail at twelve o'clock. */
 export function WorkoutProgressRing({
-  hostRef,
-  progress,
+  hostRef, trailRef, progress, colour,
 }: {
   readonly hostRef: React.RefObject<HTMLElement | null>;
+  readonly trailRef: React.RefObject<SVGSVGElement | null>;
   readonly progress: number;
+  readonly colour: string;
 }) {
   const [size, setSize] = useState<{ readonly width: number; readonly height: number }>(
     FALLBACK_RING_SIZE,
@@ -231,45 +244,58 @@ export function WorkoutProgressRing({
     return () => observer.disconnect();
   }, [hostRef]);
 
-  const width = size.width + RING_STROKE * 2;
-  const height = size.height + RING_STROKE * 2;
+  // Keep the entire stroke in bounds when the panel touches the top of a fullscreen window.
+  const { width, height } = size;
   const ring = useMemo(
-    () => perimeterRing(width, height, RING_RADIUS, RING_STROKE, WORKOUT_RING_SEGMENTS, progress),
+    () => perimeterRing(width, height, RING_RADIUS - RING_STROKE / 2, RING_STROKE, WORKOUT_RING_SEGMENTS, progress),
     [width, height, progress],
   );
 
+  useLayoutEffect(() => {
+    if (trailRef.current) paintTrail(trailRef.current, progress);
+  }, [trailRef, progress]);
+
+  const stroke = (length: number) => ({
+    strokeDasharray: `${length} ${2 * ring.perimeter}`,
+    style: { strokeDashoffset: `calc(${length}px - var(--progress) * ${ring.perimeter}px)` },
+  });
+  const layers = ring.segments - 4;
   return (
     <svg
+      ref={trailRef}
       data-testid="workout-progress-ring"
       data-segments={String(ring.segments)}
       data-filled={String(ring.filled)}
       viewBox={`0 0 ${width} ${height}`}
       aria-hidden="true"
+      fill="none"
+      stroke="var(--step-colour)"
+      strokeWidth={RING_STROKE}
+      strokeLinecap="round"
       style={{
+        '--step-colour': colour,
         position: 'absolute',
-        inset: -RING_STROKE,
-        width: `calc(100% + ${RING_STROKE * 2}px)`,
-        height: `calc(100% + ${RING_STROKE * 2}px)`,
+        inset: 0,
+        width: '100%',
+        height: '100%',
         pointerEvents: 'none',
         overflow: 'visible',
-      }}
+      } as CSSProperties}
     >
-      {Array.from({ length: ring.segments }, (_, i) => {
-        const offset = i * (ring.segmentLength + ring.gap);
-        const lit = i < ring.filled;
+      <path d={ring.path} opacity="var(--closure)" />
+      {Array.from({ length: layers }, (_, i) => {
+        // Compensate for alpha already painted by the longer strokes underneath.
+        const from = i / layers;
+        const to = (i + 1) / layers;
+        const opacity = (to ** 1.65 - from ** 1.65) / (1 - from ** 1.65);
         return (
-          <path
-            key={offset}
-            d={ring.path}
-            fill="none"
-            stroke={lit ? 'var(--ridrs-accent)' : 'rgb(255 255 255 / .14)'}
-            strokeWidth={RING_STROKE}
-            strokeLinecap="butt"
-            strokeDasharray={`${ring.segmentLength.toFixed(1)} ${ring.perimeter.toFixed(1)}`}
-            strokeDashoffset={(-offset).toFixed(1)}
-          />
+          <path key={from} d={ring.path} {...stroke(0.22 * ring.perimeter * (1 - from))}
+            strokeWidth={RING_STROKE * (0.68 + 0.32 * to)} opacity={opacity} />
         );
       })}
+      <path d={ring.path} {...stroke(42)} filter="blur(3px)" opacity={0.22} />
+      <path d={ring.path} {...stroke(19)} />
+      <path data-part="tip" d={ring.path} {...stroke(8)} stroke="color-mix(in srgb, var(--step-colour), white 48%)" />
     </svg>
   );
 }

@@ -197,5 +197,6 @@ How the decisions fit together, phase by phase and workstream by workstream: [ho
 | 0178 | [A Video Streamed into a Cache on the Device](0178-a-video-streamed-into-a-cache-on-the-device.md) | proposed |
 | 0179 | [Maximize the Route Map with M](0179-maximize-the-route-map-with-m.md) | proposed |
 | 0180 | [Guidance below the ride facts](0180-ride-guidance.md) | proposed |
+| 0181 | [Workout step trail and row tint](0181-workout-step-trail.md) | proposed |
 
 ★ The number is used twice; see above.

@@ -289,3 +289,29 @@ Then('the local profile marks the crest', async function (this: RidrsWorld) {
   const card = await rideFacts(this);
   await within(card).findByTestId('crest-marker');
 });
+
+Then(
+  'the trail and row tint match the current step colour at {int} %',
+  async function (this: RidrsWorld, percent: number) {
+    await waitFor(() => {
+      const view = within(ui(this));
+      const ring = view.getByTestId('workout-progress-ring');
+      const row = view.getByTestId('workout-now');
+      const colour = row.parentElement?.style.getPropertyValue('--lit');
+      assert.ok(colour);
+      assert.equal(ring.style.getPropertyValue('--step-colour'), colour);
+      assert.equal(row.getAttribute('aria-valuenow'), String(percent));
+      assert.ok(row.querySelector('.wk-tint'));
+      const tint = Number(row.style.getPropertyValue('--p'));
+      const head = ring.querySelector('[data-part="tip"]');
+      assert.ok(head);
+      const length = Number(head.getAttribute('stroke-dasharray')?.split(' ')[0]);
+      assert.ok(length > 0);
+      assert.match(head.getAttribute('style') ?? '', /var\(--progress\)/);
+      // Frame timestamps can land a few milliseconds past the whole-second clock.
+      const trail = Number.parseFloat(ring.style.getPropertyValue('--progress'));
+      assert.ok(Math.abs(trail - percent / 100) < 0.0001);
+      assert.ok(Math.abs(trail - tint) < 0.0001);
+    });
+  },
+);

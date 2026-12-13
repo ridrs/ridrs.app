@@ -11,6 +11,7 @@ import {
   drawsOnHdrCanvas,
   type GaugeTarget,
   lit,
+  NEUTRAL,
   type Scale,
   targetWindow,
   ticksOf,
@@ -28,8 +29,6 @@ const TICK_OUTER = 85.3;
 const TICK_INNER_MAJOR = 77.3;
 const TICK_INNER_MINOR = 80.7;
 const TICK_LABEL = 64;
-/** The scale's colour without zones (no FTP, say). */
-const NEUTRAL = '#38bdf8';
 /** Half the lit arc's width as an angle: its round caps end exactly at the value, not beyond it. */
 const CAP_ANGLE = ((ARC_WIDTH / 2 / ARC_RADIUS) * 180) / Math.PI;
 /** Where the average's mark ends: just across the outer edge of the scale. */

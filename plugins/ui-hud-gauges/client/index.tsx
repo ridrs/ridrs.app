@@ -2,6 +2,7 @@
 
 import {
   activityAthleteEvent,
+  type ActivityAthletePayload,
   activityStateChangedEvent,
   athleteProfileState,
   DEFAULT_PROVIDER,
@@ -54,6 +55,7 @@ import {
   heartRateScale,
   powerScale,
   RideAverage,
+  stepColour,
   WorkoutTargetTracker,
 } from './model.ts';
 
@@ -94,12 +96,12 @@ function useAthlete(ctx: UiContext) {
   const profiles = useStateEntries(ctx, athleteProfileState);
   const chosen = useStateEntries(ctx, dataSourceState).get('athlete.profile')?.provider ?? DEFAULT_PROVIDER;
   const profile = profiles.get(chosen)?.data;
-  const [rideFtp, setRideFtp] = useState<number>();
+  const [ride, setRide] = useState<ActivityAthletePayload>();
   useEffect(
-    () => ctx.events.subscribe(activityAthleteEvent, ({ payload }) => setRideFtp(payload.athlete.ftp)),
+    () => ctx.events.subscribe(activityAthleteEvent, ({ payload }) => setRide(payload)),
     [ctx],
   );
-  return { ...profile, ftp: rideFtp ?? profile?.ftp };
+  return { ...profile, ride, ftp: ride?.athlete.ftp ?? profile?.ftp };
 }
 
 /** + and - shift without the focus: `=` is + without Shift on many keyboards. */
@@ -424,7 +426,7 @@ function RideFactsView({ ctx }: { readonly ctx: UiContext }) {
   const offer = useRideRoute(ctx);
   const entry = useRideEntry(ctx);
   const track = useTrack(offer);
-  const workout = useWorkoutSegment(ctx, athlete.ftp);
+  const workout = useWorkoutSegment(ctx, athlete.ftp, athlete.ride);
   const [state, setState] = useState<PhysicsState>();
   const [position, setPosition] = useState<WorldPosition>();
   const [terrainPreview, setTerrainPreview] = useState<TerrainPreview>();
@@ -460,7 +462,10 @@ function RideFactsView({ ctx }: { readonly ctx: UiContext }) {
         pointerEvents: 'none',
       }}
     >
-      {workout.step ? <WorkoutProgressRing hostRef={cardRef} progress={workout.step.progress} /> : null}
+      {workout.step?.durationSeconds ? (
+        <WorkoutProgressRing hostRef={cardRef} trailRef={workout.trailRef} progress={workout.step.progress}
+          colour={stepColour(workout.step.percentFtp, athlete.powerZones)} />
+      ) : null}
       <div
         style={{
           display: 'grid',

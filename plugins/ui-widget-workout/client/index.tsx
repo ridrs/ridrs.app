@@ -80,6 +80,7 @@ function useWorkoutRide(ctx: UiContext) {
   const [ftpOf, setFtpOf] = useState<{ sessionId: string; ftp: number }>();
   const [step, setStep] = useState<StepEvent>();
   const [finishedAt, setFinishedAt] = useState<number>();
+  const rowRef = useRef<HTMLDivElement>(null);
   const [elapsed, setElapsed] = useState(0);
   const [paused, setPaused] = useState(false);
   const [halt, setHalt] = useState<WorkoutHaltChangedPayload>();
@@ -137,6 +138,7 @@ function useWorkoutRide(ctx: UiContext) {
       }
     });
     const stopStep = ctx.events.subscribe(workoutStepChangedEvent, ({ payload }) => {
+      rowRef.current?.style.setProperty('--p', '0');
       track.current.stepStartedAt = payload.startedAt;
       track.current.pausedMs = 0;
       if (track.current.pausedAt !== undefined) {
@@ -169,6 +171,12 @@ function useWorkoutRide(ctx: UiContext) {
     const stopFrames = ctx.frames.onFrame(({ time }) => {
       const { stepStartedAt, pausedAt, pausedMs } = track.current;
       if (stepStartedAt === undefined) return;
+      const row = rowRef.current;
+      const duration = Number(row?.dataset.duration);
+      if (row && duration > 0) {
+        const fraction = ((pausedAt ?? time) - stepStartedAt - pausedMs) / (duration * 1000);
+        row.style.setProperty('--p', String(Math.max(0, Math.min(1, fraction))));
+      }
       // Whole seconds only: the chart and the clock need no more, and React skips an equal state.
       setElapsed(elapsedSeconds({ now: time, stepStartedAt, pausedAt, pausedMs }));
     });
@@ -197,6 +205,7 @@ function useWorkoutRide(ctx: UiContext) {
   return {
     ride,
     ftp,
+    rowRef,
     step: thisStep,
     finished: finished === true,
     elapsed,
@@ -293,14 +302,14 @@ const WORKOUT_CSS = `
   background: var(--lit); pointer-events: none; }
 .wk-len { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #cbd5e1; }
 .wk-target { white-space: nowrap; font-size: 14px; font-weight: 600; color: #f8fafc; }
-/* The step being ridden: compact zone-tinted row with left cap + bottom progress bar. */
+/* The step being ridden: compact zone-tinted row with left cap and a wash behind the text. */
 .wk-step[data-state="current"] { display: block; padding: 0; }
 .wk-cur { position: relative; padding: 8px 10px 7px 14px; overflow: hidden;
-  background: linear-gradient(100deg, color-mix(in srgb, var(--hue) 46%, #16132b) 0%, color-mix(in srgb, var(--hue) 22%, #0e1424) 100%); }
+  background: color-mix(in srgb, var(--hue) 12%, #0e1424); }
 .wk-cur .wk-zone-cap { top: 1px; bottom: 0; width: 7px; border-radius: 2px 0 0 2px; }
-.wk-l-bar { position: absolute; left: 0; bottom: 0; height: 3.5px; width: max(7px, calc(100% * var(--p, 0)));
-  border-radius: 0 999px 999px 2px; background: var(--lit);
-  transition: width 1s linear; pointer-events: none; }
+.wk-tint { position: absolute; inset: 0 auto 0 0; width: calc(100% * var(--p, 0)); pointer-events: none;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--lit) 6%, transparent), color-mix(in srgb, var(--lit) 19%, transparent));
+  box-shadow: inset -2px 0 color-mix(in srgb, var(--lit) 55%, transparent); }
 .wk-layer { position: relative; display: flex; align-items: center; justify-content: space-between;
   gap: 8px; color: #ffffff; }
 .wk-layer .wk-target { font-size: 20px; font-weight: 600; letter-spacing: -.02em; line-height: 1; color: #ffffff; }
@@ -363,6 +372,8 @@ function usePowerZones(ctx: UiContext) {
 
 /** Where the ride stands in the current segment: the time left in it, its fill and 3-2-1. */
 interface Live {
+  readonly rowRef: React.RefObject<HTMLDivElement | null>;
+  readonly duration: number;
   readonly remaining: number | undefined;
   readonly percent: number;
   readonly countdown: number | undefined;
@@ -409,10 +420,11 @@ function StepRow({
       style={zoneStyle(zone, zoneCount)}
     >
       <div
+        ref={live.rowRef}
+        data-duration={live.duration}
         className="wk-cur"
         data-testid="workout-now"
         {...(countdown === undefined ? {} : { 'data-counting': '' })}
-        style={{ '--p': String(percent / 100) } as CSSProperties}
         {...(remaining === undefined
           ? {}
           : {
@@ -424,6 +436,7 @@ function StepRow({
               'aria-valuetext': text.left(clock(remaining)),
             })}
       >
+        {remaining !== undefined && <span className="wk-tint" aria-hidden="true" />}
         <span className="wk-zone-cap" aria-hidden="true" />
         <div className="wk-layer">
           <span className="wk-clock">
@@ -443,7 +456,6 @@ function StepRow({
             {targetText(step, text)}
           </span>
         </div>
-        <span className="wk-l-bar" aria-hidden="true" />
       </div>
     </li>
   );
@@ -545,7 +557,7 @@ function useSkipStepKey(ctx: UiContext, active: boolean): void {
 
 function WorkoutView({ ctx }: { readonly ctx: UiContext }) {
   const text = useMessages(ctx, messages);
-  const { ride, ftp, step, finished, elapsed, paused, halt, intensity } = useWorkoutRide(ctx);
+  const { ride, ftp, rowRef, step, finished, elapsed, paused, halt, intensity } = useWorkoutRide(ctx);
   useSkipStepKey(ctx, ride !== undefined && !finished);
   const powerZones = usePowerZones(ctx);
   const timeline = useMemo(() => {
@@ -579,6 +591,8 @@ function WorkoutView({ ctx }: { readonly ctx: UiContext }) {
   const remaining = current && timed ? current.durationSeconds - inStep : undefined;
   const live: Live | undefined = current
     ? {
+        rowRef,
+        duration: timed ? current.durationSeconds : 0,
         remaining,
         percent: timed && current.durationSeconds > 0 ? Math.round((inStep / current.durationSeconds) * 100) : 0,
         // While a song plays, the song counts (ADR 0115): the widget does not count over it.
