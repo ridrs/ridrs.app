@@ -1,5 +1,6 @@
 // The elevation of the open project as one shared state: profile, diagnostics, the sources the route needs and the download.
 // The Höhe stage (views/elevation.ts) shows and drives it; the playback panel (ridePanel.ts) and the stage bar (app/shell.ts) read it.
+import { elevationSeries, type ElevationSeries } from "./elevationComparison";
 import { api } from "./api";
 import { S, bus } from "./state";
 import type { DemStatus, ElevationDiag, ElevationProfile } from "./types";
@@ -20,6 +21,16 @@ export const E = {
   dl: { running: false, index: 0, of: 0, bytes: 0, total: 0, extra: false, error: null, note: null, cancelled: false } as Download,
 };
 
+// Overview and both charts share one spatial match, also during playback and download progress.
+let cache: { profile: typeof E.profile; result: typeof S.result; hint: typeof S.hint; data: ElevationSeries | null } | null = null;
+export function chartSeries() {
+  const { result, hint } = S, { profile } = E;
+  if (!cache || cache.profile !== profile || cache.result !== result || cache.hint !== hint) {
+    cache = { profile, result, hint, data: result ? elevationSeries(profile, result.points, hint) : null };
+  }
+  return cache.data;
+}
+
 const changed = () => bus.emit("elevation");
 let token = 0, diagToken = 0, demToken = 0;
 
@@ -29,6 +40,7 @@ export const profileCurrent = () => !!E.profile && !E.stale;
 export const elevationBusy = () => E.dl.running || E.state === "computing";
 
 export function resetElevation() {
+  cache = null;
   token++; diagToken++; demToken++;
   Object.assign(E, { project: S.cur?.app.id ?? "", state: "idle", profile: null, stale: false, diag: null, diagError: null, dem: null, error: null });
   E.dl = { running: false, index: 0, of: 0, bytes: 0, total: 0, extra: false, error: null, note: null, cancelled: false };

@@ -205,6 +205,8 @@
 .src-table td.tnum, .src-table td .row { white-space: nowrap; }
 .elev-chartwrap { position: relative; }
 .ec { position: relative; height: clamp(240px, 34vh, 350px); border-radius: var(--r-1); cursor: crosshair; touch-action: none; user-select: none; -webkit-user-select: none; outline-offset: 2px; }
+.elev-slope .ec { height: clamp(160px, 22vh, 240px); }
+.elev-sw.line.ref { border-top: 2px dashed var(--c-hint); }
 .ec.grabbing { cursor: grabbing; }
 .ec-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 .ec-tip { position: absolute; z-index: 5; max-width: 300px; padding: var(--sp-2) var(--sp-3); background: var(--c-surface); color: var(--c-text); border: 1px solid var(--c-border-strong); border-radius: var(--r-1); box-shadow: var(--shadow-2); font: var(--t-small); pointer-events: none; }

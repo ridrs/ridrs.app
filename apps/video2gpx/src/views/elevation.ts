@@ -1,6 +1,6 @@
 // Höhe view (inside Ergebnis): status + KPI summary + 1-click download CTA, interactive elevation profile chart,
 // then 2-column Auffällige Stellen + Kennzahlen & Verfahren, sources table, and attribution.
-import { E, anythingMissing, cancelDownload, loadDem, loadDiag, loadElevation, missingBytes, startDownload } from "../elevation";
+import { E, anythingMissing, chartSeries, cancelDownload, loadDem, loadDiag, loadElevation, missingBytes, startDownload } from "../elevation";
 import { ElevationChart, GRADE_TOKENS, DEFAULT_LAYERS, srcColour, type Layers } from "../elevationChart";
 import { GRADE_LABEL, de, maxGrade, steepStretches, topDifferences, viewFor, type Stretch } from "../elevationStats";
 import { mapMarks } from "../mapPanel";
@@ -16,7 +16,8 @@ let root: HTMLElement;
 let statusEl: HTMLElement, kpiStrip: HTMLElement, topDlWrap: HTMLElement;
 let notes: HTMLElement, srcBox: HTMLElement, chartBox: HTMLElement, legendEl: HTMLElement, figBox: HTMLElement, stretchBox: HTMLElement, attrBox: HTMLElement;
 let zoomIn: HTMLButtonElement, zoomOut: HTMLButtonElement, zoomAll: HTMLButtonElement, rangeEl: HTMLElement, emptyEl: HTMLElement;
-let chart: ElevationChart;
+let chart: ElevationChart, slope: ElevationChart, slopeBox: HTMLElement;
+let displayed: ReturnType<typeof chartSeries> = null;
 let layers: Layers = { ...DEFAULT_LAYERS, src: {} };
 let topDlBar: ReturnType<typeof progressBar>, topDlText: HTMLElement, topDlProg: HTMLElement;
 let dlBar: ReturnType<typeof progressBar>, dlText: HTMLElement;
@@ -46,25 +47,34 @@ export function mountElevation(mainEl: HTMLElement) {
 
   notes = el("div", { class: "stack-s" });
   srcBox = el("section", { class: "panel stack", "aria-labelledby": "elev-src-h" });
-  legendEl = el("div", { class: "elev-legend", role: "group", "aria-label": "Ebenen des Diagramms" });
+  legendEl = el("div", { class: "elev-legend", role: "group", "aria-label": "Ebenen der Diagramme" });
   rangeEl = el("span", { class: "small muted tnum" });
   zoomIn = iconBtn("plus", "Hineinzoomen", () => chart.zoomBy(0.5));
   zoomOut = iconBtn("minus", "Herauszoomen", () => chart.zoomBy(2));
   zoomAll = btn("Ganze Strecke", () => chart.reset(), { size: "sm", icon: "expand" });
-  chart = new ElevationChart({
-    onView: () => syncZoom(),
-    onHover: (arc) => { mapMarks.hover(arc === null || !S.result ? null : pointAtArc(S.result.points, arc)); },
-    onClick: (arc) => seekToArc(arc),
-  });
+  const makeChart = (isSlope: boolean) => new ElevationChart({
+    onView: () => { if (isSlope) chart.followView(slope.view); else slope.followView(chart.view); syncZoom(); },
+    onHover: (arc) => {
+      (isSlope ? chart : slope).followHover(arc);
+      mapMarks.hover(arc === null || !S.result ? null : pointAtArc(S.result.points, arc));
+    },
+    onClick: seekToArc,
+  }, isSlope);
+  chart = makeChart(false);
+  slope = makeChart(true);
+  slopeBox = el("section", { class: "stack-s elev-slope", "aria-labelledby": "elev-slope-h" },
+    el("div", { class: "row wrap between" }, el("h3", { id: "elev-slope-h" }, "Steigung in %"),
+      el("span", { class: "small muted" }, "Über 50 m · positive Werte bergauf, negative bergab")),
+    slope.el);
   emptyEl = el("div", { class: "elev-empty", hidden: true });
   chartBox = el("section", { class: "panel stack", "aria-labelledby": "elev-chart-h" },
     el("div", { class: "row wrap between" }, el("h2", { id: "elev-chart-h" }, "Höhenprofil der Strecke"),
       el("div", { class: "row" }, rangeEl, zoomOut, zoomIn, zoomAll)),
-    el("div", { class: "elev-chartwrap" }, chart.el, emptyEl), legendEl,
+    el("div", { class: "elev-chartwrap" }, chart.el, emptyEl), legendEl, slopeBox,
     el("div", { class: "row wrap between" },
       el("span", { class: "small muted" }, "Klick springt im Video · Mausrad zoomt · Ziehen verschiebt"),
       disclosure("Hilfe zum Diagramm",
-        el("p", { class: "small muted" }, "Mausrad, Zwei-Finger-Geste oder +/− zoomen bis ca. 200 m Breite. Die Deckkraft eines Messpunkts zeigt das Gewicht der Schätzung: kräftige Punkte tragen das Profil, blasse wurden verworfen."))));
+        el("p", { class: "small muted" }, "Beide Diagramme zeigen denselben Ausschnitt. Die gestrichelte Referenz-GPX folgt der erkannten Strecke in Fahrtrichtung. Bei mehr als 50 m Abstand oder fehlenden Höhen bleibt eine Lücke. Mausrad, Zwei-Finger-Geste oder +/− zoomen bis ca. 200 m Breite. Die Deckkraft eines Messpunkts zeigt das Gewicht der Schätzung: kräftige Punkte tragen das Profil, blasse wurden verworfen."))));
   figBox = el("section", { class: "panel stack", "aria-labelledby": "elev-fig-h" });
   stretchBox = el("section", { class: "panel stack", "aria-labelledby": "elev-str-h" });
   attrBox = el("section", { class: "panel stack-s", "aria-labelledby": "elev-attr-h" });
@@ -79,11 +89,12 @@ export function mountElevation(mainEl: HTMLElement) {
     if (on) void enter(); else { mapMarks.hover(null); mapMarks.stretch(null); }
   });
   bus.on("elevation", () => { if (!root.hidden) update(); });
-  bus.on("result", () => { if (!root.hidden) update(); });
+  for (const event of ["result", "bbox"]) bus.on(event, () => { if (!root.hidden) update(); });
   bus.on("time", (t: number) => {
     if (root.hidden || !S.result) return;
     const p = pointAt(S.result.points, t);
-    chart.setCursor(p.extrapolated || p.arc_m === undefined ? null : p.arc_m);
+    const arc = p.extrapolated ? null : p.arc_m ?? null;
+    chart.setCursor(arc); slope.setCursor(arc);
   });
   window.addEventListener("online", () => { if (!root.hidden) { void loadDem(true); update(); } });
   window.addEventListener("offline", () => { if (!root.hidden) update(); });
@@ -108,14 +119,15 @@ function seekToArc(arc: number) {
 function syncZoom() {
   zoomIn.disabled = !chart.canZoomIn(); zoomOut.disabled = !chart.canZoomOut(); zoomAll.disabled = !chart.canZoomOut();
   const { v0, v1 } = chart.view;
-  rangeEl.textContent = E.profile ? `km ${de(v0 / 1000, 2)} bis ${de(v1 / 1000, 2)}` : "";
+  rangeEl.textContent = displayed ? `km ${de(v0 / 1000, 2)} bis ${de(v1 / 1000, 2)}` : "";
 }
 
 function update() {
   if (!S.cur || !S.result) return;
   const d = E.dl;
   const s = JSON.stringify([E.state, E.stale, !!E.profile, E.profile?.z.length, E.profile?.ascent_m, !!E.diag, !!E.dem, E.dem?.missing_bytes, E.dem?.extras?.missing_blocks, d.running, d.error, d.note, d.cancelled, E.error, E.diagError, navigator.onLine]);
-  if (s !== sig) { sig = s; renderAll(); }
+  const data = chartSeries();
+  if (s !== sig || displayed !== data) { sig = s; displayed = data; renderAll(); }
   renderProgress();
 }
 
@@ -235,36 +247,47 @@ function renderProgress() {
 }
 
 function renderChart() {
-  const p = E.profile;
+  const p = displayed;
   emptyEl.hidden = !!p;
-  chart.el.hidden = !p;
+  chart.el.hidden = slopeBox.hidden = !p;
   if (!p) {
     emptyEl.replaceChildren(E.state === "missing" ? el("div", {}, "Für diese Strecke fehlen die Copernicus-Kacheln. Klicke oben auf „Höhendaten laden“, dann erscheint das Profil.")
       : E.state === "error" ? el("div", {}, "Das Profil ist nicht verfügbar.") : el("div", { class: "row center" }, icon("spinner", "spin"), "Profil wird berechnet …"));
   }
   chart.setData(p, E.diag);
-  chart.setLayers(layers);
+  slope.setData(p, null);
+  applyLayers();
   syncZoom();
   renderLegend();
 }
 
+function applyLayers() {
+  const visible = displayed?.reference && !E.profile ? { ...layers, reference: true } : layers;
+  chart.setLayers(visible); slope.setLayers(visible);
+}
+
 function renderLegend() {
   legendEl.replaceChildren();
+  if (S.hint?.heights.length && !displayed?.reference) legendEl.append(el("span", { class: "small muted" }, "Keine Referenzhöhen im Umkreis von 50 m entlang der erkannten Strecke."));
   const d = E.diag;
   const item = (key: keyof Omit<Layers, "src">, label: string, sample: HTMLElement) => {
-    const c = el("input", { type: "checkbox", checked: layers[key] as boolean, onchange: () => { (layers[key] as boolean) = c.checked; saveLayers(); chart.setLayers(layers); } });
+    const c = el("input", { type: "checkbox", checked: layers[key] as boolean, onchange: () => { (layers[key] as boolean) = c.checked; saveLayers(); applyLayers(); } });
     return el("label", { class: "check small elev-lg" }, c, sample, el("span", {}, label));
   };
   const sw = (cls: string, style = "") => el("i", { class: `elev-sw ${cls}`, style });
-  legendEl.append(item("final", "Endgültiges Profil", sw("line thick")));
+  if (E.profile) legendEl.append(item("final", "Endgültiges Profil", sw("line thick")));
+  if (displayed?.reference) {
+    legendEl.append(E.profile ? item("reference", "Referenz-GPX", sw("line ref")) :
+      el("span", { class: "row small" }, sw("line ref"), "Referenz-GPX · Berechnetes Profil noch nicht verfügbar"));
+  }
   if (!d) return;
   legendEl.append(item("p13", "nur Copernicus (P13)", sw("line dash")));
   for (const s of d.sources) {
-    const c = el("input", { type: "checkbox", checked: layers.src[s.name] !== false, onchange: () => { layers.src[s.name] = c.checked; saveLayers(); chart.setLayers(layers); } });
+    const c = el("input", { type: "checkbox", checked: layers.src[s.name] !== false, onchange: () => { layers.src[s.name] = c.checked; saveLayers(); applyLayers(); } });
     legendEl.append(el("label", { class: "check small elev-lg" }, c, sw("dot", `--c:${srcColour(s.colour)}`), el("span", {}, `Messpunkte ${s.title.replace(/ \(.*\)$/, "")}`)));
   }
   legendEl.append(item("tunnel", "Tunnel & Brücken", sw("band hint")), item("filled", "Copernicus aufgefüllt", sw("band warn")), item("rug", "Geländeunruhe", sw("rug")),
-    item("grade", `Steigung (${GRADE_LABEL.map((l, i) => `${["grün", "gelb", "orange", "rot"][i]} ${l}`).join(", ")})`, el("span", { class: "elev-grade" }, ...GRADE_TOKENS.map((t) => el("i", { class: "elev-sw g", style: `--c:${token(t, "#888")}` })))));
+    item("grade", `Steigungsband (${GRADE_LABEL.map((l, i) => `${["grün", "gelb", "orange", "rot"][i]} ${l}`).join(", ")})`, el("span", { class: "elev-grade" }, ...GRADE_TOKENS.map((t) => el("i", { class: "elev-sw g", style: `--c:${token(t, "#888")}` })))));
 }
 
 function renderFigures() {

@@ -2,12 +2,13 @@
 // source with the estimator's weight as opacity, background bands, ruggedness and grade strips. Zoom (wheel, pinch, buttons, keys), pan (drag),
 // hover (tooltip, position on the map), click (video seeks), a playback cursor.
 import { token } from "./app/theme";
-import { MIN_SPAN_M, clampView, de, gradeClass, gradeSeries, niceTicks, shareText, zoomAround, type View } from "./elevationStats";
-import type { DiagSource, ElevationDiag, ElevationProfile } from "./types";
+import { MIN_SPAN_M, clampView, de, gradeClass, niceTicks, shareText, zoomAround, type View } from "./elevationStats";
+import type { ElevationSeries } from "./elevationComparison";
+import type { DiagSource, ElevationDiag } from "./types";
 import { el } from "./util";
 
-export interface Layers { final: boolean; p13: boolean; tunnel: boolean; filled: boolean; rug: boolean; grade: boolean; src: Record<string, boolean> }
-export const DEFAULT_LAYERS: Layers = { final: true, p13: true, tunnel: true, filled: true, rug: true, grade: true, src: {} };
+export interface Layers { final: boolean; reference: boolean; p13: boolean; tunnel: boolean; filled: boolean; rug: boolean; grade: boolean; src: Record<string, boolean> }
+export const DEFAULT_LAYERS: Layers = { final: true, reference: true, p13: true, tunnel: true, filled: true, rug: true, grade: true, src: {} };
 export interface Hooks { onHover(arc: number | null): void; onClick(arc: number): void; onView(): void }
 
 const LEFT = 50, RIGHT = 12, TOP = 10, AXIS_H = 20, STRIP_H = 8, STRIP_GAP = 4;
@@ -26,9 +27,8 @@ export class ElevationChart {
   readonly canvas: HTMLCanvasElement;
   private tip: HTMLElement;
   private live: HTMLElement;
-  private profile: ElevationProfile | null = null;
+  private profile: ElevationSeries | null = null;
   private diag: ElevationDiag | null = null;
-  private grade: number[] = [];
   view: View = { v0: 0, v1: 1 };
   layers: Layers = { ...DEFAULT_LAYERS, src: {} };
   private cursor: number | null = null;
@@ -40,11 +40,11 @@ export class ElevationChart {
   private pinch: { d: number; v: View; at: number } | null = null;
   private plot = { x: LEFT, y: TOP, w: 100, h: 100 };
 
-  constructor(private hooks: Hooks) {
+  constructor(private hooks: Hooks, private slope = false) {
     this.canvas = el("canvas", { class: "ec-canvas", "aria-hidden": "true" });
     this.tip = el("div", { class: "ec-tip", hidden: true, "aria-hidden": "true" });
     this.live = el("div", { class: "sr-only", "aria-live": "polite" });
-    this.el = el("div", { class: "ec", tabIndex: 0, role: "group", "aria-label": "Höhenprofil der ganzen Strecke. Pfeil links und rechts: Position wählen, Umschalt mit Pfeil: verschieben, Plus und Minus: zoomen, Eingabe: Video dorthin springen, Null: ganze Strecke." }, this.canvas, this.tip, this.live);
+    this.el = el("div", { class: "ec", tabIndex: 0, role: "group", "aria-label": (slope ? "Steigung in Prozent." : "Höhenprofil der ganzen Strecke.") + " Pfeil links und rechts: Position wählen, Umschalt mit Pfeil: verschieben, Plus und Minus: zoomen, Eingabe: Video dorthin springen, Null: ganze Strecke." }, this.canvas, this.tip, this.live);
     const c = this.canvas;
     c.addEventListener("wheel", (e) => this.onWheel(e), { passive: false });
     c.addEventListener("pointerdown", (e) => this.onDown(e));
@@ -62,16 +62,18 @@ export class ElevationChart {
   // ---- data
   get s0() { return this.profile?.s0 ?? 0; }
   get s1() { return this.profile ? this.profile.s0 + (this.profile.z.length - 1) * this.profile.ds : 1; }
-  setData(profile: ElevationProfile | null, diag: ElevationDiag | null) {
-    const first = !this.profile || !profile || this.profile.z.length !== profile.z.length;
+  setData(profile: ElevationSeries | null, diag: ElevationDiag | null) {
+    const first = !this.profile || !profile || this.profile.z.length !== profile.z.length || this.profile.s0 !== profile.s0 || this.profile.ds !== profile.ds;
+    if (profile !== this.profile) { this.hover = null; this.tip.hidden = true; }
     this.profile = profile; this.diag = diag;
-    this.grade = profile ? gradeSeries(profile.z, profile.ds, 50) : [];
     for (const s of diag?.sources ?? []) if (!(s.name in this.layers.src)) this.layers.src[s.name] = true;
-    if (first) this.view = { v0: this.s0, v1: this.s1 };
+    if (first) { this.view = { v0: this.s0, v1: this.s1 }; this.cursor = null; }
     this.view = clampView(this.view, this.s0, this.s1);
     this.draw();
   }
   setLayers(l: Layers) { this.layers = l; this.draw(); }
+  followView(view: View) { this.view = view; this.drawSoon(); }
+  followHover(arc: number | null) { this.hover = arc; this.drawSoon(); }
   setCursor(arc: number | null) { if (arc !== this.cursor) { this.cursor = arc; this.drawSoon(); } }
   setView(v: View) { this.view = clampView(v, this.s0, this.s1); this.hooks.onView(); this.draw(); }
   zoomBy(factor: number) { this.setView(zoomAround(this.view, factor, this.cursor !== null && this.cursor >= this.view.v0 && this.cursor <= this.view.v1 ? this.cursor : (this.view.v0 + this.view.v1) / 2, this.s0, this.s1)); }
@@ -180,7 +182,11 @@ export class ElevationChart {
   /** the lines of the tooltip: km and height, grade, source share, ruggedness and strategy */
   describe(arc: number): string[] {
     const p = this.profile!, i = this.index(arc), d = this.diag;
-    const out = [`km ${de(arc / 1000, 2)} · ${de(p.z[i], 0)} m`, `Steigung ${this.grade[i] >= 0.05 ? "+" : ""}${de(this.grade[i], 1)} %`];
+    const out = [`km ${de(arc / 1000, 2)}`];
+    const value = (z: number, grade: number) => `${de(z, 1)} m · ${grade >= 0.05 ? "+" : ""}${de(grade, 1)} %`;
+    if (this.layers.final && Number.isFinite(p.z[i])) out.push(`Berechnet: ${value(p.z[i], p.grade[i])}`);
+    const ref = p.reference;
+    if (this.layers.reference && ref) out.push(`Referenz-GPX: ${Number.isFinite(ref.z[i]) ? value(ref.z[i], ref.grade[i]) : "–"}`);
     if (d) {
       const parts = d.sources.map((s) => ({ title: s.title, sh: s.sh[i] ?? 0 }));
       out.push(`Quellen: ${shareText(parts)}`);
@@ -211,7 +217,8 @@ export class ElevationChart {
     const L = this.layers, d = this.diag, ds = p.ds;
     const text = token("--c-text", "#111"), muted = token("--c-text-2", "#666"), grid = token("--c-border", "#ddd"), surface2 = token("--c-surface-2", "#eee");
     // layout: plot, then the strips, then the axis
-    const strips = (L.rug && d ? 1 : 0) + (L.grade ? 1 : 0);
+    const showGradeStrip = L.grade && !this.slope && Number.isFinite(p.z[0]);
+    const strips = (L.rug && d ? 1 : 0) + (showGradeStrip ? 1 : 0);
     const stripsH = strips * (STRIP_H + STRIP_GAP);
     const pl = { x: LEFT, y: TOP, w: Math.max(40, W - LEFT - RIGHT), h: Math.max(40, H - TOP - AXIS_H - stripsH - 4) };
     this.plot = pl;
@@ -219,13 +226,27 @@ export class ElevationChart {
     const i0 = Math.max(0, Math.floor((v0 - this.s0) / ds) - 1), i1 = Math.min(p.z.length - 1, Math.ceil((v1 - this.s0) / ds) + 1);
     const step = Math.max(1, Math.floor((i1 - i0) / (pl.w * 2)));
     // y range: the final profile and the comparison in view
-    let lo = Infinity, hi = -Infinity;
-    for (let i = i0; i <= i1; i += 1) {
-      lo = Math.min(lo, p.z[i]); hi = Math.max(hi, p.z[i]);
-      const q = L.p13 && d ? d.z_p13[i] : null;
-      if (q !== null && q !== undefined) { lo = Math.min(lo, q); hi = Math.max(hi, q); }
+    const values = this.slope ? p.grade : p.z;
+    const ref = L.reference && p.reference ? (this.slope ? p.reference.grade : p.reference.z) : null;
+    let lo = this.slope ? 0 : Infinity, hi = this.slope ? 0 : -Infinity;
+    const include = (v: number | null | undefined) => {
+      if (v != null && Number.isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+    };
+    for (let i = i0; i <= i1; i++) {
+      if (L.final) include(values[i]);
+      include(ref?.[i]);
+      if (L.p13 && d) include(d.z_p13[i]);
     }
-    if (hi - lo < 12) { const m = (hi + lo) / 2; lo = m - 6; hi = m + 6; }
+    if (!Number.isFinite(lo)) {
+      for (let i = i0; i <= i1; i++) include(values[i]);
+      if (!Number.isFinite(lo)) {
+        c.fillStyle = muted; c.textAlign = "center"; c.font = "13px system-ui";
+        c.fillText("Keine Referenzhöhen in diesem Abschnitt", W / 2, H / 2);
+        return;
+      }
+    }
+    const minRange = this.slope ? 4 : 12;
+    if (hi - lo < minRange) { const m = (hi + lo) / 2; lo = m - minRange / 2; hi = m + minRange / 2; }
     const padY = (hi - lo) * 0.08; lo -= padY; hi += padY;
     const Y = (z: number) => pl.y + pl.h - ((z - lo) / (hi - lo)) * pl.h;
     const X = (s: number) => pl.x + ((s - v0) / span) * pl.w;
@@ -250,8 +271,9 @@ export class ElevationChart {
     c.lineWidth = 1; c.strokeStyle = grid; c.fillStyle = muted; c.textAlign = "right";
     for (const t of niceTicks(lo + padY, hi - padY, Math.max(3, Math.round(pl.h / 45)))) {
       const y = Math.round(Y(t)) + 0.5;
+      c.strokeStyle = this.slope && t === 0 ? muted : grid;
       c.beginPath(); c.moveTo(pl.x, y); c.lineTo(pl.x + pl.w, y); c.stroke();
-      c.fillText(`${de(t, 0)} m`, pl.x - 6, y);
+      c.fillText(`${de(t, t % 1 ? 1 : 0)} ${this.slope ? "%" : "m"}`, pl.x - 6, y);
     }
     const km = span >= 6000;
     c.textAlign = "center"; c.textBaseline = "top";
@@ -264,18 +286,21 @@ export class ElevationChart {
     c.strokeStyle = muted; c.strokeRect(pl.x + 0.5, pl.y + 0.5, pl.w - 1, pl.h - 1);
 
     c.save(); c.beginPath(); c.rect(pl.x, pl.y, pl.w, pl.h); c.clip();
-    // comparison profile (P13)
-    if (d && L.p13) {
-      c.beginPath(); let pen = false;
-      for (let i = i0; i <= i1; i += step) { const q = d.z_p13[i]; if (q === null) { pen = false; continue; } const x = X(this.s0 + i * ds), y = Y(q); if (!pen) { c.moveTo(x, y); pen = true; } else c.lineTo(x, y); }
-      c.setLineDash([6, 4]); c.lineWidth = 1.4; c.strokeStyle = muted; c.stroke(); c.setLineDash([]);
-    }
-    // final profile
-    if (L.final) {
+    const curve = (series: (number | null)[], colour: string, width: number, dash: number[]) => {
       c.beginPath();
-      for (let i = i0; i <= i1; i += step) { const x = X(this.s0 + i * ds), y = Y(p.z[i]); if (i === i0) c.moveTo(x, y); else c.lineTo(x, y); }
-      c.lineJoin = "round"; c.lineWidth = 2.2; c.strokeStyle = text; c.stroke();
-    }
+      let pen = false;
+      for (let i = i0; i <= i1; i++) {
+        const v = series[i];
+        if (v === null || !Number.isFinite(v)) { pen = false; continue; }
+        if (pen && (i - i0) % step && i !== i1 && Number.isFinite(series[i + 1])) continue;
+        const x = X(this.s0 + i * ds), y = Y(v);
+        if (pen) c.lineTo(x, y); else c.moveTo(x, y);
+        pen = true;
+      }
+      c.lineJoin = "round"; c.lineWidth = width; c.strokeStyle = colour; c.setLineDash(dash); c.stroke(); c.setLineDash([]);
+    };
+    if (d && L.p13) curve(d.z_p13, muted, 1.4, [6, 4]);
+    if (L.final) curve(values, text, 2.2, []);
     // raw samples per source: the opacity is the weight the estimator gave the sample
     if (d) {
       for (const s of d.sources) {
@@ -292,6 +317,8 @@ export class ElevationChart {
         c.globalAlpha = 1;
       }
     }
+    const hint = token("--c-hint", "#6638cc");
+    if (ref) curve(ref, hint, 2.2, [8, 4]);
     c.restore();
 
     // strips: ruggedness (grey scale) and grade (four classes)
@@ -309,10 +336,10 @@ export class ElevationChart {
       }
       label("Unruhe", sy); sy += STRIP_H + STRIP_GAP;
     }
-    if (L.grade) {
+    if (showGradeStrip) {
       const cols = GRADE_TOKENS.map((t) => token(t, "#888"));
       for (let i = i0; i <= i1; i += group) {
-        let g = 0; for (let j = i; j < Math.min(i + group, p.z.length); j++) g = Math.max(g, Math.abs(this.grade[j]));
+        let g = 0; for (let j = i; j < Math.min(i + group, p.z.length); j++) g = Math.max(g, Math.abs(p.grade[j]));
         const cl = cell(i); if (!cl) continue;
         c.fillStyle = cols[gradeClass(g)]; c.fillRect(cl[0], sy, cl[1], STRIP_H);
       }
@@ -332,7 +359,13 @@ export class ElevationChart {
     if (this.hover !== null) {
       line(this.hover, text, 1, [3, 3]);
       const i = this.index(this.hover), x = X(this.s0 + i * ds);
-      if (x >= pl.x && x <= pl.x + pl.w) { c.beginPath(); c.arc(x, Y(p.z[i]), 4.5, 0, Math.PI * 2); c.fillStyle = token("--c-surface", "#fff"); c.fill(); c.lineWidth = 2; c.strokeStyle = text; c.stroke(); }
+      const mark = (v: number, colour: string) => {
+        if (x < pl.x || x > pl.x + pl.w || !Number.isFinite(v)) return;
+        c.beginPath(); c.arc(x, Y(v), 4, 0, Math.PI * 2);
+        c.fillStyle = token("--c-surface", "#fff"); c.fill(); c.lineWidth = 2; c.strokeStyle = colour; c.stroke();
+      };
+      if (L.final) mark(values[i], text);
+      if (ref) mark(ref[i], hint);
     }
   }
 }

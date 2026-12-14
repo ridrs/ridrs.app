@@ -1,0 +1,24 @@
+@ui
+Feature: Compare the Video2GPX result with the route hint
+  Scenario: The video starts partway along a GPX climb
+    Given a Video2GPX result descending at 4 percent
+    When its GPX track climbs from 90 to 110 metres over 200 metres
+    Then halfway through the result the reference is 100 metres at 10 percent
+    And the calculated grade stays at -4 percent
+
+  Scenario: The route hint contains no elevations
+    Given a Video2GPX result descending at 4 percent
+    When its GPX route contains coordinates only
+    Then there is no reference profile
+    And the calculated grade stays at -4 percent
+
+  Scenario: A missing height separates two ramps
+    Given a Video2GPX result descending at 4 percent
+    When its GPX route has an empty elevation between two ramps
+    Then neither reference height nor grade crosses the gap
+    And the calculated grade stays at -4 percent
+
+  Scenario: Following a GPX route backwards without a downloaded elevation model
+    Given a Video2GPX result without a calculated profile
+    When its GPX route climbs in the opposite direction
+    Then halfway through the result the reference is 0 metres at -10 percent

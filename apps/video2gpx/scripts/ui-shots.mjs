@@ -58,6 +58,7 @@ export const SHOTS = [
   { name: "result-frames", scenario: "result-frames" },
   { name: "analyse", scenario: "analyse-bad", small: true },
   { name: "hoehe", scenario: "hoehe-full", small: true },
+  { name: "hoehe-gpx", scenario: "hoehe-gpx", small: true },
   { name: "hoehe-download", scenario: "hoehe-missing" },
   { name: "export", scenario: "export", small: true },
   { name: "export-uncertain", scenario: "export-uncertain" },

@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import assert from 'node:assert/strict';
+import { Given, Then, When } from '@cucumber/cucumber';
+
+interface Comparison {
+  grade: number[];
+  reference: { z: number[]; grade: number[] } | null;
+}
+
+interface Example {
+  profile: { s0: number; ds: number; z: number[] } | null;
+  comparison: Comparison;
+}
+
+Given('a Video2GPX result descending at 4 percent', function (this: Example) {
+  this.profile = { s0: 20, ds: 5, z: Array.from({ length: 21 }, (_, i) => 120 - i * 0.2) };
+});
+
+// Video2GPX is a standalone app with its own TypeScript project. Load its comparison in the UI DOM.
+async function compare(example: Example, xml: string) {
+  const src = new URL('../../apps/video2gpx/src/', import.meta.url);
+  const { parseHint } = await import(new URL('hint.ts', src).href);
+  const { elevationSeries } = await import(new URL('elevationComparison.ts', src).href);
+  const points = [50, 150].map((m) => ({ lat: m / 111320, lon: 0, arc_m: m - 30 }));
+  example.comparison = elevationSeries(example.profile, points, parseHint(xml));
+}
+
+When('its GPX track climbs from 90 to 110 metres over 200 metres', async function (this: Example) {
+  await compare(
+    this,
+    `<gpx><trk><trkseg>
+    <trkpt lat="0" lon="0"><ele>90</ele></trkpt>
+    <trkpt lat="${200 / 111320}" lon="0"><ele>110</ele></trkpt>
+  </trkseg></trk></gpx>`,
+  );
+});
+
+When('its GPX route contains coordinates only', async function (this: Example) {
+  await compare(this, '<gpx><rte><rtept lat="0" lon="0"/><rtept lat="0.002" lon="0"/></rte></gpx>');
+});
+
+Then(
+  'halfway through the result the reference is {int} metres at {int} percent',
+  function (this: Example, height: number, grade: number) {
+    const ref = this.comparison.reference;
+    assert.ok(ref);
+    assert.equal(ref.z[10]?.toFixed(1), height.toFixed(1));
+    assert.equal(ref.grade[10]?.toFixed(1), grade.toFixed(1));
+  },
+);
+
+Then('there is no reference profile', function (this: Example) {
+  assert.equal(this.comparison.reference, null);
+});
+
+Then('the calculated grade stays at -4 percent', function (this: Example) {
+  assert.equal(this.comparison.grade.length, 21);
+  assert.ok(this.comparison.grade.every((value) => value.toFixed(1) === '-4.0'));
+});
+
+Given('a Video2GPX result without a calculated profile', function (this: Example) {
+  this.profile = null;
+});
+
+When('its GPX route climbs in the opposite direction', async function (this: Example) {
+  await compare(
+    this,
+    `<gpx><rte>
+    <rtept lat="${200 / 111320}" lon="0"><ele>-10</ele></rtept>
+    <rtept lat="${100 / 111320}" lon="0"><ele>0</ele></rtept>
+    <rtept lat="0" lon="0"><ele>10</ele></rtept>
+  </rte></gpx>`,
+  );
+});
+
+When('its GPX route has an empty elevation between two ramps', async function (this: Example) {
+  const points = [0, 1, 2, '', 50, 51, 52].map(
+    (z, i) => `<rtept lat="${(40 + i * 20) / 111320}" lon="0"><ele>${z}</ele></rtept>`,
+  );
+  await compare(this, `<gpx><rte>${points.join('')}</rte></gpx>`);
+});
+
+Then('neither reference height nor grade crosses the gap', function (this: Example) {
+  const ref = this.comparison.reference;
+  assert.ok(ref);
+  for (const series of [ref.z, ref.grade]) {
+    assert.ok(series.slice(0, 7).every(Number.isFinite));
+    assert.ok(series.slice(7, 14).every(Number.isNaN));
+    assert.ok(series.slice(14).every(Number.isFinite));
+  }
+  assert.equal(ref.grade[6]?.toFixed(1), '5.0');
+  assert.equal(ref.grade[14]?.toFixed(1), '5.0');
+});

@@ -44,6 +44,12 @@ The **Analyse** stage shows why a weak stretch is weak:
 - the video's curvature against the map's;
 - rotation, speed, quality.
 
+## Checking elevation
+
+Under **Ergebnis → Höhe**, the elevation and grade charts share a distance axis. Zoom or point at either chart to compare the same stretch. Click to seek the video. The grade is the change in height over 50 m as a percentage, positive uphill and negative downhill.
+
+When the GPX route hint has elevations, **Referenz-GPX** adds a dashed purple line to both charts and to the overview timeline. Each chart's tooltip gives the heights and grades at the selected position. The reference can appear before local terrain data are available. Where the hint has no usable height or lies more than 50 m away, the reference has a gap. The comparison leaves the exported heights unchanged ([ADR 0187](../decisions/0187-video2gpx-reference-elevation.md)).
+
 ## Measured
 
 Results as of 2026-11-12. The research notebook has every number.

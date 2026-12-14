@@ -1,3 +1,4 @@
+import type { ParsedHint } from "./hint";
 import { api } from "./api";
 import type { Bbox, EnvCheck, Level, OpenProject, PbfInfo, PipelineEvent, ProjectApp, ResultData, Settings, StepId, StepState, Verdict } from "./types";
 import { bboxCovers } from "./util";
@@ -100,7 +101,7 @@ export interface Store {
   startFrame: Bbox | null;
   endFrame: Bbox | null;
   /** route hint polylines (lat, lon) */
-  hint: { name: string; lines: [number, number][][] } | null;
+  hint: (ParsedHint & { name: string }) | null;
   run: RunState;
   result: ResultData | null;
   showRoute: boolean;

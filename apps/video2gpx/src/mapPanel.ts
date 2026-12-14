@@ -255,8 +255,7 @@ function drawHint() {
 }
 
 async function showHint(text: string, name: string) {
-  const lines = parseHint(text);
-  S.hint = { name, lines };
+  S.hint = { name, ...parseHint(text) };
   drawHint();
 }
 
@@ -267,6 +266,7 @@ async function loadHint() {
   if (!src) return;
   try {
     const r = await api.hintImport(app.id, src);
+    if (S.cur?.app.id !== app.id) return;
     await showHint(r.text, r.name);
     const buf = app.hint?.buffer_m ?? 300;
     await saveCur({ hint: { name: r.name, path: r.path, buffer_m: buf } });
@@ -311,7 +311,11 @@ async function onProject(app: ProjectApp | null) {
   drawFrames();
   if (!app) { bus.emit("bbox"); return; }
   if (app.hint) {
-    try { await showHint(await api.hintRead(app.id, app.hint.path), app.hint.name); }
+    try {
+      const text = await api.hintRead(app.id, app.hint.path);
+      if (S.cur?.app.id !== app.id) return;
+      await showHint(text, app.hint.name);
+    }
     catch (e) { toast(`Routenhinweis „${app.hint.name}“ konnte nicht geladen werden: ${e instanceof Error ? e.message : e}`, "error"); }
     if (S.cur?.app.id !== app.id) return;
   }

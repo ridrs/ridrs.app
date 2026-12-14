@@ -72,6 +72,13 @@ export function resultEvents(verdict: Verdict, difficult: boolean, hints: boolea
 
 /** a coarse hint: the route reduced to 20 points, shifted about 80 m (GPX, or KML with &hint=kml) */
 export function hintText(kml: boolean): { name: string; text: string } {
+  if (!kml && SC.hints === "elevation") {
+    const track = ROUTE.filter((p) => p.t % 3 === 0).map((p) => {
+      const s = p.arc_m!, z = 422 + 23 * Math.sin(s / 300) + 2 * Math.sin(s / 47);
+      return `<trkpt lat="${p.lat}" lon="${p.lon}"><ele>${z.toFixed(2)}</ele></trkpt>`;
+    });
+    return { name: "referenz.gpx", text: `<gpx><trk><trkseg>${track.join("")}</trkseg></trk></gpx>` };
+  }
   const pts = ROUTE.filter((_, i) => i % Math.ceil(ROUTE.length / 20) === 0).map((p) => [p.lat + 0.0006, p.lon + 0.0006]);
   if (kml) return { name: "tour.kml", text: `<?xml version="1.0"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><Placemark><LineString><coordinates>${pts.map(([la, lo]) => `${lo},${la},0`).join(" ")}</coordinates></LineString></Placemark></Document></kml>` };
   return { name: "tour.gpx", text: `<?xml version="1.0"?><gpx version="1.1" xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg>${pts.map(([la, lo]) => `<trkpt lat="${la}" lon="${lo}"/>`).join("")}</trkseg></trk></gpx>` };

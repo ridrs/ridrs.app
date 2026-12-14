@@ -11,7 +11,7 @@ export interface Scenario {
   project?: "full" | "fresh" | "noframe" | "nomap" | "novideo" | "videomissing" | "nosuggest";
   result?: Verdict;
   difficult?: boolean;
-  hints?: "hints" | "frames";
+  hints?: "hints" | "frames" | "elevation";
   /** a run at boot: frozen in step 4, three steps at once, waiting for the import, or a stored end */
   run?: "running" | "start" | "parallel" | "stream" | "cancelled" | "failed";
   import?: "running" | "error";
@@ -77,6 +77,7 @@ export const SCENARIOS: Record<string, Scenario> = {
   "export-done": { route: P + "export", result: "confident", export: "done" },
   // Höhe
   hoehe: { route: P + "hoehe", result: "confident" },
+  "hoehe-gpx": { route: P + "hoehe", result: "confident", hints: "elevation" },
   "hoehe-full": { route: P + "hoehe", result: "confident", elev: "extra-have" },
   "hoehe-missing": { route: P + "hoehe", result: "confident", elev: "missing" },
   "hoehe-stale": { route: P + "hoehe", result: "confident", elev: "stale" },

@@ -1,8 +1,18 @@
+<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
+
 # Feature: elevation as its own stage ("Höhe")
 
 Status: implemented 15 Nov 2026 (choices under "Implementation notes"; not yet checked in the real app). User request: elevation becomes a separate step between step 3 (Ergebnis) and
 step 4 (Export). The download happens there, and the profile can be checked in detail. The method behind the profile is in
 [ELEVATION_STRATEGY.md](ELEVATION_STRATEGY.md) (decision P17).
+
+## Reference heights and grade in Ergebnis → Höhe
+
+The current UI puts **Höhe** inside **Ergebnis**. The original stage plan follows below. The profile and a second chart for signed grade share the zoom, pan, hover, video cursor and seek controls. The existing coloured strip classifies the absolute grade of the calculated profile.
+
+The hint parser preserves runs of GPX track or route points with finite `ele` values. `src/elevationComparison.ts` aligns those heights to the detected route by position and measures the grade over 50 m along each route ([ADR 0187](../../../docs/decisions/0187-video2gpx-reference-elevation.md)). The dashed reference line also appears on the overview timeline. The export and the figures for the calculated profile stay independent of this comparison.
+
+With the browser mock running, open `?mock=hoehe-gpx` for both curves, add `&dem=missing` for the GPX alone or use `?mock=hoehe` for the calculated profile alone.
 
 ## 1. Stage flow
 
