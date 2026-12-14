@@ -4,6 +4,7 @@ import {
   activityStateChangedEvent,
   activityTeleportRequestedEvent,
   activityWorldRequestedEvent,
+  DEFAULT_HUD, HUD_KEY, type HudSettings, hudSettingsState,
   type Language,
   physicsStateEvent,
   type RideWorld,
@@ -14,7 +15,7 @@ import {
 import { createPhysicsPresentation } from '@ridrs/presentation';
 import type { TrackPosition } from '@ridrs/ride';
 import { formatDecimal, localizeNumber, type UiContext } from '@ridrs/ui-sdk';
-import { useLanguage, useMessages } from '@ridrs/ui-sdk/react';
+import { useLanguage, useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
 import { memo, type MouseEvent, useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { HUD_PANEL_GLASS } from './hud-style.ts';
 import { messages } from './i18n/index.ts';
@@ -233,17 +234,18 @@ function RouteMap({
   readonly title: string;
   readonly position?: MeasuredPlace;
   readonly under: number;
-  readonly onExpand: () => void;
+  readonly onExpand?: (() => void) | undefined;
   readonly expandLabel: string;
 }) {
   const [failed, setFailed] = useState(false);
-  const live = useMemo(() => canDrawMap(), []);
+  const interactive = onExpand !== undefined;
+  const live = useMemo(() => interactive && canDrawMap(), [interactive]);
   const showLive = live && !failed;
   return (
     <div
       data-testid="route-map"
       data-map={showLive ? 'live' : 'track'}
-      title={expandLabel}
+      title={onExpand && expandLabel}
       data-under={under}
       onClick={onExpand}
       style={{
@@ -289,17 +291,19 @@ function RouteMap({
   );
 }
 
-/** The distance left, large, and the route's length beside it: "0.9 / 1.2 km". */
-function RemainingDistance({
-  remaining,
-  total,
-  language,
-}: {
-  readonly remaining: number;
+type DistanceMode = HudSettings['routeDistance'];
+type RouteSummary = Pick<RouteOffer, 'title' | 'distance' | 'sparkline'>;
+
+function RouteDistance({ mode, distance, total, language }: {
+  readonly mode: DistanceMode;
+  readonly distance: number;
   readonly total: number;
   readonly language: Language;
 }) {
   const km = (meters: number) => localizeNumber(formatDecimal(meters / 1000, 1), language);
+  const ridden = Math.min(total, Math.max(0, distance));
+  const value = mode === 'total' ? total : mode.startsWith('ridden') ? ridden : total - ridden;
+  const pair = mode.endsWith('-total');
   return (
     <>
       <span style={{ fontSize: REMAINING_SIZE, fontWeight: 600, letterSpacing: '-.01em', color: '#ffffff' }}>
@@ -308,11 +312,11 @@ function RemainingDistance({
           <path d="M2 15V2m0 0c4-3 7 3 12 0v7c-5 3-8-3-12 0" fill="none" stroke="currentColor"
             strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" />
         </svg>
-        {remaining < 100 ? `${Math.ceil(Math.max(0, remaining))} m` : km(remaining)}
+        {value < 100 ? `${Math.ceil(value)} m` : pair ? km(value) : `${km(value)} km`}
       </span>
-      <span style={{ fontSize: TOTAL_SIZE, fontWeight: 500, color: 'rgb(241 245 249 / .78)' }}>
+      {pair && <span style={{ fontSize: TOTAL_SIZE, fontWeight: 500, color: 'rgb(241 245 249 / .78)' }}>
         {` / ${km(total)} km`}
-      </span>
+      </span>}
     </>
   );
 }
@@ -369,13 +373,14 @@ const GradeBands = memo(function GradeBands({ id, profile }: {
  * pointer (ADR 0164).
  */
 function RouteProfile({
-  offer,
+  mode, offer,
   distance,
   language,
   overMap,
   onTeleport,
 }: {
-  readonly offer: RouteOffer;
+  readonly mode: DistanceMode;
+  readonly offer: RouteSummary;
   readonly distance?: number;
   readonly language: Language;
   readonly overMap: boolean;
@@ -492,7 +497,7 @@ function RouteProfile({
           </g>
         )}
       </svg>
-      {offer.distance > 0 ? (
+      {mode !== 'hidden' && offer.distance > 0 ? (
         <span
           data-testid="route-distance"
           data-corner={corner}
@@ -504,7 +509,7 @@ function RouteProfile({
             pointerEvents: 'none',
           }}
         >
-          <RemainingDistance remaining={offer.distance - (distance ?? 0)} total={offer.distance} language={language} />
+          <RouteDistance mode={mode} distance={distance ?? 0} total={offer.distance} language={language} />
         </span>
       ) : null}
     </div>
@@ -966,6 +971,23 @@ export function RouteBoxView({
 
   if (!offer) return null;
 
+  return <RoutePanel ctx={ctx} offer={offer} distance={trackDistance} measured={measured} rider={rider}
+    onExpand={() => setMaximized(true)}
+    onTeleport={(at) => ctx.events.publish(activityTeleportRequestedEvent, { distance: Math.max(0, at - offset) })} />;
+}
+
+function RoutePanel({ ctx, offer, distance, measured, rider, onExpand, onTeleport }: {
+  readonly ctx: UiContext;
+  readonly offer: RouteSummary;
+  readonly distance: number | undefined;
+  readonly measured: readonly MeasuredPlace[] | undefined;
+  readonly rider: MeasuredPlace | undefined;
+  readonly onExpand?: () => void;
+  readonly onTeleport?: (at: number) => void;
+}) {
+  const language = useLanguage(ctx);
+  const text = useMessages(ctx, messages);
+  const mode = (useStateEntries(ctx, hudSettingsState).get(HUD_KEY) ?? DEFAULT_HUD).routeDistance;
   const hasProfile = (offer.sparkline?.length ?? 0) > 1;
 
   return (
@@ -993,12 +1015,12 @@ export function RouteBoxView({
           title={offer.title}
           expandLabel={text.expandMap}
           under={hasProfile ? DRAWN : 0}
-          onExpand={() => setMaximized(true)}
+          onExpand={onExpand}
           {...(rider ? { position: rider } : {})}
         />
       ) : (
         <div
-          onClick={() => setMaximized(true)}
+          onClick={onExpand}
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -1017,18 +1039,30 @@ export function RouteBoxView({
         <RouteProfile
           offer={offer}
           language={language}
-          overMap={Boolean(track)}
-          // The profile runs along the track; the physics counts the odometer, which skips a cut.
-          onTeleport={(trackDistance) =>
-            ctx.events.publish(activityTeleportRequestedEvent, { distance: Math.max(0, trackDistance - offset) })
-          }
-          {...(trackDistance !== undefined ? { distance: trackDistance } : {})}
+          mode={mode}
+          overMap={Boolean(measured)}
+          {...(onTeleport ? { onTeleport } : {})}
+          {...(distance !== undefined ? { distance } : {})}
         />
-      ) : offer.distance > 0 ? (
+      ) : mode !== 'hidden' && offer.distance > 0 ? (
         <span data-testid="route-distance" style={{ ...DISTANCE_TEXT, alignSelf: 'flex-end', padding: '2px 12px 10px' }}>
-          <RemainingDistance remaining={offer.distance - (trackDistance ?? 0)} total={offer.distance} language={language} />
+          <RouteDistance mode={mode} distance={distance ?? 0} total={offer.distance} language={language} />
         </span>
       ) : null}
     </section>
   );
+}
+
+// Synthetic track for the offline map. Both the rider and the profile sit at kilometre twelve.
+const previewTrack = ([
+  [0, 0], [1, 1], [1, 2], [2, 3], [3, 2], [4, 3], [3, 4], [4, 5], [6, 6],
+  [5, 7], [6, 8], [5, 9], [4, 8], [3, 9], [4, 10], [4, 11],
+] as const).map(([y, x], i) => ({ latitude: 46 + y / 100, longitude: 7 + x / 100, distance: i * 2000 }));
+
+export function RoutePreview({ ctx }: { readonly ctx: UiContext }) {
+  const offer = {
+    title: 'Col de la Croix', distance: 30000,
+    sparkline: [310, 320, 355, 410, 392, 410, 532, 611, 723, 706, 790, 890, 852, 680, 620, 560],
+  };
+  return <RoutePanel ctx={ctx} offer={offer} distance={12000} measured={previewTrack} rider={previewTrack[6]} />;
 }

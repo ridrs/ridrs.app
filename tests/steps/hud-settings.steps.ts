@@ -91,3 +91,95 @@ Then(
     });
   },
 );
+
+Then(
+  'the HUD preview contains the workout, central metrics, route and all three dials',
+  async function (this: RidrsWorld) {
+    const preview = within(await ui(this).findByTestId('hud-preview'));
+    for (const id of [
+      'widget-workout',
+      'ride-facts',
+      'current-segment',
+      'workout-progress-ring',
+      'route-map',
+      'route-profile',
+      'gauge-power',
+      'gauge-heart-rate',
+      'gauge-cadence',
+      'gear',
+      'widget-ftp-estimate',
+    ]) {
+      await preview.findByTestId(id);
+    }
+  },
+);
+
+Then(
+  'the HUD preview shows two nested repeats and the countdown',
+  async function (this: RidrsWorld) {
+    const preview = await ui(this).findByTestId('hud-preview');
+    await waitFor(() => {
+      assert.ok(preview.querySelector('.wk-block .wk-block'));
+      assert.ok(preview.querySelector('.wk-countdown')?.textContent);
+    });
+  },
+);
+
+Then('the HUD preview omits the ring and countdown', async function (this: RidrsWorld) {
+  const preview = await ui(this).findByTestId('hud-preview');
+  await waitFor(() => {
+    assert.ok(!within(preview).queryByTestId('workout-progress-ring'));
+    assert.ok(!preview.querySelector('.wk-countdown')?.textContent);
+  });
+});
+
+Then('the heart rate dial marks LTHR at {int}', async function (this: RidrsWorld, bpm: number) {
+  const heart = await ui(this).findByTestId('gauge-heart-rate');
+  await waitFor(() =>
+    assert.equal(within(heart).getByTestId('threshold-marker').dataset.value, String(bpm)),
+  );
+});
+
+When('I select the HUD route distance {string}', async function (this: RidrsWorld, value: string) {
+  fireEvent.change(ui(this).getByRole('combobox', { name: 'Route distance' }), {
+    target: { value },
+  });
+  await this.settle();
+});
+
+Then('the HUD offers no button {string}', async function (this: RidrsWorld, name: string) {
+  await waitFor(() => assert.ok(!ui(this).queryByRole('button', { name })));
+});
+
+Then('the heart rate dial has no LTHR marker', async function (this: RidrsWorld) {
+  const heart = await ui(this).findByTestId('gauge-heart-rate');
+  await waitFor(() => assert.ok(!within(heart).queryByTestId('threshold-marker')));
+});
+
+Then('the HUD map and profile have no distance readout', async function (this: RidrsWorld) {
+  const box = within(await ui(this).findByTestId('route-box'));
+  await waitFor(() => {
+    assert.ok(box.getByTestId('route-map'));
+    assert.ok(box.getByTestId('route-profile'));
+    assert.ok(!box.queryByTestId('route-distance'));
+  });
+});
+
+When('the saved HUD predates route and LTHR settings', async function (this: RidrsWorld) {
+  const value = {
+    fields: ['cadence', 'time', 'power'],
+    power: { min: null, max: null },
+    heartRate: { min: null, max: null },
+    cadence: { min: 70, max: 115 },
+    ftpMarker: true,
+    ftpDuringIntervals: false,
+    averages: true,
+    progressRing: true,
+    countdown: true,
+    repeatDepth: 1,
+  };
+  await this.settingsFiles.write(
+    'config/user/ui-settings/hud.json',
+    new TextEncoder().encode(JSON.stringify({ version: 1, value })),
+  );
+});

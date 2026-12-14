@@ -17,7 +17,9 @@ Check that the active menu item is distinct from keyboard focus. Open Advanced a
 
 ## Ride HUD
 
-1. Open HUD. Swap time and speed, set cadence to 65–115 rpm and check the preview at both widths. Verify both end labels and the three selectors remain readable.
+1. Open HUD. Compare the workout, centre panel, route, FTP estimate and gauges with their ride positions. Select the centre panel, add two metrics and swap time and speed. Check that the five readings fit above the editor and that narrow screens put the editor below the preview. Set cadence to 65–115 rpm and check both end labels.
 2. With an FTP set, try a power range that includes it and one that excludes it. In a workout, show both the red FTP arrow and the orange target. Check that the values stay readable at riding distance.
 3. From the ride menu change repeat depth during a nested workout. Check both clocks, the highlighted step, the progress ring and the countdown. Record the step and round numbers before and after each change.
-4. Restart and check the saved choices. Reset only the HUD and verify the language is unchanged.
+4. Set an LTHR and enable its marker. Move the heart rate upper limit below LTHR and check the red marker disappears. Disable average markers and check that both average numbers remain.
+5. On a route, compare the distance ridden and remaining with the total. Hide the distance and verify the profile still shows the rider.
+6. Restart and check the saved choices. Reset only the HUD and verify the language is unchanged.

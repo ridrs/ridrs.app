@@ -39,9 +39,13 @@ const signed = (watts: number) => `${watts > 0 ? '+' : watts < 0 ? '−' : '±'}
  * shown in a ride without a ramp test. It only reads (AGENTS.md rule 10).
  */
 function FtpEstimateView({ ctx }: { readonly ctx: UiContext }) {
-  const text = useMessages(ctx, messages);
   const test = useRideTest(ctx);
-  const ramp = test?.ramp;
+  return test ? <Estimate ctx={ctx} test={test} /> : null;
+}
+
+function Estimate({ ctx, test }: { readonly ctx: UiContext; readonly test: Pick<RideFtpTest, 'ramp' | 'rideFtp'> }) {
+  const text = useMessages(ctx, messages);
+  const ramp = test.ramp;
   if (!ramp || ramp.state === 'before') return null;
 
   const ended = ramp.state === 'ended';
@@ -201,6 +205,16 @@ function FtpResultView({ ctx }: { readonly ctx: UiContext }) {
     </div>
   );
 }
+
+export const FtpEstimatePreview: UiComponent = (container, ctx) => {
+  const root = createRoot(container);
+  root.render(
+    <div style={{ position: 'absolute', left: 16, bottom: 'var(--ridrs-hud-inset-bottom)' }}>
+      <Estimate ctx={ctx} test={{ rideFtp: 250, ramp: { state: 'running', estimate: 254, step: 12, steps: 20 } }} />
+    </div>,
+  );
+  return () => root.unmount();
+};
 
 export const FtpEstimateWidget: UiComponent = (container, ctx) => {
   const root = createRoot(container);

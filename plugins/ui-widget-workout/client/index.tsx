@@ -323,6 +323,8 @@ const WORKOUT_CSS = `
   font-family: var(--ridrs-font-display, var(--ridrs-font-text));
   font-style: italic; font-size: 22px; font-weight: 600; line-height: 1; color: var(--ridrs-accent, #ccff00); }
 .wk-countdown:empty { display: none; }
+.wk[data-preview] .wk-cur[data-counting] .wk-countdown { animation: none; }
+.wk[data-preview] .wk-tint { --p: .9; }
 .wk-cur[data-counting] .wk-left { visibility: hidden; }
 .wk-cur[data-counting] .wk-countdown { animation: wk-tick 1s ease-out infinite; transform-origin: left center; }
 @keyframes wk-tick { from { transform: scale(1.25); } to { transform: scale(1); } }
@@ -555,10 +557,51 @@ function useSkipStepKey(ctx: UiContext, active: boolean): void {
 }
 
 function WorkoutView({ ctx }: { readonly ctx: UiContext }) {
+  const current = useWorkoutRide(ctx);
+  useSkipStepKey(ctx, current.ride !== undefined && !current.finished);
+  return <WorkoutPanel ctx={ctx} currentRide={current} />;
+}
+
+// A short nested set, frozen three seconds before the next step. No ride listeners or skip keys.
+function Preview({ ctx }: { readonly ctx: UiContext }) {
+  const text = useMessages(ctx, messages);
+  const rowRef = useRef<HTMLDivElement>(null);
+  const interval = (id: string, watts: number) => ({
+    kind: 'interval', id, duration: { kind: 'time', seconds: 30 },
+    effort: { kind: 'target', primary: { unit: 'watts', start: { low: watts, high: watts } } },
+  } as const);
+  const workout: Workout = {
+    format: 'ridrs-workout', version: 1, id: 'preview', name: text.title, sport: 'virtual-ride',
+    source: { kind: 'builtin' },
+    steps: [{
+      kind: 'repeat', id: 'set', until: { kind: 'count', reps: 2 },
+      steps: [{
+        kind: 'repeat', id: 'pair', until: { kind: 'count', reps: 3 },
+        steps: [interval('on', 205), interval('off', 135)],
+      }, interval('rest', 95)],
+    }],
+  };
+  return <WorkoutPanel ctx={ctx} preview currentRide={{
+    ride: { sessionId: 'preview', startedAt: 0, loadedAt: 0, key: 'preview', workout },
+    ftp: 250, rowRef, step: { index: 2, startedAt: 0 }, finished: false, elapsed: 27,
+    paused: false, halt: undefined, intensity: WORKOUT_INTENSITY.default,
+  }} />;
+}
+
+export const WorkoutPreview: UiComponent = (container, ctx) => {
+  const root = createRoot(container);
+  root.render(<Preview ctx={ctx} />);
+  return () => root.unmount();
+};
+
+function WorkoutPanel({ ctx, currentRide, preview }: {
+  readonly preview?: boolean;
+  readonly ctx: UiContext;
+  readonly currentRide: ReturnType<typeof useWorkoutRide>;
+}) {
   const text = useMessages(ctx, messages);
   const hud = useStateEntries(ctx, hudSettingsState).get(HUD_KEY) ?? DEFAULT_HUD;
-  const { ride, ftp, rowRef, step, finished, elapsed, paused, halt, intensity } = useWorkoutRide(ctx);
-  useSkipStepKey(ctx, ride !== undefined && !finished);
+  const { ride, ftp, rowRef, step, finished, elapsed, paused, halt, intensity } = currentRide;
   const powerZones = usePowerZones(ctx);
   const timeline = useMemo(() => {
     if (!ride) return undefined;
@@ -622,6 +665,7 @@ function WorkoutView({ ctx }: { readonly ctx: UiContext }) {
         data-status="available"
         aria-label={text.title}
         className="wk"
+        data-preview={preview}
         style={{
           position: 'absolute',
           // Top left, below the window's title bar; at the top edge in fullscreen.

@@ -230,7 +230,12 @@ export default definePlugin({
     });
 
     // Display preferences never enter the ride recording. The settings store orders writes.
-    const hud = ctx.settings.user({ name: 'hud', version: 1, schema: hudSettingsSchema });
+    // Apply defaults only when loading older documents. A partial edit must leave other fields alone.
+    const schema = hudSettingsSchema.extend({
+      routeDistance: hudSettingsSchema.shape.routeDistance.default(DEFAULT_HUD.routeDistance),
+      lthrMarker: hudSettingsSchema.shape.lthrMarker.default(DEFAULT_HUD.lthrMarker),
+    });
+    const hud = ctx.settings.user({ name: 'hud', version: 1, schema });
     const display = await hud.read();
     ctx.state.set(hudSettingsState, HUD_KEY, display ?? DEFAULT_HUD);
     ctx.services.provide(hudSettingsSetService, async (patch) => {

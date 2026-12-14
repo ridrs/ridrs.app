@@ -12,6 +12,11 @@
     "client": "client/index.tsx",
     "contributions": [
       {
+        "id": "ftp-preview",
+        "extensionPoint": "settings/hud-preview",
+        "export": "FtpEstimatePreview"
+      },
+      {
         "id": "ftp-estimate",
         "extensionPoint": "hud/widget",
         "export": "FtpEstimateWidget",

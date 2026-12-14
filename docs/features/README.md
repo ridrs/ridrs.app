@@ -14,7 +14,7 @@ What ridrs does, why it is hard and how it is solved, one feature per page. Each
 | [Physics at 100 Hz, rendering at the display's rate](physics.md) | Measured power moves a virtual rider in fixed logical steps, one plugin per force, and every display frame reads an interpolated state without driving it. |
 | [Values that arrive at their own rate](data-layers.md) | Every sensor's rate and freshness is learned, values are asked for at a time or a distance, and all estimation lives in two pure layers. |
 | [The route widget](route-widget.md) | The map turns with the road and the elevation profile tracks progress to the finish. |
-| [HUD settings](hud-settings.md) | Choose three ride facts, adjust gauge scales and group workout repeats. |
+| [HUD settings](hud-settings.md) | Preview the ride layout, choose up to five metrics, set route distance and adjust gauges and workout steps. |
 | [Guidance below the ride facts](ride-guidance.md) | A single workout cue or the road to the next crest, below the three selected metrics. |
 | [Structured workouts without loss](structured-workouts.md) | One canonical format for six workout formats, targets derived on replay, and a workout that halts and eases back in when the rider stops. |
 | [An FTP test that shows its result while you ride](ftp-test.md) | A ramp test in watts from the rider's FTP that ends when they can no longer hold it, its FTP rising live by Kuipers, and a new FTP from any ride's best 20 or 30 minutes, adopted with one key. |

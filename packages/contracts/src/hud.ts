@@ -35,7 +35,20 @@ function hudRangeSchema(limit: number) {
 }
 
 export const hudSettingsSchema = z.strictObject({
-  fields: z.tuple([metric, metric, metric]).refine((fields) => new Set(fields).size === 3),
+  fields: z
+    .array(metric)
+    .min(3)
+    .max(5)
+    .refine((fields) => new Set(fields).size === fields.length),
+  routeDistance: z.enum([
+    'remaining-total',
+    'ridden-total',
+    'remaining',
+    'ridden',
+    'total',
+    'hidden',
+  ]),
+  lthrMarker: z.boolean(),
   power: hudRangeSchema(HUD_LIMITS.power),
   heartRate: hudRangeSchema(HUD_LIMITS.heartRate),
   cadence: hudRangeSchema(HUD_LIMITS.cadence),
@@ -54,6 +67,8 @@ export const DEFAULT_HUD: HudSettings = {
   power: { min: null, max: null },
   heartRate: { min: null, max: null },
   cadence: { min: null, max: null },
+  routeDistance: 'remaining-total',
+  lthrMarker: false,
   ftpMarker: true,
   ftpDuringIntervals: false,
   averages: true,

@@ -1,8 +1,9 @@
 @ui
 Feature: Set up the ride HUD
   Background:
-    Given the ridrs plugins "activity-session, metric-power, metric-cadence, metric-heart-rate, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-settings, ui-activity-screen, ui-debriefing, ride-summary, ui-hud-gauges, ui-widget-workout, profile-local" together with a test device plugin "test-device"
+    Given the ridrs plugins "activity-session, metric-power, metric-cadence, metric-heart-rate, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-settings, ui-activity-screen, ui-debriefing, ride-summary, ui-hud-gauges, ui-widget-workout, ui-widget-ftp-estimate, profile-local" together with a test device plugin "test-device"
     And the athlete profile on this device holds an FTP of 250 W and an LTHR of 170 bpm
+    And the route box fixture route is installed
     And the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown
@@ -10,14 +11,19 @@ Feature: Set up the ride HUD
     And I open the tab "HUD"
 
   Scenario: The three choices, scale windows and markers reach the next ride even after restart
-    When I choose "speed" for the HUD field "Left"
+    When I press "Edit Top centre"
+    And I choose "speed" for the HUD field "Left"
     And I choose "power" for the HUD field "Middle"
     And I choose "cadence" for the HUD field "Right"
+    And I press "Edit Power"
     And I set the HUD scale "Power" from 100 to 400
+    And I press "Edit Cadence"
     And I set the HUD scale "Cadence" from 60 to 120
+    And I press "Edit Heart rate"
     And I set the HUD scale "Heart rate" from 90 to 180
+    And I press "Edit Power"
     And I press "Red FTP marker"
-    And I press "Ride averages"
+    And I press "Average markers"
     Then the HUD dial "power" spans 100 to 400
     And the power gauge marks no FTP
     When ridrs restarted
@@ -32,10 +38,12 @@ Feature: Set up the ride HUD
     And the HUD dial "heart-rate" spans 90 to 180
     And the power gauge shows "480" "W"
     And the power gauge marks no FTP
-    And the power gauge shows no average
+    And the power gauge marks no average on its scale
+    And the power gauge shows the average "480"
 
   Scenario: Invalid bounds keep the previous window and reset restores the automatic scales
-    When I set the HUD scale "Cadence" from 50 to 110
+    When I press "Edit Cadence"
+    And I set the HUD scale "Cadence" from 50 to 110
     And I set the HUD scale "Cadence" from 50 to 40
     Then the HUD explains the invalid scale
     And the HUD dial "cadence" spans 50 to 110
@@ -44,9 +52,11 @@ Feature: Set up the ride HUD
     And the power gauge marks the FTP at 250 on its scale
 
   Scenario: A flat list has no repeat headers and can omit the countdown and progress ring
-    When I press "All steps"
-    And I press "Step progress ring"
+    When I press "Edit Workout steps"
+    And I press "All steps"
     And I press "3-2-1 countdown"
+    And I press "Edit Top centre"
+    And I press "Step progress ring"
     And I press Back
     And a ride with the workout "VO2max 5×4" starts for an athlete with an FTP of 250 W
     And the workout player reports step 5 of the workout
@@ -56,7 +66,8 @@ Feature: Set up the ride HUD
     And the workout HUD shows the current step "0:03 288 W" on one line
 
   Scenario: Two levels track the current round and remaining time in both blocks
-    When I press "Two levels"
+    When I press "Edit Workout steps"
+    And I press "Two levels"
     And I press Back
     And a ride with the nested workout "Over-Under & Micro-Bursts" starts for an athlete with an FTP of 250 W
     And the workout player reports step 15 of the workout
@@ -65,7 +76,8 @@ Feature: Set up the ride HUD
     And the workout HUD shows the current step "0:12 350 W" on one line
 
   Scenario: The FTP can stay visible together with the workout target
-    When I press "Keep FTP visible during intervals"
+    When I press "Edit Power"
+    And I press "Keep FTP visible during intervals"
     And I press Back
     And a ride with the workout "VO2max 5×4" starts for an athlete with an FTP of 250 W
     And the workout player reports step 1 of the workout
@@ -73,7 +85,8 @@ Feature: Set up the ride HUD
     And the power gauge marks the FTP at 250 on its scale
 
   Scenario: Choosing a metric already displayed swaps positions and missing readings stay blank
-    When I choose "distance" for the HUD field "Left"
+    When I press "Edit Top centre"
+    And I choose "distance" for the HUD field "Left"
     And I choose "percentFtp" for the HUD field "Right"
     And I press Back
     And I start a free ride
@@ -90,7 +103,9 @@ Feature: Set up the ride HUD
     When I press "Menu"
     And I press "Settings"
     And I open the tab "HUD"
+    And I press "Edit Top centre"
     And I choose "power" for the HUD field "Left"
+    And I press "Edit Power"
     And I set the HUD scale "Power" from 120 to 360
     And I press Back
     And I press "Back to ride"
@@ -101,3 +116,88 @@ Feature: Set up the ride HUD
     And the HUD fields read "240 W, 0.30 km, 18.0 km/h" in order
     And the HUD dial "power" spans 120 to 360
     And the power gauge shows the average "220"
+
+  Scenario: The sample ride shows the whole cockpit and follows the workout settings
+    Then the HUD preview contains the workout, central metrics, route and all three dials
+    And the route profile shows the distance "18.0 / 30.0 km"
+    When I press "Edit Workout steps"
+    And I press "Two levels"
+    Then the HUD preview shows two nested repeats and the countdown
+    When I press "3-2-1 countdown"
+    And I press "Edit Top centre"
+    And I press "Step progress ring"
+    Then the HUD preview omits the ring and countdown
+
+  Scenario: Heart rate can mark LTHR while keeping the average text without its triangle
+    When I press "Edit Heart rate"
+    And I press "Red LTHR marker"
+    And I press "Average markers"
+    Then the heart rate dial marks LTHR at 170
+    And the heart-rate gauge marks no average on its scale
+    And the heart-rate gauge shows the average "137"
+    When I press Back
+    And I start a free ride
+    And "test-device" publishes a heart-rate measurement of 150 bpm from device "hrm-1"
+    Then the heart rate dial marks LTHR at 170
+    And the heart-rate gauge marks no average on its scale
+    And the heart-rate gauge shows the average "150"
+
+  Scenario: The route readout and five distinct metrics survive restart
+    When I press "Edit Route"
+    And I select the HUD route distance "ridden-total"
+    Then the route profile shows the distance "12.0 / 30.0 km"
+    When I press "Edit Top centre"
+    And I press "Add metric"
+    And I press "Add metric"
+    And I choose "cadence" for the HUD field "Fourth"
+    And I choose "power" for the HUD field "Fifth"
+    Then the HUD fields read "24:00, 12.00 km, 30.0 km/h, 92 rpm, 205 W" in order
+    When ridrs restarted
+    And I reload the UI
+    And "test-device" asks to start a ride on the landscape "fixture-route-box/landscape" along the route "hill"
+    And the physics reports step 7500 at a speed of 5 m/s after 300 m, rolling since step 1500
+    Then the HUD fields read "1:00, 0.30 km, 18.0 km/h, – rpm, – W" in order
+    And the route profile shows the distance "0.3 / 1.2 km"
+
+  Scenario: Removing extra HUD metrics preserves the original three
+    When I press "Edit Top centre"
+    And I press "Add metric"
+    And I press "Add metric"
+    Then the HUD offers no button "Add metric"
+    When I press "Remove last metric"
+    Then the HUD fields read "24:00, 12.00 km, 30.0 km/h, 205 W" in order
+    When I press "Remove last metric"
+    Then the HUD offers no button "Remove last metric"
+    And the HUD fields read "24:00, 12.00 km, 30.0 km/h" in order
+
+  Scenario: Route distance can stand alone or be hidden without losing the map
+    When I press "Edit Route"
+    And I select the HUD route distance "ridden"
+    Then the route profile shows the distance "12.0 km"
+    When I select the HUD route distance "remaining"
+    Then the route profile shows the distance "18.0 km"
+    When I select the HUD route distance "total"
+    Then the route profile shows the distance "30.0 km"
+    When I select the HUD route distance "hidden"
+    Then the HUD map and profile have no distance readout
+    When I press "Reset HUD"
+    Then the route profile shows the distance "18.0 / 30.0 km"
+
+  Scenario: LTHR outside the visible range has no marker
+    Then the heart rate dial has no LTHR marker
+    When I press "Edit Heart rate"
+    And I press "Red LTHR marker"
+    Then the heart rate dial marks LTHR at 170
+    When I set the HUD scale "Heart rate" from 90 to 160
+    Then the heart rate dial has no LTHR marker
+
+  Scenario: A previous HUD document keeps the rider's scales and metrics
+    When the saved HUD predates route and LTHR settings
+    And ridrs restarted
+    And I reload the UI
+    And I press "Settings"
+    And I open the tab "HUD"
+    Then the HUD dial "cadence" spans 70 to 115
+    And the HUD fields read "92 rpm, 24:00, 205 W" in order
+    And the route profile shows the distance "18.0 / 30.0 km"
+    And the heart rate dial has no LTHR marker

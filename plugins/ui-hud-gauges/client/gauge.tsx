@@ -103,8 +103,8 @@ export interface GaugeProps {
   /** A screenshot is taken: the SVG shows, not the HDR canvas (ADR 0102). */
   readonly capturing?: boolean;
   /** The ride's average; absent: the gauge shows none. */
-  readonly average?: { readonly label: string; readonly value: number | undefined };
-  /** The threshold marked on the scale in red: the FTP, or the LTHR in Me's preview; absent: no mark. */
+  readonly average?: { readonly label: string; readonly value: number | undefined; readonly marker: boolean };
+  /** The threshold marked on the scale in red: FTP or LTHR; absent: no mark. */
   readonly threshold?: number | undefined;
   /** The workout target on the scale; while present, the average marker hides. */
   readonly target?: GaugeTarget | undefined;
@@ -570,7 +570,7 @@ export function Gauge({
         ) : null}
 
         {/* The average: a white triangle on the rim, pointing into the scale. */}
-        {averageValue !== undefined && averageValue >= scale.min && averageValue <= scale.max && !target ? (
+        {average?.marker && averageValue !== undefined && averageValue >= scale.min && averageValue <= scale.max && !target ? (
           <g data-testid="average-marker" data-value={String(averageValue)} transform={towards(angleOf(scale, averageValue))}>
             <polygon
               points={`${C - 5.5},0.8 ${C + 5.5},0.8 ${C},${AVERAGE_TIP}`}

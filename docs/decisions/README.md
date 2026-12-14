@@ -202,5 +202,6 @@ How the decisions fit together, phase by phase and workstream by workstream: [ho
 | 0183 | [Configurable ride HUD](0183-configurable-ride-hud.md) | proposed |
 | 0184 | [The newest trainer command wins, and a stalled write reconnects](0184-newest-trainer-command-wins-and-reconnect-on-a-stalled-write.md) | proposed |
 | 0185 | [Stream quality and offline routes](0185-stream-quality-and-offline-routes.md) | proposed |
+| 0186 | [Edit the HUD in place](0186-edit-the-hud-in-place.md) | proposed |
 
 ★ The number is used twice; see above.

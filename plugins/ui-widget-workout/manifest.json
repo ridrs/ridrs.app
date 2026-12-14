@@ -12,6 +12,11 @@
     "client": "client/index.tsx",
     "contributions": [
       {
+        "id": "workout-preview",
+        "extensionPoint": "settings/hud-preview",
+        "export": "WorkoutPreview"
+      },
+      {
         "id": "workout",
         "extensionPoint": "activity/hud",
         "export": "WorkoutWidget",

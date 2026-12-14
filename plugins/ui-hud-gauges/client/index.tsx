@@ -45,14 +45,14 @@ import {
 } from '@ridrs/ui-sdk';
 import { useLanguage, useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
 import { defaultHeartRateZones, defaultPowerZones } from '@ridrs/workout';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { CurrentSegmentView, formatGrade, useWorkoutSegment, WorkoutProgressRing } from './current-segment.tsx';
 import { Gauge } from './gauge.tsx';
 import { HUD_LABEL, HUD_PANEL_GLASS, HUD_UNIT } from './hud-style.ts';
 import { messages } from './i18n/index.ts';
 import { useRideEntry, useRideRoute, useTrack } from './ride-route.ts';
-import { RouteBoxView } from './route-box.tsx';
+import { RouteBoxView, RoutePreview } from './route-box.tsx';
 import {
   cadenceScale,
   formatDuration,
@@ -291,6 +291,15 @@ function TelemetryView({ ctx }: { readonly ctx: UiContext }) {
 
   const workoutTargets = useWorkoutTargets(ctx, athlete.ftp);
   return (
+    <GaugeRow>
+      <Dials ctx={ctx} athlete={athlete} power={power} heartRate={heartRate} cadence={cadence}
+        trainer={trainer} workoutTargets={workoutTargets} capturing={capturing} />
+    </GaugeRow>
+  );
+}
+
+function GaugeRow({ children }: { readonly children: ReactNode }) {
+  return (
     <div
       data-testid="gauges"
       style={{
@@ -305,8 +314,7 @@ function TelemetryView({ ctx }: { readonly ctx: UiContext }) {
         pointerEvents: 'none',
       }}
     >
-      <Dials ctx={ctx} athlete={athlete} power={power} heartRate={heartRate} cadence={cadence}
-        trainer={trainer} workoutTargets={workoutTargets} capturing={capturing} />
+      {children}
     </div>
   );
 }
@@ -348,7 +356,7 @@ function Dials({ ctx, athlete, power, heartRate, cadence, trainer, workoutTarget
         scale={scales.power}
         capturing={capturing}
         language={language}
-        {...(hud.averages ? { average: { label: text.average, value: power.average } } : {})}
+        average={{ label: text.average, value: power.average, marker: hud.averages }}
         threshold={hud.ftpMarker && (!workoutTargets?.power || hud.ftpDuringIntervals) ? ftp : undefined}
         target={workoutTargets?.power}
         zoneName={text.zone}
@@ -359,9 +367,10 @@ function Dials({ ctx, athlete, power, heartRate, cadence, trainer, workoutTarget
         unit="bpm"
         reading={heartRate.reading}
         scale={scales.heartRate}
+        threshold={hud.lthrMarker ? lthr : undefined}
         capturing={capturing}
         language={language}
-        {...(hud.averages ? { average: { label: text.average, value: heartRate.average } } : {})}
+        average={{ label: text.average, value: heartRate.average, marker: hud.averages }}
         zoneName={text.zone}
       />
       <Gauge
@@ -390,18 +399,41 @@ function Dials({ ctx, athlete, power, heartRate, cadence, trainer, workoutTarget
   );
 }
 
-function sample(value: number, unit: 'W' | 'bpm' | 'rpm', average?: number): DialReading {
-  return { reading: { status: 'available', value, unit, deviceId: 'preview', measuredAt: 0, receivedAt: 0 }, average };
+function sample(value: number, unit: 'W' | 'bpm' | 'rpm', average?: number) {
+  return { reading: { status: 'available', value, unit, deviceId: 'preview', measuredAt: 0, receivedAt: 0 }, average } as const;
 }
 
 function HudPreviewView({ ctx }: { readonly ctx: UiContext }) {
   const athlete = useAthlete(ctx);
   const ftp = athlete.ftp ?? 250;
+  const language = useLanguage(ctx);
+  const text = useMessages(ctx, messages);
+  const power = sample(Math.round(ftp * .82), 'W', Math.round(ftp * .72));
+  const heartRate = sample(146, 'bpm', 137);
+  const cadence = sample(92, 'rpm');
+  const targets = { power: { low: 205, high: 205 }, cadence: undefined };
+  const workout = {
+    trailRef: useRef<SVGSVGElement>(null),
+    feedback: { power: power.reading.value, cadence: 92, erg: false }, received: true,
+    step: {
+      index: 2, running: true, elapsedSeconds: 27, durationSeconds: 30, progress: .9, percentFtp: 82,
+      targets, end: targets, next: { power: { low: 135, high: 135 }, cadence: undefined },
+    },
+  };
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', justifyItems: 'center', gap: 12 }}>
-      <Dials ctx={ctx} athlete={athlete} capturing power={sample(Math.round(ftp * .82), 'W', Math.round(ftp * .72))}
-        heartRate={sample(146, 'bpm', 137)} cadence={sample(92, 'rpm')} />
-    </div>
+    <>
+      <FactsPanel ctx={ctx} athlete={athlete} workout={workout} seconds={1440} distance={12000}
+        speed={30 / 3.6} gradient={.045} altitude={532}
+        watts={power.reading} heart={heartRate.reading} rpm={cadence.reading}>
+        <CurrentSegmentView workout={workout} offer={undefined} track={undefined} state={undefined}
+          position={undefined} terrainPreview={undefined} language={language} text={text} />
+      </FactsPanel>
+      <RoutePreview ctx={ctx} />
+      <GaugeRow>
+        <Dials ctx={ctx} athlete={athlete} capturing power={power} heartRate={heartRate} cadence={cadence}
+          trainer={{ gear: { index: 8, count: 12, ratio: 2, front: 2, rear: 8 }, erg: false, shift: () => {} }} />
+      </GaugeRow>
+    </>
   );
 }
 
@@ -463,7 +495,7 @@ function Fact({
   );
 }
 
-/** Subscribe only to the sensor readings used in the three top fields. */
+/** Subscribe only to the sensor readings used in the top fields. */
 function useFactReading(ctx: UiContext, event: EventDefinition<MetricReading>, enabled: boolean) {
   const [reading, setReading] = useState<MetricReading>();
   useEffect(() => {
@@ -477,7 +509,7 @@ function useFactReading(ctx: UiContext, event: EventDefinition<MetricReading>, e
 }
 
 /**
- * The three chosen ride facts and the current segment share one sheet. Each fact waits for
+ * The chosen ride facts and the current segment share one sheet. Each fact waits for
  * its own source. Time stands at 0:00 until the rider's first pedal stroke.
  */
 function RideFactsView({ ctx }: { readonly ctx: UiContext }) {
@@ -491,7 +523,6 @@ function RideFactsView({ ctx }: { readonly ctx: UiContext }) {
   const [state, setState] = useState<PhysicsState>();
   const [position, setPosition] = useState<WorldPosition>();
   const [terrainPreview, setTerrainPreview] = useState<TerrainPreview>();
-  const cardRef = useRef<HTMLElement>(null);
 
   useEffect(() => ctx.events.subscribe(physicsStateEvent, ({ payload }) => setState(payload)), [ctx]);
   useEffect(() => ctx.events.subscribe(worldPositionEvent, ({ payload }) => setPosition(payload)), [ctx]);
@@ -499,29 +530,68 @@ function RideFactsView({ ctx }: { readonly ctx: UiContext }) {
     () => ctx.events.subscribe(worldTerrainPreviewEvent, ({ payload }) => setTerrainPreview(payload)),
     [ctx],
   );
-  const number = (value: number, decimals: number) => localizeNumber(formatDecimal(value, decimals), language);
 
   const hud = useHud(ctx);
   const watts = useFactReading(ctx, metricPowerEvent, hud.fields.includes('power') || hud.fields.includes('percentFtp'));
   const heart = useFactReading(ctx, metricHeartRateEvent, hud.fields.includes('heartRate'));
   const rpm = useFactReading(ctx, metricCadenceEvent, hud.fields.includes('cadence'));
+  return (
+    <FactsPanel ctx={ctx} athlete={athlete} workout={workout}
+      seconds={state && riddenSeconds(state)} distance={state?.distance} speed={state?.speed}
+      gradient={state?.road.gradient} altitude={position?.altitude} watts={watts} heart={heart} rpm={rpm}>
+      <CurrentSegmentView
+        workout={workout}
+        offer={offer}
+        track={track}
+        state={state}
+        position={position}
+        terrainPreview={terrainPreview}
+        language={language}
+        text={text}
+        entry={entry}
+      />
+    </FactsPanel>
+  );
+}
+
+function FactsPanel({ ctx, athlete, workout, seconds, distance, speed, gradient, altitude, watts, heart, rpm, children }: {
+  readonly ctx: UiContext;
+  readonly athlete: ReturnType<typeof useAthlete>;
+  readonly workout: ReturnType<typeof useWorkoutSegment>;
+  readonly seconds: number | undefined;
+  readonly distance: number | undefined;
+  readonly speed: number | undefined;
+  readonly gradient: number | undefined;
+  readonly altitude: number | undefined;
+  readonly watts: MetricReading | undefined;
+  readonly heart: MetricReading | undefined;
+  readonly rpm: MetricReading | undefined;
+  readonly children: ReactNode;
+}) {
+  const cardRef = useRef<HTMLElement>(null);
+  const text = useMessages(ctx, messages);
+  const language = useLanguage(ctx);
+  const hud = useHud(ctx);
+  const number = (value: number, decimals: number) => localizeNumber(formatDecimal(value, decimals), language);
   const metric = (reading: MetricReading | undefined) => describeMetricReading(reading, language).text;
   function fact(kind: HudMetric): { value: string; unit?: string } {
     switch (kind) {
-      case 'time': return { value: state ? formatDuration(riddenSeconds(state)) : EN_DASH };
-      case 'distance': return { value: state ? number(state.distance / 1000, 2) : EN_DASH, unit: 'km' };
-      case 'speed': return { value: state ? number(state.speed * 3.6, 1) : EN_DASH, unit: 'km/h' };
+      case 'time': return { value: seconds !== undefined ? formatDuration(seconds) : EN_DASH };
+      case 'distance': return { value: distance !== undefined ? number(distance / 1000, 2) : EN_DASH, unit: 'km' };
+      case 'speed': return { value: speed !== undefined ? number(speed * 3.6, 1) : EN_DASH, unit: 'km/h' };
       case 'power': return { value: metric(watts), unit: 'W' };
       case 'heartRate': return { value: metric(heart), unit: 'bpm' };
       case 'cadence': return { value: metric(rpm), unit: 'rpm' };
-      case 'gradient': return { value: state ? formatGrade(state.road.gradient * 100, language) : EN_DASH, unit: '%' };
-      case 'elevation': return { value: position?.altitude === undefined ? EN_DASH : number(position.altitude, 0), unit: 'm' };
+      case 'gradient': return { value: gradient !== undefined ? formatGrade(gradient * 100, language) : EN_DASH, unit: '%' };
+      case 'elevation': return { value: altitude === undefined ? EN_DASH : number(altitude, 0), unit: 'm' };
       case 'percentFtp': return { value: athlete.ftp && watts?.status === 'available' ? number(100 * watts.value / athlete.ftp, 0) : EN_DASH, unit: '%' };
     }
   }
 
   // Keep the units clear of the next column on century rides and multi-hour sessions.
-  const longReadout = state && (state.distance >= 99995 || riddenSeconds(state) >= 36000);
+  const longReadout = (distance ?? 0) >= 99995 || (seconds ?? 0) >= 36000;
+  const count = hud.fields.length;
+  const width = `clamp(${112 * count}px, ${26 * count / 3}vw, ${Math.round(392 * count / 3)}px)`;
   return (
     <section
       ref={cardRef}
@@ -534,7 +604,9 @@ function RideFactsView({ ctx }: { readonly ctx: UiContext }) {
         top: 'var(--ridrs-hud-inset-top)',
         left: '50%',
         transform: 'translateX(-50%)',
-        width: 'clamp(336px, 26vw, 392px)',
+        width,
+        // Keep clear of the right-hand map. Extra fields wrap on smaller displays.
+        maxWidth: 'max(336px, calc(100% - 744px))',
         containerType: 'inline-size',
         boxSizing: 'border-box',
         display: 'flex',
@@ -549,25 +621,16 @@ function RideFactsView({ ctx }: { readonly ctx: UiContext }) {
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(93px, 1fr))',
+          rowGap: 8,
           columnGap: 12,
-          fontSize: longReadout ? 'min(var(--ridrs-size-value), 6.6cqw)' : 'var(--ridrs-size-value)',
+          fontSize: longReadout ? 'min(var(--ridrs-size-value), 1.4em)' : 'var(--ridrs-size-value)',
           padding: '10px 16px',
         }}
       >
         {hud.fields.map((kind) => <Fact key={kind} kind={kind} label={text[kind]} {...fact(kind)} />)}
       </div>
-      <CurrentSegmentView
-        workout={workout}
-        offer={offer}
-        track={track}
-        state={state}
-        position={position}
-        terrainPreview={terrainPreview}
-        language={language}
-        text={text}
-        entry={entry}
-      />
+      {children}
     </section>
   );
 }
