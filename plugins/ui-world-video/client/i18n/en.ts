@@ -10,6 +10,8 @@ export const en = {
   skipIntro: 'Skip intro',
   loading: 'Loading the video…',
   cannotShow: (reason: string) => `The video cannot be shown: ${reason}`,
+  notOnDevice: 'the route is not on this device',
+  stillComing: 'the route is still coming to this device',
 };
 
 export type Messages = typeof en;

@@ -5,6 +5,7 @@ import {
   activityStateChangedEvent,
   activityWorldRequestedEvent,
   physicsStateBatchEvent,
+  type RouteOffer,
   routeOfferState,
   uiPositionObservedEvent,
   uiTerrainObservedEvent,
@@ -33,7 +34,9 @@ import { createRoot } from 'react-dom/client';
 import { isPqBt2020 } from './hdr.ts';
 import { type Choice, type JunctionCard, JunctionChoice, type RoundOption, STAY } from './junction-choice.ts';
 import { createHdrRenderer, type HdrRenderer } from './hdr-renderer.ts';
+import type { Messages } from './i18n/en.ts';
 import { messages } from './i18n/index.ts';
+import { routeFilesOf } from './route-files.ts';
 import { NativeVideoFeed } from './native-feed.ts';
 import { buildVideoTime, VideoClock, type VideoTime } from './playback.ts';
 import { plausibleTrack, type Repair } from './plausible-track.ts';
@@ -106,13 +109,7 @@ type LoadedRoute = {
 /** The route a rider is about to turn onto, opened ahead (ADR 0169). */
 const preloads = new Preloads<LoadedRoute>();
 
-async function loadRoute(
-  id: string,
-  files: Readonly<Record<string, string>> | undefined,
-): Promise<LoadedRoute> {
-  if (!files) {
-    throw new Error(`The route "${id}" is not downloaded`);
-  }
+async function loadRoute(id: string, files: Readonly<Record<string, string>>): Promise<LoadedRoute> {
   const route = await loadDownloadedRoute(id, files);
   // Read far ahead and demuxed in a worker: the render thread never waits for the file.
   const [{ track, repairs }, video] = await Promise.all([
@@ -126,10 +123,10 @@ async function loadRoute(
   return { route, track, repairs, videoTime: buildVideoTime(track), video };
 }
 
-/** What the app state said last about the files of a route; none before its first delivery. */
+/** What the app state said last about a route's offer; none before its first delivery. */
 interface RouteFiles {
   readonly route: string;
-  readonly files: Readonly<Record<string, string>> | undefined;
+  readonly availability: RouteOffer['availability'] | undefined;
 }
 
 /**
@@ -152,14 +149,17 @@ function useRouteFiles(ctx: UiContext, id: string | undefined): RouteFiles | und
       }
       first = false;
       const availability = key === undefined ? undefined : entries.get(key)?.availability;
-      setFiles({ route: id, files: availability?.state === 'ready' ? availability.files : undefined });
+      setFiles({ route: id, availability });
     });
   }, [ctx, id]);
   return files;
 }
 
 /** The ride's route, once the activity state names one, its track and its video time. */
-function useRoute(ctx: UiContext): { readonly id: string | undefined; readonly entry: number; readonly loaded: Loaded } {
+function useRoute(
+  ctx: UiContext,
+  text: Messages,
+): { readonly id: string | undefined; readonly entry: number; readonly loaded: Loaded } {
   const [id, setId] = useState<string>();
   const [entry, setEntry] = useState(0);
   const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' });
@@ -181,9 +181,16 @@ function useRoute(ctx: UiContext): { readonly id: string | undefined; readonly e
     }
     let current = true;
     let opened: RemoteVideo | undefined;
+    // A route that is not ready says why, such as a stream that broke off during the ride (ADR 0178).
+    const found = routeFilesOf(routeFiles.availability, text);
+    if ('problem' in found) {
+      ctx.logger.warn(`Video route "${id}" has no video to show: ${found.problem}`);
+      setLoaded({ status: 'failed', message: found.problem });
+      return undefined;
+    }
     setLoaded({ status: 'loading' });
     // A route the rider turns onto was opened ahead; any other opened ahead is not needed.
-    (preloads.take(id) ?? loadRoute(id, routeFiles.files)).then(
+    (preloads.take(id) ?? loadRoute(id, found.files)).then(
       ({ repairs, ...route }) => {
         opened = route.video;
         if (!current) {
@@ -211,7 +218,7 @@ function useRoute(ctx: UiContext): { readonly id: string | undefined; readonly e
       current = false;
       opened?.close();
     };
-  }, [ctx, id, routeFiles]);
+  }, [ctx, id, routeFiles, text]);
   return { id, entry, loaded };
 }
 
@@ -791,7 +798,7 @@ function JunctionCardView({
 
 function VideoLandscapeView({ ctx }: { readonly ctx: UiContext }) {
   const text = useMessages(ctx, messages);
-  const { id, entry, loaded } = useRoute(ctx);
+  const { id, entry, loaded } = useRoute(ctx, text);
   const { junctions, reversals, usable } = useTurns(ctx, `${ctx.pluginId}/${LANDSCAPE}`, id);
   // A choice per route and entry: a route turned onto, or turned round onto itself further along
   // (ADR 0171), starts with the junctions ahead of the entry, none of them passed.

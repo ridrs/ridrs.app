@@ -12,4 +12,6 @@ export const de: Messages = {
   skipIntro: 'Intro überspringen',
   loading: 'Video wird geladen…',
   cannotShow: (reason: string) => `Das Video kann nicht gezeigt werden: ${reason}`,
+  notOnDevice: 'Die Route ist nicht auf diesem Gerät',
+  stillComing: 'Die Route kommt noch auf dieses Gerät',
 };
