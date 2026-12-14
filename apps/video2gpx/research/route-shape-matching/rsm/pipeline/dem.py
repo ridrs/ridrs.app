@@ -466,6 +466,130 @@ def fused_raw(S: dict, ds: float = SAMPLE_M) -> tuple[np.ndarray, list]:
     return (1 - w) * zc + w * np.nan_to_num(g), used if (w > 0.5).any() else []
 
 
+BRIDGE_MAX_M = 60.0       # only short decks can be approximated by a single grade
+BRIDGE_NEAR_M = 40.0      # abutment observations beyond PORTAL_PAD_M
+BRIDGE_CROSS = 0.15       # maximum cross slope of an anchor on the road
+BRIDGE_LOCAL_M = 200.0    # distance to merge back into the regular profile on clear terrain
+BRIDGE_TREND_M = 600.0    # on cliffs use a baseline longer than a typical correlated DEM error
+BRIDGE_GRADE_TOL = 0.015  # agreement to within 1.5 percentage points
+
+
+def _bridge_lines(S, land, sides, d, half_span, datum):
+    """Two outward grades and heights at the deck edges. All observations are outside the portal padding."""
+    ground = land["z"][sides]
+    width = np.ptp(land["o"])
+    if width == 0 or not np.isfinite(ground[:, d <= BRIDGE_LOCAL_M]).all():
+        return None
+    cross = np.ptp(ground, axis=2) / width
+    near = d <= BRIDGE_NEAR_M
+    if np.any(np.median(cross[:, near], axis=1) > BRIDGE_CROSS):
+        return None  # steep banks even at the abutments: no trustworthy anchor
+    y = ground[:, :, np.argmin(np.abs(land["o"]))]
+    local = d <= 100
+    if np.max(np.median(cross[:, local], axis=1)) < RUG_SLOPE[0]:
+        # A well resolved road can change grade right at either end of the deck.
+        m, h = np.polyfit(d[local], y[:, local].T, 1)
+        error = y[:, local] - h[:, None] - m[:, None] * d[local]
+        # Decimetres of height error across a few metres can create a steep step.
+        # Reject deck grades outside the range supported by the two approaches.
+        if np.max(np.abs(error)) > 0.5:
+            return None
+        if half_span == 0 and np.ptp(h) <= 0.5:
+            h[:] = h.mean()
+        else:
+            lo, hi = sorted((-m[0], m[1]))
+            rise = h[1] - h[0]
+            if not (lo - BRIDGE_GRADE_TOL) * 2 * half_span <= rise <= (hi + BRIDGE_GRADE_TOL) * 2 * half_span:
+                return None
+        return h, m, 50.0, BRIDGE_LOCAL_M
+
+    # A cliff can displace an entire stretch of one grid vertically. Give each independent
+    # grid one vote on the longer trend, regardless of its pixel size or corridor sample count.
+    if d[-1] < BRIDGE_TREND_M or not np.isfinite(ground).all():
+        return None
+    anchor = np.median(y[:, near], axis=1)
+    dx = d - np.median(d[near])
+    slopes = []
+    for name, src in S.items():
+        if name == "flm":
+            continue
+        z = src["z"][sides, np.argmin(np.abs(src["o"]))]
+        valid = np.isfinite(z)
+        if name == "cop":
+            valid &= np.isin(S["flm"][sides, 1], FLM_TDX)
+        if np.any(valid.mean(axis=1) < 0.75):
+            continue
+        offset = (datum.get(name) or 0.0) if src["dsm"] else 0.0
+        rise = np.where(valid, z + offset - anchor[:, None], 0.0)
+        slopes.append((rise @ dx) / (valid @ (dx ** 2)))
+    if len(slopes) < 3:
+        return None
+    slopes = np.asarray(slopes)
+    m = np.median(slopes, axis=0)
+    if np.any(np.sum(np.abs(slopes - m) <= BRIDGE_GRADE_TOL, axis=0) < 2):
+        return None
+    # A short span cannot resolve two separate deck heights in coarse terrain.
+    # Join the extrapolated approaches at the midpoint and retain a straight deck.
+    centre = anchor - m * (np.median(d[near]) + half_span)
+    if np.ptp(centre) > land["sigma"]:
+        return None
+    return centre.mean() + m * half_span, m, 100.0, BRIDGE_TREND_M
+
+
+def _bridge_approaches(z, S, bridge, tunnel, ds, datum):
+    """Restore supported grade breaks at isolated short bridges, matching height and slope back into the regularised profile."""
+    from scipy.interpolate import CubicHermiteSpline
+
+    pad = round(PORTAL_PAD_M / ds)
+    portals = widen(tunnel, pad)
+    runs = np.flatnonzero(np.diff(np.r_[False, bridge, False])).reshape(-1, 2)
+    terrain = sorted((s for k, s in S.items() if k != "flm" and s.get("kind") == "dtm"), key=lambda s: s["sigma"])
+    out = z.copy()
+    for i, (start, stop) in enumerate(runs):
+        if (stop - start) * ds > BRIDGE_MAX_M:
+            continue
+        # Stay inside the route and never let fits for adjacent bridges overlap.
+        room = min(start, len(z) - stop, int(BRIDGE_TREND_M / ds))
+        if i:
+            room = min(room, (start - runs[i - 1, 1]) // 2)
+        if i + 1 < len(runs):
+            room = min(room, (runs[i + 1, 0] - stop) // 2)
+        steps = np.arange(pad + 1, room + 1)
+        if room * ds < BRIDGE_LOCAL_M or np.sum(steps * ds <= BRIDGE_NEAR_M) < 2 or portals[start - room:stop + room].any():
+            continue
+        edges = np.array([start, stop - 1])
+        direction = np.array([-1, 1])
+        sides = edges[:, None] + direction[:, None] * steps
+        half_span = (stop - start - 1) * ds / 2
+        fit = None
+        for land in terrain:
+            fit = _bridge_lines(S, land, sides, steps * ds, half_span, datum)
+            if fit is not None:
+                break
+        if fit is None:
+            continue
+        h, m, straight, reach = fit
+        steps = np.arange(int(reach / ds) + 1)
+        sides = edges[:, None] + direction[:, None] * steps
+        d = steps * ds
+        end = z[sides[:, -1]]
+        slope = (end - z[sides[:, -2]]) / ds
+        curve = CubicHermiteSpline([straight, d[-1]], [h + m * straight, end], [m, slope])
+        approaches = np.where(d[:, None] <= straight, h + d[:, None] * m, curve(d))
+        if np.max(np.abs(np.diff(approaches, axis=0))) > GRADE_MAX * ds:
+            continue
+        # Do not replace a crest or dip supported by level cross-sections farther along either side.
+        check = steps > pad
+        ground = land["z"][sides[:, check]]
+        reliable = np.ptp(ground, axis=2) <= BRIDGE_CROSS * np.ptp(land["o"])
+        error = approaches[check].T - ground[:, :, np.argmin(np.abs(land["o"]))]
+        if np.any(reliable & (np.abs(error) > 2 * land["sigma"])):
+            continue
+        out[sides] = approaches.T
+        out[start:stop] = np.linspace(*h, stop - start)
+    return out
+
+
 def profile_multi(s_grid: np.ndarray, S: dict, tunnel: np.ndarray, bridge: np.ndarray, ds: float = SAMPLE_M, diag: dict | None = None) -> tuple[np.ndarray, dict]:
     """road profile from the corridor samples of all sources (collect_samples):
     - where a terrain model (kind dtm) has data: the robust multi-source estimator (robust_road_height);
@@ -495,6 +619,8 @@ def profile_multi(s_grid: np.ndarray, S: dict, tunnel: np.ndarray, bridge: np.nd
         if diag is not None:
             diag.update(w_dtm=w, est=est, rug=rug)
         z2 = w * zr + (1 - w) * z_p13
+        if bridge.any():
+            z2 = _bridge_approaches(z2, S, bridge, tunnel, ds, info["datum"])
         z3, clipped = clamp_grade(z2, ds)
         used += [k for k in dtm if np.isfinite(S[k]["z"]).any()] + [k for k, s in S.items() if k != "flm" and s.get("kind") == "fill" and k not in used]
         st.update(strategy="robust-multi", dtm_share=round(float((have > 0.5).mean()), 3), ruggedness_mean=round(float(rug.mean()), 3),

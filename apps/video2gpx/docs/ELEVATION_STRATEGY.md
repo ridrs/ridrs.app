@@ -1,3 +1,5 @@
+<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
+
 # Elevation: regional sources and the robust road-height estimator (15 Nov 2026)
 
 Follow-up to [ELEVATION_ANALYSIS.md](ELEVATION_ANALYSIS.md) and [DEM_STUDY.md](DEM_STUDY.md). It covers three things:
@@ -236,6 +238,19 @@ Bumps of about 100 m are still mostly removed by every variant. The DEMs' own er
 
 **Unchanged where no terrain model exists.** "Fusion: Cop, FLM fill → NASADEM" is what the app now does outside the covered countries. It equals today's filter on routes without void-filled pixels. On Amalfi it gives 6.1 / 3.8 m and km 20–45 8.5 m, against 7.4 / 4.8 m and 13.8 m today.
 
+### Short bridges (14 Dec 2026)
+
+A spline can move the start of a climb back onto a level bridge. A coarse terrain grid can also sample a steep bank below the road. Reducing the smoothing everywhere would preserve that false descent. After blending the terrain and P13 estimates, `profile_multi` checks isolated mapped spans up to 60 m long before applying the grade limit.
+
+- Ignore the deck and its 15 m margins. For each end, check the cross slope out to 40 m. A median above 15% leaves that end without a reliable anchor.
+- On clear terrain fit a line to the first 100 m of each approach beyond the bridge, excluding the margin. Require residuals within 0.5 m and a deck grade consistent with the two approaches. Keep each line for 50 m and return to the regular profile by 200 m.
+- If a bank is steep, use the median height near each end and estimate the outward slope over 600 m per grid. Each grid needs 75% coverage on each side. Exclude void-filled Copernicus samples. Require at least three grids, with two within 1.5 percentage points of the median slope on each side. The two implied midpoint heights must agree within the terrain model's stated uncertainty. Keep the estimated slopes for 100 m and return to the regular profile by 600 m.
+- Join heights and slopes with cubic Hermite interpolation and use a straight deck. Reject a fit that contradicts reliable cross sections farther along the road by more than twice the terrain model's uncertainty. Keep adjacent fits separate and avoid tunnel portals.
+
+On the Amalfi route at 4:51 (2.431 km), the saved 50 m grade at 2.430 km changed from 5.0% to 1.0%. The grade at 2.395 km changed from 5.2% to 0.0%, followed by 2.6% at 2.495 km. A separate comparison with the Strava track over 2.35–2.55 km gave a mean absolute difference of 0.52 percentage points, previously 3.37. This is a development example. The reference is never an input to the height calculation.
+
+From `apps/video2gpx`, run the [bridge scenario](../tests/elevation/bridge.feature) with `../../node_modules/.bin/cucumber-js --import tests/elevation/bridge.steps.mjs tests/elevation/bridge.feature`. The export scenario uses Cargo. Set `PYTHON` to an interpreter with the pipeline requirements. The synthetic terrain and fallback cases are in `tests/test_demsrc.py` under the pipeline directory.
+
 ## 5. Validation status per source, honestly
 
 1. **France (IGN):** 16 barometric routes, all in the Drôme. No route in the Alps, the north or Corsica.
@@ -268,5 +283,4 @@ Bumps of about 100 m are still mostly removed by every variant. The DEMs' own er
 - The `at_als_dtm` coverage boxes are coarse: they plan 243 blocks (all empty) for an Italian Dolomites route south of the border. Each becomes a `.none` marker after one request, but the plan overstates the download. A second Italian route.
 - A fetcher for Slovenia, Trentino and the other open German Länder (§2).
 - AW3D30: read and check the JAXA terms. If they allow it, enable it as a second fill (DEM_STUDY: Amalfi km 20–45 8.5 → 6.0 m with the mean of the two fills).
-- Profiles computed before this change are reused until the result or the extra data change. A changed pipeline hash does not invalidate them yet.
 - Not yet run in the real app: the "Genauere Höhendaten" note and its download, and the export dialog line. The browser mock does not simulate extras.

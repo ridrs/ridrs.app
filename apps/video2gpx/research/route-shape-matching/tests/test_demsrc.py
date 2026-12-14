@@ -395,3 +395,87 @@ def test_plan_reports_the_missing_bytes_per_source(tmp_path):
     q = S.plan(lat, lon, tmp_path, names=["cop_flm", "nasadem"])
     assert q["sources"]["cop_flm"]["missing_bytes"] == sum(i["bytes"] for i in q["items"] if i["source"] == "cop_flm" and i["state"] == "missing") > 0
     assert sum(v["missing_bytes"] for v in q["sources"].values()) == q["missing_bytes"]
+
+
+def _short_bridge(grade=0.03):
+    """The road crosses a gorge, then climbs. On the way in, the terrain grid samples the steep bank below the road."""
+    x = np.arange(-800, 805, 5)
+    bridge = np.abs(x) <= 5
+    road = 100 + grade * np.maximum(x - 5, 0)
+    bank = (x < -50) & (x > -500)
+    offsets = np.array([-10, -5, 0, 5, 10])
+    ground = road[:, None] + bank[:, None] * (-10 + 0.5 * offsets)
+    surface = np.tile(road[:, None], (1, 3))
+    ground[bridge] = surface[bridge] = 45
+    samples = dict(cop=dict(z=surface, o=np.array(D.COP_OFFSETS), sigma=2, dsm=True, px=30),
+                   flm=np.zeros_like(surface),
+                   fill=dict(z=surface + 0.2, o=np.array(D.COP_OFFSETS), sigma=5, dsm=True, px=30, kind="fill"),
+                   land=dict(z=ground, o=offsets, sigma=3.5, dsm=False, px=10, kind="dtm"))
+    return x, bridge, samples, road
+
+
+@pytest.mark.parametrize("direction", [1, -1])
+def test_short_bridge_conflicting_bank_does_not_move_the_ramp_onto_the_approach(direction):
+    x, bridge, samples, road = _short_bridge()
+    for name, src in samples.items():
+        if name != "flm":
+            src["z"] = src["z"][::direction]
+    z, _ = D.profile_multi(x - x[0], samples, np.zeros_like(bridge), bridge)
+    z = z[::direction]
+    assert np.max(np.abs(z[np.abs(x) <= 100] - road[np.abs(x) <= 100])) < 0.5
+    assert np.max(np.abs(np.diff(z))) < 0.25  # no new grade spike at the joins
+
+
+def test_short_bridge_keeps_a_real_incline():
+    x, bridge, samples, _ = _short_bridge()
+    road = 100 + 0.06 * x
+    for name, src in samples.items():
+        if name != "flm":
+            src["z"][~bridge] = road[~bridge, None]
+    z, _ = D.profile_multi(x - x[0], samples, np.zeros_like(bridge), bridge)
+    np.testing.assert_allclose(z[np.abs(x) <= 100], road[np.abs(x) <= 100], atol=0.05)
+
+
+@pytest.mark.parametrize("reason", ["missing", "filled", "disagree", "tunnel", "neighbour", "long", "hill"])
+def test_short_bridge_without_support_keeps_the_regularised_profile(reason):
+    x, bridge, samples, _ = _short_bridge()
+    tunnel = np.zeros_like(bridge)
+    if reason == "missing":
+        samples["fill"]["z"][:100] = np.nan
+    elif reason == "filled":
+        samples["flm"][x > 0] = 5
+    elif reason == "disagree":
+        samples["fill"]["z"] += 0.06 * x[:, None]
+    elif reason == "tunnel":
+        tunnel[x == -200] = True
+    elif reason == "neighbour":
+        bridge[x == -200] = True
+    elif reason == "long":
+        bridge = np.abs(x) <= 35
+    elif reason == "hill":
+        # A crest well supported by all three grids on the far side must survive.
+        hill = 12 * np.maximum(0, 1 - np.abs(x - 300) / 150)
+        for name, src in samples.items():
+            if name != "flm":
+                src["z"] += hill[:, None]
+    s = x - x[0]
+    z, _ = D.profile_multi(s, samples, tunnel, bridge)
+    baseline, _ = D.profile_multi(s, samples, tunnel | bridge, np.zeros_like(bridge))
+    np.testing.assert_array_equal(z, baseline)
+
+
+def test_short_bridge_deck_does_not_amplify_small_vertical_errors():
+    x, bridge, samples, _ = _short_bridge()
+    for name, src in samples.items():
+        if name != "flm":
+            src["z"][~bridge] = 100 + 0.4 * (x[~bridge, None] > 0)
+    z, _ = D.profile_multi(x - x[0], samples, np.zeros_like(bridge), bridge)
+    assert np.max(np.abs(np.diff(z))) < 0.1  # two flat approaches, no 4% spike across a 10 m deck
+
+
+def test_short_bridge_without_ground_below_the_deck_still_connects_the_approaches():
+    x, bridge, samples, road = _short_bridge()
+    samples["land"]["z"][bridge] = np.nan
+    z, _ = D.profile_multi(x - x[0], samples, np.zeros_like(bridge), bridge)
+    assert np.max(np.abs(z[bridge] - road[bridge])) < 0.25
+    assert np.max(np.abs(np.diff(z))) < 0.25

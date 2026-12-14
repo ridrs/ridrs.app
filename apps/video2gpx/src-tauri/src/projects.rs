@@ -110,7 +110,7 @@ pub fn result_load(ctx: &Ctx, id: &str) -> Result<Value, String> {
 }
 
 /// Saves `out/route.gpx` to `dest`. With `ele` (the default in the app) every track point gets an `<ele>` from the elevation profile
-/// (`out/elevation_profile.json`, made when missing and the DEM tiles are there, see `incyclist::profile_load`), looked up by the point's
+/// (`out/elevation_profile.json`, refreshed when missing or stale and the DEM tiles are there, see `incyclist::profile_load`), looked up by the point's
 /// arc length in `route_points.json`; the profile's attribution goes into the metadata `<desc>`. Without a profile the file is saved
 /// without heights and `note` says why. Returns `{bytes, ele, note}`.
 pub fn gpx_export(ctx: &Ctx, id: &str, dest: &str, ele: bool) -> Result<Value, String> {
@@ -118,7 +118,7 @@ pub fn gpx_export(ctx: &Ctx, id: &str, dest: &str, ele: bool) -> Result<Value, S
     let src = out.join("route.gpx");
     let mut note: Option<String> = None;
     if ele {
-        let p = crate::incyclist::profile_load(ctx, id, false)?;
+        let p = crate::incyclist::profile_load(ctx, id, true)?;
         if p["ready"] == true {
             let gpx = std::fs::read_to_string(&src).map_err(|e| format!("route.gpx fehlt: {e}"))?;
             let rp: Value = serde_json::from_str(&std::fs::read_to_string(out.join("route_points.json")).map_err(|e| format!("route_points.json fehlt: {e}"))?)
@@ -146,12 +146,20 @@ fn xml_esc(s: &str) -> String {
 }
 
 /// route.gpx with `<ele>` in every `<trkpt>` (before `<time>`, as GPX 1.1 orders them). A point is matched to `route_points.json` by its
-/// lat/lon (route.gpx writes them with 7 decimals; the extra edge points at standstills repeat a route point), its height is the profile
+/// lat/lon on the GPX grid or at an extra standstill edge (route.gpx writes 7 decimals). Its height is the profile
 /// (`s0`, `ds`, `z`) at the point's `arc_m`, linear between samples and held at the ends. None when a point cannot be matched.
 pub fn add_elevation(gpx: &str, rp: &Value, prof: &Value) -> Option<String> {
     let key = |lat: f64, lon: f64| ((lat * 1e7).round() as i64, (lon * 1e7).round() as i64);
     let mut arc = std::collections::HashMap::new();
-    for p in rp["points"].as_array()? {
+    // Mirror steps_d.with_edges: route.gpx uses the denser GPX grid when available.
+    // A stop between grid times can have its own position, absent from both grids.
+    let points = rp["gpx_points"].as_array().filter(|v| !v.is_empty()).or_else(|| rp["points"].as_array())?;
+    for p in rp["standstills"].as_array().into_iter().flatten() {
+        if let (Some(lat), Some(lon), Some(s)) = (p["lat"].as_f64(), p["lon"].as_f64(), p["arc_m"].as_f64()) {
+            arc.insert(key(lat, lon), s);
+        }
+    }
+    for p in points {
         arc.insert(key(p["lat"].as_f64()?, p["lon"].as_f64()?), p["arc_m"].as_f64()?);
     }
     let (s0, ds) = (prof["s0"].as_f64().unwrap_or(0.0), prof["ds"].as_f64()?);
@@ -192,6 +200,20 @@ pub fn add_elevation(gpx: &str, rp: &Value, prof: &Value) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn elevation_on_the_gpx_grid() {
+        let rp = json!({
+            "points": [{"lat":40.0, "lon":14.0, "arc_m":0.0}],
+            "gpx_points": [{"lat":40.0, "lon":14.0, "arc_m":0.0}, {"lat":40.00001, "lon":14.0, "arc_m":2.5}],
+            "standstills": [{"lat":40.00002, "lon":14.0, "arc_m":5.0}]
+        });
+        let gpx = r#"<gpx><trk><trkseg><trkpt lat="40.0" lon="14.0"></trkpt><trkpt lat="40.00001" lon="14.0"></trkpt><trkpt lat="40.00002" lon="14.0"></trkpt></trkseg></trk></gpx>"#;
+        let result = add_elevation(gpx, &rp, &json!({"ds":5.0, "z":[72.0, 72.2]})).unwrap();
+        assert_eq!(result.matches("<ele>").count(), 3);
+        assert!(result.contains(r#"lat="40.00001" lon="14.0"><ele>72.1</ele>"#));
+        assert!(result.contains(r#"lat="40.00002" lon="14.0"><ele>72.2</ele>"#));
+    }
 
     #[test]
     fn elevation_into_gpx() {
