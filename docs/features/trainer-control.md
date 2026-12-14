@@ -26,6 +26,7 @@ Open Settings → General → Trainer to choose who shifts. The explanation next
 - **A virtual gear has no physical counterpart.** On a trainer with a fixed real gear, "shifting" must change how hard the same cadence feels, without changing the speed the physics computes from the measured power.
 - **FTMS is narrow.** The simulation parameters are a gradient, rolling resistance and a wind coefficient, each in a fixed-size field. The obvious way to scale the aero term with the gear needs `cw · k³`, which overflows the 8-bit field in the high gears.
 - **Trainers differ.** Some refuse commands, some lose indications, some only shift by themselves. Commands must be rate-limited and clamped, and refusals reported.
+- **Bluetooth can stall.** On 2026-12-13 macOS stopped sending writes to a KICKR CORE after a burst of shifts; 250 commands piled up and neither shifting nor ERG reached the trainer for minutes, until the rider reconnected it.
 - **A replay must still be identical,** without a trainer attached.
 
 ## How ridrs Solves It
@@ -43,7 +44,8 @@ Open Settings → General → Trainer to choose who shifts. The explanation next
   - reads the trainer's Feature bits and power range and takes control;
   - sends simulation parameters at most once a second, and only on change;
   - sends gear changes and ERG targets at once, at most four a second;
-  - reports refusals and lost control ([ADR 0056](../decisions/0056-ftms-trainer-control.md)).
+  - reports refusals and lost control ([ADR 0056](../decisions/0056-ftms-trainer-control.md));
+  - keeps only the newest gear, road and target waiting while a write is under way, and reconnects the trainer by itself when a write hangs for 5 s ([ADR 0184](../decisions/0184-newest-trainer-command-wins-and-reconnect-on-a-stalled-write.md)).
 - **Trainer-side shifting over the Zwift protocol** ([ADR 0134](../decisions/0134-trainer-side-virtual-shifting-over-the-zwift-protocol.md)):
   - ridrs sends the plain road, the gear ratio and the masses. The speed on the screen still comes from ridrs' physics, also in ERG ([ADR 0149](../decisions/0149-the-ride-speed-always-from-the-physics.md)).
   - Without an answer to the handshake, or after three failed writes, it falls back to FTMS and says so.

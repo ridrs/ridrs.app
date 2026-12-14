@@ -97,6 +97,11 @@ export class SimulatedPeripheral {
   /** Values a central can read, by characteristic. */
   private readonly values = new Map<string, Uint8Array>();
   private readonly writeHandlers = new Map<string, SimulatedWriteHandler>();
+  /**
+   * Writes that have not gone through, while the peripheral holds them: undefined when it takes
+   * writes as they come.
+   */
+  private held?: { run: () => void; fail: (error: Error) => void }[];
   /** The characteristics its GATT table has; undefined: any a central asks for. */
   private characteristics?: Set<string>;
   /** The FTMS control point model, on a trainer that has one. */
@@ -202,11 +207,39 @@ export class SimulatedPeripheral {
     this.onBroadcastChanged(this);
   }
 
+  /**
+   * From now on no write goes through, until `releaseWrites()` or the end of the connection: like
+   * a central whose Bluetooth stopped sending (the KICKR CORE of 2026-12-13, ADR 0184). The writes
+   * never settle while held; the end of the connection rejects them, and the next connection
+   * takes writes again.
+   */
+  holdWrites(): void {
+    this.held ??= [];
+  }
+
+  /** The held writes go through in order, and later ones as they come. */
+  releaseWrites(): void {
+    const held = this.held ?? [];
+    this.held = undefined;
+    for (const write of held) {
+      write.run();
+    }
+  }
+
+  private failHeldWrites(): void {
+    const held = this.held ?? [];
+    this.held = undefined;
+    for (const write of held) {
+      write.fail(new Error(`Peripheral "${this.name}" is disconnected`));
+    }
+  }
+
   dropConnection(): void {
     if (!this.connected) {
       return;
     }
     this.connected = false;
+    this.failHeldWrites();
     this.lastDisconnectTime = this.clock.now();
     this.reconnectAttemptTimes.length = 0;
     this.notificationListeners.clear();
@@ -411,16 +444,37 @@ export class SimulatedPeripheral {
           characteristic.characteristicUuid,
         );
         this.assertCharacteristic(key);
-        const handled = this.writeHandlers.get(key)?.(data.slice());
-        if (handled?.error) {
-          throw new Error(handled.error);
+        const bytes = data.slice();
+        const run = (): void => {
+          const handled = this.writeHandlers.get(key)?.(bytes.slice());
+          if (handled?.error) {
+            throw new Error(handled.error);
+          }
+          const subscribed = [...this.notificationListeners]
+            .filter(([, listeners]) => listeners.size > 0)
+            .map(([k]) => k);
+          const log = this.writeLog.get(key) ?? [];
+          log.push({ data: bytes, withResponse: options?.withResponse ?? false, subscribed });
+          this.writeLog.set(key, log);
+        };
+        const held = this.held;
+        if (!held) {
+          run();
+          return;
         }
-        const subscribed = [...this.notificationListeners]
-          .filter(([, listeners]) => listeners.size > 0)
-          .map(([k]) => k);
-        const log = this.writeLog.get(key) ?? [];
-        log.push({ data: data.slice(), withResponse: options?.withResponse ?? false, subscribed });
-        this.writeLog.set(key, log);
+        await new Promise<void>((resolve, reject) => {
+          held.push({
+            run: () => {
+              try {
+                run();
+                resolve();
+              } catch (error) {
+                reject(error);
+              }
+            },
+            fail: reject,
+          });
+        });
       },
       read: async (characteristic: BleCharacteristicTarget): Promise<Uint8Array> => {
         if (!this.connected) {
@@ -448,6 +502,7 @@ export class SimulatedPeripheral {
           return;
         }
         this.connected = false;
+        this.failHeldWrites();
         this.notificationListeners.clear();
         this.disconnectListeners.clear();
       },

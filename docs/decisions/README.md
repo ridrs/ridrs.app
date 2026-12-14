@@ -200,5 +200,6 @@ How the decisions fit together, phase by phase and workstream by workstream: [ho
 | 0181 | [Workout step trail and row tint](0181-workout-step-trail.md) | proposed |
 | 0182 | [Follow the presented ride on the route map](0182-route-widget-motion.md) | proposed |
 | 0183 | [Configurable ride HUD](0183-configurable-ride-hud.md) | proposed |
+| 0184 | [The newest trainer command wins, and a stalled write reconnects](0184-newest-trainer-command-wins-and-reconnect-on-a-stalled-write.md) | proposed |
 
 ★ The number is used twice; see above.

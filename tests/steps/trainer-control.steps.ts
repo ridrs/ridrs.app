@@ -1460,3 +1460,85 @@ Given(
     await this.settle();
   },
 );
+
+// ---- A trainer that stops taking writes (ADR 0184) -----------------------------------------
+
+/** How many control-point writes the trainer had received when it started to hold them. */
+const heldFrom = new WeakMap<RidrsWorld, number>();
+
+function writesSinceHeld(world: RidrsWorld): { hex: string; withResponse: boolean }[] {
+  const from = heldFrom.get(world);
+  assert.ok(from !== undefined, 'The trainer never held its writes');
+  return controlWrites(world).slice(from);
+}
+
+Given(
+  'the trainer {string} holds every write from now on',
+  async function (this: RidrsWorld, name: string) {
+    assert.equal(trainer(this).name, name);
+    await this.settle();
+    heldFrom.set(this, controlWrites(this).length);
+    trainer(this).holdWrites();
+  },
+);
+
+When(
+  'the trainer {string} lets the held writes through',
+  async function (this: RidrsWorld, name: string) {
+    assert.equal(trainer(this).name, name);
+    trainer(this).releaseWrites();
+    await this.settle();
+    await tick(this, 0);
+    await this.settle();
+  },
+);
+
+Then(
+  'the trainer received the writes {string} with response on {string} since it held them',
+  function (this: RidrsWorld, csv: string, characteristic: string) {
+    assert.equal(characteristic, CONTROL_POINT);
+    const writes = writesSinceHeld(this);
+    assert.ok(writes.every((w) => w.withResponse));
+    assert.deepEqual(
+      writes.map((w) => w.hex),
+      splitCsv(csv).map(compact),
+    );
+  },
+);
+
+Then(
+  'the trainer received the write {string} with response on {string} since it held them',
+  function (this: RidrsWorld, hex: string, characteristic: string) {
+    assert.equal(characteristic, CONTROL_POINT);
+    const writes = writesSinceHeld(this);
+    assert.ok(
+      writes.some((w) => w.hex === compact(hex) && w.withResponse),
+      `Writes: ${JSON.stringify(writes)}`,
+    );
+  },
+);
+
+Then(
+  'the trainer received no write {string} since it held them',
+  function (this: RidrsWorld, hex: string) {
+    const writes = writesSinceHeld(this);
+    assert.ok(!writes.some((w) => w.hex === compact(hex)), `Writes: ${JSON.stringify(writes)}`);
+  },
+);
+
+Then(
+  'the last write the trainer received since it held them is a simulation command',
+  function (this: RidrsWorld) {
+    const writes = writesSinceHeld(this).map((w) => w.hex);
+    const last = writes.at(-1);
+    assert.ok(last !== undefined && isSimulation(last), `Writes: ${writes.join(', ')}`);
+  },
+);
+
+Then('a {string} event was published once', function (this: RidrsWorld, type: string) {
+  assert.equal(
+    this.tapped.filter((e) => e.type === type).length,
+    1,
+    JSON.stringify(this.tapped.filter((e) => e.type === type).map((e) => e.payload)),
+  );
+});

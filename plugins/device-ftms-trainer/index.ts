@@ -30,6 +30,7 @@ import {
   physicsStateBatchEvent,
   physicsStateEvent,
   SUPPORTED_POWER_RANGE_CHARACTERISTIC_UUID,
+  type TrainerCommand,
   trainerCommandEvent,
   trainerCatchUpChosenEvent,
   trainerCompensationChosenEvent,
@@ -113,6 +114,25 @@ function handleIndoorBikeData(
  * Feature, the trainer's answers, the target power) and from the physics' step batches, so a
  * replay decides the same without a trainer.
  */
+
+/**
+ * The kind of state a command sets, when only the newest one matters (ADR 0184): the FTMS load
+ * (simulation or target power, one mode at a time), the Zwift road, the Zwift gear and masses.
+ * Taking control, starting and the handshake have none: each of them goes.
+ */
+function latestOf(command: TrainerCommand): { readonly latest?: string } {
+  switch (command.kind) {
+    case 'simulation':
+    case 'target-power':
+      return { latest: 'ftms-load' };
+    case 'zwift-simulation':
+    case 'zwift-physical':
+      return { latest: command.kind };
+    default:
+      return {};
+  }
+}
+
 export default definePlugin({
   initialize(ctx) {
     ctx.capabilities.provide(configSnapshotCapability, {
@@ -139,11 +159,13 @@ export default definePlugin({
             .get(ctx)
             ?.write(device, ZWIFT_CONTROL_POINT, encodeZwiftCommand(quantizedZwift(command)), {
               withResponse: false,
+              ...latestOf(command),
             });
           return;
         }
         links.get(ctx)?.write(device, CONTROL_POINT, encodeCommand(command), {
           withResponse: true,
+          ...latestOf(command),
         });
       },
       after: (delayMs, callback) => {

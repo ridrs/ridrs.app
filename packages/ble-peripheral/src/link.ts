@@ -35,6 +35,7 @@ import {
 } from './advertising.ts';
 import type { DeviceMemory } from './memory.ts';
 import { registerDeviceLink } from './status.ts';
+import { WriteLine } from './write-line.ts';
 
 const RECONNECT_BACKOFF = {
   retries: Number.POSITIVE_INFINITY,
@@ -66,6 +67,13 @@ const USED_BEFORE_SHOWN = 3;
 const SILENT_AFTER_MS = 15_000;
 /** How often the link looks for devices that fell silent. */
 const SILENCE_CHECK_MS = 1000;
+
+/**
+ * A write that has not settled after this long stalls its connection (ADR 0184): the link drops
+ * it and connects again. No device of ridrs needs this long for a write; macOS that stopped
+ * sending writes without response failed each one only after `blec`'s 10 s.
+ */
+const WRITE_STALL_MS = 5000;
 
 /** Any device may tell its battery level: the link reads it and follows it, for every kind. */
 const BATTERY_LEVEL: BleCharacteristicTarget = {
@@ -119,17 +127,27 @@ export interface BlePeripheralLinkOptions {
   readonly memory?: DeviceMemory;
 }
 
+/** How the link writes: the central's options, and what the write stands for. */
+export interface LinkWriteOptions extends BleWriteOptions {
+  /**
+   * The kind of state the write sets, when only the newest of the kind matters (a trainer's gear
+   * or load, ADR 0184): a write of the same kind still waiting is dropped for this one.
+   */
+  readonly latest?: string;
+}
+
 export interface BlePeripheralLink {
   /**
    * Writes to the connected device, in a turn: publishes `device.raw-write` at once, then writes
-   * when a connection is there (a replay has none). A failed write enters as a
-   * `device.raw-write-failed` input.
+   * when a connection is there (a replay has none), one write after another (ADR 0184). A failed
+   * write enters as a `device.raw-write-failed` input; a write that hangs drops the connection,
+   * which connects again.
    */
   write(
     device: { readonly deviceId: string; readonly deviceName: string },
     target: BleCharacteristicTarget,
     data: Uint8Array,
-    options?: BleWriteOptions,
+    options?: LinkWriteOptions,
   ): void;
   /** Unsubscribes, disconnects and publishes `disconnected`. */
   stop(): Promise<void>;
@@ -210,6 +228,9 @@ type Want = 'first' | 'chosen' | 'none';
 interface Connected {
   readonly route: BleRoute;
   readonly connection: BleConnection;
+  /** Its writes, one after another (ADR 0184). */
+  readonly writes: WriteLine;
+  /** Ends its subscriptions and its writes. */
   readonly teardown: () => void;
 }
 
@@ -743,7 +764,30 @@ export function createLink(
       await connection.disconnect();
       return;
     }
-    connected = { route, connection, teardown };
+    const unsubscribe = teardown;
+    const writes = new WriteLine({
+      stallMs: WRITE_STALL_MS,
+      stalled: () => {
+        if (connected?.connection !== connection || ctx.signal.aborted) {
+          return;
+        }
+        // The link no longer gets writes through: lost, as if the device had gone (ADR 0184).
+        ctx.logger.warn({ route }, `${label} write stalled: connecting again`);
+        connected.teardown();
+        connected = undefined;
+        void connection.disconnect().catch(() => undefined);
+        connect('lost');
+      },
+    });
+    connected = {
+      route,
+      connection,
+      writes,
+      teardown: () => {
+        writes.close();
+        unsubscribe();
+      },
+    };
     publishState('connected', options.optionalSubscriptions ? subscribed : undefined);
     remember(sighting);
     reconcileScans();
@@ -974,7 +1018,7 @@ export function createLink(
     device: { readonly deviceId: string; readonly deviceName: string },
     target: BleCharacteristicTarget,
     data: Uint8Array,
-    writeOptions?: BleWriteOptions,
+    writeOptions?: LinkWriteOptions,
   ): void => {
     const written = {
       // The device as the caller knows it from its inputs: a replay has no connection to ask.
@@ -989,19 +1033,22 @@ export function createLink(
       withResponse: writeOptions?.withResponse ?? false,
       writtenAt: ctx.clock.now(),
     });
-    const connection =
-      connected && chosen?.deviceId === device.deviceId ? connected.connection : undefined;
-    if (!connection) {
+    const current = connected && chosen?.deviceId === device.deviceId ? connected : undefined;
+    if (!current) {
       return;
     }
-    connection.write(target, data, writeOptions).catch((error: unknown) => {
-      if (!ctx.signal.aborted) {
-        // The failure is the result of BLE I/O: it enters as an input before anyone reports it.
-        ctx.inputs.accept(deviceRawWriteFailedEvent, {
-          ...written,
-          reason: error instanceof Error ? error.message : String(error),
-        });
-      }
+    const { connection } = current;
+    const central: BleWriteOptions =
+      writeOptions?.withResponse === undefined ? {} : { withResponse: writeOptions.withResponse };
+    current.writes.add({
+      ...(writeOptions?.latest === undefined ? {} : { latest: writeOptions.latest }),
+      send: () => connection.write(target, data, central),
+      failed: (reason) => {
+        if (!ctx.signal.aborted) {
+          // The failure is the result of BLE I/O: it enters as an input before anyone reports it.
+          ctx.inputs.accept(deviceRawWriteFailedEvent, { ...written, reason });
+        }
+      },
     });
   };
 

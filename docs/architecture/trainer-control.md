@@ -76,6 +76,7 @@ An experimental option, off by default and offered only with the trainer shiftin
 - The physics never knows a trainer, a mode or a capability; it computes both loads for the same step and never changes the motion. The virtual speed always comes from the measured power, ERG included; trainer commands never feed back (the one exception is the speed of a trainer that shifts by itself, ADR 0134: it enters as a measurement, not as a command).
 - The gear source and the trainer load are optional (`optionalRequires`, [ADR 0053](../decisions/0053-optional-capabilities.md)): without a gear source the load with the gear equals the load without it; without a trainer load the engine rides as before.
 - Only `device-ftms-trainer` writes to the trainer, through the peripheral link; dependency-cruiser enforces it.
+- A command is a state, not a message ([ADR 0184](../decisions/0184-newest-trainer-command-wins-and-reconnect-on-a-stalled-write.md)): each write names its kind (the FTMS load, simulation or target power; the Zwift road; the Zwift gear and masses), and behind a write in flight only the newest of each kind waits. A write that hangs for 5 s reconnects the trainer; on the new connection the plugin sends its current state.
 - Every decision is made in a turn, from inputs and derived events, on the logical clock: a replay without a trainer publishes the same commands.
 - While an ERG target is in force or the workout is halted, `control-virtual-gears` ignores shift inputs so the hidden gear never changes behind the rider's back.
 - While the rider cannot hold a workout step's power target, the workout player halts the workout and sets no target: `device-ftms-trainer` releases the trainer to a zero-brake simulation (`wind 0, grade 0, Crr 0, cw 0`), over the Zwift protocol as well when the trainer shifts by itself, until a countdown ramps the target back up from at most 100 W (and never above the step's target) ([ADR 0113](../decisions/0113-the-workout-halts-while-the-rider-cannot-hold-its-target.md)). In the ramp of a workout marked as an FTP ramp test, the player does not halt: it begins the step after the ramp at once, also after 5 s below 80 % of the target ([ADR 0173](../decisions/0173-a-workout-that-is-a-test.md)).
@@ -97,7 +98,7 @@ An experimental option, off by default and offered only with the trainer shiftin
 
 ## Tests
 
-- `tests/features/devices/ftms-trainer-control.feature`, `trainer-modes.feature`, `trainer-control-transports.feature`;
+- `tests/features/devices/ftms-trainer-control.feature`, `trainer-modes.feature`, `trainer-control-transports.feature`, `trainer-write-stall.feature` (newest command wins, reconnect on a stalled write);
 - `tests/features/physics/trainer-load.feature`, `virtual-gears.feature`;
 - `tests/features/recording/trainer-control-replay.feature`, `tests/features/ui/trainer-control-details.feature`;
 - `tests/features/devices/zwift-trainer-shifting.feature` (handshake, fallback, live switch, speed), `tests/features/ui/trainer-shifting-setting.feature`, `tests/features/ui/trainer-debug-hud.feature`;
