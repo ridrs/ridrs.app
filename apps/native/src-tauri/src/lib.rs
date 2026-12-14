@@ -163,6 +163,8 @@ pub fn run() {
             media::media_stream_renew,
             media::media_stream_state,
             media::media_stream_close,
+            media::media_stream_save,
+            media::media_stream_cached,
             media::media_stream_cache,
             media::media_stream_cache_limit,
             media::media_stream_cache_clear,

@@ -22,6 +22,7 @@ const SCHEME = 'ridrs-media';
  * `process_run` turns such an argument into where that media lies as the program starts (ADR 0131).
  */
 export function createTauriMediaFiles(root: string): MediaFiles {
+  let saves = 0;
   const location = (path: string) => `${root}/${assertAppFilePath(path)}`;
   return {
     exists: (path) => invoke<boolean>('media_exists', { path: assertAppFilePath(path) }),
@@ -40,6 +41,24 @@ export function createTauriMediaFiles(root: string): MediaFiles {
     location,
     url: (path) => convertFileSrc(assertAppFilePath(path), SCHEME),
     entries: (folder) => invoke<MediaEntry[]>('media_entries', { folder: assertAppFilePath(folder) }),
+    async cachedStream(path) {
+      const checked = assertAppFilePath(path);
+      const size = await invoke<number | null>('media_stream_cached', { path: checked });
+      return size ? { size, close: () => invoke<void>('media_stream_close', { path: checked }) } : undefined;
+    },
+    async saveStream(path, progress, signal) {
+      signal.throwIfAborted();
+      const job = 'stream-save-' + ++saves;
+      const onProgress = new Channel<{ received: number }>();
+      onProgress.onmessage = ({ received }) => progress(received);
+      const cancel = () => void invoke('media_fetch_cancel', { job });
+      signal.addEventListener('abort', cancel, { once: true });
+      try {
+        await invoke('media_stream_save', { path: assertAppFilePath(path), job, onProgress });
+      } finally {
+        signal.removeEventListener('abort', cancel);
+      }
+    },
     async stream(path, source, onChange) {
       const checked = assertAppFilePath(path);
       const changes = new Channel<MediaStreamState>();

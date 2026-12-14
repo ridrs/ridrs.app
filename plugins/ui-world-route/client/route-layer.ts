@@ -47,7 +47,7 @@ export interface RouteLayerOutput {
 
 /** The video a piece belongs to: the pieces of one stretch's video share the layer. */
 export function videoOf(window: VideoWindow): string {
-  return `${window.placed.stretch.offer}@${window.placed.stretch.from.toFixed(0)}`;
+  return `${window.placed.stretch.offer}@${window.placed.stretch.from.toFixed(0)}:${window.placed.video.videoUrl}`;
 }
 
 /**

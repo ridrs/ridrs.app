@@ -18,7 +18,7 @@ import {
 } from '@ridrs/contracts';
 import { createPhysicsPresentation, PRESENTATION_DEFAULTS } from '@ridrs/presentation';
 import type { UiComponent, UiContext } from '@ridrs/ui-sdk';
-import { useMessages } from '@ridrs/ui-sdk/react';
+import { streamNotice, useLanguage, useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   canDecode,
@@ -149,7 +149,12 @@ function useRouteFiles(ctx: UiContext, id: string | undefined): RouteFiles | und
       }
       first = false;
       const availability = key === undefined ? undefined : entries.get(key)?.availability;
-      setFiles({ route: id, availability });
+      // A stream health update must not tear down the decoder.
+      setFiles((before) => {
+        if (before?.route === id && before.availability?.state === 'ready' && availability?.state === 'ready'
+          && JSON.stringify(before.availability.files) === JSON.stringify(availability.files)) return before;
+        return { route: id, availability };
+      });
     });
   }, [ctx, id]);
   return files;
@@ -188,7 +193,8 @@ function useRoute(
       setLoaded({ status: 'failed', message: found.problem });
       return undefined;
     }
-    setLoaded({ status: 'loading' });
+    // Keep the landscape mounted across a representation change on the same route.
+    setLoaded((last) => last.status === 'ready' && last.route.id === id ? last : { status: 'loading' });
     // A route the rider turns onto was opened ahead; any other opened ahead is not needed.
     (preloads.take(id) ?? loadRoute(id, found.files)).then(
       ({ repairs, ...route }) => {
@@ -239,6 +245,8 @@ function useVideoWorld(
   const canvas = useRef<HTMLCanvasElement>(null);
   /** A canvas of its own: once it has a WebGPU context it can have no 2D one (ADR 0091). */
   const hdrCanvas = useRef<HTMLCanvasElement>(null);
+  // A new decoder on the same stretch must keep the original odometer reference.
+  const origin = useRef<{ choice: JunctionChoice; distance: number } | undefined>(undefined);
   const [finished, setFinished] = useState(false);
   const [hdr, setHdr] = useState(false);
   const [intro, setIntro] = useState(false);
@@ -357,7 +365,8 @@ function useVideoWorld(
     const initial = presentation.at(Number.MAX_SAFE_INTEGER);
     const odometer = initial.status === 'available' && initial.sessionId === session ? initial.distance : 0;
     // The odometer at the route's 0 m: a route joined at a junction lies `entry` m behind it.
-    const startDistance = odometer - entry;
+    if (origin.current?.choice !== choice) origin.current = { choice, distance: odometer - entry };
+    const startDistance = origin.current.distance;
     publisher.mount(startDistance, odometer);
 
     /** The distance from the route's start a presented state gives, as the canvas follows it: else `held` holds. */
@@ -607,6 +616,7 @@ function VideoWorld({
   readonly targets: ReadonlyMap<string, TurnTarget>;
 }) {
   const text = useMessages(ctx, messages);
+  const notice = streamNotice(useStateEntries(ctx, routeOfferState).get(route.id)?.stream?.status, useLanguage(ctx));
   const { area, canvas, hdrCanvas, hdr, native, finished, intro, card, roundTitle, turnRound, skipIntro } = useVideoWorld(
     ctx,
     route,
@@ -640,6 +650,7 @@ function VideoWorld({
         height={video.height}
         style={{ ...shown, display: hdr && !native ? 'block' : 'none' }}
       />
+      {notice && !finished ? <div role="status" style={{ ...OVERLAY, top: 16 }}>{notice}</div> : null}
       {intro ? (
         <>
           <style>{SKIP_INTRO_CSS}</style>

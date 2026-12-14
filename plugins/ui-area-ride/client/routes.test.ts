@@ -27,6 +27,15 @@ const OFFERS = [
 const titles = (offers: readonly RouteOffer[]) => offers.map((o) => o.title);
 
 describe('filterRoutes', () => {
+  it('keeps a stream and its parent off the Downloaded list until both are permanent', () => {
+    const video: RouteOffer = { ...offer('film', 1000, 0), kind: 'video', availability: { state: 'ready', removable: true, streamed: true } };
+    const track: RouteOffer = { ...offer('track', 1000, 0), kind: 'route', availability: { state: 'ready', removable: true }, videos: { count: 1, share: 1, offers: [video.id] } };
+    expect(filterRoutes([track, video], ['downloaded'], [])).toEqual([]);
+    expect(filterRoutes([track], ['downloaded'], [])).toEqual([]);
+    const saved = { ...video, availability: track.availability };
+    expect(filterRoutes([track, saved], ['downloaded'], [])).toEqual([track, saved]);
+  });
+
   it('keeps every offer without filters', () => {
     expect(filterRoutes(OFFERS, [], [])).toHaveLength(OFFERS.length);
   });

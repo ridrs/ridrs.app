@@ -97,7 +97,7 @@ export class Refiner {
   /** The routes on offer: those downloaded and new to the refiner join the queue; those gone leave it. */
   offers(entries: ReadonlyMap<string, RouteOffer>): void {
     for (const [key, offer] of entries) {
-      const ready = offer.kind === 'video' && offer.availability.state === 'ready' && offer.availability.files !== undefined;
+      const ready = offer.kind === 'video' && offer.availability.state === 'ready' && !offer.availability.streamed && offer.availability.files !== undefined;
       if (ready && !this.states.has(key)) this.enqueue(key);
       if (!ready && this.states.has(key)) this.forget(key);
     }

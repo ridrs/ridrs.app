@@ -20,6 +20,12 @@ export const de: Messages = {
   videosAlong: (count: number, share: number) =>
     count === 0 ? 'Noch kein Video' : `${count} ${count === 1 ? 'Video' : 'Videos'} · ${share} % mit Video`,
   videosLoaded: (loaded: number, total: number) => `${loaded} von ${total} Videos geladen`,
+  online: 'Online',
+  cached: 'Vollständig gepuffert',
+  offlineReady: 'Offline verfügbar',
+  offline: 'Offline verfügbar machen',
+  streamFailed: 'Stream nicht verfügbar',
+  connecting: 'Verbindung wird hergestellt …',
   loadVideos: 'Videos laden',
   streamedVideos: 'Gestreamte Videos brauchen beim Fahren Internet',
   streamed: 'Gestreamt: braucht beim Fahren Internet',

@@ -336,6 +336,12 @@ pub struct StreamState {
     size: u64,
     cached: u64,
     #[serde(skip_serializing_if = "Option::is_none")]
+    bytes_per_second: Option<u64>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    buffering: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    interrupted: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
     needs_url: Option<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     failed: Option<String>,
@@ -359,6 +365,9 @@ fn stream_state(state: &stream::State) -> StreamState {
     StreamState {
         size: state.size,
         cached: state.cached,
+        bytes_per_second: state.bytes_per_second,
+        buffering: state.buffering,
+        interrupted: state.interrupted,
         needs_url: state.needs_url.as_ref().map(|need| match need {
             stream::Need::Expiring => "expiring",
             stream::Need::Refused(_) => "refused",
@@ -369,7 +378,7 @@ fn stream_state(state: &stream::State) -> StreamState {
 }
 
 /// Streams `source` at the media path `path` (ADR 0178), cached below `streams` in the app's own
-/// media folder, never on a share; `on_change` hears when the stream needs a new URL or fails.
+/// media folder. `on_change` reports waiting reads, throughput, URL needs and failures.
 #[tauri::command(async)]
 pub fn media_stream_open(
     app: AppHandle,
@@ -402,6 +411,37 @@ pub fn media_stream_renew(streams: State<'_, Streams>, path: String, source: Str
 #[tauri::command(async)]
 pub fn media_stream_state(streams: State<'_, Streams>, path: String) -> Result<StreamState, String> {
     streams.state(&path).map(|state| stream_state(&state)).ok_or_else(|| format!("no stream at \"{path}\""))
+}
+
+/// Reopen an entire cached file before asking the source for a new URL.
+#[tauri::command(async)]
+pub fn media_stream_cached(app: AppHandle, streams: State<'_, Streams>, path: String) -> Result<Option<u64>, String> {
+    let cache = paths::resolve(&streams_dir(&app)?, &path)?;
+    streams.open_cached(&path, &cache)
+}
+
+/// Save the video where the rider keeps downloads. The blocking reader must run off
+/// the async runtime threads so URL renewal and the network continue to make progress.
+#[tauri::command]
+pub async fn media_stream_save(
+    app: AppHandle,
+    path: String,
+    job: String,
+    on_progress: Channel<Progress>,
+) -> Result<(), String> {
+    let cancel = Arc::new(AtomicBool::new(false));
+    let state = app.state::<MediaState>();
+    state.running.lock().map_err(|e| e.to_string())?.insert(job.clone(), cancel.clone());
+    let owner = app.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        let held = hold(&owner, &path)?;
+        let target = paths::resolve(held.root(), &path)?;
+        owner.state::<Streams>().save_stream(
+            &path, &target, || cancel.load(Ordering::Relaxed), throttled(on_progress),
+        )
+    }).await;
+    state.running.lock().map_err(|e| e.to_string())?.remove(&job);
+    result.map_err(|e| e.to_string())?
 }
 
 /// Ends the stream at `path`; its cache stays, within the cache's limit.
@@ -471,7 +511,7 @@ mod tests {
 
     #[test]
     fn tells_the_page_what_a_stream_needs() {
-        let state = stream::State { size: 9, cached: 3, needs_url: Some(stream::Need::Refused(403)), failed: None };
+        let state = stream::State { size: 9, cached: 3, bytes_per_second: None, buffering: false, interrupted: false, needs_url: Some(stream::Need::Refused(403)), failed: None };
         assert_eq!(
             serde_json::to_value(stream_state(&state)).unwrap(),
             serde_json::json!({ "size": 9, "cached": 3, "needsUrl": "refused" })

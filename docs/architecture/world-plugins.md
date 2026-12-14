@@ -89,3 +89,9 @@ The accepted windows are inputs: a recording keeps them and a replay injects the
 - [ ] Origins on a fixed grid at or before the odometer; at least two samples; revisions count up.
 - [ ] Gradients along the path, smoothed, within ±30 %; surfaces `asphalt` or `gravel`.
 - [ ] Unit tests for the model and the publishing rules; a scenario that rides it without `terrain-preview-rejected`.
+
+## Streamed video and offline copies
+
+The briefing and both video worlds share the range reader in `@ridrs/video-playback`. Scenic passes video start times and the downloader's stream health in `route.offer`. The worlds display the current video's notices. A health update keeps the decoder and terrain publisher alive. A different representation changes the media URL and the route world replaces the corresponding video window. The ride's odometer reference stays fixed.
+
+A save uses `storage.media.saveStream` and reports progress independently of the stream's availability. The media provider can also open a complete cache through `cachedStream` without a network connection. See [ADR 0185](../decisions/0185-stream-quality-and-offline-routes.md).

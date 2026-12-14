@@ -61,3 +61,35 @@ Feature: A route whose videos can be streamed is ridden without a download
     Then the test downloader was asked to stream the route "video-source-scenic/vg-col-de-grimone-1"
     And eventually the route offer "video-source-scenic/vg-col-de-grimone-1" is streamed
     And eventually the ride was requested in the world "ui-world-video/landscape" on the route "video-source-scenic/vg-col-de-grimone-1"
+
+  Scenario: Save a streamed route with one action and show the quality and a slow connection
+    When I press "Go"
+    Then the "briefing" screen is shown
+    When I press "No workout"
+    And I press "Confirm"
+    Then the briefing's route reads "720p"
+    And the briefing's route reads "Slow connection"
+    When the test downloader can keep its stream offline
+    And I move the focus to "Make available offline"
+    And I press Enter
+    Then the test downloader was asked to save "video-source-scenic/vg-col-de-pennes" offline
+    And there is a finished download job "Col de Pennes - Climb it twice!"
+    And the briefing's route reads "Available offline"
+    And the page offers no "Make available offline" button
+    And the focus is on "Change route"
+
+  Scenario: A stream that could not reopen is not a failed download
+    When a saved stream of "video-source-scenic/vg-col-de-pennes" cannot reconnect
+    And I press Back
+    Then the route "Col de Pennes - Climb it twice!" reads "Stream unavailable"
+    And the route "Col de Pennes - Climb it twice!" does not read "Download failed"
+    And there is no download job for the stream "video-source-scenic/vg-col-de-pennes"
+
+  Scenario: A real download failure remains distinct from an earlier stream problem
+    When a saved stream of "video-source-scenic/vg-col-de-pennes" cannot reconnect
+    And I press Back
+    And I press "Col de Pennes - Climb it twice!"
+    Then the route details read "Stream unavailable"
+    When I press "Make available offline"
+    Then the route details read "Download failed: The server is busy"
+    And the route details do not read "Stream unavailable"

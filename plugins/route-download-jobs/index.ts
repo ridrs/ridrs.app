@@ -24,6 +24,16 @@ const PREFIX = 'route-download-jobs:';
  */
 function jobOf(offer: RouteOffer | undefined, before: Job | undefined, pausing: boolean): Job | undefined {
   const availability = offer?.availability;
+  if (offer?.stream) {
+    const { saving, saveFailed } = offer.stream;
+    if (saving !== undefined) {
+      return { kind: 'download', name: offer.title, status: 'running', progress: saving, cancellable: true, meta: { offerId: offer.id } };
+    }
+    // Only the explicit offline copy is a job. Stream attempts leave download history alone.
+    if (before?.status !== 'running') return undefined;
+    return saveFailed ? { ...before, status: 'failed', cancellable: false, reason: saveFailed }
+      : { ...before, status: 'cancelled', cancellable: false };
+  }
   if (offer && availability?.state === 'fetching') {
     return {
       kind: 'download',

@@ -11,6 +11,8 @@
 - **HDR as mastered,** on displays that can show it.
 - **Turn onto another video at a junction.** Where another video on the device crosses or forks off, a card offers it as the rider comes near; the arrows choose, and at the junction the ride goes on in the other video.
 - **Ride without a download.** Where the downloader can stream (the installed YouTube downloader), Go and Start Ride ride a route without downloading its videos first; Download stays to ride offline. The videos come from the internet into a cache on the device, minutes ahead of the rider, also when the ride starts in the middle of a video. A streamed route needs the internet while riding; the cache keeps to a limit set in the settings.
+- **Start with a buffer.** With the YouTube downloader 0.6.0, the briefing shows the selected resolution and prepares five seconds at the first stretch of each streamed video. The player can lower the resolution on a slow connection and raise it again when the connection stays fast. Buffering and reconnection notices clear when playback recovers.
+- **Make available offline.** Use the button in the route details or the download icon in the briefing. Ridrs keeps the current stream quality and fills in missing parts. A complete cache needs no new video download. Wait for **Available offline** before disconnecting. If you keep media on a share, you still need access to that share. Choose device storage for a ride away from the network. The Downloaded filter includes a GPX route once all its videos are saved.
 - **Turn round with R.** Where another video on the device runs the same road the other way, R (or the button that says so) turns the ride round onto it, at the same place. A video that rides its own road back, up a pass and down again, turns round onto its own way back.
 - **Maximize the map with M.** M (or clicking the mini-map) opens an interactive overview map with the route and every other downloaded video on the device; clicking on the route teleports there, and clicking on another video jumps straight onto it at that spot.
 
@@ -128,6 +130,7 @@ Without a display, the scenarios run on fixtures with a decoder standing in for 
   - [ADR 0170](../decisions/0170-turning-round-onto-a-video-of-the-same-road.md): turning round onto a video of the same road.
   - [ADR 0171](../decisions/0171-turning-round-within-the-same-video.md): turning round within the same video.
   - [ADR 0176](../decisions/0176-videos-published-only-for-routes.md): videos published only for routes.
+  - [ADR 0185](../decisions/0185-stream-quality-and-offline-routes.md) covers buffering, format changes and saving a complete route offline.
   - [ADR 0178](../decisions/0178-a-video-streamed-into-a-cache-on-the-device.md): a video streamed into a cache on the device, for riding YouTube routes without downloading them, and DASH videos opened by their segment index (Go and Start Ride stream, Download stays to ride offline; the cache keeps to a limit set in the settings, 20 GB at first).
   - [ADR 0179](../decisions/0179-maximize-the-route-map-with-m.md): maximizing the route map with M and teleporting by map click.
 - Tracks for videos that have none: [video2gpx](video2gpx.md).

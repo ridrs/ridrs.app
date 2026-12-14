@@ -42,6 +42,8 @@ export default definePlugin({
     /** The download started last of each route, and the routes whose download has not ended. */
     const started = new Map<string, NonNullable<RouteOffer['download']>>();
     const underWay = new Set<string>();
+    // Older downloaders also reopen stream markers at startup, before any route.fetch.
+    const streaming = new Set<string>();
     /** Whether a route's video can be streamed (ADR 0178): its own, or one along a track. */
     const streams = (id: string): boolean =>
       routes.get(id)?.streams?.(id) === true ||
@@ -51,11 +53,20 @@ export default definePlugin({
       const downloads = routes.get(id);
       if (offer && downloads) {
         const availability = downloads.availability(id);
-        const download = availability.state === 'ready' ? undefined : started.get(id);
+        if (availability.state === 'fetchable') streaming.delete(id);
+        if (availability.state === 'ready') {
+          if (availability.streamed) streaming.add(id);
+          else streaming.delete(id);
+        } else if (availability.state === 'importing' && !started.has(id) && downloads.streams?.(id)) {
+          streaming.add(id);
+        }
+        const stream = downloads.streamStatus?.(id) ?? (streaming.has(id) ? {} : undefined);
+        const download = availability.state === 'ready' || stream ? undefined : started.get(id);
         // A route on the device shows the pictures of its folder: its overlay and its small one.
         ctx.state.set(routeOfferState, id, {
           ...withPictures(offer, downloads.pictures(id)),
           ...(download ? { download } : {}),
+          ...(stream ? { stream } : {}),
           ...(streams(id) ? { streamable: true as const } : {}),
           availability,
         });
@@ -109,9 +120,16 @@ export default definePlugin({
         throw new Error(refusal);
       }
       // A download on its way goes on as it was started, whatever is asked for now.
-      const state = downloads.availability(key).state;
-      if (underWay.has(key) || (state !== 'fetchable' && state !== 'failed')) return;
-      started.set(key, option === undefined ? {} : { option });
+      const availability = downloads.availability(key);
+      const save = !stream && availability.state === 'ready' && availability.streamed;
+      if (underWay.has(key) || (!save && availability.state !== 'fetchable' && availability.state !== 'failed')) return;
+      if (stream) {
+        streaming.add(key);
+        started.delete(key);
+      } else {
+        streaming.delete(key);
+        started.set(key, option === undefined ? {} : { option });
+      }
       underWay.add(key);
       downloads
         .fetch(key, option, stream)
@@ -127,7 +145,7 @@ export default definePlugin({
       start(key, option, stream === true && !videos);
       // A track's videos come with it (ADR 0155), each a download and a job of its own in its
       // usual quality, or streamed where asked and their downloader can (ADR 0178); one already on
-      // the device stays as it is, and one that cannot come leaves its stretch to the road.
+      // the device stays there. A download also makes streamed videos permanent.
       for (const video of videos ?? []) {
         if (!routes.has(video)) continue;
         try {

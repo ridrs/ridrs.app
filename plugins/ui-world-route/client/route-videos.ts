@@ -76,7 +76,7 @@ export interface VideoWindow {
 export function windowsOf(videos: readonly PlacedVideo[]): VideoWindow[] {
   return videos
     .flatMap((placed) =>
-      placed.onRoute.pieces.map((piece, i) => ({ key: `${placed.stretch.offer}@${placed.stretch.from.toFixed(0)}#${i}`, placed, piece })),
+      placed.onRoute.pieces.map((piece, i) => ({ key: `${placed.stretch.offer}@${placed.stretch.from.toFixed(0)}:${placed.video.videoUrl}#${i}`, placed, piece })),
     )
     .sort((a, b) => a.piece.from - b.piece.from);
 }

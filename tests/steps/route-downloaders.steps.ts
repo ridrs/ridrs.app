@@ -49,6 +49,12 @@ Given(
   },
 );
 
+const saveable = new WeakSet<RidrsWorld>();
+When('the test downloader can keep its stream offline', function (this: RidrsWorld) {
+  saveable.add(this);
+});
+
+const reconnect = new WeakMap<RidrsWorld, (id: string) => void>();
 /** The routes a source handed the test downloader last. */
 const handed = new WeakMap<RidrsWorld, readonly RouteDownload[]>();
 
@@ -83,6 +89,13 @@ function testDownloader(
     open(changed) {
       let routes: readonly RouteDownload[] = [];
       const states = new Map<string, Availability>();
+      const saving = new Set<string>();
+      reconnect.set(world, (id) => {
+        states.set(id, { state: 'importing' });
+        changed(id);
+        states.set(id, { state: 'failed', reason: 'Connection lost', size: 10 });
+        changed(id);
+      });
       return {
         async setRoutes(next) {
           routes = next;
@@ -102,13 +115,36 @@ function testDownloader(
           if (reading?.held) await reading.held;
           return options;
         },
-        ...(streams ? { streams: () => true } : {}),
+        ...(streams
+          ? {
+              streams: () => true,
+              streamStatus: (id: string) => {
+                const state = states.get(id);
+                return state?.state === 'ready' && state.streamed
+                  ? {
+                      height: 720,
+                      status: 'slow' as const,
+                      ...(saving.has(id) ? { saving: 0.5 } : {}),
+                    }
+                  : undefined;
+              },
+            }
+          : {}),
         async fetch(id, option, stream) {
           calls.push({
             id,
             ...(option ? { option } : {}),
             ...(stream ? { stream: true as const } : {}),
           });
+          if (streams && !stream && saveable.has(world)) {
+            saving.add(id);
+            changed(id);
+            await new Promise((resolve) => setImmediate(resolve));
+            saving.delete(id);
+            states.set(id, { state: 'ready', removable: true, files: {} });
+            changed(id);
+            return;
+          }
           if (streams) {
             const size = routes.find((route) => route.id === id)?.size ?? 1;
             states.set(
@@ -283,3 +319,28 @@ Then('the quality dialog reads {string}', async function (this: RidrsWorld, text
     assert.ok(dialog.textContent?.includes(text), dialog.textContent ?? '');
   });
 });
+
+When('a saved stream of {string} cannot reconnect', function (this: RidrsWorld, id: string) {
+  reconnect.get(this)?.(id);
+});
+
+Then('there is no download job for the stream {string}', function (this: RidrsWorld, id: string) {
+  assert.equal(this.ensureHost().getState('job.entry').has(`route-download-jobs:${id}`), false);
+});
+
+Then(
+  'the test downloader was asked to save {string} offline',
+  async function (this: RidrsWorld, id: string) {
+    await this.waitForIo(
+      () => asked.get(this)?.some((call) => call.id === id && !call.stream) === true,
+      id,
+    );
+  },
+);
+
+Then(
+  'the route {string} first uses {string} at second {int}',
+  async function (this: RidrsWorld, id: string, key: string, time: number) {
+    await this.waitForIo(() => offerOf(this, id)?.videos?.starts?.[key] === time, key);
+  },
+);

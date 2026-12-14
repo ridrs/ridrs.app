@@ -20,6 +20,12 @@ export const en = {
   /** How many of a GPX route's videos are on the device (ADR 0159). */
   videosLoaded: (loaded: number, total: number) => `${loaded} of ${total} videos loaded`,
   /** Downloads the missing videos of a downloaded GPX route (ADR 0159). */
+  online: 'Online',
+  cached: 'Fully cached',
+  offlineReady: 'Available offline',
+  offline: 'Make available offline',
+  streamFailed: 'Stream unavailable',
+  connecting: 'Connecting…',
   loadVideos: 'Load videos',
   /** Of a GPX route some of whose videos are streamed. */
   streamedVideos: 'Streamed videos need the internet while riding',

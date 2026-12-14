@@ -66,7 +66,9 @@ const CSS = `${SELECTION_CSS}
   align-items: center; justify-items: center; min-width: 0; }
 .br-section > .br-change { grid-column: 4; grid-row: 1 / -1; align-self: center; }
 .br-value { margin: 0; overflow: hidden; font-size: 23px; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
-.br-meta { display: flex; gap: 14px; margin: 4px 0 0; color: var(--ridrs-text-muted); font-size: 17px; font-weight: 400; }
+.br-meta [role] { white-space: normal; overflow-wrap: anywhere; }
+.br-meta [role="alert"] { color: var(--ridrs-danger); }
+.br-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 4px 0 0; color: var(--ridrs-text-muted); font-size: 17px; font-weight: 400; }
 .br-meta span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .br-meta .br-icon { width: 18px; height: 18px; }
 .br-profile { width: 100%; height: 116px; }

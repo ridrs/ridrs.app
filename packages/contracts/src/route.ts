@@ -88,6 +88,8 @@ export const routeOfferSchema = z
         count: z.number().int().nonnegative(),
         share: z.number().min(0).max(1),
         offers: z.array(z.string().min(1)).optional(),
+        /** Absolute video seconds at the first stretch of each offer. */
+        starts: z.record(z.string(), z.number().nonnegative()).optional(),
       })
       .strict()
       .optional(),
@@ -117,6 +119,19 @@ export const routeOfferSchema = z
      * video's downloader can, or, of a route ridden by its GPX, that of one of its videos.
      */
     streamable: z.literal(true).optional(),
+    /** Present during a stream attempt, including a failed reopen. Separate from offline downloads. */
+    stream: z
+      .object({
+        height: z.number().int().positive().optional(),
+        /** All bytes are present but the rider has not yet made a permanent copy. */
+        cached: z.literal(true).optional(),
+        /** An offline copy can be made while the stream stays playable. */
+        saving: z.number().min(0).max(1).optional(),
+        saveFailed: z.string().min(1).optional(),
+        status: z.enum(['buffering', 'slow', 'reconnecting', 'interrupted']).optional(),
+      })
+      .strict()
+      .optional(),
     /**
      * `ready` can be ridden now; `fetchable` needs a download of `size` bytes first, `fetching` is
      * downloading it, `failed` could not and says why; `importing` is a route the rider brought
@@ -169,6 +184,51 @@ export const routeOfferSchema = z
   .strict();
 
 export type RouteOffer = z.infer<typeof routeOfferSchema>;
+
+/** Routes that can play with the network disconnected, including every video along a GPX. */
+export function offlineRoutes(offers: readonly RouteOffer[]): ReadonlySet<string> {
+  const local = new Set(
+    offers
+      .filter(({ availability }) => availability.state === 'ready' && !availability.streamed)
+      .map(({ id }) => id),
+  );
+  return new Set(
+    offers
+      .filter(
+        ({ id, videos }) =>
+          local.has(id) &&
+          (!videos ||
+            (videos.count === (videos.offers?.length ?? 0) &&
+              (videos.offers ?? []).every((key) => local.has(key)))),
+      )
+      .map(({ id }) => id),
+  );
+}
+
+/** The selected video or the videos of a GPX in riding order. Each video contributes
+ * one share of progress, including those already saved before the rider pressed Download. */
+export function routeStreamInfo(offer: RouteOffer | undefined, offers: readonly RouteOffer[]) {
+  const videos = offer?.videos?.offers?.map((key) => offers.find(({ id }) => id === key)) ?? [
+    offer,
+  ];
+  const streams = videos.flatMap((each) => (each?.stream ? [each.stream] : []));
+  const saving = streams.some((stream) => stream.saving !== undefined);
+  const completed = videos.map((each) => {
+    const availability = each?.availability;
+    if (availability?.state === 'ready' && !availability.streamed) return 1;
+    if (availability?.state === 'fetching' && !each?.stream)
+      return availability.received / availability.size;
+    return each?.stream?.saving ?? 0;
+  });
+  return {
+    height: streams[0]?.height,
+    health: streams.find(({ status }) => status)?.status,
+    cached: streams.length > 0 && streams.every((info) => info.cached),
+    saving: saving ? completed.reduce((sum, part) => sum + part, 0) / completed.length : undefined,
+    saveFailed: streams.find((info) => info.saveFailed)?.saveFailed,
+    unavailable: videos.some((each) => each?.stream && each.availability.state === 'failed'),
+  };
+}
 
 /** The offers the UI lists as routes of their own: all but those offered only for routes (ADR 0176). */
 export function listedOffers<Offer extends Pick<RouteOffer, 'onlyInRoutes'>>(
@@ -319,6 +379,7 @@ export const routeDownloadOptionsService = defineService('route.download-options
  * With `stream`, a `streamable` offer's video is streamed instead of downloaded (ADR 0178): a
  * video's own, or the videos along a route ridden by its GPX, whose own files are downloaded; a
  * video along it that cannot be streamed is downloaded. A video that cannot be streamed refuses.
+ * Without stream, a ready streamed video is saved permanently, including those along a GPX.
  */
 export const routeFetchService = defineService('route.fetch', {
   request: routeKeyRequest
@@ -495,6 +556,8 @@ export interface RouteDownloads {
   fetch(id: string, option?: string, stream?: boolean): Promise<void>;
   /** Whether the route's video can be streamed (ADR 0178); none for a downloader that never streams. */
   streams?(id: string): boolean;
+  /** A change of health or quality calls changed(id), just like a change of availability. */
+  streamStatus?(id: string): RouteOffer['stream'];
   cancel(id: string): void;
   remove(id: string): Promise<void>;
   /** Reads the files of a route on the device anew (ADR 0110); a downloader without it offers them from the next start on. */

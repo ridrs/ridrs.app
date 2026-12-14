@@ -4,6 +4,7 @@ import { fragmentIndexOf, fragmentIndexStore, isFragmented } from './fragment-in
 import { openReadAhead } from './open-read-ahead.ts';
 import { openRemoteVideo, type Port, type RemoteVideo } from './video-channel.ts';
 import { httpRangeReader } from './video-index.ts';
+import { openVideo } from './video-source.ts';
 
 /**
  * Opens a route's video (or a refined stretch's) read far ahead in a worker of its own (plan
@@ -39,10 +40,22 @@ export async function openRouteVideo(url: string): Promise<RemoteVideo> {
 
 /**
  * Readies a video before it is opened (ADR 0161): a fragmented MP4 gets its fragment index read
- * and kept, which on a share takes some seconds the first time. Anything else needs nothing.
+ * and kept. For a stream also warm the native range cache from the preceding keyframe through
+ * the first five seconds of the stretch, without starting the ride's five-minute read-ahead.
  */
-export async function prepareVideo(url: string): Promise<void> {
+export async function prepareVideo(
+  url: string,
+  start?: number,
+  signal?: AbortSignal,
+): Promise<void> {
   const http = httpRangeReader(url);
-  if (!(await isFragmented(http))) return;
-  await fragmentIndexOf({ read: http, store: fragmentIndexStore(), key: url }, http.size());
+  const fragments = { read: http, store: fragmentIndexStore(), key: url };
+  if (await isFragmented(http)) await fragmentIndexOf(fragments, http.size());
+  if (start === undefined || signal?.aborted) return;
+  const video = await openVideo(http, http.size, { fragments });
+  const next = video.samplesFrom(await video.keyframeAt(start));
+  while (!signal?.aborted) {
+    const samples = await next();
+    if (samples.length === 0 || samples.some(({ time }) => time >= start + 5)) break;
+  }
 }

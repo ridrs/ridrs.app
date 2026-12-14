@@ -71,11 +71,19 @@ export interface MediaFiles {
    * without case) or add one. Hidden files are none; a missing folder has none.
    */
   entries(folder: string): Promise<readonly MediaEntry[]>;
+  /** Reopens a complete cache without a URL, or returns nothing if a range is missing. */
+  cachedStream?(path: string): Promise<{ size: number; close(): Promise<void> } | undefined>;
+  /** Saves the open stream permanently at its path, filling only missing ranges. */
+  saveStream?(
+    path: string,
+    progress: (received: number) => void,
+    signal: AbortSignal,
+  ): Promise<void>;
   /**
    * Streams `source` at the media path `path` (ADR 0178): from then on {@link MediaFiles.url} of
    * `path` serves the source's bytes by range, before any file there. A read waits until its bytes
-   * came; the native app keeps them in a cache on the device. `onChange` hears when the stream needs
-   * a new URL or fails. Streaming at a path again replaces the stream there.
+   * arrive. The native app caches them on the device. `onChange` reports waiting and interrupted
+   * reads, throughput, URL needs and failures. Streaming at a path again replaces the stream.
    */
   stream(
     path: string,
@@ -107,6 +115,11 @@ export interface MediaStreamState {
   readonly size: number;
   /** Bytes in the cache on the device; 0 where the provider keeps none. */
   readonly cached: number;
+  /** A throughput sample over active transfers, excluding idle time and cache hits. */
+  readonly bytesPerSecond?: number;
+  /** A player read is waiting for missing bytes, or the last such read failed. */
+  readonly buffering?: boolean;
+  readonly interrupted?: boolean;
   readonly needsUrl?: MediaStreamNeed;
   /** Why the stream gave up, such as a new URL of another size. */
   readonly failed?: string;

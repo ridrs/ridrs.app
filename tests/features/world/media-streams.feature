@@ -59,3 +59,8 @@ Feature: A video is streamed from a URL instead of downloaded
     Given a simulated video host serving long-test-pattern.webm with the token "a"
     When the video world plays 3 s of the video at the simulated video host's URL, read in blocks of 16 KB
     Then the video world's later reads asked to read about 300 s of the video ahead
+
+  Scenario: The briefing reads the first playable seconds deep in the video
+    Given a simulated video host serving long-test-pattern-dash.mp4 with the token "a"
+    When the briefing prepares the stream from second 14
+    Then the host served the samples around second 17

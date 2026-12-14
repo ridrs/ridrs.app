@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { RouteOffer } from '@ridrs/contracts';
+import { offlineRoutes, type RouteOffer } from '@ridrs/contracts';
 import type { Messages } from './i18n/index.ts';
 
 export type Filter = 'flat' | 'hilly' | 'short' | 'favourites' | 'downloaded';
@@ -59,13 +59,14 @@ const HILLY = 10;
 
 /** Whether a route was brought to this device: only such a route can be removed; a world's is always here. */
 export const isDownloaded = ({ availability }: RouteOffer): boolean =>
-  availability.state === 'ready' && availability.removable === true;
+  availability.state === 'ready' && availability.removable === true && !availability.streamed;
 
 /** The offers that pass every chosen filter, in their order. A course without an end is not short. */
 export function filterRoutes(
   offers: readonly RouteOffer[],
   filters: readonly Filter[],
   favourites: readonly string[],
+  offline = offlineRoutes(offers),
 ): RouteOffer[] {
   return offers.filter((offer) => {
     const hilly = offer.distance > 0 && offer.ascent / (offer.distance / 1000) >= HILLY;
@@ -80,7 +81,7 @@ export function filterRoutes(
         case 'favourites':
           return favourites.includes(offer.id);
         case 'downloaded':
-          return isDownloaded(offer);
+          return isDownloaded(offer) && offline.has(offer.id);
       }
     });
   });

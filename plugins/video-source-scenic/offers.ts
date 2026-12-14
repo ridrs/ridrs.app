@@ -179,6 +179,10 @@ export function trackOffers(
 ): RouteOffer[] {
   return (catalog.tracks ?? []).map((track: CatalogTrack) => {
     const id = offerId(track);
+    const starts: Record<string, number> = {};
+    for (const { video, t_from_s: time } of track.segments) {
+      if (video && typeof time === 'number' && time >= 0) starts[offerId({ id: video })] ??= time;
+    }
     return {
       id,
       kind: 'route',
@@ -192,6 +196,7 @@ export function trackOffers(
         count: track.videos,
         share: Math.min(1, Math.max(0, track.video_share)),
         offers: trackVideos(track),
+        starts,
       },
       ...(trackCredits(track) ? { attribution: trackCredits(track) } : {}),
       availability: availability(id) ?? { state: 'fetchable', size: trackSize(track) },

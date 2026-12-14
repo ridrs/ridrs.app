@@ -27,7 +27,7 @@ import { createPhysicsPresentation, PRESENTATION_DEFAULTS } from '@ridrs/present
 import { buildTrack, parseRouteLine, type Track, videoShare, WorldPublisher } from '@ridrs/ride';
 import { Terrain } from '@ridrs/road-view';
 import type { UiComponent, UiContext } from '@ridrs/ui-sdk';
-import { useLanguage, useMessages } from '@ridrs/ui-sdk/react';
+import { streamNotice, useLanguage, useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
 import {
   canDecode,
   FramePlayer,
@@ -360,6 +360,7 @@ function useRouteWorld(ctx: UiContext, route: RiddenRoute) {
    * beyond the hint's reach.
    */
   const [hintShown, setHintShown] = useState<Hint>();
+  const [videoKey, setVideoKey] = useState<string>();
   /** Whether the native layer below the page is open: the page is transparent down to it (ADR 0158). */
   const [native, setNative] = useState(false);
   /** What Godot does with the road under the page (ADR 0166). */
@@ -506,6 +507,7 @@ function useRouteWorld(ctx: UiContext, route: RiddenRoute) {
 
     let shownVideo = '';
     let hint = '';
+    let active: string | undefined;
     let done = false;
     /** The piece whose frame the videos' canvas holds, and since when (ms) it is seen. */
     let drawnFor: VideoWindow | undefined;
@@ -515,6 +517,12 @@ function useRouteWorld(ctx: UiContext, route: RiddenRoute) {
       const element = area.current;
       const videos = placed.current;
       const now = shownAt(videos, distance);
+      const key = now.showing === 'video' ? now.window.placed.stretch.offer
+        : route.stretches.find(({ from, to }) => distance >= from && distance < to)?.offer;
+      if (key !== active) {
+        active = key;
+        setVideoKey(key);
+      }
       const said = now.showing === 'video' ? `video ${now.window.placed.stretch.offer} ${now.time.toFixed(1)}` : 'road';
       if (element && said !== shownVideo) {
         shownVideo = said;
@@ -643,7 +651,7 @@ function useRouteWorld(ctx: UiContext, route: RiddenRoute) {
   const clear = native || godot.kind === 'shown';
   useEffect(() => (clear && area.current ? seeThrough(area.current) : undefined), [clear]);
 
-  return { area, videoCanvas, finished, hint: hintShown, clear, godot };
+  return { area, videoCanvas, finished, hint: hintShown, clear, godot, videoKey };
 }
 
 /** What the hint says: how far the next video is, or that the video ends soon (ADRs 0155, 0157). */
@@ -704,8 +712,10 @@ const CREDITS = {
 
 function RouteWorld({ ctx, route }: { readonly ctx: UiContext; readonly route: RiddenRoute }) {
   const text = useMessages(ctx, messages);
-  const { area, videoCanvas, finished, hint, clear, godot } = useRouteWorld(ctx, route);
+  const { area, videoCanvas, finished, hint, clear, godot, videoKey } = useRouteWorld(ctx, route);
+  const offer = useStateEntries(ctx, routeOfferState).get(videoKey ?? '');
   const language = useLanguage(ctx);
+  const notice = streamNotice(offer?.stream && offer.availability.state === 'failed' ? 'interrupted' : offer?.stream?.status, language);
   return (
     <div
       ref={area}
@@ -742,7 +752,8 @@ function RouteWorld({ ctx, route }: { readonly ctx: UiContext; readonly route: R
           pointerEvents: 'none',
         }}
       />
-      {hint !== undefined && !finished ? (
+      {notice && !finished ? <div role="status" style={HINT}>{notice}</div> : null}
+      {!notice && hint !== undefined && !finished ? (
         <div data-testid="route-next-video" style={HINT}>
           {hint.kind === 'next'
             ? text.videoIn(hint.km.toLocaleString(language, { minimumFractionDigits: 1, maximumFractionDigits: 1 }))

@@ -48,25 +48,35 @@ export function turnTargetsOnDevice(
 export function useReadiedVideos(ctx: UiContext, offer: RouteOffer | undefined, offers: readonly RouteOffer[]): void {
   const junctions = useStateEntries(ctx, routeJunctionsState);
   const found = offer ? junctions.get(offer.id) : undefined;
+  const along = videosOnDevice(offer, offers);
+  if (offer?.kind === 'video' && offer.availability.state === 'ready' && offer.availability.streamed && offer.availability.files) {
+    along.unshift([offer.id, offer.availability.files]);
+  }
   const signature = JSON.stringify([
-    ...videosOnDevice(offer, offers),
-    ...turnTargetsOnDevice(found?.junctions ?? [], offers, found?.reversals ?? []),
+    ...along.map(([key, files]) => {
+      const availability = offers.find(({ id }) => id === key)?.availability;
+      const warm = availability?.state === 'ready' && availability.streamed;
+      return { key, files, ...(warm ? { start: offer?.videos?.starts?.[key] ?? null } : {}) };
+    }),
+    ...turnTargetsOnDevice(found?.junctions ?? [], offers, found?.reversals ?? []).map(([key, files]) => ({ key, files })),
   ]);
   useEffect(() => {
-    const videos = JSON.parse(signature) as [string, Record<string, string>][];
-    let current = true;
+    const videos = JSON.parse(signature) as { key: string; files: Record<string, string>; start?: number | null }[];
+    const controller = new AbortController();
     void (async () => {
-      for (const [key, files] of videos) {
-        if (!current) return;
+      for (const { key, files, start } of videos) {
+        if (controller.signal.aborted) return;
         try {
-          await prepareVideo((await loadDownloadedRoute(key, files)).videoUrl);
+          const video = await loadDownloadedRoute(key, files);
+          const time = start === null ? Math.max(0, (video.startFrame - 1) / video.framerate) : start;
+          if (!controller.signal.aborted) await prepareVideo(video.videoUrl, time, controller.signal);
         } catch (error) {
           ctx.logger.warn(`The video "${key}" could not be readied for the ride`, error);
         }
       }
     })();
     return () => {
-      current = false;
+      controller.abort();
     };
   }, [ctx, signature]);
 }

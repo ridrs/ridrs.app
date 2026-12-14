@@ -3,6 +3,8 @@
 import {
   activityStartRequestedEvent,
   listedOffers,
+  offlineRoutes,
+  routeStreamInfo,
   type RouteDownloadOption,
   type RouteImport,
   type RouteOffer,
@@ -242,10 +244,12 @@ function downloadState(offer: RouteOffer, text: Messages): string | undefined {
     case 'fetchable':
       return text.notHere(formatSize(availability.size, text));
     case 'fetching':
+      if (offer.stream) return text.connecting;
       return text.downloading(Math.floor((availability.received / availability.size) * 100));
     case 'failed':
-      return text.failedBecause(availability.reason);
+      return offer.stream ? [text.streamFailed, availability.reason].join(' · ') : text.failedBecause(availability.reason);
     case 'importing':
+      if (offer.stream) return text.connecting;
       return availability.progress === undefined
         ? text.importingRoute
         : text.importingPercent(Math.floor(availability.progress * 100));
@@ -310,6 +314,9 @@ const facts = (offer: RouteOffer, text: Messages): CardFact[] =>
  */
 function DownloadBadge({ offer, text }: { readonly offer: RouteOffer; readonly text: Messages }) {
   const { availability } = offer;
+  if (offer.stream && availability.state !== 'ready') {
+    return availability.state === 'failed' ? <Badge tone="warn">{text.streamFailed}</Badge> : <Badge tone="busy">{text.connecting}</Badge>;
+  }
   switch (availability.state) {
     case 'fetchable':
       return null;
@@ -496,6 +503,7 @@ function DownloadTool({
 
 /** A route in a list: its picture fills the card, the profile rises behind its title. */
 function RouteCard({
+  offline,
   ctx,
   offer,
   onOpen,
@@ -503,6 +511,7 @@ function RouteCard({
 }: {
   readonly ctx: UiContext;
   readonly offer: RouteOffer;
+  readonly offline: boolean;
   readonly onOpen: () => void;
   readonly onDownload: Download;
 }) {
@@ -521,7 +530,9 @@ function RouteCard({
       backdrop={<RouteProfileSlot ctx={ctx} offer={offer} variant="card" />}
       tools={
         <>
-          <DownloadTool ctx={ctx} offer={offer} onDownload={onDownload} />
+          {offer.availability.state === 'ready' && !offline ? (
+            <Badge tone="busy">{offer.stream?.saving === undefined ? text.online : text.downloading(Math.floor(offer.stream.saving * 100))}</Badge>
+          ) : <DownloadTool ctx={ctx} offer={offer} onDownload={onDownload} />}
           <FavouriteToggle ctx={ctx} offer={offer} />
         </>
       }
@@ -662,7 +673,8 @@ function RouteDetails({
     );
   };
   const refinement = useRefinement(ctx, offer.id);
-  const state = refusal ?? downloadState(offer, text) ?? refinementState(refinement, text);
+  const { cached, saving, saveFailed, unavailable } = routeStreamInfo(offer, offers);
+  const state = refusal ?? (saveFailed ? text.failedBecause(saveFailed) : undefined) ?? downloadState(offer, text) ?? refinementState(refinement, text);
   const refining = refinement?.status === 'waiting' || refinement?.status === 'refining';
   const refinable =
     (refinement?.status === 'skipped' && refinement.reason === CANCELLED) || refinement?.status === 'failed';
@@ -709,6 +721,11 @@ function RouteDetails({
               {text.go}
             </button>
           ) : null}
+          {fetchable && offer.kind === 'video' && offer.streamable ? (
+            <button type="button" className="pv-button" onClick={() => call(() => ctx.call(routeFetchService, { key: offer.id }))}>
+              {text.offline}
+            </button>
+          ) : null}
           {fetchable ? (
             <button
               ref={streams ? undefined : first}
@@ -731,14 +748,15 @@ function RouteDetails({
               {text.cancelDownload}
             </button>
           ) : null}
-          {availability.state === 'ready' && videos?.loadable ? (
+          {availability.state === 'ready' && (videos?.loadable || availability.streamed || (videos?.streamed ?? 0) > 0) ? (
             <button
               type="button"
               className="pv-button"
+              disabled={saving !== undefined}
               onClick={() => call(() => ctx.call(routeFetchService, { key: offer.id }))}
             >
               <span className="pv-glyph" aria-hidden="true" style={iconStyle(DOWNLOAD)} />
-              {text.loadVideos}
+              {saving !== undefined ? text.downloading(Math.floor(saving * 100)) : availability.streamed || videos?.streamed ? text.offline : text.loadVideos}
             </button>
           ) : null}
           <FavouriteToggle ctx={ctx} offer={offer} label={text.favourite} />
@@ -760,7 +778,7 @@ function RouteDetails({
               {text.startRefinement}
             </button>
           ) : null}
-          {availability.state === 'ready' && availability.removable ? (
+          {availability.state === 'ready' && availability.removable && saving === undefined ? (
             <button
               type="button"
               className="pv-button"
@@ -777,9 +795,11 @@ function RouteDetails({
           {state}
         </p>
       ) : null}
+      {offer.streamable && offlineRoutes(offers).has(offer.id) ? <p role="status" className="pv-muted">{text.offlineReady}</p> : null}
+      {availability.state === 'ready' && unavailable ? <p role="status" className="pv-muted">{text.streamFailed}</p> : null}
       {availability.state === 'ready' && (availability.streamed || (videos?.streamed ?? 0) > 0) ? (
         <p className="pv-muted" data-streamed>
-          {availability.streamed ? text.streamed : text.streamedVideos}
+          {cached ? text.cached : availability.streamed ? text.streamed : text.streamedVideos}
         </p>
       ) : null}
       {offer.videos ? (
@@ -924,7 +944,8 @@ function RouteSections({
   const importers = useImporters(ctx);
   // A video offered only for routes is no card of its own (ADR 0176).
   const listed = listedOffers(offers);
-  const shown = filterRoutes(listed, state.filters, state.favourites);
+  const offline = offlineRoutes(offers);
+  const shown = filterRoutes(listed, state.filters, state.favourites, offline);
   const toggleFilter = (filter: Filter, on: boolean) =>
     change((s) => ({ ...s, filters: on ? [...s.filters, filter] : s.filters.filter((f) => f !== filter) }));
   const section = (title: string, kinds: readonly RouteOffer['kind'][], none: string) => {
@@ -949,6 +970,7 @@ function RouteSections({
                 key={offer.id}
                 ctx={ctx}
                 offer={offer}
+                offline={offline.has(offer.id)}
                 onOpen={() => onOpen(offer)}
                 onDownload={onDownload}
               />

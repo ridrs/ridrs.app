@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-import type { Language, StateDefinition } from '@ridrs/contracts';
+import type { Language, RouteOffer, StateDefinition } from '@ridrs/contracts';
 import { useEffect, useState } from 'react';
 import type { UiContext } from './contract.ts';
 import { type Catalogs, watchLanguage } from './language.ts';
@@ -35,4 +35,19 @@ export function useStateEntries<T>(
   const [entries, setEntries] = useState<ReadonlyMap<string, T>>(() => new Map());
   useEffect(() => ctx.state.watch(topic, (view) => setEntries(view.entries)), [ctx, topic]);
   return entries;
+}
+
+/** The same stream notices in the briefing and both video landscapes. */
+export function streamNotice(
+  status: NonNullable<RouteOffer['stream']>['status'],
+  language: Language,
+) {
+  if (!status) return undefined;
+  const messages = {
+    buffering: { en: 'Buffering video…', de: 'Video wird gepuffert …' },
+    slow: { en: 'Slow connection', de: 'Langsame Verbindung' },
+    reconnecting: { en: 'Reconnecting…', de: 'Verbindung wird wiederhergestellt …' },
+    interrupted: { en: 'Stream interrupted', de: 'Stream unterbrochen' },
+  };
+  return messages[status][language];
 }

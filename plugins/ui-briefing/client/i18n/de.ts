@@ -77,6 +77,11 @@ export const de: Messages = {
       'Dieses Workout ist in Leistungszonen angegeben, und in deinem Profil gibt es noch keine. Lege deine Zonen im Profil fest und starte dann erneut.',
   },
   videosLoaded: (loaded: number, total: number) => `${loaded} von ${total} Videos geladen`,
+  cached: 'Vollständig gepuffert',
+  offlineReady: 'Offline verfügbar',
+  offline: 'Offline verfügbar machen',
+  streamFailed: 'Stream nicht verfügbar',
+  connecting: 'Verbindung wird hergestellt …',
   loadVideos: 'Videos laden',
   needsInternet: 'Braucht Internet',
 };

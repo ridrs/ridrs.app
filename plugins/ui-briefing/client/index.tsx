@@ -13,6 +13,8 @@ import {
   deviceStatusState,
   equipmentBicycleChangedEvent,
   listedOffers,
+  offlineRoutes,
+  routeStreamInfo,
   mergeDeviceStatuses,
   type RideBriefing,
   type RideWorkout,
@@ -38,7 +40,7 @@ import {
 } from '@ridrs/contracts';
 import { Button, buttonClass, DialogHeader, DurationStepper } from '@ridrs/ui-preview';
 import { localizeNumber, type UiCapabilityHandle, type UiComponent, type UiContext } from '@ridrs/ui-sdk';
-import { useLanguage, useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
+import { streamNotice, useLanguage, useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
 import { templateLengths, type WorkoutAthlete, type WorkoutMetrics, workoutMetrics } from '@ridrs/workout';
 import { type MouseEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -374,6 +376,7 @@ function Loaded({
     () => workoutOptions(libraries, withoutBinned(calendars, bin), localDate(Date.now())),
     [libraries, calendars, bin],
   );
+  const offline = useMemo(() => offlineRoutes(offers), [offers]);
   const sortedOffers = useMemo(() => listedOffers(offers).sort((a, b) => a.title.localeCompare(b.title)), [offers]);
 
   const metrics = useMemo(
@@ -458,7 +461,7 @@ function Loaded({
           key: each.id,
           name: each.title,
           ...cardPicture(each),
-          filters: [...(each.availability.state === 'ready' ? [ON_DEVICE] : []), ...(level ? [level] : [])],
+          filters: [...(offline.has(each.id) ? [ON_DEVICE] : []), ...(level ? [level] : [])],
           content: () => ({
             facts: [
               kilometres(each.distance, language),
@@ -470,7 +473,7 @@ function Loaded({
         };
       }),
     ],
-    [ctx, sortedOffers, text, language],
+    [ctx, sortedOffers, text, language, offline],
   );
   const workoutItems = useMemo<readonly SelectionItem[]>(
     () => [
@@ -604,6 +607,7 @@ function Loaded({
   const streamed =
     (offer?.availability.state === 'ready' && offer.availability.streamed === true) ||
     videoAvailabilities.some((availability) => availability?.state === 'ready' && availability.streamed === true);
+  const { height, cached, health, saving, saveFailed, unavailable } = routeStreamInfo(offer, offers);
   const videoCount =
     videoKeys.length > 0
       ? {
@@ -726,7 +730,13 @@ function Loaded({
                 <span><Icon name="road" />{kilometres(offer.distance, language)}</span>
                 <span><Icon name="ascent" />{metresUp(offer.ascent, text)}</span>
                 {videoCount ? <span>{text.videosLoaded(videoCount.loaded, videoCount.total)}</span> : null}
-                {streamed ? <span data-streamed>{text.needsInternet}</span> : null}
+                {offer.streamable && offline.has(offer.id) ? <span role="status">{text.offlineReady}</span> : null}
+                {routeReady && unavailable ? <span role="status">{text.streamFailed}</span> : null}
+                {streamed ? <span data-streamed>{cached ? text.cached : text.needsInternet}{height ? ' · ' + height + 'p' : ''}</span> : null}
+                {saving !== undefined ? <span role="status">{Math.floor(saving * 100)} %</span> : null}
+                {saveFailed ? <span role="alert">{saveFailed}</span> : null}
+                {health ? <span role="status">{streamNotice(health, language)}</span> : null}
+                {offer.stream && !routeReady ? <span role="status">{offer.availability.state === 'failed' ? [text.streamFailed, offer.availability.reason].join(' · ') : text.connecting}</span> : null}
               </p>
             ) : null}
             <div className="br-preview">{offer ? <RoutePreview ctx={ctx} offer={offer} /> : null}</div>
@@ -741,13 +751,14 @@ function Loaded({
               {text.changeRoute}
             </ChangeButton>
             {/* Beside the row's button, not in it, as Remove workout is. */}
-            {routeReady && videoCount?.loadable ? (
+            {(routeReady && (streamed || videoCount?.loadable)) || (offer?.streamable && downloadable && offer.kind === 'video') ? (
               <button
                 type="button"
                 className="br-load"
+                disabled={saving !== undefined}
                 data-highlight="delegate"
-                aria-label={text.loadVideos}
-                title={text.loadVideos}
+                aria-label={streamed || !routeReady ? text.offline : text.loadVideos}
+                title={streamed || !routeReady ? text.offline : text.loadVideos}
                 onClick={() => loadVideos()}
               >
                 <Icon name="download" />

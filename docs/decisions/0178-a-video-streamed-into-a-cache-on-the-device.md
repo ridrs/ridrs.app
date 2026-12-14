@@ -114,6 +114,7 @@ A plugin that streams a video at a path needs nothing else: `url(path)` serves i
 ## Open
 
 - Whether the 8 MB chunks, two at a time, hold up on slow networks on real rides.
-- The briefing readies a stream's head and index, not its first seconds at the start of the route: the route offer does not say at which second each video starts. Until it does, a ride starts on the road for the second or two the first lookup takes.
-- Whether the rider needs a notice while a stream lags the ride. The picture holds and the ride goes on (rule 10); the notice waits for measurements of real rides.
-- A stream whose cache is complete could become a download (plan S7).
+
+## Follow-up
+
+[ADR 0185](0185-stream-quality-and-offline-routes.md) covers reading the first seconds of each video in the briefing, connection notices, quality changes, permanent copies of cached videos and offline routes.

@@ -7,7 +7,7 @@
 //! The cache is a file of the stream's size with `<cache>.ranges.json` beside it, the ranges it
 //! holds. Bytes are written as they arrive; the list is saved whenever a fetch ends.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::HashMap;
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::ops::Range;
@@ -49,6 +49,9 @@ pub enum Need {
 pub struct State {
     pub size: u64,
     pub cached: u64,
+    pub bytes_per_second: Option<u64>,
+    pub buffering: bool,
+    pub interrupted: bool,
     pub needs_url: Option<Need>,
     pub failed: Option<String>,
 }
@@ -114,7 +117,7 @@ impl Streams {
         self.streams.lock().unwrap().get(path).cloned()
     }
 
-    /// Opens a stream at `path`, cached in `cache`; `on_change` hears when its need or failure changes.
+    /// Opens a stream at `path`, cached in `cache`. Reports waiting reads, throughput, URL needs and failures.
     /// A stream already open at `path` is closed first.
     pub fn open(
         &self,
@@ -125,6 +128,38 @@ impl Streams {
     ) -> Result<(), String> {
         self.close(path);
         let (file, have) = open_cache(cache, source.size)?;
+        self.attach(path, cache, source, file, have, on_change);
+        Ok(())
+    }
+
+    /// The range set serializes a complete file as one interval. A length alone is
+    /// insufficient. Leave partial caches untouched for the next online open.
+    pub fn open_cached(&self, path: &str, cache: &Path) -> Result<Option<u64>, String> {
+        let Ok(file) = File::open(cache) else { return Ok(None) };
+        let size = file.metadata().map_err(|e| e.to_string())?.len();
+        let list = std::fs::read(ranges_file(cache)).ok()
+            .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok());
+        if size == 0 || list != Some(serde_json::json!({ "size": size, "ranges": [[0, size]] })) {
+            return Ok(None);
+        }
+        self.close(path);
+        // No holes, expiry or read-ahead left to fetch. This source is never requested.
+        let source = Source { url: String::new(), size, headers: vec![], expires: None, min_rate: None };
+        let mut have = RangeSet::new();
+        have.insert(0..size);
+        self.attach(path, cache, source, file, have, |_| {});
+        Ok(Some(size))
+    }
+
+    fn attach(
+        &self,
+        path: &str,
+        cache: &Path,
+        source: Source,
+        file: File,
+        have: RangeSet<u64>,
+        on_change: impl Fn(&State) + Send + Sync + 'static,
+    ) {
         let stream = Arc::new(Stream {
             cache: cache.to_path_buf(),
             file: Mutex::new(file),
@@ -132,6 +167,8 @@ impl Streams {
             inner: Mutex::new(Inner {
                 source,
                 generation: 0,
+                waiting: 0,
+                interrupted: false,
                 have,
                 fetches: Vec::new(),
                 next_id: 0,
@@ -140,7 +177,8 @@ impl Streams {
                 failed: None,
                 closed: false,
                 errors: HashMap::new(),
-                arrived: VecDeque::new(),
+                arrived: 0,
+                busy: Duration::ZERO,
                 busy_since: None,
             }),
             changed: Condvar::new(),
@@ -151,7 +189,6 @@ impl Streams {
         });
         stream.watch_expiry(0);
         self.streams.lock().unwrap().insert(path.to_owned(), stream);
-        Ok(())
     }
 
     /// Gives the stream at `path` a new URL. One of another size fails the stream.
@@ -186,7 +223,82 @@ impl Streams {
     /// `length` bytes from `start`, once they are in the cache; then reads `read_ahead` bytes ahead.
     /// Blocks: never call it on the runtime's threads.
     pub fn read(&self, path: &str, start: u64, length: u64, read_ahead: u64) -> Result<Vec<u8>, ReadError> {
-        self.get(path).ok_or(ReadError::Closed)?.read(start, length, read_ahead)
+        let stream = self.get(path).ok_or(ReadError::Closed)?;
+        let mut inner = stream.inner.lock().unwrap();
+        let end = start.saturating_add(length).min(inner.source.size);
+        if start >= end || inner.have.gaps(&(start..end)).next().is_none() {
+            drop(inner);
+            return stream.read(start, length, read_ahead);
+        }
+        // Only a missing range requested by the player counts. Speculative reads and
+        // filling gaps for a permanent download never turn on the buffering notice.
+        inner.waiting += 1;
+        if inner.waiting == 1 {
+            stream.tell(inner);
+        } else {
+            drop(inner);
+        }
+        let result = stream.read(start, length, read_ahead);
+        let mut inner = stream.inner.lock().unwrap();
+        inner.waiting -= 1;
+        inner.interrupted = result.is_err();
+        if inner.waiting == 0 || inner.interrupted {
+            stream.tell(inner);
+        }
+        result
+    }
+
+    /// Copy in bounded blocks beside the destination (which can be on a share). A sparse
+    /// file's length says nothing about completeness. The same range reader as playback
+    /// waits for in-flight bytes and fetches only gaps, including after cancellation.
+    pub fn save_stream(
+        &self,
+        path: &str,
+        target: &Path,
+        cancelled: impl Fn() -> bool,
+        mut progress: impl FnMut(u64, Option<u64>),
+    ) -> Result<(), String> {
+        let stream = self.get(path).ok_or("stream closed")?;
+        let size = stream.inner.lock().unwrap().source.size;
+        if size == 0 || target.exists() {
+            return Err("empty stream or download already present".into());
+        }
+        let name = target.file_name().ok_or("missing video name")?.to_string_lossy();
+        // A crash can leave a hidden staging file. Never follow a pre-existing link or
+        // overwrite another writer's staging file.
+        let mut suffix = 0;
+        let (part, mut out) = loop {
+            let part = target.with_file_name(format!(".{name}.offline-{suffix}.part"));
+            match File::create_new(&part) {
+                Ok(file) => break (part, file),
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => suffix += 1,
+                Err(e) => return Err(e.to_string()),
+            }
+        };
+        let copy = || -> Result<(), String> {
+            let mut at = 0;
+            while at < size {
+                if cancelled() {
+                    return Err("cancelled".into());
+                }
+                let length = (size - at).min(4 * 1024 * 1024);
+                let bytes = stream.read(at, length, 0).map_err(|e| format!("stream read: {e:?}"))?;
+                out.write_all(&bytes).map_err(|e| e.to_string())?;
+                at += length;
+                progress(at, Some(size));
+            }
+            crate::flush::flush(&out).map_err(|e| e.to_string())?;
+            drop(out);
+            if cancelled() || stream.inner.lock().unwrap().closed {
+                return Err("stream save stopped".into());
+            }
+            std::fs::rename(&part, target).map_err(|e| e.to_string())
+        };
+        let result = copy();
+        if result.is_err() {
+            let _ = std::fs::remove_file(part);
+        }
+        result
     }
 
     #[cfg(test)]
@@ -212,6 +324,8 @@ struct Inner {
     source: Source,
     /// Counts the URLs: an answer to an older one does not change the need.
     generation: u64,
+    waiting: usize,
+    interrupted: bool,
     have: RangeSet<u64>,
     fetches: Vec<Fetch>,
     next_id: u64,
@@ -221,9 +335,10 @@ struct Inner {
     closed: bool,
     /// Why a fetch a read waits for failed, by the fetch's id.
     errors: HashMap<u64, String>,
-    /// The bytes that arrived, by when, over the last throttle window.
-    arrived: VecDeque<(Instant, u64)>,
-    /// Since when a fetch has been running without a break.
+    /// Bytes received over the current throttle window.
+    arrived: u64,
+    /// Time spent fetching, excluding idle time between bursts.
+    busy: Duration,
     busy_since: Option<Instant>,
 }
 
@@ -239,6 +354,9 @@ impl Inner {
     fn state(&self) -> State {
         State {
             size: self.source.size,
+            bytes_per_second: None,
+            buffering: self.waiting > 0,
+            interrupted: self.interrupted,
             cached: self.have.iter().map(|r| r.end - r.start).sum(),
             needs_url: self.needs_url.clone(),
             failed: self.failed.clone(),
@@ -261,22 +379,23 @@ impl Inner {
     fn remove_fetch(&mut self, id: u64) {
         self.fetches.retain(|f| f.id != id);
         if self.fetches.is_empty() {
-            self.busy_since = None;
+            if let Some(since) = self.busy_since.take() {
+                self.busy += since.elapsed();
+            }
         }
     }
 
-    /// Whether the chunks came slower than the least rate over the whole last window.
-    fn throttled(&mut self, window: Duration) -> bool {
-        let now = Instant::now();
-        while self.arrived.front().is_some_and(|(at, _)| now.duration_since(*at) > window) {
-            self.arrived.pop_front();
+    /// One rate per window of network activity. Idle time and cached reads never count.
+    fn measure(&mut self, window: Duration) -> Option<u64> {
+        let since = self.busy_since?;
+        let elapsed = self.busy + since.elapsed();
+        if elapsed < window {
+            return None;
         }
-        let (Some(min_rate), Some(since)) = (self.source.min_rate, self.busy_since) else { return false };
-        if now.duration_since(since) < window {
-            return false;
-        }
-        let bytes: u64 = self.arrived.iter().map(|(_, n)| n).sum();
-        (bytes as f64) < min_rate as f64 * window.as_secs_f64()
+        let bytes = std::mem::take(&mut self.arrived);
+        self.busy = Duration::ZERO;
+        self.busy_since = Some(Instant::now());
+        Some((bytes as f64 / elapsed.as_secs_f64()) as u64)
     }
 }
 
@@ -487,7 +606,7 @@ impl Stream {
                         {
                             let mut inner = self.inner.lock().unwrap();
                             inner.have.insert(at..at + n);
-                            inner.arrived.push_back((Instant::now(), n));
+                            inner.arrived += n;
                             self.changed.notify_all();
                         }
                         self.check_throttle();
@@ -523,6 +642,10 @@ impl Stream {
             }
             self.pump(&mut inner);
             self.changed.notify_all();
+            // The last gap can also be filled by the read-ahead, without a waiting read.
+            if !waited && inner.have.gaps(&(0..inner.source.size)).next().is_none() {
+                self.tell(inner);
+            }
         }
         self.save();
     }
@@ -534,10 +657,15 @@ impl Stream {
 
     fn check_throttle(&self) {
         let mut inner = self.inner.lock().unwrap();
-        if inner.needs_url.is_none() && inner.throttled(self.settings.throttle_window) {
-            inner.needs_url = Some(Need::Throttled);
-            self.tell(inner);
+        let Some(rate) = inner.measure(self.settings.throttle_window) else { return };
+        if inner.needs_url.is_some() && inner.needs_url != Some(Need::Throttled) {
+            return;
         }
+        inner.needs_url = inner.source.min_rate.filter(|min| rate < *min).map(|_| Need::Throttled);
+        let mut state = inner.state();
+        state.bytes_per_second = Some(rate);
+        drop(inner);
+        (self.on_change)(&state);
     }
 
     /// Says `Expiring` `renew_before` ahead of the URL's end, unless another URL came meanwhile.
@@ -570,7 +698,8 @@ impl Stream {
         inner.generation += 1;
         let generation = inner.generation;
         inner.needs_url = None;
-        inner.arrived.clear();
+        inner.arrived = 0;
+        inner.busy = Duration::ZERO;
         inner.busy_since = if inner.fetches.is_empty() { None } else { Some(Instant::now()) };
         self.pump(&mut inner);
         self.changed.notify_all();
@@ -766,6 +895,49 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn only_a_complete_cache_can_be_reopened_offline_and_saved() {
+        let (dir, server) = (tempfile::tempdir().unwrap(), server());
+        let cache = dir.path().join("cache");
+        let streams = streams();
+        let url = serve(server.clone());
+        streams.open(PATH, &cache, source(&url, "a"), |_| {}).unwrap();
+        streams.read(PATH, 500_000, 20_000, 0).unwrap();
+        streams.close(PATH);
+        assert_eq!(streams.open_cached(PATH, &cache).unwrap(), None);
+        streams.open(PATH, &cache, source(&url, "a"), |_| {}).unwrap();
+        assert_eq!(streams.state(PATH).unwrap().cached, 20_000);
+        streams.read(PATH, 0, SIZE as u64, 0).unwrap();
+        streams.close(PATH);
+        let before = requests(&server).len();
+        assert_eq!(streams.open_cached(PATH, &cache).unwrap(), Some(SIZE as u64));
+        let target = dir.path().join("video.mp4");
+        streams.save_stream(PATH, &target, || false, |_, _| {}).unwrap();
+        assert_eq!(std::fs::read(target).unwrap(), data());
+        assert_eq!(requests(&server).len(), before);
+    }
+
+    #[test]
+    fn saving_fills_only_gaps_and_a_complete_cache_needs_no_request() {
+        let (dir, server) = (tempfile::tempdir().unwrap(), server());
+        let url = serve(server.clone());
+        let streams = streams();
+        let target = dir.path().join("offline.mp4");
+        streams.open(PATH, &dir.path().join("cache"), source(&url, "a"), |_| {}).unwrap();
+        streams.read(PATH, 0, 40_000, 0).unwrap();
+        assert!(streams.save_stream(PATH, &target, || true, |_, _| {}).is_err());
+        assert!(!target.exists());
+        streams.save_stream(PATH, &target, || false, |_, _| {}).unwrap();
+        assert_eq!(std::fs::read(&target).unwrap(), data());
+        assert!(requests(&server)[1..].iter().all(|(_, start, _)| *start >= 40_000));
+        let before = requests(&server).len();
+        let other = dir.path().join("second.mp4");
+        streams.save_stream(PATH, &other, || false, |_, _| {}).unwrap();
+        streams.close(PATH);
+        assert_eq!(requests(&server).len(), before);
+        assert_eq!(std::fs::read(other).unwrap(), data());
+    }
+
+    #[test]
     fn reads_a_range_from_the_source_and_keeps_it_for_the_next_read() {
         let (dir, server) = (tempfile::tempdir().unwrap(), server());
         let url = serve(server.clone());
@@ -890,9 +1062,12 @@ pub(crate) mod tests {
             std::thread::spawn(move || streams.read(PATH, 1000, 2000, 0))
         };
         eventually(|| streams.state(PATH).unwrap().needs_url == Some(Need::Refused(403)));
+        assert!(streams.state(PATH).unwrap().buffering);
         assert!(heard.lock().unwrap().contains(&Some(Need::Refused(403))));
         streams.renew(PATH, source(&url, "a")).unwrap();
         assert_eq!(reader.join().unwrap().unwrap(), data()[1000..3000]);
+        assert!(!streams.state(PATH).unwrap().buffering);
+        assert!(!streams.state(PATH).unwrap().interrupted);
         assert_eq!(streams.state(PATH).unwrap().needs_url, None);
         assert_eq!(requests(&server).last().unwrap().0, "a");
     }
@@ -906,6 +1081,8 @@ pub(crate) mod tests {
         let started = Instant::now();
         assert_eq!(streams.read(PATH, 0, 100, 0), Err(ReadError::TimedOut));
         assert!(started.elapsed() >= SETTINGS.read_timeout);
+        assert!(!streams.state(PATH).unwrap().buffering);
+        assert!(streams.state(PATH).unwrap().interrupted);
     }
 
     #[test]
@@ -936,6 +1113,47 @@ pub(crate) mod tests {
         eventually(|| streams.state(PATH).unwrap().needs_url == Some(Need::Expiring));
         assert!(heard.lock().unwrap().contains(&Some(Need::Expiring)));
         streams.renew(PATH, source(&url, "a")).unwrap();
+        assert_eq!(streams.state(PATH).unwrap().needs_url, None);
+    }
+
+    #[test]
+    fn short_fetches_contribute_to_the_same_bandwidth_measurement() {
+        let dir = tempfile::tempdir().unwrap();
+        let streams = streams();
+        streams.open(PATH, &dir.path().join("cache"), source("http://localhost", "a"), |_| {}).unwrap();
+        let stream = streams.get(PATH).unwrap();
+        let mut inner = stream.inner.lock().unwrap();
+        for id in 0..2 {
+            inner.fetches.push(Fetch { id, range: 0..1000, waited: true, abort: None });
+            inner.busy_since = Some(Instant::now() - Duration::from_secs(12));
+            inner.arrived += 1000;
+            let rate = inner.measure(Duration::from_secs(20));
+            if id == 0 {
+                assert_eq!(rate, None);
+            } else {
+                assert!(matches!(rate, Some(80..=84)), "{rate:?}");
+            }
+            inner.remove_fetch(id);
+        }
+    }
+
+    #[test]
+    fn reports_a_sustained_rate_excluding_cached_reads() {
+        let (dir, server) = (tempfile::tempdir().unwrap(), server());
+        server.lock().unwrap().rate = Some(120_000);
+        let url = serve(server.clone());
+        let streams = streams();
+        let rates = Arc::new(Mutex::new(Vec::new()));
+        let log = rates.clone();
+        let fast = Source { min_rate: Some(5_000), ..source(&url, "a") };
+        streams.open(PATH, &dir.path().join("cache"), fast, move |s| {
+            if let Some(rate) = s.bytes_per_second {
+                log.lock().unwrap().push(rate);
+            }
+        }).unwrap();
+        streams.read(PATH, 0, 1000, 500_000).unwrap();
+        eventually(|| !rates.lock().unwrap().is_empty());
+        assert!(rates.lock().unwrap()[0] > 5_000);
         assert_eq!(streams.state(PATH).unwrap().needs_url, None);
     }
 

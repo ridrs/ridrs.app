@@ -45,3 +45,10 @@ Feature: A downloader for each kind of download
     Then the route offer "video-source-scenic/vg-col-de-pennes" cannot be streamed
     When the UI bridge calls "route.fetch" with '{"key":"video-source-scenic/vg-col-de-pennes","stream":true}'
     Then the call was rejected with "service-failed" and the message "This route's video cannot be streamed"
+
+  Scenario: A route tells the briefing the first second of each video
+    Given the ridrs plugins "video-source-scenic, download-route-gpx, data-archive-node, storage-media-node" together with the simulated downloads
+    And ridrs Scenic also lists the GPX route "track-1"
+    And a test downloader streams ride packages but cannot download them
+    And the host has started
+    Then the route "video-source-scenic/track-1" first uses "video-source-scenic/vg-col-de-pennes" at second 30

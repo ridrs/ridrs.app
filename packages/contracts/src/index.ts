@@ -595,6 +595,7 @@ export {
 export {
   cardPicture,
   listedOffers,
+  offlineRoutes,
   type RouteDownload,
   type RouteDownloader,
   type RouteDownloadOption,
@@ -622,6 +623,7 @@ export {
   routeRefreshService,
   routeRemoveService,
   routeReversalSchema,
+  routeStreamInfo,
   type StreamStart,
   streamStart,
   streamStartState,

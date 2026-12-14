@@ -6,7 +6,9 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { After, Given, Then, When } from '@cucumber/cucumber';
 import type { MediaFiles, MediaStream, MediaStreamSource } from '@ridrs/contracts';
+import { segmentIndexOf } from '../../packages/video-playback/src/fragment-index.ts';
 import { openReadAhead } from '../../packages/video-playback/src/open-read-ahead.ts';
+import { prepareVideo } from '../../packages/video-playback/src/open-video.ts';
 import { createNodeMediaFiles } from '../../plugins/storage-media-node/media.ts';
 import {
   FRAGMENTED_TEST_PATTERN,
@@ -275,3 +277,28 @@ After(async function (this: RidrsWorld) {
   await it.host?.close();
   if (it.root) await rm(it.root, { recursive: true, force: true });
 });
+
+When(
+  'the briefing prepares the stream from second {int}',
+  async function (this: RidrsWorld, time: number) {
+    await prepareVideo(host(this).url('a'), time);
+  },
+);
+
+Then(
+  'the host served the samples around second {int}',
+  async function (this: RidrsWorld, time: number) {
+    const { bytes, requests } = host(this);
+    const index = await segmentIndexOf(async (at, length) => bytes.subarray(at, at + length));
+    // The DASH fixture has one fragment per second. Check media bytes, not its box header.
+    const fragment = index?.fragments[time];
+    assert.ok(fragment);
+    const sample = fragment.offset + 1024;
+    assert.ok(
+      requests.some(({ range }) => {
+        const [, from, to] = /^bytes=(\d+)-(\d+)$/.exec(range ?? '') ?? [];
+        return Number(from) <= sample && Number(to) >= sample;
+      }),
+    );
+  },
+);
