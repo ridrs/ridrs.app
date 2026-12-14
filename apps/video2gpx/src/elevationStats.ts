@@ -109,3 +109,11 @@ export function shareText(parts: { title: string; sh: number }[]): string {
   const p = parts.filter((x) => x.sh >= 0.05).sort((a, b) => b.sh - a.sh);
   return p.length ? p.map((x) => `${x.title.replace(/ \(.*\)$/, "").replace(/ [0-9.]+$/, "")} ${Math.round(x.sh * 100)} %`).join(", ") : "keine";
 }
+
+/** The mixture already includes the transition at the edge of local terrain coverage. */
+export function strategyText(weight: number): string {
+  const robust = Math.round(weight * 100);
+  if (robust === 100) return "Mehrquellenmodell";
+  if (robust === 0) return "P13";
+  return `Mehrquellenmodell ${robust} % · P13 ${100 - robust} %`;
+}

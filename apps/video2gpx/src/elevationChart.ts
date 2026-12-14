@@ -2,7 +2,7 @@
 // source with the estimator's weight as opacity, background bands, ruggedness and grade strips. Zoom (wheel, pinch, buttons, keys), pan (drag),
 // hover (tooltip, position on the map), click (video seeks), a playback cursor.
 import { token } from "./app/theme";
-import { MIN_SPAN_M, clampView, de, gradeClass, niceTicks, shareText, zoomAround, type View } from "./elevationStats";
+import { MIN_SPAN_M, clampView, de, gradeClass, niceTicks, shareText, strategyText, zoomAround, type View } from "./elevationStats";
 import type { ElevationSeries } from "./elevationComparison";
 import type { DiagSource, ElevationDiag } from "./types";
 import { el } from "./util";
@@ -193,7 +193,7 @@ export class ElevationChart {
       const rug = d.rug[i];
       out.push(`Geländeunruhe ${rug === null ? "–" : de(rug, 2)}`);
       const w = d.w_dtm[i] ?? 0;
-      out.push(`Verfahren: ${w >= 0.5 ? "robust, mehrere Quellen" : w > 0.02 ? "Übergang robust / P13" : "P13"}`);
+      out.push(`Verfahren: ${strategyText(w)}`);
       const p13 = d.z_p13[i];
       if (p13 !== null && Math.abs(p13 - p.z[i]) >= 0.5) out.push(`P13: ${de(p13, 0)} m (${p.z[i] - p13 >= 0 ? "+" : ""}${de(p.z[i] - p13, 1)} m)`);
       if (d.gap[i]) out.push("Tunnel oder Brücke (interpoliert)");

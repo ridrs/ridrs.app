@@ -301,7 +301,7 @@ function renderFigures() {
   if (!d) return;
   const dl = el("dl", { class: "elev-dl small" });
   const add = (k: string, v: string) => dl.append(el("dt", {}, k), el("dd", {}, v));
-  add("Verfahren", `robust mit mehreren Quellen auf ${de(d.strategy_share.robust * 100, 0)} %, nur Copernicus (P13) auf ${de(d.strategy_share.p13 * 100, 0)} %`);
+  add("Verfahren", `Mehrquellenmodell überwiegt auf ${de(d.strategy_share.robust * 100, 0)} %, P13 auf ${de(d.strategy_share.p13 * 100, 0)} %`);
   const src = d.sources.map((s) => `${s.title.replace(/ \(.*\)$/, "")} ${de((d.source_share[s.name] ?? 0) * 100, 0)} %`).join(", ");
   add("Anteil der Quellen", src);
   const diff = p.ascent_m - d.ascent_p13_m;

@@ -479,3 +479,55 @@ def test_short_bridge_without_ground_below_the_deck_still_connects_the_approache
     z, _ = D.profile_multi(x - x[0], samples, np.zeros_like(bridge), bridge)
     assert np.max(np.abs(z[bridge] - road[bridge])) < 0.25
     assert np.max(np.abs(np.diff(z))) < 0.25
+
+
+def test_adaptive_mix_is_local_and_does_not_depend_on_diagnostics():
+    from cliff_road import cliff_road
+    s, samples, bridge, road = cliff_road(4)
+    tunnel = np.zeros_like(bridge)
+    dg = {}
+    z, _ = D.profile_multi(s, samples, tunnel, bridge, diag=dg)
+    np.testing.assert_array_equal(z, D.profile_multi(s, samples, tunnel, bridge)[0])
+    assert np.max(dg["w_dtm"][bridge]) < 0.5
+    assert np.max(np.abs(np.diff(z, 2)[bridge[1:-1]])) < 1e-8
+    for reason in ("precise", "level_across", "agree"):
+        land = samples["land"].copy()
+        if reason == "precise":
+            land["sigma"] = 0.5
+        elif reason == "level_across":
+            land["z"] = np.repeat(land["z"][:, 2:3], 5, axis=1)
+        else:
+            land["z"] = road[:, None] + land["o"] * 0.7
+        D.profile_multi(s, dict(samples, land=land), tunnel, bridge, diag=dg)
+        assert np.all(dg["w_dtm"] == 1), reason
+
+
+def test_a_vertical_offset_alone_is_not_a_reason_to_change_grade():
+    from cliff_road import cliff_road
+    s, samples, bridge, road = cliff_road(4)
+    weight = D._p13_weight(samples, ["land"], road + 15, bridge, np.ones_like(road), road, road + 15, 5, {})
+    assert np.all(weight == 0)
+
+
+def test_weight_transition_limits_the_added_grade_in_both_directions():
+    candidate = np.r_[np.zeros(80), np.ones(800), np.zeros(80)]
+    offset = np.linspace(-30, 30, len(candidate))
+    w = D._limit_weight_change(candidate, offset, 5)
+    assert w.max() > 0.9 and np.all((w >= 0) & (w <= candidate))
+    np.testing.assert_allclose(w, w[::-1], atol=1e-10)
+    added = np.diff(w) * (offset[:-1] + offset[1:]) / 10
+    assert np.max(abs(added)) <= 0.005 + 1e-10
+
+
+def test_p13_attributes_filled_samples_to_the_grid_that_provided_them():
+    from rsm.pipeline import export as X
+    s, road, samples = _samples(dtm=False, canopy=False)
+    samples["fill"] = dict(samples["cop"], z=np.tile(road[:, None], (1, 3)), kind="fill")
+    samples["flm"][400:600] = 5
+    gap = np.zeros(len(s), bool)
+    dg = {}
+    z, st = D.profile_multi(s, samples, gap, gap, diag=dg)
+    d = X.elevation_diag(dict(dg, S=samples), z, st)
+    cop, fill = d["sources"]
+    assert cop["sh"][500] == 0 and fill["sh"][500] == 1
+    assert cop["sh"][100] == 1 and fill["sh"][100] == 0

@@ -98,7 +98,9 @@ def elevation_diag(d: dict, z: np.ndarray, st: dict, ds: float = D.SAMPLE_M, s0:
         j = int(np.argmin(np.abs(o)))
         zz = Zst[:, off + j]
         sh_est = (est["w"][:, off:off + nc].sum(1) / np.where(tot > 0, tot, 1.0)) if est else np.zeros(n)
-        sh = w_dtm * sh_est + (1.0 - w_dtm) * (1.0 if name == "cop" else 0.0)
+        sh_p13 = d.get("p13_shares", {}).get(name, 1.0 if name == "cop" else 0.0)
+        sh = w_dtm * sh_est + (1.0 - w_dtm) * sh_p13
+        sh = np.where(d["gap"], 0.0, sh)
         out_name = "copernicus" if name == "cop" else name
         info = S.SOURCES.get(out_name)
         srcs.append(dict(name=out_name, title=info.title if info else "Copernicus DEM GLO-30", colour=len(srcs), z=_arr(zz, 1),

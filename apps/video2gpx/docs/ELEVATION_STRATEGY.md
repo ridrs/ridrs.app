@@ -251,6 +251,32 @@ On the Amalfi route at 4:51 (2.431 km), the saved 50 m grade at 2.430 km changed
 
 From `apps/video2gpx`, run the [bridge scenario](../tests/elevation/bridge.feature) with `../../node_modules/.bin/cucumber-js --import tests/elevation/bridge.steps.mjs tests/elevation/bridge.feature`. The export scenario uses Cargo. Set `PYTHON` to an interpreter with the pipeline requirements. The synthetic terrain and fallback cases are in `tests/test_demsrc.py` under the pipeline directory.
 
+### Adaptive weighting on steep banks (14 Dec 2026)
+
+A terrain grid can follow the bank below or above a road for hundreds of metres. On the Amalfi climb, the original multi-source spline put too much of the ascent into one ramp. The correction in `dem.profile_multi` uses only terrain grids and the route's structure masks. It runs in the app profile and the uncached export.
+
+1. Keep the existing coverage blend. On routes shorter than 600 m or where a terrain model with declared uncertainty at most 1 m covers the road, leave that estimate alone.
+2. On less certain terrain, measure cross slope and disagreement between the terrain centre and the fused surface over neighbouring approaches (Gaussian σ 200 m). Ignore the masked ground at bridges and tunnels. The cross-slope factor rises from 0 to 1 between 15% and 40%, height disagreement between 3 and 9 m, and ruggedness between 0.4 and 0.8. The factors multiply, so one bad surface pixel alone has little influence.
+3. For each profile measure the spread of the 50 and 200 m grades around a shared local mean (Gaussian σ 300 m). Require a difference in the 200 m grades, with the factor rising from 0 to 1 between 0.5 and 1.5 percentage points. A vertical offset alone should leave the grades alone.
+4. Give P13 more weight when its grades are steadier. Two surface grids that fit P13 better can increase that weight even at a genuine change of grade. Exclude filled Copernicus samples from this vote. Cap the adaptive share at 85%, then smooth the weights over neighbouring approaches (Gaussian σ 250 m). Limit the additional grade due to the weight change itself to 0.5 percentage points in either direction. Interpolate the correction through gaps and retain the separate short-bridge fit and final grade clamp.
+
+These thresholds are engineering choices tested on a synthetic road and a development route. The existing regional terrain sources with declared uncertainty at most 1 m retain the previous calculation. The chart tooltip shows the blend before any separate bridge fit. The source shares include the actual grids used for filled P13 pixels.
+
+**Amalfi comparison.** The input to the profile command contained the route geometry, driving-line settings, bridge and tunnel masks and cached terrain. The GPX elevations entered only the subsequent chart comparison. The previous profile used the short-bridge correction from ADR 0188. The 50 m comparison uses the app's grade along each path. The longer windows take differences of the two height series on the same aligned 5 m grid. Values below are mean absolute differences in percentage points, omitting missing reference values.
+
+| Stretch | Window | Previous | Adaptive | P13 alone |
+|---|---:|---:|---:|---:|
+| 62.08 km route | 50 m | 1.80 | 1.68 | 1.94 |
+| 62.08 km route | 200 m | 1.44 | 1.29 | 1.46 |
+| 62.08 km route | 400 m | 1.09 | 0.93 | 1.02 |
+| km 34–38.8 | 50 m | 2.12 | 1.38 | 1.62 |
+| km 34–38.8 | 200 m | 1.80 | 0.84 | 1.05 |
+| km 34–38.8 | 400 m | 1.53 | 0.55 | 0.72 |
+
+The mean absolute height difference over the whole route fell from 3.83 to 3.27 m. The 50 m grade at km 2.430 stayed at 1.0%. The comparison also shows local losses. From km 30 to 31 the 50 m grade difference increased from 1.36 to 1.59 points. Near km 35 the estimated low point is still about 110 m early. The reference is a comparison, and this one route cannot establish accuracy on other roads.
+
+Run the [adaptive scenarios](../tests/elevation/adaptive.feature) from `apps/video2gpx` with `../../node_modules/.bin/cucumber-js --import tests/elevation/adaptive.steps.mjs tests/elevation/adaptive.feature` and `PYTHON` set as above.
+
 ## 5. Validation status per source, honestly
 
 1. **France (IGN):** 16 barometric routes, all in the Drôme. No route in the Alps, the north or Corsica.

@@ -1074,6 +1074,36 @@ def test_profile_writes_the_diag_file_and_the_profile_z_is_the_plain_elevation(t
     assert p["z"] == [round(float(v), 1) for v in z] and r["points"] == len(z)
 
 
+def test_adaptive_heights_and_weights_are_independent_of_hint_elevations(tmp_path, monkeypatch):
+    from cliff_road import cliff_road
+    from rsm.pipeline import export as X, dem as D
+    d = tmp_path / "run"
+    _fake_export_run(d)
+    dd = _fake_dem(tmp_path)
+    lat, lon = X.path_lonlat(d)
+    _, samples, _, _ = cliff_road(4)
+    for name, src in samples.items():
+        if name != "flm":
+            src["z"] = src["z"][:len(lat)]
+    samples["flm"] = samples["flm"][:len(lat)]
+    monkeypatch.setattr(D, "collect_samples", lambda *args, **kwargs: samples)
+
+    profile = d / "elevation_profile.json"
+    diag = d / "elevation_diag.json"
+    X.elevation_profile(d, profile, dd)
+    plain = profile.read_bytes(), diag.read_bytes()
+    assert min(json.loads(diag.read_text())["w_dtm"]) < 0.5
+    hint = d / "reference.gpx"
+    points = "".join(f'<trkpt lat="{a}" lon="{b}"><ele>{8000 if i % 2 else -200}</ele></trkpt>'
+                     for i, (a, b) in enumerate(zip(lat, lon)))
+    hint.write_text(f'<gpx version="1.1"><trk><trkseg>{points}</trkseg></trk></gpx>')
+    project = json.loads((d / "project.json").read_text())
+    project["params"]["hint"] = str(hint)
+    (d / "project.json").write_text(json.dumps(project))
+    X.elevation_profile(d, profile, dd)
+    assert (profile.read_bytes(), diag.read_bytes()) == plain
+
+
 def test_export_reuses_a_current_profile_and_not_a_stale_one(tmp_path):
     import json
     from pyproj import Transformer

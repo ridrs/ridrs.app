@@ -50,6 +50,8 @@ Under **Ergebnis → Höhe**, the elevation and grade charts share a distance ax
 
 At a short mapped bridge the calculator can keep the approach level and start a climb at the exit, or preserve an incline across the deck. It needs regional terrain data near both ends. Where the ground is too uncertain, the regular profile stays in place. Open **Ergebnis → Höhe** to refresh an older profile before exporting again ([ADR 0188](../decisions/0188-video2gpx-bridge-grades.md)).
 
+On steep banks the calculator checks whether a sudden ramp is supported by the available terrain data. It can give more weight to the surface profile (P13) if the regional grid appears to follow the hillside. Hover over the chart to see the mix of the two models under **Verfahren**. The grade chart still shows the 50 m grade ([ADR 0189](../decisions/0189-video2gpx-adaptive-elevation.md)).
+
 When the GPX route hint has elevations, **Referenz-GPX** adds a dashed purple line to both charts and to the overview timeline. Each chart's tooltip gives the heights and grades at the selected position. The reference can appear before local terrain data are available. Where the hint has no usable height or lies more than 50 m away, the reference has a gap. The comparison leaves the exported heights unchanged ([ADR 0187](../decisions/0187-video2gpx-reference-elevation.md)).
 
 ## Measured

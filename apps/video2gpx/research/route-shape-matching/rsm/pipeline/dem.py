@@ -445,7 +445,7 @@ def robust_road_height(S: dict, gap: np.ndarray, rug: np.ndarray, ds: float = SA
     return f, dict(datum=info, ell_mean_m=round(float(ell.mean()), 1), consensus_median=round(float(np.median(kept[W0 > 0])), 3))
 
 
-def fused_raw(S: dict, ds: float = SAMPLE_M) -> tuple[np.ndarray, list]:
+def fused_raw(S: dict, ds: float = SAMPLE_M, shares: dict | None = None) -> tuple[np.ndarray, list]:
     """DEM_STUDY 4 recipe at the road axis: Copernicus, its void-filled pixels (FLM) replaced by the mean of the fill sources (aligned),
     feathered over FILL_FEATHER_M -> (z, the fill sources used)"""
     zc = S["cop"]["z"][:, 1]
@@ -460,10 +460,16 @@ def fused_raw(S: dict, ds: float = SAMPLE_M) -> tuple[np.ndarray, list]:
         fills.append(zf + (off or 0.0)); used.append(name)
     if not fills or not filled.any():
         return zc.copy(), []
-    g = np.nanmean(np.column_stack(fills), axis=1)
+    available = np.isfinite(fills)
+    count = available.sum(axis=0)
+    g = np.nansum(fills, axis=0) / np.maximum(1, count)
     w = np.clip(gauss(filled.astype(float), FILL_FEATHER_M / ds) * 2, 0, 1)
-    w = np.where(np.isfinite(g), w, 0.0)
-    return (1 - w) * zc + w * np.nan_to_num(g), used if (w > 0.5).any() else []
+    w = np.where(count > 0, w, 0.0)
+    if shares is not None:
+        shares["cop"] = 1 - w
+        for name, valid in zip(used, available):
+            shares[name] = w * valid / np.maximum(1, count)
+    return (1 - w) * zc + w * g, used if (w > 0.5).any() else []
 
 
 BRIDGE_MAX_M = 60.0       # only short decks can be approximated by a single grade
@@ -590,17 +596,107 @@ def _bridge_approaches(z, S, bridge, tunnel, ds, datum):
     return out
 
 
+# A local decision should span several road bends, while individual ramps still enter the score.
+GRADE_CONTEXT_M = 300.0      # sigma of the local grade distribution
+GRADE_BLEND_M = 250.0        # sigma of the weight transition
+GRADE_BLEND_LIMIT = 0.005    # at most half a percentage point from changing weights alone
+GRADE_P13_MAX = 0.85         # retain some multi-source evidence even on the steepest banks
+
+
+def _grade_variation(z: np.ndarray, ds: float) -> tuple[np.ndarray, np.ndarray]:
+    """Local spread about the shared 50 and 200 m grade trend, and the 200 m grade (percentage points)."""
+    i = np.arange(len(z))
+
+    def grade(length):
+        k = max(1, round(length / (2 * ds)))
+        a, b = np.maximum(0, i - k), np.minimum(len(z) - 1, i + k)
+        return 100 * (z[b] - z[a]) / ((b - a) * ds)
+
+    short, medium = grade(50), grade(200)
+    mean = gauss((short + medium) / 2, GRADE_CONTEXT_M / ds)
+    square = gauss((short ** 2 + medium ** 2) / 2, GRADE_CONTEXT_M / ds)
+    return np.sqrt(np.maximum(0, square - mean ** 2)), medium
+
+
+def _limit_weight_change(weight: np.ndarray, delta: np.ndarray, ds: float) -> np.ndarray:
+    """Bound the extra grade introduced by a change of weight between profiles of different heights."""
+    # The change of a product w * delta is mean(w) * change(delta) + mean(delta) * change(w).
+    # Propagate the tightest upper bound in both directions. Never raise a low confidence weight.
+    step = GRADE_BLEND_LIMIT * ds / np.maximum(1, np.abs(delta[1:] + delta[:-1]) / 2)
+    if np.all(np.abs(np.diff(weight)) <= step):
+        return weight
+    distance = np.r_[0, np.cumsum(step)]
+    forward = distance + np.minimum.accumulate(weight - distance)
+    backward = np.minimum.accumulate((weight + distance)[::-1])[::-1] - distance
+    return np.clip(np.minimum(forward, backward), 0, weight)
+
+
+def _p13_weight(S, dtm, surface, gap, rug, zr, z13, ds, datum):
+    """Extra P13 share on uncertain banks. Never substitute a smoother grade solely because it is smoother."""
+    risk = np.zeros_like(zr)
+    if len(zr) * ds < 2 * GRADE_CONTEXT_M:
+        return risk
+    precise = np.zeros(len(zr), bool)
+    for name in dtm:
+        model = S[name]
+        ground = model["z"]
+        if model["sigma"] <= 1:
+            precise |= np.isfinite(ground).mean(1) > 0.5
+            continue
+        width = np.ptp(model["o"])
+        if width == 0:
+            continue
+        centre = ground[:, np.argmin(np.abs(model["o"]))]
+        valid = ~gap & np.isfinite(ground).all(1) & np.isfinite(surface)
+        # Shared evidence from the approaches to nearby bridges. Masked samples contribute no evidence.
+        lateral = gauss(np.where(valid, np.ptp(ground, axis=1) / width, 0), 200 / ds)
+        conflict = gauss(np.where(valid, np.abs(surface - centre), 0), 200 / ds)
+        bank = np.clip((lateral - 0.15) / 0.25, 0, 1)
+        disagree = np.clip((conflict - 3) / 6, 0, 1)
+        risk = np.maximum(risk, bank * disagree)
+    risk *= np.clip((rug - 0.4) / 0.4, 0, 1)
+    if not risk.any():
+        return risk
+
+    # At a genuine grade break both profiles can have a large spread. Award a separate height bonus only
+    # if at least two surface grids fit it better. A filled Copernicus pixel is not a second vote.
+    best = second = np.zeros_like(zr)
+    for name, src in S.items():
+        if name == "flm" or not src["dsm"]:
+            continue
+        z = src["z"][:, np.argmin(np.abs(src["o"]))] + (datum.get(name) or 0.0)
+        valid = ~gap & np.isfinite(z)
+        if name == "cop":
+            valid &= np.isin(S["flm"][:, 1], FLM_TDX)
+        improvement = np.abs(z - zr) - np.abs(z - z13)
+        score = gauss(np.where(valid, improvement, 0), GRADE_CONTEXT_M / ds)
+        second = np.maximum(second, np.minimum(best, score))
+        best = np.maximum(best, score)
+    spread_r, grade_r = _grade_variation(zr, ds)
+    spread_p, grade_p = _grade_variation(z13, ds)
+    advantage = spread_r - spread_p
+    # A constant vertical offset is not a grade conflict. Require 1–3 m of disagreement per 200 m.
+    conflict = gauss(np.abs(grade_r - grade_p), GRADE_CONTEXT_M / ds)
+    risk *= np.clip(conflict - 0.5, 0, 1)
+    # On a fully exposed bank start with 25% P13. Each point of extra grade spread adds 50%.
+    preference = np.clip(0.25 + advantage / 2 + np.clip(second / 5, 0, 0.75), 0, GRADE_P13_MAX)
+    weight = gauss(risk * preference, GRADE_BLEND_M / ds)
+    weight[precise] = 0
+    return weight
+
+
 def profile_multi(s_grid: np.ndarray, S: dict, tunnel: np.ndarray, bridge: np.ndarray, ds: float = SAMPLE_M, diag: dict | None = None) -> tuple[np.ndarray, dict]:
     """road profile from the corridor samples of all sources (collect_samples):
     - where a terrain model (kind dtm) has data: the robust multi-source estimator (robust_road_height);
     - elsewhere: Copernicus with its void-filled pixels replaced (fused_raw), then the P13 filter (profile);
-    feathered over DTM_BLEND_M; then the tunnel / bridge interpolation and the grade clamp. -> (z, stats incl. 'sources_used')
+    feathered over DTM_BLEND_M, with adaptive P13 weight on steep banks, then bridge approaches and grade clamp. -> (z, stats incl. 'sources_used')
     `diag` (a dict, optional) receives the intermediate arrays for the elevation view (elevation_diag.json): z_p13, gap, rug, w_dtm and, where the
     robust estimator ran, its weights (est). The profile does not depend on it."""
     tunnel, bridge = np.asarray(tunnel, bool), np.asarray(bridge, bool)
     pad = int(round(PORTAL_PAD_M / ds))
     gap = widen(tunnel, pad) | widen(bridge, pad)
-    zfu, fills_used = fused_raw(S, ds)
+    shares = {} if diag is not None else None
+    zfu, fills_used = fused_raw(S, ds, shares)
     z_p13, st = profile(s_grid, zfu, tunnel, bridge, ds)
     dtm = [k for k, s in S.items() if k != "flm" and s.get("kind") == "dtm"]
     have = np.zeros(len(s_grid))
@@ -608,7 +704,7 @@ def profile_multi(s_grid: np.ndarray, S: dict, tunnel: np.ndarray, bridge: np.nd
         have = np.maximum(have, np.isfinite(S[k]["z"]).mean(1))
     used = ["copernicus"] + fills_used
     if diag is not None:
-        diag.update(z_p13=z_p13, gap=gap, rug=ruggedness(S, ds)[0] if len(s_grid) >= 3 else np.zeros(len(s_grid)), w_dtm=np.zeros(len(s_grid)), est=None)
+        diag.update(z_p13=z_p13, p13_shares=shares, gap=gap, rug=ruggedness(S, ds)[0] if len(s_grid) >= 3 else np.zeros(len(s_grid)), w_dtm=np.zeros(len(s_grid)), est=None)
     st.update(strategy="p13+fill" if fills_used else "p13", fill_share=round(float((~np.isin(S["flm"][:, 1], FLM_TDX)).mean()), 3), dtm_share=0.0)
     if dtm and (have > 0.5).any() and len(s_grid) >= 5:
         rug, _ = ruggedness(S, ds)
@@ -616,9 +712,16 @@ def profile_multi(s_grid: np.ndarray, S: dict, tunnel: np.ndarray, bridge: np.nd
         zr, info = robust_road_height(S, gap, rug, ds, diag=est)
         zr, _ = interp_runs(zr, gap)
         w = np.clip(gauss((have > 0.5).astype(float), DTM_BLEND_M / ds) * 2 - 0.0, 0, 1) * (have > 0.0)
+        extra = _p13_weight(S, dtm, zfu, gap, rug, zr, z_p13, ds, info["datum"])
+        z2 = w * zr + (1 - w) * z_p13
+        if extra.any():
+            delta = z_p13 - zr
+            shift = _limit_weight_change(w * extra, delta, ds)
+            # Interpolate just the correction. Crossings outside the adaptive region stay unchanged.
+            z2 += interp_runs(shift * delta, gap)[0]
+            w -= shift
         if diag is not None:
             diag.update(w_dtm=w, est=est, rug=rug)
-        z2 = w * zr + (1 - w) * z_p13
         if bridge.any():
             z2 = _bridge_approaches(z2, S, bridge, tunnel, ds, info["datum"])
         z3, clipped = clamp_grade(z2, ds)
