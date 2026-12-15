@@ -352,3 +352,9 @@ For the local Amalfi check, compare km 0.71 (warn), 2.43 (preserve the deck), 23
 Open a current result, choose Höhe and select an entry in Prüfstellen. The original, a curve matching the approach grades, a connected road, a LiDAR line, a video estimate and a combination are compared where available. Scores are agreement points out of 100. The two pitch estimates come from the same camera. Neither pitch alone nor the comparison GPX can authorise an automatic change.
 
 Check that switching lines previews height and grade together. In manual mode double-click inside the highlighted interval, drag the new anchor vertically, compare linear and smooth interpolation, mark a measured sample as trusted or excluded and undo. The two boundary heights stay fixed. Save, reopen and check the same position in a GPX export. Keep the original to record a deliberate rejection, or reset the decision to return to the solver. Check that the open queue skips resolved entries. Recalculate with the same geometry and then change the local route. Only compatible decisions should reapply. Use copies for these tests.
+
+### One proposal per section
+
+The default view hides raw measurement layers. In a disputed section, use “Automatisch lösen” and compare the proposed height and 50 m grade with the saved profile. Close the preview and verify that the export is unchanged. Repeat, confirm the decision, reopen the project and verify the export. Check the original and a manual override under the extra options. Closing the source controls restores the simple view. Video2GPX never sends data to an AI service.
+
+A proposal requires agreement of the end-to-end rise, adequate local sample coverage and a plausible transition to the road at both ends. The road levels remain fixed. A pure LiDAR offset warrants no change. A variable mismatch, gaps, ambiguous structures and contrary video evidence need particular care. The comparison GPX is excluded from all decisions and benchmarks.

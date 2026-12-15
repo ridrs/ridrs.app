@@ -11,7 +11,7 @@ import { el } from "./util";
 type EvidenceLayer = "axis" | "lidar" | "terrain";
 export const evidenceColours = { axis: 2, lidar: 0, terrain: 5 };
 export interface Layers extends Record<EvidenceLayer, boolean> {
-  conflict: boolean; confidence: boolean; accepted: boolean; rejected: boolean; pitch: boolean; final: boolean; reference: boolean; p13: boolean; tunnel: boolean; filled: boolean; rug: boolean; grade: boolean; src: Record<string, boolean> }
+  compact?: boolean; conflict: boolean; confidence: boolean; accepted: boolean; rejected: boolean; pitch: boolean; final: boolean; reference: boolean; p13: boolean; tunnel: boolean; filled: boolean; rug: boolean; grade: boolean; src: Record<string, boolean> }
 export const DEFAULT_LAYERS: Layers = { conflict: true, confidence: true, accepted: false, rejected: false, pitch: false, axis: false, lidar: false, terrain: false, final: true, reference: true, p13: true, tunnel: true, filled: true, rug: true, grade: true, src: {} };
 export interface Hooks { onHover(arc: number | null): void; onClick(arc: number): void; onView(): void }
 
@@ -27,7 +27,7 @@ const rgba = (hex: string, a: number) => {
 };
 
 export interface CorrectionOverlay {
-  left: number; right: number; saved: number[];
+  left: number; right: number; saved: number[]; savedZ: number[]; savedGrade: number[];
   marks?: { i: number; z: number; kind: string }[];
   move?: (i: number, z: number, commit: boolean) => void;
   select?: (i: number) => void;
@@ -93,7 +93,7 @@ export class ElevationChart {
       }
     }
     this.profile = profile; this.diag = diag;
-    for (const s of diag?.sources ?? []) if (!(s.name in this.layers.src)) this.layers.src[s.name] = true;
+    for (const s of diag?.sources ?? []) if (!this.layers.compact && !(s.name in this.layers.src)) this.layers.src[s.name] = true;
     if (first) { this.view = { v0: this.s0, v1: this.s1 }; this.cursor = null; }
     this.view = clampView(this.view, this.s0, this.s1);
     this.draw();
@@ -241,8 +241,8 @@ export class ElevationChart {
     const out = [`km ${de(arc / 1000, 3)}`];
     const e = d?.evidence;
     const review = p.sections?.find(s => i >= s.left && i <= s.right);
-    if (review) out.push(statusText[review.status]);
-    if (review && this.overlay && !this.slope) out.push("Anschlüsse · "+de((p.s0+review.left*p.ds)/1000,3)+"–"+de((p.s0+review.right*p.ds)/1000,3)+" km");
+    if (review && !this.overlay) out.push(statusText[review.status]);
+    if (!this.layers.compact && review && this.overlay && !this.slope) out.push("Anschlüsse · "+de((p.s0+review.left*p.ds)/1000,3)+"–"+de((p.s0+review.right*p.ds)/1000,3)+" km");
     if (this.pitch && e?.pitch) {
       const t = e.pitch;
       const val = (v: number | null) => v == null ? "–" : de(v, 1) + " Pp.";
@@ -251,6 +251,12 @@ export class ElevationChart {
     }
     const value = (z: number, grade: number) => `${de(z, 1)} m · ${grade >= 0.05 ? "+" : ""}${de(grade, 1)} %`;
     if ((this.overlay || this.layers.final) && Number.isFinite(p.z[i])) out.push(`${this.overlay ? "Vorschau" : "Berechnet"}: ${value(p.z[i], p.grade[i])}`);
+    if (this.overlay && i>=this.overlay.left && i<=this.overlay.right)
+      out.push("Bisher: "+value(this.overlay.savedZ[i],this.overlay.savedGrade[i]));
+    if (this.layers.compact) {
+      if (!Number.isFinite(p.z[i]) && p.reference) out.push("Vergleichs-GPX: "+value(p.reference.z[i],p.reference.grade[i]));
+      return out;
+    }
     const ref = p.reference;
     if (this.layers.reference && ref) out.push(`Vergleichs-GPX: ${Number.isFinite(ref.z[i]) ? value(ref.z[i], ref.grade[i]) : "–"}`);
     if (d) {
@@ -358,7 +364,7 @@ export class ElevationChart {
         if (!on && start >= 0) { const xa = X(this.s0 + (start - 0.5) * ds), xb = X(this.s0 + (i - 0.5) * ds); c.fillRect(xa, pl.y, Math.max(1.5, xb - xa), pl.h); start = -1; }
       }
     };
-    if (e && L.conflict) {
+    if (e && L.conflict && !(this.overlay && L.compact)) {
       const unresolved = e.conflict.slice();
       for (const section of p.sections ?? []) {
         if (["auto","manual","kept"].includes(section.status)) unresolved.fill(0, section.start, section.end+1);
@@ -368,7 +374,7 @@ export class ElevationChart {
     if (this.overlay) {
       const {left,right} = this.overlay;
       const a = X(this.s0+left*ds), b = X(this.s0+right*ds);
-      c.fillStyle = rgba(srcColour(0), .1);
+      c.fillStyle = rgba(token("--c-accent","#1d5fd6"), .07);
       c.fillRect(a,pl.y,b-a,pl.h);
     }
     if (d && L.filled && height) band(d.filled, token("--c-warn", "#a60"), 0.2);
@@ -414,8 +420,8 @@ export class ElevationChart {
       curve(rotation.far, srcColour(0), 1.5, [5, 3]);
     }
     if (height && d && L.p13) curve(d.z_p13, muted, 1.4, [6, 4]);
-    if (this.overlay) curve(this.overlay.saved, muted, 1.6, [4,4]);
-    if ((L.final || this.overlay) && !this.pitch) curve(values, text, 2.2, []);
+    if (this.overlay) curve(this.overlay.saved, muted, 2, [6,4]);
+    if ((L.final || this.overlay) && !this.pitch) curve(values, this.overlay ? token("--c-accent","#1d5fd6") : text, this.overlay ? 2.8 : 2.2, []);
     for (const {key, values: series} of extra) curve(series, srcColour(evidenceColours[key]), 1.9, [5, 3]);
     if (height && e?.samples && (L.accepted || L.rejected)) {
       const hit = srcColour(2), miss = srcColour(3);
@@ -448,7 +454,7 @@ export class ElevationChart {
     }
     const hint = token("--c-hint", "#6638cc");
     if (ref) curve(ref, hint, 2.2, [8, 4]);
-    if (this.overlay && height) {
+    if (this.overlay?.marks && height) {
       const {left,right,marks} = this.overlay;
       for (const mark of [{i:left,z:p.z[left],kind:"edge"},{i:right,z:p.z[right],kind:"edge"},...marks ?? []]) {
         const x = X(this.s0+mark.i*ds), y = Y(mark.z);

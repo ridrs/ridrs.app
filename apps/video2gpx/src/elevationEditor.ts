@@ -7,7 +7,7 @@ export const statusText = {
   manual: "Manuell korrigiert", kept: "Original beibehalten",
 };
 export const lineText = {
-  original: "Original", path: "Verbundene 3D-Straßenachse", lidar: "LiDAR-Ankerlinie",
+  relative: "LiDAR-Steigungsverlauf", original: "Original", path: "Verbundene 3D-Straßenachse", lidar: "LiDAR-Ankerlinie",
   curve: "Verbindungskurve", video: "Videoneigung", blend: "Kombination", underpass: "Unterführung",
   manual: "Eigene Ankerpunkte",
 };
@@ -18,6 +18,8 @@ export type Line = { kind: keyof typeof lineText; z: number[]; score: number };
 export interface Section {
   start: number; end: number; left: number; right: number; key: string; status: keyof typeof statusText;
   coverage: { video: number; lidar: number; path: boolean };
+  recommendation?: Line["kind"];
+  reason?: "relative" | "stable" | "coverage" | "structure" | "mismatch" | "uncertain" | "pitch";
   selected: Line["kind"]; lines: Line[]; draft?: State;
 }
 export interface Decision {
@@ -33,6 +35,20 @@ export function preview(base: ElevationSeries, left: number, patch: number[]): E
   const z = base.z.slice();
   for (let j = 0; j < patch.length; j++) z[left + j] = patch[j];
   return { ...base, z, grade: gradeSeries(z, base.ds) };
+}
+
+/** A preview is never a decision. A missing candidate cannot silently select the next line. */
+export function automaticPreview(base: ElevationSeries, section: Section) {
+  if (section.status === "manual" || section.status === "kept" || section.status === "auto") return null;
+  const {left, right, recommendation} = section;
+  const line = section.lines.find(c => c.kind === recommendation);
+  if (!line || line.kind === "original" || line.z.length !== right-left+1)
+    return {kind:"original" as const, view:base, peak:left};
+  const view = preview(base,left,line.z);
+  const change = (i: number) => Math.abs(view.z[i]-base.z[i]);
+  let peak = left;
+  for (let i=left+1; i<=right; i++) if (change(i)>change(peak)) peak=i;
+  return {kind:line.kind, view, peak};
 }
 
 // Endpoints stay fixed. Interior Hermite tangents use the harmonic mean of

@@ -46,3 +46,9 @@ Feature: Compare the Video2GPX result with the route hint
 
   Scenario: Return to unresolved conflicts after committing a correction
     Then Video2GPX skips automatic, manual and retained decisions in the open queue
+
+  Scenario: Preview a single automatic solution before accepting it
+    Then Video2GPX previews only the recommended line and exposes the largest change
+
+  Scenario: Decline an uncertain elevation change
+    Then Video2GPX recommends keeping the saved profile when a change has no support

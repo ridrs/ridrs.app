@@ -91,10 +91,75 @@ def apply(section, record):
 
 
 def _fit(y, ends):
-    return y + np.linspace(ends[0]-y[0], ends[1]-y[-1], len(y))
+    return y + np.linspace(ends[0]-y[0], ends[-1]-y[-1], len(y))
 
 
-def _candidates(z, evidence, left, right, path):
+def _relative_line(base, heights, mask, weights):
+    """Fit LiDAR increments, not its datum. The 5 m grid has two fixed road endpoints."""
+    n = len(base)
+    if (n < 7 or n > 301 or mask.mean() < .75 or
+            not (mask[:3].sum() >= 2 and mask[-3:].sum() >= 2) or min(weights[0],weights[-1]) < .5):
+        return None, "coverage"
+    # Weak returns within a continuous ramp can be bridged. A void or a step between
+    # levels must never be treated as a measured gradient.
+    if not np.isfinite(heights).all() or np.max(abs(np.diff(heights))) > .9:
+        return None, "mismatch"
+    # Do not let a single marginal endpoint veto an otherwise supported approach.
+    # Bridge a short internal hole only if the two ramps agree with its chord.
+    observed = heights.copy()
+    for a,b in road_axis._runs(~mask):
+        if b-a > 20 or np.count_nonzero(weights[a:b] < .2) > 4:
+            return None, "coverage"
+        if b-a > 4:
+            if a < 6 or b+5 >= n:
+                return None, "coverage"
+            chord = (heights[b]-heights[a-1])/(b-a+1)
+            approach = (heights[a-1]-heights[a-6])/5
+            exit_grade = (heights[b+5]-heights[b])/5
+            if max(abs(approach-chord),abs(exit_grade-chord)) > .075:
+                return None, "mismatch"
+            observed[a:b] = np.linspace(heights[a-1],heights[b],b-a+2)[1:-1]
+    delta = observed-observed[0]
+    span = (n-1)*5
+    drift = (base[-1]-base[0])-delta[-1]
+    if abs(drift) > min(2., max(.45, .009*span)):
+        return None, "mismatch"
+    # The boundary correction is a linear trend. Solve for deviations around
+    # that trend using short, medium and long increments and weak curvature damping.
+    ref = base[0]+delta+np.linspace(0.,drift,n)
+    eye = np.eye(n)
+    rows, targets = [], []
+    for k in (1, 5, 10):
+        if k >= n:
+            continue
+        w = np.sqrt(np.minimum(weights[:-k],weights[k:])) / np.sqrt(k)
+        w *= np.where(mask[:-k] & mask[k:],1.,.15)
+        rows.append((eye[k:]-eye[:-k])*w[:,None])
+        targets.append((delta[k:]-delta[:-k])*w)
+    rows.extend([np.diff(eye,2,axis=0)*1.5,eye*.12])
+    targets.extend([np.zeros(n-2),ref*.12])
+    matrix = np.vstack(rows)
+    interior = matrix[:,1:-1]
+    rhs = np.concatenate(targets)-matrix[:,0]*base[0]-matrix[:,-1]*base[-1]
+    y = np.r_[base[0],np.linalg.solve(interior.T@interior,interior.T@rhs),base[-1]]
+    if not _valid(y) or not _valid(y.round(1)):
+        return None, "mismatch"
+    return y, "relative"
+
+
+def _grade_loss(y, heights, mask):
+    """Mean bounded grade disagreement in 25 and 50 m windows with measured endpoints."""
+    losses = []
+    for k in (5,10):
+        valid = mask[k:] & mask[:-k]
+        if valid.any():
+            residual = y-heights
+            error = abs(residual[k:]-residual[:-k])[valid]*20/k
+            losses.append(np.minimum(1.,error/5).mean())
+    return float(np.mean(losses)) if losses else None
+
+
+def _candidates(z, evidence, left, right, path, protected=False):
     """Score only observed evidence. Pitch constrains relative curvature, never the absolute level."""
     sl = slice(left, right+1)
     original = z[sl].copy()
@@ -120,9 +185,14 @@ def _candidates(z, evidence, left, right, path):
         lines["path"] = _fit(gaussian_filter1d(path, 1), base)
     anchors = evidence.get("lidar")
     mask = np.zeros(n, bool)
+    reason = "structure" if protected else "coverage"
     if anchors is not None:
         heights = anchors[sl]
         mask = np.isfinite(heights) & (evidence["support"][sl] >= .6)
+        if not protected:
+            relative, reason = _relative_line(base, heights, mask, evidence["support"][sl])
+            if relative is not None:
+                lines["relative"] = relative
         indices = np.flatnonzero(mask)
         if len(indices) >= 3 and mask.mean() >= .4:
             y = np.interp(x, indices, heights[indices])
@@ -167,7 +237,13 @@ def _candidates(z, evidence, left, right, path):
         join = abs(g[0]-incoming)+abs(g[-1]-outgoing)
         penalties = [(1., min(1.,join/.6)), (1., min(1.,abs(np.diff(g)).sum()/(.6+n*.03)))]
         if mask.any():
-            penalties.append((4*mask.mean(), np.minimum(1, abs(y[mask]-heights[mask])/2).mean()))
+            # Estimate the offset at the approaches, not from the disputed interior.
+            offset = np.median((base-heights)[indices[[0,-1]]])
+            level_error = abs(y[mask]-heights[mask]-offset)
+            penalties.append((mask.mean(), np.minimum(1,level_error/2).mean()))
+            grade = _grade_loss(y,heights,mask)
+            if grade is not None:
+                penalties.append((7*mask.mean(),grade))
         if path is not None:
             penalties.append((2., np.minimum(1, abs(y-path)/2).mean()))
         valid = good & (x+i>=10) & (x+i+10<len(context))
@@ -183,6 +259,8 @@ def _candidates(z, evidence, left, right, path):
     choices, errors = [], {}
     for kind, values in lines.items():
         values = values.round(1)
+        # Keep half-decimetre ties identical across weighted blends and the exported profile.
+        values[[0,-1]] = base[[0,-1]].round(1)
         if kind != "original" and not _valid(values):
             continue
         score, errors[kind] = evaluate(values)
@@ -196,7 +274,21 @@ def _candidates(z, evidence, left, right, path):
                  errors["original"] - errors[best["kind"]] >= 2)
     corroborated = (mask.mean() >= .75 and np.mean(abs(np.array(best["z"])[mask]-heights[mask])) < .7
                     and (agreement or (path is not None and np.max(abs(best["z"]-path)) < .8)))
-    return choices, best, bool(clear and corroborated), dict(video=int(good.sum()), lidar=int(mask.sum()), path=path is not None)
+    # Only recommend a material change in shape. Scores on short or nearly flat
+    # pieces can differ by a few points due to decimetre rounding alone.
+    if "relative" in lines:
+        proposal = next(c for c in choices if c["kind"]=="relative")
+        before = _grade_loss(original,heights,mask)
+        after = _grade_loss(lines["relative"],heights,mask)
+        if max(abs(lines["relative"]-original)) < .5:
+            reason = "stable"
+        elif (errors["relative"] > errors["original"]+1.5 and good.sum() >= 3):
+            reason = "pitch"
+        elif (before is None or after is None or before-after < .15 or
+              proposal["score"] < 60 or proposal["score"]-choices[0]["score"] < 6):
+            reason = "uncertain"
+    coverage = dict(video=int(good.sum()), lidar=int(mask.sum()), path=path is not None)
+    return choices, best, bool(clear and corroborated), coverage, reason
 
 
 def resolve(z, evidence, xy, protected, *, records=None, axes=None, route=None):
@@ -243,23 +335,23 @@ def resolve(z, evidence, xy, protected, *, records=None, axes=None, route=None):
             chain = road_axis.connected_path(route[sl],axes[1],axes[2],z[[l,r]])
             if chain is not None:
                 path = chain[:,2]
-        choices,best,clear,coverage = _candidates(z,evidence,l,r,path)
+        blocked = protected[sl].any() or (evidence["conflict"][sl] & 4).any()
+        choices,best,clear,coverage,reason = _candidates(z,evidence,l,r,path,blocked)
         change = np.max(abs(np.subtract(best["z"],choices[0]["z"])))
-        # A low-scoring winner can simply be the least bad line across a large gap.
-        proposal = (best["kind"]!="original" and change >= .2 and best["score"] >= 55
-                    and best["score"] >= choices[0]["score"]+5 and any(coverage.values()))
-        status = "proposed" if proposal else "open"
+        recommendation = "relative" if reason=="relative" else "original"
+        status = "proposed" if recommendation!="original" else "open"
         selected = "original"
         if any(c["kind"]=="underpass" for c in choices):
             status,selected = "auto","underpass"
-        elif (clear and change >= 1 and not protected[sl].any() and r-l <= 60
+        elif (clear and reason=="relative" and best["kind"]!="relative" and change >= 1 and not blocked and r-l <= 60
               and min(evidence["confidence"][l],evidence["confidence"][r]) >= 1
-              and not (flags[sl] & 4).any()):
+              and not (evidence["conflict"][sl] & 4).any()):
             status,selected = "auto",best["kind"]
             result[sl] = best["z"]
         shape = _key(xy,l,r)
         key = record["key"] if record else f"{l}:{shape}"
         row = dict(start=start,end=end,left=l,right=r,key=key,lines=choices,coverage=coverage,
+                   recommendation=recommendation,reason=reason,
                    shape=shape,first=np.rint(xy[l]*1e7).astype(int).tolist(),
                    initial=dict(status=status, selected=selected), status=status, selected=selected)
         if record:

@@ -52,6 +52,8 @@ When [local terrain and structure data](../../apps/video2gpx/docs/ELEVATION_STRA
 
 In [the conflict editor](../../apps/video2gpx/docs/ELEVATION_STRATEGY.md#resolving-disagreements), compare proposed lines or set your own anchors. Height and grade update together. Only saved choices affect the export. The queue distinguishes open cases, proposals, automatic corrections, manual corrections and deliberately retained originals. You can reopen a resolved section at any time.
 
+Select a disputed stretch and use “Automatisch lösen” to preview one proposed profile. The dashed line is the saved profile. Confirm with “Übernehmen”, keep the original or discard the preview. Measurement layers, scores and manual controls are available on demand. A constant vertical offset alone should not change the ride.
+
 Under **Ergebnis → Höhe**, the elevation and grade charts share a distance axis. Zoom or point at either chart to compare the same stretch. Click to seek the video. The grade is the change in height over 50 m as a percentage, positive uphill and negative downhill.
 
 At a short mapped bridge the calculator can keep the approach level and start a climb at the exit, or preserve an incline across the deck. It needs regional terrain data near both ends. Where the ground is too uncertain, the regular profile stays in place. Open **Ergebnis → Höhe** to refresh an older profile before exporting again ([ADR 0188](../decisions/0188-video2gpx-bridge-grades.md)).

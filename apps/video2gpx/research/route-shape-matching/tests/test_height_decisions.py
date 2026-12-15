@@ -88,3 +88,70 @@ def test_save_reset_and_stale_editor_on_current_profile(tmp_path, monkeypatch):
     assert jload(dest)==saved
     X.elevation_profile(out,dest,tmp_path,dict(decision,revision=saved["revision"],kind="reset"))
     assert jload(dest)["z"]==p["z"] and h.read(out)=={}
+
+
+def test_relative_grade_proposal_is_invariant_to_lidar_datum_and_needs_acceptance():
+    z,e,xy,protected=example()
+    del e["pitch"]
+    variants = []
+    for offset in (-4., 0., 8.):
+        e["lidar"][:] = 50+offset
+        out,[r],_ = h.resolve(z,e,xy,protected)
+        assert r["recommendation"]=="relative" and r["status"]=="proposed"
+        assert np.array_equal(out,z)
+        line = next(c for c in r["lines"] if c["kind"]=="relative")
+        assert line["z"][0]==line["z"][-1]==50
+        assert line["z"][40-r["left"]]==50 and line["score"]>=75
+        variants.append(line["z"])
+    assert variants[0]==variants[1]==variants[2]
+
+
+def test_constant_offset_is_not_a_bump_and_missing_support_cannot_erase_a_crest():
+    z,e,xy,protected=example()
+    del e["pitch"]
+    for why in ("level","gap","structure","jump","sparse","drift"):
+        e["support"][:] = 1
+        e["lidar"][:] = 50
+        protected[:] = False
+        if why=="level":
+            e["lidar"][:] = z+6
+        if why=="gap":
+            e["lidar"][36:46] = np.nan
+        if why=="structure":
+            protected[40]=True
+        if why=="jump":
+            e["lidar"][40:]+=5
+        if why=="sparse":
+            e["support"][28:54]=.1
+        if why=="drift":
+            e["lidar"][:] += np.arange(len(z))*.05
+        out,[r],_ = h.resolve(z,e,xy,protected)
+        assert r["recommendation"]=="original",why
+        assert np.array_equal(out,z)
+
+
+def test_offset_correction_preserves_a_real_valley_and_can_be_reversed():
+    z,e,xy,protected=example()
+    del e["pitch"]
+    valley = -2*np.sin(np.linspace(0,np.pi,len(z)))**2
+    z+=valley
+    e["lidar"][:]=54+valley
+    _,[r],_=h.resolve(z,e,xy,protected)
+    assert r["recommendation"]=="relative"
+    p=dict(sections=[r],revision="t")
+    rec=h.decide(p,{},dict(revision="t",key=r["key"],kind="relative"))
+    out,[saved],_=h.resolve(z,e,xy,protected,records=rec)
+    assert abs(out[40]-48)<.15 and saved["status"]=="manual"
+    assert h.apply(saved,None)==r["lines"][0]["z"]
+
+
+
+def test_unequal_endpoints_are_fixed_for_every_variant():
+    z,e,xy,protected=example()
+    z += np.arange(len(z))*.25
+    e["lidar"]+=np.arange(len(z))*.25+4
+    _,[r],_=h.resolve(z,e,xy,protected)
+    ends=z[[r["left"],r["right"]]].round(1)
+    assert ends[1]>ends[0]+5
+    for line in r["lines"]:
+        assert [line["z"][0],line["z"][-1]] == ends.tolist(), line["kind"]

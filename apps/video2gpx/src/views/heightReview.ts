@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { E, chartSeries, saveDecision } from "../elevation";
 import type { ElevationChart } from "../elevationChart";
-import { Draft, preview, lineText, statusText, type Decision, type Section } from "../elevationEditor";
+import { Draft, automaticPreview, type Line, preview, lineText, statusText, type Decision, type Section } from "../elevationEditor";
 import { de } from "../elevationStats";
 import { el } from "../util";
-import { btn, chip } from "../ui/components";
+import { btn } from "../ui/components";
 
 export class HeightReview {
   readonly el = el("section", { class:"height-review stack-s", hidden:true, "aria-label":"Konflikt lösen" });
   section?: Section;
+  private advanced = false;
+  private automatic: ReturnType<typeof automaticPreview> = null;
   private choice: Decision["kind"] | "saved" = "saved";
   private draft?: Draft;
   private station = 0;
@@ -20,6 +22,8 @@ export class HeightReview {
 
   open(s?: Section) {
     this.section = s;
+    this.advanced = false;
+    this.automatic = null;
     this.choice = "saved";
     this.message = "";
     this.draft = undefined;
@@ -47,7 +51,17 @@ export class HeightReview {
     this.select(this.station);
   }
 
-  private change(kind: typeof this.choice) {
+  solve() {
+    const base=chartSeries();
+    if (!base || !this.section || this.busy) return;
+    const proposal=automaticPreview(base,this.section);
+    if (!proposal) return;
+    this.advanced=false;
+    this.change(proposal.kind,proposal);
+  }
+
+  private change(kind: typeof this.choice, proposal: ReturnType<typeof automaticPreview> = null) {
+    this.automatic = proposal;
     this.choice = kind;
     this.message = "";
     if (kind === "manual" && !this.draft) {
@@ -69,12 +83,13 @@ export class HeightReview {
     const manual = this.choice==="manual";
     const draft = temporary ?? this.draft;
     const patch = manual ? draft!.values() : s.lines.find(c => c.kind===this.choice)?.z;
-    const view = patch ? preview(base,left,patch) : base;
+    const view = this.automatic?.view ?? (patch ? preview(base,left,patch) : base);
     const steep = patch?.some((h,i) => i>0 && Math.abs(h-patch[i-1]) > .900001);
     this.apply.disabled = this.busy || !!steep || !patch || this.choice==="original";
     this.note.textContent = this.busy ? "Profil wird gespeichert …" : this.message ||
       (steep ? "Zu steil. Zwischen zwei Punkten sind höchstens 18 % erlaubt." :
-       patch ? "Vorschau · Gespeichertes Profil grau gestrichelt" : "Gespeichertes Profil");
+       "");
+    this.note.hidden = !this.note.textContent;
     const edit = manual && !this.busy ? {
       marks: draft!.state.points.map(p => ({...p, i:p.i+left})),
       select: (i: number) => this.select(i),
@@ -88,8 +103,10 @@ export class HeightReview {
         }
       },
     } : {};
-    this.chart.overlay = { left,right,saved:base.z,...edit };
-    this.slope.overlay = { left,right,saved:base.grade };
+    const comparing = !!patch && !(this.automatic && this.choice==="original");
+    const context = {left,right,savedZ:base.z,savedGrade:base.grade};
+    this.chart.overlay = comparing ? { ...context,saved:base.z,...edit } : null;
+    this.slope.overlay = comparing ? { ...context,saved:base.grade } : null;
     this.chart.setData(view,E.diag);
     this.slope.setData(view,E.diag);
   }
@@ -157,36 +174,69 @@ export class HeightReview {
 
   private render() {
     const s = this.section!;
-    const choices = el("div",{class:"review-choices",role:"group","aria-label":"Höhenverlauf wählen"});
-    const option = (kind:typeof this.choice,label:string,score?:number) => {
-      const button = el("button",{type:"button",class:"review-choice","aria-pressed":String(this.choice===kind),
-        onclick:()=>{this.change(kind); this.el.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus({preventScroll:true});}},
-        label,score==null?null:el("strong",{class:"tnum"},String(score)));
-      choices.append(button);
+    const pending = s.status==="open" || s.status==="proposed";
+    const auto = this.automatic;
+    const active = this.choice!=="saved";
+    const keep = this.choice==="original";
+    const reason = {
+      stable: "Die Steigung passt bereits. Ein Höhenversatz allein ist kein Grund für eine Änderung.",
+      coverage: "Es fehlen verlässliche Messpunkte für einen durchgehenden Verlauf.",
+      structure: "Hier können sich Straßen auf verschiedenen Ebenen kreuzen.",
+      mismatch: "Die Höhenunterschiede passen nicht zu den Anschlüssen.",
+      uncertain: "Keine andere Linie passt deutlich besser zu den Messungen.",
+      pitch: "Die Videoneigung widerspricht der vorgeschlagenen Änderung.",
+      relative: "Die Steigung folgt den LiDAR-Messungen. Beide Anschlusshöhen bleiben fest.",
     };
-    const ranked = [...s.lines].sort((a,b)=>b.score-a.score);
-    for (const c of ranked) option(c.kind,lineText[c.kind],c.score);
-    if (s.right-s.left>=2) option("manual","Manuell bearbeiten");
-    const counts = s.coverage;
-    const total = s.right-s.left+1;
-    const evidence = counts ? "LiDAR "+counts.lidar+"/"+total+" · Video "+counts.video+"/"+total+" Rasterpunkte" +
-      (counts.path ? " · Verbundene Achse" : "") : "";
+    const title = auto ? keep ? "Empfehlung · Profil beibehalten" : "Vorschau · Korrigiertes Profil"
+      : active ? keep ? "Vorschau · Original" : "Vorschau · "+lineText[this.choice as Line["kind"]]
+      : pending ? "Konflikt lösen" : statusText[s.status];
+    const hint = auto ? reason[s.reason ?? "uncertain"]
+      : active ? "Die Vorschau ändert den Export erst nach dem Speichern."
+      : pending ? "Die automatische Lösung zeigt zuerst eine Vorschau." : "Aktiv · "+lineText[s.selected];
+    const summary = el("div",{class:"stack-xs"},
+      el("h3",{},title), el("span",{class:"small muted"},hint));
+    const actions = el("div",{class:"row wrap"});
+    if (!active && pending) actions.append(btn("Automatisch lösen",()=>this.solve(),{kind:"primary",size:"sm"}));
+    if (active) {
+      actions.append(keep ? btn("Original behalten",()=>void this.save("original"),{kind:"primary",size:"sm"}) : this.apply,
+        btn("Vorschau schließen",()=>{ this.advanced=false; this.change("saved"); },{size:"sm"}));
+    }
+    if (!active && (s.status==="manual" || s.status==="kept"))
+      actions.append(btn("Entscheidung zurücksetzen",()=>void this.save("reset"),{size:"sm"}));
+    actions.append(btn(this.advanced ? "Optionen schließen" : "Weitere Optionen",()=>{
+      this.advanced=!this.advanced;
+      if (!this.advanced && this.choice==="manual") this.change("saved");
+      else { this.render(); this.draw(); }
+    },{size:"sm",kind:"ghost",attrs:{"aria-expanded":String(this.advanced)}}));
     const body = el("fieldset",{class:"stack-s",disabled:this.busy},
-      el("div",{class:"row wrap between"},
-        el("div",{class:"row wrap"},el("h3",{},"Konflikt lösen"),chip(statusText[s.status],
-          ({auto:"ok",manual:"accent",open:"bad",proposed:"warn",kept:""})[s.status]),
-          el("span",{class:"small"},"Aktiv · "+lineText[s.selected])),
-        el("span",{class:"small muted",title:"Vergleicht Messpunkte, Video, Steigungswechsel und Anschlüsse."},"Übereinstimmung · 0 bis 100 Punkte")),
-      choices,
-      el("div",{class:"small muted"},evidence,
-        s.status==="open" ? " · Keine eindeutige Empfehlung" :
-        s.status==="proposed" ? " · Vorschlag: "+lineText[ranked[0].kind] : ""),
-      this.choice==="manual" ? this.controls(s) : null,
-      el("div",{class:"row wrap"}, this.apply,
-        btn("Original behalten",()=>void this.save("original"),{size:"sm"}),
-        btn("Vorschau schließen",()=>this.change("saved"),{size:"sm",disabled:this.choice==="saved"}),
-        (s.status==="manual" || s.status==="kept") && btn("Entscheidung zurücksetzen",()=>void this.save("reset"),{size:"sm"}),
-        this.note));
+      el("div",{class:"row wrap between"},summary,actions));
+    if (active && !(keep && auto)) {
+      const row = el("div",{class:"row wrap small review-key"},
+        el("span",{class:"row"},el("i",{class:"elev-sw line dash"}),"Bisher"),
+        el("span",{class:"row"},el("i",{class:"elev-sw line thick",style:"border-color:var(--c-accent)"}),"Vorschau"));
+      const base = chartSeries();
+      if (auto && base) {
+        const {peak:i,view} = auto;
+        row.append(el("span",{class:"tnum"},"Größte Höhenänderung bei km "+de((base.s0+base.ds*i)/1000,3)+
+          " · "+de(base.z[i],1)+" → "+de(view.z[i],1)+" m"));
+      }
+      body.append(row);
+    }
+    if (this.advanced) {
+      const choices = el("div",{class:"review-choices",role:"group","aria-label":"Höhenverlauf wählen"});
+      const option = (kind:Line["kind"],score?:number) => {
+        choices.append(el("button",{type:"button",class:"review-choice","aria-pressed":String(this.choice===kind),
+          onclick:()=>{this.change(kind); this.el.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus({preventScroll:true});}},
+          kind==="manual"?"Manuell bearbeiten":lineText[kind],score==null?null:el("strong",{class:"tnum"},String(score))));
+      };
+      for (const c of [...s.lines].sort((a,b)=>b.score-a.score)) option(c.kind,c.score);
+      if (s.right-s.left>=2) option("manual");
+      const counts=s.coverage,total=s.right-s.left+1;
+      body.append(el("div",{class:"small muted"},"Übereinstimmung in Punkten von 100"+
+        (counts ? " · LiDAR "+counts.lidar+"/"+total+" · Video "+counts.video+"/"+total+" Rasterpunkte" : "")),choices);
+      if (this.choice==="manual") body.append(this.controls(s));
+    }
+    body.append(this.note);
     this.el.replaceChildren(body);
   }
 }

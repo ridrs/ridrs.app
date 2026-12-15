@@ -246,6 +246,9 @@
 .an-item { padding: var(--sp-2) 0; border-bottom: 1px solid var(--c-border); display: flex; flex-direction: column; gap: var(--sp-1); }
 .an-causes { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 2px; }
 
+.review-nav:has(select[hidden]) { display:none; }
+.review-nav select { max-width: 100%; }
+.review-key { gap: var(--sp-4); }
 .height-review { padding: var(--sp-3); background: var(--c-surface-2); border-radius: var(--r-2); }
 .height-review fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 .height-review input { width: 7em; }

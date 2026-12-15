@@ -209,5 +209,6 @@ How the decisions fit together, phase by phase and workstream by workstream: [ho
 | 0190 | [Use local 3D road axes in Video2GPX](0190-video2gpx-road-axes.md) | proposed |
 | 0191 | [Verify road elevations with connected paths, LiDAR and video](0191-video2gpx-elevation-evidence.md) | proposed |
 | 0192 | [Resolve disputed elevations on the shared route grid](0192-video2gpx-elevation-decisions.md) | proposed |
+| 0193 | [Preview grade-based elevation decisions](0193-preview-grade-based-elevation-decisions.md) | proposed |
 
 ★ The number is used twice; see above.

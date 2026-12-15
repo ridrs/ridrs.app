@@ -23,6 +23,7 @@ let rotation: ElevationChart, rotationBox: HTMLElement, review: HTMLButtonElemen
 let editor: HeightReview;
 let reviewIndex = -1;
 let reviewList: HTMLSelectElement;
+let details: HTMLDetailsElement, quick: HTMLButtonElement;
 let playhead: number | null = null;
 let displayed: ReturnType<typeof chartSeries> = null;
 let layers: Layers = { ...DEFAULT_LAYERS, src: {} };
@@ -71,7 +72,7 @@ export function mountElevation(mainEl: HTMLElement) {
       },
       onClick: (arc) => {
         const p = displayed;
-        if (p && !reviewList.disabled && layers.conflict) {
+        if (p && !reviewList.disabled && (!details.open || layers.conflict)) {
           const i = Math.round((arc-p.s0)/p.ds);
           const hit = p.sections?.find(s => i>=s.start && i<=s.end && (s.status==="open" || s.status==="proposed"));
           if (hit && editor.section?.key!==hit.key) { inspectWarning(hit.start); return; }
@@ -87,7 +88,7 @@ export function mountElevation(mainEl: HTMLElement) {
   editor = new HeightReview(chart,slope);
   reviewNote = el("span", { class: "small", "aria-live": "polite" });
   reviewList = el("select", { "aria-label": "Verdächtige Stelle auswählen" });
-  const inspectWarning = (start: number) => {
+  const inspectWarning = (start: number, automatic = false) => {
     const d = E.diag;
     if (!d?.evidence) return;
     const flags = d.evidence.conflict;
@@ -101,15 +102,22 @@ export function mountElevation(mainEl: HTMLElement) {
     reviewIndex = i;
     const arc = d.s0 + d.ds * i;
     editor.open(section);
+    if (automatic) editor.solve();
+    quick.hidden = !!section;
     const left = section ? d.s0 + section.left*d.ds - 40 : arc-100;
     const right = section ? d.s0 + section.right*d.ds + 40 : arc+100;
-    chart.setView(viewFor(left,right,chart.s0,chart.s1));
+    chart.setView(viewFor(left,right,chart.s0,chart.s1,.15));
     seekToArc(arc);
-    chart.inspect(arc);
-    reviewNote.textContent = "km " + de(arc / 1000, 3) + " · " + (conflictText(d.evidence.conflict[i]) || "Gespeicherte Entscheidung");
+    if (!section) chart.inspect(arc);
+    reviewNote.textContent = section ? "" : "km " + de(arc / 1000, 3) + " · " + (conflictText(d.evidence.conflict[i]) || "Gespeicherte Entscheidung");
   };
   reviewList.onchange = () => { if (reviewList.value) inspectWarning(Number(reviewList.value)); };
-  review = btn("Nächste verdächtige Stelle", () => {
+  quick = btn("Automatisch lösen", () => {
+    const sections = E.profile?.sections ?? [];
+    const first = sections.find(s=>s.status==="proposed") ?? sections.find(s=>s.status==="open");
+    if (first) inspectWarning(first.start,true);
+  }, {kind:"primary",size:"sm"});
+  review = btn("Nächste Prüfstelle", () => {
     const d = E.diag;
     if (!d?.evidence) return;
     const after = reviewIndex < 0 && playhead !== null ? Math.floor((playhead - d.s0) / d.ds) : reviewIndex;
@@ -128,10 +136,13 @@ export function mountElevation(mainEl: HTMLElement) {
       el("span", { class: "small muted" }, "Über 50 m · positive Werte bergauf, negative bergab")),
     slope.el);
   emptyEl = el("div", { class: "elev-empty", hidden: true });
+  details = disclosure("Messdaten und Vergleich",legendEl);
+  details.ontoggle = () => applyLayers();
   chartBox = el("section", { class: "panel stack", "aria-labelledby": "elev-chart-h" },
     el("div", { class: "row wrap between" }, el("h2", { id: "elev-chart-h" }, "Höhenprofil der Strecke"),
       el("div", { class: "row" }, rangeEl, zoomOut, zoomIn, zoomAll)),
-    el("div", { class: "elev-chartwrap" }, chart.el, emptyEl), legendEl, el("div", {class:"row wrap"}, reviewList, review, reviewNote), editor.el, slopeBox, rotationBox,
+    el("div", {class:"row wrap review-nav"}, reviewList, quick, review, reviewNote),
+    el("div", { class: "elev-chartwrap" }, chart.el, emptyEl), editor.el, slopeBox, details, rotationBox,
     el("div", { class: "row wrap between" },
       el("span", { class: "small muted" }, "Klick springt im Video · Mausrad zoomt · Ziehen verschiebt"),
       disclosure("Hilfe zum Diagramm",
@@ -141,7 +152,9 @@ export function mountElevation(mainEl: HTMLElement) {
   attrBox = el("section", { class: "panel stack-s", "aria-labelledby": "elev-attr-h" });
 
   // Status bar + chart first right under video+map, then conspicuous stretches + figures, then sources table!
-  root.append(topBox, notes, chartBox, el("div", { class: "elev-bottom" }, stretchBox, figBox), srcBox, attrBox);
+  root.append(topBox, notes, chartBox,
+    disclosure("Kennzahlen und auffällige Stellen", el("div", { class: "elev-bottom" }, stretchBox, figBox)),
+    disclosure("Höhendaten und Quellen",srcBox,attrBox));
   mainEl.append(root);
 
   bus.on("stage", (s: string | null, sub: string | null) => {
@@ -357,16 +370,26 @@ function renderChart() {
     if (keep) {
       reviewList.value=String(keep.start);
       reviewIndex=keep.start;
-      reviewNote.textContent=statusText[keep.status];
+      reviewNote.textContent="";
     }
   } else if (editor.section) editor.draw();
+  quick.hidden = review.hidden || !pending || !!editor.section;
+  quick.disabled = review.disabled;
+  if (!editor.section && sections.length)
+    reviewNote.textContent = pending ? "Markierte Abschnitte prüfen · Vorschau vor dem Speichern" : "Alle Prüfstellen bearbeitet";
+  details.hidden = !p || (!E.diag && !p.reference);
   applyLayers();
   syncZoom();
   renderLegend();
 }
 
 function applyLayers() {
-  const visible = displayed?.reference && !E.profile ? { ...layers, reference: true } : layers;
+  for (const s of E.diag?.sources ?? []) layers.src[s.name] ??= true;
+  const visible: Layers = details.open
+    ? displayed?.reference && !E.profile ? { ...layers, reference: true } : layers
+    : { ...DEFAULT_LAYERS, compact:true, src:{}, reference:!E.profile, p13:false, confidence:false,
+        tunnel:false, filled:false, rug:false, grade:false };
+  if (!details.open && displayed?.reference && !E.profile) reviewNote.textContent="Nur Vergleichs-GPX";
   chart.setLayers(visible); slope.setLayers(visible);
   rotationBox.hidden = !displayed || !visible.pitch || !E.diag?.evidence?.pitch;
   rotation.setLayers(visible);

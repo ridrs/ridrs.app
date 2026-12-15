@@ -165,3 +165,31 @@ Then('Video2GPX skips automatic, manual and retained decisions in the open queue
   assert.equal(nextOpen(sections, 4), 3);
   assert.equal(nextOpen(sections.slice(0, 3), 0), null);
 });
+
+Then('Video2GPX previews only the recommended line and exposes the largest change', async () => {
+  const { automaticPreview } = await editor();
+  const base = { z: [10, 10, 11, 10, 10], grade: [0, 0, 0, 0, 0], ds: 5 };
+  const proposal = automaticPreview(base, {
+    left: 1,
+    right: 3,
+    recommendation: 'relative',
+    lines: [
+      { kind: 'original', z: [10, 11, 10] },
+      { kind: 'relative', z: [10, 10, 10] },
+    ],
+  });
+  assert.equal(proposal.kind, 'relative');
+  assert.equal(proposal.peak, 2);
+  assert.deepEqual(proposal.view.z, [10, 10, 10, 10, 10]);
+  assert.equal(base.z[2], 11);
+});
+
+Then('Video2GPX recommends keeping the saved profile when a change has no support', async () => {
+  const { automaticPreview } = await editor();
+  const base = { z: [10, 11, 10], ds: 5 };
+  const lines = [{ kind: 'curve', score: 99, z: [10, 10, 10] }];
+  const section = { left: 0, right: 2, recommendation: 'original', lines };
+  assert.equal(automaticPreview(base, section).kind, 'original');
+  assert.equal(automaticPreview(base, section).view, base);
+  assert.equal(automaticPreview(base, { ...section, status: 'manual' }), null);
+});
