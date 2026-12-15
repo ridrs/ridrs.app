@@ -56,3 +56,9 @@ Feature: Compare the Video2GPX result with the route hint
   Scenario: Compare a ride without opening all the measurement layers
     Then the compact Video2GPX charts show the GPX and confidence but hide raw measurements
     And the compact Video2GPX charts remember road and LiDAR choices across detail changes
+
+  Scenario: Review low confidence elevation decisions without a fixed count
+    Then Video2GPX shows the least confident decisions first on short and long routes
+
+  Scenario: Leave already resolved elevation decisions out of the review
+    Then confident corrections and saved choices require no Video2GPX action

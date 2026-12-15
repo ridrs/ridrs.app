@@ -5,10 +5,10 @@ import { ElevationChart, GRADE_TOKENS, evidenceColours, srcColour } from "../ele
 import { chartLayers, DEFAULT_LAYERS, type Layers } from "../elevationLayers";
 import { GRADE_LABEL, de, maxGrade, nextConflict, conflictText, steepStretches, topDifferences, viewFor, type Stretch } from "../elevationStats";
 import { HeightReview } from "./heightReview";
-import { nextOpen, statusText } from "../elevationEditor";
+import { needsReview, nextOpen, reviewQueue, statusText } from "../elevationEditor";
 import { mapMarks } from "../mapPanel";
 import { S, bus } from "../state";
-import { banner, btn, chip, disclosure, iconBtn, progressBar, toneIcon } from "../ui/components";
+import { banner, btn, chip, disclosure, iconBtn, progressBar, setBtnLabel, toneIcon } from "../ui/components";
 import { icon } from "../ui/icons";
 import { el, fmtBytes, pointAt, pointAtArc } from "../util";
 import { getPlayer } from "../videoPanel";
@@ -24,7 +24,8 @@ let rotation: ElevationChart, rotationBox: HTMLElement, review: HTMLButtonElemen
 let editor: HeightReview;
 let reviewIndex = -1;
 let reviewList: HTMLSelectElement;
-let details: HTMLDetailsElement, quick: HTMLButtonElement, comparisons: HTMLElement;
+let details: HTMLDetailsElement, comparisons: HTMLElement;
+let navigation: HTMLElement, showAll: HTMLInputElement, filterLabel: HTMLElement;
 let playhead: number | null = null;
 let displayed: ReturnType<typeof chartSeries> = null;
 let layers: Layers = { ...DEFAULT_LAYERS, src: {} };
@@ -76,7 +77,7 @@ export function mountElevation(mainEl: HTMLElement) {
         const p = displayed;
         if (p && !reviewList.disabled && (!details.open || layers.conflict)) {
           const i = Math.round((arc-p.s0)/p.ds);
-          const hit = p.sections?.find(s => i>=s.start && i<=s.end && (s.status==="open" || s.status==="proposed"));
+          const hit = p.sections?.find(s => i>=s.start && i<=s.end && needsReview(s));
           if (hit && editor.section?.key!==hit.key) { inspectWarning(hit.start); return; }
         }
         seekToArc(arc);
@@ -87,10 +88,21 @@ export function mountElevation(mainEl: HTMLElement) {
   chart = makeChart(false);
   slope = makeChart(true);
   rotation = makeChart(true, true);
-  editor = new HeightReview(chart,slope);
+  editor = new HeightReview(chart,slope,()=>{
+    if (!root.hidden && !showAll.checked) {
+      const first = reviewQueue(E.profile?.sections ?? [])[0];
+      if (first) inspectWarning(first.start);
+    }
+  });
   reviewNote = el("span", { class: "small", "aria-live": "polite" });
   reviewList = el("select", { "aria-label": "Verdächtige Stelle auswählen" });
-  const inspectWarning = (start: number, automatic = false) => {
+  showAll = el("input",{type:"checkbox",onchange:()=>{
+    previousEvidence = undefined;
+    editor.open();
+    renderChart();
+  }});
+  filterLabel = el("label",{class:"check small"},showAll,"Alle Stellen anzeigen");
+  const inspectWarning = (start: number) => {
     const d = E.diag;
     if (!d?.evidence) return;
     const flags = d.evidence.conflict;
@@ -104,8 +116,11 @@ export function mountElevation(mainEl: HTMLElement) {
     reviewIndex = i;
     const arc = d.s0 + d.ds * i;
     editor.open(section);
-    if (automatic) editor.solve();
-    quick.hidden = !!section;
+    if (!showAll.checked && section) {
+      setBtnLabel(review,"Nächste unsichere Stelle");
+      review.hidden = reviewList.options.length <= 2;
+    }
+    if (section?.alternative) editor.compareAlternative();
     const left = section ? d.s0 + section.left*d.ds - 40 : arc-100;
     const right = section ? d.s0 + section.right*d.ds + 40 : arc+100;
     chart.setView(viewFor(left,right,chart.s0,chart.s1,.15));
@@ -114,18 +129,20 @@ export function mountElevation(mainEl: HTMLElement) {
     reviewNote.textContent = section ? "" : "km " + de(arc / 1000, 3) + " · " + (conflictText(d.evidence.conflict[i]) || "Gespeicherte Entscheidung");
   };
   reviewList.onchange = () => { if (reviewList.value) inspectWarning(Number(reviewList.value)); };
-  quick = btn("Automatisch lösen", () => {
-    const sections = E.profile?.sections ?? [];
-    const first = sections.find(s=>s.status==="proposed") ?? sections.find(s=>s.status==="open");
-    if (first) inspectWarning(first.start,true);
-  }, {kind:"primary",size:"sm"});
   review = btn("Nächste Prüfstelle", () => {
     const d = E.diag;
     if (!d?.evidence) return;
+    if (!showAll.checked && E.profile?.sections?.length) {
+      const queue = reviewQueue(E.profile.sections);
+      const next = queue[queue.findIndex(s=>s.key===editor.section?.key)+1] ?? queue[0];
+      if (next) inspectWarning(next.start);
+      return;
+    }
     const after = reviewIndex < 0 && playhead !== null ? Math.floor((playhead - d.s0) / d.ds) : reviewIndex;
     const start = E.profile?.sections?.length ? nextOpen(E.profile.sections,after) : nextConflict(d.evidence.conflict, after);
     if (start !== null) inspectWarning(start);
   }, {size: "sm"});
+  navigation = el("div", {class:"row wrap review-nav"}, reviewList, review, reviewNote);
   rotationBox = el("section", { class: "stack-s elev-slope", hidden: true },
     el("h3", {}, "Steigungsänderung im Video"),
     el("div", { class: "row wrap small" }, "Profil vor Korrektur",
@@ -138,18 +155,24 @@ export function mountElevation(mainEl: HTMLElement) {
       el("span", { class: "small muted" }, "Über 50 m · positive Werte bergauf, negative bergab")),
     slope.el);
   emptyEl = el("div", { class: "elev-empty", hidden: true });
-  details = disclosure("Messdaten und Vergleich",legendEl);
-  details.ontoggle = () => applyLayers();
+  details = disclosure("Messdaten und Vergleich",filterLabel,legendEl);
+  details.ontoggle = () => {
+    if (!details.open && showAll.checked) {
+      showAll.checked = false;
+      previousEvidence = undefined;
+      renderChart();
+    } else applyLayers();
+  };
   chartBox = el("section", { class: "panel stack", "aria-labelledby": "elev-chart-h" },
     el("div", { class: "row wrap between" }, el("h2", { id: "elev-chart-h" }, "Höhenprofil der Strecke"),
       el("div", { class: "row" }, rangeEl, zoomOut, zoomIn, zoomAll)),
-    el("div", {class:"row wrap review-nav"}, reviewList, quick, review, reviewNote),
+    navigation,
     comparisons,
     el("div", { class: "elev-chartwrap" }, chart.el, emptyEl), editor.el, slopeBox, details, rotationBox,
     el("div", { class: "row wrap between" },
       el("span", { class: "small muted" }, "Klick springt im Video · Mausrad zoomt · Ziehen verschiebt"),
       disclosure("Hilfe zum Diagramm",
-        el("p", { class: "small muted" }, "Beide Diagramme zeigen denselben Ausschnitt. Die gestrichelte Vergleichs-GPX folgt der erkannten Strecke in Fahrtrichtung. Bei mehr als 50 m Abstand oder fehlenden Höhen bleibt eine Lücke. Mausrad, Zwei-Finger-Geste oder +/− zoomen bis ca. 200 m Breite. Die Deckkraft eines Messpunkts zeigt das Gewicht der Schätzung: kräftige Punkte tragen das Profil, blasse wurden verworfen."))));
+        el("p", { class: "small muted" }, "Die Prüfliste beginnt mit der niedrigsten Konfidenz. Der Wert bewertet eine Entscheidung für den ganzen Abschnitt. Das Farbband zeigt die Messqualität an jedem Punkt. Beide Diagramme zeigen denselben Ausschnitt. Die gestrichelte Vergleichs-GPX folgt der erkannten Strecke in Fahrtrichtung. Bei mehr als 50 m Abstand oder fehlenden Höhen bleibt eine Lücke. Mausrad, Zwei-Finger-Geste oder +/− zoomen bis ca. 200 m Breite. Die Deckkraft eines Messpunkts zeigt das Gewicht der Schätzung: kräftige Punkte tragen das Profil, blasse wurden verworfen."))));
   figBox = el("section", { class: "panel stack", "aria-labelledby": "elev-fig-h" });
   stretchBox = el("section", { class: "panel stack", "aria-labelledby": "elev-str-h" });
   attrBox = el("section", { class: "panel stack-s", "aria-labelledby": "elev-attr-h" });
@@ -325,6 +348,7 @@ function renderProgress() {
   }
 }
 
+let previousProject = "";
 let previousEvidence: import("../types").HeightEvidence | undefined;
 function renderChart() {
   const p = displayed;
@@ -334,25 +358,39 @@ function renderChart() {
     emptyEl.replaceChildren(E.state === "missing" ? el("div", {}, "Für diese Strecke fehlen die Copernicus-Kacheln. Klicke oben auf „Höhendaten laden“, dann erscheint das Profil.")
       : E.state === "error" ? el("div", {}, "Das Profil ist nicht verfügbar.") : el("div", { class: "row center" }, icon("spinner", "spin"), "Profil wird berechnet …"));
   }
+  if (previousProject !== E.project) {
+    previousProject = E.project;
+    showAll.checked = false;
+    previousEvidence = undefined;
+    editor.open();
+  }
+  chart.overlay = slope.overlay = null;
   chart.setData(p, E.diag);
   slope.setData(p, E.diag);
   const evidence = E.diag?.evidence;
   rotation.setData(evidence?.pitch ? p : null, E.diag);
   rotation.followView(chart.view);
   const sections = p?.sections ?? [];
-  const pending = sections.filter(s=>s.status==="open" || s.status==="proposed").length;
-  reviewList.hidden = review.hidden = !p || !evidence || !(sections.length || evidence.conflict.some(Boolean));
-  reviewList.disabled = E.state !== "ready" || E.stale;
-  review.disabled = reviewList.disabled || (sections.length>0 && !pending);
-  if (review.hidden || previousEvidence !== evidence) {
+  const queue = reviewQueue(sections);
+  const filtered = sections.length>0 && !showAll.checked;
+  const listed = filtered ? queue : sections;
+  const available = !!p && !!evidence && !!(sections.length || evidence.conflict.some(Boolean));
+  const disabled = E.state !== "ready" || E.stale || E.dl.running;
+  reviewList.hidden = filtered && !listed.length;
+  reviewList.disabled = showAll.disabled = disabled;
+  filterLabel.hidden = !sections.length;
+  review.hidden = filtered && !queue.length;
+  review.disabled = disabled || (sections.length>0 && !queue.length);
+  if (!available || previousEvidence !== evidence) {
     reviewIndex = -1;
     playhead = null;
     const options: HTMLOptionElement[] = [];
     if (p && sections.length) {
       const km = (i:number) => de((p.s0+p.ds*i)/1000,3);
-      for (const s of sections) {
+      for (const s of listed) {
         const range = km(s.start)+(s.start===s.end?"":"–"+km(s.end));
-        options.push(el("option",{value:String(s.start)},"km "+range+" · "+statusText[s.status]));
+        const label = filtered && s.decisionConfidence != null ? "Konfidenz "+s.decisionConfidence+"/100" : statusText[s.status];
+        options.push(el("option",{value:String(s.start)},"km "+range+" · "+label));
       }
     } else if (evidence && p) {
       evidence.conflict.forEach((value, i, flags) => {
@@ -365,10 +403,11 @@ function renderChart() {
         options.push(el("option", { value: String(i) }, "km " + range + " · " + reason) as HTMLOptionElement);
       });
     }
-    reviewList.replaceChildren(el("option", { value: "", disabled: true, selected: true }, "Prüfstellen (" + (sections.length ? pending+" von "+sections.length+" offen" : options.length) + ")"), ...options);
+    const heading = filtered ? "Zu prüfen ("+queue.length+")" : "Prüfstellen ("+options.length+")";
+    reviewList.replaceChildren(el("option", {value:"",disabled:true,selected:true},heading), ...options);
     reviewNote.textContent = "";
     previousEvidence = evidence;
-    const keep = !review.hidden ? sections.find(s=>s.key===editor.section?.key) : undefined;
+    const keep = available ? listed.find(s=>s.key===editor.section?.key) : undefined;
     editor.open(keep);
     if (keep) {
       reviewList.value=String(keep.start);
@@ -376,10 +415,10 @@ function renderChart() {
       reviewNote.textContent="";
     }
   } else if (editor.section) editor.draw();
-  quick.hidden = review.hidden || !pending || !!editor.section;
-  quick.disabled = review.disabled;
-  if (!editor.section && sections.length)
-    reviewNote.textContent = pending ? "Markierte Abschnitte prüfen · Vorschau vor dem Speichern" : "Alle Prüfstellen bearbeitet";
+  navigation.hidden = !available || (filtered && !listed.length);
+  editor.el.hidden = !editor.section;
+  if (editor.section && filtered && queue.length===1) review.hidden = true;
+  setBtnLabel(review, filtered ? editor.section ? "Nächste unsichere Stelle" : "Jetzt prüfen" : "Nächste Prüfstelle");
   details.hidden = !p || !E.diag;
   applyLayers();
   syncZoom();
@@ -423,7 +462,7 @@ function renderLegend() {
     if (e.samples) legendEl.append(item("accepted", "LiDAR passend (±0,8 m)", sw("dot", colour(2))),
       item("rejected", "LiDAR verworfen", sw("dot", colour(3))));
     legendEl.append(item("conflict", "Quellenkonflikte", sw("g", colour(3))));
-    comparisons.append(item("confidence", "Vertrauen (gering, mittel, hoch)",
+    comparisons.append(item("confidence", "Messqualität (gering, mittel, hoch)",
       el("span", {class:"elev-grade"}, ...[3,0,2].map(n => sw("g", colour(n))))));
     if (e.pitch) legendEl.append(item("pitch", "Videorotation", sw("line dash")));
   }

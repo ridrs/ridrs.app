@@ -1,7 +1,7 @@
 // The profile chart of the Höhe stage (canvas, own code, no chart library): the final profile and its comparison with P13, the raw samples per
 // source with the estimator's weight as opacity, background bands, ruggedness and grade strips. Zoom (wheel, pinch, buttons, keys), pan (drag),
 // hover (tooltip, position on the map), click (video seeks), a playback cursor.
-import { statusText } from "./elevationEditor";
+import { needsReview, statusText } from "./elevationEditor";
 import { token } from "./app/theme";
 import { MIN_SPAN_M, clampView, de, gradeClass, conflictText, sourceGrade, niceTicks, shareText, strategyText, zoomAround, type View } from "./elevationStats";
 import type { ElevationSeries } from "./elevationComparison";
@@ -238,7 +238,7 @@ export class ElevationChart {
     const out = [`km ${de(arc / 1000, 3)}`];
     const e = d?.evidence;
     const review = p.sections?.find(s => i >= s.left && i <= s.right);
-    if (review && !this.overlay) out.push(statusText[review.status]);
+    if (review && !this.overlay && (!this.layers.compact || needsReview(review))) out.push(statusText[review.status]);
     if (!this.layers.compact && review && this.overlay && !this.slope) out.push("Anschlüsse · "+de((p.s0+review.left*p.ds)/1000,3)+"–"+de((p.s0+review.right*p.ds)/1000,3)+" km");
     if (this.pitch && e?.pitch) {
       const t = e.pitch;
@@ -256,12 +256,12 @@ export class ElevationChart {
       const w = d.w_dtm[i] ?? 0;
       const axis = d.sources.find((s) => s.name === "it_campania_dbgt");
       const used = axis?.sh[i] ?? 0;
-      const basis = review && (this.overlay || review.status === "manual");
+      const basis = review && (this.overlay || review.status === "manual" || review.status === "auto");
       const method = strategyText(w, used, e?.method[i]) +
         (used && e?.method[i] !== "path" && axis?.z[i] == null ? " (interpoliert)" : "");
       const confidence = e && ["gering", "mittel", "hoch"][e.confidence[i]];
       if (this.layers.compact) {
-        const trust = confidence && this.layers.confidence ? " · Vertrauen " + confidence : "";
+        const trust = confidence && this.layers.confidence ? " · Messqualität " + confidence : "";
         out.push((basis ? "Basis · " : "") + method + trust);
       } else {
         const parts = d.sources.map((s) => ({ title: s.title, sh: s.sh[i] ?? 0 }));
@@ -271,7 +271,7 @@ export class ElevationChart {
         out.push((basis ? "Basisverfahren" : "Verfahren") + ": " + method);
       }
       if (e && !this.layers.compact) {
-        out.push("Vertrauen " + confidence);
+        out.push("Messqualität " + confidence);
         if (e.conflict[i]) out.push(conflictText(e.conflict[i]));
         if (e.lidar?.[i] != null && e.support && (this.layers.lidar || this.layers.accepted || this.layers.rejected))
           out.push(e.method[i] === "underpass" ? "LiDAR-Verlauf zwischen den Zufahrten"
@@ -370,15 +370,15 @@ export class ElevationChart {
     if (e && L.conflict && !(this.overlay && L.compact)) {
       const unresolved = e.conflict.slice();
       for (const section of p.sections ?? []) {
-        if (["auto","manual","kept"].includes(section.status)) unresolved.fill(0, section.start, section.end+1);
+        if (!needsReview(section)) unresolved.fill(0, section.start, section.end+1);
       }
       band(unresolved, srcColour(3), 0.16);
     }
     if (this.overlay) {
+      c.fillStyle = rgba(token("--c-accent","#1d5fd6"), .07);
       const {left,right} = this.overlay;
       const a = X(this.s0+left*ds), b = X(this.s0+right*ds);
-      c.fillStyle = rgba(token("--c-accent","#1d5fd6"), .07);
-      c.fillRect(a,pl.y,b-a,pl.h);
+      c.fillRect(a,pl.y,Math.max(2,b-a),pl.h);
     }
     if (d && L.filled && height) band(d.filled, token("--c-warn", "#a60"), 0.2);
     if (d && L.tunnel && height) band(d.gap, token("--c-hint", "#63d"), 0.2);

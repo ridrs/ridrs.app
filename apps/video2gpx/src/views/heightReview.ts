@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { E, chartSeries, saveDecision } from "../elevation";
 import type { ElevationChart } from "../elevationChart";
-import { Draft, automaticPreview, type Line, preview, lineText, statusText, type Decision, type Section } from "../elevationEditor";
+import { Draft, automaticPreview, type Line, preview, lineText, statusText, type Decision, needsReview, type Section } from "../elevationEditor";
 import { de } from "../elevationStats";
 import { el } from "../util";
 import { btn } from "../ui/components";
@@ -18,7 +18,7 @@ export class HeightReview {
   private message = "";
   private readonly note = el("span", { class:"small", role:"status" });
   private readonly apply = btn("Übernehmen", () => void this.save(this.choice), {kind:"primary",size:"sm"});
-  constructor(private chart: ElevationChart, private slope: ElevationChart) {}
+  constructor(private chart: ElevationChart, private slope: ElevationChart, private advance: () => void) {}
 
   open(s?: Section) {
     this.section = s;
@@ -49,6 +49,12 @@ export class HeightReview {
     if (!Number.isFinite(z) || this.busy) return;
     this.draft!.point(this.station-this.section!.left,z,kind,source);
     this.select(this.station);
+  }
+
+  compareAlternative() {
+    const s = this.section;
+    if (s && needsReview(s) && s.alternative && !this.busy)
+      this.change(s.alternative);
   }
 
   solve() {
@@ -119,17 +125,21 @@ export class HeightReview {
       edit.z = this.draft!.values();
       edit.draft = this.draft!.state;
     }
+    let advance = false;
     this.busy = true;
     this.render();
     this.draw();
     try {
       await saveDecision(edit);
+      advance = project===E.project && needsReview(section) && !this.section &&
+        !!E.profile?.sections?.some(s=>s.key===section.key && (s.status==="manual" || s.status==="kept"));
       if (project===E.project && this.section?.key === section.key)
         this.message = kind==="reset" ? "Entscheidung zurückgesetzt" : "Im Projekt gespeichert";
     } catch (e) {
       if (project===E.project) this.message = String(e);
     } finally {
       this.busy = false;
+      if (advance) this.advance();
       if (this.section) { this.render(); this.draw(); }
     }
   }
@@ -174,7 +184,7 @@ export class HeightReview {
 
   private render() {
     const s = this.section!;
-    const pending = s.status==="open" || s.status==="proposed";
+    const pending = needsReview(s);
     const auto = this.automatic;
     const active = this.choice!=="saved";
     const keep = this.choice==="original";
@@ -187,17 +197,29 @@ export class HeightReview {
       pitch: "Die Videoneigung widerspricht der vorgeschlagenen Änderung.",
       relative: "Die Steigung folgt den LiDAR-Messungen. Beide Anschlusshöhen bleiben fest.",
     };
-    const title = auto ? keep ? "Empfehlung · Profil beibehalten" : "Vorschau · Korrigiertes Profil"
+    const comparing = pending && !!s.alternative && this.choice===s.alternative;
+    const action = s.status==="proposed" ? "für die Korrektur" : "für das bisherige Profil";
+    const title = comparing ? lineText[s.alternative!]+" prüfen · Konfidenz "+s.decisionConfidence+"/100 "+action
+      : auto ? keep ? "Empfehlung · Profil beibehalten" : "Vorschau · Korrigiertes Profil"
       : active ? keep ? "Vorschau · Original" : "Vorschau · "+lineText[this.choice as Line["kind"]]
       : pending ? "Konflikt lösen" : statusText[s.status];
-    const hint = auto ? reason[s.reason ?? "uncertain"]
+    const hint = comparing ? (s.reason==="relative" ? "Die LiDAR-Korrektur ist nicht ausreichend abgesichert." : reason[s.reason ?? "uncertain"])+" Unterschied bis "+
+      de(s.heightDelta!,1)+" m und "+de(s.gradeDelta!,1)+" Prozentpunkte."
+      : auto || (s.status==="unchanged" && !active) ? reason[s.reason ?? "uncertain"]
       : active ? "Die Vorschau ändert den Export erst nach dem Speichern."
+      : pending && s.alternative ? "Vergleiche die Alternative oder behalte den bisherigen Verlauf."
       : pending ? "Die automatische Lösung zeigt zuerst eine Vorschau." : "Aktiv · "+lineText[s.selected];
     const summary = el("div",{class:"stack-xs"},
       el("h3",{},title), el("span",{class:"small muted"},hint));
     const actions = el("div",{class:"row wrap"});
-    if (!active && pending) actions.append(btn("Automatisch lösen",()=>this.solve(),{kind:"primary",size:"sm"}));
-    if (active) {
+    if (!active && pending) actions.append(s.alternative
+      ? btn("Alternative vergleichen",()=>this.compareAlternative(),{kind:"primary",size:"sm"})
+      : btn("Automatisch lösen",()=>this.solve(),{kind:"primary",size:"sm"}));
+    if (comparing) {
+      actions.append(btn("Original behalten",()=>void this.save("original"),{size:"sm"}),
+        btn("Alternative übernehmen",()=>void this.save(this.choice),{size:"sm",disabled:this.busy}),
+        btn("Vorschau schließen",()=>{ this.advanced=false; this.change("saved"); },{size:"sm",kind:"ghost"}));
+    } else if (active) {
       actions.append(keep ? btn("Original behalten",()=>void this.save("original"),{kind:"primary",size:"sm"}) : this.apply,
         btn("Vorschau schließen",()=>{ this.advanced=false; this.change("saved"); },{size:"sm"}));
     }

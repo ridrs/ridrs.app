@@ -155,3 +155,61 @@ def test_unequal_endpoints_are_fixed_for_every_variant():
     assert ends[1]>ends[0]+5
     for line in r["lines"]:
         assert [line["z"][0],line["z"][-1]] == ends.tolist(), line["kind"]
+
+
+def test_uncertain_material_change_stays_open_but_minor_disagreements_do_not():
+    z,e,xy,protected=example()
+    protected[40]=True
+    out,[s],_=h.resolve(z,e,xy,protected)
+    assert s["status"]=="open" and s["decisionConfidence"] < h.REVIEW_THRESHOLD and s["alternative"]!="original"
+    assert np.array_equal(out,z)
+    z[:]=50.
+    z[40]=50.3
+    out,[s],_=h.resolve(z,e,xy,protected)
+    assert s["status"]=="unchanged" and np.array_equal(out,z)
+
+
+def test_default_profile_applies_supported_grades_without_writing_a_decision():
+    z,e,xy,protected=example()
+    del e["pitch"]
+    z[:] = 50 + (z-50)*.5
+    for offset in (-4.,0.,8.):
+        e["lidar"][:] = 50+offset
+        out,[r],_=h.resolve(z,e,xy,protected)
+        assert r["status"]=="auto" and r["selected"]=="relative"
+        assert r["decisionConfidence"]>=h.REVIEW_THRESHOLD
+        assert np.allclose(out,50)
+    rec=h.decide(dict(sections=[r],revision="v"),{},dict(key=r["key"],kind="original",revision="v"))
+    kept,[row],_=h.resolve(z,e,xy,protected,records=rec)
+    assert row["status"]=="kept" and kept[40]==52.5
+    assert h.apply(row,None)[40-r["left"]]==50
+
+
+def test_confidence_has_no_route_quota_and_preserves_a_risky_crest():
+    z,e,xy,protected=example()
+    del e["pitch"]
+    for copies in (1,15):
+        out,rows,_=h.resolve(np.tile(z,copies),{k:np.tile(v,copies) for k,v in e.items()},
+                             np.vstack([xy+i for i in range(copies)]),np.tile(protected,copies))
+        assert np.all(out[40::81]==55)
+        assert len(rows)==copies
+        assert all(r["decisionConfidence"]<h.REVIEW_THRESHOLD and r["status"]=="proposed" for r in rows)
+
+
+def test_grade_disagreement_alone_can_trigger_review():
+    original = dict(kind="original", score=55, z=[0.]*21)
+    alt = dict(kind="path", score=67, z=[0.]*21)
+    alt["z"][5],alt["z"][15]=-.6,.6
+    result = h._assessment(original,alt)
+    assert result["heightDelta"]==.6 and result["gradeDelta"]==2.4
+    assert result["decisionConfidence"]<h.REVIEW_THRESHOLD
+    alt["z"][5]=alt["z"][15]=0.
+    assert h._assessment(original,alt)["decisionConfidence"]==100
+
+
+def test_video_samples_do_not_change_the_lidar_offset_endpoints():
+    z,e,xy,protected=example()
+    e["lidar"][35]=np.nan
+    e["pitch"]["road"][:35]=np.nan
+    _,[r],_=h.resolve(z,e,xy,protected)
+    assert all(0<=c["score"]<=100 for c in r["lines"])

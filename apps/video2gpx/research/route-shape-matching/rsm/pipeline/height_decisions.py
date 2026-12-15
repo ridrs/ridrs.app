@@ -45,14 +45,21 @@ def decide(profile, records, edit):
     """Select a server-computed candidate, or validate a manually drawn line before persisting it."""
     if not profile or not profile.get("revision") or profile["revision"] != edit.get("revision"):
         raise ValueError("Das Profil hat sich geändert. Bitte neu laden.")
-    key, kind = edit["key"], edit["kind"]
+    kind = edit["kind"]
+    updated = records.copy()
+    # Automatic choices are derived from measurements and never stored as author edits.
+    key = edit.get("key")
     row = next((s for s in profile["sections"] if s["key"] == key), None)
     if row is None:
         raise ValueError("Prüfstelle nicht gefunden.")
-    updated = records.copy()
     if kind == "reset":
         updated.pop(key, None)
-        return updated
+    else:
+        updated[key] = _record(row, kind, edit)
+    return updated
+
+
+def _record(row, kind, edit):
     item = {k: row[k] for k in ("start", "end", "left", "right", "shape", "first")}
     if kind == "manual":
         z = np.asarray(edit["z"], float)
@@ -74,8 +81,7 @@ def decide(profile, records, edit):
         if not line:
             raise ValueError("Unbekannte Variante.")
         item["z"] = line["z"]
-    updated[key] = dict(item, kind=kind)
-    return updated
+    return dict(item, kind=kind)
 
 
 def apply(section, record):
@@ -84,7 +90,8 @@ def apply(section, record):
     if record is None:
         section.update(section["initial"])
         return next(c["z"] for c in section["lines"] if c["kind"] == section["selected"])
-    section.update(selected=record["kind"], status="kept" if record["kind"]=="original" else "manual")
+    status = "kept" if record["kind"]=="original" else "manual"
+    section.update(selected=record["kind"], status=status)
     if "draft" in record:
         section["draft"] = record["draft"]
     return record["z"]
@@ -193,9 +200,9 @@ def _candidates(z, evidence, left, right, path, protected=False):
             relative, reason = _relative_line(base, heights, mask, evidence["support"][sl])
             if relative is not None:
                 lines["relative"] = relative
-        indices = np.flatnonzero(mask)
-        if len(indices) >= 3 and mask.mean() >= .4:
-            y = np.interp(x, indices, heights[indices])
+        anchors_idx = np.flatnonzero(mask)
+        if len(anchors_idx) >= 3 and mask.mean() >= .4:
+            y = np.interp(x, anchors_idx, heights[anchors_idx])
             lines["lidar"] = _fit(gaussian_filter1d(y, 1), base)
     pitch = evidence.get("pitch")
     good = np.zeros(n, bool)
@@ -238,7 +245,7 @@ def _candidates(z, evidence, left, right, path, protected=False):
         penalties = [(1., min(1.,join/.6)), (1., min(1.,abs(np.diff(g)).sum()/(.6+n*.03)))]
         if mask.any():
             # Estimate the offset at the approaches, not from the disputed interior.
-            offset = np.median((base-heights)[indices[[0,-1]]])
+            offset = np.median((base-heights)[anchors_idx[[0,-1]]])
             level_error = abs(y[mask]-heights[mask]-offset)
             penalties.append((mask.mean(), np.minimum(1,level_error/2).mean()))
             grade = _grade_loss(y,heights,mask)
@@ -291,6 +298,39 @@ def _candidates(z, evidence, left, right, path, protected=False):
     return choices, best, bool(clear and corroborated), coverage, reason
 
 
+# One route-independent boundary for the confidence in the proposed action.
+# This is an agreement index, not a probability of survey accuracy.
+REVIEW_THRESHOLD = 75
+
+
+def _assessment(original, alternative, *, lidar_fraction=None, corroborated=False):
+    """Confidence in applying an eligible correction or leaving the profile alone."""
+    delta = np.subtract(alternative["z"], original["z"])
+    # Both ends are fixed. Include the unchanged approaches in 50 m slopes.
+    padded = np.pad(delta, 10)
+    slopes = 2 * (padded[10:] - padded[:-10])
+    height = round(float(np.max(abs(delta))), 1)
+    grade = round(float(np.max(abs(slopes))), 1)
+    margin = alternative["score"] - original["score"]
+    if lidar_fraction is not None:
+        # A change needs good local fit, separation from the old line and measured support.
+        separation = np.clip(margin / 20, 0, 1)
+        index = .60 * alternative["score"] + 20 * separation + 20 * lidar_fraction
+        if not corroborated:
+            # Protect abrupt crests or dips erased by a single source. The change in
+            # consecutive grades is in percentage points on either side of each station.
+            bend = float(np.max(abs(slopes[10:] - slopes[:-10])))
+            index = min(index, 100 - 5 * max(0, bend - 10))
+    else:
+        # A weakly supported alternative cannot authorise an edit. It can still call
+        # the original into question, especially when it implies a different ride.
+        impact = min(1., max(height / 2, grade / 4))
+        challenge = np.clip((margin + 10) / 30, 0, 1)
+        index = 100 - impact * (50 + 30 * challenge + .20 * (100 - original["score"]))
+    return dict(decisionConfidence=int(round(np.clip(index, 0, 100))),
+                heightDelta=height, gradeDelta=grade, alternative=alternative["kind"])
+
+
 def resolve(z, evidence, xy, protected, *, records=None, axes=None, route=None):
     records = records or {}
     result = z.copy()
@@ -337,23 +377,35 @@ def resolve(z, evidence, xy, protected, *, records=None, axes=None, route=None):
                 path = chain[:,2]
         blocked = protected[sl].any() or (evidence["conflict"][sl] & 4).any()
         choices,best,clear,coverage,reason = _candidates(z,evidence,l,r,path,blocked)
-        change = np.max(abs(np.subtract(best["z"],choices[0]["z"])))
+        original = choices[0]
         recommendation = "relative" if reason=="relative" else "original"
-        status = "proposed" if recommendation!="original" else "open"
         selected = "original"
+        assessment = {}
         if any(c["kind"]=="underpass" for c in choices):
+            # Already confirmed in height_fusion against the crossing and video.
             status,selected = "auto","underpass"
-        elif (clear and reason=="relative" and best["kind"]!="relative" and change >= 1 and not blocked and r-l <= 60
-              and min(evidence["confidence"][l],evidence["confidence"][r]) >= 1
-              and not (evidence["conflict"][sl] & 4).any()):
-            status,selected = "auto",best["kind"]
-            result[sl] = best["z"]
+        elif reason == "relative":
+            independent = (clear and best["kind"] != "original" and not blocked and r-l <= 60
+                           and min(evidence["confidence"][l],evidence["confidence"][r]) >= 1)
+            candidate = best if independent else next(c for c in choices if c["kind"]=="relative")
+            assessment = _assessment(original, candidate, lidar_fraction=coverage["lidar"]/(r-l+1),
+                                     corroborated=independent)
+            if assessment["decisionConfidence"] >= REVIEW_THRESHOLD:
+                status,selected = "auto",candidate["kind"]
+                result[sl] = candidate["z"]
+            else:
+                status = "proposed"
+        else:
+            alternative = max(choices[1:], key=lambda c: c["score"], default=original)
+            assessment = _assessment(original, alternative)
+            status = "open" if assessment["decisionConfidence"] < REVIEW_THRESHOLD else "unchanged"
         shape = _key(xy,l,r)
         key = record["key"] if record else f"{l}:{shape}"
         row = dict(start=start,end=end,left=l,right=r,key=key,lines=choices,coverage=coverage,
                    recommendation=recommendation,reason=reason,
                    shape=shape,first=np.rint(xy[l]*1e7).astype(int).tolist(),
                    initial=dict(status=status, selected=selected), status=status, selected=selected)
+        row.update(assessment)
         if record:
             # Keep authored heights in the interior, even if the warning disappears.
             # New end heights must still connect to the saved line safely.

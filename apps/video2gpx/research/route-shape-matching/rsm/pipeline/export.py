@@ -546,9 +546,9 @@ def _save_decision(out, dest, dem_dir, edit):
     """A single edit on a current profile needs no DEM sampling or video decoding."""
     p = current_profile(out, dem_dir)
     records = H.decide(p, H.read(out), edit)
-    s = next(r for r in p["sections"] if r["key"] == edit["key"])
-    line = H.apply(s, records.get(s["key"]))
-    p["z"][s["left"]:s["right"]+1] = line
+    section = next(row for row in p["sections"] if row["key"] == edit["key"])
+    line = H.apply(section, records.get(section["key"]))
+    p["z"][section["left"]:section["right"]+1] = line
     z = np.asarray(p["z"], float)
     up, down = D.ascent_descent(z)
     p.update(ascent_m=round(up,1), descent_m=round(down,1), min_m=min(p["z"]), max_m=max(p["z"]))

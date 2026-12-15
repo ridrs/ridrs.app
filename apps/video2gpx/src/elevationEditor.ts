@@ -3,7 +3,8 @@ import { gradeSeries } from "./elevationStats";
 import type { ElevationSeries } from "./elevationComparison";
 
 export const statusText = {
-  open: "Offen", proposed: "Lösung vorgeschlagen", auto: "Automatisch korrigiert",
+  unchanged: "Unverändert",
+  open: "Unsicher", proposed: "Lösung vorgeschlagen", auto: "Automatisch korrigiert",
   manual: "Manuell korrigiert", kept: "Original beibehalten",
 };
 export const lineText = {
@@ -19,6 +20,10 @@ export interface Section {
   start: number; end: number; left: number; right: number; key: string; status: keyof typeof statusText;
   coverage: { video: number; lidar: number; path: boolean };
   recommendation?: Line["kind"];
+  alternative?: Line["kind"];
+  decisionConfidence?: number;
+  heightDelta?: number;
+  gradeDelta?: number;
   reason?: "relative" | "stable" | "coverage" | "structure" | "mismatch" | "uncertain" | "pitch";
   selected: Line["kind"]; lines: Line[]; draft?: State;
 }
@@ -26,8 +31,18 @@ export interface Decision {
   key: string; revision: string; kind: Line["kind"] | "reset"; z?: number[]; draft?: State;
 }
 
+export function needsReview(s: Section) {
+  return s.status === "open" || s.status === "proposed";
+}
+
+/** The pipeline decides eligibility. Never impose a route length or a queue quota here. */
+export function reviewQueue(sections: Section[]) {
+  return sections.filter(needsReview)
+    .sort((a,b) => (a.decisionConfidence ?? 0) - (b.decisionConfidence ?? 0) || a.start - b.start);
+}
+
 export function nextOpen(sections: Section[], after: number) {
-  const todo = sections.filter(s => s.status === "open" || s.status === "proposed");
+  const todo = sections.filter(needsReview);
   return (todo.find(s => s.start > after) ?? todo[0])?.start ?? null;
 }
 
@@ -39,7 +54,7 @@ export function preview(base: ElevationSeries, left: number, patch: number[]): E
 
 /** A preview is never a decision. A missing candidate cannot silently select the next line. */
 export function automaticPreview(base: ElevationSeries, section: Section) {
-  if (section.status === "manual" || section.status === "kept" || section.status === "auto") return null;
+  if (section.status === "manual" || section.status === "kept" || section.status === "auto" || section.status === "unchanged") return null;
   const {left, right, recommendation} = section;
   const line = section.lines.find(c => c.kind === recommendation);
   if (!line || line.kind === "original" || line.z.length !== right-left+1)

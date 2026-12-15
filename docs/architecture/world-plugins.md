@@ -64,7 +64,7 @@ The authoring pipeline checks candidate paths against local LiDAR terrain and ch
 
 The [elevation solver](../decisions/0192-video2gpx-elevation-decisions.md) ranks alternatives on the route grid and stores local author decisions separately from the profile cache. Saved and direct exports use the same decisions. The browser only previews changes until the author confirms them.
 
-A [grade-based suggestion](../decisions/0193-preview-grade-based-elevation-decisions.md) uses local LiDAR differences between fixed road endpoints. Its preview is transient. Only a confirmed decision enters the shared export profile.
+The pipeline evaluates [grade-based alternatives](../decisions/0193-preview-grade-based-elevation-decisions.md) between fixed endpoints. Both the cached profile and direct GPX export apply [confident decisions](../decisions/0194-review-elevation-by-route.md) before any author review. The browser sorts the remaining cases by increasing confidence. Only explicit overrides are persisted as author decisions.
 
 For short mapped bridges, Video2GPX estimates each approach separately where regional terrain supports it. The correction runs in the elevation pipeline before the grade limit, so playback and export can use the same heights ([ADR 0188](../decisions/0188-video2gpx-bridge-grades.md)).
 

@@ -234,3 +234,33 @@ Then(
     assert.equal(settings.reference, false);
   },
 );
+
+Then('Video2GPX shows the least confident decisions first on short and long routes', async () => {
+  const { reviewQueue } = await editor();
+  for (const n of [0, 1, 7, 23]) {
+    const rows = Array.from({ length: n }, (_, i) => ({
+      status: i % 2 ? 'proposed' : 'open',
+      start: i,
+      decisionConfidence: 60 - i,
+    }));
+    assert.deepEqual(
+      reviewQueue(rows).map((s: { start: number }) => s.start),
+      Array.from({ length: n }, (_, i) => n - 1 - i),
+    );
+    assert.deepEqual(
+      rows.map((s) => s.start),
+      Array.from({ length: n }, (_, i) => i),
+    );
+  }
+});
+
+Then('confident corrections and saved choices require no Video2GPX action', async () => {
+  const { reviewQueue, automaticPreview } = await editor();
+  const resolved = ['manual', 'kept', 'auto', 'unchanged'].map((status, start) => ({
+    status,
+    start,
+    decisionConfidence: 80,
+  }));
+  assert.deepEqual(reviewQueue(resolved), []);
+  for (const section of resolved) assert.equal(automaticPreview({}, section), null);
+});
