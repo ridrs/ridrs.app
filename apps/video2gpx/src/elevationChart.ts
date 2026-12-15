@@ -7,12 +7,9 @@ import { MIN_SPAN_M, clampView, de, gradeClass, conflictText, sourceGrade, niceT
 import type { ElevationSeries } from "./elevationComparison";
 import type { DiagSource, ElevationDiag } from "./types";
 import { el } from "./util";
+import { DEFAULT_LAYERS, type EvidenceLayer, type Layers } from "./elevationLayers";
 
-type EvidenceLayer = "axis" | "lidar" | "terrain";
 export const evidenceColours = { axis: 2, lidar: 0, terrain: 5 };
-export interface Layers extends Record<EvidenceLayer, boolean> {
-  compact?: boolean; conflict: boolean; confidence: boolean; accepted: boolean; rejected: boolean; pitch: boolean; final: boolean; reference: boolean; p13: boolean; tunnel: boolean; filled: boolean; rug: boolean; grade: boolean; src: Record<string, boolean> }
-export const DEFAULT_LAYERS: Layers = { conflict: true, confidence: true, accepted: false, rejected: false, pitch: false, axis: false, lidar: false, terrain: false, final: true, reference: true, p13: true, tunnel: true, filled: true, rug: true, grade: true, src: {} };
 export interface Hooks { onHover(arc: number | null): void; onClick(arc: number): void; onView(): void }
 
 const LEFT = 50, RIGHT = 12, TOP = 10, AXIS_H = 20, STRIP_H = 8, STRIP_GAP = 4;
@@ -253,33 +250,39 @@ export class ElevationChart {
     if ((this.overlay || this.layers.final) && Number.isFinite(p.z[i])) out.push(`${this.overlay ? "Vorschau" : "Berechnet"}: ${value(p.z[i], p.grade[i])}`);
     if (this.overlay && i>=this.overlay.left && i<=this.overlay.right)
       out.push("Bisher: "+value(this.overlay.savedZ[i],this.overlay.savedGrade[i]));
-    if (this.layers.compact) {
-      if (!Number.isFinite(p.z[i]) && p.reference) out.push("Vergleichs-GPX: "+value(p.reference.z[i],p.reference.grade[i]));
-      return out;
-    }
     const ref = p.reference;
     if (this.layers.reference && ref) out.push(`Vergleichs-GPX: ${Number.isFinite(ref.z[i]) ? value(ref.z[i], ref.grade[i]) : "–"}`);
     if (d) {
-      const parts = d.sources.map((s) => ({ title: s.title, sh: s.sh[i] ?? 0 }));
-      out.push(`${review && (this.overlay || review.status === "manual") ? "Basisquellen" : "Quellen"}: ${shareText(parts)}`);
-      const rug = d.rug[i];
-      out.push(`Geländeunruhe ${rug === null ? "–" : de(rug, 2)}`);
       const w = d.w_dtm[i] ?? 0;
       const axis = d.sources.find((s) => s.name === "it_campania_dbgt");
       const used = axis?.sh[i] ?? 0;
-      out.push(`${review && (this.overlay || review.status === "manual") ? "Basisverfahren" : "Verfahren"}: ${strategyText(w, used, e?.method[i])}${used && e?.method[i] !== "path" && axis?.z[i] == null ? " (interpoliert)" : ""}`);
-      if (e) {
-        out.push("Vertrauen " + ["gering", "mittel", "hoch"][e.confidence[i]]);
+      const basis = review && (this.overlay || review.status === "manual");
+      const method = strategyText(w, used, e?.method[i]) +
+        (used && e?.method[i] !== "path" && axis?.z[i] == null ? " (interpoliert)" : "");
+      const confidence = e && ["gering", "mittel", "hoch"][e.confidence[i]];
+      if (this.layers.compact) {
+        const trust = confidence && this.layers.confidence ? " · Vertrauen " + confidence : "";
+        out.push((basis ? "Basis · " : "") + method + trust);
+      } else {
+        const parts = d.sources.map((s) => ({ title: s.title, sh: s.sh[i] ?? 0 }));
+        out.push((basis ? "Basisquellen" : "Quellen") + ": " + shareText(parts));
+        const rug = d.rug[i];
+        out.push(`Geländeunruhe ${rug === null ? "–" : de(rug, 2)}`);
+        out.push((basis ? "Basisverfahren" : "Verfahren") + ": " + method);
+      }
+      if (e && !this.layers.compact) {
+        out.push("Vertrauen " + confidence);
         if (e.conflict[i]) out.push(conflictText(e.conflict[i]));
         if (e.lidar?.[i] != null && e.support && (this.layers.lidar || this.layers.accepted || this.layers.rejected))
           out.push(e.method[i] === "underpass" ? "LiDAR-Verlauf zwischen den Zufahrten"
             : "Lokale LiDAR-Unterstützung " + de(e.support[i] * 100) + " %");
-        for (const {key, values} of this.extra) {
-          const v = values[i];
-          if (this.layers[key] && v != null && Number.isFinite(v)) out.push(
-            ({axis:"3D-Achse", lidar:"LiDAR", terrain:"Gelände"})[key] + " " + de(v, 1) + (this.slope ? " %" : " m"));
-        }
       }
+      for (const {key, values} of this.extra) {
+        const v = values[i];
+        if (this.layers[key] && v != null && Number.isFinite(v)) out.push(
+          ({axis:"3D-Achse", lidar:"LiDAR", terrain:"Gelände"})[key] + " " + de(v, 1) + (this.slope ? " %" : " m"));
+      }
+      if (this.layers.compact) return out;
       const p13 = d.z_p13[i];
       if (p13 !== null && Math.abs(p13 - p.z[i]) >= 0.5) out.push(`P13: ${de(p13, 0)} m (${p.z[i] - p13 >= 0 ? "+" : ""}${de(p.z[i] - p13, 1)} m)`);
       if (!used && e?.method[i] !== "underpass" && d.gap[i]) out.push("Tunnel oder Brücke (interpoliert)");
@@ -521,7 +524,12 @@ export class ElevationChart {
         c.beginPath(); c.arc(x, Y(v), 4, 0, Math.PI * 2);
         c.fillStyle = token("--c-surface", "#fff"); c.fill(); c.lineWidth = 2; c.strokeStyle = colour; c.stroke();
       };
-      if (L.final && !this.pitch) mark(values[i], text);
+      for (const line of extra) {
+        const v = line.values[i];
+        if (v != null) mark(v, srcColour(evidenceColours[line.key]));
+      }
+      if ((L.final || this.overlay) && !this.pitch)
+        mark(values[i], this.overlay ? token("--c-accent","#1d5fd6") : text);
       if (ref) mark(ref[i], hint);
     }
   }

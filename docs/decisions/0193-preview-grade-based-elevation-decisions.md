@@ -14,4 +14,4 @@ Compare supported changes in elevation over multiple distances. For a candidate 
 
 ## Consequences
 
-The default chart shows the ride and the disputed spans. Authors can inspect the evidence and override suggestions. A recommendation to retain the profile is distinct from a decision to accept it. AI-assisted targets are offline hypotheses used for comparisons only. They are not independent ground truth and are never loaded by the pipeline.
+The default chart shows the ride, disputed spans, the comparison GPX and a confidence strip when available. The road axis and LiDAR line can be toggled directly. Authors can inspect the evidence and override suggestions. A recommendation to retain the profile is distinct from a decision to accept it. AI-assisted targets are offline hypotheses used for comparisons only. They are not independent ground truth and are never loaded by the pipeline.

@@ -193,3 +193,44 @@ Then('Video2GPX recommends keeping the saved profile when a change has no suppor
   assert.equal(automaticPreview(base, section).view, base);
   assert.equal(automaticPreview(base, { ...section, status: 'manual' }), null);
 });
+
+const elevationLayers = () =>
+  import(new URL('../../apps/video2gpx/src/elevationLayers.ts', import.meta.url).href);
+
+Then(
+  'the compact Video2GPX charts show the GPX and confidence but hide raw measurements',
+  async () => {
+    const { chartLayers, DEFAULT_LAYERS } = await elevationLayers();
+    const settings = { ...DEFAULT_LAYERS, accepted: true, src: { dem: true }, terrain: true };
+    const visible = chartLayers(settings, false, true);
+    assert.deepEqual(
+      Object.keys(visible)
+        .filter((key) => visible[key] === true)
+        .sort(),
+      ['compact', 'confidence', 'conflict', 'final', 'reference'],
+    );
+    assert.deepEqual(visible.src, {});
+    assert.deepEqual(chartLayers(settings, true, true), settings);
+  },
+);
+
+Then(
+  'the compact Video2GPX charts remember road and LiDAR choices across detail changes',
+  async () => {
+    const { chartLayers, DEFAULT_LAYERS } = await elevationLayers();
+    const settings = {
+      ...DEFAULT_LAYERS,
+      lidar: true,
+      axis: true,
+      reference: false,
+      confidence: false,
+    };
+    for (const expanded of [false, true, false]) {
+      const visible = chartLayers(settings, expanded, true);
+      assert.ok(visible.lidar && visible.axis);
+      assert.ok(!visible.reference && !visible.confidence);
+      assert.ok(chartLayers(settings, expanded, false).reference);
+    }
+    assert.equal(settings.reference, false);
+  },
+);

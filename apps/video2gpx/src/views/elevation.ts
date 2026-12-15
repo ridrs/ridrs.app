@@ -1,7 +1,8 @@
 // Höhe view (inside Ergebnis): status + KPI summary + 1-click download CTA, interactive elevation profile chart,
 // then 2-column Auffällige Stellen + Kennzahlen & Verfahren, sources table, and attribution.
 import { E, anythingMissing, chartSeries, cancelDownload, loadDem, loadDiag, loadElevation, missingBytes, startDownload } from "../elevation";
-import { ElevationChart, GRADE_TOKENS, DEFAULT_LAYERS, evidenceColours, srcColour, type Layers } from "../elevationChart";
+import { ElevationChart, GRADE_TOKENS, evidenceColours, srcColour } from "../elevationChart";
+import { chartLayers, DEFAULT_LAYERS, type Layers } from "../elevationLayers";
 import { GRADE_LABEL, de, maxGrade, nextConflict, conflictText, steepStretches, topDifferences, viewFor, type Stretch } from "../elevationStats";
 import { HeightReview } from "./heightReview";
 import { nextOpen, statusText } from "../elevationEditor";
@@ -23,7 +24,7 @@ let rotation: ElevationChart, rotationBox: HTMLElement, review: HTMLButtonElemen
 let editor: HeightReview;
 let reviewIndex = -1;
 let reviewList: HTMLSelectElement;
-let details: HTMLDetailsElement, quick: HTMLButtonElement;
+let details: HTMLDetailsElement, quick: HTMLButtonElement, comparisons: HTMLElement;
 let playhead: number | null = null;
 let displayed: ReturnType<typeof chartSeries> = null;
 let layers: Layers = { ...DEFAULT_LAYERS, src: {} };
@@ -55,6 +56,7 @@ export function mountElevation(mainEl: HTMLElement) {
 
   notes = el("div", { class: "stack-s" });
   srcBox = el("section", { class: "panel stack", "aria-labelledby": "elev-src-h" });
+  comparisons = el("div", { class: "elev-legend", role: "group", "aria-label": "Profilvergleich" });
   legendEl = el("div", { class: "elev-legend", role: "group", "aria-label": "Ebenen der Diagramme" });
   rangeEl = el("span", { class: "small muted tnum" });
   zoomIn = iconBtn("plus", "Hineinzoomen", () => chart.zoomBy(0.5));
@@ -142,6 +144,7 @@ export function mountElevation(mainEl: HTMLElement) {
     el("div", { class: "row wrap between" }, el("h2", { id: "elev-chart-h" }, "Höhenprofil der Strecke"),
       el("div", { class: "row" }, rangeEl, zoomOut, zoomIn, zoomAll)),
     el("div", {class:"row wrap review-nav"}, reviewList, quick, review, reviewNote),
+    comparisons,
     el("div", { class: "elev-chartwrap" }, chart.el, emptyEl), editor.el, slopeBox, details, rotationBox,
     el("div", { class: "row wrap between" },
       el("span", { class: "small muted" }, "Klick springt im Video · Mausrad zoomt · Ziehen verschiebt"),
@@ -377,7 +380,7 @@ function renderChart() {
   quick.disabled = review.disabled;
   if (!editor.section && sections.length)
     reviewNote.textContent = pending ? "Markierte Abschnitte prüfen · Vorschau vor dem Speichern" : "Alle Prüfstellen bearbeitet";
-  details.hidden = !p || (!E.diag && !p.reference);
+  details.hidden = !p || !E.diag;
   applyLayers();
   syncZoom();
   renderLegend();
@@ -385,42 +388,43 @@ function renderChart() {
 
 function applyLayers() {
   for (const s of E.diag?.sources ?? []) layers.src[s.name] ??= true;
-  const visible: Layers = details.open
-    ? displayed?.reference && !E.profile ? { ...layers, reference: true } : layers
-    : { ...DEFAULT_LAYERS, compact:true, src:{}, reference:!E.profile, p13:false, confidence:false,
-        tunnel:false, filled:false, rug:false, grade:false };
-  if (!details.open && displayed?.reference && !E.profile) reviewNote.textContent="Nur Vergleichs-GPX";
+  const visible = chartLayers(layers, details.open && !details.hidden, !!E.profile);
   chart.setLayers(visible); slope.setLayers(visible);
   rotationBox.hidden = !displayed || !visible.pitch || !E.diag?.evidence?.pitch;
   rotation.setLayers(visible);
 }
 
 function renderLegend() {
+  comparisons.replaceChildren();
   legendEl.replaceChildren();
-  if (S.hint?.heights.length && !displayed?.reference) legendEl.append(el("span", { class: "small muted" }, "Keine GPX-Vergleichshöhen im Umkreis von 50 m entlang der erkannten Strecke."));
+  if (S.hint?.heights.length && !displayed?.reference) comparisons.append(el("span", { class: "small muted" }, "Keine GPX-Vergleichshöhen im Umkreis von 50 m entlang der erkannten Strecke."));
   const d = E.diag;
   const item = (key: keyof Omit<Layers, "src">, label: string, sample: HTMLElement) => {
     const c = el("input", { type: "checkbox", checked: layers[key] as boolean, onchange: () => { (layers[key] as boolean) = c.checked; saveLayers(); applyLayers(); } });
     return el("label", { class: "check small elev-lg" }, c, sample, el("span", {}, label));
   };
   const sw = (cls: string, style = "") => el("i", { class: `elev-sw ${cls}`, style });
-  if (E.profile) legendEl.append(item("final", "Endgültiges Profil", sw("line thick")));
+  if (E.profile && d) legendEl.append(item("final", "Endgültiges Profil", sw("line thick")));
   if (displayed?.reference) {
-    legendEl.append(E.profile ? item("reference", "Vergleichs-GPX", sw("line ref")) :
+    comparisons.append(E.profile ? item("reference", "Vergleichs-GPX", sw("line ref")) :
       el("span", { class: "row small" }, sw("line ref"), "Vergleichs-GPX · Berechnetes Profil noch nicht verfügbar"));
   }
+  const e = d?.evidence;
+  comparisons.hidden = !displayed || !(comparisons.childElementCount || e);
   if (!d) return;
-  const e = d.evidence;
   if (e) {
-    const colour = (n: number) => "--c:" + srcColour(n);
+    const colour = (n: number) => "--c:var(--c-src-" + n + ")";
     for (const key of ["axis", "lidar", "terrain"] as const) {
-      if (e[key]) legendEl.append(item(key, {axis:"3D-Achse vor Korrektur", lidar:"LiDAR-Ankerlinie", terrain:"Geländemodell"}[key],
-        sw("line dash", "border-color:" + srcColour(evidenceColours[key]))));
+      const target = key === "terrain" ? legendEl : comparisons;
+      if (e[key]?.some(Number.isFinite)) target.append(item(key,
+        {axis:"3D-Achse vor Korrektur", lidar:"LiDAR-Ankerlinie", terrain:"Geländemodell"}[key],
+        sw("line dash", "border-color:var(--c-src-" + evidenceColours[key] + ")")));
     }
     if (e.samples) legendEl.append(item("accepted", "LiDAR passend (±0,8 m)", sw("dot", colour(2))),
       item("rejected", "LiDAR verworfen", sw("dot", colour(3))));
-    legendEl.append(item("conflict", "Quellenkonflikte", sw("g", colour(3))),
-      item("confidence", "Vertrauen (gering, mittel, hoch)", el("span", {class:"elev-grade"}, ...[3,0,2].map(n => sw("g", colour(n))))));
+    legendEl.append(item("conflict", "Quellenkonflikte", sw("g", colour(3))));
+    comparisons.append(item("confidence", "Vertrauen (gering, mittel, hoch)",
+      el("span", {class:"elev-grade"}, ...[3,0,2].map(n => sw("g", colour(n))))));
     if (e.pitch) legendEl.append(item("pitch", "Videorotation", sw("line dash")));
   }
   legendEl.append(item("p13", "nur Copernicus (P13)", sw("line dash")));

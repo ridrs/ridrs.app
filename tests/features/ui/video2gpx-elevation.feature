@@ -52,3 +52,7 @@ Feature: Compare the Video2GPX result with the route hint
 
   Scenario: Decline an uncertain elevation change
     Then Video2GPX recommends keeping the saved profile when a change has no support
+
+  Scenario: Compare a ride without opening all the measurement layers
+    Then the compact Video2GPX charts show the GPX and confidence but hide raw measurements
+    And the compact Video2GPX charts remember road and LiDAR choices across detail changes
