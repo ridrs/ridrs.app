@@ -142,3 +142,67 @@ def test_no_video_and_partial_video(tmp_path):
     (tmp_path/'rotation/win_video_base.npz').write_bytes(b'partial')
     (tmp_path/'motion/motion.csv').touch()
     assert V.measure(tmp_path,grid) is None
+
+
+def test_dip_before_rejected_axis_step_recovers_on_lidar(monkeypatch):
+    x = np.arange(121)*5.
+    route = np.column_stack((x, np.zeros(len(x))))
+    truth = 50+.04*x
+    z = truth.copy()
+    z[40:61] -= np.linspace(0,4,21)
+    points = np.column_stack((route,z))
+    axes = route,np.stack((points[:-1],points[1:]),axis=1),np.ones(len(x)-1),1,{}
+    no = np.zeros(len(x),bool)
+    def sample(*_):
+        return truth[:,None]+np.array([8.,.05,0.,-.1,-9.])
+    monkeypatch.setattr(lidar,'sample',sample)
+    out,_,direct,supported,ev = F.combine(truth+8,axes,True,route,25833,no,no,None)
+    assert ev["method"][54] == "lidar_grade"
+    assert not direct[54] and not supported[54]
+    np.testing.assert_allclose(out[30:80],truth[30:80],atol=.4)
+    assert not ev["conflict"][54]
+    for tiles,bridge in [(None,no),(True,~no)]:
+        other = F.combine(truth+8,axes,tiles,route,25833,no,bridge,None)[-1]
+        assert "lidar_grade" not in other["method"]
+
+
+def test_sustained_steep_grade_requires_support_for_high_confidence(monkeypatch):
+    import shapely as sh
+    x = np.arange(61)*5.
+    route = np.column_stack((x,np.zeros(len(x))))
+    z = 50+.14*x
+    points = np.column_stack((route,z))
+    axes = route,np.stack((points[:-1],points[1:]),axis=1),np.ones(len(x)-1),1,dict(surface=np.array([sh.box(-5,-5,400,5)]))
+    no = np.zeros(len(x),bool)
+    for heights,high in [(z,True),(np.full_like(z,z[30]),False)]:
+        monkeypatch.setattr(lidar,"sample",lambda *_: np.repeat(heights[:,None],5,axis=1))
+        out,_,_,_,ev = F.combine(z+8,axes,True,route,25833,no,no,None)
+        assert bool(ev["confidence"][30]==2) == high
+        if high:
+            np.testing.assert_allclose(out[10:-10],z[10:-10],atol=.1)
+
+
+def test_grade_replacement_needs_nearby_samples_and_clear_approaches():
+    anchor = 50 + np.arange(60)*.2
+    dip = anchor.copy()
+    dip[20:40] -= 3
+    suspect = np.zeros(len(dip),bool)
+    suspect[39] = True
+    no = np.zeros_like(suspect)
+    samples = np.repeat(anchor[:,None],5,axis=1)
+    for reason in ("structure","missing","outer_only","endpoint","unrelated"):
+        blocked, support, points, misses, profile = no.copy(), np.ones(len(dip)), samples.copy(), suspect.copy(), dip.copy()
+        if reason == "structure":
+            blocked[28] = True
+        if reason == "missing":
+            support[25:30] = 0
+        if reason == "outer_only":
+            points[:,1:4] += 5
+        if reason == "endpoint":
+            profile[:20] += 2
+        if reason == "unrelated":
+            misses[:] = False
+            misses[10] = True
+        original = profile.copy()
+        assert not F._repair_grades(profile, misses, ~no, anchor, support, points, blocked).any()
+        np.testing.assert_array_equal(profile, original)

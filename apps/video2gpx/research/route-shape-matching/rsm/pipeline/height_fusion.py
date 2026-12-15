@@ -77,17 +77,44 @@ def _fill(out, anchor, support, eligible, method):
             method[a+1:b-1] = "lidar"
 
 
+def _repair_grades(out, suspect, direct, anchor, support, samples, blocked):
+    """A bad step can be the end of a much longer drift. Seek agreeing road levels on both sides."""
+    used = np.zeros(len(out), bool)
+    measured = np.isfinite(anchor) & (support >= .45) & ~blocked
+    agrees = measured & direct & (abs(anchor-out) <= .35) & ~suspect
+    ends = np.flatnonzero(agrees)
+    for left,right in zip(ends,ends[1:]):
+        if not 6 <= right-left <= 50:
+            continue
+        sl = slice(left,right+1)
+        if not suspect[sl].any() or blocked[sl].any() or not np.isfinite(anchor[sl]).all():
+            continue
+        # Check the three central DTM samples as well as the smoothed ridge.
+        # A fit through a long unsupported gap cannot establish the road level.
+        central = np.any(abs(samples[sl,1:4]-anchor[sl,None]) <= .8, axis=1)
+        supported = measured[sl] & central
+        if supported.mean() < .8 or any(b-a > 4 for a,b in axis._runs(~supported)):
+            continue
+        if np.max(abs(out[sl]-anchor[sl])[supported]) < 1.5:
+            continue
+        if _patch(out,left,right,anchor[sl]):
+            used[left+1:right] = True
+    return used
+
+
 def combine(terrain, axes, tiles, route, crs, tunnel, bridge, pitch):
     n = len(terrain)
     direct, supported, ambiguous, structure = np.zeros((4,n), bool)
+    steep, rejected = np.zeros((2,n),bool)
     raw = np.full(n, np.nan)
     method = np.full(n, "terrain", dtype="<U14")
     out = terrain.copy()
     extra = {}
     if axes:
         xy, edges, kind, _, extra = axes
-        raw = axis.match(xy, edges, kind, tunnel, bridge, dict(ambiguous=ambiguous, structure=structure))
-        out, direct, supported = axis.combine(out, raw, dem.SAMPLE_M)
+        checks = dict(ambiguous=ambiguous, structure=structure, steep=steep, rejected=rejected)
+        raw = axis.match(xy, edges, kind, tunnel, bridge, checks)
+        out, direct, supported = axis.combine(out, raw, dem.SAMPLE_M, checks)
         method[supported] = "axis"
         method[supported & ~direct] = "interpolated"
         if route is None:
@@ -114,7 +141,7 @@ def combine(terrain, axes, tiles, route, crs, tunnel, bridge, pitch):
         samples = lidar.sample(tiles, positions, crs)
         samples[protected] = np.nan
         anchor, support = lidar.anchors(samples)
-        rejected = False
+        resample = False
         for a,b,height in paths:
             sl = slice(a,b)
             good = (support[sl] >= .45) & np.isfinite(anchor[sl])
@@ -132,8 +159,8 @@ def combine(terrain, axes, tiles, route, crs, tunnel, bridge, pitch):
             else:
                 ambiguous[sl] = True
                 positions[sl] = route[sl]
-                rejected = True
-        if rejected:
+                resample = True
+        if resample:
             samples = lidar.sample(tiles, positions, crs)
             samples[protected] = np.nan
             anchor, support = lidar.anchors(samples)
@@ -145,6 +172,19 @@ def combine(terrain, axes, tiles, route, crs, tunnel, bridge, pitch):
         expected = video.change(base)
         evidence["pitch"] = dict(expected=expected, **pitch)
         warning = pitch["sign"]*expected < -5
+    if rejected.any() and "samples" in evidence:
+        blocked = protected | ambiguous | np.isfinite(rail) | (surface & (abs(marks-out) > 3))
+        if pitch is not None:
+            blocked |= pitch["sign"] * video.change(anchor) < -5
+        repaired = _repair_grades(out, rejected, direct, anchor, support, samples, blocked)
+        direct[repaired] = False
+        supported[repaired] = False
+        method[repaired] = "lidar_grade"
+        if pitch is not None:
+            # Check the joined profile, including the approaches beyond the patch.
+            expected = video.change(out)
+            evidence["pitch"]["expected"][repaired] = expected[repaired]
+            warning[repaired] = (pitch["sign"]*expected < -5)[repaired]
     before = out
     out, under, flags = underpasses(out, anchor, support, protected, warning, rail)
     method[under] = "underpass"
@@ -157,8 +197,18 @@ def combine(terrain, axes, tiles, route, crs, tunnel, bridge, pitch):
     flags[surface & (abs(marks-out) > 3)] |= LEVEL
     confidence = np.where(supported, 1, 0)
     corroborated = (support >= .55) & (abs(anchor-out) < 1)
-    confidence[(method == "lidar") | under] = 1
+    confidence[np.isin(method, ["lidar","lidar_grade"]) | under] = 1
     confidence[supported & ((direct & surface) | corroborated)] = 2
+    # A mapped road footprint confirms position, not a steep grade.
+    # Require agreement over 25 m on both sides, independent of a datum offset.
+    if steep.any():
+        i = np.arange(n)
+        l,r = np.maximum(0,i-5),np.minimum(n-1,i+5)
+        residual = anchor-out
+        confirmed = ((support >= .55) & (support[l] >= .55) & (support[r] >= .55) &
+                     (abs(residual[l]-residual) <= .04*(i-l)*dem.SAMPLE_M) &
+                     (abs(residual[r]-residual) <= .04*(r-i)*dem.SAMPLE_M))
+        confidence[steep & supported & ~confirmed] = 1
     confidence[(flags != 0) & ~under] = 0
     evidence.update(confidence=confidence, conflict=flags)
     if axes:

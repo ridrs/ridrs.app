@@ -211,5 +211,6 @@ How the decisions fit together, phase by phase and workstream by workstream: [ho
 | 0192 | [Resolve disputed elevations on the shared route grid](0192-video2gpx-elevation-decisions.md) | proposed |
 | 0193 | [Preview grade-based elevation decisions](0193-preview-grade-based-elevation-decisions.md) | proposed |
 | 0194 | [Review elevation decisions by confidence](0194-review-elevation-by-route.md) | proposed |
+| 0195 | [Check grades on official 3D road axes](0195-video2gpx-axis-grades.md) | proposed |
 
 ★ The number is used twice; see above.

@@ -83,7 +83,7 @@ def corrected_elevation(dem_dir: Path, glat: np.ndarray, glon: np.ndarray, grid:
                 st.update(review_auto=sum(r["status"]=="auto" for r in sections),
                           review_saved=sum(r["status"] in ("kept","manual") for r in sections), review_skipped=skipped)
             evidence.pop("before_underpass", None)
-            take = np.isin(evidence["method"], ["lidar", "underpass"])
+            take = np.isin(evidence["method"], ["lidar", "lidar_grade", "underpass"])
             for source, active in ((A.SOURCE, supported.any() or (evidence["method"] == "underpass").any()),
                                    (lidar.SOURCE, take.any() or (evidence["method"] == "path").any())):
                 if active:

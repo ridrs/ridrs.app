@@ -62,3 +62,6 @@ Feature: Compare the Video2GPX result with the route hint
 
   Scenario: Leave already resolved elevation decisions out of the review
     Then confident corrections and saved choices require no Video2GPX action
+
+  Scenario: Inspect a LiDAR replacement after an implausible road grade
+    Then a fused Video2GPX station using "lidar_grade" reports "LiDAR · unplausible Achsensteigung"

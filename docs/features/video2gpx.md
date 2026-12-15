@@ -46,7 +46,7 @@ The **Analyse** stage shows why a weak stretch is weak:
 
 ## Checking elevation
 
-Where [local Campania road axes](../../apps/video2gpx/docs/ELEVATION_STRATEGY.md#local-road-axes-in-campania) are installed, the elevation view shows where the calculation used them and marks short interpolations. The calculated grades and exported heights include this source. The 3D road axis is the preferred elevation reference where it is reliable. GPX heights are for comparison only.
+Where [local Campania road axes](../../apps/video2gpx/docs/ELEVATION_STRATEGY.md#local-road-axes-in-campania) are installed, the elevation view shows where the calculation used them and marks short interpolations. The calculated grades and exported heights include this source. The 3D road axis is the preferred elevation reference where it is reliable. Video2GPX ignores road elevations on segments steeper than 20% in either direction and checks grades above 10% against the surrounding road. Where LiDAR supports a continuous correction, the tooltip shows “LiDAR · unplausible Achsensteigung”. GPX heights are for comparison only.
 
 When [local terrain and structure data](../../apps/video2gpx/docs/ELEVATION_STRATEGY.md#checking-the-road-level) are available, Video2GPX checks the height of a connected road against nearby LiDAR samples. Toggle the road, terrain and anchor curves to compare them. Use “Jetzt prüfen” for the most consequential outstanding uncertainty. The tool highlights the conflict, zooms the charts and seeks the video. The confidence strip shows low, medium and high support. Where rotation data are available, “Videorotation” compares the expected grade change with two camera estimates. A disagreement can be flagged even when the original height is retained.
 

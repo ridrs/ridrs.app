@@ -90,3 +90,52 @@ def test_short_false_deck_between_two_height_steps():
     out, direct, supported = A.combine(z + 7, bad, 5.)
     assert not direct[95] and supported[95]
     assert np.max(abs(out[20:-20] - z[20:-20])) < .1
+
+
+def test_native_grade_limits_apply_to_both_directions_and_connected_roads():
+    for sign in (-1, 1):
+        for grade in (.10, .15, .20, .201, .55):
+            xyz = road()[:31]
+            xyz[:, 2] = 100 + sign*grade*np.arange(len(xyz))*5
+            edges = np.stack((xyz[1:], xyz[:-1]), axis=1)
+            kinds = np.ones(len(edges))
+            no = np.zeros(len(xyz), bool)
+            raw = A.match(xyz[:, :2], edges, kinds, no, no)
+            path = A.connected_path(xyz[:, :2], edges, kinds, xyz[[0,-1],2])
+            if grade > .20:
+                assert np.isnan(raw).all() and path is None
+            else:
+                np.testing.assert_allclose(raw,xyz[:,2])
+                assert path is not None
+                assert A.combine(xyz[:,2]+8,raw,5.)[1][15]
+
+
+def test_grade_discontinuity_across_matched_edges_and_isolated_steep_steps():
+    for sign in (-1,1):
+        for grade in (.10,.12,.20,.21):
+            z = np.full(101, 80.)
+            z[51:] += sign*5*grade
+            _,direct,_ = A.combine(np.full_like(z,80.), z, 5.)
+            assert bool(direct[50]) == (grade <= .10)
+            assert bool(direct[51]) == (grade <= .10)
+
+
+def test_invalid_axis_does_not_select_parallel_lower_road():
+    xyz = road()[:31]
+    xyz[:,2] = 100 + 1.1*np.arange(len(xyz))
+    side = xyz.copy()
+    side[:,1] += 2
+    side[:,2] = 85
+    edges = np.concatenate([np.stack((v[1:],v[:-1]),axis=1) for v in (xyz,side)])
+    no = np.zeros(len(xyz),bool)
+    result = A.match(xyz[:,:2],edges,np.ones(len(edges)),no,no)
+    assert np.isnan(result).all()
+
+
+def test_short_native_step_cannot_hide_inside_a_long_path():
+    x = np.r_[np.arange(0.,51.,5.),51.,np.arange(55.,101.,5.)]
+    z = 60 + .02*x + .25*(x>50)
+    xyz = np.column_stack((x, np.zeros(len(x)), z))
+    road_edges = np.stack((xyz[:-1],xyz[1:]),axis=1)
+    route = xyz[x!=51,:2]
+    assert A.connected_path(route, road_edges, np.ones(len(road_edges)), z[[0,-1]]) is None

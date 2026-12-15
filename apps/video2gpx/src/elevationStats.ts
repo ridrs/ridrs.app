@@ -114,6 +114,7 @@ export function shareText(parts: { title: string; sh: number }[]): string {
 export function strategyText(weight: number, axis = 0, method = ""): string {
   if (method === "path") return "Verbundene 3D-Straßenachse";
   if (method === "underpass") return "Unterführung · LiDAR und Video";
+  if (method === "lidar_grade") return "LiDAR · unplausible Achsensteigung";
   if (method === "lidar") return "LiDAR-Ankerlinie";
   if (axis) return "3D-Straßenachse";
   const robust = Math.round(weight * 100);

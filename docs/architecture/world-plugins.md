@@ -58,7 +58,7 @@ The second world is `plugins/ui-world-video`: video rides from downloaded routes
 
 When [Video2GPX](../features/video2gpx.md) prepares a video route, its result view can overlay the GPX hint's elevation and grade for inspection. Both charts share the GPX, road axis and LiDAR visibility settings. Opening the detailed measurement view preserves those choices. These settings belong to the authoring tool. The video world still rides the calculated heights in the exported track ([ADR 0187](../decisions/0187-video2gpx-reference-elevation.md)).
 
-Video2GPX can use cached 3D road geometry from Regione Campania. The elevation pipeline selects supported runs and uses terrain estimates for uncovered sections. Profile display and GPX export share the source revision and the same elevation calculation ([ADR 0190](../decisions/0190-video2gpx-road-axes.md)).
+Video2GPX can use cached 3D road geometry from Regione Campania. The elevation pipeline [checks road grades](../decisions/0195-video2gpx-axis-grades.md) before smoothing or joining axes. It selects supported runs and uses terrain estimates for uncovered sections. Profile display and GPX export share the source revision and the same elevation calculation ([ADR 0190](../decisions/0190-video2gpx-road-axes.md)).
 
 The authoring pipeline checks candidate paths against local LiDAR terrain and checks road levels against mapped structures and the video rotation estimates. The elevation diagnostics expose disagreement and provenance on the same distance grid as the GPX export. All corrections happen before playback ([ADR 0191](../decisions/0191-video2gpx-elevation-evidence.md)).
 

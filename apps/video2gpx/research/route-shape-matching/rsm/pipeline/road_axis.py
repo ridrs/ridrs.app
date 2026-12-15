@@ -23,6 +23,30 @@ SOURCE = dict(name=NAME, title=TITLE, licence="CC BY 4.0",
               attribution="Regione Campania, DBGT 2020 ed. 2024, interpolated road axes, "
                           "https://sit.regione.campania.it/carta-tecnica-regionale (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/)")
 RADIUS = 6.0
+CHECK_GRADE = .10
+REJECT_GRADE = .20
+
+
+def _over(rise, run, limit):
+    # Compare before rounding vertices or projecting them onto the route grid.
+    return np.abs(rise) > limit * run + 1e-8
+
+
+def _touching(steps):
+    return np.r_[False, steps] | np.r_[steps, False]
+
+
+def _grade_checks(z, ds):
+    """Reject jumps. A steep step needs neighbouring grades of similar size and sign."""
+    rise = np.diff(z)
+    hard = _over(rise, ds, REJECT_GRADE)
+    steep = _over(rise, ds, CHECK_GRADE)
+    isolated = np.zeros_like(steep)
+    for i in np.flatnonzero(steep & ~hard):
+        window = slice(max(0, i-2), i+3)
+        consistent = (abs(rise[window]-rise[i]) <= .04*ds) & ~hard[window]
+        isolated[i] = consistent.sum() < 3
+    return _touching(hard), _touching(steep), _touching(isolated)
 
 
 def load(directory, lat, lon, names=None, *, details=False):
@@ -83,7 +107,12 @@ def match(xy, edges, kind, tunnel, bridge, evidence=None):
         return out
     best = order[np.r_[True, np.diff(i[order]) != 0]]
     elevations = edges[j, 0, 2] + h * (edges[j, 1, 2] - edges[j, 0, 2])
-    out[i[best]] = elevations[best]
+    # Select geometry first. Removing the nearest road from the search could
+    # silently switch the rider onto a parallel road at another level.
+    rise = edges[j,1,2] - edges[j,0,2]
+    rejected = _over(rise, length, REJECT_GRADE)
+    usable &= ~rejected
+    out[i[best]] = np.where(rejected[best], np.nan, elevations[best])
     minimum = np.full(len(xy), np.inf)
     minimum[i[best]] = cost[best]
     conflict = (cost <= minimum[i] + 1) & (abs(elevations - out[i]) > 2)
@@ -91,6 +120,9 @@ def match(xy, edges, kind, tunnel, bridge, evidence=None):
     if evidence is not None:
         evidence["ambiguous"][i[usable & conflict]] = True
         evidence["structure"][i[best]] = kind[j[best]] != 1
+        for key, mask in (("rejected", rejected), ("steep", _over(rise, length, CHECK_GRADE))):
+            if key in evidence:
+                evidence[key][i[best]] = mask[best]
         # A near, almost parallel alternative can win for a few stations. A second
         # level is a reason to require independent support before filling a gap.
         disputed = usable & (cost <= minimum[i]+3) & (abs(elevations-out[i]) > 2)
@@ -102,21 +134,36 @@ def _runs(mask):
     return np.flatnonzero(np.diff(np.r_[False, mask, False])).reshape(-1, 2)
 
 
-def combine(terrain, raw, ds):
+def combine(terrain, raw, ds, checks=None):
     """Use supported runs, with short gap interpolation and a tapered terrain residual at longer gaps."""
     z = np.where(np.isfinite(raw) & (raw > 0), raw, np.nan)
-    jumps = abs(np.diff(z)) > .30 * ds
-    z[maximum_filter1d(np.r_[False, jumps] | np.r_[jumps, False], 5)] = np.nan
+    hard, steep, isolated = _grade_checks(z, ds)
+    # A level switch between projected roads also contaminates the immediate approaches.
+    discard = maximum_filter1d(hard, 5) | isolated
+    if checks is not None:
+        discard |= checks["rejected"]
+        checks["steep"] |= steep
+        checks["rejected"][:] = discard
+    z[discard] = np.nan
+
+    # A few suspect vertices should not fragment a long sound road into
+    # islands. Only bridge them with a moderate chord between surviving levels.
+    def bridge_gaps(mask, limit):
+        for a,b in _runs(mask):
+            span = (b-a+1)*ds
+            if (a and b < len(z) and span <= limit and
+                    abs(z[b]-z[a-1]) <= CHECK_GRADE * span):
+                z[a:b] = np.linspace(z[a-1],z[b],b-a+2)[1:-1]
+
+    bridge_gaps(discard, 50)
     # A short island between two incompatible levels often belongs to an overpass.
     for start, end in _runs(np.isfinite(z)):
-        if (end - start - 1) * ds < 50:
+        if (end - start - 1) * ds < 50 or discard[start:end].mean() > .5:
             z[start:end] = np.nan
-    direct = np.isfinite(z)
+    direct = np.isfinite(z) & ~discard
     if not direct.any():
-        return terrain, direct, direct
-    for a, b in _runs(~direct):
-        if a and b < len(z) and (b-a+1)*ds <= 100 and abs(z[b]-z[a-1]) <= .15*(b-a+1)*ds:
-            z[a:b] = np.linspace(z[a-1], z[b], b-a+2)[1:-1]
+        return terrain.copy(), direct, direct.copy()
+    bridge_gaps(~np.isfinite(z), 100)
     supported = np.isfinite(z)
     for a, b in _runs(supported):
         # A short symmetric filter damps isolated vertex noise without extending the DEM smoothing onto the road.
@@ -140,6 +187,8 @@ def connected_path(route, edges, kinds, heights):
     # Only the local subgraph is needed. Crossings in XY alone are not junctions.
     inside = ((edges[:, :, :2] >= route.min(axis=0)-40) & (edges[:, :, :2] <= route.max(axis=0)+40)).all(axis=(1,2))
     road = edges[inside & (kinds == 1)]
+    delta = road[:,1] - road[:,0]
+    road = road[~_over(delta[:,2], np.linalg.norm(delta[:,:2],axis=1), REJECT_GRADE)]
     if not len(road):
         return None
     nodes, ids = np.unique(road.reshape(-1, 3).round(2), axis=0, return_inverse=True)
@@ -164,7 +213,7 @@ def connected_path(route, edges, kinds, heights):
             continue
         vector = nodes[v]-nodes[u]
         step = np.linalg.norm(vector[:2])
-        if not .001 < step <= 180 or abs(vector[2]) > .25*step+.15:
+        if not .001 < step <= 180:
             continue
         for a,b,sign in ((u,v,1), (v,u,-1)):
             align = sign*np.dot(vector[:2], tangent[station[a]])/step
@@ -193,6 +242,9 @@ def connected_path(route, edges, kinds, heights):
     if not .8 <= arc[-1]/((len(route)-1)*dem.SAMPLE_M) <= 1.2:
         return None
     xyz = np.column_stack([np.interp(np.linspace(0, arc[-1], len(route)), arc, col) for col in coords.T])
+    hard, _, isolated = _grade_checks(xyz[:,2], dem.SAMPLE_M)
+    if hard.any() or isolated.any():
+        return None
     if np.linalg.norm(xyz[:,:2]-route, axis=1).max() <= 40:
         return xyz
     return None
