@@ -3,6 +3,8 @@
 import { E, anythingMissing, chartSeries, cancelDownload, loadDem, loadDiag, loadElevation, missingBytes, startDownload } from "../elevation";
 import { ElevationChart, GRADE_TOKENS, DEFAULT_LAYERS, evidenceColours, srcColour, type Layers } from "../elevationChart";
 import { GRADE_LABEL, de, maxGrade, nextConflict, conflictText, steepStretches, topDifferences, viewFor, type Stretch } from "../elevationStats";
+import { HeightReview } from "./heightReview";
+import { nextOpen, statusText } from "../elevationEditor";
 import { mapMarks } from "../mapPanel";
 import { S, bus } from "../state";
 import { banner, btn, chip, disclosure, iconBtn, progressBar, toneIcon } from "../ui/components";
@@ -18,6 +20,7 @@ let notes: HTMLElement, srcBox: HTMLElement, chartBox: HTMLElement, legendEl: HT
 let zoomIn: HTMLButtonElement, zoomOut: HTMLButtonElement, zoomAll: HTMLButtonElement, rangeEl: HTMLElement, emptyEl: HTMLElement;
 let chart: ElevationChart, slope: ElevationChart, slopeBox: HTMLElement;
 let rotation: ElevationChart, rotationBox: HTMLElement, review: HTMLButtonElement, reviewNote: HTMLElement;
+let editor: HeightReview;
 let reviewIndex = -1;
 let reviewList: HTMLSelectElement;
 let playhead: number | null = null;
@@ -66,19 +69,29 @@ export function mountElevation(mainEl: HTMLElement) {
         for (const other of [chart, slope, rotation]) if (other !== current) other.followHover(arc);
         mapMarks.hover(arc === null || !S.result ? null : pointAtArc(S.result.points, arc));
       },
-      onClick: seekToArc,
+      onClick: (arc) => {
+        const p = displayed;
+        if (p && !reviewList.disabled && layers.conflict) {
+          const i = Math.round((arc-p.s0)/p.ds);
+          const hit = p.sections?.find(s => i>=s.start && i<=s.end && (s.status==="open" || s.status==="proposed"));
+          if (hit && editor.section?.key!==hit.key) { inspectWarning(hit.start); return; }
+        }
+        seekToArc(arc);
+      },
     }, isSlope, pitch);
     return current;
   };
   chart = makeChart(false);
   slope = makeChart(true);
   rotation = makeChart(true, true);
+  editor = new HeightReview(chart,slope);
   reviewNote = el("span", { class: "small", "aria-live": "polite" });
   reviewList = el("select", { "aria-label": "Verdächtige Stelle auswählen" });
   const inspectWarning = (start: number) => {
     const d = E.diag;
     if (!d?.evidence) return;
     const flags = d.evidence.conflict;
+    const section = E.profile?.sections?.find(s => s.start===start);
     reviewList.value = String(start);
     let i = start;
     // Prefer a crossing or a camera warning over the first marginal disagreement.
@@ -87,17 +100,20 @@ export function mountElevation(mainEl: HTMLElement) {
     }
     reviewIndex = i;
     const arc = d.s0 + d.ds * i;
-    chart.setView(viewFor(arc - 100, arc + 100, chart.s0, chart.s1));
+    editor.open(section);
+    const left = section ? d.s0 + section.left*d.ds - 40 : arc-100;
+    const right = section ? d.s0 + section.right*d.ds + 40 : arc+100;
+    chart.setView(viewFor(left,right,chart.s0,chart.s1));
     seekToArc(arc);
     chart.inspect(arc);
-    reviewNote.textContent = "km " + de(arc / 1000, 3) + " · " + conflictText(d.evidence.conflict[i]);
+    reviewNote.textContent = "km " + de(arc / 1000, 3) + " · " + (conflictText(d.evidence.conflict[i]) || "Gespeicherte Entscheidung");
   };
   reviewList.onchange = () => { if (reviewList.value) inspectWarning(Number(reviewList.value)); };
   review = btn("Nächste verdächtige Stelle", () => {
     const d = E.diag;
     if (!d?.evidence) return;
     const after = reviewIndex < 0 && playhead !== null ? Math.floor((playhead - d.s0) / d.ds) : reviewIndex;
-    const start = nextConflict(d.evidence.conflict, after);
+    const start = E.profile?.sections?.length ? nextOpen(E.profile.sections,after) : nextConflict(d.evidence.conflict, after);
     if (start !== null) inspectWarning(start);
   }, {size: "sm"});
   rotationBox = el("section", { class: "stack-s elev-slope", hidden: true },
@@ -115,7 +131,7 @@ export function mountElevation(mainEl: HTMLElement) {
   chartBox = el("section", { class: "panel stack", "aria-labelledby": "elev-chart-h" },
     el("div", { class: "row wrap between" }, el("h2", { id: "elev-chart-h" }, "Höhenprofil der Strecke"),
       el("div", { class: "row" }, rangeEl, zoomOut, zoomIn, zoomAll)),
-    el("div", { class: "elev-chartwrap" }, chart.el, emptyEl), legendEl, el("div", {class:"row wrap"}, reviewList, review, reviewNote), slopeBox, rotationBox,
+    el("div", { class: "elev-chartwrap" }, chart.el, emptyEl), legendEl, el("div", {class:"row wrap"}, reviewList, review, reviewNote), editor.el, slopeBox, rotationBox,
     el("div", { class: "row wrap between" },
       el("span", { class: "small muted" }, "Klick springt im Video · Mausrad zoomt · Ziehen verschiebt"),
       disclosure("Hilfe zum Diagramm",
@@ -217,6 +233,7 @@ function renderAll() {
 
 function renderNotes() {
   notes.replaceChildren();
+  if (E.profile?.skipped) notes.append(banner("warn", E.profile.skipped+" gespeicherte Höhenentscheidungen passen nicht mehr zur Strecke oder zu den Anschlüssen und wurden ausgelassen."));
   if (E.state === "error") notes.append(banner("bad", `Das Höhenprofil konnte nicht berechnet werden: ${E.error ?? "unbekannter Fehler"}`));
   if (E.profile && E.stale && E.state === "ready") notes.append(banner("info", "Das Profil stammt von einer älteren Version oder anderen Höhendaten und wird neu berechnet."));
   if (E.profile && !E.profile.diag && !E.dl.running) notes.append(banner("info", "Zu diesem Profil gibt es noch keine Diagnosedaten (ältere Pipeline). Quellen, P13-Vergleich und Gewichte erscheinen nach der nächsten Berechnung."));
@@ -306,12 +323,22 @@ function renderChart() {
   const evidence = E.diag?.evidence;
   rotation.setData(evidence?.pitch ? p : null, E.diag);
   rotation.followView(chart.view);
-  reviewList.hidden = review.hidden = !p || !evidence?.conflict.some(Boolean);
+  const sections = p?.sections ?? [];
+  const pending = sections.filter(s=>s.status==="open" || s.status==="proposed").length;
+  reviewList.hidden = review.hidden = !p || !evidence || !(sections.length || evidence.conflict.some(Boolean));
+  reviewList.disabled = E.state !== "ready" || E.stale;
+  review.disabled = reviewList.disabled || (sections.length>0 && !pending);
   if (review.hidden || previousEvidence !== evidence) {
     reviewIndex = -1;
     playhead = null;
     const options: HTMLOptionElement[] = [];
-    if (evidence && p) {
+    if (p && sections.length) {
+      const km = (i:number) => de((p.s0+p.ds*i)/1000,3);
+      for (const s of sections) {
+        const range = km(s.start)+(s.start===s.end?"":"–"+km(s.end));
+        options.push(el("option",{value:String(s.start)},"km "+range+" · "+statusText[s.status]));
+      }
+    } else if (evidence && p) {
       evidence.conflict.forEach((value, i, flags) => {
         if (!value || flags[i-1]) return;
         let end = i, bits = value;
@@ -322,10 +349,17 @@ function renderChart() {
         options.push(el("option", { value: String(i) }, "km " + range + " · " + reason) as HTMLOptionElement);
       });
     }
-    reviewList.replaceChildren(el("option", { value: "", disabled: true, selected: true }, "Prüfstellen (" + options.length + ")"), ...options);
+    reviewList.replaceChildren(el("option", { value: "", disabled: true, selected: true }, "Prüfstellen (" + (sections.length ? pending+" von "+sections.length+" offen" : options.length) + ")"), ...options);
     reviewNote.textContent = "";
     previousEvidence = evidence;
-  }
+    const keep = !review.hidden ? sections.find(s=>s.key===editor.section?.key) : undefined;
+    editor.open(keep);
+    if (keep) {
+      reviewList.value=String(keep.start);
+      reviewIndex=keep.start;
+      reviewNote.textContent=statusText[keep.status];
+    }
+  } else if (editor.section) editor.draw();
   applyLayers();
   syncZoom();
   renderLegend();

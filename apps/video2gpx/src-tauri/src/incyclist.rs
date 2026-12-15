@@ -1547,7 +1547,8 @@ fn blocks_differ(plan: &Value, recorded: &serde_json::Map<String, Value>) -> boo
 /// data downloaded after it). Returns None when it is current.
 fn profile_stale(ctx: &Ctx, out: &Path, prof: &Path, p: &Value, plan: Option<&Value>) -> Option<&'static str> {
     let mtime = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
-    if mtime(prof) < mtime(&out.join("refine").join("result.npz")) {
+    if mtime(prof) < mtime(&out.join("refine").join("result.npz"))
+        || out.parent().is_some_and(|p| mtime(prof) < mtime(&p.join("elevation_decisions.json"))) {
         return Some("result");
     }
     let s = settings::load(ctx);
@@ -1575,13 +1576,20 @@ fn profile_stale(ctx: &Ctx, out: &Path, prof: &Path, p: &Value, plan: Option<&Va
 /// no longer current (see `profile_stale`) is returned with `stale: true` and recomputed only with `recompute` (the Höhe stage asks for that;
 /// the playback panel is happy with the old one).
 pub fn profile_load(ctx: &Ctx, project: &str, recompute: bool) -> Result<Value, String> {
+    profile_request(ctx, project, recompute, None)
+}
+
+// A recomputation and a manual save write the same profile/diagnostics pair.
+static PROFILE_WRITE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+pub fn profile_request(ctx: &Ctx, project: &str, recompute: bool, edit: Option<Value>) -> Result<Value, String> {
+    let _guard = PROFILE_WRITE.lock().map_err(|_| "Höhenprofil gesperrt")?;
     let out = ctx.project_dir(project)?.join("out");
     let res = out.join("refine").join("result.npz");
     let prof = out.join("elevation_profile.json");
     if !res.exists() {
         return Ok(json!({"ready": false, "reason": "no_result"}));
     }
-    if prof.exists() {
+    if edit.is_none() && prof.exists() {
         let v: Value = serde_json::from_str(&std::fs::read_to_string(&prof).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
         let stale = profile_stale(ctx, &out, &prof, &v, None);
         // an outdated result is always made again; otherwise only on request
@@ -1596,7 +1604,17 @@ pub fn profile_load(ctx: &Ctx, project: &str, recompute: bool) -> Result<Value, 
     let s = crate::settings::load(ctx);
     let mut cmd = pipeline::pipeline_cmd(ctx, &s);
     cmd.arg("profile").arg("--out").arg(&out).arg("--dest").arg(&prof).arg("--dem-dir").arg(ctx.dem_dir());
-    let o = cmd.output().map_err(|e| format!("Pipeline nicht startbar: {e}"))?;
+    let o = if let Some(decision) = edit {
+        use std::process::Stdio;
+        let mut child = cmd.arg("--edit").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped())
+            .spawn().map_err(|e| format!("Pipeline nicht startbar: {e}"))?;
+        let sent = child.stdin.take().ok_or("Keine Eingabe")?.write_all(decision.to_string().as_bytes());
+        let output = child.wait_with_output().map_err(|e| e.to_string())?;
+        sent.map_err(|e| e.to_string())?;
+        output
+    } else {
+        cmd.output().map_err(|e| format!("Pipeline nicht startbar: {e}"))?
+    };
     if !o.status.success() || !prof.exists() {
         let msg = String::from_utf8_lossy(&o.stdout)
             .lines()

@@ -6,7 +6,7 @@ import type { ElevationProfile, RoutePoint } from "./types";
 
 type Point = Pick<RoutePoint, "lat" | "lon" | "arc_m" | "extrapolated">;
 type LocatedPoint = Point & { arc_m: number };
-type Profile = Pick<ElevationProfile, "s0" | "ds" | "z">;
+type Profile = Pick<ElevationProfile, "s0" | "ds" | "z" | "sections">;
 interface Sample { lat: number; lon: number; z: number; s: number }
 interface Series { z: number[]; grade: number[] }
 export interface ElevationSeries extends Profile {

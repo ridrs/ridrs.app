@@ -346,3 +346,9 @@ For the local Amalfi check, compare km 0.71 (warn), 2.43 (preserve the deck), 23
 - A fetcher for Slovenia, Trentino and the other open German Länder (§2).
 - AW3D30: read and check the JAXA terms. If they allow it, enable it as a second fill (DEM_STUDY: Amalfi km 20–45 8.5 → 6.0 m with the mean of the two fills).
 - Not yet run in the real app: the "Genauere Höhendaten" note and its download, and the export dialog line. The browser mock does not simulate extras.
+
+## Resolving disagreements
+
+Open a current result, choose Höhe and select an entry in Prüfstellen. The original, a curve matching the approach grades, a connected road, a LiDAR line, a video estimate and a combination are compared where available. Scores are agreement points out of 100. The two pitch estimates come from the same camera. Neither pitch alone nor the comparison GPX can authorise an automatic change.
+
+Check that switching lines previews height and grade together. In manual mode double-click inside the highlighted interval, drag the new anchor vertically, compare linear and smooth interpolation, mark a measured sample as trusted or excluded and undo. The two boundary heights stay fixed. Save, reopen and check the same position in a GPX export. Keep the original to record a deliberate rejection, or reset the decision to return to the solver. Check that the open queue skips resolved entries. Recalculate with the same geometry and then change the local route. Only compatible decisions should reapply. Use copies for these tests.

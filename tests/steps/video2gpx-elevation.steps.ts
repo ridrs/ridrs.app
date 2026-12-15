@@ -123,3 +123,45 @@ Then('Video2GPX jumps across contiguous height warnings and wraps to the first',
   assert.equal(nextConflict(flags, 6), 1);
   assert.equal(nextConflict([0, 0], 0), null);
 });
+
+async function editor() {
+  return import(new URL('../../apps/video2gpx/src/elevationEditor.ts', import.meta.url).href);
+}
+
+Then('a Video2GPX preview changes height and grade only in the working copy', async () => {
+  const { preview } = await editor();
+  const base = { z: Array(31).fill(10), ds: 5, grade: Array(31).fill(0), reference: null };
+  const draft = preview(base, 4, [10, 10.5, 11, 10.5, 10]);
+  assert.equal(draft.z[6], 11);
+  assert.equal(draft.grade[11], -2);
+  assert.equal(base.z[6], 10);
+  assert.equal(base.grade[11], 0);
+});
+
+Then(
+  'Video2GPX honours trusted heights, ignores excluded samples and undoes the last edit',
+  async () => {
+    const { Draft } = await editor();
+    const draft = new Draft([5, 5, 5, 5, 5]);
+    draft.point(2, 6, 'trusted');
+    assert.deepEqual(draft.values(), [5, 5.5, 6, 5.5, 5]);
+    draft.point(2, 6, 'excluded');
+    assert.deepEqual(draft.values(), [5, 5, 5, 5, 5]);
+    draft.undo();
+    assert.equal(draft.values()[2], 6);
+    draft.mode('smooth');
+    assert.equal(draft.values()[2], 6);
+  },
+);
+
+Then('Video2GPX skips automatic, manual and retained decisions in the open queue', async () => {
+  const { nextOpen } = await editor();
+  const sections = ['auto', 'manual', 'kept', 'proposed', 'open'].map((status, start) => ({
+    start,
+    status,
+  }));
+  assert.equal(nextOpen(sections, 0), 3);
+  assert.equal(nextOpen(sections, 3), 4);
+  assert.equal(nextOpen(sections, 4), 3);
+  assert.equal(nextOpen(sections.slice(0, 3), 0), null);
+});

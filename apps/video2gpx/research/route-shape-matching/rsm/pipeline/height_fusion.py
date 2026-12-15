@@ -145,8 +145,12 @@ def combine(terrain, axes, tiles, route, crs, tunnel, bridge, pitch):
         expected = video.change(base)
         evidence["pitch"] = dict(expected=expected, **pitch)
         warning = pitch["sign"]*expected < -5
+    before = out
     out, under, flags = underpasses(out, anchor, support, protected, warning, rail)
     method[under] = "underpass"
+    if under.any():
+        evidence["before_underpass"] = before
+    evidence["protected"] = protected
     supported[under] = False
     flags[ambiguous] |= AMBIGUOUS
     # Spot heights can be off the carriageway. Only treat a mismatch on a mapped road surface as a warning.

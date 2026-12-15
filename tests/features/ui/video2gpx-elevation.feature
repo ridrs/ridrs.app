@@ -37,3 +37,12 @@ Feature: Compare the Video2GPX result with the route hint
 
   Scenario: Visit each disputed elevation section once
     Then Video2GPX jumps across contiguous height warnings and wraps to the first
+
+  Scenario: Compare a proposed correction without changing the saved ride
+    Then a Video2GPX preview changes height and grade only in the working copy
+
+  Scenario: Correct a disputed crest with individual measurements
+    Then Video2GPX honours trusted heights, ignores excluded samples and undoes the last edit
+
+  Scenario: Return to unresolved conflicts after committing a correction
+    Then Video2GPX skips automatic, manual and retained decisions in the open queue

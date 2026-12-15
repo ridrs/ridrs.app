@@ -245,6 +245,7 @@ export interface IncyclistPlan { mode: "copy" | "remux" | "encode" | "original";
 export interface DemTile { name: string; state: "present" | "sea" | "missing"; bytes: number | null }
 export interface ElevationSource { name: string; title: string; licence: string; attribution: string }
 export interface ElevationProfile {
+  revision?: string; skipped?: number; sections?: import("./elevationEditor").Section[];
   version: number; ds: number; s0: number; z: number[]; ascent_m: number; descent_m: number; min_m: number; max_m: number; source: string; attribution: string;
   sources?: ElevationSource[];
   /** file name of the diagnostics next to the profile (pipeline of 15 Nov 2026 and later) */

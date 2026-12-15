@@ -92,6 +92,7 @@ export interface Api {
   /** elevation profile of the result (computed when the DEM tiles are present and there is none); a stale one is recomputed only with `recompute` */
   profileLoad(project: string, recompute?: boolean): Promise<ProfileLoad>;
   /** elevation_diag.json of the profile (null: none, e.g. a profile of an older pipeline) */
+  profileDecide(project: string, edit: import("./elevationEditor").Decision): Promise<ProfileLoad>;
   profileDiag(project: string): Promise<ElevationDiag | null>;
   /** the Analyse stage: the per-second series of the result and its weak stretches (cached in out/inspect/series.json) */
   inspectSeries(project: string): Promise<InspectSeriesLoad>;

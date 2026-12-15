@@ -61,6 +61,7 @@ export function createTauriApi(): Api {
     incyclistPreviewClear: (project) => invoke("incyclist_preview_clear", { project }),
     demStatus: (project, online) => invoke("dem_status", { project, online }),
     profileLoad: (project, recompute) => invoke("profile_load", { project, recompute: recompute ?? false }),
+    profileDecide: (project, edit) => invoke("profile_decide", { project, edit }),
     profileDiag: (project) => invoke("profile_diag", { project }),
     inspectSeries: (project) => invoke("inspect_series", { project }),
     inspectFrame: (project, t, video, what) => invoke("inspect_frame", { project, t, video, what }),

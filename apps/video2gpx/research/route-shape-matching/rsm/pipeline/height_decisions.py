@@ -1,0 +1,274 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Review disputed stretches on the 5 m grid. No reference GPX is read here."""
+from hashlib import sha256
+from pathlib import Path
+
+import numpy as np
+from scipy.ndimage import gaussian_filter1d
+
+from . import road_axis
+from .common import jload
+
+
+def file(out):
+    out = Path(out)
+    return (out.parent if out.name == "out" else out) / "elevation_decisions.json"
+
+
+def read(out):
+    path = file(out)
+    return jload(path) if path.is_file() else {}
+
+
+def _key(xy, left, right):
+    # Local, ordered driving-line coordinates. Edits elsewhere do not invalidate this section.
+    coords = np.rint(xy[left:right+1] * 1e7).astype("<i8")
+    return sha256(coords.tobytes()).hexdigest()
+
+
+def _location(xy, record):
+    """Find an unchanged run after an upstream reroute. Never guess between repeated passes."""
+    l, r = record["left"], record["right"]
+    shape = record["shape"]
+    if 0 <= l < r < len(xy) and _key(xy,l,r) == shape:
+        return l
+    hits = np.flatnonzero(np.all(np.rint(xy*1e7) == record["first"],axis=1))
+    matches = [int(i) for i in hits if i+r-l < len(xy) and _key(xy,i,i+r-l) == shape]
+    return matches[0] if len(matches)==1 else None
+
+
+def _valid(z):
+    return len(z) >= 2 and np.isfinite(z).all() and abs(np.diff(z)).max() <= .900001
+
+
+def decide(profile, records, edit):
+    """Select a server-computed candidate, or validate a manually drawn line before persisting it."""
+    if not profile or not profile.get("revision") or profile["revision"] != edit.get("revision"):
+        raise ValueError("Das Profil hat sich geändert. Bitte neu laden.")
+    key, kind = edit["key"], edit["kind"]
+    row = next((s for s in profile["sections"] if s["key"] == key), None)
+    if row is None:
+        raise ValueError("Prüfstelle nicht gefunden.")
+    updated = records.copy()
+    if kind == "reset":
+        updated.pop(key, None)
+        return updated
+    item = {k: row[k] for k in ("start", "end", "left", "right", "shape", "first")}
+    if kind == "manual":
+        z = np.asarray(edit["z"], float)
+        original = np.asarray(row["lines"][0]["z"])
+        if (z.shape != original.shape or not _valid(z) or
+                not np.array_equal(z[[0,-1]], original[[0,-1]]) or not np.allclose(z, z.round(1), atol=1e-7, rtol=0)):
+            raise ValueError("Anschlusshöhen prüfen. Höchstens 18 % Steigung pro 5 m erlaubt.")
+        draft = edit["draft"]
+        if draft["mode"] not in ("linear", "smooth") or not isinstance(draft["points"], list):
+            raise ValueError("Ungültige Interpolation.")
+        for p in draft["points"]:
+            if (not isinstance(p["i"], int) or not 0 < p["i"] < len(z)-1 or
+                    p["kind"] not in ("trusted", "excluded", "anchor") or not np.isfinite(p["z"]) or
+                    (p["kind"] != "excluded" and p["z"] != z[p["i"]])):
+                raise ValueError("Ungültiger Ankerpunkt.")
+        item.update(z=z.tolist(), draft=draft)
+    else:
+        line = next((c for c in row["lines"] if c["kind"] == kind), None)
+        if not line:
+            raise ValueError("Unbekannte Variante.")
+        item["z"] = line["z"]
+    updated[key] = dict(item, kind=kind)
+    return updated
+
+
+def apply(section, record):
+    """Update status and return the chosen line. Shared by save and reconstruction."""
+    section.pop("draft", None)
+    if record is None:
+        section.update(section["initial"])
+        return next(c["z"] for c in section["lines"] if c["kind"] == section["selected"])
+    section.update(selected=record["kind"], status="kept" if record["kind"]=="original" else "manual")
+    if "draft" in record:
+        section["draft"] = record["draft"]
+    return record["z"]
+
+
+def _fit(y, ends):
+    return y + np.linspace(ends[0]-y[0], ends[1]-y[-1], len(y))
+
+
+def _candidates(z, evidence, left, right, path):
+    """Score only observed evidence. Pitch constrains relative curvature, never the absolute level."""
+    sl = slice(left, right+1)
+    original = z[sl].copy()
+    if "before_underpass" in evidence:
+        under = evidence["method"][sl] == "underpass"
+        original[under] = evidence["before_underpass"][sl][under]
+    base = z[sl]
+    original[[0,-1]] = base[[0,-1]]
+    n = len(base)
+    x = np.arange(n)
+    t = x/(n-1)
+    a, b = max(0, left-6), min(len(z)-1, right+6)
+    incoming = (z[left]-z[a])/max(1,left-a)
+    outgoing = (z[b]-z[right])/max(1,b-right)
+    linear = np.linspace(*base[[0,-1]], n)
+    # Ease the incoming/outgoing slopes into the chord. Limit their reach on long spans.
+    step = (base[-1]-base[0])/(n-1)
+    curve = linear + min(n-1,40)*t*(1-t)*((1-t)*(incoming-step)-t*(outgoing-step))
+    lines = {"original": original, "curve": curve}
+    if np.any(evidence["method"][sl] == "underpass"):
+        lines["underpass"] = base
+    if path is not None:
+        lines["path"] = _fit(gaussian_filter1d(path, 1), base)
+    anchors = evidence.get("lidar")
+    mask = np.zeros(n, bool)
+    if anchors is not None:
+        heights = anchors[sl]
+        mask = np.isfinite(heights) & (evidence["support"][sl] >= .6)
+        indices = np.flatnonzero(mask)
+        if len(indices) >= 3 and mask.mean() >= .4:
+            y = np.interp(x, indices, heights[indices])
+            lines["lidar"] = _fit(gaussian_filter1d(y, 1), base)
+    pitch = evidence.get("pitch")
+    good = np.zeros(n, bool)
+    if pitch:
+        road, far = pitch["road"][sl], pitch["far"][sl]
+        good = np.isfinite(road+far) & (abs(road-far) <= 3) & ((road*far>=0) | (abs(road-far)<1))
+        if good.any():
+            delta = np.where(good, np.clip((road+far)/2, -10, 10), 0.)
+            # Fit the measured 50 m grade differences directly. Sparse samples constrain
+            # local curvature only. Elsewhere regularise towards the connection curve.
+            valid = good & (x+left>=10) & (x+left+10<len(z))
+            if valid.sum() >= 3 and n <= 301 and n > 2:
+                indices = x[valid]
+                A = np.zeros((len(indices), n))
+                target = delta[indices].copy()
+                for shift, scale in ((-10,2.),(0,-4.),(10,2.)):
+                    cols = indices + shift
+                    inside = (cols >= 0) & (cols < n)
+                    A[np.flatnonzero(inside),cols[inside]] += scale
+                    target[~inside] -= scale*z[left+cols[~inside]]
+                eye = np.eye(n)
+                # Penalise abrupt grade changes and unconstrained vertical drift.
+                matrix = np.vstack((A, 10*np.diff(eye, 2, axis=0), eye))
+                residual = np.r_[target-A@curve, np.zeros(2*n-2)]
+                M = matrix[:,1:-1]
+                adjustment = np.linalg.solve(M.T@M, M.T@residual)
+                lines["video"] = curve + np.r_[0,adjustment,0]
+    weights = {"curve": 1, "path": 3, "lidar": 4, "video": 1}
+    available = [k for k in weights if k in lines]
+    if len(available)>1:
+        lines["blend"] = np.average([lines[k] for k in available], weights=[weights[k] for k in available], axis=0)
+
+    def evaluate(y):
+        # Context either side matters even for warnings shorter than a 50 m window.
+        context = z[max(0,left-10):right+11].copy()
+        i = min(left,10)
+        context[i:i+n] = y
+        g = np.diff(y)
+        join = abs(g[0]-incoming)+abs(g[-1]-outgoing)
+        penalties = [(1., min(1.,join/.6)), (1., min(1.,abs(np.diff(g)).sum()/(.6+n*.03)))]
+        if mask.any():
+            penalties.append((4*mask.mean(), np.minimum(1, abs(y[mask]-heights[mask])/2).mean()))
+        if path is not None:
+            penalties.append((2., np.minimum(1, abs(y-path)/2).mean()))
+        valid = good & (x+i>=10) & (x+i+10<len(context))
+        mismatch = np.nan
+        if valid.any():
+            j = x[valid]+i
+            change = 2*(context[j+10]-2*context[j]+context[j-10])
+            mismatch = np.mean(abs(change-delta[valid]))
+            penalties.append((2*valid.mean(), min(1.,mismatch/6)))
+        score = 100*(1-sum(w*v for w,v in penalties)/sum(w for w,_ in penalties))
+        return round(float(score)), mismatch
+
+    choices, errors = [], {}
+    for kind, values in lines.items():
+        values = values.round(1)
+        if kind != "original" and not _valid(values):
+            continue
+        score, errors[kind] = evaluate(values)
+        choices.append(dict(kind=kind, z=values.tolist(), score=score))
+    ranked = sorted(choices, key=lambda c: -c["score"])
+    best = ranked[0]
+    # Near-identical solutions count as one shape, not independent confirmations.
+    runner = next((c for c in ranked if np.max(np.abs(np.subtract(c["z"],best["z"]))) > .5), None)
+    clear = runner and best["score"] >= 75 and best["score"] - runner["score"] >= 12
+    agreement = (good.mean() >= .6 and errors[best["kind"]] < 2 and
+                 errors["original"] - errors[best["kind"]] >= 2)
+    corroborated = (mask.mean() >= .75 and np.mean(abs(np.array(best["z"])[mask]-heights[mask])) < .7
+                    and (agreement or (path is not None and np.max(abs(best["z"]-path)) < .8)))
+    return choices, best, bool(clear and corroborated), dict(video=int(good.sum()), lidar=int(mask.sum()), path=path is not None)
+
+
+def resolve(z, evidence, xy, protected, *, records=None, axes=None, route=None):
+    records = records or {}
+    result = z.copy()
+    rows = []
+    flags = evidence["conflict"].copy()
+    used = np.zeros(len(z), bool)
+    intervals = []
+    for key, record in records.items():
+        l = _location(xy, record)
+        if l is None:
+            continue
+        shift = l-record["left"]
+        r = record["right"]+shift
+        if used[l+1:r].any():
+            continue
+        intervals.append((record["start"]+shift, record["end"]+shift, l, r, dict(record,key=key)))
+        used[l:r+1] = True
+        flags[l:r+1] = 0
+    runs = road_axis._runs(flags != 0).tolist()
+    for j,(start,stop) in enumerate(runs):
+        end = stop-1
+        lo = max(0,start-16,(runs[j-1][1]+start-1)//2 if j else 0)
+        hi = min(len(z)-1,end+16,(end+runs[j+1][0])//2 if j+1<len(runs) else len(z)-1)
+        def boundary(i, limit, direction):
+            candidates = list(range(i+direction,limit+direction,direction))
+            if not candidates:
+                return i
+            for k in candidates:
+                if used[k]:
+                    return k
+                if abs(i-k)>=5 and evidence["confidence"][k]>=1:
+                    return k
+            return candidates[min(4,len(candidates)-1)]
+        l,r = boundary(start,lo,-1),boundary(end,hi,1)
+        if l < r:
+            intervals.append((start,end,l,r,None))
+    skipped = len(records)
+    for start,end,l,r,record in sorted(intervals):
+        sl = slice(l,r+1)
+        path = None
+        if axes is not None and route is not None and 3 <= r-l <= 300:
+            chain = road_axis.connected_path(route[sl],axes[1],axes[2],z[[l,r]])
+            if chain is not None:
+                path = chain[:,2]
+        choices,best,clear,coverage = _candidates(z,evidence,l,r,path)
+        change = np.max(abs(np.subtract(best["z"],choices[0]["z"])))
+        # A low-scoring winner can simply be the least bad line across a large gap.
+        proposal = (best["kind"]!="original" and change >= .2 and best["score"] >= 55
+                    and best["score"] >= choices[0]["score"]+5 and any(coverage.values()))
+        status = "proposed" if proposal else "open"
+        selected = "original"
+        if any(c["kind"]=="underpass" for c in choices):
+            status,selected = "auto","underpass"
+        elif (clear and change >= 1 and not protected[sl].any() and r-l <= 60
+              and min(evidence["confidence"][l],evidence["confidence"][r]) >= 1
+              and not (flags[sl] & 4).any()):
+            status,selected = "auto",best["kind"]
+            result[sl] = best["z"]
+        shape = _key(xy,l,r)
+        key = record["key"] if record else f"{l}:{shape}"
+        row = dict(start=start,end=end,left=l,right=r,key=key,lines=choices,coverage=coverage,
+                   shape=shape,first=np.rint(xy[l]*1e7).astype(int).tolist(),
+                   initial=dict(status=status, selected=selected), status=status, selected=selected)
+        if record:
+            # Keep authored heights in the interior, even if the warning disappears.
+            # New end heights must still connect to the saved line safely.
+            y = np.array(record["z"],float)
+            y[[0,-1]] = z[[l,r]].round(1)
+            if len(y)==r-l+1 and _valid(y):
+                skipped -= 1
+                result[sl] = apply(row, dict(record,z=y.tolist()))
+        rows.append(row)
+    return result,rows,skipped

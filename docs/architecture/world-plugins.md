@@ -62,6 +62,8 @@ Video2GPX can use cached 3D road geometry from Regione Campania. The elevation p
 
 The authoring pipeline checks candidate paths against local LiDAR terrain and checks road levels against mapped structures and the video rotation estimates. The elevation diagnostics expose disagreement and provenance on the same distance grid as the GPX export. All corrections happen before playback ([ADR 0191](../decisions/0191-video2gpx-elevation-evidence.md)).
 
+The [elevation solver](../decisions/0192-video2gpx-elevation-decisions.md) ranks alternatives on the route grid and stores local author decisions separately from the profile cache. Saved and direct exports use the same decisions. The browser only previews changes until the author confirms them.
+
 For short mapped bridges, Video2GPX estimates each approach separately where regional terrain supports it. The correction runs in the elevation pipeline before the grade limit, so playback and export can use the same heights ([ADR 0188](../decisions/0188-video2gpx-bridge-grades.md)).
 
 Where steep banks make the regional grid unreliable, the pipeline can blend the multi-source estimate with the P13 surface profile. Grade continuity and agreement between terrain sources control the weights. This runs before the isolated bridge fit for both the profile and export ([ADR 0189](../decisions/0189-video2gpx-adaptive-elevation.md)).

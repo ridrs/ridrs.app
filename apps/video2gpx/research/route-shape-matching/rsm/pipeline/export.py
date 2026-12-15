@@ -12,8 +12,8 @@ from xml.sax.saxutils import escape, quoteattr
 
 import numpy as np
 
-from . import VERSION, dem as D, offset as O, road_axis as A, grade_evidence, height_fusion, lidar
-from .common import emit, frozen_info, jdump, jload
+from . import VERSION, dem as D, offset as O, road_axis as A, grade_evidence, height_fusion, lidar, height_decisions as H
+from .common import emit, frozen_info, jdump, jload, sha
 from .steps_d import ATTRIB, cut_plan, fmt, out_grid, parse_time
 
 VMAX = {"bike": 25.0, "motorcycle": 50.0, "car": 50.0}   # m/s, plausible maximum per vehicle (speed-spike guard)
@@ -30,7 +30,7 @@ def progress(pct: float, phase: str):
 
 
 def corrected_elevation(dem_dir: Path, glat: np.ndarray, glon: np.ndarray, grid: np.ndarray, tunnel: np.ndarray, bridge: np.ndarray,
-                        diag: dict | None = None, *, out=None, center=None) -> tuple[np.ndarray, np.ndarray, dict]:
+                        diag: dict | None = None, *, out=None, center=None, decisions=None) -> tuple[np.ndarray, np.ndarray, dict]:
     """road elevation every SAMPLE_M along the path from the Copernicus tiles in dem_dir plus whatever extra sources are cached under
     dem_dir/<source>/ (demsrc; none cached = exactly the P13 profile of Copernicus) -> (z, z_raw Copernicus at the axis, stats incl.
     sources_used, source, attribution). `diag` (a dict, optional) receives the arrays of the elevation view (see elevation_diag); the
@@ -61,9 +61,11 @@ def corrected_elevation(dem_dir: Path, glat: np.ndarray, glon: np.ndarray, grid:
         dict(name=n, title=S.SOURCES[n].title, licence=S.SOURCES[n].licence, attribution=S.SOURCES[n].attribution) for n in used if n in S.SOURCES]
     axes = A.load(dem_dir, glat, glon, details=True)
     tiles = lidar.cache(dem_dir, glat, glon)
-    if axes is not None or tiles is not None or (out is not None and diag is not None):
+    if decisions is None:
+        decisions = H.read(out) if out is not None else {}
+    if axes is not None or tiles is not None or out is not None:
         pitch = grade_evidence.measure(out, grid)
-        if axes is not None or tiles is not None or pitch is not None:
+        if axes is not None or tiles is not None or pitch is not None or decisions:
             from pyproj import Transformer
             crs = 25833
             route = None
@@ -72,6 +74,15 @@ def corrected_elevation(dem_dir: Path, glat: np.ndarray, glon: np.ndarray, grid:
             elif tiles is not None:
                 route = np.column_stack(Transformer.from_crs(4326, crs, always_xy=True).transform(glon, glat))
             z, raw, direct, supported, evidence = height_fusion.combine(z, axes, tiles, route, crs, tunnel, bridge, pitch)
+            protected = evidence.pop("protected")
+            if evidence["conflict"].any() or decisions:
+                z, sections, skipped = H.resolve(z, evidence, np.column_stack((glat, glon)), protected,
+                                                 records=decisions, axes=axes, route=route)
+                if diag is not None:
+                    diag.update(sections=sections, skipped=skipped)
+                st.update(review_auto=sum(r["status"]=="auto" for r in sections),
+                          review_saved=sum(r["status"] in ("kept","manual") for r in sections), review_skipped=skipped)
+            evidence.pop("before_underpass", None)
             take = np.isin(evidence["method"], ["lidar", "underpass"])
             for source, active in ((A.SOURCE, supported.any() or (evidence["method"] == "underpass").any()),
                                    (lidar.SOURCE, take.any() or (evidence["method"] == "path").any())):
@@ -350,6 +361,8 @@ def current_profile(out: Path, dem_dir: Path) -> dict | None:
     out = Path(out)
     f, res = out / "elevation_profile.json", out / "refine" / "result.npz"
     try:
+        if H.file(out).exists() and (not f.exists() or H.file(out).stat().st_mtime_ns > f.stat().st_mtime_ns):
+            return None
         if not f.exists() or f.stat().st_mtime < res.stat().st_mtime:
             return None
         p = jload(f)
@@ -443,7 +456,14 @@ def export(out: Path, dest: Path, summary_path: Path, dem_dir: Path | None, fps:
                 # The full decoded route defines the neighbourhoods and the pitch
                 # grid even when the GPX omits an intro or ends early.
                 whole = False
-                if ((Path(dem_dir) / A.NAME / "roads.npz").is_file() or
+                if H.file(out).is_file() or (out / "rotation/win_video_base.npz").is_file():
+                    lat_all, lon_all = path_lonlat(out)
+                    whole = not dm.missing(D.tiles_for_bbox(*D.expand_bbox(lat_all, lon_all, DEM_PAD_M)))
+                    if whole:
+                        a, b = 0., float(sg[-1])
+                    elif H.read(out):
+                        raise ValueError("Für gespeicherte Höhenkorrekturen fehlen Kacheln der gesamten Strecke.")
+                elif ((Path(dem_dir) / A.NAME / "roads.npz").is_file() or
                         (Path(dem_dir) / lidar.NAME / "tiles.npz").is_file()):
                     lat_all, lon_all = path_lonlat(out)
                     whole = bool({A.NAME, lidar.NAME}.intersection(route_blocks(lat_all, lon_all, dem_dir)))
@@ -470,7 +490,7 @@ def export(out: Path, dest: Path, summary_path: Path, dem_dir: Path | None, fps:
                 dm.close()
                 z, z_raw, st = corrected_elevation(dem_dir, np.asarray(glat), np.asarray(glon), grid, tunnel, bridge, out=out, center=(str(R["crs"]), xy[gi]))
                 if whole:
-                    z = np.array([round(float(v), 1) for v in z])
+                    z = z.round(1) if "review_auto" in st else np.array([round(float(v), 1) for v in z])
                 ele_pts = np.interp(s_k, grid, z)
                 ele_info.update(missing=[], bridge_source=bsrc, **elevation_totals(grid, z, arc_spans), raw_vs_final_abs_mean_m=round(float(np.mean(np.abs(z - z_raw))), 2), **st)
     progress(80, "write")
@@ -522,9 +542,36 @@ def path_lonlat(out: Path) -> tuple[np.ndarray, np.ndarray]:
     return np.asarray(glat, float), np.asarray(glon, float)
 
 
-def elevation_profile(out: Path, dest: Path, dem_dir: Path | None) -> dict:
+def _save_decision(out, dest, dem_dir, edit):
+    """A single edit on a current profile needs no DEM sampling or video decoding."""
+    p = current_profile(out, dem_dir)
+    records = H.decide(p, H.read(out), edit)
+    s = next(r for r in p["sections"] if r["key"] == edit["key"])
+    line = H.apply(s, records.get(s["key"]))
+    p["z"][s["left"]:s["right"]+1] = line
+    z = np.asarray(p["z"], float)
+    up, down = D.ascent_descent(z)
+    p.update(ascent_m=round(up,1), descent_m=round(down,1), min_m=min(p["z"]), max_m=max(p["z"]))
+    p["revision"] = sha(p["pipeline_hash"], p["z"], p["sections"], records)
+    p["corrections"].update(review_auto=sum(r["status"]=="auto" for r in p["sections"]),
+                            review_saved=sum(r["status"] in ("kept","manual") for r in p["sections"]))
+    diag = jload(out / DIAG_FILE)
+    k = max(1, round(GRADE_WIN_M/p["ds"]))
+    grade = np.max(abs(z[k:]-z[:-k]), initial=0)/(k*p["ds"])*100
+    diag.update(ascent_m=p["ascent_m"], descent_m=p["descent_m"], max_grade_pct=round(float(grade),1))
+    # Write the durable record first. A newer decision file invalidates an interrupted cache write.
+    jdump(H.file(out), records)
+    jdump(out / DIAG_FILE, diag)
+    jdump(dest,p)
+    return dict(points=len(z), ascent_m=p["ascent_m"], descent_m=p["descent_m"], tiles=p["tiles"],
+                sources_used=p["corrections"]["sources_used"])
+
+
+def elevation_profile(out: Path, dest: Path, dem_dir: Path | None, edit=None) -> dict:
     """Elevation along the WHOLE decoded path for the app's playback profile: corrected DEM elevation every SAMPLE_M metres of centre-line arc
     (the arc of route_points.json `arc_m`), sampled on the driving line, same corrections as the export. Writes dest (JSON). Raises ValueError if tiles are missing."""
+    if edit is not None:
+        return _save_decision(Path(out), Path(dest), dem_dir, edit)
     from pyproj import Transformer
     out = Path(out)
     R = np.load(out / "refine" / "result.npz")
@@ -558,13 +605,18 @@ def elevation_profile(out: Path, dest: Path, dem_dir: Path | None) -> dict:
             bridge = bridges_from_graph(NetGraph.load(gf), xy)[gi]
     progress(70, "corrections")
     dg: dict = {}
-    z, _z_raw, st = corrected_elevation(dem_dir, glat, glon, grid, tunnel, bridge, diag=dg, out=out, center=(str(R["crs"]), xy[gi]))
+    records = H.read(out)
+    z, _z_raw, st = corrected_elevation(dem_dir, glat, glon, grid, tunnel, bridge, diag=dg, out=out, decisions=records, center=(str(R["crs"]), xy[gi]))
+    if dg.get("sections"):
+        z = z.round(1)
     up, down = D.ascent_descent(z)
     ph = frozen_info().get("code_hash")
     res = dict(version=1, ds=D.SAMPLE_M, s0=0.0, z=[round(float(v), 1) for v in z], tunnel=[int(i) for i in np.flatnonzero(tunnel)],
                ascent_m=round(up, 1), descent_m=round(down, 1), min_m=round(float(z.min()), 1), max_m=round(float(z.max()), 1),
                source=st["source"], attribution=st["attribution"], sources=st["sources"], tiles=tiles, corrections=st, pipeline_hash=ph,
                blocks=route_blocks(glat, glon, dem_dir))
+    res.update(sections=dg.get("sections", []), skipped=dg.get("skipped", 0))
+    res["revision"] = sha(ph, res["z"], res["sections"], records)
     if dg.get("S") is not None:
         progress(90, "diagnostics")
         dest = Path(dest)

@@ -50,9 +50,10 @@ export function resetElevation() {
 /** The profile of the open result: read, or computed when there is none and the Copernicus tiles are there. A stale one is returned as it is
  *  (stale = true) and computed again only with `recompute`. */
 export async function loadElevation(o: { recompute?: boolean } = {}): Promise<void> {
-  const cur = S.cur, my = ++token;
+  const cur = S.cur;
   if (!cur || !S.result?.points.length) { E.state = "idle"; E.profile = null; changed(); return; }
   if (E.project !== cur.app.id) resetElevation();
+  const my = ++token;
   const had = !!E.profile;
   E.state = o.recompute || !had ? "computing" : E.state; E.error = null;
   changed();
@@ -60,7 +61,7 @@ export async function loadElevation(o: { recompute?: boolean } = {}): Promise<vo
     const r = await api.profileLoad(cur.app.id, !!o.recompute);
     if (my !== token) return;
     if (r.ready && r.profile) {
-      const fresh = !E.profile || E.profile.pipeline_hash !== r.profile.pipeline_hash || E.profile.z.length !== r.profile.z.length || E.profile.ascent_m !== r.profile.ascent_m || !!o.recompute;
+      const fresh = !E.profile || E.profile.revision !== r.profile.revision || E.profile.pipeline_hash !== r.profile.pipeline_hash || E.profile.z.length !== r.profile.z.length || E.profile.ascent_m !== r.profile.ascent_m || !!o.recompute;
       E.profile = r.profile; E.stale = !!r.stale; E.state = "ready";
       if (fresh) { E.diag = null; E.diagError = null; }
     } else if (r.reason === "dem_missing") { E.profile = null; E.stale = false; E.state = "missing"; if (r.dem) E.dem = r.dem; }
@@ -70,6 +71,25 @@ export async function loadElevation(o: { recompute?: boolean } = {}): Promise<vo
     E.profile = null; E.state = "error"; E.error = String(e);
   }
   changed();
+}
+
+export async function saveDecision(edit: import("./elevationEditor").Decision) {
+  if (!S.cur || E.project !== S.cur.app.id || E.stale || E.state !== "ready" || E.dl.running || E.profile?.revision !== edit.revision)
+    throw new Error("Bitte zuerst das aktuelle Profil laden.");
+  const my = ++token;
+  E.state = "computing";
+  changed();
+  try {
+    const r = await api.profileDecide(E.project, edit);
+    if (my !== token) return;
+    if (!r.ready || !r.profile) throw new Error(r.error ?? "Profil konnte nicht gespeichert werden. Höhendaten prüfen.");
+    E.profile = r.profile;
+    E.diag = null;
+    E.diagError = null;
+    await loadDiag();
+  } finally {
+    if (my === token) { E.state = "ready"; changed(); }
+  }
 }
 
 /** the diagnostics next to the profile (Höhe stage only: the file is large) */

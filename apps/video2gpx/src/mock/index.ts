@@ -426,6 +426,7 @@ export function createMockApi(): Api {
     },
     demCancel: async () => { EL.state.cancel = true; },
     profileLoad: async (_p, recompute) => { await wait(frozen ? 0 : recompute ? 700 : 300); const r = EL.load(!!recompute); if (r.ready && demFiles.length === 0) demFiles.push({ name: DEM_TILE, sea: false, bytes: 43_277_344, path: "/app/dem/x.tif" }); return r; },
+    profileDecide: async () => ({ready:false, reason:"error", error:"Speichern erfordert die Desktop-App."}),
     profileDiag: async () => { await wait(frozen ? 0 : 200); return EL.diag(); },
     inspectSeries: async () => { await wait(frozen ? 0 : 450); return { ready: true, series: AN.series(), cached: false }; },
     inspectFrame: async (_p, t, _v, what) => { await wait(frozen ? 0 : qp("frame") === "slow" ? 3000 : 700); return AN.frame(t, what); },

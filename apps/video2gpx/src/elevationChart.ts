@@ -1,6 +1,7 @@
 // The profile chart of the Höhe stage (canvas, own code, no chart library): the final profile and its comparison with P13, the raw samples per
 // source with the estimator's weight as opacity, background bands, ruggedness and grade strips. Zoom (wheel, pinch, buttons, keys), pan (drag),
 // hover (tooltip, position on the map), click (video seeks), a playback cursor.
+import { statusText } from "./elevationEditor";
 import { token } from "./app/theme";
 import { MIN_SPAN_M, clampView, de, gradeClass, conflictText, sourceGrade, niceTicks, shareText, strategyText, zoomAround, type View } from "./elevationStats";
 import type { ElevationSeries } from "./elevationComparison";
@@ -25,7 +26,17 @@ const rgba = (hex: string, a: number) => {
   return `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
 };
 
+export interface CorrectionOverlay {
+  left: number; right: number; saved: number[];
+  marks?: { i: number; z: number; kind: string }[];
+  move?: (i: number, z: number, commit: boolean) => void;
+  select?: (i: number) => void;
+}
+
 export class ElevationChart {
+  overlay: CorrectionOverlay | null = null;
+  private heightAt = (_y: number) => 0;
+  private dragPoint: {id: number; i: number; from: number; z: number; scale: number} | null = null;
   readonly el: HTMLElement;
   readonly canvas: HTMLCanvasElement;
   private tip: HTMLElement;
@@ -56,7 +67,12 @@ export class ElevationChart {
     c.addEventListener("pointerup", (e) => this.onUp(e));
     c.addEventListener("pointercancel", (e) => this.onUp(e, true));
     c.addEventListener("pointerleave", (e) => { if (!this.pointers.size && e.pointerType !== "touch") this.setHover(null); });
-    c.addEventListener("dblclick", (e) => { const a = this.arcAt(e.clientX); this.setView(zoomAround(this.view, 0.4, a, this.s0, this.s1)); });
+    c.addEventListener("dblclick", (e) => {
+      const a = this.arcAt(e.clientX);
+      if (this.overlay?.move) {
+        this.overlay.move(this.index(a), this.heightAt(e.clientY), true);
+      } else this.setView(zoomAround(this.view, 0.4, a, this.s0, this.s1));
+    });
     this.el.addEventListener("keydown", (e) => this.onKey(e));
     this.el.addEventListener("blur", () => { if (!this.pointers.size) this.setHover(null); });
     new ResizeObserver(() => this.draw()).observe(this.el);
@@ -117,6 +133,18 @@ export class ElevationChart {
   private onDown(e: PointerEvent) {
     if (!this.profile) return;
     this.canvas.setPointerCapture(e.pointerId);
+    const edit = this.overlay;
+    if (edit?.move && !this.pointers.size) {
+      const x = e.clientX - this.canvas.getBoundingClientRect().left;
+      const scale = this.heightAt(e.clientY) - this.heightAt(e.clientY + 1);
+      const mark = edit.marks?.find(m => m.kind !== "excluded" &&
+        Math.hypot(x - this.X(this.s0 + m.i*this.profile!.ds), (this.heightAt(e.clientY)-m.z)/scale) <= 10);
+      if (mark) {
+        this.dragPoint = { id:e.pointerId, i:mark.i, from:e.clientY, z:mark.z, scale };
+        this.tip.hidden = true;
+        return;
+      }
+    }
     this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     this.moved = 0;
     if (this.pointers.size === 1) this.dragFrom = { x: e.clientX, v: { ...this.view } };
@@ -129,6 +157,11 @@ export class ElevationChart {
   }
   private onMove(e: PointerEvent) {
     if (!this.profile) return;
+    const drag = this.dragPoint;
+    if (drag?.id === e.pointerId) {
+      this.overlay?.move?.(drag.i, drag.z + (drag.from-e.clientY)*drag.scale, false);
+      return;
+    }
     if (this.pointers.has(e.pointerId)) {
       this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (this.pinch && this.pointers.size >= 2) {
@@ -149,12 +182,23 @@ export class ElevationChart {
     this.setHover(this.arcAt(e.clientX), e.clientX, e.clientY);
   }
   private onUp(e: PointerEvent, cancel = false) {
+    const drag = this.dragPoint;
+    if (drag?.id === e.pointerId) {
+      this.dragPoint = null;
+      if (cancel || Math.abs(drag.from-e.clientY) < 1) this.overlay?.select?.(drag.i);
+      else this.overlay?.move?.(drag.i, drag.z + (drag.from-e.clientY)*drag.scale, true);
+      return;
+    }
     const had = this.pointers.has(e.pointerId);
     this.pointers.delete(e.pointerId);
     if (this.pointers.size < 2) this.pinch = null;
     if (!this.pointers.size) {
       this.el.classList.remove("grabbing");
-      if (had && !cancel && this.moved <= 4 && this.dragFrom) this.hooks.onClick(this.arcAt(e.clientX));
+      if (had && !cancel && this.moved <= 4 && this.dragFrom) {
+        const arc = this.arcAt(e.clientX);
+        if (this.overlay?.select) this.overlay.select(this.index(arc));
+        else this.hooks.onClick(arc);
+      }
       this.dragFrom = null;
       if (e.pointerType === "touch") this.setHover(null);
     }
@@ -196,6 +240,9 @@ export class ElevationChart {
     const p = this.profile!, i = this.index(arc), d = this.diag;
     const out = [`km ${de(arc / 1000, 3)}`];
     const e = d?.evidence;
+    const review = p.sections?.find(s => i >= s.left && i <= s.right);
+    if (review) out.push(statusText[review.status]);
+    if (review && this.overlay && !this.slope) out.push("Anschlüsse · "+de((p.s0+review.left*p.ds)/1000,3)+"–"+de((p.s0+review.right*p.ds)/1000,3)+" km");
     if (this.pitch && e?.pitch) {
       const t = e.pitch;
       const val = (v: number | null) => v == null ? "–" : de(v, 1) + " Pp.";
@@ -203,18 +250,18 @@ export class ElevationChart {
         "Fernbild " + val(t.far[i]), t.sign[i] ? "Gemeinsame Richtung" : "Keine sichere Richtung"];
     }
     const value = (z: number, grade: number) => `${de(z, 1)} m · ${grade >= 0.05 ? "+" : ""}${de(grade, 1)} %`;
-    if (this.layers.final && Number.isFinite(p.z[i])) out.push(`Berechnet: ${value(p.z[i], p.grade[i])}`);
+    if ((this.overlay || this.layers.final) && Number.isFinite(p.z[i])) out.push(`${this.overlay ? "Vorschau" : "Berechnet"}: ${value(p.z[i], p.grade[i])}`);
     const ref = p.reference;
     if (this.layers.reference && ref) out.push(`Vergleichs-GPX: ${Number.isFinite(ref.z[i]) ? value(ref.z[i], ref.grade[i]) : "–"}`);
     if (d) {
       const parts = d.sources.map((s) => ({ title: s.title, sh: s.sh[i] ?? 0 }));
-      out.push(`Quellen: ${shareText(parts)}`);
+      out.push(`${review && (this.overlay || review.status === "manual") ? "Basisquellen" : "Quellen"}: ${shareText(parts)}`);
       const rug = d.rug[i];
       out.push(`Geländeunruhe ${rug === null ? "–" : de(rug, 2)}`);
       const w = d.w_dtm[i] ?? 0;
       const axis = d.sources.find((s) => s.name === "it_campania_dbgt");
       const used = axis?.sh[i] ?? 0;
-      out.push(`Verfahren: ${strategyText(w, used, e?.method[i])}${used && e?.method[i] !== "path" && axis?.z[i] == null ? " (interpoliert)" : ""}`);
+      out.push(`${review && (this.overlay || review.status === "manual") ? "Basisverfahren" : "Verfahren"}: ${strategyText(w, used, e?.method[i])}${used && e?.method[i] !== "path" && axis?.z[i] == null ? " (interpoliert)" : ""}`);
       if (e) {
         out.push("Vertrauen " + ["gering", "mittel", "hoch"][e.confidence[i]]);
         if (e.conflict[i]) out.push(conflictText(e.conflict[i]));
@@ -280,7 +327,8 @@ export class ElevationChart {
         const center = e.lidar?.[i];
         for (const v of e.samples[i]) if (v != null && (center != null && Math.abs(center - v) <= .8 ? L.accepted : L.rejected)) include(v);
       }
-      if (L.final) include(values[i]);
+      if (this.overlay) include(this.overlay.saved[i]);
+      if (L.final || this.overlay) include(values[i]);
       include(ref?.[i]);
       if (height && L.p13 && d) include(d.z_p13[i]);
     }
@@ -296,6 +344,7 @@ export class ElevationChart {
     if (hi - lo < minRange) { const m = (hi + lo) / 2; lo = m - minRange / 2; hi = m + minRange / 2; }
     const padY = (hi - lo) * 0.08; lo -= padY; hi += padY;
     const Y = (z: number) => pl.y + pl.h - ((z - lo) / (hi - lo)) * pl.h;
+    this.heightAt = y => hi - ((y-this.canvas.getBoundingClientRect().top-pl.y)/pl.h)*(hi-lo);
     const X = (s: number) => pl.x + ((s - v0) / span) * pl.w;
 
     // bands: tunnels / bridges and void-filled Copernicus pixels
@@ -309,7 +358,19 @@ export class ElevationChart {
         if (!on && start >= 0) { const xa = X(this.s0 + (start - 0.5) * ds), xb = X(this.s0 + (i - 0.5) * ds); c.fillRect(xa, pl.y, Math.max(1.5, xb - xa), pl.h); start = -1; }
       }
     };
-    if (e && L.conflict) band(e.conflict, srcColour(3), 0.16);
+    if (e && L.conflict) {
+      const unresolved = e.conflict.slice();
+      for (const section of p.sections ?? []) {
+        if (["auto","manual","kept"].includes(section.status)) unresolved.fill(0, section.start, section.end+1);
+      }
+      band(unresolved, srcColour(3), 0.16);
+    }
+    if (this.overlay) {
+      const {left,right} = this.overlay;
+      const a = X(this.s0+left*ds), b = X(this.s0+right*ds);
+      c.fillStyle = rgba(srcColour(0), .1);
+      c.fillRect(a,pl.y,b-a,pl.h);
+    }
     if (d && L.filled && height) band(d.filled, token("--c-warn", "#a60"), 0.2);
     if (d && L.tunnel && height) band(d.gap, token("--c-hint", "#63d"), 0.2);
     c.restore();
@@ -353,7 +414,8 @@ export class ElevationChart {
       curve(rotation.far, srcColour(0), 1.5, [5, 3]);
     }
     if (height && d && L.p13) curve(d.z_p13, muted, 1.4, [6, 4]);
-    if (L.final && !this.pitch) curve(values, text, 2.2, []);
+    if (this.overlay) curve(this.overlay.saved, muted, 1.6, [4,4]);
+    if ((L.final || this.overlay) && !this.pitch) curve(values, text, 2.2, []);
     for (const {key, values: series} of extra) curve(series, srcColour(evidenceColours[key]), 1.9, [5, 3]);
     if (height && e?.samples && (L.accepted || L.rejected)) {
       const hit = srcColour(2), miss = srcColour(3);
@@ -386,6 +448,18 @@ export class ElevationChart {
     }
     const hint = token("--c-hint", "#6638cc");
     if (ref) curve(ref, hint, 2.2, [8, 4]);
+    if (this.overlay && height) {
+      const {left,right,marks} = this.overlay;
+      for (const mark of [{i:left,z:p.z[left],kind:"edge"},{i:right,z:p.z[right],kind:"edge"},...marks ?? []]) {
+        const x = X(this.s0+mark.i*ds), y = Y(mark.z);
+        c.beginPath(); c.arc(x,y,mark.kind==="edge"?4:6,0,Math.PI*2);
+        c.fillStyle = mark.kind==="excluded"?srcColour(3):mark.kind==="trusted"?srcColour(2):srcColour(0);
+        c.fill(); c.strokeStyle = surface2; c.lineWidth=1.5; c.stroke();
+        if (mark.kind==="excluded") {
+          c.beginPath(); c.moveTo(x-3,y); c.lineTo(x+3,y); c.stroke();
+        }
+      }
+    }
     c.restore();
 
     // strips: ruggedness (grey scale) and grade (four classes)

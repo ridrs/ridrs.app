@@ -68,6 +68,7 @@ def parse_args(argv):
     x.add_argument("--app-version", default=None)
     pr = sub.add_parser("profile", help="elevation profile along the whole decoded path (for the app's playback view)")
     pr.add_argument("--out", required=True, help="the finished run directory")
+    pr.add_argument("--edit", action="store_true", help="read one elevation decision from stdin")
     pr.add_argument("--dest", required=True, help="the JSON to write")
     pr.add_argument("--dem-dir", default=None, help="directory of the Copernicus GLO-30 tiles (default RSM_DEM_DIR)")
     for nm, hl in (("dem-plan", "which extra elevation blocks (national / regional DEMs, Copernicus fill mask) the route needs, and their size (offline)"),
@@ -474,7 +475,7 @@ def main(argv=None) -> int:
             return EXIT["args"]
         try:
             dd = a.dem_dir or env_dem_dir()
-            r = elevation_profile(d, Path(a.dest), Path(dd) if dd else None)
+            r = elevation_profile(d, Path(a.dest), Path(dd) if dd else None, json.load(sys.stdin) if a.edit else None)
         except ValueError as e:
             emit({"type": "log", "level": "error", "message": f"{type(e).__name__}: {e}"})
             return EXIT["data"]
