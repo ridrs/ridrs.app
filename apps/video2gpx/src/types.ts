@@ -255,11 +255,23 @@ export interface ProfileLoad { ready: boolean; reason?: "no_result" | "dem_missi
 /** one source of elevation_diag.json: per grid index the axis sample z, the weight w of the robust estimator (0..1, null where it did not run) and the share sh of the source in the final height */
 export interface DiagSource { name: string; title: string; colour: number; z: (number | null)[]; w: (number | null)[] | null; sh: (number | null)[] }
 /** `elevation_diag.json` (version 2): what the profile was made of, on the profile's grid (index i = arc s0 + i * ds) */
+export interface HeightEvidence {
+  method: string[];
+  confidence: number[]; // low, medium, high
+  conflict: number[]; // 1 LiDAR, 2 pitch, 4 crossing, 8 ambiguous axis
+  terrain: number[];
+  axis?: NumSeries;
+  lidar?: NumSeries;
+  support?: number[];
+  samples?: NumSeries[];
+  pitch?: { expected: NumSeries; road: NumSeries; far: NumSeries; sign: number[] };
+}
 export interface ElevationDiag {
+  evidence?: HeightEvidence;
   version: number; ds: number; s0: number; n: number; pipeline_hash: string | null;
   z_p13: (number | null)[]; rug: (number | null)[]; filled: number[]; gap: number[]; w_dtm: (number | null)[];
   sources: DiagSource[];
-  strategy_share: { robust: number; p13: number; axis?: number }; source_share: Record<string, number>;
+  strategy_share: { robust: number; p13: number; axis?: number; lidar?: number }; source_share: Record<string, number>;
   max_grade_pct: number; ascent_p13_m: number; descent_p13_m: number; ascent_m: number; descent_m: number;
 }
 // ---- Analyse stage (rsm.pipeline inspect-series / inspect-frame; docs/FEATURE_analysis_insight.md)

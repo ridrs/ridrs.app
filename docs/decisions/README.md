@@ -207,5 +207,6 @@ How the decisions fit together, phase by phase and workstream by workstream: [ho
 | 0188 | [Estimate the two approaches to a short bridge separately](0188-video2gpx-bridge-grades.md) | proposed |
 | 0189 | [Adapt Video2GPX elevation weights on steep banks](0189-video2gpx-adaptive-elevation.md) | proposed |
 | 0190 | [Use local 3D road axes in Video2GPX](0190-video2gpx-road-axes.md) | proposed |
+| 0191 | [Verify road elevations with connected paths, LiDAR and video](0191-video2gpx-elevation-evidence.md) | proposed |
 
 ★ The number is used twice; see above.

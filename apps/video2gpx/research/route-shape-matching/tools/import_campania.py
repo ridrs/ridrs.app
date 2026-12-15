@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Build a local axis cache from municipal DBT_5K.zip files. Only this offline importer needs pyogrio."""
+"""Build optional offline caches. Only conversion needs pyogrio and (for DTM archives) rasterio."""
 import argparse
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -10,41 +10,90 @@ from pyogrio.raw import read
 import shapely as sh
 
 
-def segments(archive):
-    # The Napoli archives use backslashes. Copy only the named layer to fixed filenames.
-    layer = "EL_STR_EL_STR_TRA_SG"
+def layers(archive):
+    # Some archives use backslashes. Copy only the named layers to fixed filenames.
     with TemporaryDirectory() as work, zipfile.ZipFile(archive) as src:
         names = {p.replace("\\", "/").split("/")[-1].upper(): p for p in src.namelist()}
-        for ext in ("shp", "shx", "dbf", "prj"):
-            name = f"{layer}.{ext}"
-            (Path(work) / name).write_bytes(src.read(names[name.upper()]))
-        meta, _, geometry, fields = read(Path(work) / f"{layer}.shp", columns=["EL_STR_SED"])
-    if meta["crs"] != "EPSG:25833" or not meta["geometry_type"].endswith(" Z"):
-        raise ValueError(f"{archive}: expected ETRS89 / UTM 33N road axes with elevations")
-    parts, rows = sh.get_parts(sh.from_wkb(geometry), return_index=True)
-    xyz, part = sh.get_coordinates(parts, include_z=True, return_index=True)
-    edges = np.stack((xyz[:-1], xyz[1:]), axis=1)
-    kind = fields[0][rows[part[:-1]]]
-    valid = (part[:-1] == part[1:]) & np.isin(kind, ["01", "02", "03"])
-    return edges[valid], kind[valid].astype(np.uint8)
+
+        def load(layer, columns=()):
+            if layer + ".SHP" not in names:
+                return np.empty(0, object), [np.empty(0, object) for _ in columns]
+            for ext in ("shp", "shx", "dbf", "prj"):
+                name = f"{layer}.{ext}"
+                (Path(work) / name).write_bytes(src.read(names[name.upper()]))
+            meta, _, geometry, fields = read(Path(work) / f"{layer}.shp", columns=list(columns))
+            if meta["crs"] != "EPSG:25833":
+                raise ValueError(f"{archive}: expected ETRS89 / UTM 33N")
+            return sh.from_wkb(geometry), fields
+
+        road, (codes,) = load("EL_STR_EL_STR_TRA_SG", ["EL_STR_SED"])
+        if not len(road) or not sh.has_z(road).any():
+            raise ValueError(f"{archive}: no 3D road axes")
+        parts, rows = sh.get_parts(road, return_index=True)
+        xyz, part = sh.get_coordinates(parts, include_z=True, return_index=True)
+        edges = np.stack((xyz[:-1], xyz[1:]), axis=1)
+        kind = codes[rows[part[:-1]]]
+        valid = (part[:-1] == part[1:]) & np.isin(kind, ["01", "02", "03"])
+        rail, (code,) = load("EL_FER_EL_FER_TRA_SG", ["EL_FER_SED"])
+        points, (height,) = load("PT_QUO", ["PT_QUO_Q"])
+        marks = np.column_stack((sh.get_x(points), sh.get_y(points), height.astype(float)))
+        result = dict(edges=edges[valid], kind=kind[valid].astype(np.uint8), marks=marks)
+        for key, geo in [('rail', rail[code == "02"]), ('deck', load("PONTE")[0]),
+                         ('tube', load("GALLER")[0]), ('surface', load("AR_STR_AR_STR_SUP_SR")[0])]:
+            # Concatenated hex avoids object arrays and padding each entry to the largest polygon.
+            result[key] = sh.to_wkb(geo[~sh.is_missing(geo)], hex=True)
+        return result
+
+
+def install(folder, name, arrays):
+    folder.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=folder) as temp:
+        file = Path(temp) / name
+        np.savez_compressed(file, **arrays)
+        file.replace(folder / file.name)
+
+
+def raster(archives, directory):
+    import rasterio
+    tiles, bounds = {}, []
+    for archive in sorted(archives):
+        with zipfile.ZipFile(archive) as src:
+            for name in sorted(src.namelist()):
+                if not name.lower().endswith((".tif", ".tiff")):
+                    continue
+                with rasterio.MemoryFile(src.read(name)) as mem, mem.open() as tile:
+                    t = tile.transform
+                    if tile.crs.to_epsg() != 4326 or t.a <= 0 or t.e >= 0 or t.b or t.d:
+                        raise ValueError(f"{name}: expected north-up EPSG:4326 DTM")
+                    data = tile.read(1, masked=True).astype('f4').filled(np.nan)
+                    data[abs(data) > 2500] = np.nan
+                    tiles[f"tile{len(bounds)}"] = data
+                    bounds.append([*tile.bounds, t.a, -t.e])
+    if not tiles:
+        raise ValueError("No GeoTIFFs in the supplied archives")
+    install(directory / "it_mase_dtm", "tiles.npz", dict(bounds=np.array(bounds), **tiles))
+    print(f"{len(tiles)} DTM tiles")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dem-dir", type=Path, required=True)
-    parser.add_argument("archives", type=Path, nargs="+")
+    parser.add_argument("archives", type=Path, nargs="*")
+    parser.add_argument("--lidar", type=Path, nargs="+")
     args = parser.parse_args()
-    pairs = [segments(f) for f in sorted(args.archives)]
-    edges, kind = (np.concatenate(a) for a in zip(*pairs))
-    if not len(edges):
-        raise ValueError("No classified road segments")
-    folder = args.dem_dir / "it_campania_dbgt"
-    folder.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(dir=folder) as temp:
-        file = Path(temp) / "roads.npz"
-        np.savez_compressed(file, edges=edges, kind=kind)
-        file.replace(folder / file.name)
-    print(f"{len(edges)} segments from {len(pairs)} archives in {folder}")
+    if not args.archives and not args.lidar:
+        parser.error("Supply municipal archives or --lidar")
+    if args.archives:
+        groups = [layers(f) for f in sorted(args.archives)]
+        arrays = {key: np.concatenate([g[key] for g in groups]) for key in groups[0]}
+        for key in ('rail', 'deck', 'tube', 'surface'):
+            arrays[key] = np.frombuffer("\n".join(arrays[key]).encode("ascii"), np.uint8)
+        if not len(arrays["edges"]):
+            raise ValueError("No classified road segments")
+        install(args.dem_dir / "it_campania_dbgt", "roads.npz", arrays)
+        print(f"{len(arrays['edges'])} road segments from {len(groups)} archives")
+    if args.lidar:
+        raster(args.lidar, args.dem_dir)
 
 
 if __name__ == "__main__":

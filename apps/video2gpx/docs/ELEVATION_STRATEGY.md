@@ -319,6 +319,26 @@ Every 5 m, the pipeline searches within 6 m of the driving line and 40 degrees o
 
 The elevation tab shows the axis samples and the fraction of the path supported by the axis including short interpolations. At transitions the source indicator describes the underlying profile before the height adjustment and final grade limit. Validate accuracy with independent measurements. This is a cartographic source and neither its vertices nor its tunnel interiors are guaranteed surveyed pavement heights.
 
+### Checking the road level
+
+The importer above also reads road surfaces, spot elevations, bridge and tunnel footprints and railway bridges when available. It keeps existing source codes and elevations in the road cache. The older two-array cache still works. To add the optional [MASE PST](https://sim.mase.gov.it/pst/) LiDAR-derived DTM 2×2, install Rasterio 1.5.2 in the conversion environment and supply all desired GeoTIFF ZIP deliveries together. Both imports can run in one command, with the municipal archives before the LiDAR flag.
+
+```sh
+python tools/import_campania.py --dem-dir "$DEM_DIR" --lidar "$DTM_ARCHIVES"/*.zip
+```
+
+The optional file is `it_mase_dtm/tiles.npz` below the DEM folder. As with the road cache, each import replaces that dataset. Supply north-up EPSG:4326 rasters with a common resolution and aligned pixel grid. The app expects the MASE DTM product, with voids marked. This is a terrain raster derived from laser measurements. No raw point cloud is required. The source plan tracks the cache content revision. A source allowlist must include it_mase_dtm for the terrain check.
+
+1. For gaps or disputed axes, search between the two outer anchors along edges joined at three-dimensional nodes rounded to centimetres. Penalise deviations from the route tangent and reverse progress. Require a length within 20 percent of the route and a separation of at most 40 m at equal relative progress. The new XY alignment serves only to query heights.
+2. On the route centre line, or the proposed replacement, sample every 5 m at lateral offsets of −4, −2, 0, 2 and 4 m. Interpolate at pixel centres. Each station distributes one vote over those samples. Search for the most strongly supported line across five cells (25 m), 50 m and 100 m. Regularise the height using squared second differences and downweight inconsistent anchors. Break at missing data. The chart shows points within 0.8 m of this line separately from other samples.
+3. For a path replacement, require support of at least 0.45 at three quarters of its stations, a median absolute error below 1 m and a 90th percentile below 1.6 m at those stations. Replacing an already supported alignment also requires an improvement exceeding 1 m in median absolute error. In other uncovered sections, use sustained LiDAR support of at least 0.6 with compatible endpoints. Protect known decks and tunnels. The original terrain algorithm remains the fallback.
+4. Compare the grade on the next 50 m to that on the previous 50 m. Integrate video pitch with triangular weights on the same interval. Both road flow and distant features need more than 70 percent coverage. Reject uncertain alignment, slow traffic, strong turns and disagreements above 3 percentage points. The signs must agree and the absolute mean must reach 1 percentage point. Video can flag a discrepancy above 5 percentage points. It never sets an absolute height.
+5. Correct a suspected underpass only if a mapped railway bridge is within 1.5 m of the profile, the LiDAR line is over 3 m below that deck, the video contradicts the crest nearby and reliable anchors bracket the conflict within 250 m. Retain the endpoint heights, filter the interior over 7.5 m and respect the grade limit. Other conflicts remain visible. Spot heights on road surfaces serve as checks only.
+
+The optional evidence section of version 2 diagnostics contains per-station method, conflict flags, ordinal confidence, source curves, samples and quality-filtered pitch changes. Low confidence includes unresolved conflicts. A direct axis over a mapped road surface or an axis corroborated by the DTM can receive high confidence. These classes are qualitative. They are not probabilities of correct elevation. The two pitch estimates come from the same camera.
+
+For the local Amalfi check, compare km 0.71 (warn), 2.43 (preserve the deck), 23.75 (trace the descending road), 35.05 (preserve the low point), 60.975 (pass under the railway) and 61.15 (leave a disputed grade visible). Confirm GPX track segments, times and coordinates are unchanged. The regional data and private video stay outside the repository. Treat these thresholds as provisional until validated on additional routes.
+
 ## 7. Open
 
 - Reference routes for CH, AT, South Tyrol, NRW, Bavaria and Spain.

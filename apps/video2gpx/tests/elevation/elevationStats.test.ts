@@ -1,7 +1,7 @@
 // node --test tests/elevation/elevationStats.test.ts   (Node >= 23: TypeScript types are stripped)
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { MIN_SPAN_M, clampView, de, gradeClass, gradeSeries, maxGrade, niceTicks, shareText, smoothedDifference, steepStretches, topDifferences, viewFor, zoomAround } from "../../src/elevationStats.ts";
+import { sourceGrade, nextConflict, conflictText, MIN_SPAN_M, clampView, de, gradeClass, gradeSeries, maxGrade, niceTicks, shareText, smoothedDifference, steepStretches, topDifferences, viewFor, zoomAround } from "../../src/elevationStats.ts";
 
 const ramp = (n: number, ds: number, pct: number, from = 0): number[] => Array.from({ length: n }, (_, i) => from + (i * ds * pct) / 100);
 /** a continuous profile from pieces [samples, grade %] */
@@ -70,4 +70,20 @@ test("zoom keeps the point under the pointer, stays inside the route and stops a
 test("source shares as text", () => {
   assert.equal(shareText([{ title: "Copernicus DEM GLO-30", sh: 0.21 }, { title: "TINITALY 1.1 (Italy, INGV)", sh: 0.62 }, { title: "NASADEM (SRTM)", sh: 0.02 }]), "TINITALY 62 %, Copernicus DEM GLO-30 21 %");
   assert.equal(shareText([]), "keine");
+});
+
+test("source grades never span a missing station", () => {
+  const values: (number | null)[] = ramp(40, 5, 6);
+  values[14] = null;
+  const g = sourceGrade(values, 5);
+  assert.ok(g.slice(9, 20).every(Number.isNaN));
+  assert.equal(g[8].toFixed(1), "6.0");
+  assert.equal(g[20].toFixed(1), "6.0");
+});
+
+test("multiple conflicts at the same place have one navigation target", () => {
+  assert.equal(nextConflict([3, 7, 0, 0, 8], -1), 0);
+  assert.equal(nextConflict([3, 7, 0, 0, 8], 0), 4);
+  assert.equal(nextConflict([], 0), null);
+  assert.match(conflictText(7), /LiDAR.*Video.*Ebenenkonflikt/);
 });

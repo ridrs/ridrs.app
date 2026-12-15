@@ -102,3 +102,24 @@ Then(
     assert.equal(strategyText(1, level === 'full' ? 1 : 0), label);
   },
 );
+
+Then(
+  'a fused Video2GPX station using {string} reports {string}',
+  async (method: string, label: string) => {
+    const { strategyText } = await import(
+      new URL('../../apps/video2gpx/src/elevationStats.ts', import.meta.url).href
+    );
+    assert.equal(strategyText(1, 0, method), label);
+  },
+);
+
+Then('Video2GPX jumps across contiguous height warnings and wraps to the first', async () => {
+  const { nextConflict } = await import(
+    new URL('../../apps/video2gpx/src/elevationStats.ts', import.meta.url).href
+  );
+  const flags = [0, 1, 1, 2, 0, 0, 4, 0];
+  assert.equal(nextConflict(flags, 0), 1);
+  assert.equal(nextConflict(flags, 2), 6);
+  assert.equal(nextConflict(flags, 6), 1);
+  assert.equal(nextConflict([0, 0], 0), null);
+});

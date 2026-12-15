@@ -577,7 +577,13 @@ def plan(lat, lon, dem_dir, names=None) -> dict:
             items.append(dict(source=s.name, block=k, state=st, bytes=s.est_block_bytes if st == "missing" else 0))
         by[s.name] = dict(title=s.title, kind=s.kind, region=s.region, blocks=len(ks), conditional=bool(s.kind == "fill" and filled is None), missing=sum(1 for i in items if i["source"] == s.name and i["state"] == "missing"),
                           missing_bytes=int(sum(i["bytes"] for i in items if i["source"] == s.name and i["state"] == "missing")), licence=s.licence, attribution=s.attribution, status=s.status)
-    from . import road_axis as A
+    from . import road_axis as A, lidar
+    tiles = lidar.cache(dem_dir, lat, lon, names)
+    if tiles is not None:
+        by[lidar.NAME] = dict(title=lidar.SOURCE["title"], kind="dtm", region="Italia", blocks=1, revision=tiles[3],
+                              conditional=False, missing=0, missing_bytes=0, licence=lidar.SOURCE["licence"],
+                              attribution=lidar.SOURCE["attribution"], status="verified")
+        items.append(dict(source=lidar.NAME, block="tiles", state="present", bytes=0))
     axes = A.load(dem_dir, lat, lon, names)
     if axes is not None:
         by[A.NAME] = dict(title=A.TITLE, kind="axis", region="Campania", blocks=1, revision=axes[3], conditional=False,

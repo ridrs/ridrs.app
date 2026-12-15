@@ -12,7 +12,7 @@ from xml.sax.saxutils import escape, quoteattr
 
 import numpy as np
 
-from . import VERSION, dem as D, offset as O, road_axis as A
+from . import VERSION, dem as D, offset as O, road_axis as A, grade_evidence, height_fusion, lidar
 from .common import emit, frozen_info, jdump, jload
 from .steps_d import ATTRIB, cut_plan, fmt, out_grid, parse_time
 
@@ -30,7 +30,7 @@ def progress(pct: float, phase: str):
 
 
 def corrected_elevation(dem_dir: Path, glat: np.ndarray, glon: np.ndarray, grid: np.ndarray, tunnel: np.ndarray, bridge: np.ndarray,
-                        diag: dict | None = None) -> tuple[np.ndarray, np.ndarray, dict]:
+                        diag: dict | None = None, *, out=None, center=None) -> tuple[np.ndarray, np.ndarray, dict]:
     """road elevation every SAMPLE_M along the path from the Copernicus tiles in dem_dir plus whatever extra sources are cached under
     dem_dir/<source>/ (demsrc; none cached = exactly the P13 profile of Copernicus) -> (z, z_raw Copernicus at the axis, stats incl.
     sources_used, source, attribution). `diag` (a dict, optional) receives the arrays of the elevation view (see elevation_diag); the
@@ -59,18 +59,32 @@ def corrected_elevation(dem_dir: Path, glat: np.ndarray, glon: np.ndarray, grid:
     st["attribution"] = "; ".join([D.ATTRIB_DEM] + [S.SOURCES[n].attribution for n in used if n in S.SOURCES and n != "cop_flm"])
     st["sources"] = [dict(name="copernicus", title="Copernicus DEM GLO-30", licence="Copernicus DEM licence", attribution=D.ATTRIB_DEM)] + [
         dict(name=n, title=S.SOURCES[n].title, licence=S.SOURCES[n].licence, attribution=S.SOURCES[n].attribution) for n in used if n in S.SOURCES]
-    axes = A.load(dem_dir, glat, glon)
-    if axes is not None:
-        raw = A.match(*axes[:3], tunnel, bridge)
-        z, direct, supported = A.combine(z, raw, D.SAMPLE_M)
-        if supported.any():
-            st["sources_used"].append(A.NAME)
-            st["sources"].append(A.SOURCE)
-            st["source"] += " + " + A.TITLE
-            st["attribution"] += "; " + A.SOURCE["attribution"]
-            st.update(axis_points=int(direct.sum()), axis_interpolated=int((supported & ~direct).sum()))
+    axes = A.load(dem_dir, glat, glon, details=True)
+    tiles = lidar.cache(dem_dir, glat, glon)
+    if axes is not None or tiles is not None or (out is not None and diag is not None):
+        pitch = grade_evidence.measure(out, grid)
+        if axes is not None or tiles is not None or pitch is not None:
+            from pyproj import Transformer
+            crs = 25833
+            route = None
+            if center is not None and (tiles is not None or axes is not None):
+                route = np.column_stack(Transformer.from_crs(center[0], crs, always_xy=True).transform(*center[1].T))
+            elif tiles is not None:
+                route = np.column_stack(Transformer.from_crs(4326, crs, always_xy=True).transform(glon, glat))
+            z, raw, direct, supported, evidence = height_fusion.combine(z, axes, tiles, route, crs, tunnel, bridge, pitch)
+            take = np.isin(evidence["method"], ["lidar", "underpass"])
+            for source, active in ((A.SOURCE, supported.any() or (evidence["method"] == "underpass").any()),
+                                   (lidar.SOURCE, take.any() or (evidence["method"] == "path").any())):
+                if active:
+                    st["sources_used"].append(source["name"])
+                    st["sources"].append(source)
+                    st["source"] += " + " + source["title"]
+                    st["attribution"] += "; " + source["attribution"]
+            st.update(axis_points=int((evidence["method"] == "axis").sum()), axis_interpolated=int((evidence["method"] == "interpolated").sum()),
+                      axis_path=int((evidence["method"] == "path").sum()), lidar_points=int(take.sum()),
+                      underpass_points=int((evidence["method"] == "underpass").sum()))
             if diag is not None:
-                diag.update(axis=raw, direct=direct, supported=supported)
+                diag.update(axis=raw, direct=direct, supported=supported, evidence=evidence, take=take)
     return z, z_raw, st
 
 
@@ -106,6 +120,8 @@ def elevation_diag(d: dict, z: np.ndarray, st: dict, ds: float = D.SAMPLE_M, s0:
     tot = est["w"].sum(1) if est else np.zeros(n)
     srcs, off, share = [], 0, {}
     axis = d.get("supported", np.zeros(n, bool))
+    take = d.get("take", np.zeros(n, bool))
+    evidence = d.get("evidence")
     for name, nc in D.stack_columns(Sm):
         o = np.asarray(Sm[name]["o"], float)
         j = int(np.argmin(np.abs(o)))
@@ -113,7 +129,7 @@ def elevation_diag(d: dict, z: np.ndarray, st: dict, ds: float = D.SAMPLE_M, s0:
         sh_est = (est["w"][:, off:off + nc].sum(1) / np.where(tot > 0, tot, 1.0)) if est else np.zeros(n)
         sh_p13 = d.get("p13_shares", {}).get(name, 1.0 if name == "cop" else 0.0)
         sh = w_dtm * sh_est + (1.0 - w_dtm) * sh_p13
-        sh = np.where(d["gap"] | axis, 0.0, sh)
+        sh = np.where(d["gap"] | axis | take, 0.0, sh)
         out_name = "copernicus" if name == "cop" else name
         info = S.SOURCES.get(out_name)
         srcs.append(dict(name=out_name, title=info.title if info else "Copernicus DEM GLO-30", colour=len(srcs), z=_arr(zz, 1),
@@ -124,15 +140,34 @@ def elevation_diag(d: dict, z: np.ndarray, st: dict, ds: float = D.SAMPLE_M, s0:
         srcs.append(dict(name=A.NAME, title=A.TITLE, colour=len(srcs), z=_arr(np.where(d["direct"], d["axis"], np.nan), 2),
                          w=None, sh=axis.astype(int).tolist()))
         share[A.NAME] = round(float(axis.mean()), 3)
+    if take.any():
+        srcs.append(dict(name=lidar.NAME, title=lidar.SOURCE["title"], colour=len(srcs), z=_arr(evidence["lidar"], 2),
+                         w=_arr(evidence["support"], 2), sh=take.astype(int).tolist()))
+        share[lidar.NAME] = round(float(take.mean()), 3)
     k = max(1, int(round(GRADE_WIN_M / ds)))
     g = np.abs(z[k:] - z[:-k]) / (k * ds) * 100.0 if n > k else np.zeros(0)
     up, down = D.ascent_descent(z)
     up13, down13 = D.ascent_descent(np.asarray(d["z_p13"], float))
-    robust = float(((w_dtm >= 0.5) & ~axis).mean()) if n else 0.0
+    robust = float(((w_dtm >= 0.5) & ~axis & ~take).mean()) if n else 0.0
     strategy = dict(robust=round(robust, 3), p13=round(1.0 - robust, 3))
     if axis.any():
         strategy.update(axis=share[A.NAME], p13=round(float(((w_dtm < .5) & ~axis).mean()), 3))
-    return dict(version=DIAG_VERSION, ds=ds, s0=s0, n=n, pipeline_hash=frozen_info().get("code_hash"),
+    optional = {}
+    if take.any():
+        strategy.update(lidar=share[lidar.NAME], p13=round(float(((w_dtm < .5) & ~axis & ~take).mean()), 3))
+    if evidence is not None:
+        fields = {}
+        for key, series in evidence.items():
+            if key == "pitch":
+                fields[key] = {k: _arr(v, 2) for k,v in series.items()}
+            elif key == "samples":
+                fields[key] = [_arr(row, 2) for row in series]
+            elif key in ("method", "confidence", "conflict"):
+                fields[key] = series.tolist()
+            else:
+                fields[key] = _arr(series, 2)
+        optional["evidence"] = fields
+    return dict(**optional, version=DIAG_VERSION, ds=ds, s0=s0, n=n, pipeline_hash=frozen_info().get("code_hash"),
                 z_p13=_arr(d["z_p13"], 1), rug=_arr(d["rug"], 2), filled=[int(v) for v in ~np.isin(Sm["flm"][:, 1], D.FLM_TDX)],
                 gap=[int(v) for v in np.asarray(d["gap"], bool)], w_dtm=_arr(w_dtm, 2), sources=srcs,
                 strategy_share=strategy, source_share=share,
@@ -405,6 +440,17 @@ def export(out: Path, dest: Path, summary_path: Path, dem_dir: Path | None, fps:
                 ele_info["source"], ele_info["attribution"], ele_info["sources"] = prof["source"], prof["attribution"], prof["sources"]
                 dm.close()
             else:
+                # The full decoded route defines the neighbourhoods and the pitch
+                # grid even when the GPX omits an intro or ends early.
+                whole = False
+                if ((Path(dem_dir) / A.NAME / "roads.npz").is_file() or
+                        (Path(dem_dir) / lidar.NAME / "tiles.npz").is_file()):
+                    lat_all, lon_all = path_lonlat(out)
+                    whole = bool({A.NAME, lidar.NAME}.intersection(route_blocks(lat_all, lon_all, dem_dir)))
+                    if whole and not dm.missing(D.tiles_for_bbox(*D.expand_bbox(lat_all, lon_all, DEM_PAD_M))):
+                        a, b = 0., float(sg[-1])
+                    else:
+                        whole = False
                 grid = np.arange(a, b + D.SAMPLE_M, D.SAMPLE_M)
                 gx, gy = np.interp(grid, sg, PL[:, 0]), np.interp(grid, sg, PL[:, 1])
                 glon, glat = tr.transform(gx, gy)
@@ -422,7 +468,9 @@ def export(out: Path, dest: Path, summary_path: Path, dem_dir: Path | None, fps:
                         bridge = bridges_from_graph(NetGraph.load(gf), xy)[gi]
                         bsrc = "map graph (search road classes)"
                 dm.close()
-                z, z_raw, st = corrected_elevation(dem_dir, np.asarray(glat), np.asarray(glon), grid, tunnel, bridge)
+                z, z_raw, st = corrected_elevation(dem_dir, np.asarray(glat), np.asarray(glon), grid, tunnel, bridge, out=out, center=(str(R["crs"]), xy[gi]))
+                if whole:
+                    z = np.array([round(float(v), 1) for v in z])
                 ele_pts = np.interp(s_k, grid, z)
                 ele_info.update(missing=[], bridge_source=bsrc, **elevation_totals(grid, z, arc_spans), raw_vs_final_abs_mean_m=round(float(np.mean(np.abs(z - z_raw))), 2), **st)
     progress(80, "write")
@@ -510,7 +558,7 @@ def elevation_profile(out: Path, dest: Path, dem_dir: Path | None) -> dict:
             bridge = bridges_from_graph(NetGraph.load(gf), xy)[gi]
     progress(70, "corrections")
     dg: dict = {}
-    z, _z_raw, st = corrected_elevation(dem_dir, glat, glon, grid, tunnel, bridge, diag=dg)
+    z, _z_raw, st = corrected_elevation(dem_dir, glat, glon, grid, tunnel, bridge, diag=dg, out=out, center=(str(R["crs"]), xy[gi]))
     up, down = D.ascent_descent(z)
     ph = frozen_info().get("code_hash")
     res = dict(version=1, ds=D.SAMPLE_M, s0=0.0, z=[round(float(v), 1) for v in z], tunnel=[int(i) for i in np.flatnonzero(tunnel)],

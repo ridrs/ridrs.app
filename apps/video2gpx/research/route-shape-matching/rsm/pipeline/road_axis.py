@@ -2,6 +2,7 @@
 """Offline road elevations from Regione Campania DBGT. Keep vector data out of the DEM stack."""
 from __future__ import annotations
 
+import heapq
 import hashlib
 import io
 import os
@@ -11,6 +12,7 @@ from pathlib import Path
 import numpy as np
 from pyproj import Transformer
 import shapely as sh
+from scipy.spatial import cKDTree
 from scipy.ndimage import gaussian_filter1d, maximum_filter1d
 
 from . import dem
@@ -23,7 +25,7 @@ SOURCE = dict(name=NAME, title=TITLE, licence="CC BY 4.0",
 RADIUS = 6.0
 
 
-def load(directory, lat, lon, names=None):
+def load(directory, lat, lon, names=None, *, details=False):
     """Return only data near this route. The content revision invalidates profiles even on in-place replacement."""
     if names is None and os.environ.get("RSM_DEM_SOURCES"):
         names = [s.strip() for s in os.environ["RSM_DEM_SOURCES"].split(",")]
@@ -37,20 +39,29 @@ def load(directory, lat, lon, names=None):
         payload = path.read_bytes()
         with np.load(io.BytesIO(payload), allow_pickle=False) as data:
             edges, kind = data["edges"], data["kind"]
+            extra = {}
+            if details:
+                for key in ("deck", "tube", "rail", "surface"):
+                    if key in data:
+                        extra[key] = sh.from_wkb(data[key].tobytes().decode("ascii").splitlines(), on_invalid="ignore")
+                if "marks" in data:
+                    marks = data["marks"].reshape(-1, 3)
+                    extra["marks"] = marks[np.isfinite(marks).all(axis=1)]
         if edges.shape != (len(kind), 2, 3) or kind.ndim != 1:
             return None
         keep = (np.isfinite(edges).all(axis=(1, 2)) & np.isin(kind, [1, 2, 3])
                 & (edges[:, :, 2] > 0).all(axis=1)
-                & (edges[:, :, :2].max(axis=1) >= xy.min(axis=0) - RADIUS).all(axis=1)
-                & (edges[:, :, :2].min(axis=1) <= xy.max(axis=0) + RADIUS).all(axis=1))
+                & (edges[:, :, :2].max(axis=1) >= xy.min(axis=0) - 40).all(axis=1)
+                & (edges[:, :, :2].min(axis=1) <= xy.max(axis=0) + 40).all(axis=1))
         if keep.any():
-            return xy, edges[keep], kind[keep], int(hashlib.sha256(payload).hexdigest()[:12], 16)
+            result = xy, edges[keep], kind[keep], int(hashlib.sha256(payload).hexdigest()[:12], 16)
+            return (*result, extra) if details else result
     except (OSError, EOFError, KeyError, TypeError, ValueError, zipfile.BadZipFile):
         pass  # an incomplete optional cache must not disable terrain
     return None
 
 
-def match(xy, edges, kind, tunnel, bridge):
+def match(xy, edges, kind, tunnel, bridge, evidence=None):
     """Project in metres. Reject ambiguous decks and never take an overlying road inside a mapped tunnel."""
     out = np.full(len(xy), np.nan)
     lines = edges[:, :, :2]
@@ -77,6 +88,13 @@ def match(xy, edges, kind, tunnel, bridge):
     minimum[i[best]] = cost[best]
     conflict = (cost <= minimum[i] + 1) & (abs(elevations - out[i]) > 2)
     out[i[usable & conflict]] = np.nan
+    if evidence is not None:
+        evidence["ambiguous"][i[usable & conflict]] = True
+        evidence["structure"][i[best]] = kind[j[best]] != 1
+        # A near, almost parallel alternative can win for a few stations. A second
+        # level is a reason to require independent support before filling a gap.
+        disputed = usable & (cost <= minimum[i]+3) & (abs(elevations-out[i]) > 2)
+        evidence["ambiguous"][i[disputed]] = True
     return out
 
 
@@ -115,3 +133,94 @@ def combine(terrain, raw, ds):
             delta = np.sign(left)*np.maximum(0, abs(left)-.04*x) + np.sign(right)*np.maximum(0, abs(right)-.04*(width-x))
         z[a:b] = terrain[a:b] + delta
     return dem.clamp_grade(z, ds)[0], direct, supported
+
+
+def connected_path(route, edges, kinds, heights):
+    """Trace a continuous 3D chain, bracketed by reliable stations. Reject wrong levels and detours."""
+    # Only the local subgraph is needed. Crossings in XY alone are not junctions.
+    inside = ((edges[:, :, :2] >= route.min(axis=0)-40) & (edges[:, :, :2] <= route.max(axis=0)+40)).all(axis=(1,2))
+    road = edges[inside & (kinds == 1)]
+    if not len(road):
+        return None
+    nodes, ids = np.unique(road.reshape(-1, 3).round(2), axis=0, return_inverse=True)
+    near = cKDTree(route)
+    distance, station = near.query(nodes[:, :2])
+    ends = []
+    for point, height in zip(route[[0,-1]], heights):
+        delta = np.linalg.norm(nodes[:,:2]-point, axis=1)
+        dz = abs(nodes[:,2]-height)
+        score = np.where((delta <= 12) & (dz < 1.5), delta+dz, np.inf)
+        if not np.isfinite(score).any():
+            return None
+        ends.append(int(score.argmin()))
+    start, end = ends
+    if start == end:
+        return None
+    tangent = np.gradient(route, axis=0)
+    tangent /= np.maximum(np.linalg.norm(tangent, axis=1)[:,None], 1e-8)
+    adj = [[] for _ in nodes]
+    for u, v in ids.reshape(-1,2):
+        if max(distance[u], distance[v]) > 40:
+            continue
+        vector = nodes[v]-nodes[u]
+        step = np.linalg.norm(vector[:2])
+        if not .001 < step <= 180 or abs(vector[2]) > .25*step+.15:
+            continue
+        for a,b,sign in ((u,v,1), (v,u,-1)):
+            align = sign*np.dot(vector[:2], tangent[station[a]])/step
+            # Penalise turning away from the travel direction, changing sides and backing up.
+            loss = step*(1+((distance[u]+distance[v])/40)**2+1.5*(1-align))
+            adj[a].append((b, loss+max(0, station[a]-station[b]-1)*5))
+    queue = [(0., start)]
+    cost, prev = {start: 0.}, {}
+    while queue:
+        total, u = heapq.heappop(queue)
+        if u == end:
+            break
+        if total > cost[u]:
+            continue
+        for v, penalty in adj[u]:
+            if total+penalty < cost.get(v, np.inf):
+                prev[v], cost[v] = u, total+penalty
+                heapq.heappush(queue, (cost[v], v))
+    if end not in prev:
+        return None
+    path = [end]
+    while path[-1] != start:
+        path.append(prev[path[-1]])
+    coords = nodes[path[::-1]]
+    arc = np.r_[0, np.cumsum(np.linalg.norm(np.diff(coords[:,:2], axis=0), axis=1))]
+    if not .8 <= arc[-1]/((len(route)-1)*dem.SAMPLE_M) <= 1.2:
+        return None
+    xyz = np.column_stack([np.interp(np.linspace(0, arc[-1], len(route)), arc, col) for col in coords.T])
+    if np.linalg.norm(xyz[:,:2]-route, axis=1).max() <= 40:
+        return xyz
+    return None
+
+
+def context(xy, extra):
+    """Identify structures, support from road surfaces and nearby spot heights, and crossing rail decks."""
+    points = sh.points(xy)
+    result = {}
+    for key in ("deck", "tube", "surface"):
+        mask = np.zeros(len(xy), bool)
+        if len(extra.get(key, [])):
+            station, _ = sh.STRtree(extra[key]).query(points, predicate="intersects")
+            mask[station] = True
+        result[key] = mask
+    rail = np.full(len(xy), np.nan)
+    if len(extra.get("rail", [])):
+        segments = sh.linestrings(np.stack((xy[:-1], xy[1:]), axis=1))
+        lines = extra["rail"]
+        rows, cols = sh.STRtree(lines).query(segments, predicate="intersects")
+        for r, k in zip(rows, cols):
+            pt = segments[r].intersection(lines[k])
+            if pt.geom_type == "Point" and lines[k].has_z:
+                at = r + int(segments[r].project(pt, normalized=True) > .5)
+                rail[at] = lines[k].interpolate(lines[k].project(pt)).z
+    marks = np.full(len(xy), np.nan)
+    if len(extra.get("marks", [])):
+        points = extra["marks"]
+        dist, k = cKDTree(points[:,:2]).query(xy)
+        marks[dist < 2] = points[k[dist < 2], 2]
+    return dict(**result, rail=rail, marks=marks)

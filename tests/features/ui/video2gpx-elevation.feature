@@ -29,3 +29,11 @@ Feature: Compare the Video2GPX result with the route hint
     Then a station with a full road axis contribution reports "3D-Straßenachse"
     And a station with a zero road axis contribution reports "Mehrquellenmodell"
     And the calculated grade stays at -4 percent
+
+  Scenario: Inspect a reconstructed alignment and an underpass
+    Then a fused Video2GPX station using "path" reports "Verbundene 3D-Straßenachse"
+    And a fused Video2GPX station using "underpass" reports "Unterführung · LiDAR und Video"
+    And a fused Video2GPX station using "lidar" reports "LiDAR-Ankerlinie"
+
+  Scenario: Visit each disputed elevation section once
+    Then Video2GPX jumps across contiguous height warnings and wraps to the first

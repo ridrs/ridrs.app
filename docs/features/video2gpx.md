@@ -48,6 +48,8 @@ The **Analyse** stage shows why a weak stretch is weak:
 
 Where [local Campania road axes](../../apps/video2gpx/docs/ELEVATION_STRATEGY.md#local-road-axes-in-campania) are installed, the elevation view shows where the calculation used them and marks short interpolations. The calculated grades and exported heights include this source. The 3D road axis is the preferred elevation reference where it is reliable. GPX heights are for comparison only.
 
+When [local terrain and structure data](../../apps/video2gpx/docs/ELEVATION_STRATEGY.md#checking-the-road-level) are available, Video2GPX checks the height of a connected road against nearby LiDAR samples. Toggle the road, terrain and anchor curves to compare them. Select a disputed section from “Prüfstellen” or use “Nächste verdächtige Stelle”. The tool highlights the conflict, zooms the charts and seeks the video. The confidence strip shows low, medium and high support. Where rotation data are available, “Videorotation” compares the expected grade change with two camera estimates. A disagreement can be flagged even when the original height is retained.
+
 Under **Ergebnis → Höhe**, the elevation and grade charts share a distance axis. Zoom or point at either chart to compare the same stretch. Click to seek the video. The grade is the change in height over 50 m as a percentage, positive uphill and negative downhill.
 
 At a short mapped bridge the calculator can keep the approach level and start a climb at the exit, or preserve an incline across the deck. It needs regional terrain data near both ends. Where the ground is too uncertain, the regular profile stays in place. Open **Ergebnis → Höhe** to refresh an older profile before exporting again ([ADR 0188](../decisions/0188-video2gpx-bridge-grades.md)).

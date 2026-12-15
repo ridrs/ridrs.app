@@ -111,10 +111,40 @@ export function shareText(parts: { title: string; sh: number }[]): string {
 }
 
 /** The mixture already includes the transition at the edge of local terrain coverage. */
-export function strategyText(weight: number, axis = 0): string {
+export function strategyText(weight: number, axis = 0, method = ""): string {
+  if (method === "path") return "Verbundene 3D-Straßenachse";
+  if (method === "underpass") return "Unterführung · LiDAR und Video";
+  if (method === "lidar") return "LiDAR-Ankerlinie";
   if (axis) return "3D-Straßenachse";
   const robust = Math.round(weight * 100);
   if (robust === 100) return "Mehrquellenmodell";
   if (robust === 0) return "P13";
   return `Mehrquellenmodell ${robust} % · P13 ${100 - robust} %`;
+}
+
+/** Starts of connected runs, in route order. A warning can have more than one cause. */
+export function nextConflict(flags: number[], after: number): number | null {
+  let first = null;
+  for (let i = 0; i < flags.length; i++) {
+    if (!flags[i] || flags[i - 1]) continue;
+    if (i > after) return i;
+    first ??= i;
+  }
+  return first;
+}
+
+export function conflictText(bits: number): string {
+  return ["LiDAR-Abweichung", "Gegenbewegung im Video", "Ebenenkonflikt", "Achse unsicher"]
+    .filter((_, bit) => bits & (1 << bit)).join(" · ");
+}
+
+/** A slope requires a continuous source, including both ends of the window. */
+export function sourceGrade(z: (number | null)[], ds: number): number[] {
+  const values = z.map(v => v ?? NaN);
+  const g = gradeSeries(values, ds);
+  const k = Math.max(1, Math.round(25 / ds));
+  for (let i = 0; i < z.length; i++) {
+    if (!Number.isFinite(values[i])) g.fill(NaN, Math.max(i - k, 0), i + k + 1);
+  }
+  return g;
 }

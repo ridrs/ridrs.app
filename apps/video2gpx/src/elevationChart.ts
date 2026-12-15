@@ -2,13 +2,16 @@
 // source with the estimator's weight as opacity, background bands, ruggedness and grade strips. Zoom (wheel, pinch, buttons, keys), pan (drag),
 // hover (tooltip, position on the map), click (video seeks), a playback cursor.
 import { token } from "./app/theme";
-import { MIN_SPAN_M, clampView, de, gradeClass, niceTicks, shareText, strategyText, zoomAround, type View } from "./elevationStats";
+import { MIN_SPAN_M, clampView, de, gradeClass, conflictText, sourceGrade, niceTicks, shareText, strategyText, zoomAround, type View } from "./elevationStats";
 import type { ElevationSeries } from "./elevationComparison";
 import type { DiagSource, ElevationDiag } from "./types";
 import { el } from "./util";
 
-export interface Layers { final: boolean; reference: boolean; p13: boolean; tunnel: boolean; filled: boolean; rug: boolean; grade: boolean; src: Record<string, boolean> }
-export const DEFAULT_LAYERS: Layers = { final: true, reference: true, p13: true, tunnel: true, filled: true, rug: true, grade: true, src: {} };
+type EvidenceLayer = "axis" | "lidar" | "terrain";
+export const evidenceColours = { axis: 2, lidar: 0, terrain: 5 };
+export interface Layers extends Record<EvidenceLayer, boolean> {
+  conflict: boolean; confidence: boolean; accepted: boolean; rejected: boolean; pitch: boolean; final: boolean; reference: boolean; p13: boolean; tunnel: boolean; filled: boolean; rug: boolean; grade: boolean; src: Record<string, boolean> }
+export const DEFAULT_LAYERS: Layers = { conflict: true, confidence: true, accepted: false, rejected: false, pitch: false, axis: false, lidar: false, terrain: false, final: true, reference: true, p13: true, tunnel: true, filled: true, rug: true, grade: true, src: {} };
 export interface Hooks { onHover(arc: number | null): void; onClick(arc: number): void; onView(): void }
 
 const LEFT = 50, RIGHT = 12, TOP = 10, AXIS_H = 20, STRIP_H = 8, STRIP_GAP = 4;
@@ -40,11 +43,12 @@ export class ElevationChart {
   private pinch: { d: number; v: View; at: number } | null = null;
   private plot = { x: LEFT, y: TOP, w: 100, h: 100 };
 
-  constructor(private hooks: Hooks, private slope = false) {
+  private extra: { key: EvidenceLayer; values: (number | null)[] }[] = [];
+  constructor(private hooks: Hooks, private slope = false, private pitch = false) {
     this.canvas = el("canvas", { class: "ec-canvas", "aria-hidden": "true" });
     this.tip = el("div", { class: "ec-tip", hidden: true, "aria-hidden": "true" });
     this.live = el("div", { class: "sr-only", "aria-live": "polite" });
-    this.el = el("div", { class: "ec", tabIndex: 0, role: "group", "aria-label": (slope ? "Steigung in Prozent." : "Höhenprofil der ganzen Strecke.") + " Pfeil links und rechts: Position wählen, Umschalt mit Pfeil: verschieben, Plus und Minus: zoomen, Eingabe: Video dorthin springen, Null: ganze Strecke." }, this.canvas, this.tip, this.live);
+    this.el = el("div", { class: "ec", tabIndex: 0, role: "group", "aria-label": (pitch ? "Steigungsänderung in Prozentpunkten." : slope ? "Steigung in Prozent." : "Höhenprofil der ganzen Strecke.") + " Pfeil links und rechts: Position wählen, Umschalt mit Pfeil: verschieben, Plus und Minus: zoomen, Eingabe: Video dorthin springen, Null: ganze Strecke." }, this.canvas, this.tip, this.live);
     const c = this.canvas;
     c.addEventListener("wheel", (e) => this.onWheel(e), { passive: false });
     c.addEventListener("pointerdown", (e) => this.onDown(e));
@@ -65,6 +69,13 @@ export class ElevationChart {
   setData(profile: ElevationSeries | null, diag: ElevationDiag | null) {
     const first = !this.profile || !profile || this.profile.z.length !== profile.z.length || this.profile.s0 !== profile.s0 || this.profile.ds !== profile.ds;
     if (profile !== this.profile) { this.hover = null; this.tip.hidden = true; }
+    if (this.diag !== diag) {
+      this.extra = [];
+      for (const key of Object.keys(evidenceColours) as EvidenceLayer[]) {
+        const series = diag?.evidence?.[key];
+        if (series && diag && !this.pitch) this.extra.push({ key, values: this.slope ? sourceGrade(series, diag.ds) : series });
+      }
+    }
     this.profile = profile; this.diag = diag;
     for (const s of diag?.sources ?? []) if (!(s.name in this.layers.src)) this.layers.src[s.name] = true;
     if (first) { this.view = { v0: this.s0, v1: this.s1 }; this.cursor = null; }
@@ -72,6 +83,7 @@ export class ElevationChart {
     this.draw();
   }
   setLayers(l: Layers) { this.layers = l; this.draw(); }
+  inspect(arc: number) { this.setHover(arc); this.announce(arc); }
   followView(view: View) { this.view = view; this.drawSoon(); }
   followHover(arc: number | null) { this.hover = arc; this.drawSoon(); }
   setCursor(arc: number | null) { if (arc !== this.cursor) { this.cursor = arc; this.drawSoon(); } }
@@ -182,7 +194,14 @@ export class ElevationChart {
   /** the lines of the tooltip: km and height, grade, source share, ruggedness and strategy */
   describe(arc: number): string[] {
     const p = this.profile!, i = this.index(arc), d = this.diag;
-    const out = [`km ${de(arc / 1000, 2)}`];
+    const out = [`km ${de(arc / 1000, 3)}`];
+    const e = d?.evidence;
+    if (this.pitch && e?.pitch) {
+      const t = e.pitch;
+      const val = (v: number | null) => v == null ? "–" : de(v, 1) + " Pp.";
+      return [...out, "Profil vor Korrektur " + val(t.expected[i]), "Straßenbild " + val(t.road[i]),
+        "Fernbild " + val(t.far[i]), t.sign[i] ? "Gemeinsame Richtung" : "Keine sichere Richtung"];
+    }
     const value = (z: number, grade: number) => `${de(z, 1)} m · ${grade >= 0.05 ? "+" : ""}${de(grade, 1)} %`;
     if (this.layers.final && Number.isFinite(p.z[i])) out.push(`Berechnet: ${value(p.z[i], p.grade[i])}`);
     const ref = p.reference;
@@ -195,10 +214,22 @@ export class ElevationChart {
       const w = d.w_dtm[i] ?? 0;
       const axis = d.sources.find((s) => s.name === "it_campania_dbgt");
       const used = axis?.sh[i] ?? 0;
-      out.push(`Verfahren: ${strategyText(w, used)}${used && axis?.z[i] == null ? " (interpoliert)" : ""}`);
+      out.push(`Verfahren: ${strategyText(w, used, e?.method[i])}${used && e?.method[i] !== "path" && axis?.z[i] == null ? " (interpoliert)" : ""}`);
+      if (e) {
+        out.push("Vertrauen " + ["gering", "mittel", "hoch"][e.confidence[i]]);
+        if (e.conflict[i]) out.push(conflictText(e.conflict[i]));
+        if (e.lidar?.[i] != null && e.support && (this.layers.lidar || this.layers.accepted || this.layers.rejected))
+          out.push(e.method[i] === "underpass" ? "LiDAR-Verlauf zwischen den Zufahrten"
+            : "Lokale LiDAR-Unterstützung " + de(e.support[i] * 100) + " %");
+        for (const {key, values} of this.extra) {
+          const v = values[i];
+          if (this.layers[key] && v != null && Number.isFinite(v)) out.push(
+            ({axis:"3D-Achse", lidar:"LiDAR", terrain:"Gelände"})[key] + " " + de(v, 1) + (this.slope ? " %" : " m"));
+        }
+      }
       const p13 = d.z_p13[i];
       if (p13 !== null && Math.abs(p13 - p.z[i]) >= 0.5) out.push(`P13: ${de(p13, 0)} m (${p.z[i] - p13 >= 0 ? "+" : ""}${de(p.z[i] - p13, 1)} m)`);
-      if (!used && d.gap[i]) out.push("Tunnel oder Brücke (interpoliert)");
+      if (!used && e?.method[i] !== "underpass" && d.gap[i]) out.push("Tunnel oder Brücke (interpoliert)");
       if (!used && d.filled[i]) out.push("Copernicus-Modell hier aufgefüllt");
     }
     return out;
@@ -220,7 +251,10 @@ export class ElevationChart {
     const text = token("--c-text", "#111"), muted = token("--c-text-2", "#666"), grid = token("--c-border", "#ddd"), surface2 = token("--c-surface-2", "#eee");
     // layout: plot, then the strips, then the axis
     const showGradeStrip = L.grade && !this.slope && Number.isFinite(p.z[0]);
-    const strips = (L.rug && d ? 1 : 0) + (showGradeStrip ? 1 : 0);
+    const e = d?.evidence, height = !this.slope && !this.pitch;
+    const showConfidence = height && L.confidence && e;
+    const showRug = height && L.rug && d;
+    const strips = (showConfidence ? 1 : 0) + (showRug ? 1 : 0) + (showGradeStrip ? 1 : 0);
     const stripsH = strips * (STRIP_H + STRIP_GAP);
     const pl = { x: LEFT, y: TOP, w: Math.max(40, W - LEFT - RIGHT), h: Math.max(40, H - TOP - AXIS_H - stripsH - 4) };
     this.plot = pl;
@@ -228,16 +262,27 @@ export class ElevationChart {
     const i0 = Math.max(0, Math.floor((v0 - this.s0) / ds) - 1), i1 = Math.min(p.z.length - 1, Math.ceil((v1 - this.s0) / ds) + 1);
     const step = Math.max(1, Math.floor((i1 - i0) / (pl.w * 2)));
     // y range: the final profile and the comparison in view
+    const rotation = this.pitch ? e?.pitch : undefined;
     const values = this.slope ? p.grade : p.z;
-    const ref = L.reference && p.reference ? (this.slope ? p.reference.grade : p.reference.z) : null;
+    const extra = this.extra.filter(({key}) => L[key]);
+    const ref = !this.pitch && L.reference && p.reference ? (this.slope ? p.reference.grade : p.reference.z) : null;
     let lo = this.slope ? 0 : Infinity, hi = this.slope ? 0 : -Infinity;
     const include = (v: number | null | undefined) => {
       if (v != null && Number.isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
     };
     for (let i = i0; i <= i1; i++) {
+      if (rotation) {
+        include(rotation.expected[i]); include(rotation.road[i]); include(rotation.far[i]);
+        continue;
+      }
+      for (const line of extra) include(line.values[i]);
+      if (height && e?.samples && (L.accepted || L.rejected)) {
+        const center = e.lidar?.[i];
+        for (const v of e.samples[i]) if (v != null && (center != null && Math.abs(center - v) <= .8 ? L.accepted : L.rejected)) include(v);
+      }
       if (L.final) include(values[i]);
       include(ref?.[i]);
-      if (L.p13 && d) include(d.z_p13[i]);
+      if (height && L.p13 && d) include(d.z_p13[i]);
     }
     if (!Number.isFinite(lo)) {
       for (let i = i0; i <= i1; i++) include(values[i]);
@@ -259,13 +304,14 @@ export class ElevationChart {
       c.fillStyle = rgba(col, a);
       let start = -1;
       for (let i = i0; i <= i1 + 1; i++) {
-        const on = i <= i1 && arr[i] === 1;
+        const on = i <= i1 && !!arr[i];
         if (on && start < 0) start = i;
         if (!on && start >= 0) { const xa = X(this.s0 + (start - 0.5) * ds), xb = X(this.s0 + (i - 0.5) * ds); c.fillRect(xa, pl.y, Math.max(1.5, xb - xa), pl.h); start = -1; }
       }
     };
-    if (d && L.filled) band(d.filled, token("--c-warn", "#a60"), 0.2);
-    if (d && L.tunnel) band(d.gap, token("--c-hint", "#63d"), 0.2);
+    if (e && L.conflict) band(e.conflict, srcColour(3), 0.16);
+    if (d && L.filled && height) band(d.filled, token("--c-warn", "#a60"), 0.2);
+    if (d && L.tunnel && height) band(d.gap, token("--c-hint", "#63d"), 0.2);
     c.restore();
 
     // grid and axes
@@ -275,7 +321,7 @@ export class ElevationChart {
       const y = Math.round(Y(t)) + 0.5;
       c.strokeStyle = this.slope && t === 0 ? muted : grid;
       c.beginPath(); c.moveTo(pl.x, y); c.lineTo(pl.x + pl.w, y); c.stroke();
-      c.fillText(`${de(t, t % 1 ? 1 : 0)} ${this.slope ? "%" : "m"}`, pl.x - 6, y);
+      c.fillText(`${de(t, t % 1 ? 1 : 0)} ${this.pitch ? "Pp." : this.slope ? "%" : "m"}`, pl.x - 6, y);
     }
     const km = span >= 6000;
     c.textAlign = "center"; c.textBaseline = "top";
@@ -301,12 +347,31 @@ export class ElevationChart {
       }
       c.lineJoin = "round"; c.lineWidth = width; c.strokeStyle = colour; c.setLineDash(dash); c.stroke(); c.setLineDash([]);
     };
-    if (d && L.p13) curve(d.z_p13, muted, 1.4, [6, 4]);
-    if (L.final) curve(values, text, 2.2, []);
+    if (rotation) {
+      curve(rotation.expected, text, 2, []);
+      curve(rotation.road, srcColour(2), 1.5, []);
+      curve(rotation.far, srcColour(0), 1.5, [5, 3]);
+    }
+    if (height && d && L.p13) curve(d.z_p13, muted, 1.4, [6, 4]);
+    if (L.final && !this.pitch) curve(values, text, 2.2, []);
+    for (const {key, values: series} of extra) curve(series, srcColour(evidenceColours[key]), 1.9, [5, 3]);
+    if (height && e?.samples && (L.accepted || L.rejected)) {
+      const hit = srcColour(2), miss = srcColour(3);
+      for (let i = i0; i <= i1; i += step) {
+        const center = e.lidar?.[i];
+        for (const v of e.samples[i]) {
+          if (v == null) continue;
+          const accepted = center != null && Math.abs(center - v) <= .8;
+          if (!(accepted ? L.accepted : L.rejected)) continue;
+          c.fillStyle = accepted ? hit : miss;
+          c.fillRect(X(this.s0 + i * ds) - 1.5, Y(v) - 1.5, 3, 3);
+        }
+      }
+    }
     // raw samples per source: the opacity is the weight the estimator gave the sample
-    if (d) {
+    if (height && d) {
       for (const s of d.sources) {
-        if (!L.src[s.name]) continue;
+        if (s.name === "it_mase_dtm" || !L.src[s.name]) continue;
         c.fillStyle = srcColour(s.colour);
         const pxPer = (pl.w * ds) / span, dot = pxPer < 1.5 ? 2 : pxPer < 5 ? 3 : 4, dstep = Math.max(1, Math.floor((i1 - i0) / (pl.w * 3)));
         for (let i = i0; i <= i1; i += dstep) {
@@ -328,7 +393,17 @@ export class ElevationChart {
     const label = (t: string, y: number) => { c.font = "10px " + token("--font", "system-ui, sans-serif"); c.fillStyle = muted; c.textAlign = "right"; c.textBaseline = "middle"; c.fillText(t, pl.x - 5, y + STRIP_H / 2); };
     const group = Math.max(1, Math.floor((i1 - i0) / pl.w));          // samples per pixel column when zoomed out: the steepest / roughest one counts
     const cell = (i: number) => { const xa = Math.max(pl.x, X(this.s0 + (i - 0.5) * ds)), xb = Math.min(pl.x + pl.w, X(this.s0 + (i - 0.5 + group) * ds)); return xb > xa ? [xa, xb - xa + 0.5] : null; };
-    if (L.rug && d) {
+    if (showConfidence) {
+      const colours = [srcColour(3), srcColour(0), srcColour(2)];
+      for (let i = i0; i <= i1; i += group) {
+        const cl = cell(i); if (!cl) continue;
+        let level = 2;
+        for (let j = i; j < Math.min(i + group, p.z.length); j++) level = Math.min(level, showConfidence.confidence[j]);
+        c.fillStyle = colours[level]; c.fillRect(cl[0], sy, cl[1], STRIP_H);
+      }
+      label("Vertr.", sy); sy += STRIP_H + STRIP_GAP;
+    }
+    if (showRug) {
       c.fillStyle = surface2; c.fillRect(pl.x, sy, pl.w, STRIP_H);
       const base = token("--c-text", "#111");
       for (let i = i0; i <= i1; i += group) {
@@ -366,7 +441,7 @@ export class ElevationChart {
         c.beginPath(); c.arc(x, Y(v), 4, 0, Math.PI * 2);
         c.fillStyle = token("--c-surface", "#fff"); c.fill(); c.lineWidth = 2; c.strokeStyle = colour; c.stroke();
       };
-      if (L.final) mark(values[i], text);
+      if (L.final && !this.pitch) mark(values[i], text);
       if (ref) mark(ref[i], hint);
     }
   }
