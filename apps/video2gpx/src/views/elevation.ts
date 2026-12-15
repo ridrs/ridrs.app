@@ -74,7 +74,7 @@ export function mountElevation(mainEl: HTMLElement) {
     el("div", { class: "row wrap between" },
       el("span", { class: "small muted" }, "Klick springt im Video · Mausrad zoomt · Ziehen verschiebt"),
       disclosure("Hilfe zum Diagramm",
-        el("p", { class: "small muted" }, "Beide Diagramme zeigen denselben Ausschnitt. Die gestrichelte Referenz-GPX folgt der erkannten Strecke in Fahrtrichtung. Bei mehr als 50 m Abstand oder fehlenden Höhen bleibt eine Lücke. Mausrad, Zwei-Finger-Geste oder +/− zoomen bis ca. 200 m Breite. Die Deckkraft eines Messpunkts zeigt das Gewicht der Schätzung: kräftige Punkte tragen das Profil, blasse wurden verworfen."))));
+        el("p", { class: "small muted" }, "Beide Diagramme zeigen denselben Ausschnitt. Die gestrichelte Vergleichs-GPX folgt der erkannten Strecke in Fahrtrichtung. Bei mehr als 50 m Abstand oder fehlenden Höhen bleibt eine Lücke. Mausrad, Zwei-Finger-Geste oder +/− zoomen bis ca. 200 m Breite. Die Deckkraft eines Messpunkts zeigt das Gewicht der Schätzung: kräftige Punkte tragen das Profil, blasse wurden verworfen."))));
   figBox = el("section", { class: "panel stack", "aria-labelledby": "elev-fig-h" });
   stretchBox = el("section", { class: "panel stack", "aria-labelledby": "elev-str-h" });
   attrBox = el("section", { class: "panel stack-s", "aria-labelledby": "elev-attr-h" });
@@ -268,7 +268,7 @@ function applyLayers() {
 
 function renderLegend() {
   legendEl.replaceChildren();
-  if (S.hint?.heights.length && !displayed?.reference) legendEl.append(el("span", { class: "small muted" }, "Keine Referenzhöhen im Umkreis von 50 m entlang der erkannten Strecke."));
+  if (S.hint?.heights.length && !displayed?.reference) legendEl.append(el("span", { class: "small muted" }, "Keine GPX-Vergleichshöhen im Umkreis von 50 m entlang der erkannten Strecke."));
   const d = E.diag;
   const item = (key: keyof Omit<Layers, "src">, label: string, sample: HTMLElement) => {
     const c = el("input", { type: "checkbox", checked: layers[key] as boolean, onchange: () => { (layers[key] as boolean) = c.checked; saveLayers(); applyLayers(); } });
@@ -277,8 +277,8 @@ function renderLegend() {
   const sw = (cls: string, style = "") => el("i", { class: `elev-sw ${cls}`, style });
   if (E.profile) legendEl.append(item("final", "Endgültiges Profil", sw("line thick")));
   if (displayed?.reference) {
-    legendEl.append(E.profile ? item("reference", "Referenz-GPX", sw("line ref")) :
-      el("span", { class: "row small" }, sw("line ref"), "Referenz-GPX · Berechnetes Profil noch nicht verfügbar"));
+    legendEl.append(E.profile ? item("reference", "Vergleichs-GPX", sw("line ref")) :
+      el("span", { class: "row small" }, sw("line ref"), "Vergleichs-GPX · Berechnetes Profil noch nicht verfügbar"));
   }
   if (!d) return;
   legendEl.append(item("p13", "nur Copernicus (P13)", sw("line dash")));
@@ -301,11 +301,13 @@ function renderFigures() {
   if (!d) return;
   const dl = el("dl", { class: "elev-dl small" });
   const add = (k: string, v: string) => dl.append(el("dt", {}, k), el("dd", {}, v));
+  const axis = d.strategy_share.axis ?? 0;
+  if (axis) add("Referenz · 3D-Straßenachse", `${de(axis * 100, 1)} % der Strecke einschließlich kurzer Interpolationen`);
   add("Verfahren", `Mehrquellenmodell überwiegt auf ${de(d.strategy_share.robust * 100, 0)} %, P13 auf ${de(d.strategy_share.p13 * 100, 0)} %`);
   const src = d.sources.map((s) => `${s.title.replace(/ \(.*\)$/, "")} ${de((d.source_share[s.name] ?? 0) * 100, 0)} %`).join(", ");
   add("Anteil der Quellen", src);
   const diff = p.ascent_m - d.ascent_p13_m;
-  add("Vergleich mit P13", d.strategy_share.robust < 0.005 ? "gleich (keine weiteren Quellen)" : `Anstieg ${diff >= 0 ? "+" : "−"}${de(Math.abs(diff), 0)} m gegenüber P13 (${de(d.ascent_p13_m, 0)} m)`);
+  add("Vergleich mit P13", !axis && d.strategy_share.robust < 0.005 ? "gleich (keine weiteren Quellen)" : `Anstieg ${diff >= 0 ? "+" : "−"}${de(Math.abs(diff), 0)} m gegenüber P13 (${de(d.ascent_p13_m, 0)} m)`);
   figBox.append(dl);
 }
 

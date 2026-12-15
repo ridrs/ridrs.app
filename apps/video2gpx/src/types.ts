@@ -259,7 +259,7 @@ export interface ElevationDiag {
   version: number; ds: number; s0: number; n: number; pipeline_hash: string | null;
   z_p13: (number | null)[]; rug: (number | null)[]; filled: number[]; gap: number[]; w_dtm: (number | null)[];
   sources: DiagSource[];
-  strategy_share: { robust: number; p13: number }; source_share: Record<string, number>;
+  strategy_share: { robust: number; p13: number; axis?: number }; source_share: Record<string, number>;
   max_grade_pct: number; ascent_p13_m: number; descent_p13_m: number; ascent_m: number; descent_m: number;
 }
 // ---- Analyse stage (rsm.pipeline inspect-series / inspect-frame; docs/FEATURE_analysis_insight.md)

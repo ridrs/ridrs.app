@@ -101,7 +101,7 @@ export function mountResult(headEl: HTMLElement, tlEl: HTMLElement): ResultMount
   canvas = el("canvas", { class: "tl-canvas", "aria-hidden": "true" });
   tip = el("div", { class: "tl-tip", hidden: true });
   eleNote = el("div", { class: "tl-ele-bar row wrap between small", hidden: true });
-  refLegend = el("span", { class: "row small", hidden: true }, el("i", { class: "elev-sw line ref" }), "Referenz-GPX");
+  refLegend = el("span", { class: "row small", hidden: true }, el("i", { class: "elev-sw line ref" }), "Vergleichs-GPX");
   eleRange = el("span", { class: "tl-range small muted tnum" });
   track = el("div", { class: "tl-track", role: "slider", tabIndex: 0, "aria-label": "Zeitleiste: Sicherheit und Höhe", "aria-valuemin": "0" }, canvas, tip);
   sigSum = el("span", {}); sigBody = el("div", { class: "signals" });
@@ -149,7 +149,7 @@ export function mountResult(headEl: HTMLElement, tlEl: HTMLElement): ResultMount
     const t = tAt(e.clientX), r = canvas.getBoundingClientRect();
     const h = S.result ? referenceAt(pointAt(S.result.points, t), chartSeries()) : NaN;
     tip.hidden = false;
-    tip.textContent = fmtDur(t) + (Number.isFinite(h) ? ` · Referenz-GPX: ${Math.round(h)} m` : "");
+    tip.textContent = fmtDur(t) + (Number.isFinite(h) ? ` · Vergleichs-GPX: ${Math.round(h)} m` : "");
     const half = tip.offsetWidth / 2;
     tip.style.left = `${Math.max(half, Math.min(r.width - half, e.clientX - r.left))}px`;
   });
@@ -286,7 +286,7 @@ function draw() {
   const { profile, note } = rideState();
   const p = pointAt(pts, curT), cls = confClass(p);
   const data = chartSeries(), height = referenceAt(p, data);
-  const refText = Number.isFinite(height) ? `, Referenz-GPX ${Math.round(height)} m` : "";
+  const refText = Number.isFinite(height) ? `, Vergleichs-GPX ${Math.round(height)} m` : "";
   timeEl.textContent = `${fmtDur(curT)} / ${fmtDur(d)}`;
   track.setAttribute("aria-valuemax", String(Math.round(d)));
   track.setAttribute("aria-valuenow", String(Math.round(curT)));

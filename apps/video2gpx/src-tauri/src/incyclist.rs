@@ -1404,6 +1404,9 @@ mod tests {
         assert!(!blocks_differ(&plan, &rec(json!({"nasadem": 1, "it_tinitaly": 12}))));
         assert!(blocks_differ(&plan, &rec(json!({"nasadem": 2, "it_tinitaly": 12}))), "a block was removed");
         assert!(blocks_differ(&plan, &rec(json!({"nasadem": 1}))), "a source was added");
+        let axes = json!({"sources": {"it_campania_dbgt": {"blocks": 1, "missing": 0, "revision": 42}}});
+        assert!(!blocks_differ(&axes, &rec(json!({"it_campania_dbgt": 42}))));
+        assert!(blocks_differ(&axes, &rec(json!({"it_campania_dbgt": 41}))));
         assert!(!blocks_differ(&Value::Null, &rec(json!({"nasadem": 1}))), "no plan, no verdict");
         // the diagnostics: null without a file, the file's content with one
         let d = tmpdir("diag");
@@ -1534,7 +1537,7 @@ mod tests {
 /// The blocks per source that a plan (`dem-plan`) finds in the cache now, against the record in the profile. An unreadable plan never differs.
 fn blocks_differ(plan: &Value, recorded: &serde_json::Map<String, Value>) -> bool {
     let Some(srcs) = plan["sources"].as_object() else { return false };
-    let now: std::collections::BTreeMap<&str, i64> = srcs.iter().map(|(k, v)| (k.as_str(), v["blocks"].as_i64().unwrap_or(0) - v["missing"].as_i64().unwrap_or(0))).collect();
+    let now: std::collections::BTreeMap<&str, i64> = srcs.iter().map(|(k, v)| (k.as_str(), v["revision"].as_i64().unwrap_or_else(|| v["blocks"].as_i64().unwrap_or(0) - v["missing"].as_i64().unwrap_or(0)))).collect();
     let then: std::collections::BTreeMap<&str, i64> = recorded.iter().map(|(k, v)| (k.as_str(), v.as_i64().unwrap_or(0))).collect();
     now != then
 }

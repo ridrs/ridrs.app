@@ -577,6 +577,12 @@ def plan(lat, lon, dem_dir, names=None) -> dict:
             items.append(dict(source=s.name, block=k, state=st, bytes=s.est_block_bytes if st == "missing" else 0))
         by[s.name] = dict(title=s.title, kind=s.kind, region=s.region, blocks=len(ks), conditional=bool(s.kind == "fill" and filled is None), missing=sum(1 for i in items if i["source"] == s.name and i["state"] == "missing"),
                           missing_bytes=int(sum(i["bytes"] for i in items if i["source"] == s.name and i["state"] == "missing")), licence=s.licence, attribution=s.attribution, status=s.status)
+    from . import road_axis as A
+    axes = A.load(dem_dir, lat, lon, names)
+    if axes is not None:
+        by[A.NAME] = dict(title=A.TITLE, kind="axis", region="Campania", blocks=1, revision=axes[3], conditional=False,
+                          missing=0, missing_bytes=0, licence=A.SOURCE["licence"], attribution=A.SOURCE["attribution"], status="verified")
+        items.append(dict(source=A.NAME, block="roads", state="present", bytes=0))
     miss = [i for i in items if i["state"] == "missing"]
     return dict(sources=by, items=items, missing_blocks=len(miss), missing_bytes=int(sum(i["bytes"] for i in miss)), exact=False)
 

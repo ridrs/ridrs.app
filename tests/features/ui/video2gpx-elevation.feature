@@ -22,3 +22,10 @@ Feature: Compare the Video2GPX result with the route hint
     Given a Video2GPX result without a calculated profile
     When its GPX route climbs in the opposite direction
     Then halfway through the result the reference is 0 metres at -10 percent
+
+  Scenario: A locally installed road axis spans the bridge
+    Given a Video2GPX result descending at 4 percent
+    When its GPX track climbs from 90 to 110 metres over 200 metres
+    Then a station with a full road axis contribution reports "3D-Straßenachse"
+    And a station with a zero road axis contribution reports "Mehrquellenmodell"
+    And the calculated grade stays at -4 percent

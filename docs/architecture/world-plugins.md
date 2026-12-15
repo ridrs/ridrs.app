@@ -58,6 +58,8 @@ The second world is `plugins/ui-world-video`: video rides from downloaded routes
 
 When [Video2GPX](../features/video2gpx.md) prepares a video route, its result view can overlay the GPX hint's elevation and grade for inspection. This comparison belongs to the authoring tool. The video world still rides the calculated heights in the exported track ([ADR 0187](../decisions/0187-video2gpx-reference-elevation.md)).
 
+Video2GPX can use cached 3D road geometry from Regione Campania. The elevation pipeline selects supported runs and uses terrain estimates for uncovered sections. Profile display and GPX export share the source revision and the same elevation calculation ([ADR 0190](../decisions/0190-video2gpx-road-axes.md)).
+
 For short mapped bridges, Video2GPX estimates each approach separately where regional terrain supports it. The correction runs in the elevation pipeline before the grade limit, so playback and export can use the same heights ([ADR 0188](../decisions/0188-video2gpx-bridge-grades.md)).
 
 Where steep banks make the regional grid unreliable, the pipeline can blend the multi-source estimate with the P13 surface profile. Grade continuity and agreement between terrain sources control the weights. This runs before the isolated bridge fit for both the profile and export ([ADR 0189](../decisions/0189-video2gpx-adaptive-elevation.md)).

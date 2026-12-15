@@ -92,3 +92,13 @@ Then('neither reference height nor grade crosses the gap', function (this: Examp
   assert.equal(ref.grade[6]?.toFixed(1), '5.0');
   assert.equal(ref.grade[14]?.toFixed(1), '5.0');
 });
+
+Then(
+  'a station with a {word} road axis contribution reports {string}',
+  async (level: string, label: string) => {
+    const { strategyText } = await import(
+      new URL('../../apps/video2gpx/src/elevationStats.ts', import.meta.url).href
+    );
+    assert.equal(strategyText(1, level === 'full' ? 1 : 0), label);
+  },
+);

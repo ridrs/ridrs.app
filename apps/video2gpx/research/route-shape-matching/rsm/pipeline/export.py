@@ -12,7 +12,7 @@ from xml.sax.saxutils import escape, quoteattr
 
 import numpy as np
 
-from . import VERSION, dem as D, offset as O
+from . import VERSION, dem as D, offset as O, road_axis as A
 from .common import emit, frozen_info, jdump, jload
 from .steps_d import ATTRIB, cut_plan, fmt, out_grid, parse_time
 
@@ -59,6 +59,18 @@ def corrected_elevation(dem_dir: Path, glat: np.ndarray, glon: np.ndarray, grid:
     st["attribution"] = "; ".join([D.ATTRIB_DEM] + [S.SOURCES[n].attribution for n in used if n in S.SOURCES and n != "cop_flm"])
     st["sources"] = [dict(name="copernicus", title="Copernicus DEM GLO-30", licence="Copernicus DEM licence", attribution=D.ATTRIB_DEM)] + [
         dict(name=n, title=S.SOURCES[n].title, licence=S.SOURCES[n].licence, attribution=S.SOURCES[n].attribution) for n in used if n in S.SOURCES]
+    axes = A.load(dem_dir, glat, glon)
+    if axes is not None:
+        raw = A.match(*axes[:3], tunnel, bridge)
+        z, direct, supported = A.combine(z, raw, D.SAMPLE_M)
+        if supported.any():
+            st["sources_used"].append(A.NAME)
+            st["sources"].append(A.SOURCE)
+            st["source"] += " + " + A.TITLE
+            st["attribution"] += "; " + A.SOURCE["attribution"]
+            st.update(axis_points=int(direct.sum()), axis_interpolated=int((supported & ~direct).sum()))
+            if diag is not None:
+                diag.update(axis=raw, direct=direct, supported=supported)
     return z, z_raw, st
 
 
@@ -78,7 +90,7 @@ def route_blocks(glat: np.ndarray, glon: np.ndarray, dem_dir: Path) -> dict:
     """blocks of the extra sources that the route has in the cache (offline): {source: n present}. A profile made from other blocks is stale."""
     from . import demsrc as S
     p = S.plan(glat, glon, Path(dem_dir))
-    return {n: int(v["blocks"]) - int(v["missing"]) for n, v in p["sources"].items()}
+    return {n: v.get("revision", int(v["blocks"]) - int(v["missing"])) for n, v in p["sources"].items()}
 
 
 def elevation_diag(d: dict, z: np.ndarray, st: dict, ds: float = D.SAMPLE_M, s0: float = 0.0) -> dict:
@@ -93,6 +105,7 @@ def elevation_diag(d: dict, z: np.ndarray, st: dict, ds: float = D.SAMPLE_M, s0:
     Zst = D._stack(Sm, ds)[0]
     tot = est["w"].sum(1) if est else np.zeros(n)
     srcs, off, share = [], 0, {}
+    axis = d.get("supported", np.zeros(n, bool))
     for name, nc in D.stack_columns(Sm):
         o = np.asarray(Sm[name]["o"], float)
         j = int(np.argmin(np.abs(o)))
@@ -100,22 +113,29 @@ def elevation_diag(d: dict, z: np.ndarray, st: dict, ds: float = D.SAMPLE_M, s0:
         sh_est = (est["w"][:, off:off + nc].sum(1) / np.where(tot > 0, tot, 1.0)) if est else np.zeros(n)
         sh_p13 = d.get("p13_shares", {}).get(name, 1.0 if name == "cop" else 0.0)
         sh = w_dtm * sh_est + (1.0 - w_dtm) * sh_p13
-        sh = np.where(d["gap"], 0.0, sh)
+        sh = np.where(d["gap"] | axis, 0.0, sh)
         out_name = "copernicus" if name == "cop" else name
         info = S.SOURCES.get(out_name)
         srcs.append(dict(name=out_name, title=info.title if info else "Copernicus DEM GLO-30", colour=len(srcs), z=_arr(zz, 1),
                          w=_arr(est["cau"][:, off + j], 2) if est else None, sh=_arr(sh, 2)))
         share[out_name] = round(float(sh.mean()), 3)
         off += nc
+    if axis.any():
+        srcs.append(dict(name=A.NAME, title=A.TITLE, colour=len(srcs), z=_arr(np.where(d["direct"], d["axis"], np.nan), 2),
+                         w=None, sh=axis.astype(int).tolist()))
+        share[A.NAME] = round(float(axis.mean()), 3)
     k = max(1, int(round(GRADE_WIN_M / ds)))
     g = np.abs(z[k:] - z[:-k]) / (k * ds) * 100.0 if n > k else np.zeros(0)
     up, down = D.ascent_descent(z)
     up13, down13 = D.ascent_descent(np.asarray(d["z_p13"], float))
-    robust = float((w_dtm >= 0.5).mean()) if n else 0.0
+    robust = float(((w_dtm >= 0.5) & ~axis).mean()) if n else 0.0
+    strategy = dict(robust=round(robust, 3), p13=round(1.0 - robust, 3))
+    if axis.any():
+        strategy.update(axis=share[A.NAME], p13=round(float(((w_dtm < .5) & ~axis).mean()), 3))
     return dict(version=DIAG_VERSION, ds=ds, s0=s0, n=n, pipeline_hash=frozen_info().get("code_hash"),
                 z_p13=_arr(d["z_p13"], 1), rug=_arr(d["rug"], 2), filled=[int(v) for v in ~np.isin(Sm["flm"][:, 1], D.FLM_TDX)],
                 gap=[int(v) for v in np.asarray(d["gap"], bool)], w_dtm=_arr(w_dtm, 2), sources=srcs,
-                strategy_share=dict(robust=round(robust, 3), p13=round(1.0 - robust, 3)), source_share=share,
+                strategy_share=strategy, source_share=share,
                 max_grade_pct=round(float(g.max()), 1) if len(g) else 0.0,
                 ascent_p13_m=round(up13, 1), descent_p13_m=round(down13, 1), ascent_m=round(up, 1), descent_m=round(down, 1))
 

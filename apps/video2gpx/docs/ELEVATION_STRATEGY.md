@@ -303,6 +303,22 @@ Run the [adaptive scenarios](../tests/elevation/adaptive.feature) from `apps/vid
   - the Kartendaten page lists every source and its licence; Settings › About has a short line.
 - **Settings › Kartendaten › Höhendaten:** one row per source directory, with its size and a "Löschen" button.
 
+### Local road axes in Campania
+
+[Regione Campania DBGT](https://sit.regione.campania.it/carta-tecnica-regionale), survey 2020, edition 2024, CC BY 4.0. Use the municipal DBT_5K ZIPs. The converter reads the EL_STR_EL_STR_TRA_SG layer in ETRS89 / UTM 33N. It preserves Z, part boundaries and EL_STR_SED codes for ordinary roads, bridges and tunnels. Conversion uses pyogrio from requirements-osm.txt. The packaged sidecar needs no additional library.
+
+From the route-shape-matching directory, set DEM_DIR to the Video2GPX dem folder and ARCHIVES to the directory containing the ZIPs. Supply the entire desired set of municipalities each time. The converter replaces the regional file atomically.
+
+```sh
+python tools/import_campania.py --dem-dir "$DEM_DIR" "$ARCHIVES"/*.zip
+```
+
+The cache is optional. Its path is `it_campania_dbgt/roads.npz` below the DEM folder. The offline source plan uses a 48-bit prefix of SHA-256 as its revision. Removing or replacing the cache invalidates affected profiles. An explicit RSM_DEM_SOURCES list must include it_campania_dbgt to use it. Copernicus remains the base requirement.
+
+Every 5 m, the pipeline searches within 6 m of the driving line and 40 degrees of its tangent in either direction. A mapped tunnel requires a tunnel axis. Bridges favour a bridge axis. Ambiguous levels, missing or zero elevations, edges over 60 m and local jumps over 30 percent interrupt support. Runs shorter than 50 m are discarded. A gap up to 100 m between anchors may be interpolated if the implied grade is at most 15 percent. An 8 m Gaussian standard deviation suppresses vertex noise within each connected section. Long gaps keep the terrain shape with an adjustment for the endpoint offsets. The final grade limit still applies.
+
+The elevation tab shows the axis samples and the fraction of the path supported by the axis including short interpolations. At transitions the source indicator describes the underlying profile before the height adjustment and final grade limit. Validate accuracy with independent measurements. This is a cartographic source and neither its vertices nor its tunnel interiors are guaranteed surveyed pavement heights.
+
 ## 7. Open
 
 - Reference routes for CH, AT, South Tyrol, NRW, Bavaria and Spain.

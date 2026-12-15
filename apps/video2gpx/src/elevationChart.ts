@@ -186,18 +186,20 @@ export class ElevationChart {
     const value = (z: number, grade: number) => `${de(z, 1)} m · ${grade >= 0.05 ? "+" : ""}${de(grade, 1)} %`;
     if (this.layers.final && Number.isFinite(p.z[i])) out.push(`Berechnet: ${value(p.z[i], p.grade[i])}`);
     const ref = p.reference;
-    if (this.layers.reference && ref) out.push(`Referenz-GPX: ${Number.isFinite(ref.z[i]) ? value(ref.z[i], ref.grade[i]) : "–"}`);
+    if (this.layers.reference && ref) out.push(`Vergleichs-GPX: ${Number.isFinite(ref.z[i]) ? value(ref.z[i], ref.grade[i]) : "–"}`);
     if (d) {
       const parts = d.sources.map((s) => ({ title: s.title, sh: s.sh[i] ?? 0 }));
       out.push(`Quellen: ${shareText(parts)}`);
       const rug = d.rug[i];
       out.push(`Geländeunruhe ${rug === null ? "–" : de(rug, 2)}`);
       const w = d.w_dtm[i] ?? 0;
-      out.push(`Verfahren: ${strategyText(w)}`);
+      const axis = d.sources.find((s) => s.name === "it_campania_dbgt");
+      const used = axis?.sh[i] ?? 0;
+      out.push(`Verfahren: ${strategyText(w, used)}${used && axis?.z[i] == null ? " (interpoliert)" : ""}`);
       const p13 = d.z_p13[i];
       if (p13 !== null && Math.abs(p13 - p.z[i]) >= 0.5) out.push(`P13: ${de(p13, 0)} m (${p.z[i] - p13 >= 0 ? "+" : ""}${de(p.z[i] - p13, 1)} m)`);
-      if (d.gap[i]) out.push("Tunnel oder Brücke (interpoliert)");
-      if (d.filled[i]) out.push("Copernicus-Modell hier aufgefüllt");
+      if (!used && d.gap[i]) out.push("Tunnel oder Brücke (interpoliert)");
+      if (!used && d.filled[i]) out.push("Copernicus-Modell hier aufgefüllt");
     }
     return out;
   }
@@ -241,7 +243,7 @@ export class ElevationChart {
       for (let i = i0; i <= i1; i++) include(values[i]);
       if (!Number.isFinite(lo)) {
         c.fillStyle = muted; c.textAlign = "center"; c.font = "13px system-ui";
-        c.fillText("Keine Referenzhöhen in diesem Abschnitt", W / 2, H / 2);
+        c.fillText("Keine GPX-Vergleichshöhen in diesem Abschnitt", W / 2, H / 2);
         return;
       }
     }

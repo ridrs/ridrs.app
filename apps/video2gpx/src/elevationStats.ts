@@ -111,7 +111,8 @@ export function shareText(parts: { title: string; sh: number }[]): string {
 }
 
 /** The mixture already includes the transition at the edge of local terrain coverage. */
-export function strategyText(weight: number): string {
+export function strategyText(weight: number, axis = 0): string {
+  if (axis) return "3D-Straßenachse";
   const robust = Math.round(weight * 100);
   if (robust === 100) return "Mehrquellenmodell";
   if (robust === 0) return "P13";
