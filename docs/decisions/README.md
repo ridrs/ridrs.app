@@ -214,5 +214,6 @@ How the decisions fit together, phase by phase and workstream by workstream: [ho
 | 0195 | [Check grades on official 3D road axes](0195-video2gpx-axis-grades.md) | proposed |
 | 0196 | [Preview the HUD around the settings dialog](0196-full-window-hud-preview.md) | proposed |
 | 0197 | [Check unresolved road grades with LiDAR cross sections](0197-video2gpx-cross-sections.md) | proposed |
+| 0198 | [Keep the settings frame when editing the HUD](0198-hud-settings-frame.md) | proposed |
 
 ★ The number is used twice; see above.

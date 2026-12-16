@@ -2,7 +2,7 @@
 
 /** The garage's studio lighting and instrument panels, inside the fixed frame of ADR 0150. */
 export const SETTINGS_CSS = `
-.st-settings, .st-licenses {
+.st-settings, .st-licenses, .st-hud-page {
   height: 100%; min-height: 0; overflow: auto;
   background:
     linear-gradient(115deg, transparent 54%, rgb(150 180 230 / .045) 54% 61%, transparent 61% 66%,
@@ -65,18 +65,14 @@ export const SETTINGS_CSS = `
   width: min(272px, 100%); }
 .st-options .pv-chip { overflow-wrap: anywhere; }
 .st-preview .pv-label { border-color: currentColor; }
-.pv-dialog-backdrop[role="dialog"]:has(.pv-dialog-frame [data-dialog-hud]) {
-  container: cockpit / size; box-sizing: border-box;
-  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-  padding: var(--hud-top, 12px) 12px var(--hud-bottom, 12px);
+.pv-dialog-backdrop:has([data-dialog-hud]) {
   background: radial-gradient(ellipse at 50% 26%, rgb(42 74 120 / .66), rgb(7 9 14 / .9) 90%);
   backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
-.pv-dialog-backdrop > .pv-dialog-frame:has([data-dialog-hud]) {
-  z-index: 1; box-sizing: border-box; width: min(var(--hud-width, 540px), 100%); height: auto; max-height: 100%;
-  border: 1px solid var(--ridrs-line); border-radius: var(--ridrs-radius-lg);
-  background: var(--ridrs-card-quiet); }
-.pv-dialog-frame:has([data-dialog-hud]) > .pv-dialog-close { z-index: 2; top: 10px; right: 12px; }
-.st-hud-preview { position: absolute; inset: 0; overflow: hidden; pointer-events: none;
+.st-hud-page { container: cockpit / size; box-sizing: border-box;
+  padding: var(--hud-top, 0px) var(--hud-side, 0px) var(--hud-bottom, 0px); }
+.pv-dialog-frame:has([data-dialog-hud]) > .pv-dialog-close {
+  top: calc(var(--hud-top, 0px) + 16px); right: calc(var(--hud-side, 0px) + 16px); }
+.st-hud-preview { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none;
   color: var(--ridrs-text); font: var(--ridrs-size-body)/1.4 var(--ridrs-font-text); }
 .st-hud-preview * { pointer-events: none !important; }
 .st-hud-preview [data-hud-part] { pointer-events: auto !important; cursor: pointer; outline-offset: 3px; }
@@ -88,7 +84,7 @@ export const SETTINGS_CSS = `
 .st-hud-preview[data-active="heartRate"] [data-hud-part="heartRate"],
 .st-hud-preview[data-active="cadence"] [data-hud-part="cadence"] { outline: 2px solid var(--ridrs-accent); }
 .st-hud { container: hud / inline-size; display: grid; grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr) auto; max-height: calc(100cqh - 2px); color: var(--ridrs-text);
+  grid-template-rows: auto minmax(0, 1fr) auto; height: 100%; color: var(--ridrs-text);
   font: 500 var(--ridrs-size-body)/1.4 var(--ridrs-font-text); }
 .st-hud, .st-hud * { box-sizing: border-box; }
 .st-hud:focus { outline: none; }
@@ -96,7 +92,7 @@ export const SETTINGS_CSS = `
 .st-hud-body { display: flex; flex-direction: column; gap: 10px; overflow: auto; padding: 6px 18px 12px; }
 .st-hud-body > * { flex: none; }
 .st-hud-head, .st-hud-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.st-hud-head { min-height: 60px; padding: 0 60px 0 18px; gap: 14px; }
+.st-hud-head { min-height: 72px; padding: 0 60px 0 18px; gap: 14px; }
 .st-hud-head h1 { margin: 0; font-size: var(--ridrs-size-value); }
 .st-hud-head .pv-back-pill { min-height: var(--ridrs-control-sm); color: var(--ridrs-text-muted); }
 .st-hud-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
@@ -113,7 +109,7 @@ export const SETTINGS_CSS = `
 .st-hud .pv-muted { font-size: var(--ridrs-size-small); font-weight: 400; }
 .st-hud-actions { justify-content: space-between; }
 .st-hud > footer { padding: 10px 18px 12px;
-  background: var(--ridrs-surface); border-top: 1px solid var(--ridrs-line); }
+  border-top: 1px solid var(--ridrs-line); }
 .st-hud-actions .pv-chip { flex: auto; }
 .st-hud-actions .pv-link:hover { color: var(--ridrs-text); }
 .st-hud-actions .pv-primary { min-width: 100px; }
@@ -137,6 +133,16 @@ export const SETTINGS_CSS = `
 .st-hud-options input::placeholder { color: var(--ridrs-text-muted); }
 .st-hud-range [role=alert] { grid-column: 1 / -1; color: var(--ridrs-warn); }
 .st-hud-range [aria-invalid=true] { border-color: var(--ridrs-warn); }
+@container cockpit (min-width: 660px) and (min-height: 480px) {
+  .st-hud-head { padding-left: 32px; }
+  .st-hud-body { gap: 20px; padding: 8px 32px 20px; }
+  .st-hud-tools { gap: 12px; }
+  .st-hud-edit { min-height: var(--ridrs-control-lg); gap: 12px; padding-inline: 16px; }
+  .st-hud-edit, .st-hud-options .st-setting, .st-hud-options label { font-size: var(--ridrs-size-body); }
+  .st-hud-options { gap: 12px; padding-top: 20px; }
+  .st-hud > footer { padding: 16px 32px; }
+  .st-hud-head .pv-back-pill, .st-hud-options .pv-chip { min-height: var(--ridrs-control); }
+}
 @container hud (max-width: 472px) {
   .st-hud-edit { flex-direction: column; justify-content: center; gap: 4px; text-align: center; padding: 6px 2px; }
   .st-hud-range label { grid-template-columns: minmax(0, 1fr); gap: 4px; }
@@ -152,7 +158,7 @@ export const SETTINGS_CSS = `
   .st-hud[data-editing] .pv-back-pill { font-size: 0; padding: 0; width: var(--ridrs-control-sm); gap: 0; }
 }
 @container cockpit (max-height: 280px) {
-  .st-hud-head { min-height: 52px; }
+  .st-hud-head { min-height: 56px; }
   .st-hud > footer { padding-block: 6px; }
 }
 .st-card .st-location, .st-plugins .st-pending { padding: 12px 14px; background: var(--ridrs-surface);

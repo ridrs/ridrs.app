@@ -4,7 +4,7 @@
 
 ## What riders see
 
-Open **Settings → HUD** from the main screen or the ride menu. The sample ride surrounds the editor. Select a panel or dial directly, or use the matching button in the editor. The selected display has a bright outline. Changes apply immediately, including during a ride.
+Open **Settings → HUD** from the main screen or the ride menu. The centred dialog stays the same size. The sample ride surrounds the controls. Select a panel or dial directly, or use the matching button in the editor. The selected display has a bright outline. Changes apply immediately, including during a ride.
 
 **Done** returns to the HUD overview. **Settings** returns to the previous settings tab. **Reset HUD** restores all HUD defaults. The general reset also restores the HUD.
 
@@ -34,4 +34,4 @@ Set a cadence window and compare the preview with a ride. In a workout with two 
 
 The preview uses the ride positions in the current window. On narrow or very short screens the sample shrinks to keep the controls usable. The preview combines readings from different ride modes. The gear and the FTP estimate illustrate where those values appear when available. The map uses an example track and requires no network connection.
 
-The [scenarios](../../tests/features/ui/hud-settings.feature) check the ride after a restart, marker visibility, invalid ranges, swaps, missing data and nested clocks. See the [display check](../testing/manual-checks/settings.md) and [preview design](../decisions/0196-full-window-hud-preview.md).
+The [scenarios](../../tests/features/ui/hud-settings.feature) check the ride after a restart, marker visibility, invalid ranges, swaps, missing data and nested clocks. See the [display check](../testing/manual-checks/settings.md) and [preview design](../decisions/0198-hud-settings-frame.md).

@@ -10,6 +10,17 @@ Feature: Set up the ride HUD
     When I press "Settings"
     And I open the tab "HUD"
 
+  Scenario: The centred settings frame keeps its size throughout HUD editing
+    Then the settings ask for the fixed dialog size
+    When I press "Edit Top centre"
+    And I press "Add metric"
+    And I press "Add metric"
+    Then the settings ask for the fixed dialog size
+    When I press "Edit Power"
+    Then the settings ask for the fixed dialog size
+    When I press "Done"
+    Then the settings ask for the fixed dialog size
+
   Scenario: The sample surrounds the editor and leaves with the HUD tab
     Then the HUD preview fills the main backdrop outside the settings frame
     When I click the sample HUD element "gauge-power"
@@ -34,6 +45,7 @@ Feature: Set up the ride HUD
     And I press "Settings"
     And I open the tab "HUD"
     Then the HUD preview fills the activity backdrop outside the settings frame
+    And the settings ask for the fixed dialog size
     When I click the sample HUD element "widget-workout"
     Then the HUD editor "Workout steps" is open
     When I press Back

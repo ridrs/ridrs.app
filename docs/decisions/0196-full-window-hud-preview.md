@@ -2,7 +2,7 @@
 
 # ADR 0196: Preview the HUD around the settings dialog
 
-Status: proposed on 2026-12-15. Updates the preview layout in [ADR 0186](0186-edit-the-hud-in-place.md) and the fixed frame in [ADR 0150](0150-settings-in-one-size-with-a-side-menu-and-a-data-matrix.md).
+Status: proposed on 2026-12-15. The frame sizing is superseded by [ADR 0198](0198-hud-settings-frame.md). Updates the preview layout in [ADR 0186](0186-edit-the-hud-in-place.md) and the fixed frame in [ADR 0150](0150-settings-in-one-size-with-a-side-menu-and-a-data-matrix.md).
 
 ## Context
 

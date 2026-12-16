@@ -77,14 +77,16 @@ function Preview({ ctx, active, select }: {
   useLayoutEffect(() => {
     const layer = preview.current;
     const backdrop = layer?.parentElement;
-    if (!layer || !backdrop) return;
+    const frame = backdrop?.querySelector<HTMLElement>('.pv-dialog-frame');
+    if (!layer || !backdrop || !frame) return;
     const release = ctx.slot('settings/hud-preview', layer);
 
-    // Keep the frame between the actual panels. In particular, a fourth or fifth
-    // value can move the lower edge of the facts panel down by an entire row.
+    // The host owns the centred settings frame. Only inset the controls where
+    // the sample reaches into it, including when a fourth or fifth metric wraps.
     const panels = () => layer.querySelectorAll<HTMLElement>('[data-hud-part]');
     const fit = () => {
-      const { width, height, top, left } = backdrop.getBoundingClientRect();
+      const { width, height } = backdrop.getBoundingClientRect();
+      const bounds = frame.getBoundingClientRect();
       if (!width || !height) return;
       // Below the combined minimum width of the three upper panels, or on
       // very short screens, fit the sample while leaving the controls at 1:1.
@@ -97,31 +99,31 @@ function Preview({ ctx, active, select }: {
       const boxes = Array.from(panels(), (panel) => ({
         part: panel.dataset.hudPart, rect: panel.getBoundingClientRect(),
       }));
+      const gap = 14;
       const edge = Math.max(0, ...boxes.map(({ part, rect }) => {
-        if (part === 'route') return left + width - rect.left;
-        if (part === 'intervals') return rect.right - left;
+        if (part === 'route') return bounds.right - rect.left + gap;
+        if (part === 'intervals') return rect.right - bounds.left + gap;
         return 0;
       }));
-      // If the sides leave too little room, put the editor below both corners.
-      const middle = width - 2 * (edge + 14);
-      const frameWidth = Math.min(540, middle >= 320 ? middle : width - 24);
-      const margin = (width - frameWidth) / 2;
+      // If the sides leave too little room, put the controls below both corners.
+      const side = bounds.width - 2 * edge >= 320 ? edge : 0;
       let upper = 0;
       let lower = 0;
       for (const { part, rect } of boxes) {
-        if (rect.right < left + margin - 10 || rect.left > left + width - margin + 10) continue;
+        if (rect.right <= bounds.left + side - gap || rect.left >= bounds.right - side + gap) continue;
         if (part === 'intervals' || part === 'fields' || part === 'route') {
-          upper = Math.max(upper, rect.bottom - top);
+          upper = Math.max(upper, rect.bottom - bounds.top + gap);
         } else {
-          lower = Math.max(lower, height - (rect.top - top));
+          lower = Math.max(lower, bounds.bottom - rect.top + gap);
         }
       }
-      backdrop.style.setProperty('--hud-width', `${frameWidth}px`);
-      backdrop.style.setProperty('--hud-top', `${upper + 14}px`);
-      backdrop.style.setProperty('--hud-bottom', `${lower + 14}px`);
+      frame.style.setProperty('--hud-side', `${side}px`);
+      frame.style.setProperty('--hud-top', `${upper}px`);
+      frame.style.setProperty('--hud-bottom', `${lower}px`);
     };
     const resize = new ResizeObserver(fit);
     resize.observe(backdrop, { box: 'border-box' });
+    resize.observe(frame, { box: 'border-box' });
     // Slot contributors mount in independent React roots after this commit.
     const observePanels = () => {
       for (const panel of panels()) resize.observe(panel);
@@ -132,7 +134,7 @@ function Preview({ ctx, active, select }: {
     return () => {
       mounts.disconnect();
       resize.disconnect();
-      for (const name of ['--hud-width', '--hud-top', '--hud-bottom']) backdrop.style.removeProperty(name);
+      for (const name of ['--hud-side', '--hud-top', '--hud-bottom']) frame.style.removeProperty(name);
       release();
     };
   }, [ctx]);
@@ -280,30 +282,32 @@ export function HudTab({ ctx, onReturn }: { readonly ctx: UiContext; readonly on
   };
 
   return (
-    <section className="st-hud" data-editing={active} ref={editor} data-dialog-hud tabIndex={-1} aria-label={labels.tabs.hud}>
-      {backdrop && createPortal(<Preview ctx={ctx} active={active} select={select} />, backdrop)}
-      <header className="st-hud-head">
-        <BackPill onClick={onReturn} aria-label={labels.title} title={labels.title}>
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
-            strokeWidth="1.6" aria-hidden="true"><path d="M7 3 2 8l5 5M2 8h12" /></svg>
-          {labels.title}
-        </BackPill>
-        <h1 id="hud-title">{active ? names[active] : labels.tabs.hud}
-          {active && active !== 'fields' && active !== 'route' && active !== 'intervals' && <span> · {units[active]}</span>}
-        </h1>
-      </header>
-      <div className="st-hud-body" ref={body}>
-        <div className="st-hud-tools">{parts.map(button)}</div>
-        {active ? (
-          <section key={active} id="hud-options" aria-labelledby="hud-title" className="st-hud-options">
-            {options(active)}
-          </section>
-        ) : <p className="pv-muted">{text.preview}</p>}
-      </div>
-      <footer className="st-hud-actions">
-        <Button variant="link" onClick={() => { setReset(reset + 1); change(DEFAULT_HUD); }}>{text.reset}</Button>
-        {active && <Button variant="primary" size="sm" onClick={close}>{text.done}</Button>}
-      </footer>
-    </section>
+    <div className="st-hud-page" data-dialog-fixed data-dialog-hud>
+      <section className="st-hud" data-editing={active} ref={editor} tabIndex={-1} aria-label={labels.tabs.hud}>
+        {backdrop && createPortal(<Preview ctx={ctx} active={active} select={select} />, backdrop)}
+        <header className="st-hud-head">
+          <BackPill onClick={onReturn} aria-label={labels.title} title={labels.title}>
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+              strokeWidth="1.6" aria-hidden="true"><path d="M7 3 2 8l5 5M2 8h12" /></svg>
+            {labels.title}
+          </BackPill>
+          <h1 id="hud-title">{active ? names[active] : labels.tabs.hud}
+            {active && active !== 'fields' && active !== 'route' && active !== 'intervals' && <span> · {units[active]}</span>}
+          </h1>
+        </header>
+        <div className="st-hud-body" ref={body}>
+          <div className="st-hud-tools">{parts.map(button)}</div>
+          {active ? (
+            <section key={active} id="hud-options" aria-labelledby="hud-title" className="st-hud-options">
+              {options(active)}
+            </section>
+          ) : <p className="pv-muted">{text.preview}</p>}
+        </div>
+        <footer className="st-hud-actions">
+          <Button variant="link" onClick={() => { setReset(reset + 1); change(DEFAULT_HUD); }}>{text.reset}</Button>
+          {active && <Button variant="primary" size="sm" onClick={close}>{text.done}</Button>}
+        </footer>
+      </section>
+    </div>
   );
 }
