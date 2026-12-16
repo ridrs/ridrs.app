@@ -1,5 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+/** The ride and the sample in Settings share the window's title bar and edge spacing. */
+export const HUD_INSETS = {
+  '--ridrs-hud-inset-top': 'calc(var(--ridrs-title-bar, 0px) + 16px)',
+  '--ridrs-hud-inset-bottom': '16px',
+} as const;
+
 /**
  * The shared controls of ridrs: one value per role (docs/design/unification). The main screen puts
  * this on the document once (`kinetic.tsx`), so a plugin that draws a dialog without a preview page

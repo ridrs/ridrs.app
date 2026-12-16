@@ -666,6 +666,7 @@ function WorkoutPanel({ ctx, currentRide, preview }: {
         aria-label={text.title}
         className="wk"
         data-preview={preview}
+        data-hud-part="intervals"
         style={{
           position: 'absolute',
           // Top left, below the window's title bar; at the top edge in fullscreen.

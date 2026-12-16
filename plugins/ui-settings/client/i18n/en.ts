@@ -147,7 +147,7 @@ export const en = {
     metrics: { time: 'Time', distance: 'Distance', speed: 'Speed', power: 'Power', heartRate: 'Heart rate',
       cadence: 'Cadence', gradient: 'Gradient', elevation: 'Elevation', percentFtp: 'Power (% FTP)' },
     extended: ['First', 'Second', 'Third', 'Fourth', 'Fifth'],
-    preview: 'Select an element to edit it. The preview uses sample readings.',
+    preview: 'Select a display here or in the preview. The readings are examples.',
     edit: (name: string) => `Edit ${name}`, done: 'Done', add: 'Add metric', remove: 'Remove last metric',
     route: 'Route', routeDistance: 'Route distance',
     distances: { 'remaining-total': 'Remaining / total', 'ridden-total': 'Ridden / total',

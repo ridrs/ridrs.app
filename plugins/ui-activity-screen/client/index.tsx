@@ -6,6 +6,7 @@ import {
   activityResumeRequestedEvent,
   activityStateChangedEvent,
 } from '@ridrs/contracts';
+import { HUD_INSETS } from '@ridrs/ui-preview';
 import type { UiComponent, UiContext } from '@ridrs/ui-sdk';
 import { type CSSProperties, type Ref, type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -42,20 +43,6 @@ const BUTTON_SIZE = 56;
 const BUTTON_BOTTOM = 16;
 const BUTTON_RIGHT = 16;
 const BUTTON_GAP = 16;
-
-/**
- * How much room a HUD keeps at the bottom, as the custom property `--ridrs-hud-inset-bottom` on
- * the HUD's slot: HUDs place their lower widgets above it. The ride's buttons are not there.
- */
-const HUD_INSET_BOTTOM = 16;
-
-/**
- * How far below the window's title bar a HUD places its upper widgets, as
- * `--ridrs-hud-inset-top` on the HUD's slot. The shell says how high the title bar over the page
- * is (`--ridrs-title-bar`): 0 px in fullscreen, so there the widgets stand at the top edge.
- */
-const HUD_GAP_TOP = 16;
-const HUD_INSET_TOP = `calc(var(--ridrs-title-bar, 0px) + ${HUD_GAP_TOP}px)`;
 
 /**
  * How much of the bottom right corner the ride's buttons take, as `--ridrs-hud-inset-bottom-right`
@@ -427,8 +414,7 @@ function ActivityScreenView({ ctx }: { readonly ctx: UiContext }) {
             inset: 0,
             zIndex: Z_HUD,
             pointerEvents: 'none',
-            '--ridrs-hud-inset-top': HUD_INSET_TOP,
-            '--ridrs-hud-inset-bottom': `${HUD_INSET_BOTTOM}px`,
+            ...HUD_INSETS,
             '--ridrs-hud-inset-bottom-right': `${HUD_INSET_BOTTOM_RIGHT}px`,
           } as CSSProperties
         }

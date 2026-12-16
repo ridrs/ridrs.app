@@ -993,6 +993,7 @@ function RoutePanel({ ctx, offer, distance, measured, rider, onExpand, onTelepor
   return (
     <section
       data-testid="route-box"
+      data-hud-part="route"
       aria-label={offer.title ?? text.gradient}
       style={{
         ...HUD_PANEL_GLASS,

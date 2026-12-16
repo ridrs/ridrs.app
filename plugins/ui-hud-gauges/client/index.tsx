@@ -128,11 +128,13 @@ function isTextEntry(target: EventTarget | null): boolean {
  * anywhere shift the gear while ERG is off and change the target in ERG, and Up and Down on the
  * gear in the cadence gauge shift. They only ask; a key another control took is left alone.
  */
-function useTrainer(ctx: UiContext): {
+type Trainer = {
   readonly gear: DrivetrainGearChangedPayload | undefined;
   readonly erg: boolean;
-  readonly shift: (change: 'up' | 'down') => void;
-} {
+  readonly shift?: (change: 'up' | 'down') => void;
+};
+
+function useTrainer(ctx: UiContext): Trainer {
   const [gear, setGear] = useState<DrivetrainGearChangedPayload>();
   const [target, setTarget] = useState<number>();
   const [halted, setHalted] = useState(false);
@@ -332,7 +334,7 @@ function Dials({ ctx, athlete, power, heartRate, cadence, trainer, workoutTarget
   readonly power: DialReading;
   readonly heartRate: DialReading;
   readonly cadence: DialReading;
-  readonly trainer?: ReturnType<typeof useTrainer>;
+  readonly trainer?: Trainer;
   readonly workoutTargets?: ReturnType<typeof useWorkoutTargets>;
   readonly capturing: boolean;
 }) {
@@ -431,7 +433,7 @@ function HudPreviewView({ ctx }: { readonly ctx: UiContext }) {
       <RoutePreview ctx={ctx} />
       <GaugeRow>
         <Dials ctx={ctx} athlete={athlete} capturing power={power} heartRate={heartRate} cadence={cadence}
-          trainer={{ gear: { index: 8, count: 12, ratio: 2, front: 2, rear: 8 }, erg: false, shift: () => {} }} />
+          trainer={{ gear: { index: 8, count: 12, ratio: 2, front: 2, rear: 8 }, erg: false }} />
       </GaugeRow>
     </>
   );
@@ -568,7 +570,6 @@ function FactsPanel({ ctx, athlete, workout, seconds, distance, speed, gradient,
   readonly rpm: MetricReading | undefined;
   readonly children: ReactNode;
 }) {
-  const cardRef = useRef<HTMLElement>(null);
   const text = useMessages(ctx, messages);
   const language = useLanguage(ctx);
   const hud = useHud(ctx);
@@ -594,8 +595,8 @@ function FactsPanel({ ctx, athlete, workout, seconds, distance, speed, gradient,
   const width = `clamp(${112 * count}px, ${26 * count / 3}vw, ${Math.round(392 * count / 3)}px)`;
   return (
     <section
-      ref={cardRef}
       data-testid="ride-facts"
+      data-hud-part="fields"
       aria-label={hud.fields.map((kind) => text[kind]).join(', ')}
       style={{
         ...HUD_PANEL_GLASS,
@@ -615,7 +616,7 @@ function FactsPanel({ ctx, athlete, workout, seconds, distance, speed, gradient,
       }}
     >
       {hud.progressRing && workout.step?.durationSeconds ? (
-        <WorkoutProgressRing hostRef={cardRef} trailRef={workout.trailRef} progress={workout.step.progress}
+        <WorkoutProgressRing trailRef={workout.trailRef} progress={workout.step.progress}
           colour={stepColour(workout.step.percentFtp, athlete.powerZones)} />
       ) : null}
       <div

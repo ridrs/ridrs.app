@@ -5,10 +5,11 @@ import {
   type HudMetric, type HudRange, type HudSettings,
   hudSettingsSchema, hudSettingsSetService, hudSettingsState,
 } from '@ridrs/contracts';
-import { buttonClass, Toggle } from '@ridrs/ui-preview';
+import { BackPill, Button, HUD_INSETS, Toggle } from '@ridrs/ui-preview';
 import type { UiContext } from '@ridrs/ui-sdk';
 import { useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
-import { startTransition, useId, useLayoutEffect, useOptimistic, useRef, useState } from 'react';
+import { type CSSProperties, startTransition, useId, useLayoutEffect, useOptimistic, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { Messages } from './i18n/en.ts';
 import { messages } from './i18n/index.ts';
 
@@ -53,33 +54,101 @@ function RangeEditor({ kind, range, text, save }: {
   );
 }
 
-type ElementKey = 'fields' | 'intervals' | 'route' | keyof typeof units;
+const parts = ['intervals', 'fields', 'route', 'power', 'heartRate', 'cadence'] as const;
+type ElementKey = typeof parts[number];
 
-// Scale the whole ride surface together. Keep the editing controls at the user's text size.
-function Preview({ ctx }: { readonly ctx: UiContext }) {
-  const frame = useRef<HTMLDivElement>(null);
+const icons: Record<ElementKey, string> = {
+  intervals: 'M3 19h18M5 15v-4h5V5h5v10h4V9h2',
+  fields: 'M3 5h18v14H3zM9 5v14M15 5v14',
+  route: 'M5 18a2 2 0 1 1 4 0 2 2 0 1 1-4 0M9 18h8a3 3 0 1 0 0-6H7a3 3 0 0 1 0-6h8M15 6a2 2 0 1 1 4 0 2 2 0 1 1-4 0',
+  power: 'M14 2 4 14h7l-1 8 10-12h-7z',
+  heartRate: 'M3 10C2 4 8 2 12 7c4-5 10-3 9 3M5 15l7 6 7-6M2 12h6l2-3 3 6 2-3h7',
+  cadence: 'M20 9a8 8 0 0 0-14-2L4 10m0-5v5h5m-5 5a8 8 0 0 0 14 2l2-3m0 5v-5h-5',
+};
+
+// The sample belongs to the modal backdrop. Its actual panels are pointer shortcuts
+// for the labelled controls, even when a metric wraps or the window changes size.
+function Preview({ ctx, active, select }: {
+  readonly ctx: UiContext;
+  readonly active: ElementKey | undefined;
+  readonly select: (key: ElementKey) => void;
+}) {
   const preview = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    const host = frame.current;
-    const surface = preview.current;
-    if (!host || !surface) return undefined;
+    const layer = preview.current;
+    const backdrop = layer?.parentElement;
+    if (!layer || !backdrop) return;
+    const release = ctx.slot('settings/hud-preview', layer);
+
+    // Keep the frame between the actual panels. In particular, a fourth or fifth
+    // value can move the lower edge of the facts panel down by an entire row.
+    const panels = () => layer.querySelectorAll<HTMLElement>('[data-hud-part]');
     const fit = () => {
-      if (host.clientWidth) surface.style.transform = `scale(${host.clientWidth / 1440})`;
+      const { width, height, top, left } = backdrop.getBoundingClientRect();
+      if (!width || !height) return;
+      // Below the combined minimum width of the three upper panels, or on
+      // very short screens, fit the sample while leaving the controls at 1:1.
+      const scale = Math.max(.2, Math.min(1, width / 1104, (height - 220) / 400));
+      layer.style.zoom = String(scale);
+      // The title bar and edge spacing are in window pixels, even on a small screen.
+      for (const [name, inset] of Object.entries(HUD_INSETS)) {
+        layer.style.setProperty(name, scale === 1 ? inset : `calc(${inset} / ${scale})`);
+      }
+      const boxes = Array.from(panels(), (panel) => ({
+        part: panel.dataset.hudPart, rect: panel.getBoundingClientRect(),
+      }));
+      const edge = Math.max(0, ...boxes.map(({ part, rect }) => {
+        if (part === 'route') return left + width - rect.left;
+        if (part === 'intervals') return rect.right - left;
+        return 0;
+      }));
+      // If the sides leave too little room, put the editor below both corners.
+      const middle = width - 2 * (edge + 14);
+      const frameWidth = Math.min(540, middle >= 320 ? middle : width - 24);
+      const margin = (width - frameWidth) / 2;
+      let upper = 0;
+      let lower = 0;
+      for (const { part, rect } of boxes) {
+        if (rect.right < left + margin - 10 || rect.left > left + width - margin + 10) continue;
+        if (part === 'intervals' || part === 'fields' || part === 'route') {
+          upper = Math.max(upper, rect.bottom - top);
+        } else {
+          lower = Math.max(lower, height - (rect.top - top));
+        }
+      }
+      backdrop.style.setProperty('--hud-width', `${frameWidth}px`);
+      backdrop.style.setProperty('--hud-top', `${upper + 14}px`);
+      backdrop.style.setProperty('--hud-bottom', `${lower + 14}px`);
     };
-    fit();
-    const observer = new ResizeObserver(fit);
-    observer.observe(host);
-    const release = ctx.slot('settings/hud-preview', surface);
-    return () => { observer.disconnect(); release(); };
+    const resize = new ResizeObserver(fit);
+    resize.observe(backdrop, { box: 'border-box' });
+    // Slot contributors mount in independent React roots after this commit.
+    const observePanels = () => {
+      for (const panel of panels()) resize.observe(panel);
+    };
+    const mounts = new MutationObserver(observePanels);
+    mounts.observe(layer, { childList: true, subtree: true });
+    observePanels();
+    return () => {
+      mounts.disconnect();
+      resize.disconnect();
+      for (const name of ['--hud-width', '--hud-top', '--hud-bottom']) backdrop.style.removeProperty(name);
+      release();
+    };
   }, [ctx]);
   return (
-    <div className="st-hud-frame" ref={frame}>
-      <div className="st-hud-preview" ref={preview} data-testid="hud-preview" inert />
-    </div>
+    <div ref={preview} className="st-hud-preview" data-testid="hud-preview" aria-hidden="true"
+      style={HUD_INSETS as CSSProperties} data-active={active}
+      onClickCapture={(event) => {
+        if (!(event.target instanceof Element)) return;
+        const part = event.target.closest<HTMLElement>('[data-hud-part]')?.dataset.hudPart;
+        const key = parts.find((each) => each === part);
+        if (key) select(key);
+      }} />
   );
 }
 
-export function HudTab({ ctx }: { readonly ctx: UiContext }) {
+export function HudTab({ ctx, onReturn }: { readonly ctx: UiContext; readonly onReturn: () => void }) {
   const labels = useMessages(ctx, messages);
   const text = labels.hud;
   const stored = useStateEntries(ctx, hudSettingsState).get(HUD_KEY) ?? DEFAULT_HUD;
@@ -90,10 +159,23 @@ export function HudTab({ ctx }: { readonly ctx: UiContext }) {
   }));
   const [reset, setReset] = useState(0);
   const [active, setActive] = useState<ElementKey>();
-  const trigger = useRef<HTMLButtonElement | null>(null);
+  const editor = useRef<HTMLElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const [backdrop, setBackdrop] = useState<Element | null>(null);
+  useLayoutEffect(() => {
+    const panel = editor.current;
+    if (!panel) return;
+    setBackdrop(panel.closest('[role="dialog"]'));
+    panel.focus();
+  }, []);
+  const select = (key: ElementKey) => {
+    setActive(key);
+    if (body.current) body.current.scrollTop = 0;
+    editor.current?.focus({ preventScroll: true });
+  };
   const close = () => {
     setActive(undefined);
-    trigger.current?.focus();
+    editor.current?.querySelector<HTMLButtonElement>('[aria-expanded="true"]')?.focus();
   };
   const change = (patch: Partial<HudSettings>) => {
     startTransition(async () => {
@@ -113,19 +195,14 @@ export function HudTab({ ctx }: { readonly ctx: UiContext }) {
   };
   const names = { fields: text.fields, intervals: text.intervals, route: text.route, ...text.metrics };
   const button = (key: ElementKey) => (
-    <button type="button" className={`st-hud-edit st-hud-${key}`} aria-label={text.edit(names[key])}
+    <button type="button" className="st-hud-edit" key={key} title={names[key]} aria-label={text.edit(names[key])}
       aria-expanded={key === active} aria-controls={key === active ? 'hud-options' : undefined}
-      onClick={(event) => {
-        trigger.current = event.currentTarget;
-        setActive(key === active ? undefined : key);
-      }}>
-      <span>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-          strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
-          <path d="M4 16 16 4a2.83 2.83 0 0 1 4 4L8 20l-5 1zM14 6l4 4" />
-        </svg>
-        {names[key]}
-      </span>
+      onClick={() => setActive(key === active ? undefined : key)}>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d={icons[key]} />
+      </svg>
+      <span>{names[key]}</span>
     </button>
   );
   const toggle = (key: 'ftpMarker' | 'lthrMarker' | 'ftpDuringIntervals' | 'averages' | 'progressRing' | 'countdown') => (
@@ -148,6 +225,7 @@ export function HudTab({ ctx }: { readonly ctx: UiContext }) {
               const name = hud.fields.length === 3 ? text.positions[i] : text.extended[i];
               return (
                 <label key={name}>
+                  {name}
                   <select aria-label={name} value={metric} onChange={(event) => choose(i, event.currentTarget.value as HudMetric)}>
                     {HUD_METRICS.map((option) => <option key={option} value={option}>{text.metrics[option]}</option>)}
                   </select>
@@ -202,33 +280,30 @@ export function HudTab({ ctx }: { readonly ctx: UiContext }) {
   };
 
   return (
-    <section className="st-hud" aria-label={labels.tabs.hud}>
-      <div className="st-hud-actions">
-        <p className="pv-muted">{text.preview}</p>
-        <button type="button" className={buttonClass('link', 'md')}
-          onClick={() => { setReset(reset + 1); change(DEFAULT_HUD); }}>{text.reset}</button>
-      </div>
-      <div className="st-hud-stage">
-        <Preview ctx={ctx} />
-        <div className="st-hud-tools">
-          {button('intervals')}
-          {button('fields')}
-          {button('route')}
-          {button('power')}
-          {button('heartRate')}
-          {button('cadence')}
-        </div>
-        {active && (
-          <section key={active} id="hud-options" aria-labelledby="hud-title" data-element={active}
-            className="st-card pv-section st-hud-options">
-            <h2 id="hud-title">{names[active]}
-              {active !== 'fields' && active !== 'route' && active !== 'intervals' && ` · ${units[active]}`}
-              <button type="button" className={buttonClass('link', 'md')} onClick={close}>{text.done}</button>
-            </h2>
+    <section className="st-hud" data-editing={active} ref={editor} data-dialog-hud tabIndex={-1} aria-label={labels.tabs.hud}>
+      {backdrop && createPortal(<Preview ctx={ctx} active={active} select={select} />, backdrop)}
+      <header className="st-hud-head">
+        <BackPill onClick={onReturn} aria-label={labels.title} title={labels.title}>
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+            strokeWidth="1.6" aria-hidden="true"><path d="M7 3 2 8l5 5M2 8h12" /></svg>
+          {labels.title}
+        </BackPill>
+        <h1 id="hud-title">{active ? names[active] : labels.tabs.hud}
+          {active && active !== 'fields' && active !== 'route' && active !== 'intervals' && <span> · {units[active]}</span>}
+        </h1>
+      </header>
+      <div className="st-hud-body" ref={body}>
+        <div className="st-hud-tools">{parts.map(button)}</div>
+        {active ? (
+          <section key={active} id="hud-options" aria-labelledby="hud-title" className="st-hud-options">
             {options(active)}
           </section>
-        )}
+        ) : <p className="pv-muted">{text.preview}</p>}
       </div>
+      <footer className="st-hud-actions">
+        <Button variant="link" onClick={() => { setReset(reset + 1); change(DEFAULT_HUD); }}>{text.reset}</Button>
+        {active && <Button variant="primary" size="sm" onClick={close}>{text.done}</Button>}
+      </footer>
     </section>
   );
 }

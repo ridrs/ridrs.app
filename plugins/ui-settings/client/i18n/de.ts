@@ -149,7 +149,7 @@ export const de: Messages = {
     metrics: { time: 'Dauer', distance: 'Distanz', speed: 'Tempo', power: 'Leistung', heartRate: 'Puls',
       cadence: 'Trittfrequenz', gradient: 'Steigung', elevation: 'Höhe', percentFtp: 'Leistung (% FTP)' },
     extended: ['Erstes', 'Zweites', 'Drittes', 'Viertes', 'Fünftes'],
-    preview: 'Wähle ein Element zum Bearbeiten. Die Vorschau zeigt Beispielwerte.',
+    preview: 'Wähle eine Anzeige hier oder direkt in der Vorschau. Die Werte sind Beispiele.',
     edit: (name: string) => `${name} bearbeiten`, done: 'Fertig', add: 'Wert hinzufügen', remove: 'Letzten Wert entfernen',
     route: 'Strecke', routeDistance: 'Streckendistanz',
     distances: { 'remaining-total': 'Verbleibend / gesamt', 'ridden-total': 'Gefahren / gesamt',

@@ -216,9 +216,8 @@ function paintTrail(svg: SVGSVGElement, progress: number) {
 
 /** Overlapping strokes end at a common tip. A long gap clips the tail at twelve o'clock. */
 export function WorkoutProgressRing({
-  hostRef, trailRef, progress, colour,
+  trailRef, progress, colour,
 }: {
-  readonly hostRef: React.RefObject<HTMLElement | null>;
   readonly trailRef: React.RefObject<SVGSVGElement | null>;
   readonly progress: number;
   readonly colour: string;
@@ -228,7 +227,8 @@ export function WorkoutProgressRing({
   );
 
   useLayoutEffect(() => {
-    const node = hostRef.current;
+    // A parent's ref is still empty on the child's first layout effect.
+    const node = trailRef.current?.parentElement;
     if (!node) return undefined;
     const measure = () => {
       const width = node.offsetWidth;
@@ -242,7 +242,7 @@ export function WorkoutProgressRing({
     const observer = new ResizeObserver(measure);
     observer.observe(node);
     return () => observer.disconnect();
-  }, [hostRef]);
+  }, [trailRef]);
 
   // Keep the entire stroke in bounds when the panel touches the top of a fullscreen window.
   const { width, height } = size;

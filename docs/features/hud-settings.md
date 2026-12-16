@@ -4,7 +4,9 @@
 
 ## What riders see
 
-Open **Settings → HUD** from the main screen or the ride menu. Select a panel or dial in the sample ride to edit it. On narrow screens the controls open below the preview. Changes apply immediately, including during a ride. **Reset HUD** restores just this panel. The general reset also restores the HUD.
+Open **Settings → HUD** from the main screen or the ride menu. The sample ride surrounds the editor. Select a panel or dial directly, or use the matching button in the editor. The selected display has a bright outline. Changes apply immediately, including during a ride.
+
+**Done** returns to the HUD overview. **Settings** returns to the previous settings tab. **Reset HUD** restores all HUD defaults. The general reset also restores the HUD.
 
 - **Top centre** starts with time, distance and speed. **Add metric** adds a fourth or fifth reading. **Remove last metric** takes the last one off. The step progress ring also lives here. Each position also offers power, heart rate, cadence, gradient, elevation and power as a percentage of FTP. Choosing a value already shown swaps the two positions. A dash means that the source or FTP is missing.
 - **Route** starts with remaining distance beside the total. You can show the distance ridden beside the total, any of the three figures alone, or hide the readout and keep the map and elevation profile.
@@ -30,6 +32,6 @@ The ends must be at least 10 units apart. A single manual end moves the automati
 
 Set a cadence window and compare the preview with a ride. In a workout with two sets of four efforts, choose **Two levels**. During effort three of the second set, look for **2/2** and **3/4** with independent clocks. The step number in the footer counts every interval in all rounds.
 
-The preview combines sample readings from different ride modes. The gear and the FTP estimate illustrate where those values appear when available. The map uses an example track and requires no network connection.
+The preview uses the ride positions in the current window. On narrow or very short screens the sample shrinks to keep the controls usable. The preview combines readings from different ride modes. The gear and the FTP estimate illustrate where those values appear when available. The map uses an example track and requires no network connection.
 
-The [scenarios](../../tests/features/ui/hud-settings.feature) check the ride after a restart, marker visibility, invalid ranges, swaps, missing data and nested clocks. See the [display check](../testing/manual-checks/settings.md) and [preview design](../decisions/0186-edit-the-hud-in-place.md).
+The [scenarios](../../tests/features/ui/hud-settings.feature) check the ride after a restart, marker visibility, invalid ranges, swaps, missing data and nested clocks. See the [display check](../testing/manual-checks/settings.md) and [preview design](../decisions/0196-full-window-hud-preview.md).

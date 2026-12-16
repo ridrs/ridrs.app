@@ -4,7 +4,7 @@
 
 Use English and German at desktop and phone widths. Record the viewport, language, platform and screenshots of any clipped controls.
 
-1. Open Settings. Switch tabs and check that the frame stays still. Check the focus ring on selected and unselected controls.
+1. Open Settings. Switch between General, Data & connections and Controller and check that the frame stays still. Check the focus ring on selected and unselected controls.
 2. In General, choose Trainer (Zwift). Check that each explanation stays with its control and that long lines wrap. Restore the original mode.
 3. Scroll Data & connections sideways with multiple services. Check that the row names remain visible and keyboard focus reaches each service.
 4. Check the Controller rows at phone width. Open Licenses & credits from About at the bottom, then go back.
@@ -17,7 +17,7 @@ Check that the active menu item is distinct from keyboard focus. Open Advanced a
 
 ## Ride HUD
 
-1. Open HUD. Compare the workout, centre panel, route, FTP estimate and gauges with their ride positions. Select the centre panel, add two metrics and swap time and speed. Check that the five readings fit above the editor and that narrow screens put the editor below the preview. Set cadence to 65–115 rpm and check both end labels.
+1. Open HUD from the main screen and again from the ride menu. Compare the workout, centre panel, route, FTP estimate and gauges with their ride positions in fullscreen and with a title bar. Click each panel or dial and check the outline and editor. Add two metrics and swap time and speed. Resize to 1280 × 720 and check that the ring follows the panel as the readings wrap. On a phone, check that the preview clears the editor and that scrolling reaches all controls. Set cadence to 65–115 rpm and check both end labels. Choose Done, then Settings. Check that the sample disappears and the HUD tab has focus.
 2. With an FTP set, try a power range that includes it and one that excludes it. In a workout, show both the red FTP arrow and the orange target. Check that the values stay readable at riding distance.
 3. From the ride menu change repeat depth during a nested workout. Check both clocks, the highlighted step, the progress ring and the countdown. Record the step and round numbers before and after each change.
 4. Set an LTHR and enable its marker. Move the heart rate upper limit below LTHR and check the red marker disappears. Disable average markers and check that both average numbers remain.

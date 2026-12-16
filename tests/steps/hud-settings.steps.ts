@@ -183,3 +183,52 @@ When('the saved HUD predates route and LTHR settings', async function (this: Rid
     new TextEncoder().encode(JSON.stringify({ version: 1, value })),
   );
 });
+
+Then(
+  /^the HUD preview fills the (main|activity) backdrop outside the settings frame$/,
+  async function (this: RidrsWorld, screen: string) {
+    const backdrop = ui(this).getByTestId(`${screen}-dialog`);
+    const preview = await within(backdrop).findByTestId('hud-preview');
+    assert.ok(
+      preview.parentElement === backdrop,
+      'The sample must be a sibling of the dialog frame',
+    );
+    assert.ok(!preview.style.transform);
+    assert.equal(
+      preview.style.getPropertyValue('--ridrs-hud-inset-top'),
+      'calc(var(--ridrs-title-bar, 0px) + 16px)',
+    );
+    assert.equal(preview.style.getPropertyValue('--ridrs-hud-inset-bottom'), '16px');
+    assert.ok(!preview.querySelector('button, input, [tabindex="0"]'));
+    assert.ok(backdrop.querySelector('.pv-dialog-frame [data-dialog-hud]'));
+  },
+);
+
+When('I click the sample HUD element {string}', async function (this: RidrsWorld, id: string) {
+  const preview = await ui(this).findByTestId('hud-preview');
+  fireEvent.click(await within(preview).findByTestId(id));
+  await this.settle();
+});
+
+Then('the HUD editor {string} is open', async function (this: RidrsWorld, name: string) {
+  const button = ui(this).getByRole('button', { name: `Edit ${name}` });
+  assert.equal(button.getAttribute('aria-expanded'), 'true');
+  assert.ok(ui(this).getByRole('button', { name: 'Done' }));
+});
+
+Then('the HUD preview is gone', async function (this: RidrsWorld) {
+  await waitFor(() => assert.ok(!ui(this).queryByTestId('hud-preview')));
+});
+
+Then('the HUD tab has focus', async function (this: RidrsWorld) {
+  const tab = await ui(this).findByRole('tab', { name: 'HUD' });
+  assert.ok(tab.ownerDocument.activeElement === tab, 'Return focus to the HUD tab');
+});
+
+Then(
+  'the {string} settings tab is still selected',
+  async function (this: RidrsWorld, name: string) {
+    const tab = await ui(this).findByRole('tab', { name });
+    assert.equal(tab.getAttribute('aria-selected'), 'true');
+  },
+);

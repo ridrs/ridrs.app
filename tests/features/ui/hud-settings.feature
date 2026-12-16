@@ -10,6 +10,35 @@ Feature: Set up the ride HUD
     When I press "Settings"
     And I open the tab "HUD"
 
+  Scenario: The sample surrounds the editor and leaves with the HUD tab
+    Then the HUD preview fills the main backdrop outside the settings frame
+    When I click the sample HUD element "gauge-power"
+    Then the HUD editor "Power" is open
+    When I click the sample HUD element "route-map"
+    Then the HUD editor "Route" is open
+    When I press "Done"
+    And I press "Settings"
+    Then the settings ask for the fixed dialog size
+    And the HUD preview is gone
+    And the HUD tab has focus
+    When I open the tab "Controller"
+    And I open the tab "HUD"
+    And I press "Settings"
+    Then the "Controller" settings tab is still selected
+    And the HUD tab has focus
+
+  Scenario: The sample also surrounds settings during a ride
+    When I press Back
+    And I start a free ride
+    And I press "Menu"
+    And I press "Settings"
+    And I open the tab "HUD"
+    Then the HUD preview fills the activity backdrop outside the settings frame
+    When I click the sample HUD element "widget-workout"
+    Then the HUD editor "Workout steps" is open
+    When I press Back
+    Then the HUD preview is gone
+
   Scenario: The three choices, scale windows and markers reach the next ride even after restart
     When I press "Edit Top centre"
     And I choose "speed" for the HUD field "Left"

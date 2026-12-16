@@ -117,7 +117,7 @@ export interface GaugeProps {
     readonly text: string;
     readonly index: number;
     readonly count: number;
-    readonly onShift: (change: 'up' | 'down') => void;
+    readonly onShift: ((change: 'up' | 'down') => void) | undefined;
   };
   readonly zoneName: (zone: number) => string;
   /**
@@ -247,6 +247,7 @@ export function Gauge({
   return (
     <section
       data-testid={`gauge-${kind}`}
+      data-hud-part={kind === 'heart-rate' ? 'heartRate' : kind}
       data-status={display.status}
       data-min={String(scale.min)}
       data-max={String(scale.max)}
@@ -594,7 +595,7 @@ export function Gauge({
           display: onHdr ? 'block' : 'none',
         }}
       />
-      {gear ? (
+      {gear?.onShift ? (
         // The gear as a control of its own over its numbers: Up and Down shift (AGENTS.md rule 12).
         <div
           role="spinbutton"
@@ -610,7 +611,7 @@ export function Gauge({
             }
             // The arrows shift here instead of moving the focus.
             event.preventDefault();
-            gear.onShift(event.key === 'ArrowUp' ? 'up' : 'down');
+            gear.onShift?.(event.key === 'ArrowUp' ? 'up' : 'down');
           }}
           style={{
             position: 'absolute',
