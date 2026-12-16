@@ -4,7 +4,7 @@ import type { Messages } from './en.ts';
 
 /** The widget's texts in German (ADR 0072). */
 export const de: Messages = {
-  title: 'FTP, wenn du jetzt aufhörst',
+  title: 'Live FTP',
   result: 'Ergebnis Stufentest',
   unit: 'W',
   step: (step, steps) => `Stufe ${step}/${steps}`,

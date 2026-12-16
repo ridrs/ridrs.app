@@ -32,17 +32,17 @@ apps/native  (one process: the Tauri WebView)
          ├─ activity/control    ◄─ ui-widget-target-power   the ERG toggle
          ├─ activity/control    ◄─ ui-ride-screenshot       Screenshot (ADR 0102)
          ├─ activity/landscape  ◄─ ui-landscape-demo     (Phase 10: the world's sensor, publishes ui.terrain-observed)
-         └─ activity/hud        ◄─ ui-hud                declares: hud/widget
-                                ◄─ ui-hud-gauges         declares: hud/widget; the native app's HUD, its telemetry
+         └─ activity/hud        ◄─ ui-hud                declares: hud/widget, hud/ftp-test
+                                ◄─ ui-hud-gauges         declares: hud/widget, hud/ftp-test; the native app's HUD, its telemetry
                                                           (power, heart rate, cadence as round gauges, bottom centre)
                                                           and the ride (time, distance, speed, top centre)
                                                           and the route (tilted map, profile, gradient, top right)
                                 ◄─ ui-widget-workout     the workout player, top left
                                 ◄─ ui-debug-trainer      the trainer's control, bottom right above the ride's buttons
                                 ◄─ ui-widget-ftp-estimate  the ramp test's result over the ride (ADR 0173)
-               └─ hud/widget    ◄─ ui-widget-power, ui-widget-cadence,
+               ├─ hud/widget    ◄─ ui-widget-power, ui-widget-cadence,
                                    ui-widget-heart-rate, ui-widget-power-heart-rate-ratio (Phase 4)
-                                ◄─ ui-widget-ftp-estimate  the ramp test's step, then its FTP if you stop now (ADR 0172, 0173)
+               └─ hud/ftp-test  ◄─ ui-widget-ftp-estimate  the step, live FTP and result at the top centre (ADR 0202)
 
 activity-session  (headless)   activity.start-requested / finish-requested → activity.state-changed
 ```
@@ -158,6 +158,10 @@ Most content is a placeholder of the early alpha and marked "Preview" (`[data-pr
 ## Guidance below the ride facts
 
 The top-centre contribution of `ui-hud-gauges` reads the activity, workout timeline and frame clock through `WorkoutTargetTracker`. The dials interpolate between steps. The centre reads the actual step targets and compares the end of the step to the beginning of the next one. Its feedback uses available `metric.cadence` and `metric.power` samples and the ERG state from `trainer.target-power`. The active workout owns the space even when a cue is suppressed.
+
+Both HUDs mount the `ride` contribution of `hud/ftp-test` at the top centre. The gauge HUD places it between the ride facts and the current cue, inside the progress ring. Settings mounts the `preview` contribution in the same position. The FTP widget owns the session lookup and estimate threshold. An empty slot takes no space.
+
+The coaching line and cadence dial use the same rounded limits. Only measured deviations expose the target. Otherwise the centre follows the power-only rules. See [ADR 0202](../decisions/0202-ftp-and-cadence-in-the-hud.md).
 
 The trail and the active row tint each read elapsed time from the ride clock. Frame updates move the SVG strokes and the row background without rendering the panel on every frame. Both use the power zone at the midpoint of the scaled final target range, so a ramp keeps one colour. Watt targets use the ride's FTP for colour. A percentage target carries its own level. See [ADR 0181](../decisions/0181-workout-step-trail.md).
 

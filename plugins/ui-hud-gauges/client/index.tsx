@@ -49,6 +49,7 @@ import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState }
 import { createRoot } from 'react-dom/client';
 import { CurrentSegmentView, formatGrade, useWorkoutSegment, WorkoutProgressRing } from './current-segment.tsx';
 import { Gauge } from './gauge.tsx';
+import { cadenceCorrection } from './guidance.ts';
 import { HUD_LABEL, HUD_PANEL_GLASS, HUD_UNIT } from './hud-style.ts';
 import { messages } from './i18n/index.ts';
 import { useRideEntry, useRideRoute, useTrack } from './ride-route.ts';
@@ -342,6 +343,8 @@ function Dials({ ctx, athlete, power, heartRate, cadence, trainer, workoutTarget
   const language = useLanguage(ctx);
   const hud = useHud(ctx);
   const { ftp, powerZones, heartRateZones, lthr, maxHeartRate } = athlete;
+  const rpm = cadence.reading?.status === 'available' ? cadence.reading.value : undefined;
+  const cadenceTarget = workoutTargets?.cadence;
   const scales = useMemo(() => ({
     power: gaugeWindow(powerScale(ftp, powerZones), hud.power),
     heartRate: gaugeWindow(heartRateScale(heartRateZones, lthr, maxHeartRate), hud.heartRate),
@@ -383,7 +386,7 @@ function Dials({ ctx, athlete, power, heartRate, cadence, trainer, workoutTarget
         scale={scales.cadence}
         capturing={capturing}
         language={language}
-        target={workoutTargets?.cadence}
+        target={cadenceCorrection(cadenceTarget, rpm) ? cadenceTarget : undefined}
         {...(trainer?.gear !== undefined && !trainer.erg
           ? {
               gear: {
@@ -424,7 +427,7 @@ function HudPreviewView({ ctx }: { readonly ctx: UiContext }) {
   };
   return (
     <>
-      <FactsPanel ctx={ctx} athlete={athlete} workout={workout} seconds={1440} distance={12000}
+      <FactsPanel ctx={ctx} athlete={athlete} workout={workout} preview seconds={1440} distance={12000}
         speed={30 / 3.6} gradient={.045} altitude={532}
         watts={power.reading} heart={heartRate.reading} rpm={cadence.reading}>
         <CurrentSegmentView workout={workout} offer={undefined} track={undefined} state={undefined}
@@ -556,10 +559,11 @@ function RideFactsView({ ctx }: { readonly ctx: UiContext }) {
   );
 }
 
-function FactsPanel({ ctx, athlete, workout, seconds, distance, speed, gradient, altitude, watts, heart, rpm, children }: {
+function FactsPanel({ ctx, athlete, workout, preview = false, seconds, distance, speed, gradient, altitude, watts, heart, rpm, children }: {
   readonly ctx: UiContext;
   readonly athlete: ReturnType<typeof useAthlete>;
   readonly workout: ReturnType<typeof useWorkoutSegment>;
+  readonly preview?: boolean;
   readonly seconds: number | undefined;
   readonly distance: number | undefined;
   readonly speed: number | undefined;
@@ -573,6 +577,11 @@ function FactsPanel({ ctx, athlete, workout, seconds, distance, speed, gradient,
   const text = useMessages(ctx, messages);
   const language = useLanguage(ctx);
   const hud = useHud(ctx);
+  const test = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!test.current) return undefined;
+    return ctx.slot('hud/ftp-test', test.current, { for: preview ? 'preview' : 'ride' });
+  }, [ctx, preview]);
   const number = (value: number, decimals: number) => localizeNumber(formatDecimal(value, decimals), language);
   const metric = (reading: MetricReading | undefined) => describeMetricReading(reading, language).text;
   function fact(kind: HudMetric): { value: string; unit?: string } {
@@ -631,6 +640,7 @@ function FactsPanel({ ctx, athlete, workout, seconds, distance, speed, gradient,
       >
         {hud.fields.map((kind) => <Fact key={kind} kind={kind} label={text[kind]} {...fact(kind)} />)}
       </div>
+      <div data-testid="slot-hud-ftp-test" ref={test} />
       {children}
     </section>
   );

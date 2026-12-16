@@ -37,7 +37,7 @@ Feature: The upper HUD forms a flat, lean frosted cockpit without nested boxes o
     Then the central HUD segment section sits flat without a nested background fill
     And the central HUD metric "segment-workout-time" carries the label "Step"
     And the central HUD metric "segment-workout-power" carries the label "Target"
-    And the central HUD metric "segment-workout-cadence" carries the label "Cadence"
+    And the workout segment shows no target cadence
     And the workout HUD footer shows the step position without a label
     And the active workout HUD row renders a single text layer without split-fill duplication
 
@@ -68,7 +68,14 @@ Feature: The upper HUD forms a flat, lean frosted cockpit without nested boxes o
     And the centre gives just the cue "Spin faster" with "95–105 rpm"
     And 1 second goes by
     When "test-device" publishes a cadence measurement of 100 rpm from device "trainer-1"
-    Then the centre gives just the cue "Hold cadence" with "95–105 rpm"
+    Then the centre gives no workout cue
+    And the cadence gauge marks no target on its scale
+    When "test-device" publishes a power measurement of 160 W from device "trainer-1"
+    Then the centre gives just the cue "Add power" with "+130 W"
+    And 1 second goes by
+    When "test-device" publishes a cadence measurement of 110 rpm from device "trainer-1"
+    Then the centre gives just the cue "Spin slower" with "95–105 rpm"
+    And the cadence gauge marks the target from 95 to 105 on its scale
     When the workout player reports the workout "halted"
     Then the centre gives no workout cue
 

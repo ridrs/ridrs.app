@@ -1,6 +1,6 @@
 @ui
 Feature: During a workout the power and cadence gauges mark their targets on the scale
-  While a ride's workout is active, the power gauge and the cadence gauge show what the current
+  While a ride's workout is active, the power gauge and the cadence gauge (outside the requested range) show what the current
   step asks of them on their scales: a radial spotlight wedge expanding to a signal-orange outer
   arc with a fused inward-pointing triangle at the target's centre (Spotlight 3). While a gauge
   marks a workout target on its scale, its FTP and average triangles are hidden so the target has
@@ -37,6 +37,23 @@ Feature: During a workout the power and cadence gauges mark their targets on the
     And everything the power gauge draws is fully opaque
     And everything the cadence gauge draws is fully opaque
 
+  Scenario: The cadence target appears only for measured deviations
+    Given a ride with the workout "VO2max 5×4" starts for an athlete with an FTP of 250 W
+    And the gauges are shown
+    When the workout player reports step 1 of the workout
+    Then the cadence gauge marks no target on its scale
+    When "test-device" publishes a cadence measurement of 94 rpm from device "trainer-1"
+    Then the cadence gauge marks the target from 95 to 105 on its scale
+    And 1 second goes by
+    When "test-device" publishes a cadence measurement of 95 rpm from device "trainer-1"
+    Then the cadence gauge marks no target on its scale
+    And 1 second goes by
+    When "test-device" publishes a cadence measurement of 105 rpm from device "trainer-1"
+    Then the cadence gauge marks no target on its scale
+    And 1 second goes by
+    When "test-device" publishes a cadence measurement of 106 rpm from device "trainer-1"
+    Then the cadence gauge marks the target from 95 to 105 on its scale
+
   Scenario: Moving to the next workout step glides the target along the scale instead of jumping
     Given a ride with the workout "VO2max 5×4" starts for an athlete with an FTP of 250 W
     And the gauges are shown
@@ -53,6 +70,7 @@ Feature: During a workout the power and cadence gauges mark their targets on the
   Scenario: Changing the workout's intensity scales the target power on the scale and leaves the cadence target alone
     Given a ride with the workout "VO2max 5×4" starts for an athlete with an FTP of 250 W
     And the gauges are shown
+    And "test-device" publishes a cadence measurement of 90 rpm from device "trainer-1"
     And the workout player reports step 1 of the workout
     When the workout's intensity changes to 110 %
     And 1 second goes by
@@ -63,6 +81,7 @@ Feature: During a workout the power and cadence gauges mark their targets on the
     Given a ride with the workout "VO2max 5×4" starts for an athlete with an FTP of 250 W
     And the gauges are shown
     And "test-device" publishes a power measurement of 200 W from device "trainer-1"
+    And "test-device" publishes a cadence measurement of 110 rpm from device "trainer-1"
     And the workout player reports step 1 of the workout
     Then the power gauge marks the target at 288 on its scale
     And the cadence gauge marks the target from 95 to 105 on its scale

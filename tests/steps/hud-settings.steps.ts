@@ -111,6 +111,9 @@ Then(
     ]) {
       await preview.findByTestId(id);
     }
+    assert.ok(
+      preview.getByTestId('ride-facts').contains(preview.getByTestId('widget-ftp-estimate')),
+    );
   },
 );
 

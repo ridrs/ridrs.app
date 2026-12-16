@@ -217,17 +217,12 @@ Then(
   },
 );
 
-Then(
-  'the workout segment shows target cadence {string} {string}',
-  async function (this: RidrsWorld, value: string, unit: string) {
-    const card = await rideFacts(this);
-    await waitFor(() => {
-      const cadence = within(card).getByTestId('segment-workout-cadence');
-      assert.equal(within(cadence).getByTestId('value').textContent, value);
-      assert.equal(within(cadence).getByTestId('unit').textContent, unit);
-    });
-  },
-);
+Then('the workout segment shows no target cadence', async function (this: RidrsWorld) {
+  const card = await rideFacts(this);
+  const segment = within(card).getByTestId('current-segment');
+  assert.ok(within(segment).queryByTestId('segment-workout-cadence') === null);
+  assert.doesNotMatch(segment.textContent ?? '', /rpm/i);
+});
 
 Then(
   'the workout segment shows step time {string} and {string}',

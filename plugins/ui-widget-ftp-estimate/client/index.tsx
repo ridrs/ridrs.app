@@ -60,12 +60,13 @@ function Estimate({ ctx, test }: { readonly ctx: UiContext; readonly test: Pick<
       data-state={ramp.state}
       aria-live="off"
       style={{
-        pointerEvents: 'auto',
-        minWidth: 180,
-        padding: '12px 18px',
-        borderRadius: 'var(--ridrs-radius)',
-        background: 'var(--ridrs-card-quiet)',
-        boxShadow: 'var(--ridrs-edge), var(--ridrs-shadow)',
+        display: 'grid',
+        gridTemplateColumns: '1fr auto',
+        alignItems: 'center',
+        gap: '3px 10px',
+        borderTop: '1px solid var(--ridrs-line)',
+        padding: '9px 16px 10px',
+        fontVariantNumeric: 'tabular-nums',
         color: 'var(--ridrs-text)',
         fontFamily: 'var(--ridrs-font-text)',
       }}
@@ -75,19 +76,24 @@ function Estimate({ ctx, test }: { readonly ctx: UiContext; readonly test: Pick<
         style={{
           fontFamily: 'var(--ridrs-font-mono)',
           fontSize: 'var(--ridrs-size-label)',
-          letterSpacing: '.12em',
+          letterSpacing: '.06em',
           textTransform: 'uppercase',
           color: ended ? 'var(--ridrs-accent)' : 'var(--ridrs-info)',
         }}
       >
         {ended ? text.result : shown ? text.title : text.running}
       </div>
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
+      {ramp.step !== undefined && (
+        <span data-testid="step" style={{ fontSize: 'var(--ridrs-size-small)', justifySelf: 'end', color: 'var(--ridrs-text-muted)' }}>
+          {text.step(ramp.step, ramp.steps)}
+        </span>
+      )}
+      <div style={{ gridColumn: 1, display: 'flex', alignItems: 'baseline', gap: 4, lineHeight: 1.08 }}>
         {shown ? (
           <>
             <span
               data-testid="value"
-              style={{ fontSize: 'var(--ridrs-size-hero)', fontWeight: 500, fontVariantNumeric: 'tabular-nums' }}
+              style={{ fontSize: 'var(--ridrs-size-value)', fontWeight: 600 }}
             >
               {estimate}
             </span>
@@ -98,28 +104,26 @@ function Estimate({ ctx, test }: { readonly ctx: UiContext; readonly test: Pick<
         ) : ramp.target === undefined ? null : (
           <span
             data-testid="target"
-            style={{ fontSize: 'var(--ridrs-size-value)', fontWeight: 500, fontVariantNumeric: 'tabular-nums' }}
+            style={{ fontSize: 'var(--ridrs-size-value)', fontWeight: 500 }}
           >
             {text.target(ramp.target)}
           </span>
         )}
       </div>
-      <div style={{ display: 'flex', gap: 12, fontSize: 'var(--ridrs-size-small)', fontVariantNumeric: 'tabular-nums' }}>
-        {change === undefined ? null : (
-          <span
-            data-testid="change"
-            aria-label={`${text.change(change)} ${text.changeLabel}`}
-            style={{ color: change > 0 ? 'var(--ridrs-ok)' : 'var(--ridrs-text-muted)', fontWeight: change > 0 ? 600 : 400 }}
-          >
-            {text.change(change)}
-          </span>
-        )}
-        {ramp.step === undefined ? null : (
-          <span data-testid="step" style={{ opacity: 0.8 }}>
-            {text.step(ramp.step, ramp.steps)}
-          </span>
-        )}
-      </div>
+      {change !== undefined && (
+        <span
+          data-testid="change"
+          aria-label={`${text.change(change)} ${text.changeLabel}`}
+          style={{
+            justifySelf: 'end',
+            fontSize: 'var(--ridrs-size-body)',
+            color: change > 0 ? 'var(--ridrs-ok)' : 'var(--ridrs-text-muted)',
+            fontWeight: change > 0 ? 600 : 400,
+          }}
+        >
+          {text.change(change)}
+        </span>
+      )}
     </section>
   );
 }
@@ -210,9 +214,7 @@ function FtpResultView({ ctx }: { readonly ctx: UiContext }) {
 export const FtpEstimatePreview: UiComponent = (container, ctx) => {
   const root = createRoot(container);
   root.render(
-    <div style={{ position: 'absolute', left: 16, bottom: 'var(--ridrs-hud-inset-bottom)' }}>
-      <Estimate ctx={ctx} test={{ rideFtp: 250, ramp: { state: 'running', estimate: 254, step: 12, steps: 20 } }} />
-    </div>,
+    <Estimate ctx={ctx} test={{ rideFtp: 250, ramp: { state: 'running', estimate: 254, step: 12, steps: 20 } }} />,
   );
   return () => root.unmount();
 };

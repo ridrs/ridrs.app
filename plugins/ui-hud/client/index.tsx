@@ -10,6 +10,12 @@ import { createRoot } from 'react-dom/client';
  */
 function HudView({ ctx }: { readonly ctx: UiContext }) {
   const widgets = useRef<HTMLDivElement>(null);
+  const test = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!test.current) return undefined;
+    return ctx.slot('hud/ftp-test', test.current, { for: 'ride' });
+  }, [ctx]);
 
   useEffect(() => {
     if (!widgets.current) {
@@ -20,6 +26,19 @@ function HudView({ ctx }: { readonly ctx: UiContext }) {
 
   return (
     <div data-testid="hud" style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
+      <div
+        data-testid="slot-hud-ftp-test"
+        ref={test}
+        style={{
+          position: 'absolute',
+          top: 'var(--ridrs-hud-inset-top, 16px)',
+          left: '50%',
+          transform: 'translateX(-50%)',
+          width: 336,
+          background: 'var(--ridrs-card-quiet)',
+          borderRadius: 'var(--ridrs-radius)',
+        }}
+      />
       <div
         data-testid="slot-hud-widget"
         ref={widgets}

@@ -2,7 +2,7 @@
 
 /** The widget's texts in English (ADR 0072): the shape of every language. */
 export const en = {
-  title: 'FTP if you stop now',
+  title: 'Live FTP',
   result: 'Ramp test result',
   unit: 'W',
   step: (step: number, steps: number) => `Step ${step}/${steps}`,

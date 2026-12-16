@@ -13,14 +13,15 @@
     "contributions": [
       {
         "id": "ftp-preview",
-        "extensionPoint": "settings/hud-preview",
+        "extensionPoint": "hud/ftp-test",
+        "for": "preview",
         "export": "FtpEstimatePreview"
       },
       {
         "id": "ftp-estimate",
-        "extensionPoint": "hud/widget",
-        "export": "FtpEstimateWidget",
-        "order": 8
+        "extensionPoint": "hud/ftp-test",
+        "for": "ride",
+        "export": "FtpEstimateWidget"
       },
       {
         "id": "ftp-result",

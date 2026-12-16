@@ -9,7 +9,7 @@ export interface Feedback {
 }
 
 export type WorkoutCue =
-  | { action: 'faster' | 'slower' | 'holdCadence' | 'cadence' | 'nextCadence'; rpm: GaugeTarget }
+  | { action: 'faster' | 'slower'; rpm: GaugeTarget }
   | { action: 'ease' | 'push' | 'nextEffort'; delta: number }
   | { action: 'rampUp' | 'rampDown' | 'nextEffort'; watts: GaugeTarget }
   | { action: 'workoutEnds'; seconds: number }
@@ -33,10 +33,17 @@ export function transitionCue(step: ActiveWorkoutStepInfo): WorkoutCue | undefin
       return { action: 'nextEffort', delta };
     }
   }
-  if (next.cadence && (next.cadence.low !== end.cadence?.low || next.cadence.high !== end.cadence?.high)) {
-    return { action: 'nextCadence', rpm: next.cadence };
-  }
   if (end.power && !next.power) return { action: 'release' };
+  return undefined;
+}
+
+/** The dial and the coaching line use the same rounded limits. */
+export function cadenceCorrection(target: GaugeTarget | undefined, reading: number | undefined) {
+  if (!target || reading === undefined) return undefined;
+  const rpm = Math.round(reading);
+  const tolerance = target.low === target.high ? 2 : 0;
+  if (rpm < Math.round(target.low) - tolerance) return 'faster';
+  if (rpm > Math.round(target.high) + tolerance) return 'slower';
   return undefined;
 }
 
@@ -44,14 +51,10 @@ export function transitionCue(step: ActiveWorkoutStepInfo): WorkoutCue | undefin
 export function ridingCue(step: ActiveWorkoutStepInfo, feedback: Feedback): WorkoutCue | undefined {
   if (!step.running) return undefined;
   const { power, cadence } = step.targets;
-  if (cadence && feedback.cadence !== undefined) {
-    const rpm = Math.round(feedback.cadence);
-    const tolerance = cadence.low === cadence.high ? 2 : 0;
-    if (rpm < Math.round(cadence.low) - tolerance) return { action: 'faster', rpm: cadence };
-    if (rpm > Math.round(cadence.high) + tolerance) return { action: 'slower', rpm: cadence };
-  }
+  const correction = cadenceCorrection(cadence, feedback.cadence);
+  if (cadence && correction) return { action: correction, rpm: cadence };
   // The list gives the ramp endpoints. Here the rider needs the target at this second.
-  if (power && !cadence && step.end.power && step.end.power.low !== power.low) {
+  if (power && step.end.power && step.end.power.low !== power.low) {
     return { action: step.end.power.low > power.low ? 'rampUp' : 'rampDown', watts: power };
   }
   if (power && !feedback.erg && feedback.power !== undefined && step.elapsedSeconds >= 3) {
@@ -59,8 +62,7 @@ export function ridingCue(step: ActiveWorkoutStepInfo, feedback: Feedback): Work
     const delta = Math.round(Math.max(power.low, Math.min(watts, power.high))) - watts;
     const tolerance = Math.max(5, Math.round(power.low * 0.03));
     if (Math.abs(delta) > tolerance) return { action: delta > 0 ? 'push' : 'ease', delta: Math.round(delta / 5) * 5 };
-    if (!cadence) return { action: 'onTarget' };
+    return { action: 'onTarget' };
   }
-  if (cadence) return { action: feedback.cadence === undefined ? 'cadence' : 'holdCadence', rpm: cadence };
   return undefined;
 }

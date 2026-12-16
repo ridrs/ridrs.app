@@ -5,8 +5,8 @@
 ## What Riders Get
 
 - A built-in **FTP ramp test**: ten minutes of warm-up with two short openers, then the target rises by 20 W every minute, from a start that suits the rider's FTP, until they can no longer hold it. The slope is the same for every rider and every test, so two tests compare.
-- A HUD tile shows the step and its target, then, once it says something, **the FTP the rider would have if they stopped now**, rising every second, with the difference to their current FTP in green once it is higher.
-- The moment the rider can no longer hold the step, the test is over: the cool-down begins at once and **the FTP fills the screen**, with the FTP so far and the gain.
+- Just below the ride facts at the top centre, the HUD shows the step and its target, then **Live FTP**. This estimate updates every second and shows the result the rider would get by stopping now. The difference turns green when the estimate exceeds their current FTP.
+- The moment the rider can no longer hold the step, the test is over: the cool-down begins at once and **the FTP fills the screen**, with the FTP so far and the gain. Close the result to see it below the ride facts during cool-down.
 - Every ride, with or without a workout, checks the rider's **best 20 minutes** (or 30, as the rider chooses, or as intervals.icu sets it).
 - When a ride finds a higher FTP, the debriefing opens on a screen that celebrates it: old → new, the gain, W/kg and how it was measured. One Enter adopts it into the athlete profile and intervals.icu.
 
@@ -25,7 +25,7 @@
 - **A workout and a script**: the workout is marked as a test (`test` in the format, ADR 0173). Its steps stay an ordinary workout that every format exports; the mark tells ridrs where the ramp begins and how to ride it. The built-in test is a [workout template](../formats/ridrs-workout-template-v2.md) like the other built-in workouts: its ramp is one `ramp` block and the mark a `script` on it ([ADR 0174](../decisions/0174-workout-templates-with-a-chosen-duration.md)); it has one length, so it offers no duration.
 - **The ramp is in watts, started from the FTP**: 20 W per minute for everyone; it starts at half the FTP and no lower than 12 steps below the expected maximal power, so it lasts 7 to 12 minutes. The warm-up and the openers follow the FTP.
 - **The workout player ends the ramp** when the workout would halt (ADR 0113) or after 5 s below 80 % of the target, and goes on with the cool-down at once: on the bus, so a replay ends it at the same second. The time below the target is taken out of the result.
-- The tile shows the estimate from 75 % of the rider's FTP on: in the first steps it would show a number far below theirs.
+- The HUD shows the estimate from 75 % of the rider's FTP on: in the first steps it would show a number far below theirs.
 - **Sustained power** is the best mean over whole seconds in a row with a reading, × (window / 1 h)^0.0467: 0.95 at 20 min, 0.968 at 30 min, 1.0 at an hour. intervals.icu's `ftp_est_min_secs` applies only between 10 and 60 minutes: below, it is the shortest effort of its model, not an FTP test.
 - Everything is **app state** derived from the ride's events (`ride.ftp-test`), never recorded; switching into the ramp test after an easy pre-ride (or into another workout to cool down after the ramp ended) works in the same session, and the screen asks before it changes the profile.
 

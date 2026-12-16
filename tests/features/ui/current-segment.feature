@@ -9,7 +9,7 @@ Feature: The central HUD extends with the current segment below time, distance a
     ending at the summit crest), the countdown on the left starting 10 seconds before arrival, the
     peak name and category on the right, the live gradient, and the climbed / total climb gain in
     hm (e.g. `523 / 1244 hm`).
-  - During a structured workout step: big target watts, target cadence (when set), remaining and
+  - During a structured workout step: big target watts, cadence corrections when needed, remaining and
     total step time, no elevation gradient, minimal text, and a fine-segmented progress ring around
     the entire central HUD card.
   - On a flat road with no active climb or workout step: the extension hides completely.
@@ -48,13 +48,13 @@ Feature: The central HUD extends with the current segment below time, distance a
     And the current segment shows the gradient "+8.0" "%"
     And the current segment shows the climb gain "73 / 80 hm"
 
-  Scenario: During a workout step the central HUD shows big target watts, target cadence, remaining and total time and a segmented perimeter ring without gradient
+  Scenario: During a workout step the central HUD shows big target watts, remaining and total time and a segmented perimeter ring without gradient
     Given a ride with the workout "VO2max 5×4" starts for an athlete with an FTP of 250 W
     And the workout player reports step 1 of the workout
     When 60 seconds go by
     Then the current segment is shown in "workout" mode
     And the workout segment shows target power "288" "W"
-    And the workout segment shows target cadence "95–105" "rpm"
+    And the workout segment shows no target cadence
     And the workout segment shows step time "3:00" and "/ 4:00"
     And the current segment shows no gradient
     And the central HUD draws a workout progress ring with 36 segments and 9 filled

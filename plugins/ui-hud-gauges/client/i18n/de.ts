@@ -14,8 +14,6 @@ export const de: Messages = {
   summit: 'Gipfel',
   faster: 'Schneller treten',
   slower: 'Langsamer treten',
-  holdCadence: 'Frequenz halten',
-  nextCadence: 'Nächste Frequenz',
   ease: 'Lockerer treten',
   push: 'Mehr Druck',
   rampUp: 'Ansteigend',

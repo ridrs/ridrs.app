@@ -25,9 +25,13 @@ describe('a single live workout instruction', () => {
     const cadence = { low: 90, high: 90 };
     const spin = { ...step, targets: { ...targets, cadence } };
     expect(ridingCue(spin, erg)?.action).toBe('faster');
-    expect(ridingCue(spin, { ...erg, cadence: 91 })?.action).toBe('holdCadence');
+    for (const rpm of [88, 90, 92, undefined]) {
+      expect(ridingCue(spin, { ...erg, cadence: rpm })).toBeUndefined();
+      expect(ridingCue(spin, { ...feedback, cadence: rpm, power: 210 })).toEqual({ action: 'onTarget' });
+      const ramp = { ...spin, end: { ...targets, power: { low: 250, high: 250 } } };
+      expect(ridingCue(ramp, { ...erg, cadence: rpm })).toEqual({ action: 'rampUp', watts: targets.power });
+    }
     expect(ridingCue(spin, { ...erg, cadence: 100 })?.action).toBe('slower');
-    expect(ridingCue(spin, { ...erg, cadence: undefined })?.action).toBe('cadence');
     expect(ridingCue({ ...spin, running: false }, feedback)).toBeUndefined();
   });
 
@@ -37,7 +41,7 @@ describe('a single live workout instruction', () => {
     expect(transitionCue({ ...step, next: targets })).toBeUndefined();
     expect(transitionCue({ ...step, next: { ...targets, power: { low: 215, high: 250 } } })).toBeUndefined();
     const cadence = { low: 85, high: 95 };
-    expect(transitionCue({ ...step, next: { ...targets, cadence } })).toEqual({ action: 'nextCadence', rpm: cadence });
+    expect(transitionCue({ ...step, next: { ...targets, cadence } })).toBeUndefined();
   });
 
   it('does not count down an estimate, a halt or the entire length of a sprint', () => {

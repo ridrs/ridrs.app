@@ -17,7 +17,8 @@
         "export": "Hud",
         "order": 0,
         "extensionPoints": [
-          "hud/widget"
+          "hud/widget",
+          "hud/ftp-test"
         ]
       }
     ],

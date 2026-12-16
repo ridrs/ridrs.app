@@ -226,6 +226,12 @@ function screen(world: RidrsWorld): HTMLElement {
   return view.root;
 }
 
+Then('the FTP estimate sits inside the top-centre ride facts', async function (this: RidrsWorld) {
+  const hud = within(screen(this));
+  const card = await hud.findByTestId('ride-facts');
+  assert.ok(card.contains(hud.getByTestId('widget-ftp-estimate')));
+});
+
 Then('the HUD shows no FTP estimate', async function (this: RidrsWorld) {
   await this.flushState();
   await within(screen(this)).findByTestId('widget-power');

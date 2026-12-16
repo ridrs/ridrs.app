@@ -14,7 +14,10 @@
       {
         "id": "preview",
         "extensionPoint": "settings/hud-preview",
-        "export": "HudPreview"
+        "export": "HudPreview",
+        "extensionPoints": [
+          "hud/ftp-test"
+        ]
       },
       {
         "id": "hud",
@@ -35,6 +38,9 @@
         "id": "ride",
         "extensionPoint": "activity/hud",
         "export": "RideFacts",
+        "extensionPoints": [
+          "hud/ftp-test"
+        ],
         "order": 2
       },
       {

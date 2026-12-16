@@ -429,7 +429,7 @@ function Metric({ id, label, value, unit, colour, right }: {
 
 /** Before telemetry arrives the prescription can stand on its own, including in a gauges-only HUD. */
 function Prescription({ step, text }: { step: ActiveWorkoutStepInfo; text: Messages }) {
-  const { power, cadence } = step.targets;
+  const { power } = step.targets;
   const { durationSeconds: total, elapsedSeconds } = step;
   return (
     <>
@@ -444,7 +444,6 @@ function Prescription({ step, text }: { step: ActiveWorkoutStepInfo; text: Messa
       </div>
       {power && <Metric id="segment-workout-power" label={text.target} value={formatTarget(power)}
         unit="W" colour="var(--ridrs-accent)" />}
-      {cadence && <Metric id="segment-workout-cadence" label={text.cadence} value={formatTarget(cadence)} unit="rpm" />}
     </>
   );
 }
@@ -455,9 +454,8 @@ function CoachingLine({ cue, text }: { cue: WorkoutCue; text: Messages }) {
     : 'delta' in cue ? `${cue.delta > 0 ? '+' : '−'}${Math.abs(cue.delta)} W`
     : 'seconds' in cue ? text.secondsShort(cue.seconds) : undefined;
   const compact = text[cue.action].length + (detail?.length ?? 0) > 26;
-  const upcoming = cue.action === 'nextEffort' || cue.action === 'nextCadence' ||
-    cue.action === 'workoutEnds' || cue.action === 'release';
-  const steady = cue.action === 'holdCadence' || cue.action === 'onTarget';
+  const upcoming = cue.action === 'nextEffort' || cue.action === 'workoutEnds' || cue.action === 'release';
+  const steady = cue.action === 'onTarget';
   const up = cue.action === 'rampUp' || cue.action === 'push' || cue.action === 'faster';
   const down = cue.action === 'rampDown' || cue.action === 'ease' || cue.action === 'slower';
   const colour = upcoming ? 'var(--ridrs-info)' : steady ? 'var(--ridrs-ok)' : 'var(--ridrs-accent)';
@@ -479,7 +477,7 @@ function CoachingLine({ cue, text }: { cue: WorkoutCue; text: Messages }) {
 function WorkoutSegment({ workout, live, text }: { workout: WorkoutSegmentState; live: boolean; text: Messages }) {
   const { step, feedback, received } = workout;
   if (!step?.running) return null;
-  const setup = !live && !received && !feedback.erg && (step.targets.power || step.targets.cadence);
+  const setup = !live && !received && !feedback.erg && step.targets.power;
   const cue = transitionCue(step) ?? (setup ? undefined : ridingCue(step, feedback));
   if (!cue && !setup) return null;
   return (

@@ -12,8 +12,6 @@ export const en = {
   summit: 'Summit',
   faster: 'Spin faster',
   slower: 'Spin slower',
-  holdCadence: 'Hold cadence',
-  nextCadence: 'Next cadence',
   ease: 'Ease off',
   push: 'Add power',
   rampUp: 'Ramping up',
