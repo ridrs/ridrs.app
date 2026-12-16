@@ -1,3 +1,17 @@
-# Pictures of the top bar
+<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
 
-`hero.jpg`, the picture behind the greeting on Ride when the next ride has no route with a picture, is ridrs' own: a winding mountain road at dusk, made by the maintainer with Google Gemini and scaled down to 2400 px wide. It is not third-party content, so the top bar shows no credits over it.
+# Pictures behind the greeting
+
+The five daily landscapes were generated for ridrs with OpenAI image generation. They depict fictional roads. The app bundles 1942 × 809 WebP versions and uses these vertical positions with a horizontally centred cover crop.
+
+| File | Scene | Vertical position |
+|---|---|---|
+| `alpensee.webp` | Morning over an Alpine lake | 75% |
+| `mittelmeer.webp` | Mediterranean coast under pines | 45% |
+| `toskana.webp` | Tuscan hills in morning light | 24% |
+| `dolomiten.webp` | Sun breaking through clouds in the Dolomites | 78% |
+| `atlantik.webp` | Atlantic dunes and lighthouse | 45% |
+
+These are ridrs' own backgrounds and carry no route credits. The [daily landscape](../../../../../docs/features/daily-landscape.md) appears when no route picture loads.
+
+The former background `hero.jpg`, made by the maintainer with Google Gemini, remains the source of the [briefing header](../../../../ui-briefing/client/assets/pictures/README.md). It is outside the daily selection.

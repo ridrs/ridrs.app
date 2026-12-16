@@ -45,12 +45,38 @@ When('the next ride holds no route any more', async function (this: RidrsWorld) 
   await setNextRide(this, { action: 'remove', part: 'route' });
 });
 
-Then("the hero shows ridrs' own picture", async function (this: RidrsWorld) {
-  await waitFor(() => {
-    const picture = hero(this).querySelector('img');
-    assert.ok(picture, 'The hero shows no picture');
-    assert.match(picture.getAttribute('src') ?? '', /\/assets\/pictures\/hero\.jpg$/);
+const remembered = new WeakMap<RidrsWorld, string>();
+
+async function landscape(world: RidrsWorld): Promise<string> {
+  return waitFor(() => {
+    const src = hero(world).querySelector('img')?.getAttribute('src') ?? '';
+    assert.match(
+      src,
+      /\/assets\/pictures\/(alpensee|mittelmeer|toskana|dolomiten|atlantik)\.webp$/,
+    );
+    return src;
   });
+}
+
+Then("the hero shows ridrs' own picture", async function (this: RidrsWorld) {
+  await landscape(this);
+});
+
+Then('I remember the hero landscape', async function (this: RidrsWorld) {
+  remembered.set(this, await landscape(this));
+});
+
+Then('the hero still shows the remembered landscape', async function (this: RidrsWorld) {
+  assert.equal(await landscape(this), remembered.get(this));
+});
+
+Then('the hero shows a different landscape', async function (this: RidrsWorld) {
+  assert.ok(remembered.has(this));
+  await this.waitForIo(() => {
+    const src = hero(this).querySelector('img')?.getAttribute('src');
+    return !!src && src !== remembered.get(this);
+  }, 'the next day’s hero');
+  assert.notEqual(await landscape(this), remembered.get(this));
 });
 
 Then(

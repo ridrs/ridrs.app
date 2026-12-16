@@ -5,11 +5,9 @@ import type { UiComponent, UiContext } from '@ridrs/ui-sdk';
 import { useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { dailyLandscape } from './daily-landscape.ts';
 import type { Messages } from './i18n/en.ts';
 import { messages } from './i18n/index.ts';
-
-/** ridrs' own picture of a mountain road (see the folder's README): it needs no credits. */
-const PICTURE = new URL('./assets/pictures/hero.jpg', import.meta.url).href;
 
 /**
  * The picture fills the backdrop the main screen gives it. Two panes of dark glass lie over it, one
@@ -44,6 +42,7 @@ const CSS = `
 
 interface Picture {
   readonly image: string;
+  readonly position?: string;
   readonly credits: string;
   readonly generated: boolean;
   /** The part that stays where the window crops it: the right of a picture made for this place. */
@@ -55,7 +54,7 @@ interface Picture {
  * its small one, and last ridrs' own, which needs no credits. A picture made by AI says so in place
  * of the route's credits (ADR 0133): the route's author did not make it.
  */
-function picturesOf(offer: RouteOffer | undefined, text: Messages): readonly Picture[] {
+function picturesOf(offer: RouteOffer | undefined, text: Messages, landscape: ReturnType<typeof dailyLandscape>): readonly Picture[] {
   const { credits, generated } = offer ?? {};
   const author = credits ? text.routeCredits(credits.author, credits.source, credits.license) : '';
   return [
@@ -72,7 +71,7 @@ function picturesOf(offer: RouteOffer | undefined, text: Messages): readonly Pic
         },
       ];
     }),
-    { image: PICTURE, credits: '', generated: false, keep: 'middle' },
+    { ...landscape, credits: '', generated: false, keep: 'middle' },
   ];
 }
 
@@ -80,14 +79,14 @@ function picturesOf(offer: RouteOffer | undefined, text: Messages): readonly Pic
  * The picture behind the greeting and the first tiles: the one of the next ride's route, where
  * there is one, else ridrs' own. Rendering only.
  */
-function HeroView({ ctx }: { readonly ctx: UiContext }) {
+function HeroView({ ctx, landscape }: { readonly ctx: UiContext; readonly landscape: ReturnType<typeof dailyLandscape> }) {
   const text = useMessages(ctx, messages);
   const route = useStateEntries(ctx, nextRideState).get(NEXT_RIDE_KEY)?.route;
   const offer = useStateEntries(ctx, routeOfferState).get(route?.offer ?? '');
   // The pictures that did not load, such as one on the web without a network: the next one shows.
   const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
-  const pictures = picturesOf(offer, text);
-  const { image, credits, generated, keep } =
+  const pictures = picturesOf(offer, text, landscape);
+  const { image, credits, generated, keep, position } =
     pictures.find((picture) => !failed.has(picture.image)) ?? (pictures.at(-1) as Picture);
   return (
     <div className="th-hero" data-testid="main-hero">
@@ -99,6 +98,7 @@ function HeroView({ ctx }: { readonly ctx: UiContext }) {
         alt=""
         decoding="async"
         data-keep={keep}
+        style={position ? { objectPosition: position } : undefined}
         onError={() => setFailed((before) => new Set(before).add(image))}
       />
       {credits ? (
@@ -112,6 +112,22 @@ function HeroView({ ctx }: { readonly ctx: UiContext }) {
 
 export const Hero: UiComponent = (container, ctx) => {
   const root = createRoot(container);
-  root.render(<HeroView ctx={ctx} />);
-  return () => root.unmount();
+  let timer: ReturnType<typeof setTimeout>;
+  const refresh = () => {
+    clearTimeout(timer);
+    const now = new Date();
+    root.render(<HeroView ctx={ctx} landscape={dailyLandscape(now)} />);
+    const midnight = new Date(now);
+    midnight.setHours(24, 0, 0, 0);
+    timer = setTimeout(refresh, midnight.getTime() - now.getTime());
+  };
+  refresh();
+  window.addEventListener('focus', refresh);
+  document.addEventListener('visibilitychange', refresh);
+  return () => {
+    clearTimeout(timer);
+    window.removeEventListener('focus', refresh);
+    document.removeEventListener('visibilitychange', refresh);
+    root.unmount();
+  };
 };

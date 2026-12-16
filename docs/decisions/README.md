@@ -215,5 +215,6 @@ How the decisions fit together, phase by phase and workstream by workstream: [ho
 | 0196 | [Preview the HUD around the settings dialog](0196-full-window-hud-preview.md) | proposed |
 | 0197 | [Check unresolved road grades with LiDAR cross sections](0197-video2gpx-cross-sections.md) | proposed |
 | 0198 | [Keep the settings frame when editing the HUD](0198-hud-settings-frame.md) | proposed |
+| 0199 | [A daily landscape on Ride](0199-daily-ride-landscape.md) | proposed |
 
 ★ The number is used twice; see above.

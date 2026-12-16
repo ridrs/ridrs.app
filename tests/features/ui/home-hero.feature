@@ -3,7 +3,7 @@ Feature: A picture behind the greeting
   Today opens with a picture across its top: behind the greeting and the first row of tiles, it
   fades into the page beneath them. The main screen only places it (`backdrop` in its layout);
   the top bar's plugin fills it. The picture is the one of the next ride's route. Without a next
-  route, or for a route without a picture, it is ridrs' own picture of a mountain road, which
+  route, or for a route without a picture, it is one of ridrs' five daily landscapes, which
   needs no credits. A route's picture shows its credits, as its license asks.
 
   A route can bring a wide picture made for this place, its subject on the right, clear of the
@@ -27,6 +27,22 @@ Feature: A picture behind the greeting
   Scenario: Without a next ride the picture is ridrs' own
     Then the hero shows ridrs' own picture
     And the hero shows no credits
+
+  @fake-timers
+  Scenario: A random landscape stays for the local day and changes at midnight
+    Given the local time is "2026-12-31 23:59"
+    When I reload the UI
+    Then I remember the hero landscape
+    When I reload the UI
+    And 59 seconds pass
+    Then the hero still shows the remembered landscape
+    When 1 second passes
+    Then the hero shows a different landscape
+    And I remember the hero landscape
+    When the next ride's route is "Coast at dawn"
+    Then the hero shows the route's picture "coast-at-dawn.jpg"
+    When the next ride holds no route any more
+    Then the hero still shows the remembered landscape
 
   Scenario: The next ride's route brings its picture and its credits
     When the next ride's route is "Coast at dawn"

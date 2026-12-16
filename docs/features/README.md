@@ -13,6 +13,7 @@ What ridrs does, why it is hard and how it is solved, one feature per page. Each
 | [A phone as the Bluetooth link](companion-bridge.md) | The companion app forwards raw Bluetooth traffic over Wi-Fi, paired by QR code, with both sides always agreeing on the state. |
 | [Physics at 100 Hz, rendering at the display's rate](physics.md) | Measured power moves a virtual rider in fixed logical steps, one plugin per force, and every display frame reads an interpolated state without driving it. |
 | [Values that arrive at their own rate](data-layers.md) | Every sensor's rate and freshness is learned, values are asked for at a time or a distance, and all estimation lives in two pure layers. |
+| [The daily landscape on Ride](daily-landscape.md) | Five local landscapes alternate behind the greeting when no route picture is available. |
 | [The route widget](route-widget.md) | The map turns with the road and the elevation profile tracks progress to the finish. |
 | [HUD settings](hud-settings.md) | Preview the ride layout, choose up to five metrics, set route distance and adjust gauges and workout steps. |
 | [Guidance below the ride facts](ride-guidance.md) | A single workout cue or the road to the next crest, below the three selected metrics. |
