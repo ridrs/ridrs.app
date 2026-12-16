@@ -197,11 +197,10 @@ export function HudTab({ ctx }: { readonly ctx: UiContext }) {
     });
   };
 
-  const choose = (index: number, metric: HudMetric) => {
+  const choose = (index: number, metric: HudMetric | null) => {
     const fields: HudSettings['fields'] = [...hud.fields];
-    const other = fields.indexOf(metric);
-    const previous = fields[index];
-    if (other !== -1 && previous) fields[other] = previous;
+    const other = metric === null ? -1 : fields.indexOf(metric);
+    if (other !== -1) fields[other] = fields[index] ?? null;
     fields[index] = metric;
     change({ fields });
   };
@@ -232,6 +231,7 @@ export function HudTab({ ctx }: { readonly ctx: UiContext }) {
       </div>
     );
   };
+  const empty = hud.fields.indexOf(null);
   const add = HUD_METRICS.find((metric) => !hud.fields.includes(metric));
   const options = (key: ElementKey) => {
     switch (key) {
@@ -240,18 +240,20 @@ export function HudTab({ ctx }: { readonly ctx: UiContext }) {
           <div className="st-hud-grid">
             {hud.fields.map((metric, i) => {
               const name = hud.fields.length === 3 ? text.positions[i] : text.extended[i];
-              const remove = text.remove(text.metrics[metric]);
+              const remove = metric === null ? undefined : text.remove(text.metrics[metric]);
               return (
                 <div className="st-hud-field" key={name}>
                   <label>
                     {name}
-                    <select aria-label={name} value={metric} onChange={(event) => choose(i, event.currentTarget.value as HudMetric)}>
+                    <select aria-label={name} value={metric ?? ''} onChange={(event) =>
+                      choose(i, (event.currentTarget.value as HudMetric | '') || null)}>
+                      <option value="">{text.empty}</option>
                       {HUD_METRICS.map((option) => <option key={option} value={option}>{text.metrics[option]}</option>)}
                     </select>
                   </label>
-                  {hud.fields.length > 3 && (
+                  {remove && (
                     <button type="button" className="pv-icon st-hud-remove" aria-label={remove} title={remove}
-                      onClick={() => change({ fields: hud.fields.filter((field) => field !== metric) })}>
+                      onClick={() => choose(i, null)}>
                       <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none"
                         stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
                         <path d="M4 4l8 8M12 4l-8 8" />
@@ -261,13 +263,20 @@ export function HudTab({ ctx }: { readonly ctx: UiContext }) {
                 </div>
               );
             })}
-            {hud.fields.length < 5 && add && (
-              <Button size="sm" onClick={() => change({ fields: [...hud.fields, add] })}>
+            {(empty !== -1 || hud.fields.length < 5) && add && (
+              <Button size="sm" onClick={() => choose(empty === -1 ? hud.fields.length : empty, add)}>
                 <span aria-hidden="true">+</span>{text.add}
               </Button>
             )}
           </div>
-          <p className="pv-muted">{text.swap}</p>
+          <div className="pv-row">
+            <p className="pv-muted">{text.swap}</p>
+            {hud.fields.length > 3 && hud.fields.at(-1) === null && (
+              <Button variant="link" onClick={() => change({ fields: hud.fields.slice(0, -1) })}>
+                {text.removeEmpty}
+              </Button>
+            )}
+          </div>
           {toggle('progressRing')}
         </>
       );

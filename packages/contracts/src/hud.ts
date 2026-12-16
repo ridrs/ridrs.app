@@ -35,11 +35,14 @@ function hudRangeSchema(limit: number) {
 }
 
 export const hudSettingsSchema = z.strictObject({
+  // The layout has three to five positions. Only occupied positions must be distinct.
   fields: z
-    .array(metric)
+    .array(metric.nullable())
     .min(3)
     .max(5)
-    .refine((fields) => new Set(fields).size === fields.length),
+    .refine((fields) =>
+      fields.every((field, index) => field === null || fields.indexOf(field) === index),
+    ),
   routeDistance: z.enum([
     'remaining-total',
     'ridden-total',

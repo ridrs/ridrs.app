@@ -145,6 +145,7 @@ export const de: Messages = {
   },
   hud: {
     fields: 'Oben in der Mitte', positions: ['Links', 'Mitte', 'Rechts'],
+    empty: 'Leer', removeEmpty: 'Leeren Platz am Ende entfernen',
     swap: 'Bereits gewählte Werte tauschen die Plätze.',
     metrics: { time: 'Dauer', distance: 'Distanz', speed: 'Tempo', power: 'Leistung', heartRate: 'Puls',
       cadence: 'Trittfrequenz', gradient: 'Steigung', elevation: 'Höhe', percentFtp: 'Leistung (% FTP)' },

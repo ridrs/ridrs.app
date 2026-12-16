@@ -143,6 +143,7 @@ export const en = {
   },
   hud: {
     fields: 'Top centre', positions: ['Left', 'Middle', 'Right'],
+    empty: 'Empty', removeEmpty: 'Remove empty position',
     swap: 'Select a metric already shown to swap positions.',
     metrics: { time: 'Time', distance: 'Distance', speed: 'Speed', power: 'Power', heartRate: 'Heart rate',
       cadence: 'Cadence', gradient: 'Gradient', elevation: 'Elevation', percentFtp: 'Power (% FTP)' },

@@ -53,6 +53,39 @@ Then('the HUD explains the invalid scale', async function (this: RidrsWorld) {
   assert.match((await ui(this).findByRole('alert')).textContent ?? '', /at least 10 apart/);
 });
 
+Then('the top HUD metric row is hidden', async function (this: RidrsWorld) {
+  const panel = await ui(this).findByTestId('ride-facts');
+  await waitFor(() => {
+    assert.ok(!panel.querySelector('[data-hud-fields]'), 'Unexpected empty metric row');
+    assert.ok(!panel.querySelector('[data-testid^="ride-"]'));
+  });
+});
+
+Then('the HUD editor has {int} empty positions', function (this: RidrsWorld, count: number) {
+  const panel = ui(this).getByRole('tabpanel', { name: 'HUD' });
+  const fields = within(panel).getAllByRole('combobox') as HTMLSelectElement[];
+  assert.deepEqual(
+    fields.map((field) => field.value),
+    Array(count).fill(''),
+  );
+});
+
+Then('the top HUD positions are {string}', async function (this: RidrsWorld, expected: string) {
+  const panel = await ui(this).findByTestId('ride-facts');
+  await waitFor(() => {
+    const row = panel.querySelector<HTMLElement>('[data-hud-fields]');
+    assert.ok(row, 'Expected the metric row');
+    const positions = [...row.children].map((cell) => {
+      if (cell.getAttribute('aria-hidden') === 'true') {
+        assert.equal(cell.textContent, '');
+        return 'empty';
+      }
+      return cell.getAttribute('data-testid')?.replace(/^ride-/, '');
+    });
+    assert.deepEqual(positions, expected.split(', '));
+  });
+});
+
 Then('the HUD fields read {string} in order', async function (this: RidrsWorld, expected: string) {
   const facts = await ui(this).findByTestId('ride-facts');
   await waitFor(() => {

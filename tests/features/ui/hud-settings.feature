@@ -224,6 +224,11 @@ Feature: Set up the ride HUD
     When I press "Remove Power"
     Then the HUD offers no button "Remove last metric"
     And the HUD fields read "24:00, 12.00 km, 30.0 km/h" in order
+    And the top HUD positions are "time, distance, speed, empty, empty"
+    When I press "Remove empty position"
+    Then the top HUD positions are "time, distance, speed, empty"
+    When I press "Remove empty position"
+    Then the top HUD positions are "time, distance, speed"
 
   Scenario: Removing individual HUD metrics keeps the remaining order across restarts
     When I press "Edit Top centre"
@@ -233,12 +238,78 @@ Feature: Set up the ride HUD
     Then the HUD fields read "24:00, 30.0 km/h, 205 W, 146 bpm" in order
     When I press "Remove Time"
     Then the HUD fields read "30.0 km/h, 205 W, 146 bpm" in order
-    And the HUD offers no button "Remove Speed"
+    And the top HUD positions are "empty, empty, speed, power, heartRate"
     When ridrs restarted
     And I reload the UI
     And I press "Settings"
     And I open the tab "HUD"
     Then the HUD fields read "30.0 km/h, 205 W, 146 bpm" in order
+    And the top HUD positions are "empty, empty, speed, power, heartRate"
+    When I press "Edit Top centre"
+    And I press "Remove Speed"
+    Then the top HUD positions are "empty, empty, empty, power, heartRate"
+
+  Scenario: Clearing any top position keeps the other readings in place during a ride
+    When I press "Edit Top centre"
+    And I press "Remove Distance"
+    Then the top HUD positions are "time, empty, speed"
+    And the HUD fields read "24:00, 30.0 km/h" in order
+    When I press "Remove Time"
+    Then the top HUD positions are "empty, empty, speed"
+    When ridrs restarted
+    And I reload the UI
+    And I start a free ride
+    And the physics reports step 7500 at a speed of 5 m/s after 300 m, rolling since step 1500
+    Then the top HUD positions are "empty, empty, speed"
+    And the HUD fields read "18.0 km/h" in order
+
+  Scenario: An entirely empty top row keeps its progress ring and can be filled again
+    When I press "Edit Top centre"
+    And I press "Remove Speed"
+    And I press "Remove Distance"
+    And I press "Remove Time"
+    Then the top HUD metric row is hidden
+    And the HUD editor has 3 empty positions
+    And the HUD preview contains the workout, central metrics, route and all three dials
+    When ridrs restarted
+    And I reload the UI
+    And I press "Settings"
+    And I open the tab "HUD"
+    Then the top HUD metric row is hidden
+    When I press "Edit Top centre"
+    Then the HUD editor has 3 empty positions
+    When I choose "heartRate" for the HUD field "Middle"
+    Then the top HUD positions are "empty, heartRate, empty"
+    When I press "Add metric"
+    Then the top HUD positions are "time, heartRate, empty"
+    When I press "Reset HUD"
+    Then the top HUD positions are "time, distance, speed"
+
+  Scenario: Clearing all five readings hides the metric row in a free ride
+    When I press "Edit Top centre"
+    And I press "Add metric"
+    And I press "Add metric"
+    And I press "Remove Heart rate"
+    And I press "Remove Speed"
+    And I press "Remove Time"
+    And I press "Remove Power"
+    And I press "Remove Distance"
+    Then the top HUD metric row is hidden
+    And the HUD editor has 5 empty positions
+    When I press Back
+    And I start a free ride
+    Then the top HUD metric row is hidden
+
+  Scenario: A metric can move into a blank position without duplicating it
+    When I press "Edit Top centre"
+    And I press "Remove Distance"
+    And I choose "speed" for the HUD field "Middle"
+    Then the top HUD positions are "time, speed, empty"
+    When I choose "power" for the HUD field "Right"
+    Then the top HUD positions are "time, speed, power"
+    When I press Back
+    And I start a free ride
+    Then the top HUD positions are "time, speed, power"
 
   Scenario: Route distance can stand alone or be hidden without losing the map
     When I press "Edit Route"

@@ -600,13 +600,14 @@ function FactsPanel({ ctx, athlete, workout, preview = false, seconds, distance,
 
   // Keep the units clear of the next column on century rides and multi-hour sessions.
   const longReadout = (distance ?? 0) >= 99995 || (seconds ?? 0) >= 36000;
+  const metrics = hud.fields.filter((kind) => kind !== null);
   const count = hud.fields.length;
   const width = `clamp(${112 * count}px, ${26 * count / 3}vw, ${Math.round(392 * count / 3)}px)`;
   return (
     <section
       data-testid="ride-facts"
       data-hud-part="fields"
-      aria-label={hud.fields.map((kind) => text[kind]).join(', ')}
+      aria-label={metrics.map((kind) => text[kind]).join(', ') || undefined}
       style={{
         ...HUD_PANEL_GLASS,
         position: 'absolute',
@@ -628,18 +629,27 @@ function FactsPanel({ ctx, athlete, workout, preview = false, seconds, distance,
         <WorkoutProgressRing trailRef={workout.trailRef} progress={workout.step.progress}
           colour={stepColour(workout.step.percentFtp, athlete.powerZones)} />
       ) : null}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(93px, 1fr))',
-          rowGap: 8,
-          columnGap: 12,
-          fontSize: longReadout ? 'min(var(--ridrs-size-value), 1.4em)' : 'var(--ridrs-size-value)',
-          padding: '10px 16px',
-        }}
-      >
-        {hud.fields.map((kind) => <Fact key={kind} kind={kind} label={text[kind]} {...fact(kind)} />)}
-      </div>
+      {metrics.length > 0 && (
+        <div
+          data-hud-fields
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(93px, 1fr))',
+            rowGap: 8,
+            columnGap: 12,
+            fontSize: longReadout ? 'min(var(--ridrs-size-value), 1.4em)' : 'var(--ridrs-size-value)',
+            padding: '10px 16px',
+          }}
+        >
+          {hud.fields.map((kind, index) => kind === null ? (
+            // biome-ignore lint/suspicious/noArrayIndexKey: An empty cell belongs to this fixed position.
+            <div key={index} aria-hidden="true"
+              style={{ minHeight: 'calc(var(--ridrs-size-label) * 1.15 + 2px + 1.08em)' }} />
+          ) : (
+            <Fact key={kind} kind={kind} label={text[kind]} {...fact(kind)} />
+          ))}
+        </div>
+      )}
       <div data-testid="slot-hud-ftp-test" ref={test} />
       {children}
     </section>
