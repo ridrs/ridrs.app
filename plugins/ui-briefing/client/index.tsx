@@ -567,7 +567,6 @@ function Loaded({
   };
 
   const trainer = devices.find((device) => device.kind === 'trainer');
-  const heartRate = devices.find((device) => device.kind === 'heart-rate');
   const downloadable = offer && (offer.availability.state === 'fetchable' || offer.availability.state === 'failed');
   const recommended = qualities?.find((option) => option.recommended) ?? qualities?.[0];
   const fetchRoute = (key: string, option?: string) =>
@@ -651,23 +650,6 @@ function Loaded({
       setStreaming(undefined);
       ctx.logger.warn(`"${offer.id}" cannot be streamed`, error);
     });
-  };
-
-  const pair = (link: typeof trainer, label: string, pairLabel: string, kind: string) => {
-    const connected = link?.state === 'connected';
-    return (
-      <div className="br-row" data-testid={`briefing-${kind}`} data-connected={String(connected)}>
-        <span className="br-status" data-ok={String(connected)}>
-          <strong>{label}</strong>
-          <span>{connected ? text.connected(link?.deviceName ?? '') : text.notConnected}</span>
-        </span>
-        {connected || !ctx.hasScreen(SETUP) ? null : (
-          <button type="button" className={buttonClass('secondary', 'sm')} aria-label={pairLabel} onClick={() => ctx.navigate(SETUP)}>
-            {text.pair}
-          </button>
-        )}
-      </div>
-    );
   };
 
   const workoutName =
@@ -764,6 +746,45 @@ function Loaded({
                 <Icon name="download" />
               </button>
             ) : null}
+        {offer && !routeReady ? (
+          <div className="br-download">
+            <span>{text.routeNotReady}</span>
+            {downloadable && asked?.phase === 'reading' ? (
+              <span role="status">{text.readingQualities}</span>
+            ) : downloadable && asked?.phase === 'failed' ? (
+              <span className="br-choices">
+                <span role="alert">{text.qualitiesFailed(asked.reason)}</span>
+                <button ref={recommendedQuality} type="button" className={buttonClass('secondary', 'sm')} onClick={() => download(offer.id)}>
+                  {text.tryAgain}
+                </button>
+              </span>
+            ) : downloadable && qualities ? (
+              <div className="br-choices" role="group" aria-label={text.chooseQuality}>
+                {qualities.map((option) => (
+                  <button
+                    key={option.id}
+                    ref={option === recommended ? recommendedQuality : undefined}
+                    type="button"
+                    className={buttonClass('secondary', 'sm')}
+                    title={option.label}
+                    onClick={() => {
+                      setQuality(undefined);
+                      fetchRoute(offer.id, option.id);
+                    }}
+                  >
+                    {qualityName(option)}
+                  </button>
+                ))}
+              </div>
+            ) : downloadable ? (
+              <span className="br-choices">
+                <button type="button" className={buttonClass('secondary', 'sm')} aria-label={text.downloadRoute} onClick={() => download(offer.id)}>
+                  {text.download}
+                </button>
+              </span>
+            ) : null}
+          </div>
+        ) : null}
       </section>
 
       <section className="br-section" aria-label={text.workout} data-testid="briefing-workout">
@@ -836,53 +857,16 @@ function Loaded({
         <Icon name="chevron-left" />
         {text.back}
       </Button>
-      <section className="br-ready" aria-label={text.ready} data-testid="briefing-ready">
-        {pair(trainer, text.trainer, text.pairTrainer, 'trainer')}
-        {pair(heartRate, text.heartRate, text.pairHeartRate, 'heart-rate')}
-        {offer ? (
-          <div className="br-row" data-testid="briefing-route-ready" data-ready={String(routeReady)}>
-            <span className="br-status" data-ok={String(routeReady)}>
-              <strong>{text.route}</strong>
-              <span>{routeReady ? text.routeReady : text.routeNotReady}</span>
-            </span>
-            {downloadable && asked?.phase === 'reading' ? (
-              <span role="status">{text.readingQualities}</span>
-            ) : downloadable && asked?.phase === 'failed' ? (
-              <span className="br-choices">
-                <span role="alert">{text.qualitiesFailed(asked.reason)}</span>
-                <button ref={recommendedQuality} type="button" className={buttonClass('secondary', 'sm')} onClick={() => download(offer.id)}>
-                  {text.tryAgain}
-                </button>
-              </span>
-            ) : downloadable && qualities ? (
-              <div className="br-choices" role="group" aria-label={text.chooseQuality}>
-                {qualities.map((option) => (
-                  <button
-                    key={option.id}
-                    ref={option === recommended ? recommendedQuality : undefined}
-                    type="button"
-                    className={buttonClass('secondary', 'sm')}
-                    title={option.label}
-                    onClick={() => {
-                      setQuality(undefined);
-                      fetchRoute(offer.id, option.id);
-                    }}
-                  >
-                    {qualityName(option)}
-                  </button>
-                ))}
-              </div>
-            ) : downloadable ? (
-              <span className="br-choices">
-                <button type="button" className={buttonClass('secondary', 'sm')} aria-label={text.downloadRoute} onClick={() => download(offer.id)}>
-                  {text.download}
-                </button>
-              </span>
-            ) : null}
-          </div>
-        ) : null}
-      </section>
-
+      {trainer?.state !== 'connected' ? (
+        <div className="br-trainer">
+          <span>{text.trainerDisconnected}</span>
+          {ctx.hasScreen(SETUP) ? (
+            <Button size="sm" aria-label={text.connectTrainer} onClick={() => ctx.navigate(SETUP)}>
+              {text.connect}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
       <div className="pv-dialog-foot-end">
         <Button
           variant="primary"

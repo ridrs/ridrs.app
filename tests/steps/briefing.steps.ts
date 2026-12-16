@@ -91,17 +91,20 @@ Then('the briefing is a dialog over an inert menu', async function (this: RidrsW
   });
 });
 
-Then(
-  'the briefing shows the {word} as {string}',
-  async function (this: RidrsWorld, kind: string, state: string) {
-    await waitFor(() =>
-      assert.equal(
-        within(briefing(this)).getByTestId(`briefing-${kind}`).dataset.connected,
-        String(state === 'connected'),
-      ),
-    );
-  },
-);
+Then('the briefing footer contains only:', async function (this: RidrsWorld, table: DataTable) {
+  await waitFor(() => {
+    const footer = briefing(this).querySelector('footer');
+    assert.ok(footer);
+    assert.equal(plain(footer.textContent), table.raw()[0]?.join(''));
+  });
+});
+
+Then('the briefing offers the download in the route panel', async function (this: RidrsWorld) {
+  await waitFor(() => {
+    const route = within(briefing(this)).getByTestId('briefing-route');
+    assert.ok(within(route).getByRole('button', { name: 'Download route' }));
+  });
+});
 
 Then(
   'the briefing draws the route profile above the workout chart',

@@ -3,8 +3,8 @@ Feature: The briefing before every ride
   Every ride starts through the briefing (structured-workouts.md, section 11). It asks only for
   what the way in has not fixed: a route's "Go" fixes the route and asks for the workout (or none:
   a free ride on that route); a workout's "Ride" and the next workout fix the workout and ask for
-  the route (or a free ride without one). Today has no start of its own (ADR 0125). It shows a preview (route profile above workout chart), a summary, whether the trainer and
-  the heart rate band are paired, remembers the last choice, and starts the ride with the workout
+  the route (or a free ride without one). Today has no start of its own (ADR 0125). It shows a preview (route profile above workout chart), a summary and a hint when the trainer
+  is disconnected. It remembers the last choice, and starts the ride with the workout
   resolved with the athlete profile of now. The briefing is on the ride path: arrows, Enter and
   Back alone (AGENTS.md rule 12).
 
@@ -386,8 +386,9 @@ Feature: The briefing before every ride
     Then the briefing asks for the workout
     And the selection marks "No workout"
 
-  Scenario: Without paired devices the briefing offers Pair right there
-    Given the host has started
+  Scenario: The briefing footer offers only the missing trainer connection between Back and Start
+    Given a test device plugin "test-device"
+    And the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown
     When I press "Ride"
@@ -395,13 +396,20 @@ Feature: The briefing before every ride
     And I press "Go"
     And I press "No workout"
     And I press "Confirm"
-    Then the briefing shows the trainer as "not connected"
-    And the briefing shows the heart-rate as "not connected"
-    When I move the focus to "Pair trainer"
+    Then the briefing footer contains only:
+      | Back | Trainer not connected | Connect | Start Ride |
+    When I move the focus to "Connect trainer"
     And I press Enter
     Then the "setup" screen is shown in a dialog over the "briefing" screen
-    When I press Back
+    When "test-device" reports its "trainer" "KICKR CORE" as "connected"
+    And I press Back
     Then the "briefing" screen is shown
+    And the briefing shows the route "Short loop"
+    And the briefing footer contains only:
+      | Back | Start Ride |
+    When "test-device" reports its "trainer" "KICKR CORE" as "disconnected"
+    Then the briefing footer contains only:
+      | Back | Trainer not connected | Connect | Start Ride |
 
   Scenario: A route that is not on this device blocks the start and says so
     Given the host has started
@@ -416,6 +424,9 @@ Feature: The briefing before every ride
     And I press Enter
     And I press Enter
     Then the briefing says "The route is not on this device yet"
+    And the briefing offers the download in the route panel
+    And the briefing footer contains only:
+      | Back | Trainer not connected | Connect | Start Ride |
     And the start button of the briefing is disabled
 
   Scenario: A route offered in several qualities asks which before its download
@@ -464,8 +475,13 @@ Feature: The briefing before every ride
     And I press "Sweet Spot 3×12 fahren"
     Then the briefing says "Vor der Fahrt"
     And the page offers a "Zurück" button
+    When I press "Freie Fahrt"
+    And I press "Bestätigen"
+    Then the briefing footer contains only:
+      | Zurück | Trainer nicht verbunden | Verbinden | Fahrt starten |
+    And the page offers a "Trainer verbinden" button
 
-  Scenario: Paired devices are shown as ready
+  Scenario: A connected trainer leaves the briefing footer empty between Back and Start
     Given the briefing fixture devices are installed
     And the host has started
     And the main screen is 1400 px wide
@@ -476,6 +492,11 @@ Feature: The briefing before every ride
     And I press "Ride Sweet Spot 3×12"
     And I press "Free ride"
     And I press "Confirm"
-    Then the briefing shows the trainer as "connected"
-    And the briefing shows the heart-rate as "connected"
-    And the page offers no "Pair trainer" button
+    Then the briefing footer contains only:
+      | Back | Start Ride |
+    And the page offers no "Connect trainer" button
+    When I press "Change route"
+    And I press "Short loop"
+    And I press "Confirm"
+    Then the briefing footer contains only:
+      | Back | Start Ride |
