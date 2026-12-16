@@ -4,6 +4,7 @@ import {
   activityStateChangedEvent,
   activityStateSchema,
   type RideWorkout,
+  type RideWorld,
   recordingFooterSchema,
   recordingHeaderSchema,
 } from '@ridrs/contracts';
@@ -182,10 +183,9 @@ export function parseRideName(path: string): RideSummary | undefined {
   };
 }
 
-/** The last workout of the ride's activity states (rule 13: the recording keeps it). */
-function lastWorkout(text: string): RideWorkout | undefined {
+/** Read the sparse activity states without parsing the intervening sensor samples. */
+function* rideStates(text: string) {
   const needle = `"type":"${activityStateChangedEvent.id}"`;
-  let latest: RideWorkout | undefined;
   for (let at = text.indexOf(needle); at !== -1; at = text.indexOf(needle, at + needle.length)) {
     const start = text.lastIndexOf('\n', at) + 1;
     const end = text.indexOf('\n', at);
@@ -199,11 +199,20 @@ function lastWorkout(text: string): RideWorkout | undefined {
       continue;
     }
     const state = activityStateSchema.safeParse(record.envelope.payload);
-    if (state.success && state.data.state !== 'idle' && state.data.workout) {
-      latest = state.data.workout;
-    }
+    if (state.success && state.data.state !== 'idle') yield state.data;
   }
-  return latest;
+}
+
+/** All courses visited while running. Rejoining at a different distance is the same course. */
+export function worldsOfText(text: string): RideWorld[] {
+  const header = recordingHeaderSchema.parse(JSON.parse(text.split('\n', 1)[0] ?? ''));
+  const worlds = new Map<string, RideWorld>();
+  for (const state of rideStates(text)) {
+    if (state.state !== 'running' || state.sessionId !== header.sessionId || !state.world) continue;
+    const { landscape, route } = state.world;
+    worlds.set(JSON.stringify([landscape, route]), { landscape, ...(route ? { route } : {}) });
+  }
+  return [...worlds.values()];
 }
 
 /**
@@ -224,7 +233,8 @@ export function summaryOfText(text: string): RideSummary {
   } catch {
     footer = undefined;
   }
-  const workout = lastWorkout(text);
+  let workout: RideWorkout | undefined;
+  for (const state of rideStates(text)) if (state.workout) workout = state.workout;
   return {
     sessionId: header.sessionId,
     startedAt: header.startedAt,

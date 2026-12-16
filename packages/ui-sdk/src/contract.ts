@@ -139,8 +139,8 @@ export interface UiContext {
    * The handler registered last wins; without one, Back does nothing.
    */
   onBack(handler: () => void): Unsubscribe;
-  /** Switches the active screen; unknown paths are logged and ignored. */
-  navigate(path: string): void;
+  /** Switches the active screen. Optional item identifiers accompany this navigation only. */
+  navigate(path: string, params?: Readonly<Record<string, string>>): void;
   /**
    * Leaves the shown screen, as Back does by default: a screen in a dialog closes and gives the
    * page beneath it back; any other screen gives way to the first screen (Today).
@@ -158,8 +158,12 @@ export interface UiContext {
    * Called with the shown screen's id at once and after every navigation. With a screen shown in
    * an outlet, that is the screen in the outlet, not the screen around it. `page` is the screen
    * beneath a dialog while one is shown in a dialog (ADR 0071), else the shown screen itself.
+   * Only the destination screen receives the identifiers passed to navigate, including when
+   * it subscribes after mounting. The next navigation clears or replaces them.
    */
-  onNavigated(handler: (screen: string, page: string) => void): Unsubscribe;
+  onNavigated(
+    handler: (screen: string, page: string, params?: Readonly<Record<string, string>>) => void,
+  ): Unsubscribe;
   /**
    * Takes over the screens named in `options`: navigating to one of them while this screen is
    * shown mounts it into `container` and keeps this screen mounted around it. Elsewhere they are

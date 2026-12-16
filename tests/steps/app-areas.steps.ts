@@ -1167,3 +1167,19 @@ Then(
     });
   },
 );
+
+Then(
+  'the search result {string} reads {string}',
+  async function (this: RidrsWorld, name: string, text: string) {
+    const results = await within(ui(this)).findByTestId('search-results');
+    await waitFor(() =>
+      assert.ok(within(results).getByRole('button', { name }).textContent?.includes(text)),
+    );
+  },
+);
+
+When('I open the search result {string}', async function (this: RidrsWorld, name: string) {
+  const results = await within(ui(this)).findByTestId('search-results');
+  fireEvent.click(await within(results).findByRole('button', { name }));
+  await this.settle();
+});

@@ -36,6 +36,7 @@ export interface CatalogTrack {
   /** `track-<n>`. */
   readonly id: string;
   readonly title: string;
+  readonly country?: string;
   readonly description?: string;
   readonly distance: number;
   readonly ascent: number;

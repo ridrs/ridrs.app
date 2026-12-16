@@ -2,48 +2,15 @@
 
 import {
   type AthleteProfile,
-  athleteProfileState,
-  DEFAULT_PROVIDER,
-  dataSourceState,
-  type PlannedWorkout,
   type UiCapabilityInput,
   type Workout,
   workoutChartCapability,
 } from '@ridrs/contracts';
 import type { UiContext } from '@ridrs/ui-sdk';
-import { useStateEntries } from '@ridrs/ui-sdk/react';
+import { useAthleteProfile } from '@ridrs/ui-sdk/react';
 import { memo, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 
-type Chartable = Pick<PlannedWorkout, 'id' | 'name' | 'sport' | 'description' | 'steps'> & {
-  readonly workout?: Workout;
-};
-
-const made = new WeakMap<object, Workout | null>();
-
-/**
- * The canonical workout to draw: the library's whole workout where it has one, else the steps of
- * the entry. None without steps: nothing to draw. Remembered per object, so an unchanged
- * calendar costs nothing on the next render.
- */
-export function chartWorkout(item: Chartable): Workout | undefined {
-  const known = made.get(item);
-  if (known !== undefined) return known ?? undefined;
-  const workout =
-    item.workout ??
-    (item.steps.length === 0
-      ? null
-      : ({
-          format: 'ridrs-workout',
-          version: 1,
-          id: item.id,
-          name: item.name,
-          sport: item.sport,
-          source: { kind: 'provider' },
-          steps: item.steps,
-        } satisfies Workout));
-  made.set(item, workout);
-  return workout ?? undefined;
-}
+export { chartWorkout } from '@ridrs/workout';
 
 /** What colours and labels the chart: the athlete's FTP, thresholds and zones. */
 export type ChartAthlete = NonNullable<UiCapabilityInput<typeof workoutChartCapability>['athlete']>;
@@ -135,9 +102,7 @@ export const WorkoutChartSlot = memo(function WorkoutChartSlot({
 
 /** The athlete the charts colour by: the profile of the chosen source (ADR 0075). */
 export function useChartAthlete(ctx: UiContext): ChartAthlete | undefined {
-  const profiles = useStateEntries(ctx, athleteProfileState);
-  const chosen = useStateEntries(ctx, dataSourceState).get('athlete.profile')?.provider ?? DEFAULT_PROVIDER;
-  const profile = profiles.get(chosen)?.data;
+  const profile = useAthleteProfile(ctx);
   return useMemo(() => chartAthlete(profile), [profile]);
 }
 

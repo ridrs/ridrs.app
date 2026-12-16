@@ -27,6 +27,13 @@ export {
   readRecording,
 } from './reader.ts';
 export { type RecoveredRecording, recoverRecording } from './recovery.ts';
-export { parseRideName, type RideSummary, rideName, ridePath, summaryOfText } from './ride-name.ts';
+export {
+  parseRideName,
+  type RideSummary,
+  rideName,
+  ridePath,
+  summaryOfText,
+  worldsOfText,
+} from './ride-name.ts';
 export { buildConfigSnapshot } from './snapshot.ts';
 export { RecordingWriter, type SerializedEnvelope, serializeEnvelope } from './writer.ts';

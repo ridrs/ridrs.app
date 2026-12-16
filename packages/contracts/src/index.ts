@@ -778,6 +778,7 @@ export {
   trainingConnectService,
   trainingDisconnectService,
   trainingHistoryRemoveService,
+  trainingHistoryRoutesService,
   trainingHistoryState,
   trainingHistoryType,
   trainingLibraryLoadService,

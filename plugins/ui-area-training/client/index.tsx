@@ -4,13 +4,11 @@ import { AreaPage, iconStyle, PREVIEW_CSS, MenuEntry, reactComponent, Toggle, us
 import {
   DEFAULT_PROVIDER,
   type LibraryWorkout,
-  trainingLibraryLoadService,
-  trainingLibraryState,
   WORKOUT_FOCUSES,
 } from '@ridrs/contracts';
 import type { UiContext } from '@ridrs/ui-sdk';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
+import { useMessages, useWorkoutLibraries } from '@ridrs/ui-sdk/react';
 import { libraryEntryAtLength } from '@ridrs/workout';
 import {
   type CatalogueFilter,
@@ -273,24 +271,11 @@ const CreateWorkout = createContext<() => void>(() => undefined);
 
 function TrainingAreaView({ ctx }: { readonly ctx: UiContext }) {
   const text = useMessages(ctx, messages);
-  // The libraries of other providers are read when the area shows them, not at start (ADR 0078):
-  // a provider with a valid library answers without a request.
-  const libraryProviders = [...useStateEntries(ctx, trainingLibraryState).keys()]
-    .filter((provider) => provider !== DEFAULT_PROVIDER)
-    .sort()
-    .join(',');
-  useEffect(() => {
-    for (const key of libraryProviders.split(',').filter((provider) => provider !== '')) {
-      ctx
-        .call(trainingLibraryLoadService, { key })
-        .catch((error: unknown) => ctx.logger.warn(`The library of "${key}" could not be asked for: ${String(error)}`));
-    }
-  }, [ctx, libraryProviders]);
   const week = useWeek(ctx);
   const { setDrag } = week;
   const browse = useMessages(ctx, catalogueMessages);
   const athlete = useChartAthlete(ctx);
-  const libraries = useStateEntries(ctx, trainingLibraryState);
+  const libraries = useWorkoutLibraries(ctx);
   const [filter, setFilter] = useState<CatalogueFilter>({});
   const sources = useMemo(
     () =>
@@ -327,6 +312,12 @@ function TrainingAreaView({ ctx }: { readonly ctx: UiContext }) {
   const createWorkout = useCallback(() => setCreating(true), []);
   const returnTo = useRef<string | undefined>(undefined);
   const open = useCallback((request: DetailsRequest) => setOpened(request), []);
+  useEffect(() => ctx.onNavigated((screen, _, params) => {
+    if (screen !== 'training' || !params?.provider || !params.workoutId) return;
+    const { provider, workoutId } = params;
+    setCreating(false);
+    open({ subject: { kind: 'library', from: provider, workoutId }, focusKey: `library:${provider}:${workoutId}` });
+  }), [ctx, open]);
   const current = useRef<DetailsRequest | undefined>(undefined);
   current.current = opened;
   const close = useCallback(() => {

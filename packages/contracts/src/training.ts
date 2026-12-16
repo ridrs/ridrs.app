@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { z } from 'zod';
+import { rideWorldSchema } from './activity.ts';
 import { defineState } from './app-state.ts';
 import { defineDataType, providerIdSchema } from './data-sources.ts';
 import { defineService } from './services.ts';
@@ -223,6 +224,8 @@ export const completedWorkoutSchema = z
     trainingLoad: z.number().nonnegative().optional(),
     /** The id of the ridrs session the ride was recorded in, when the provider knows it. */
     externalId: z.string().min(1).optional(),
+    /** Worlds ridden, including changes of route. Missing until indexed, empty for a free ride. */
+    worlds: z.array(rideWorldSchema).optional(),
     /** The planned entry the ride rode, when the provider knows it: the calendar matches them by it. */
     planned: z
       .object({ provider: providerIdSchema, id: z.string().min(1) })
@@ -246,6 +249,12 @@ export const trainingHistoryType = defineDataType(
 
 /** Topic `training.history`, keyed by provider. */
 export const trainingHistoryState = trainingHistoryType.topic;
+
+/** Request the local route index. Results arrive in training.history without delaying startup. */
+export const trainingHistoryRoutesService = defineService('training.history.routes', {
+  request: z.object({}).strict(),
+  response: z.object({}).strict(),
+});
 
 export const trainingHistoryRemoveService = trainingHistoryType.writes.remove;
 

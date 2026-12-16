@@ -11,8 +11,7 @@ export interface Result {
 }
 
 /**
- * The search's own placeholder catalogue of the early alpha: the areas do not offer their content
- * to other plugins yet, so the names repeat theirs.
+ * Preview examples for a text search in an installation without the corresponding catalogues.
  */
 export const CATALOGUE: readonly Result[] = [
   { name: 'Alpine Loop', kind: 'route', screen: 'main', detail: '32 km · 840 m' },

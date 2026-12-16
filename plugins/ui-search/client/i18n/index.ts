@@ -5,3 +5,4 @@ import { de } from './de.ts';
 import { en, type Messages } from './en.ts';
 
 export const messages: Catalogs<Messages> = { en, de };
+export type { Messages };

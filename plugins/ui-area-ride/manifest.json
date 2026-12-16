@@ -42,7 +42,9 @@
       "app.language",
       "route.offer",
       "route.import",
-      "video.refinement"
+      "video.refinement",
+      "athlete.profile",
+      "data.source"
     ],
     "calls": [
       "route.download-options",

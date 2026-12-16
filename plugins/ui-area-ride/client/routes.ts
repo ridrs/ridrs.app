@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { offlineRoutes, type RouteOffer } from '@ridrs/contracts';
+import { type AthleteProfile, offlineRoutes, type RouteOffer } from '@ridrs/contracts';
+import { routeEstimator, hillyRoute } from '@ridrs/ride';
 import type { Messages } from './i18n/index.ts';
 
 export type Filter = 'flat' | 'hilly' | 'short' | 'favourites' | 'downloaded';
@@ -29,7 +30,6 @@ const KIND_ORDER: Readonly<Record<RouteOffer['kind'], number>> = { route: 0, wor
 export const kindName = (offer: RouteOffer, text: Messages): string =>
   offer.kind === 'video' ? text.video : offer.kind === 'route' ? text.gpxRoute : text.route;
 
-
 /** How many of a GPX route's videos are on the device, and whether the missing ones can be loaded. */
 export interface RouteVideos {
   readonly loaded: number;
@@ -54,9 +54,6 @@ export function routeVideos(offer: RouteOffer, offers: readonly RouteOffer[]): R
   };
 }
 
-/** m climbed per km from which a route counts as hilly. */
-const HILLY = 10;
-
 /** Whether a route was brought to this device: only such a route can be removed; a world's is always here. */
 export const isDownloaded = ({ availability }: RouteOffer): boolean =>
   availability.state === 'ready' && availability.removable === true && !availability.streamed;
@@ -67,9 +64,11 @@ export function filterRoutes(
   filters: readonly Filter[],
   favourites: readonly string[],
   offline = offlineRoutes(offers),
+  athlete?: AthleteProfile,
 ): RouteOffer[] {
+  const estimateRoute = routeEstimator(athlete);
   return offers.filter((offer) => {
-    const hilly = offer.distance > 0 && offer.ascent / (offer.distance / 1000) >= HILLY;
+    const hilly = hillyRoute(offer);
     return filters.every((filter) => {
       switch (filter) {
         case 'flat':
@@ -77,7 +76,7 @@ export function filterRoutes(
         case 'hilly':
           return hilly;
         case 'short':
-          return offer.duration !== undefined && offer.duration < 45 * 60;
+          return (estimateRoute(offer).seconds ?? Infinity) < 45 * 60;
         case 'favourites':
           return favourites.includes(offer.id);
         case 'downloaded':
@@ -123,7 +122,7 @@ export function describeRoute(offer: RouteOffer, text: Messages): string {
 
 /** How long a ride takes about, as the rider reads it: `about 2 h 53 min`, `about 44 min`. */
 export function formatDuration(seconds: number, text: Messages): string {
-  return text.about(Math.round(seconds / 60));
+  return text.about(Math.ceil(seconds / 60));
 }
 
 /** A download's size as the rider reads it: `11.2 GB`, `770 MB`. */

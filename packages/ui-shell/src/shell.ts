@@ -199,6 +199,7 @@ export function mountShell(
   let framed: Placed | undefined;
   let overlaid: Placed | undefined;
   const navigated = new Set<(screen: string, page: string) => void>();
+  let params: Readonly<Record<string, string>> | undefined;
   let announced: { readonly screen: string; readonly page: string } | undefined;
   let disposed = false;
   /** The page: the screen beneath a dialog, or the shown screen. */
@@ -345,21 +346,27 @@ export function mountShell(
         backHandlers.push(entryHandler);
         return own(() => backHandlers.splice(backHandlers.lastIndexOf(entryHandler), 1));
       },
-      navigate: (path) => {
+      navigate: (path, identifiers) => {
         // Deferred so a component may navigate from inside its own render or event handler.
-        queueMicrotask(() => navigate(path));
+        queueMicrotask(() => navigate(path, identifiers));
       },
       leave: () => {
         queueMicrotask(leave);
       },
       hasScreen: (path) => registry.screens.some((s) => s.id === path),
       onNavigated: (handler) => {
-        const entryHandler = (screen: string, page: string) => handler(screen, page);
+        const entryHandler = (screen: string, page: string) => {
+          if (params && 'id' in entry && sameScreen(entry, shownScreen())) {
+            handler(screen, page, params);
+          } else {
+            handler(screen, page);
+          }
+        };
         navigated.add(entryHandler);
         const shown = shownScreen();
         const page = pageScreen();
         if (shown && page) {
-          handler(shown.id, page.id);
+          entryHandler(shown.id, page.id);
         }
         return own(() => navigated.delete(entryHandler));
       },
@@ -775,7 +782,7 @@ export function mountShell(
     registry.screens.find((s) => s.id === initialScreen) ??
     [...registry.screens].sort((a, b) => a.id.localeCompare(b.id))[0];
 
-  function navigate(path: string): void {
+  function navigate(path: string, identifiers?: Readonly<Record<string, string>>): void {
     if (disposed || shownScreen()?.id === path) {
       return;
     }
@@ -784,6 +791,7 @@ export function mountShell(
       logger.warn(`Unknown screen "${path}"; staying on the current screen`);
       return;
     }
+    params = identifiers && Object.freeze({ ...identifiers });
     show(screen);
   }
 
@@ -793,6 +801,7 @@ export function mountShell(
       return;
     }
     if (over) {
+      params = undefined;
       over = undefined;
       syncFramed();
       announce();
@@ -833,6 +842,7 @@ export function mountShell(
         over = undefined;
         mountRoot(undefined);
       }
+      if (!current) params = undefined;
       show(current ?? defaultScreen());
     }
     for (const slot of [...slots]) {

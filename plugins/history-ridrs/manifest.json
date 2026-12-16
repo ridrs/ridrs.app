@@ -20,7 +20,8 @@
   },
   "services": {
     "provides": [
-      "training.history.remove"
+      "training.history.remove",
+      "training.history.routes"
     ]
   }
 }

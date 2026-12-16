@@ -2,7 +2,14 @@
 
 import type { RideWorkout } from '@ridrs/contracts';
 import { describe, expect, it } from 'vitest';
-import { parseRideName, type RideSummary, rideName, ridePath, summaryOfText } from './index.ts';
+import {
+  parseRideName,
+  type RideSummary,
+  rideName,
+  ridePath,
+  summaryOfText,
+  worldsOfText,
+} from './index.ts';
 
 const T0 = Date.UTC(2026, 10, 24, 10, 29, 8, 647);
 const SESSION = '295f70db9baaa0e0:activity-session:1795516148647:0';
@@ -173,4 +180,20 @@ describe('the summary of a recording', () => {
   it('rejects a text that is no recording', () => {
     expect(() => summaryOfText('{"kind":"snapshot"}\n')).toThrow();
   });
+});
+
+it('indexes each visited world once, ignoring entry distance and a preceding session', () => {
+  const world = { landscape: 'a/world', route: 'a/track' };
+  const running = { state: 'running', sessionId: SESSION, startedAt: T0, world };
+  expect(
+    worldsOfText(
+      text([
+        { ...running, sessionId: 'old', world: { landscape: 'a/old' } },
+        running,
+        { ...running, world: { ...world, entry: 500 } },
+        { ...running, world: { landscape: 'b/world' } },
+      ]),
+    ),
+  ).toEqual([world, { landscape: 'b/world' }]);
+  expect(() => worldsOfText('corrupt')).toThrow();
 });

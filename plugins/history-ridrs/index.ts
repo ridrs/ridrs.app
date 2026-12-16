@@ -23,6 +23,7 @@ import {
   ridePath,
   summaryOfText,
 } from '@ridrs/recording';
+import { provideRouteIndex } from './route-index.ts';
 
 /**
  * The rider's local date of a start, from the offset of the host the ride was recorded on: days
@@ -135,6 +136,7 @@ export default definePlugin({
     renaming = unnamed.length > 0;
     publish();
     watchRides(ctx, rides, files, add, publish);
+    provideRouteIndex(ctx, storage, files, rides, publish);
 
     // In the background: the start does not wait for the old recordings, one at a time.
     void (async () => {

@@ -41,7 +41,8 @@ import {
   userDocument,
 } from '@ridrs/ui-preview';
 import type { UiCapabilityHandle, UiContext } from '@ridrs/ui-sdk';
-import { useLanguage, useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
+import { routeEstimator } from '@ridrs/ride';
+import { useAthleteProfile, useLanguage, useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { z } from 'zod';
 import { openBriefing } from './briefing.ts';
@@ -275,9 +276,6 @@ function useRefinement(ctx: UiContext, id: string): VideoRefinement | undefined 
   useEffect(() => ctx.state.watch(videoRefinementState, ({ entries }) => setRefinement(entries.get(id))), [ctx, id]);
   return refinement;
 }
-
-const minutes = (offer: RouteOffer, text: Messages) =>
-  offer.duration === undefined ? undefined : formatDuration(offer.duration, text);
 
 /**
  * What a card says under the title: the route's length and climb, each by its icon. A route being
@@ -666,7 +664,8 @@ function RouteDetails({
   const refining = refinement?.status === 'waiting' || refinement?.status === 'refining';
   const refinable =
     (refinement?.status === 'skipped' && refinement.reason === CANCELLED) || refinement?.status === 'failed';
-  const duration = minutes(offer, text);
+  const { seconds, watts } = routeEstimator(useAthleteProfile(ctx))(offer);
+  const duration = seconds === undefined ? undefined : [formatDuration(seconds, text), watts && `${watts} W`].filter(Boolean).join(' · ');
   const level = offer.tags.level;
   return (
     <DetailPage
@@ -933,7 +932,7 @@ function RouteSections({
   // A video offered only for routes is no card of its own (ADR 0176).
   const listed = listedOffers(offers);
   const offline = offlineRoutes(offers);
-  const shown = filterRoutes(listed, state.filters, state.favourites, offline);
+  const shown = filterRoutes(listed, state.filters, state.favourites, offline, useAthleteProfile(ctx));
   const toggleFilter = (filter: Filter, on: boolean) =>
     change((s) => ({ ...s, filters: on ? [...s.filters, filter] : s.filters.filter((f) => f !== filter) }));
   const section = (title: string, kinds: readonly RouteOffer['kind'][], none: string) => {
@@ -1051,6 +1050,9 @@ function RideAreaView({ ctx }: { readonly ctx: UiContext }) {
   const text = useMessages(ctx, messages);
   const offers = useOffers(ctx);
   const { id, choice } = useOpened();
+  useEffect(() => ctx.onNavigated((screen, _, params) => {
+    if (screen === DETAILS && params?.route) setOpened({ id: params.route });
+  }), [ctx]);
   const { download, cancelChoice } = useDownload(ctx, false);
   const open = offers.find((offer) => offer.id === id);
   const close = () => {

@@ -31,7 +31,16 @@
       "publish": []
     },
     "state": [
-      "app.language"
+      "app.language",
+      "athlete.profile",
+      "data.source",
+      "route.offer",
+      "training.history",
+      "training.library"
+    ],
+    "calls": [
+      "training.library.load",
+      "training.history.routes"
     ]
   }
 }

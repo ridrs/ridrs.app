@@ -1187,6 +1187,9 @@ importers:
       '@ridrs/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@ridrs/ride':
+        specifier: workspace:*
+        version: link:../../packages/ride
       '@ridrs/ui-preview':
         specifier: workspace:*
         version: link:../../packages/ui-preview
@@ -1607,12 +1610,18 @@ importers:
       '@ridrs/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@ridrs/ride':
+        specifier: workspace:*
+        version: link:../../packages/ride
       '@ridrs/ui-preview':
         specifier: workspace:*
         version: link:../../packages/ui-preview
       '@ridrs/ui-sdk':
         specifier: workspace:*
         version: link:../../packages/ui-sdk
+      '@ridrs/workout':
+        specifier: workspace:*
+        version: link:../../packages/workout
       react:
         specifier: 19.3.1
         version: 19.3.1

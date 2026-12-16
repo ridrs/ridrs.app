@@ -191,7 +191,7 @@ export function trackOffers(
       ascent: track.ascent,
       ...(track.sparkline.length >= 2 ? { sparkline: [...track.sparkline] } : {}),
       climbs: track.climbs.map((climb) => ({ ...climb, category: climb.category as Category })),
-      tags: {},
+      tags: track.country ? { country: countryName(track.country) } : {},
       videos: {
         count: track.videos,
         share: Math.min(1, Math.max(0, track.video_share)),
