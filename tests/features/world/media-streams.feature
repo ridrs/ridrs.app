@@ -64,3 +64,8 @@ Feature: A video is streamed from a URL instead of downloaded
     Given a simulated video host serving long-test-pattern-dash.mp4 with the token "a"
     When the briefing prepares the stream from second 14
     Then the host served the samples around second 17
+
+  Scenario: The briefing asks the video worker for a short warm-up without starting playback
+    Given a simulated video host serving long-test-pattern-dash.mp4 with the token "a"
+    When the briefing asks the video worker to prepare the stream from second 14
+    Then the host served the samples around second 17

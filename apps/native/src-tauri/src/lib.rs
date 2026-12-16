@@ -160,6 +160,7 @@ pub fn run() {
             media::media_fetch_cancel,
             media::media_extract,
             media::media_stream_open,
+            media::media_stream_probe,
             media::media_stream_renew,
             media::media_stream_state,
             media::media_stream_close,

@@ -248,6 +248,25 @@ impl Streams {
         result
     }
 
+    /// Warm a new stream in the range cache. The caller only needs the rate, so no
+    /// video bytes are read back from disk or transferred to the WebView (ADR 0201).
+    /// Like read(), this waits for the network and runs on a blocking worker.
+    pub fn probe(&self, path: &str, bytes: u64) -> Result<u64, ReadError> {
+        let stream = self.get(path).ok_or(ReadError::Closed)?;
+        let limit = bytes.min(stream.inner.lock().unwrap().source.size);
+        let began = Instant::now();
+        let mut received = 0;
+        while received < limit {
+            // A small first range lets a slow connection finish its sample early.
+            let chunk: u64 = (if received == 0 { 2 } else { 8 }) * 1024 * 1024;
+            received = stream.ensure_cached(received, chunk.min(limit - received), 0)?;
+            if began.elapsed() >= Duration::from_secs(4) {
+                break;
+            }
+        }
+        Ok((received as f64 / began.elapsed().as_secs_f64().max(0.001)) as u64)
+    }
+
     /// Copy in bounded blocks beside the destination (which can be on a share). A sparse
     /// file's length says nothing about completeness. The same range reader as playback
     /// waits for in-flight bytes and fetches only gaps, including after cancellation.
@@ -451,7 +470,8 @@ impl Stream {
         (self.on_change)(&state);
     }
 
-    fn read(self: &Arc<Self>, start: u64, length: u64, read_ahead: u64) -> Result<Vec<u8>, ReadError> {
+    /// Wait for the requested range and return its exclusive end, clipped to the file.
+    fn ensure_cached(self: &Arc<Self>, start: u64, length: u64, read_ahead: u64) -> Result<u64, ReadError> {
         let deadline = Instant::now() + self.settings.read_timeout;
         let mut inner = self.inner.lock().unwrap();
         let size = inner.source.size;
@@ -487,7 +507,11 @@ impl Stream {
         if read_ahead > 0 && end < size {
             self.set_window(&mut inner, end..end.saturating_add(read_ahead).min(size));
         }
-        drop(inner);
+        Ok(end)
+    }
+
+    fn read(self: &Arc<Self>, start: u64, length: u64, read_ahead: u64) -> Result<Vec<u8>, ReadError> {
+        let end = self.ensure_cached(start, length, read_ahead)?;
         let mut body = vec![0; end.saturating_sub(start) as usize];
         let mut file = self.file.lock().unwrap();
         file.seek(SeekFrom::Start(start))
@@ -892,6 +916,21 @@ pub(crate) mod tests {
             assert!(Instant::now() < until, "not within 5 s");
             std::thread::sleep(Duration::from_millis(10));
         }
+    }
+
+    #[test]
+    fn the_opening_probe_returns_a_rate_and_leaves_the_bytes_for_playback() {
+        let (dir, server) = (tempfile::tempdir().unwrap(), server());
+        let url = serve(server.clone());
+        let streams = streams();
+        streams.open(PATH, &dir.path().join("cache"), source(&url, "a"), |_| {}).unwrap();
+        assert!(streams.probe(PATH, 64_000).unwrap() > 0);
+        assert_eq!(streams.state(PATH).unwrap().cached, 64_000);
+        let before = requests(&server).len();
+        assert_eq!(streams.read(PATH, 0, 1000, 0).unwrap(), data()[..1000]);
+        assert_eq!(requests(&server).len(), before);
+        streams.close(PATH);
+        assert_eq!(streams.probe(PATH, 64_000), Err(ReadError::Closed));
     }
 
     #[test]

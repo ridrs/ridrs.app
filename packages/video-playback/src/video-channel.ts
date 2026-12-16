@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { warmVideo } from './prepare-video.ts';
 import type { ContentLight, MasteringDisplay, VideoColour } from './video-index.ts';
 import type { SampleReader, VideoSample, VideoSource } from './video-source.ts';
 
@@ -25,6 +26,7 @@ export interface ReadAheadState {
 }
 
 type Request =
+  | { readonly kind: 'prepare'; readonly url: string; readonly start: number }
   | { readonly kind: 'open'; readonly url: string }
   | { readonly kind: 'keyframe'; readonly id: number; readonly time: number }
   | { readonly kind: 'samples'; readonly reader: number; readonly keyframe: number }
@@ -42,6 +44,7 @@ interface Opened {
 }
 
 type Reply =
+  | { readonly kind: 'prepared' }
   | { readonly kind: 'opened'; readonly video: Opened }
   | { readonly kind: 'failed'; readonly message: string }
   | { readonly kind: 'keyframe'; readonly id: number; readonly keyframe: number }
@@ -73,6 +76,12 @@ export function serveVideo(
     port.postMessage(message, transfer);
   port.onmessage = ({ data }: MessageEvent<Request>) => {
     switch (data.kind) {
+      case 'prepare':
+        warmVideo(data.url, data.start).then(
+          () => reply({ kind: 'prepared' }),
+          (error: unknown) => reply({ kind: 'failed', message: messageOf(error) }),
+        );
+        return;
       case 'open': {
         video = open(data.url);
         video.then(
@@ -146,6 +155,31 @@ export function serveVideo(
         return;
     }
   };
+}
+
+/** Warm the native cache in the worker. Only completion or failure crosses back. */
+export async function prepareRemoteVideo(
+  port: Port,
+  url: string,
+  start: number,
+  signal?: AbortSignal,
+): Promise<void> {
+  if (signal?.aborted) return;
+  let stop: () => void = () => undefined;
+  try {
+    await new Promise<void>((resolve, reject) => {
+      stop = resolve;
+      signal?.addEventListener('abort', stop, { once: true });
+      port.onmessage = ({ data }: MessageEvent<Reply>) => {
+        if (data.kind === 'prepared') resolve();
+        if (data.kind === 'failed') reject(new Error(data.message));
+      };
+      port.postMessage({ kind: 'prepare', url, start } satisfies Request);
+    });
+  } finally {
+    port.onmessage = null;
+    signal?.removeEventListener('abort', stop);
+  }
 }
 
 /** A video read in a worker, for the render thread; `readAhead` is what the worker said last. */
@@ -233,6 +267,7 @@ export function openRemoteVideo(
         rejectOpen(new Error(data.message));
         return;
       }
+      if (data.kind === 'prepared') return;
       const waiting = pending.get(data.id);
       pending.delete(data.id);
       if (data.kind === 'error') {

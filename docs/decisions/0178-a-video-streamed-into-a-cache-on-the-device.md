@@ -117,4 +117,6 @@ A plugin that streams a video at a path needs nothing else: `url(path)` serves i
 
 ## Follow-up
 
+[ADR 0201](0201-background-stream-preparation.md) changes item 9. Go opens the briefing while the videos connect. Start Ride waits for the selected route itself.
+
 [ADR 0185](0185-stream-quality-and-offline-routes.md) covers reading the first seconds of each video in the briefing, connection notices, quality changes, permanent copies of cached videos and offline routes.

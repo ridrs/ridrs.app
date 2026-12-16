@@ -217,6 +217,7 @@ How the decisions fit together, phase by phase and workstream by workstream: [ho
 | 0198 | [Keep the settings frame when editing the HUD](0198-hud-settings-frame.md) | proposed |
 | 0199 | [A daily landscape on Ride](0199-daily-ride-landscape.md) | proposed |
 | 0200 | [Trainer connection in the briefing footer](0200-briefing-footer.md) | proposed |
+| 0201 | [Open the briefing while streams connect](0201-background-stream-preparation.md) | proposed |
 | 0202 | [FTP and cadence in the HUD](0202-ftp-and-cadence-in-the-hud.md) | proposed |
 
 ★ The number is used twice; see above.

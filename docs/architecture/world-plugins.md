@@ -108,6 +108,8 @@ The accepted windows are inputs: a recording keeps them and a replay injects the
 
 ## Streamed video and offline copies
 
+[Go opens the briefing immediately](../decisions/0201-background-stream-preparation.md). The route source publishes pending streams while the downloader looks up their formats. A GPX can start with videos still loading. The native stream measures the opening transfer in its range cache and returns a rate. The video worker prepares the first playable seconds without sending samples to the UI.
+
 The briefing and both video worlds share the range reader in `@ridrs/video-playback`. Scenic passes video start times and the downloader's stream health in `route.offer`. The worlds display the current video's notices. A health update keeps the decoder and terrain publisher alive. A different representation changes the media URL and the route world replaces the corresponding video window. The ride's odometer reference stays fixed.
 
 A save uses `storage.media.saveStream` and reports progress independently of the stream's availability. The media provider can also open a complete cache through `cachedStream` without a network connection. See [ADR 0185](../decisions/0185-stream-quality-and-offline-routes.md).

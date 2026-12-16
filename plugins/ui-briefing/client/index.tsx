@@ -601,12 +601,17 @@ function Loaded({
   // whose video is missing is ridden on the road in 3D.
   const videoKeys = offer?.videos?.offers ?? [];
   const videoAvailabilities = videoKeys.map((key) => offers.find(({ id }) => id === key)?.availability);
+  // Go may have already started the standalone stream or the GPX transfer.
+  const opening = offer?.streamable && (
+    (offer.availability.state === 'fetching' && (offer.stream !== undefined || offer.kind === 'route')) ||
+    (offer.availability.state === 'importing' && offer.stream !== undefined)
+  );
   const videoStates = videoAvailabilities.map((availability) => availability?.state);
   // Streamed videos (ADR 0178), or a streamed video chosen as the route: they need the internet.
   const streamed =
     (offer?.availability.state === 'ready' && offer.availability.streamed === true) ||
     videoAvailabilities.some((availability) => availability?.state === 'ready' && availability.streamed === true);
-  const { height, cached, health, saving, saveFailed, unavailable } = routeStreamInfo(offer, offers);
+  const { height, cached, connecting, health, saving, saveFailed, unavailable } = routeStreamInfo(offer, offers);
   const videoCount =
     videoKeys.length > 0
       ? {
@@ -626,12 +631,11 @@ function Loaded({
     );
   };
 
-  // Start streams what is missing where it can (ADR 0178): a route not on the device, or the videos
-  // a download left missing, and starts the ride once they are there. Download stays, to ride offline.
+  // Once its GPX is ready, the route world can pick up each video as it arrives.
   const streams =
     offer?.streamable === true && (downloadable === true || (routeReady && videoCount?.loadable === true));
   const [streaming, setStreaming] = useState<StreamStart>();
-  const streamState = streaming && offer ? streamStartState(offer.id, streaming, offers) : undefined;
+  const streamState = offer && streaming?.has(offer.id) ? streamStartState(offer.id, streaming, offers) : undefined;
   // biome-ignore lint/correctness/useExhaustiveDependencies: only the stream's state decides.
   useEffect(() => {
     if (streamState === 'ready') start();
@@ -641,15 +645,19 @@ function Loaded({
   // biome-ignore lint/correctness/useExhaustiveDependencies: the chosen route decides.
   useEffect(() => setStreaming(undefined), [offer?.id]);
   const startOrStream = () => {
-    if (!streams || !offer) {
+    if (streaming) return;
+    if (!offer || (!streams && !opening)) {
       start();
       return;
     }
-    setStreaming(streamStart(offer, offers));
+    if (!routeReady) setStreaming(streamStart(offer));
+    // Join the lookup Go already launched. Only Start Ride can request a ride.
+    if (opening) return;
     ctx.call(routeFetchService, { key: offer.id, stream: true }).catch((error: unknown) => {
       setStreaming(undefined);
       ctx.logger.warn(`"${offer.id}" cannot be streamed`, error);
     });
+    if (routeReady) start();
   };
 
   const workoutName =
@@ -718,7 +726,8 @@ function Loaded({
                 {saving !== undefined ? <span role="status">{Math.floor(saving * 100)} %</span> : null}
                 {saveFailed ? <span role="alert">{saveFailed}</span> : null}
                 {health ? <span role="status">{streamNotice(health, language)}</span> : null}
-                {offer.stream && !routeReady ? <span role="status">{offer.availability.state === 'failed' ? [text.streamFailed, offer.availability.reason].join(' · ') : text.connecting}</span> : null}
+                {connecting ? <span role="status">{text.connecting}</span> : null}
+                {offer.stream && offer.availability.state === 'failed' ? <span role="status">{[text.streamFailed, offer.availability.reason].join(' · ')}</span> : null}
               </p>
             ) : null}
             <div className="br-preview">{offer ? <RoutePreview ctx={ctx} offer={offer} /> : null}</div>
@@ -726,6 +735,7 @@ function Loaded({
               focus="change-route"
               title={routeName}
               onClick={() => {
+                setStreaming(undefined);
                 setEditing('route');
                 focusNext.current = 'pick-route';
               }}
@@ -824,6 +834,7 @@ function Loaded({
               focus="change-workout"
               title={workoutName}
               onClick={() => {
+                setStreaming(undefined);
                 setEditing('workout');
                 focusNext.current = 'pick-workout';
               }}
@@ -873,7 +884,7 @@ function Loaded({
           size="lg"
           data-focus="start"
           data-testid="briefing-start"
-          disabled={!(routeReady || streams || streaming) || loadingWorkout}
+          disabled={!(routeReady || streams || opening || streaming) || loadingWorkout}
           aria-busy={streaming ? true : undefined}
           onClick={startOrStream}
         >

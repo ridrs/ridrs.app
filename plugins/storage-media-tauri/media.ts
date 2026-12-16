@@ -65,6 +65,7 @@ export function createTauriMediaFiles(root: string): MediaFiles {
       changes.onmessage = onChange;
       await invoke('media_stream_open', { path: checked, source, onChange: changes });
       return {
+        probe: (bytes) => invoke<number>('media_stream_probe', { path: checked, bytes }),
         renew: (next: MediaStreamSource) => invoke<void>('media_stream_renew', { path: checked, source: next }),
         state: () => invoke<MediaStreamState>('media_stream_state', { path: checked }),
         close: () => invoke<void>('media_stream_close', { path: checked }),

@@ -402,6 +402,16 @@ fn streams_dir(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(places(app)?.device().join("streams"))
 }
 
+/// Measure the first ranges on a blocking worker, keeping the video bytes in the native cache.
+#[tauri::command]
+pub async fn media_stream_probe(app: AppHandle, path: String, bytes: u64) -> Result<u64, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        app.state::<Streams>().probe(&path, bytes).map_err(|e| format!("stream probe: {e:?}"))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// Gives the stream at `path` a new URL.
 #[tauri::command(async)]
 pub fn media_stream_renew(streams: State<'_, Streams>, path: String, source: StreamSource) -> Result<(), String> {

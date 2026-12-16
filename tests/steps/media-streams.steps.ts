@@ -9,6 +9,7 @@ import type { MediaFiles, MediaStream, MediaStreamSource } from '@ridrs/contract
 import { segmentIndexOf } from '../../packages/video-playback/src/fragment-index.ts';
 import { openReadAhead } from '../../packages/video-playback/src/open-read-ahead.ts';
 import { prepareVideo } from '../../packages/video-playback/src/open-video.ts';
+import * as channel from '../../packages/video-playback/src/video-channel.ts';
 import { createNodeMediaFiles } from '../../plugins/storage-media-node/media.ts';
 import {
   FRAGMENTED_TEST_PATTERN,
@@ -300,5 +301,25 @@ Then(
         return Number(from) <= sample && Number(to) >= sample;
       }),
     );
+  },
+);
+
+When(
+  'the briefing asks the video worker to prepare the stream from second {int}',
+  async function (this: RidrsWorld, time: number) {
+    const { port1, port2 } = new MessageChannel();
+    try {
+      channel.serveVideo(
+        port1 as unknown as channel.Port,
+        async () => {
+          throw new Error('The briefing started playback');
+        },
+        () => ({ bytesAhead: 0, held: 0 }),
+      );
+      await channel.prepareRemoteVideo(port2 as unknown as channel.Port, host(this).url('a'), time);
+    } finally {
+      port1.close();
+      port2.close();
+    }
   },
 );

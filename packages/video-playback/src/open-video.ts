@@ -1,10 +1,27 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { fragmentIndexOf, fragmentIndexStore, isFragmented } from './fragment-index.ts';
 import { openReadAhead } from './open-read-ahead.ts';
-import { openRemoteVideo, type Port, type RemoteVideo } from './video-channel.ts';
-import { httpRangeReader } from './video-index.ts';
-import { openVideo } from './video-source.ts';
+import { warmVideo } from './prepare-video.ts';
+import {
+  openRemoteVideo,
+  type Port,
+  prepareRemoteVideo,
+  type RemoteVideo,
+} from './video-channel.ts';
+
+function videoWorker() {
+  const worker = new Worker(new URL('./video-worker.ts', import.meta.url), {
+    type: 'module',
+    name: 'ridrs-video',
+  });
+  const failed = new Promise<never>((_, reject) => {
+    worker.addEventListener('error', (event) => {
+      worker.terminate();
+      reject(new Error(`The video worker failed: ${event.message}`));
+    });
+  });
+  return { worker, port: worker as unknown as Port, failed };
+}
 
 /**
  * Opens a route's video (or a refined stretch's) read far ahead in a worker of its own (plan
@@ -22,40 +39,23 @@ export async function openRouteVideo(url: string): Promise<RemoteVideo> {
       close: () => undefined,
     };
   }
-  const worker = new Worker(new URL('./video-worker.ts', import.meta.url), {
-    type: 'module',
-    name: 'ridrs-video',
-  });
-  const failed = new Promise<never>((_, reject) => {
-    worker.addEventListener('error', (event) => {
-      worker.terminate();
-      reject(new Error(`The video worker failed: ${event.message}`));
-    });
-  });
-  return Promise.race([
-    openRemoteVideo(worker as unknown as Port, url, () => worker.terminate()),
-    failed,
-  ]);
+  const { worker, port, failed } = videoWorker();
+  return Promise.race([openRemoteVideo(port, url, () => worker.terminate()), failed]);
 }
 
-/**
- * Readies a video before it is opened (ADR 0161): a fragmented MP4 gets its fragment index read
- * and kept. For a stream also warm the native range cache from the preceding keyframe through
- * the first five seconds of the stretch, without starting the ride's five-minute read-ahead.
- */
+/** A stream's sample reads and demuxing stay in a short-lived worker. Leaving the
+ * briefing stops its outstanding reads without waiting for a slow response. */
 export async function prepareVideo(
   url: string,
   start?: number,
   signal?: AbortSignal,
 ): Promise<void> {
-  const http = httpRangeReader(url);
-  const fragments = { read: http, store: fragmentIndexStore(), key: url };
-  if (await isFragmented(http)) await fragmentIndexOf(fragments, http.size());
-  if (start === undefined || signal?.aborted) return;
-  const video = await openVideo(http, http.size, { fragments });
-  const next = video.samplesFrom(await video.keyframeAt(start));
-  while (!signal?.aborted) {
-    const samples = await next();
-    if (samples.length === 0 || samples.some(({ time }) => time >= start + 5)) break;
+  if (signal?.aborted) return;
+  if (start === undefined || typeof Worker === 'undefined') return warmVideo(url, start, signal);
+  const { worker, port, failed } = videoWorker();
+  try {
+    await Promise.race([prepareRemoteVideo(port, url, start, signal), failed]);
+  } finally {
+    worker.terminate();
   }
 }

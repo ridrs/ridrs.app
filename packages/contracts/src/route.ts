@@ -221,6 +221,11 @@ export function routeStreamInfo(offer: RouteOffer | undefined, offers: readonly 
     return each?.stream?.saving ?? 0;
   });
   return {
+    connecting: videos.some(
+      (each) =>
+        each?.stream &&
+        (each.availability.state === 'fetching' || each.availability.state === 'importing'),
+    ),
     height: streams[0]?.height,
     health: streams.find(({ status }) => status)?.status,
     cached: streams.length > 0 && streams.every((info) => info.cached),
@@ -238,17 +243,16 @@ export function listedOffers<Offer extends Pick<RouteOffer, 'onlyInRoutes'>>(
 }
 
 /**
- * What Go waits for when it streams a route (ADR 0178): the availability, as it was when Go was
- * pressed, of the route if it is not on the device and of each of its missing videos that can be
- * streamed. A downloader says `fetching` only once it knows what it fetches, so a key counts as
- * done once it is `ready`, or once its availability changed and is no longer on its way.
+ * The availability at the time of a ride request. A new failure ends the wait, while
+ * the failure that led the rider to retry does not.
  */
 export type StreamStart = ReadonlyMap<string, RouteOffer['availability']>;
 
-/** The route and the videos Go streams before it goes on; empty where nothing is missing. */
+/** Start Ride needs the route itself. A direct start without a briefing can also wait
+ * for its videos by passing the available offers (ADR 0201). */
 export function streamStart(
   offer: RouteOffer,
-  offers: readonly Pick<RouteOffer, 'id' | 'availability' | 'streamable'>[],
+  offers: readonly Pick<RouteOffer, 'id' | 'availability' | 'streamable'>[] = [],
 ): StreamStart {
   const missing = new Map<string, RouteOffer['availability']>();
   if (offer.availability.state !== 'ready') missing.set(offer.id, offer.availability);

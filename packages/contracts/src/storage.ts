@@ -127,6 +127,8 @@ export interface MediaStreamState {
 
 /** A stream at a media path. */
 export interface MediaStream {
+  /** Warm the opening bytes in native storage and return the measured bytes per second. */
+  probe?(bytes: number): Promise<number>;
   /** Gives the stream a new URL of the same size; one of another size fails the stream. */
   renew(source: MediaStreamSource): Promise<void>;
   state(): Promise<MediaStreamState>;

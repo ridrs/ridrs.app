@@ -48,11 +48,11 @@ export default definePlugin({
     const streams = (id: string): boolean =>
       routes.get(id)?.streams?.(id) === true ||
       (videosOf.get(id) ?? []).some((video) => routes.get(video)?.streams?.(video) === true);
-    const show = (id: string) => {
+    const show = (id: string, initial?: RouteOffer['availability']) => {
       const offer = offers.get(id);
       const downloads = routes.get(id);
       if (offer && downloads) {
-        const availability = downloads.availability(id);
+        const availability = initial ?? downloads.availability(id);
         if (availability.state === 'fetchable') streaming.delete(id);
         if (availability.state === 'ready') {
           if (availability.streamed) streaming.add(id);
@@ -131,9 +131,18 @@ export default definePlugin({
         started.set(key, option === undefined ? {} : { option });
       }
       underWay.add(key);
+      // The downloader may spend seconds listing formats before its first progress event.
+      if (stream && (availability.state === 'fetchable' || availability.state === 'failed')) {
+        show(key, { state: 'fetching', received: 0, size: availability.size });
+      }
       downloads
         .fetch(key, option, stream)
-        .catch(failed)
+        .catch((error: unknown) => {
+          if (stream && 'size' in availability) {
+            show(key, { state: 'failed', reason: error instanceof Error ? error.message : String(error), size: availability.size });
+          }
+          failed(error);
+        })
         .finally(() => underWay.delete(key));
     };
     ctx.services.provide(routeFetchService, ({ key, option, stream }) => {

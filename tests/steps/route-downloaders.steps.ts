@@ -146,6 +146,7 @@ function testDownloader(
             return;
           }
           if (streams) {
+            if (stream && readings.get(world)?.held) await readings.get(world)?.held;
             const size = routes.find((route) => route.id === id)?.size ?? 1;
             states.set(
               id,
@@ -344,3 +345,7 @@ Then(
     await this.waitForIo(() => offerOf(this, id)?.videos?.starts?.[key] === time, key);
   },
 );
+
+Then('the test downloader received only one stream request', function (this: RidrsWorld) {
+  assert.equal(asked.get(this)?.filter((call) => call.stream).length, 1);
+});

@@ -120,19 +120,6 @@ function useImporters(ctx: UiContext): ReadonlyMap<string, RouteImport> {
 const reasonOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /**
- * Goes for a ride on the offer's route; only an offer on this device can be ridden. The route is
- * what this way in fixes: the briefing asks for the rest (the workout, the bicycle). Without a
- * briefing the ride starts at once.
- */
-function useGo(ctx: UiContext) {
-  return (offer: RouteOffer) => {
-    if (!openBriefing(ctx, { world: offer.world })) {
-      ctx.events.publish(activityStartRequestedEvent, { world: offer.world });
-    }
-  };
-}
-
-/**
  * The route's elevation profile through `ui.route-profile` (ADR 0083): the provider reads the
  * elevations itself. Its container is the one element of the place, so the card's backdrop sizes
  * it; the shell owns it while the provider draws. Without the provider nothing is drawn.
@@ -616,7 +603,7 @@ function RouteDetails({
 }: {
   readonly ctx: UiContext;
   readonly offer: RouteOffer;
-  /** Every offer: Go waits for the route's videos it streams. */
+  /** Every offer, including videos along the route. */
   readonly offers: readonly RouteOffer[];
   readonly onClose: () => void;
   readonly onDownload: Download;
@@ -626,7 +613,6 @@ function RouteDetails({
   readonly videos?: RouteVideos | undefined;
 }) {
   const text = useMessages(ctx, messages);
-  const go = useGo(ctx);
   const first = useRef<HTMLButtonElement>(null);
   const { availability, credits } = offer;
   // The first action of the current state, also when a download changes it under the rider, and
@@ -648,23 +634,25 @@ function RouteDetails({
     setRefusal(undefined);
     run().catch((error: unknown) => setRefusal(reasonOf(error)));
   };
-  // Go streams what is missing where it can (ADR 0178): a route not on the device, or the videos a
-  // download left missing, and goes on once they are there, as with a route on the device.
+  // Go opens the briefing immediately. Only hosts without a briefing go straight into a ride.
   const streams =
     offer.streamable === true && (fetchable || (availability.state === 'ready' && videos?.loadable === true));
+  const opening = offer.stream !== undefined && (availability.state === 'fetching' || availability.state === 'importing');
   const [streaming, setStreaming] = useState<StreamStart>();
   const streamState = streaming ? streamStartState(offer.id, streaming, offers) : undefined;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: only the stream's state decides.
+  const start = () => ctx.events.publish(activityStartRequestedEvent, { world: offer.world });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only the pending direct start decides.
   useEffect(() => {
-    if (streamState === 'ready') go(offer);
+    if (streamState === 'ready') start();
     if (streamState !== undefined && streamState !== 'waiting') setStreaming(undefined);
   }, [streamState]);
   const goOn = () => {
-    if (!streams) {
-      go(offer);
-      return;
+    if (streaming) return;
+    if (!openBriefing(ctx, { world: offer.world })) {
+      if (!streams && !opening) return start();
+      setStreaming(streamStart(offer, offers));
     }
-    setStreaming(streamStart(offer, offers));
+    if (!streams) return;
     call(() =>
       ctx.call(routeFetchService, { key: offer.id, stream: true }).catch((error: unknown) => {
         setStreaming(undefined);
@@ -709,9 +697,9 @@ function RouteDetails({
         </dl>
         {choosing ? null : (
         <div className="pv-row">
-          {availability.state === 'ready' || streams || streaming ? (
+          {availability.state === 'ready' || streams || opening || streaming ? (
             <button
-              ref={availability.state === 'fetching' ? undefined : first}
+              ref={availability.state === 'fetching' && !opening ? undefined : first}
               type="button"
               className="pv-button pv-primary"
               aria-busy={streaming ? true : undefined}
@@ -737,7 +725,7 @@ function RouteDetails({
               {text.download}
             </button>
           ) : null}
-          {availability.state === 'fetching' ? (
+          {availability.state === 'fetching' && !opening ? (
             <button
               ref={first}
               type="button"
