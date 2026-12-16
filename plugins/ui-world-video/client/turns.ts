@@ -86,8 +86,9 @@ export function useTurns(
         if (readied.has(key)) continue;
         try {
           await prepareVideo((await loadDownloadedRoute(key, files)).videoUrl);
+          if (!current) return;
           readied.add(key);
-          if (current) setReady(new Set(readied));
+          setReady(new Set(readied));
         } catch (error) {
           ctx.logger.warn(`The video "${key}" could not be readied to be turned onto`, error);
         }

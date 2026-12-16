@@ -11,6 +11,8 @@ export const TURNING = Object.freeze({
   showSeconds: 30,
   /** m ahead of a junction from which the choice holds. */
   lockMetres: 50,
+  /** A backward move of a track sample is a new approach. Ignore smaller presentation jitter. */
+  rewindMetres: 5,
 });
 
 /** A way at a junction onto another route, as the card shows it. */
@@ -27,7 +29,7 @@ export interface TurnOption {
   readonly length?: number;
 }
 
-/** "Straight on": staying on this route. */
+/** Stay on this video, even if its road bends. */
 export const STAY = 'stay';
 
 /** A choice on the card: an option's offer, or staying. */
@@ -39,6 +41,7 @@ export type JunctionCard =
       readonly phase: 'choosing' | 'locked';
       /** m along this route of the junction. */
       readonly at: number;
+      readonly staySide: TurnOption['side'];
       /** The ways in screen order, left to right, staying among them. */
       readonly choices: readonly Choice[];
       readonly options: ReadonlyMap<string, TurnOption>;
@@ -49,15 +52,17 @@ const ORDER = { left: 0, straight: 1, right: 2 } as const;
 
 /**
  * The card of the next junction ahead and the turn it asks for (ADR 0169): shown from
- * `TURNING.showMetres` m or `showSeconds` s ahead, whichever is more, with "Straight on" chosen;
+ * `TURNING.showMetres` m or `showSeconds` s ahead, whichever is more, with the current video chosen;
  * the choice holds from `lockMetres` m ahead; when the rider passes the junction, a choice other
  * than staying is the turn. Only options the `usable` test keeps are shown; a junction without
- * one shows no card. A junction is passed once, whatever happens to the list.
+ * one shows no card. A backward jump starts a new approach.
  */
 export class JunctionChoice {
   private junctions: readonly RouteJunction[] = [];
   private usable: (offer: string) => TurnOption | undefined = () => undefined;
   private reversals: readonly RouteReversal[] = [];
+  /** Used to distinguish a new approach from a few metres of presentation jitter. */
+  private furthest = 0;
   /** m along the route of the junction the rider passed last: those up to it are behind. */
   private passed = Number.NEGATIVE_INFINITY;
   /** The junction the card is of, and what is chosen there. */
@@ -93,7 +98,7 @@ export class JunctionChoice {
     if (this.current && this.shown.phase === 'choosing') this.current.chosen = choice;
   }
 
-  /** The rider left the card with Back: they ride straight on, and the card goes. */
+  /** The rider left the card with Back: they stay on this video, and the card goes. */
   dismiss(): void {
     if (this.current && this.shown.phase === 'choosing') {
       this.current.chosen = STAY;
@@ -111,6 +116,12 @@ export class JunctionChoice {
   ): { card: JunctionCard; turn?: TurnOption & { entry: number }; passed?: true } {
     let turn: (TurnOption & { entry: number }) | undefined;
     let passed = false;
+    if (this.furthest - distance >= TURNING.rewindMetres) {
+      this.current = undefined;
+      this.passed = Number.NEGATIVE_INFINITY;
+      this.furthest = distance;
+    }
+    this.furthest = Math.max(this.furthest, distance);
     if (this.current && distance >= this.current.at) {
       const { at, chosen } = this.current;
       const junction = this.junctions.find((j) => j.at === at);
@@ -119,45 +130,54 @@ export class JunctionChoice {
       if (option && entry !== undefined) turn = { ...option, entry };
       this.passed = at;
       this.current = undefined;
+      if (turn) {
+        this.shown = { phase: 'none' };
+        return { card: this.shown, turn, passed: true };
+      }
       passed = true;
     }
-    const next = this.junctions.find((j) => j.at > distance && j.at > this.passed);
-    const ahead = next ? next.at - distance : Number.POSITIVE_INFINITY;
     const showFrom = Math.max(TURNING.showMetres, speed * TURNING.showSeconds);
+    // Keep an active choice through changes of speed and readiness of earlier junctions.
+    const available = (j: RouteJunction) => j.options.some((o) => this.usable(o.offer));
+    const active = this.current && this.junctions.find((j) => j.at === this.current?.at && available(j));
+    const next = active ?? this.junctions.find((j) =>
+      j.at > distance && j.at > this.passed && j.at <= distance + showFrom && available(j),
+    );
+    const ahead = next ? next.at - distance : Number.POSITIVE_INFINITY;
     const options = new Map<string, TurnOption>();
     for (const option of next?.options ?? []) {
       const usable = this.usable(option.offer);
       // The side and what is left are this junction's.
       if (usable) options.set(option.offer, { ...usable, side: option.side, remaining: option.remaining });
     }
-    if (next && this.current?.at !== next.at) {
-      // A card shows once the junction is near and has an option; once shown, it stays to the junction.
-      this.current =
-        ahead <= showFrom && options.size > 0 ? { at: next.at, chosen: STAY, dismissed: false } : undefined;
-    }
-    if (!next || !this.current) {
+    if (!next) {
       this.current = undefined;
-      this.shown = { phase: 'none' };
-      return { card: this.shown, ...(turn ? { turn } : {}), ...(passed ? { passed: true as const } : {}) };
+      if (this.shown.phase !== 'none') this.shown = { phase: 'none' };
+      return { card: this.shown, ...(passed ? { passed: true as const } : {}) };
     }
+    if (this.current?.at !== next.at) this.current = { at: next.at, chosen: STAY, dismissed: false };
     const current = this.current;
     if (current.chosen !== STAY && !options.has(current.chosen)) current.chosen = STAY;
     const phase = ahead <= TURNING.lockMetres ? 'locked' : 'choosing';
-    if (current.dismissed || (phase === 'locked' && current.chosen === STAY && options.size === 0)) {
-      this.shown = { phase: 'none' };
+    if (current.dismissed) {
+      if (this.shown.phase !== 'none') this.shown = { phase: 'none' };
     } else {
-      const turns = [...options.values()].sort((a, b) => ORDER[a.side] - ORDER[b.side]);
-      const lefts = turns.filter((o) => o.side === 'left').map((o) => o.offer);
-      const rest = turns.filter((o) => o.side !== 'left').map((o) => o.offer);
-      const choices = phase === 'locked' ? [current.chosen] : [...lefts, STAY, ...rest];
+      const staySide = next.staySide;
+      const ways = [{ offer: STAY, side: staySide }, ...options.values()];
+      ways.sort((a, b) => ORDER[a.side] - ORDER[b.side]);
+      const choices = phase === 'locked' ? [current.chosen] : ways.map((way) => way.offer);
+      const old = this.shown;
       const same =
-        this.shown.phase === phase &&
-        this.shown.at === current.at &&
-        this.shown.chosen === current.chosen &&
-        this.shown.choices.join() === choices.join();
-      if (!same) this.shown = { phase, at: current.at, choices, options, chosen: current.chosen };
+        old.phase === phase && old.at === current.at && old.chosen === current.chosen &&
+        old.staySide === staySide && old.choices.length === choices.length &&
+        choices.every((id, i) => {
+          const a = old.options.get(id);
+          const b = options.get(id);
+          return old.choices[i] === id && a?.title === b?.title && a?.side === b?.side && a?.remaining === b?.remaining;
+        });
+      if (!same) this.shown = { phase, at: current.at, staySide, choices, options, chosen: current.chosen };
     }
-    return { card: this.shown, ...(turn ? { turn } : {}), ...(passed ? { passed: true as const } : {}) };
+    return { card: this.shown, ...(passed ? { passed: true as const } : {}) };
   }
 }
 

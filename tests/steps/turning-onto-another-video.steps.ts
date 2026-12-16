@@ -3,7 +3,7 @@
 // ADR 0169: the junction card of the video world (turning-onto-another-video.feature).
 
 import assert from 'node:assert/strict';
-import { Given, Then, When } from '@cucumber/cucumber';
+import { After, Given, Then, When } from '@cucumber/cucumber';
 import {
   activityStateChangedEvent,
   activityWorldRequestedEvent,
@@ -19,6 +19,7 @@ import {
 import type { RidrsWorld } from '../support/world.ts';
 
 interface Turning {
+  view?: { element: HTMLElement; close(): void };
   readonly choice: JunctionChoice;
   readonly options: Map<string, TurnOption>;
   readonly titles: Map<string, string>;
@@ -91,7 +92,7 @@ Given(
       });
       options.push({ offer, entry, side, remaining: 10_000 });
     }
-    t.junctions = [{ at, options }];
+    t.junctions = [{ at, staySide: 'straight', options }];
     turnings.set(this, t);
   },
 );
@@ -199,3 +200,158 @@ Then(
     assert.deepEqual(state?.world, { landscape, route, entry });
   },
 );
+
+Given(
+  'an earlier junction at {int} m has only an unavailable way',
+  function (this: RidrsWorld, at: number) {
+    turning(this).junctions.unshift({
+      at,
+      staySide: 'straight',
+      options: [{ offer: 'probe/unavailable', entry: 0, remaining: 1200, side: 'left' }],
+    });
+  },
+);
+
+Given(
+  'the current video continues right and {string} goes straight',
+  function (this: RidrsWorld, title: string) {
+    const t = turning(this);
+    const junction = t.junctions[0];
+    assert.ok(junction);
+    junction.staySide = 'right';
+    const option = junction.options.find((o) => o.offer === keyOf(title));
+    assert.ok(option);
+    option.side = 'straight';
+  },
+);
+
+Then(
+  'the lower left junction buttons show {string} pointing {string}',
+  async function (this: RidrsWorld, names: string, sides: string) {
+    const t = turning(this);
+    assert.ok(t.card.phase === 'choosing');
+    const { createElement } = await import('react');
+    const { createRoot } = await import('react-dom/client');
+    const { waitFor } = await import('@testing-library/dom');
+    const { VideoTurnControls } = await import(
+      '../../plugins/ui-world-video/client/junction-buttons.tsx'
+    );
+    const { en } = await import('../../plugins/ui-world-video/client/i18n/en.ts');
+    const element = document.body.appendChild(document.createElement('div'));
+    const root = createRoot(element);
+    t.view = {
+      element,
+      close: () => {
+        root.unmount();
+        element.remove();
+      },
+    };
+    root.render(
+      createElement(VideoTurnControls, {
+        card: t.card,
+        choice: t.choice,
+        title: 'Grimone',
+        text: en,
+        onBack: () => () => {},
+        roundTitle: 'Return road',
+        onTurn: () => assert.fail('Only activation turns the ride round'),
+      }),
+    );
+    await waitFor(() =>
+      assert.ok(element.querySelector('[data-ride-controls="bottom-left"] button:focus')),
+    );
+    const controls = element.querySelector<HTMLElement>('[data-ride-controls="bottom-left"]');
+    assert.ok(controls);
+    const style = getComputedStyle(controls);
+    assert.equal(style.position, 'absolute');
+    assert.equal(style.left, '16px');
+    assert.equal(style.bottom, '22px');
+    const buttons = [
+      ...element.querySelectorAll<HTMLButtonElement>('[data-testid="junction-card"] button'),
+    ];
+    assert.ok(element.querySelector('[data-testid="turn-round"]'));
+    assert.deepEqual(
+      buttons.map((b) => b.dataset.side),
+      sides.split(', '),
+    );
+    assert.deepEqual(
+      buttons.map((b) => b.dataset.route),
+      names.split(', '),
+    );
+    for (const button of buttons) {
+      assert.ok(button.getAttribute('aria-label')?.includes(button.dataset.route ?? ''));
+      assert.equal(getComputedStyle(button).borderRadius, '50%');
+      assert.equal(getComputedStyle(button).width, '44px');
+      assert.equal(getComputedStyle(button).height, '44px');
+    }
+  },
+);
+
+Then('the focused junction button is {string}', function (this: RidrsWorld, title: string) {
+  assert.equal(
+    turning(this).view?.element.querySelector<HTMLElement>('button:focus')?.dataset.route,
+    title,
+  );
+});
+
+When(
+  'the rider focuses the junction button for {string}',
+  function (this: RidrsWorld, title: string) {
+    const button = turning(this).view?.element.querySelector<HTMLButtonElement>(
+      `button[data-route="${title}"]`,
+    );
+    assert.ok(button);
+    button.focus();
+  },
+);
+
+function controlsOf(world: RidrsWorld) {
+  const element = turning(world).view?.element;
+  assert.ok(element);
+  return element;
+}
+
+Then('the turn controls show only arrows', async function (this: RidrsWorld) {
+  const { waitFor } = await import('@testing-library/dom');
+  const controls = controlsOf(this);
+  await waitFor(() => {
+    assert.ok(!controls.querySelector('[role="tooltip"]'));
+    const content = controls.cloneNode(true) as HTMLElement;
+    for (const style of content.querySelectorAll('style')) style.remove();
+    assert.equal(content.textContent.trim(), '');
+    for (const button of controls.querySelectorAll('button'))
+      assert.ok(button.querySelector('svg'));
+  });
+});
+
+Then(
+  'the only turn tooltip shows {string} and {string}',
+  async function (this: RidrsWorld, name: string, detail: string) {
+    const { waitFor } = await import('@testing-library/dom');
+    const controls = controlsOf(this);
+    await waitFor(() => {
+      const tips = controls.querySelectorAll('[role="tooltip"]');
+      assert.equal(tips.length, 1);
+      assert.ok(tips[0]);
+      assert.ok(tips[0].textContent.includes(name));
+      assert.equal(tips[0].querySelector('small')?.textContent, detail);
+      assert.equal(getComputedStyle(tips[0]).position, 'absolute');
+    });
+  },
+);
+
+When('the rider clicks the current video arrow', function (this: RidrsWorld) {
+  controlsOf(this).querySelector<HTMLButtonElement>('[data-testid="junction-stay"]')?.click();
+});
+
+When('the rider focuses the U-turn arrow', function (this: RidrsWorld) {
+  controlsOf(this).querySelector<HTMLButtonElement>('[data-testid="turn-round"]')?.focus();
+});
+
+When('the rider leaves the turn controls', function (this: RidrsWorld) {
+  controlsOf(this).querySelector<HTMLButtonElement>('button:focus')?.blur();
+});
+
+After({ tags: '@ui' }, function (this: RidrsWorld) {
+  turnings.get(this)?.view?.close();
+});

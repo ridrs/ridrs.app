@@ -46,7 +46,7 @@ function HudView({ ctx }: { readonly ctx: UiContext }) {
           position: 'absolute',
           left: 16,
           right: 16,
-          bottom: 16,
+          bottom: 'var(--ridrs-hud-inset-bottom-left, 16px)',
           display: 'flex',
           // Widgets that do not fit wrap upwards, keeping the first ones in the bottom row.
           flexWrap: 'wrap-reverse',

@@ -221,5 +221,6 @@ How the decisions fit together, phase by phase and workstream by workstream: [ho
 | 0202 | [FTP and cadence in the HUD](0202-ftp-and-cadence-in-the-hud.md) | proposed |
 | 0203 | [Edit the HUD in the settings tab panel](0203-hud-settings-panel.md) | proposed |
 | 0204 | [Search the live catalogues by training time](0204-search-by-training-time.md) | proposed |
+| 0205 | [Directions and controls at video junctions](0205-video-junction-directions.md) | proposed |
 
 ★ The number is used twice; see above.

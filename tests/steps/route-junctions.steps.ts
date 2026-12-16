@@ -193,7 +193,7 @@ When(
 );
 
 Then(
-  'the route {string} has a junction at {int} m onto {string} leaving to the {word}, joined at {int} m',
+  'the route {string} has a junction at {int} m onto {string} leaving (to the ){word}, joined at {int} m',
   async function (
     this: RidrsWorld,
     key: string,
@@ -257,5 +257,31 @@ Then(
       () => junctionsOf(this, key) !== undefined && roundEntry(this, key, at) === undefined,
       `"${key}" not to be turned round at ${at} m, not ${JSON.stringify(junctionsOf(this, key)?.reversals)}`,
     );
+  },
+);
+
+Given(
+  'the probe source has the video route {string} turning left after {int} m east',
+  function (this: RidrsWorld, id: string, east: number) {
+    const probe = probeOf(this);
+    const offer = writeRoute(
+      probe,
+      id,
+      [0, 0],
+      [east, 2000],
+      gpxThrough([
+        [0, 0],
+        [east, 0],
+        [east, 2000],
+      ]),
+    );
+    probe.offers.set(offer.id, offer);
+  },
+);
+
+Then(
+  'staying on {string} at the junction points {word}',
+  function (this: RidrsWorld, key: string, side: string) {
+    assert.equal(junctionsOf(this, key)?.junctions[0]?.staySide, side);
   },
 );

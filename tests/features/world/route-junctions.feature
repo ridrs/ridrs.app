@@ -91,3 +91,11 @@ Feature: Every video route on the device knows where others can be turned onto
     Then at 1500 m the route "probe-routes/pass" can be turned round onto "probe-routes/pass", joined at 4505 m
     And at 4005 m the route "probe-routes/pass" can be turned round onto "probe-routes/pass", joined at 2000 m
     But at 2950 m the route "probe-routes/pass" cannot be turned round
+
+  Scenario: Staying turns left while another video continues straight
+    Given the probe source has the video route "bend" turning left after 2000 m east
+    And the probe source has the video route "east" from 0 m east 0 m north to 4000 m east 0 m north
+    When the host has started
+    Then the route "probe-routes/bend" has a junction at 2000 m onto "probe-routes/east" leaving straight, joined at 2000 m
+    And staying on "probe-routes/bend" at the junction points left
+    And staying on "probe-routes/east" at the junction points straight

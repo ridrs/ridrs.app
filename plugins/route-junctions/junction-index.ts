@@ -24,11 +24,12 @@ export const VIDEO_LANDSCAPE = 'ui-world-video/landscape';
 export const INDEX_FILE = 'videos/route-junctions.json';
 
 /** Changes when junctions are found differently: a stored index of another version is found again. */
-export const INDEX_VERSION = 3;
+export const INDEX_VERSION = 4;
 
 const junctionSchema = z
   .object({
     at: z.number(),
+    staySide: z.enum(['left', 'right', 'straight']),
     options: z.array(
       z.object({ route: z.string(), entry: z.number(), side: z.enum(['left', 'right', 'straight']), remaining: z.number() }).strict(),
     ),
@@ -80,8 +81,9 @@ async function sha256(bytes: Uint8Array): Promise<string> {
 }
 
 const toContract = (junctions: readonly Junction[]): RouteJunction[] =>
-  junctions.map(({ at, options }) => ({
+  junctions.map(({ at, staySide, options }) => ({
     at,
+    staySide,
     options: options.map(({ route, entry, side, remaining }) => ({ offer: route, entry, side, remaining })),
   }));
 
@@ -219,7 +221,7 @@ export class JunctionIndex {
       } else {
         // Options onto routes that are gone or changed leave; changed and new routes are looked for.
         const still = kept
-          .map(({ at, options }) => ({ at, options: options.filter((o) => loaded.has(o.route) && !fresh.has(o.route)) }))
+          .map(({ at, staySide, options }) => ({ at, staySide, options: options.filter((o) => loaded.has(o.route) && !fresh.has(o.route)) }))
           .filter(({ options }) => options.length > 0);
         const added = fresh.size > 0 ? findJunctions(track, others(offer, fresh)) : [];
         junctions[offer] = added.length > 0 ? mergeJunctions([...still, ...added]) : still;

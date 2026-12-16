@@ -74,6 +74,16 @@ describe('findJunctions', () => {
     );
   });
 
+  it('reads both exits from the approach even with offset camera tracks', () => {
+    for (const sign of [-1, 1]) {
+      const bend = track([0, 0], [2000, 0], [2000, 2000 * sign]);
+      const through = track([0, 4], [4000, 4]);
+      const [fork] = findJunctions(bend, [{ id: 'through', track: through }]);
+      expect(fork?.staySide).toBe(sign > 0 ? 'left' : 'right');
+      expect(fork?.options[0]?.side).toBe('straight');
+    }
+  });
+
   it('offers a route that starts on this one', () => {
     const from = track([2000, 0], [2000, 3000]);
     const junctions = findJunctions(east, [{ id: 'from', track: from }]);

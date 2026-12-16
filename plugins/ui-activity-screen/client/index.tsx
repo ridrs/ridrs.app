@@ -55,6 +55,13 @@ const HUD_INSET_BOTTOM_RIGHT = BUTTON_BOTTOM + BUTTON_SIZE + BUTTON_GAP;
  * over a picture: a round glass with a light edge, the icon in the colour of the text.
  */
 const CONTROLS_CSS = `
+/* Reserve a single line above the arrows so opening a tooltip never shifts the HUD. */
+.as-landscape:has([data-ride-controls="bottom-left"]) ~ .as-hud {
+  --ridrs-hud-inset-bottom-left: 120px;
+}
+@media (max-width: 1359px) {
+  .as-hud { --ridrs-hud-inset-bottom-center: var(--ridrs-hud-inset-bottom-left, var(--ridrs-hud-inset-bottom)); }
+}
 /*
  * The window's title bar over the ride, drawn like the Mac's own: a flat, nearly transparent
  * material a little darker than the landscape, with a hairline below. In fullscreen it has no
@@ -395,9 +402,15 @@ function ActivityScreenView({ ctx }: { readonly ctx: UiContext }) {
         onPress={onFinish}
       />
       <div
+        className="as-landscape"
         data-testid="slot-activity-landscape"
         ref={landscape}
-        style={{ position: 'absolute', inset: 0, zIndex: Z_LANDSCAPE }}
+        style={{
+          position: 'absolute',
+          inset: 0,
+          zIndex: Z_LANDSCAPE,
+          '--ridrs-ride-controls-right': `${row.pause + BUTTON_SIZE + BUTTON_GAP}px`,
+        } as CSSProperties}
       />
       <div
         data-testid="activity-title-bar"
@@ -406,6 +419,7 @@ function ActivityScreenView({ ctx }: { readonly ctx: UiContext }) {
         style={{ height: 'var(--ridrs-title-bar, 0px)', pointerEvents: 'none', zIndex: Z_TITLE_BAR }}
       />
       <div
+        className="as-hud"
         data-testid="slot-activity-hud"
         ref={hud}
         style={

@@ -27,7 +27,7 @@ export const JUNCTION = Object.freeze({
   endMargin: 200,
   /** m within which junctions become one. */
   merge: 50,
-  /** m after the fork where the other track's side is read. */
+  /** m before and after the fork where approach and exit headings are read. */
   sideAhead: 50,
   /** Degrees within which the other track leaves straight ahead. */
   straight: 20,
@@ -57,6 +57,7 @@ export interface JunctionOption {
 /** A place on this route (`at`, m along it) where other routes can be turned onto. */
 export interface Junction {
   readonly at: number;
+  readonly staySide: JunctionSide;
   readonly options: readonly JunctionOption[];
 }
 
@@ -195,11 +196,13 @@ function longestStretch(
   return longest;
 }
 
+/** Compare the approach with each exit separately. The centred heading at the fork
+ * already includes the bend of the current route. Sample clear of that bend on both sides. */
 function sideOf(a: Samples, i: number, b: Samples, j: number): JunctionSide {
-  const ahead = Math.min(b.length - 1, j + Math.round(JUNCTION.sideAhead / JUNCTION.spacing));
-  const dx = (b.x[ahead] ?? 0) - (a.x[i] ?? 0);
-  const dy = (b.y[ahead] ?? 0) - (a.y[i] ?? 0);
-  const angle = degrees(turn(a.heading[i] ?? 0, Math.atan2(dy, dx)));
+  const offset = Math.round(JUNCTION.sideAhead / JUNCTION.spacing);
+  const approach = a.heading[Math.max(0, i - offset)] ?? 0;
+  const exit = b.heading[Math.min(b.length - 1, j + offset)] ?? 0;
+  const angle = degrees(turn(approach, exit));
   if (Math.abs(angle) <= JUNCTION.straight) return 'straight';
   return angle > 0 ? 'left' : 'right';
 }
@@ -211,7 +214,7 @@ function junctionsWith(
   aLength: number,
   other: OtherRoute,
   b: Samples,
-): { at: number; option: JunctionOption }[] {
+): Junction[] {
   const { spacing, near, startNear, shared, opposite, sharedMin, minRemaining, endMargin } =
     JUNCTION;
   const grid = new Grid(b, Math.max(near, startNear) * 2);
@@ -222,8 +225,8 @@ function junctionsWith(
     const { j, distance } = grid.nearest(a.x[i] ?? 0, a.y[i] ?? 0, within);
     meetings.push(j < 0 ? undefined : { i, j, distance });
   }
-  const found: { at: number; option: JunctionOption }[] = [];
-  const offer = (i: number, j: number, side: JunctionSide) => {
+  const found: Junction[] = [];
+  const offer = (i: number, j: number) => {
     // A real fork or crossing leaves: B does not run on beside A.
     const ahead = Math.min(b.length - 1, j + Math.round(JUNCTION.apart / spacing));
     if (aGrid.nearest(b.x[ahead] ?? 0, b.y[ahead] ?? 0, () => JUNCTION.apartBy).j >= 0) return;
@@ -231,7 +234,11 @@ function junctionsWith(
     const entry = Math.min(other.track.length, j * spacing);
     const remaining = other.track.length - entry;
     if (remaining >= minRemaining && at <= aLength - endMargin) {
-      found.push({ at, option: { route: other.id, entry, side, remaining } });
+      found.push({
+        at,
+        staySide: sideOf(a, i, a, i),
+        options: [{ route: other.id, entry, side: sideOf(a, i, b, j), remaining }],
+      });
     }
   };
   for (const run of runs(meetings)) {
@@ -259,7 +266,7 @@ function junctionsWith(
         const end = run[k - 1] as Meeting;
         if ((end.i - begin.i) * spacing >= sharedMin) {
           sharedFound = true;
-          offer(end.i, end.j, sideOf(a, end.i, b, end.j));
+          offer(end.i, end.j);
         }
         start = same ? k : -1;
       }
@@ -267,23 +274,21 @@ function junctionsWith(
     if (sharedFound) continue;
     // A crossing or a turn-off: where the two lie closest, crossing at an angle.
     let best: Meeting | undefined;
-    let bestAngle = 0;
     run.forEach((m, k) => {
       const angle = angles[k] ?? 0;
       if (Math.abs(angle) >= shared && Math.abs(angle) <= opposite) {
         if (!best || m.distance < best.distance) {
           best = m;
-          bestAngle = angle;
         }
       }
     });
     if (best) {
-      offer(best.i, best.j, bestAngle > 0 ? 'left' : 'right');
+      offer(best.i, best.j);
     } else {
       // B starts on A without a shared stretch long enough: its first metres say the way.
       const startMeeting = run.find((m) => m.j < startSamples);
       if (startMeeting && Math.abs(angles[run.indexOf(startMeeting)] ?? 180) < shared) {
-        offer(startMeeting.i, startMeeting.j, sideOf(a, startMeeting.i, b, startMeeting.j));
+        offer(startMeeting.i, startMeeting.j);
       }
     }
   }
@@ -330,14 +335,14 @@ export function findJunctions(from: Track, others: readonly OtherRoute[]): Junct
   const a = sample(from, frame);
   const aBounds = bounds(a);
   const aGrid = new Grid(a, Math.max(JUNCTION.near, JUNCTION.startNear) * 2);
-  const found: { at: number; option: JunctionOption }[] = [];
+  const found: Junction[] = [];
   for (const other of others) {
     if (other.track.points.length < 2) continue;
     const b = sample(other.track, frame);
     if (!overlaps(aBounds, bounds(b), JUNCTION.startNear)) continue;
     found.push(...junctionsWith(a, aGrid, from.length, other, b));
   }
-  return mergeJunctions(found.map(({ at, option }) => ({ at, options: [option] })));
+  return mergeJunctions(found);
 }
 
 /**
@@ -345,15 +350,17 @@ export function findJunctions(from: Track, others: readonly OtherRoute[]): Junct
  * `JUNCTION.merge` m become one, with at most one option per route (the first found).
  */
 export function mergeJunctions(junctions: readonly Junction[]): Junction[] {
-  const found = junctions.flatMap(({ at, options }) => options.map((option) => ({ at, option })));
+  const found = junctions.flatMap(({ at, staySide, options }) =>
+    options.map((option) => ({ at, staySide, option })),
+  );
   found.sort((p, q) => p.at - q.at || p.option.route.localeCompare(q.option.route));
-  const merged: { at: number; options: JunctionOption[] }[] = [];
-  for (const { at, option } of found) {
+  const merged: { at: number; staySide: JunctionSide; options: JunctionOption[] }[] = [];
+  for (const { at, staySide, option } of found) {
     const last = merged.at(-1);
     if (last && at - last.at <= JUNCTION.merge) {
       if (!last.options.some((o) => o.route === option.route)) last.options.push(option);
     } else {
-      merged.push({ at, options: [option] });
+      merged.push({ at, staySide, options: [option] });
     }
   }
   return merged;

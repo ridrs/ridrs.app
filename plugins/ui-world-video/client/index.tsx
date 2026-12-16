@@ -32,7 +32,8 @@ import {
 } from '@ridrs/video-playback';
 import { createRoot } from 'react-dom/client';
 import { isPqBt2020 } from './hdr.ts';
-import { type Choice, type JunctionCard, JunctionChoice, type RoundOption, STAY } from './junction-choice.ts';
+import { VideoTurnControls } from './junction-buttons.tsx';
+import { type JunctionCard, JunctionChoice, type RoundOption, STAY } from './junction-choice.ts';
 import { createHdrRenderer, type HdrRenderer } from './hdr-renderer.ts';
 import type { Messages } from './i18n/en.ts';
 import { messages } from './i18n/index.ts';
@@ -45,7 +46,6 @@ import { RefinedFramePlayer, stretchSource } from './refined-player.ts';
 import { buildTimetable } from './timetable.ts';
 import type { Track } from './track.ts';
 import { VideoOutput } from './video-output.ts';
-import { isTurnRoundKey } from './turn-round-key.ts';
 import { Preloads, type TurnTarget, useTurns } from './turns.ts';
 import { WorldPublisher } from './world-publisher.ts';
 
@@ -515,12 +515,12 @@ function useVideoWorld(
       setFinished((routeDistance ?? 0) >= track.length);
       // The junction ahead, and the turn when the rider passed one with another way chosen.
       if (routeDistance !== undefined && shown.status === 'available' && shown.sessionId === session) {
-        const { card: next, turn, passed } = choice.update(routeDistance, shown.speed);
+        const hadCard = choice.card.phase !== 'none';
+        const { card: next, turn } = choice.update(routeDistance, shown.speed);
         setCard(next);
         round.current = turn ? undefined : choice.round(routeDistance);
         setRoundTitle(round.current?.title);
-        // Passed staying on this route: the way opened ahead is not needed.
-        if (passed && !turn) preloads.drop();
+        if (hadCard && !turn && next.phase === 'none') preloads.drop();
         if (turn) {
           ctx.logger.info(`The ride turns onto "${turn.title}" at ${routeDistance.toFixed(0)} m, joining it at ${turn.entry.toFixed(0)} m`);
           ctx.events.publish(activityWorldRequestedEvent, { world: { ...turn.world, entry: turn.entry } });
@@ -626,6 +626,17 @@ function VideoWorld({
     entry,
     choice,
   );
+  // Keep the selected video open until the route change takes it. A pass, dismissal
+  // or backward jump without a turn closes it in the frame that clears the choice.
+  const chosen = card.phase === 'none' ? undefined : card.chosen;
+  useEffect(() => {
+    if (chosen === undefined) return;
+    const target = chosen === STAY ? undefined : targets.get(chosen);
+    const id = target?.world.route;
+    if (!target || id === undefined) preloads.drop();
+    else preloads.open(id, () => loadRoute(id, target.files));
+  }, [chosen, targets]);
+
   const shown = { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' } as const;
   return (
     <div
@@ -654,7 +665,7 @@ function VideoWorld({
       {intro ? (
         <>
           <style>{SKIP_INTRO_CSS}</style>
-          <button type="button" className="vw-skip-intro" data-testid="skip-intro" onClick={skipIntro}>
+          <button type="button" data-ride-controls="bottom-left" className="vw-skip-intro" data-testid="skip-intro" onClick={skipIntro}>
             {text.skipIntro}
           </button>
         </>
@@ -664,145 +675,10 @@ function VideoWorld({
           {text.complete}
         </div>
       ) : null}
-      <JunctionCardView ctx={ctx} card={card} choice={choice} targets={targets} />
-      {roundTitle === undefined ? null : <TurnRoundView ctx={ctx} title={roundTitle} onTurn={turnRound} />}
-    </div>
-  );
-}
-
-const TURN_ROUND_CSS = `
-.vw-round { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); height: 56px;
-  padding: 0 20px; display: flex; align-items: center; gap: 12px; border: 0;
-  border-radius: var(--ridrs-radius-pill); background: var(--ridrs-card-quiet);
-  box-shadow: var(--ridrs-edge), var(--ridrs-shadow); color: var(--ridrs-text);
-  font: 600 16px var(--ridrs-font-text); cursor: pointer; white-space: nowrap; }
-.vw-round kbd { min-width: 28px; padding: 2px 8px; border-radius: var(--ridrs-radius-sm);
-  background: var(--ridrs-accent); color: var(--ridrs-accent-text); font: 700 14px var(--ridrs-font-text); }
-`;
-
-/**
- * Turning round onto the route that runs this road the other way (ADR 0170): R does it at once,
- * and so does the button, reachable with the arrows and Enter like the ride's own (AGENTS.md,
- * rule 12). It shows only where such a route is ready to be joined.
- */
-function TurnRoundView({
-  ctx,
-  title,
-  onTurn,
-}: {
-  readonly ctx: UiContext;
-  readonly title: string;
-  readonly onTurn: () => void;
-}) {
-  const text = useMessages(ctx, messages);
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (!isTurnRoundKey(event)) return;
-      event.preventDefault();
-      onTurn();
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [onTurn]);
-  return (
-    <>
-      <style>{TURN_ROUND_CSS}</style>
-      <button type="button" className="vw-round" data-testid="turn-round" onClick={onTurn}>
-        <kbd>R</kbd>
-        {text.turnRound(title)}
-      </button>
-    </>
-  );
-}
-
-/** The card of a junction: a pill of glass per way, as the ride's own buttons (AGENTS.md, rule 12). */
-const JUNCTION_CSS = `
-.vw-junction { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); display: flex;
-  gap: 12px; padding: 12px; border-radius: var(--ridrs-radius-pill); background: rgb(11 18 32 / .55); }
-.vw-junction button { height: 56px; padding: 0 20px; border: 0; border-radius: var(--ridrs-radius-pill);
-  background: var(--ridrs-card-quiet); box-shadow: var(--ridrs-edge), var(--ridrs-shadow);
-  color: var(--ridrs-text); font: 600 16px var(--ridrs-font-text); cursor: pointer; white-space: nowrap; }
-.vw-junction button[aria-pressed="true"] { background: var(--ridrs-accent); color: var(--ridrs-accent-text); }
-.vw-junction .vw-km { margin-left: 8px; font-weight: 500; opacity: .8; }
-`;
-
-const ARROWS = { left: '←', straight: '↑', right: '→' } as const;
-
-/**
- * The ways at the junction ahead (ADR 0169, T5): when the card shows, the focus goes onto
- * "Straight on" once; the arrows move it between the ways, and the focused way is the chosen one;
- * Back leaves the card and rides straight on, giving the focus back. From 50 m ahead the card
- * shows the chosen way alone. The way chosen is opened ahead, so that its video is there at the
- * junction.
- */
-function JunctionCardView({
-  ctx,
-  card,
-  choice,
-  targets,
-}: {
-  readonly ctx: UiContext;
-  readonly card: JunctionCard;
-  readonly choice: JunctionChoice;
-  readonly targets: ReadonlyMap<string, TurnTarget>;
-}) {
-  const text = useMessages(ctx, messages);
-  const stay = useRef<HTMLButtonElement>(null);
-  const at = card.phase === 'none' ? undefined : card.at;
-  const choosing = card.phase === 'choosing';
-  const chosen = card.phase === 'none' ? undefined : card.chosen;
-  // The focus goes onto Straight on once per junction; Back, and the choice holding, give it back
-  // where it was, so that it never stays on a way that can no longer be chosen.
-  useEffect(() => {
-    if (at === undefined || !choosing) return undefined;
-    const before = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
-    const group = stay.current?.parentElement;
-    stay.current?.focus();
-    const stopBack = ctx.onBack(() => {
-      choice.dismiss();
-      before?.focus();
-    });
-    return () => {
-      stopBack();
-      if (group?.contains(document.activeElement)) before?.focus();
-    };
-  }, [ctx, at, choosing, choice]);
-  // The way chosen is opened ahead; choosing to stay closes it. Once the card is gone, the turn
-  // or the pass decides (`useVideoWorld`).
-  useEffect(() => {
-    if (chosen === undefined) return;
-    const target = chosen === STAY ? undefined : targets.get(chosen);
-    const route = target?.world.route;
-    if (!target || route === undefined) {
-      preloads.drop();
-      return;
-    }
-    preloads.open(route, () => loadRoute(route, target.files));
-  }, [chosen, targets]);
-  if (card.phase === 'none') return null;
-  const pick = (way: Choice) => choice.choose(way);
-  return (
-    <div className="vw-junction" data-testid="junction-card" data-phase={card.phase} role="group" aria-label={text.junction}>
-      <style>{JUNCTION_CSS}</style>
-      {card.choices.map((way) => {
-        const option = way === STAY ? undefined : card.options.get(way);
-        const label = option ? `${ARROWS[option.side]} ${option.title}` : `${ARROWS.straight} ${text.straightOn}`;
-        return (
-          <button
-            key={way}
-            ref={way === STAY ? stay : undefined}
-            type="button"
-            data-testid={`junction-${way === STAY ? 'stay' : way}`}
-            aria-pressed={way === card.chosen}
-            disabled={card.phase === 'locked'}
-            onFocus={() => pick(way)}
-            onClick={() => pick(way)}
-          >
-            {label}
-            {option ? <span className="vw-km">{text.km((option.remaining / 1000).toFixed(1))}</span> : null}
-          </button>
-        );
-      })}
+      {!intro && (
+        <VideoTurnControls card={card} choice={choice} title={route.title} text={text} onBack={ctx.onBack}
+          roundTitle={roundTitle} onTurn={turnRound} />
+      )}
     </div>
   );
 }
@@ -823,14 +699,14 @@ function VideoLandscapeView({ ctx }: { readonly ctx: UiContext }) {
   if (id === undefined) {
     return null;
   }
-  if (loaded.status !== 'ready') {
+  if (loaded.status !== 'ready' || loaded.route.id !== id) {
     return (
       <div
         data-testid="video-world"
-        data-status={loaded.status}
+        data-status={loaded.status === 'failed' ? 'failed' : 'loading'}
         style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', background: 'var(--ridrs-bg)', color: 'var(--ridrs-text-muted)' }}
       >
-        {loaded.status === 'loading' ? text.loading : text.cannotShow(loaded.message)}
+        {loaded.status === 'failed' ? text.cannotShow(loaded.message) : text.loading}
       </div>
     );
   }

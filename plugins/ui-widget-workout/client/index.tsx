@@ -673,7 +673,7 @@ function WorkoutPanel({ ctx, currentRide, preview }: {
           top: 'var(--ridrs-hud-inset-top)',
           left: 16,
           width: 'clamp(264px, 20vw, 296px)',
-          maxHeight: 'calc(100% - var(--ridrs-hud-inset-top) - 16px)',
+          maxHeight: 'calc(100% - var(--ridrs-hud-inset-top) - var(--ridrs-hud-inset-bottom-left, 16px))',
           overflow: 'hidden',
           borderRadius: 'var(--ridrs-radius)',
           backgroundColor: 'rgb(8 15 29 / .86)',

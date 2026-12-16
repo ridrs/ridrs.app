@@ -301,6 +301,8 @@ export const routeOfferState = defineState('route.offer', routeOfferSchema);
 export const routeJunctionSchema = z
   .object({
     at: z.number().nonnegative(),
+    /** The exit taken by staying on this video, relative to the approach. */
+    staySide: z.enum(['left', 'right', 'straight']),
     options: z
       .array(
         z

@@ -307,7 +307,7 @@ function GaugeRow({ children }: { readonly children: ReactNode }) {
       data-testid="gauges"
       style={{
         position: 'absolute',
-        bottom: 'var(--ridrs-hud-inset-bottom)',
+        bottom: 'var(--ridrs-hud-inset-bottom-center, var(--ridrs-hud-inset-bottom))',
         left: '50%',
         transform: 'translateX(-50%)',
         display: 'flex',
@@ -668,7 +668,7 @@ function GaugeHudView({ ctx }: { readonly ctx: UiContext }) {
           position: 'absolute',
           left: 16,
           right: 16,
-          bottom: 'var(--ridrs-hud-inset-bottom)',
+          bottom: 'var(--ridrs-hud-inset-bottom-left, var(--ridrs-hud-inset-bottom))',
           display: 'flex',
           // Widgets that do not fit wrap upwards, keeping the first ones in the bottom row.
           flexWrap: 'wrap-reverse',
