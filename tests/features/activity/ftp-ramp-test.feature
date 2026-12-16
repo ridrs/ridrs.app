@@ -97,6 +97,39 @@ Feature: A ramp test ends when the rider can no longer hold it, and shows the FT
     Then the ramp of the FTP test is "ended" in step 4 with a MAP of 200 W and an estimate of 150 W
     And the FTP test has no new FTP
 
+  Scenario: Switching into the ramp test during a ride tracks its ramp and keeps the result across a cool-down workout
+    Given the workout "Easy pre-ride" for the workout player:
+      | duration | target |
+      | 10 min   | 100 W  |
+    And the workout "Cool-down" for the workout player:
+      | duration | target |
+      | 10 min   | 90 W   |
+    And the host has started
+    And the next ride is ridden with an FTP of 140 W
+    And the rider started a ride with the workout "Easy pre-ride"
+    When "test-device" delivers power 100 W and cadence 90 rpm every 1 s for 60 seconds
+    Then the FTP test has no ramp
+    When the rider switches the ride's workout to "Ramp"
+    Then the ramp of the FTP test is "before" of 7 steps, without an estimate
+    When "test-device" delivers power 300 W and cadence 90 rpm every 1 s for 330 more seconds
+    Then the ramp of the FTP test is "running" in step 4 with a MAP of 200 W and an estimate of 150 W
+    When "test-device" delivers power 0 W and cadence 0 rpm every 1 s for 30 more seconds
+    Then the ramp of the FTP test is "ended" in step 4 with a MAP of 200.3 W and an estimate of 150 W
+    When the rider switches the ride's workout to "Cool-down"
+    And "test-device" delivers power 90 W and cadence 85 rpm every 1 s for 60 more seconds
+    Then the ramp of the FTP test is "ended" in step 4 with a MAP of 200.3 W and an estimate of 150 W
+    And the FTP test has the new FTP 150 W by "ramp" from 200.3 W
+
+  Scenario: Clearing the workout during a running ramp test ends the ramp and keeps its result
+    Given the host has started
+    And the next ride is ridden with an FTP of 140 W
+    And the rider started a ride with the workout "Ramp"
+    When "test-device" delivers power 300 W and cadence 90 rpm every 1 s for 330 seconds
+    And the rider clears the ride's workout
+    And "test-device" delivers power 90 W and cadence 85 rpm every 1 s for 30 more seconds
+    Then the ramp of the FTP test is "ended" in step 4 with a MAP of 200 W and an estimate of 150 W
+    And the FTP test has the new FTP 150 W by "ramp" from 200 W
+
   Scenario: A staircase without the mark is no test: it halts as every workout does
     Given the workout "Staircase" for the workout player:
       | duration | target |

@@ -33,7 +33,7 @@ export class FtpDetector {
   private readonly window: RideFtpTest['window'];
   private rideFtp: number | undefined;
 
-  private readonly ramp: Ramp | undefined;
+  private ramp: Ramp | undefined;
   private rampState: RampState = 'before';
   private step: StepAt | undefined;
   private previousStep: StepAt | undefined;
@@ -61,6 +61,35 @@ export class FtpDetector {
 
   setRideFtp(ftp: number | undefined): void {
     this.rideFtp = ftp;
+  }
+
+  /**
+   * The ride's workout changed: a ramp test loaded mid-ride starts fresh; leaving a running ramp
+   * ends it at once and keeps its result, as switching to a cool-down after an ended ramp does.
+   */
+  setWorkout(workout: Workout | undefined, now: number): void {
+    this.advance(now);
+    const next = workout ? rampOf(workout) : undefined;
+    if (next) {
+      this.ramp = next;
+      this.rampState = 'before';
+      this.step = undefined;
+      this.previousStep = undefined;
+      this.lowSince = undefined;
+      this.estimate = undefined;
+      this.scale = 1;
+      return;
+    }
+    if (this.rampState === 'running') {
+      this.endRamp(this.lowSince ?? now);
+    } else if (this.rampState === 'before') {
+      this.ramp = undefined;
+      this.step = undefined;
+      this.previousStep = undefined;
+      this.lowSince = undefined;
+      this.estimate = undefined;
+      this.scale = 1;
+    }
   }
 
   /** The ride runs from `now` on, or stands still: standing still ends a running ramp. */
@@ -98,7 +127,7 @@ export class FtpDetector {
 
   /** The workout's intensity, 100 % as planned. */
   setIntensity(percent: number): void {
-    this.scale = percent / 100;
+    if (this.rampState !== 'ended') this.scale = percent / 100;
   }
 
   setPower(watts: number | undefined, now: number): void {
@@ -188,6 +217,7 @@ export class FtpDetector {
     if (this.rampState !== 'running') return;
     this.estimateAt(at);
     this.rampState = 'ended';
+    this.lowSince = undefined;
   }
 
   private closeSecond(): void {

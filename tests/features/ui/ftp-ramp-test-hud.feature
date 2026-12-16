@@ -58,3 +58,16 @@ Feature: The HUD counts the ramp test's FTP up and shows the result large when t
     When the rider starts a ride without a workout
     And "test-device" delivers power 300 W and cadence 90 rpm every 1 s for 60 seconds
     Then the HUD shows no FTP estimate
+
+  Scenario: Switching into a ramp test during a ride shows the live FTP on the HUD
+    Given the workout "Easy pre-ride" for the workout player:
+      | duration | target |
+      | 10 min   | 100 W  |
+    When the rider starts a ride with the workout "Easy pre-ride"
+    And "test-device" delivers power 100 W and cadence 90 rpm every 1 s for 60 seconds
+    Then the HUD shows no FTP estimate
+    When the rider switches the ride's workout to "Ramp"
+    And "test-device" delivers power 300 W and cadence 90 rpm every 1 s for 330 more seconds
+    Then the FTP estimate on the HUD reads "FTP if you stop now", "150 W", "+10 W" and "Step 4/7"
+    When "test-device" delivers power 0 W and cadence 0 rpm every 1 s for 5 more seconds
+    Then the ramp test's result fills the screen: "150 W", "Your FTP so far: 140 W" and "+10 W"

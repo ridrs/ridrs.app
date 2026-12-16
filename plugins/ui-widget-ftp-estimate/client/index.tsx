@@ -157,6 +157,7 @@ function FtpResultView({ ctx }: { readonly ctx: UiContext }) {
   const [, setClosedCount] = useState(0);
   const button = useRef<HTMLButtonElement>(null);
   const ramp = test?.ramp;
+  if (test && ramp && ramp.state !== 'ended') closed.delete(test.sessionId);
   const open =
     test !== undefined && ramp?.state === 'ended' && ramp.estimate !== undefined && !closed.has(test.sessionId);
 

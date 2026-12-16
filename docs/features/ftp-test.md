@@ -27,7 +27,7 @@
 - **The workout player ends the ramp** when the workout would halt (ADR 0113) or after 5 s below 80 % of the target, and goes on with the cool-down at once: on the bus, so a replay ends it at the same second. The time below the target is taken out of the result.
 - The tile shows the estimate from 75 % of the rider's FTP on: in the first steps it would show a number far below theirs.
 - **Sustained power** is the best mean over whole seconds in a row with a reading, × (window / 1 h)^0.0467: 0.95 at 20 min, 0.968 at 30 min, 1.0 at an hour. intervals.icu's `ftp_est_min_secs` applies only between 10 and 60 minutes: below, it is the shortest effort of its model, not an FTP test.
-- Everything is **app state** derived from the ride's events (`ride.ftp-test`), never recorded; the screen asks before it changes the profile.
+- Everything is **app state** derived from the ride's events (`ride.ftp-test`), never recorded; switching into the ramp test after an easy pre-ride (or into another workout to cool down after the ramp ended) works in the same session, and the screen asks before it changes the profile.
 
 ## Measured
 

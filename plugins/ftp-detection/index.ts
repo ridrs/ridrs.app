@@ -86,6 +86,7 @@ export default definePlugin({
     });
 
     let detector: FtpDetector | undefined;
+    let workoutKey: string | undefined;
     let ftp: { readonly sessionId: string; readonly ftp: number | undefined } | undefined;
     let timer: number | undefined;
 
@@ -103,15 +104,21 @@ export default definePlugin({
       const now = ctx.clock.now();
       if (payload.state === 'idle') {
         stopTimer();
+        workoutKey = undefined;
         return;
       }
+      const nextKey = payload.workout ? JSON.stringify(payload.workout.workout) : undefined;
       if (detector?.sessionId !== payload.sessionId) {
         if (detector) ctx.state.remove(rideFtpTestState, detector.sessionId);
+        workoutKey = nextKey;
         detector = new FtpDetector(payload.sessionId, now, {
           ...(payload.workout ? { workout: payload.workout.workout } : {}),
           window: windowOf(windowMinutes, providerSeconds()),
         });
         if (ftp?.sessionId === payload.sessionId) detector.setRideFtp(ftp.ftp);
+      } else if (nextKey !== workoutKey) {
+        workoutKey = nextKey;
+        detector.setWorkout(payload.workout?.workout, now);
       }
       const running = payload.state === 'running';
       detector.setRunning(running, now);
