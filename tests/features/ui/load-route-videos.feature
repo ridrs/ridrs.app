@@ -36,6 +36,7 @@ Feature: The missing videos of a downloaded GPX route can be loaded
     When I press "No workout"
     And I press "Confirm"
     Then the briefing's route reads "0 of 1 videos loaded"
+    And the focus is on "Start Ride"
     When the simulated downloads work again
     And I move the focus to "Load videos"
     And I press Enter

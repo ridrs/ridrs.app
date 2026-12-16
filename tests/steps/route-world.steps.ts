@@ -2,7 +2,12 @@
 
 import assert from 'node:assert/strict';
 import { Given, Then } from '@cucumber/cucumber';
-import { physicsStateBatchEvent, type WorldPosition, worldPositionEvent } from '@ridrs/contracts';
+import {
+  physicsStateBatchEvent,
+  type RouteOffer,
+  type WorldPosition,
+  worldPositionEvent,
+} from '@ridrs/contracts';
 import { waitFor, within } from '@testing-library/dom';
 import type { RidrsWorld } from '../support/world.ts';
 
@@ -159,12 +164,11 @@ Then("the briefing's route reads {string}", async function (this: RidrsWorld, te
 Then(
   'eventually the route offer {string} is on the device',
   async function (this: RidrsWorld, key: string) {
-    await this.waitForIo(() => {
-      const offer = this.ensureHost().getState('route.offer').get(key) as
-        | { availability?: { state?: string } }
-        | undefined;
-      return offer?.availability?.state === 'ready';
-    }, `"${key}" on the device`);
+    // The device writes real files. Counting event-loop turns can expire before I/O completes.
+    await waitFor(() => {
+      const offer = this.ensureHost().getState('route.offer').get(key) as RouteOffer | undefined;
+      assert.equal(offer?.availability.state, 'ready', `Expected "${key}" on the device`);
+    });
   },
 );
 

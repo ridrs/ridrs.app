@@ -135,10 +135,22 @@ export function keyboardNavigation(
     }
   };
 
+  // focus() dispatches focusin synchronously. Reuse this key's reading order only for
+  // its own target. Redirected focus and the next key still query the live controls.
+  let moving: { target: FocusableElement; index: number } | undefined;
+  const move = (target: FocusableElement, controls: readonly FocusableElement[]) => {
+    moving = { target, index: controls.indexOf(target) };
+    try {
+      target.focus();
+    } finally {
+      moving = undefined;
+    }
+  };
+
   const onFocusIn = (event: FocusEvent) => {
     const target = event.target;
     if (target instanceof HTMLElement && root.contains(target) && target !== root) {
-      const index = focusables().indexOf(target);
+      const index = moving?.target === target ? moving.index : focusables().indexOf(target);
       last =
         index < 0
           ? undefined
@@ -259,7 +271,7 @@ export function keyboardNavigation(
         if (hasUsableRect(originRect) && hasSpatialCandidates(focusable, target)) {
           const next = findSpatialCandidate(originRect, focusable, direction, target);
           event.preventDefault();
-          next?.focus();
+          if (next) move(next, focusable);
           return;
         }
         const forward = FORWARD.has(direction);
@@ -267,14 +279,14 @@ export function keyboardNavigation(
           focusable[forward ? Math.min(at + 1, focusable.length - 1) : Math.max(at - 1, 0)];
         if (next) {
           event.preventDefault();
-          next.focus();
+          move(next, focusable);
         }
         return;
       }
       const next = fromOutside(focusable, inRoot ? target : undefined, direction);
       if (next) {
         event.preventDefault();
-        next.focus();
+        move(next, focusable);
       }
     } else if (BACK.has(event.key) && options.back) {
       if (event.key === 'Backspace' && inRoot && isTextEntry(target)) {

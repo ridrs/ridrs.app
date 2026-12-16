@@ -44,6 +44,18 @@ describe('keyboardNavigation', () => {
     expect(document.activeElement).toBe(last);
   });
 
+  it('scans a catalogue once per arrow and sees new controls on the next key', () => {
+    first.focus();
+    const scans = vi.spyOn(root, 'querySelectorAll');
+    press(first, 'ArrowDown');
+    expect(document.activeElement).toBe(field);
+    expect(scans).toHaveBeenCalledOnce();
+    const extra = root.insertBefore(document.createElement('button'), choice);
+    press(field, 'ArrowDown');
+    expect(document.activeElement).toBe(extra);
+    expect(scans).toHaveBeenCalledTimes(2);
+  });
+
   it('leaves Left, Right and Backspace to a text field, but not Up, Down or Escape', () => {
     field.focus();
     expect(press(field, 'ArrowLeft')).toBe(false);

@@ -90,7 +90,8 @@ Feature: Using the UI with arrow keys, Enter and Back
     And I open the "Heart Rate Monitor" in the device setup
     And I move the focus to "Connect Polar H10 A1B2 with Bluetooth"
     When "test-device" found the "heart-rate" devices "HRM-Pro 42, Garmin HRM 3"
-    And I press the arrow key "Down"
+    Then nothing has the focus
+    When I press the arrow key "Down"
     Then the focus is on "Connect Garmin HRM 3 with Bluetooth"
 
   Scenario: Connect does not turn into Remove under the focus
