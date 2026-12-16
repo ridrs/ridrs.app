@@ -219,5 +219,6 @@ How the decisions fit together, phase by phase and workstream by workstream: [ho
 | 0200 | [Trainer connection in the briefing footer](0200-briefing-footer.md) | proposed |
 | 0201 | [Open the briefing while streams connect](0201-background-stream-preparation.md) | proposed |
 | 0202 | [FTP and cadence in the HUD](0202-ftp-and-cadence-in-the-hud.md) | proposed |
+| 0203 | [Edit the HUD in the settings tab panel](0203-hud-settings-panel.md) | proposed |
 
 ★ The number is used twice; see above.

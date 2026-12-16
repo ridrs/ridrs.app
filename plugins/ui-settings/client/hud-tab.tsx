@@ -5,7 +5,7 @@ import {
   type HudMetric, type HudRange, type HudSettings,
   hudSettingsSchema, hudSettingsSetService, hudSettingsState,
 } from '@ridrs/contracts';
-import { BackPill, Button, HUD_INSETS, Toggle } from '@ridrs/ui-preview';
+import { Button, HUD_INSETS, Toggle } from '@ridrs/ui-preview';
 import type { UiContext } from '@ridrs/ui-sdk';
 import { useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
 import { type CSSProperties, startTransition, useId, useLayoutEffect, useOptimistic, useRef, useState } from 'react';
@@ -33,22 +33,28 @@ function RangeEditor({ kind, range, text, save }: {
     }
   };
   return (
-    <div className="st-hud-range" role="group" aria-label={text.metrics[kind]}>
-      {(['min', 'max'] as const).map((end) => (
-        <label key={end}>
-          {text[end]}
-          <input type="number" inputMode="numeric" min={0} max={limit} step={1}
-            placeholder={text.auto} value={shown[end] ?? ''} aria-invalid={!valid}
-            aria-describedby={valid ? undefined : error}
-            onChange={(event) => {
-              const input = event.currentTarget;
-              setDraft({ ...shown, [end]: input.value === '' ? null : input.valueAsNumber });
-            }}
-            onBlur={commit}
-            onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }}
-          />
-        </label>
-      ))}
+    <div className="st-setting st-hud-scale">
+      <div>
+        {text.scale} · {units[kind]}
+        <p className="pv-muted">{text.hint}</p>
+      </div>
+      <div className="st-hud-range" role="group" aria-label={text.metrics[kind]}>
+        {(['min', 'max'] as const).map((end) => (
+          <label key={end}>
+            {text[end]}
+            <input type="number" inputMode="numeric" min={0} max={limit} step={1}
+              placeholder={text.auto} value={shown[end] ?? ''} aria-invalid={!valid}
+              aria-describedby={valid ? undefined : error}
+              onChange={(event) => {
+                const input = event.currentTarget;
+                setDraft({ ...shown, [end]: input.value === '' ? null : input.valueAsNumber });
+              }}
+              onBlur={commit}
+              onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }}
+            />
+          </label>
+        ))}
+      </div>
       {!valid && <p className="pv-muted" role="alert" id={error}>{text.invalid(limit, HUD_MIN_SPAN)}</p>}
     </div>
   );
@@ -88,9 +94,9 @@ function Preview({ ctx, active, select }: {
       const { width, height } = backdrop.getBoundingClientRect();
       const bounds = frame.getBoundingClientRect();
       if (!width || !height) return;
-      // Below the combined minimum width of the three upper panels, or on
-      // very short screens, fit the sample while leaving the controls at 1:1.
-      const scale = Math.max(.2, Math.min(1, width / 1104, (height - 220) / 400));
+      // Keep the normal menu width. On short screens leave room between the
+      // top panels and dials for the settings header and two scrolling panes.
+      const scale = Math.max(.2, Math.min(1, width / 1104, (height - 380) / 560));
       layer.style.zoom = String(scale);
       // The title bar and edge spacing are in window pixels, even on a small screen.
       for (const [name, inset] of Object.entries(HUD_INSETS)) {
@@ -100,25 +106,29 @@ function Preview({ ctx, active, select }: {
         part: panel.dataset.hudPart, rect: panel.getBoundingClientRect(),
       }));
       const gap = 14;
-      const edge = Math.max(0, ...boxes.map(({ part, rect }) => {
-        if (part === 'route') return bounds.right - rect.left + gap;
-        if (part === 'intervals') return rect.right - bounds.left + gap;
-        return 0;
-      }));
-      // If the sides leave too little room, put the controls below both corners.
-      const side = bounds.width - 2 * edge >= 320 ? edge : 0;
-      let upper = 0;
+      let centre = 0;
+      let corners = 0;
+      let side = 0;
       let lower = 0;
       for (const { part, rect } of boxes) {
-        if (rect.right <= bounds.left + side - gap || rect.left >= bounds.right - side + gap) continue;
-        if (part === 'intervals' || part === 'fields' || part === 'route') {
-          upper = Math.max(upper, rect.bottom - bounds.top + gap);
+        if (rect.right <= bounds.left - gap || rect.left >= bounds.right + gap) continue;
+        const bottom = rect.bottom - bounds.top + gap;
+        if (part === 'fields') {
+          centre = Math.max(centre, bottom);
+        } else if (part === 'intervals' || part === 'route') {
+          corners = Math.max(corners, bottom);
+          const overlap = part === 'route' ? bounds.right - rect.left : rect.right - bounds.left;
+          side = Math.max(side, overlap + gap);
         } else {
           lower = Math.max(lower, bounds.bottom - rect.top + gap);
         }
       }
-      frame.style.setProperty('--hud-side', `${side}px`);
-      frame.style.setProperty('--hud-top', `${upper}px`);
+      // Only the header fits between the corners. The menu and tab panel
+      // always get their usual full width below them.
+      const between = width >= 768 && corners > centre && bounds.width - 2 * side >= 460;
+      frame.style.setProperty('--hud-top', `${between ? centre : Math.max(centre, corners)}px`);
+      frame.style.setProperty('--hud-side', `${between ? side : 0}px`);
+      frame.style.setProperty('--hud-header', `${between ? corners - centre : 0}px`);
       frame.style.setProperty('--hud-bottom', `${lower}px`);
     };
     const resize = new ResizeObserver(fit);
@@ -134,7 +144,7 @@ function Preview({ ctx, active, select }: {
     return () => {
       mounts.disconnect();
       resize.disconnect();
-      for (const name of ['--hud-side', '--hud-top', '--hud-bottom']) frame.style.removeProperty(name);
+      for (const name of ['--hud-top', '--hud-side', '--hud-header', '--hud-bottom']) frame.style.removeProperty(name);
       release();
     };
   }, [ctx]);
@@ -150,7 +160,7 @@ function Preview({ ctx, active, select }: {
   );
 }
 
-export function HudTab({ ctx, onReturn }: { readonly ctx: UiContext; readonly onReturn: () => void }) {
+export function HudTab({ ctx }: { readonly ctx: UiContext }) {
   const labels = useMessages(ctx, messages);
   const text = labels.hud;
   const stored = useStateEntries(ctx, hudSettingsState).get(HUD_KEY) ?? DEFAULT_HUD;
@@ -162,22 +172,22 @@ export function HudTab({ ctx, onReturn }: { readonly ctx: UiContext; readonly on
   const [reset, setReset] = useState(0);
   const [active, setActive] = useState<ElementKey>();
   const editor = useRef<HTMLElement>(null);
-  const body = useRef<HTMLDivElement>(null);
+  const optionsPanel = useRef<HTMLElement>(null);
   const [backdrop, setBackdrop] = useState<Element | null>(null);
   useLayoutEffect(() => {
-    const panel = editor.current;
-    if (!panel) return;
-    setBackdrop(panel.closest('[role="dialog"]'));
-    panel.focus();
+    setBackdrop(editor.current?.closest('[role="dialog"]') ?? null);
   }, []);
+  useLayoutEffect(() => {
+    if (active) optionsPanel.current?.scrollIntoView({ block: 'nearest' });
+  }, [active]);
   const select = (key: ElementKey) => {
     setActive(key);
-    if (body.current) body.current.scrollTop = 0;
-    editor.current?.focus({ preventScroll: true });
+    editor.current?.querySelector<HTMLButtonElement>(`[data-element="${key}"]`)?.focus({ preventScroll: true });
+    if (key === active) optionsPanel.current?.scrollIntoView({ block: 'nearest' });
   };
   const close = () => {
     setActive(undefined);
-    editor.current?.querySelector<HTMLButtonElement>('[aria-expanded="true"]')?.focus();
+    editor.current?.closest('.st-settings')?.querySelector<HTMLButtonElement>('#settings-tab-hud')?.focus();
   };
   const change = (patch: Partial<HudSettings>) => {
     startTransition(async () => {
@@ -197,7 +207,7 @@ export function HudTab({ ctx, onReturn }: { readonly ctx: UiContext; readonly on
   };
   const names = { fields: text.fields, intervals: text.intervals, route: text.route, ...text.metrics };
   const button = (key: ElementKey) => (
-    <button type="button" className="st-hud-edit" key={key} title={names[key]} aria-label={text.edit(names[key])}
+    <button type="button" className="pv-chip st-hud-edit" data-element={key} key={key} title={names[key]} aria-label={text.edit(names[key])}
       aria-expanded={key === active} aria-controls={key === active ? 'hud-options' : undefined}
       onClick={() => setActive(key === active ? undefined : key)}>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -207,16 +217,21 @@ export function HudTab({ ctx, onReturn }: { readonly ctx: UiContext; readonly on
       <span>{names[key]}</span>
     </button>
   );
-  const toggle = (key: 'ftpMarker' | 'lthrMarker' | 'ftpDuringIntervals' | 'averages' | 'progressRing' | 'countdown') => (
-    <div className="st-setting">
-      <div title={key === 'averages' ? text.averageHint : undefined}>{text[key]}</div>
-      <div className="st-options">
-        <Toggle label={text[key]} on={hud[key]} onChange={(on) => change({ [key]: on })}>
-          {hud[key] ? labels.on : labels.off}
-        </Toggle>
+  const toggle = (key: 'ftpMarker' | 'lthrMarker' | 'ftpDuringIntervals' | 'progressRing' | 'countdown'
+    | 'powerAverageMarker' | 'heartRateAverageMarker') => {
+    const average = key === 'powerAverageMarker' || key === 'heartRateAverageMarker';
+    const label = average ? text.averageMarker : text[key];
+    return (
+      <div className="st-setting">
+        <div>{label}{average && <p className="pv-muted">{text.averageHint}</p>}</div>
+        <div className="st-options">
+          <Toggle label={label} on={hud[key]} onChange={(on) => change({ [key]: on })}>
+            {hud[key] ? labels.on : labels.off}
+          </Toggle>
+        </div>
       </div>
-    </div>
-  );
+    );
+  };
   const add = HUD_METRICS.find((metric) => !hud.fields.includes(metric));
   const options = (key: ElementKey) => {
     switch (key) {
@@ -225,28 +240,39 @@ export function HudTab({ ctx, onReturn }: { readonly ctx: UiContext; readonly on
           <div className="st-hud-grid">
             {hud.fields.map((metric, i) => {
               const name = hud.fields.length === 3 ? text.positions[i] : text.extended[i];
+              const remove = text.remove(text.metrics[metric]);
               return (
-                <label key={name}>
-                  {name}
-                  <select aria-label={name} value={metric} onChange={(event) => choose(i, event.currentTarget.value as HudMetric)}>
-                    {HUD_METRICS.map((option) => <option key={option} value={option}>{text.metrics[option]}</option>)}
-                  </select>
-                </label>
+                <div className="st-hud-field" key={name}>
+                  <label>
+                    {name}
+                    <select aria-label={name} value={metric} onChange={(event) => choose(i, event.currentTarget.value as HudMetric)}>
+                      {HUD_METRICS.map((option) => <option key={option} value={option}>{text.metrics[option]}</option>)}
+                    </select>
+                  </label>
+                  {hud.fields.length > 3 && (
+                    <button type="button" className="pv-icon st-hud-remove" aria-label={remove} title={remove}
+                      onClick={() => change({ fields: hud.fields.filter((field) => field !== metric) })}>
+                      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none"
+                        stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+                        <path d="M4 4l8 8M12 4l-8 8" />
+                      </svg>
+                    </button>
+                  )}
+                </div>
               );
             })}
-          </div>
-          <div className="st-hud-actions">
-            {hud.fields.length < 5 && add && <button type="button" className="pv-chip pv-sm"
-              onClick={() => change({ fields: [...hud.fields, add] })}>{text.add}</button>}
-            {hud.fields.length > 3 && <button type="button" className="pv-chip pv-sm"
-              onClick={() => change({ fields: hud.fields.slice(0, -1) })}>{text.remove}</button>}
+            {hud.fields.length < 5 && add && (
+              <Button size="sm" onClick={() => change({ fields: [...hud.fields, add] })}>
+                <span aria-hidden="true">+</span>{text.add}
+              </Button>
+            )}
           </div>
           <p className="pv-muted">{text.swap}</p>
           {toggle('progressRing')}
         </>
       );
       case 'route': return (
-        <label>
+        <label className="st-setting">
           {text.routeDistance}
           <select value={hud.routeDistance} onChange={(event) =>
             change({ routeDistance: event.currentTarget.value as HudSettings['routeDistance'] })}>
@@ -271,43 +297,33 @@ export function HudTab({ ctx, onReturn }: { readonly ctx: UiContext; readonly on
       default: return (
         <>
           <RangeEditor key={reset} kind={key} range={hud[key]} text={text} save={(value) => change({ [key]: value })} />
-          <p className="pv-muted">{text.hint}</p>
           {key === 'power' && toggle('ftpMarker')}
           {key === 'power' && hud.ftpMarker && toggle('ftpDuringIntervals')}
           {key === 'heartRate' && toggle('lthrMarker')}
-          {key !== 'cadence' && toggle('averages')}
+          {key === 'power' && toggle('powerAverageMarker')}
+          {key === 'heartRate' && toggle('heartRateAverageMarker')}
         </>
       );
     }
   };
 
   return (
-    <div className="st-hud-page" data-dialog-fixed data-dialog-hud>
-      <section className="st-hud" data-editing={active} ref={editor} tabIndex={-1} aria-label={labels.tabs.hud}>
+    <>
+      <section ref={editor} className="pv-section st-card" data-dialog-hud aria-labelledby="hud-title">
         {backdrop && createPortal(<Preview ctx={ctx} active={active} select={select} />, backdrop)}
-        <header className="st-hud-head">
-          <BackPill onClick={onReturn} aria-label={labels.title} title={labels.title}>
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
-              strokeWidth="1.6" aria-hidden="true"><path d="M7 3 2 8l5 5M2 8h12" /></svg>
-            {labels.title}
-          </BackPill>
-          <h1 id="hud-title">{active ? names[active] : labels.tabs.hud}
-            {active && active !== 'fields' && active !== 'route' && active !== 'intervals' && <span> · {units[active]}</span>}
-          </h1>
-        </header>
-        <div className="st-hud-body" ref={body}>
-          <div className="st-hud-tools">{parts.map(button)}</div>
-          {active ? (
-            <section key={active} id="hud-options" aria-labelledby="hud-title" className="st-hud-options">
-              {options(active)}
-            </section>
-          ) : <p className="pv-muted">{text.preview}</p>}
-        </div>
-        <footer className="st-hud-actions">
+        <h2 id="hud-title">{labels.tabs.hud}
           <Button variant="link" onClick={() => { setReset(reset + 1); change(DEFAULT_HUD); }}>{text.reset}</Button>
-          {active && <Button variant="primary" size="sm" onClick={close}>{text.done}</Button>}
-        </footer>
+        </h2>
+        <p className="pv-muted">{text.preview}</p>
+        <div className="st-hud-tools">{parts.map(button)}</div>
       </section>
-    </div>
+      {active && (
+        <section key={active} ref={optionsPanel} id="hud-options" aria-labelledby="hud-option-title"
+          className="pv-section st-card st-hud-options">
+          <h2 id="hud-option-title">{names[active]}<Button variant="link" onClick={close}>{text.done}</Button></h2>
+          {options(active)}
+        </section>
+      )}
+    </>
   );
 }

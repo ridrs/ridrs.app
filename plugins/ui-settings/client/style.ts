@@ -2,8 +2,8 @@
 
 /** The garage's studio lighting and instrument panels, inside the fixed frame of ADR 0150. */
 export const SETTINGS_CSS = `
-.st-settings, .st-licenses, .st-hud-page {
-  height: 100%; min-height: 0; overflow: auto;
+.st-settings, .st-licenses { height: 100%; min-height: 0; overflow: auto; }
+.st-settings, .st-licenses, .pv-dialog-frame:has([data-dialog-hud]) {
   background:
     linear-gradient(115deg, transparent 54%, rgb(150 180 230 / .045) 54% 61%, transparent 61% 66%,
       rgb(150 180 230 / .03) 66% 71%, transparent 71%),
@@ -68,10 +68,15 @@ export const SETTINGS_CSS = `
 .pv-dialog-backdrop:has([data-dialog-hud]) {
   background: radial-gradient(ellipse at 50% 26%, rgb(42 74 120 / .66), rgb(7 9 14 / .9) 90%);
   backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
-.st-hud-page { container: cockpit / size; box-sizing: border-box;
-  padding: var(--hud-top, 0px) var(--hud-side, 0px) var(--hud-bottom, 0px); }
+/* Keep the whole settings grid between the sample panels, including its phone scroll area. */
+.st-settings:has([data-dialog-hud]) { position: absolute; inset: var(--hud-top, 0px) 0 var(--hud-bottom, 0px);
+  height: auto; background: none; container: cockpit / size;
+  grid-template-rows: minmax(var(--hud-header, 0px), auto) minmax(0, 1fr); }
+.st-settings:has([data-dialog-hud]) .st-head {
+  margin-inline: max(var(--pv-inset-x), calc(var(--hud-side, 0px) + 16px)); }
 .pv-dialog-frame:has([data-dialog-hud]) > .pv-dialog-close {
-  top: calc(var(--hud-top, 0px) + 16px); right: calc(var(--hud-side, 0px) + 16px); }
+  z-index: 2; right: calc(var(--hud-side, 0px) + 16px);
+  top: calc(var(--hud-top, 0px) + max(16px, (var(--hud-header, 0px) - var(--ridrs-control)) / 2)); }
 .st-hud-preview { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none;
   color: var(--ridrs-text); font: var(--ridrs-size-body)/1.4 var(--ridrs-font-text); }
 .st-hud-preview * { pointer-events: none !important; }
@@ -83,83 +88,62 @@ export const SETTINGS_CSS = `
 .st-hud-preview[data-active="power"] [data-hud-part="power"],
 .st-hud-preview[data-active="heartRate"] [data-hud-part="heartRate"],
 .st-hud-preview[data-active="cadence"] [data-hud-part="cadence"] { outline: 2px solid var(--ridrs-accent); }
-.st-hud { container: hud / inline-size; display: grid; grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr) auto; height: 100%; color: var(--ridrs-text);
-  font: 500 var(--ridrs-size-body)/1.4 var(--ridrs-font-text); }
-.st-hud, .st-hud * { box-sizing: border-box; }
-.st-hud:focus { outline: none; }
-.st-hud :focus-visible { outline: var(--ridrs-focus-ring); outline-offset: 2px; }
-.st-hud-body { display: flex; flex-direction: column; gap: 10px; overflow: auto; padding: 6px 18px 12px; }
-.st-hud-body > * { flex: none; }
-.st-hud-head, .st-hud-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.st-hud-head { min-height: 72px; padding: 0 60px 0 18px; gap: 14px; }
-.st-hud-head h1 { margin: 0; font-size: var(--ridrs-size-value); }
-.st-hud-head .pv-back-pill { min-height: var(--ridrs-control-sm); color: var(--ridrs-text-muted); }
-.st-hud-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-.st-hud-edit { display: flex; align-items: center; gap: 8px; padding: 8px 10px;
-  min-height: var(--ridrs-control); border: 0; border-radius: var(--ridrs-radius-sm);
-  box-shadow: var(--ridrs-edge); color: var(--ridrs-text); background: rgb(7 9 14 / .48);
-  font: 500 var(--ridrs-size-small)/1.25 var(--ridrs-font-text); text-align: left;
-  cursor: pointer; overflow-wrap: anywhere; }
+.st-card:is([data-dialog-hud], .st-hud-options) > h2 .pv-link { margin-left: auto; }
+.st-hud-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.st-hud-edit { box-sizing: border-box; justify-content: flex-start; text-align: left; padding-inline: 12px;
+  border-radius: var(--ridrs-radius-sm); background: var(--ridrs-surface); overflow-wrap: anywhere; }
 .st-hud-edit svg { flex: none; color: var(--ridrs-text-muted); }
-.st-hud-edit:hover, .st-hud .pv-back-pill:hover, .st-hud-actions .pv-chip:hover { background: var(--ridrs-card-top); }
+.st-hud-edit:hover, .st-hud-grid > button:hover { background: var(--ridrs-card-top); }
 .st-hud-edit[aria-expanded=true] { color: var(--ridrs-accent); background: rgb(204 255 0 / .08);
   box-shadow: inset 0 0 0 1px currentColor; }
 .st-hud-edit:is(:hover, [aria-expanded=true]) svg { color: currentColor; }
-.st-hud .pv-muted { font-size: var(--ridrs-size-small); font-weight: 400; }
-.st-hud-actions { justify-content: space-between; }
-.st-hud > footer { padding: 10px 18px 12px;
-  border-top: 1px solid var(--ridrs-line); }
-.st-hud-actions .pv-chip { flex: auto; }
-.st-hud-actions .pv-link:hover { color: var(--ridrs-text); }
-.st-hud-actions .pv-primary { min-width: 100px; }
-.st-hud-options { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr);
-  padding-top: 10px; border-top: 1px solid var(--ridrs-line); }
-.st-hud[data-editing] .st-hud-head h1 { font-size: var(--ridrs-size-title); }
-.st-hud-head h1 span { color: var(--ridrs-text-muted); }
-.st-hud-options .pv-chip { min-height: var(--ridrs-control-sm); font-size: var(--ridrs-size-small); padding: 6px 10px; }
-.st-hud-options .st-setting { font-size: var(--ridrs-size-small); overflow-wrap: anywhere; }
-.st-hud-options .st-setting + .st-setting { border: 0; padding: 0; }
-.st-hud-options .st-setting .st-options { padding: 0; }
-.st-hud-options .st-setting .pv-chip { min-width: 68px; }
-.st-hud-grid, .st-hud-range { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.st-hud-grid { grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr)); }
-.st-hud-options label { display: grid; gap: 4px; min-width: 0; color: var(--ridrs-text-muted);
-  font-size: var(--ridrs-size-small); }
-.st-hud-range label { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; }
-.st-hud-options :is(select, input) { min-width: 0; width: 100%; box-sizing: border-box; padding: 6px 10px;
-  min-height: 36px; border: 1px solid var(--ridrs-line); border-radius: var(--ridrs-radius-sm);
+.st-hud-options button { box-sizing: border-box; }
+.st-hud-options .st-setting { flex-wrap: wrap; overflow-wrap: anywhere; }
+.st-hud-options :is(select, input) { min-width: 0; box-sizing: border-box; padding: 6px 10px;
+  height: var(--ridrs-control); border: 1px solid var(--ridrs-line); border-radius: var(--ridrs-radius-sm);
   color: var(--ridrs-text); background: var(--ridrs-bg); font: inherit; font-variant-numeric: tabular-nums; }
-.st-hud-options input::placeholder { color: var(--ridrs-text-muted); }
-.st-hud-range [role=alert] { grid-column: 1 / -1; color: var(--ridrs-warn); }
+.st-hud-options select { max-width: 100%; }
+.st-hud-range { display: flex; flex-wrap: wrap; gap: 12px; }
+.st-hud-range label { display: flex; align-items: center; gap: 8px; color: var(--ridrs-text-muted); }
+.st-hud-range input { width: 6em; }
+.st-hud-range input::placeholder { color: var(--ridrs-text-muted); }
+.st-hud-scale [role=alert] { flex-basis: 100%; color: var(--ridrs-warn); }
 .st-hud-range [aria-invalid=true] { border-color: var(--ridrs-warn); }
-@container cockpit (min-width: 660px) and (min-height: 480px) {
-  .st-hud-head { padding-left: 32px; }
-  .st-hud-body { gap: 20px; padding: 8px 32px 20px; }
-  .st-hud-tools { gap: 12px; }
-  .st-hud-edit { min-height: var(--ridrs-control-lg); gap: 12px; padding-inline: 16px; }
-  .st-hud-edit, .st-hud-options .st-setting, .st-hud-options label { font-size: var(--ridrs-size-body); }
-  .st-hud-options { gap: 12px; padding-top: 20px; }
-  .st-hud > footer { padding: 16px 32px; }
-  .st-hud-head .pv-back-pill, .st-hud-options .pv-chip { min-height: var(--ridrs-control); }
+.st-hud-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(204px, 100%), 1fr));
+  gap: 12px 16px; align-items: end; }
+.st-hud-grid > button { justify-self: start; min-height: var(--ridrs-control); }
+.st-hud-field { display: flex; align-items: flex-end; gap: 6px; }
+.st-hud-field label { flex: 1; min-width: 0; display: grid; gap: 4px; color: var(--ridrs-text-muted);
+  font-size: var(--ridrs-size-small); }
+.st-hud-remove { flex: none; color: var(--ridrs-text-muted); background: var(--ridrs-surface); }
+.st-hud-remove:hover { color: var(--ridrs-danger); background: var(--ridrs-card-top); }
+@container settings (max-width: 540px) {
+  .st-hud-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .st-hud-edit { padding-inline: 8px; gap: 6px; }
 }
-@container hud (max-width: 472px) {
-  .st-hud-edit { flex-direction: column; justify-content: center; gap: 4px; text-align: center; padding: 6px 2px; }
-  .st-hud-range label { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+@container settings (max-width: 360px) {
+  .st-hud-edit svg { display: none; }
+  .st-hud-edit { justify-content: center; text-align: center; }
 }
-@container cockpit (max-height: 465px) {
-  .st-hud[data-editing] .st-hud-tools { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .st-hud[data-editing] .st-hud-edit { min-height: var(--ridrs-control-sm); padding: 6px; justify-content: center; }
-  .st-hud[data-editing] .st-hud-edit span { display: none; }
-  .st-hud-options { gap: 6px; padding-top: 8px; }
+@container cockpit (max-height: 640px) and (min-width: 780px) {
+  .st-panel:has(.st-hud-options) { gap: 10px; padding-bottom: 4px; }
+  [data-dialog-hud]:has(+ .st-hud-options) { padding-block: 10px; gap: 6px; }
+  [data-dialog-hud]:has(+ .st-hud-options) p { display: none; }
+  [data-dialog-hud] .st-hud-tools { display: flex; flex-wrap: wrap; gap: 5px; }
+  [data-dialog-hud] .st-hud-edit { flex: 1 0 auto; justify-content: center; padding: 4px; text-align: center;
+    font-size: var(--ridrs-size-small); min-height: var(--ridrs-control-sm); }
+  [data-dialog-hud] svg { display: none; }
 }
-@container hud (max-width: 416px) {
-  .st-hud-head { gap: 8px; }
-  .st-hud[data-editing] .pv-back-pill { font-size: 0; padding: 0; width: var(--ridrs-control-sm); gap: 0; }
-}
-@container cockpit (max-height: 280px) {
-  .st-hud-head { min-height: 56px; }
-  .st-hud > footer { padding-block: 6px; }
+@container cockpit (max-height: 540px) {
+  .st-head { margin-block: 16px 12px; padding-bottom: 12px; }
+  .st-head > h1 { font-size: var(--ridrs-size-value); }
+  .st-head > .pv-glyph { width: 28px; height: 28px; }
+  .st-head .pv-dialog-intro { display: none; }
+  .st-menu .st-tab { min-height: var(--ridrs-control); }
+  .st-hud-options { gap: 6px; padding-block: 10px; }
+  .st-hud-grid { row-gap: 8px; }
+  .st-hud-options .st-setting + .st-setting { padding-top: 6px; }
+  .st-hud-options .st-options .pv-chip { min-height: var(--ridrs-control-sm); padding-block: 6px; }
 }
 .st-card .st-location, .st-plugins .st-pending { padding: 12px 14px; background: var(--ridrs-surface);
   border-radius: var(--ridrs-radius-sm); }
@@ -196,13 +180,22 @@ export const SETTINGS_CSS = `
   .st-bindings { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 8px; overflow-wrap: anywhere; }
   .st-bindings .pv-button { flex-wrap: wrap; padding: var(--ridrs-space-2); }
 }
-/* One scroll area on phones. About follows the active pane, including on short screens. */
-[data-breakpoint="compact"] .st-settings { --pv-inset-x: 16px; display: flex; flex-direction: column; }
-[data-breakpoint="compact"] .st-head { margin: 16px 16px 8px; }
-[data-breakpoint="compact"] .st-head > .pv-glyph { display: none; }
-[data-breakpoint="compact"] .st-menu { display: contents; }
-[data-breakpoint="compact"] .st-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); flex: none; padding: 6px 16px; }
-[data-breakpoint="compact"] .st-tab { padding: 8px; min-height: 44px; gap: 6px; overflow-wrap: anywhere; }
-[data-breakpoint="compact"] .st-panel { flex: none; overflow: visible; padding: 12px 16px 20px; }
-[data-breakpoint="compact"] .st-about { order: 1; margin: auto 16px 16px; padding: 14px 0; }
+/* Match the main screen's compact width in both hosts. The ride has no data-breakpoint.
+   About follows the active pane in a single scroll area. */
+@media (max-width: 767px) {
+  .st-settings { --pv-inset-x: 16px; display: flex; flex-direction: column; }
+  .st-head { margin: 16px 16px 8px; }
+  .st-settings:has([data-dialog-hud]) { scroll-padding-top: 72px; }
+  .st-settings:has([data-dialog-hud]) .st-head {
+    position: sticky; top: 0; z-index: 1; background: var(--ridrs-bg);
+    margin: 0; padding: 16px 64px 14px 16px; min-height: var(--ridrs-control); box-sizing: content-box; }
+  .st-settings:has([data-dialog-hud]) .st-head > h1 { font-size: var(--ridrs-size-value); }
+  .st-settings:has([data-dialog-hud]) .pv-dialog-intro { display: none; }
+  .st-head > .pv-glyph { display: none; }
+  .st-menu { display: contents; }
+  .st-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); flex: none; padding: 6px 16px; }
+  .st-tab { padding: 8px; min-height: 44px; gap: 6px; overflow-wrap: anywhere; }
+  .st-panel { flex: none; overflow: visible; padding: 12px 16px 20px; }
+  .st-about { order: 1; margin: auto 16px 16px; padding: 14px 0; }
+}
 `;

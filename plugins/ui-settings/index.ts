@@ -235,7 +235,12 @@ export default definePlugin({
       routeDistance: hudSettingsSchema.shape.routeDistance.default(DEFAULT_HUD.routeDistance),
       lthrMarker: hudSettingsSchema.shape.lthrMarker.default(DEFAULT_HUD.lthrMarker),
     });
-    const hud = ctx.settings.user({ name: 'hud', version: 1, schema });
+    const legacy = schema.omit({ powerAverageMarker: true, heartRateAverageMarker: true })
+      .extend({ averages: z.boolean() })
+      .transform(({ averages, ...settings }) => ({
+        ...settings, powerAverageMarker: averages, heartRateAverageMarker: averages,
+      }));
+    const hud = ctx.settings.user({ name: 'hud', version: 1, schema: schema.or(legacy) });
     const display = await hud.read();
     ctx.state.set(hudSettingsState, HUD_KEY, display ?? DEFAULT_HUD);
     ctx.services.provide(hudSettingsSetService, async (patch) => {

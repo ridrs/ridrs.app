@@ -231,7 +231,10 @@ Then(
 Then(
   'the {word} gauge marks no average on its scale',
   async function (this: RidrsWorld, kind: string) {
-    assert.equal(within(await gauge(this, kind)).queryByTestId('average-marker'), null);
+    assert.ok(
+      !within(await gauge(this, kind)).queryByTestId('average-marker'),
+      'Unexpected average marker',
+    );
   },
 );
 

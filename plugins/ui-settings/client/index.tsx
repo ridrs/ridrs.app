@@ -402,16 +402,6 @@ function SettingsView({ ctx, initialTab = 'general' }: { readonly ctx: UiContext
   const [licenses, setLicenses] = useState(false);
   const [chosen, setChosen] = useState<Chosen>();
   const [tab, setTab] = useState<Tab>(initialTab);
-  const [editingHud, setEditingHud] = useState(false);
-  const returnToHud = useRef(false);
-  const chooseTab = (next: Tab) => {
-    if (next === 'hud') {
-      returnToHud.current = true;
-      setEditingHud(true);
-    } else {
-      setTab(next);
-    }
-  };
   // The plugins page where the plugin manager lists plugins (ADR 0106).
   const plugins = useStateEntries(ctx, pluginsState).size > 0;
   const tabs = TABS.filter((each) =>
@@ -419,7 +409,6 @@ function SettingsView({ ctx, initialTab = 'general' }: { readonly ctx: UiContext
   );
   const tabBack = useRef<() => boolean>(undefined);
   useBack(ctx, () => {
-    if (editingHud) return false;
     if (tabBack.current?.()) {
       return true;
     }
@@ -431,7 +420,7 @@ function SettingsView({ ctx, initialTab = 'general' }: { readonly ctx: UiContext
       setLicenses(false);
       return true;
     }
-    if (!advanced) return false;
+    if (tab !== 'general' || !advanced) return false;
     setAdvanced(false);
     return true;
   });
@@ -445,15 +434,6 @@ function SettingsView({ ctx, initialTab = 'general' }: { readonly ctx: UiContext
     ctx.call(trainerShiftingSetService, { mode: 'app' }).catch(warn('the shifting'));
     ctx.call(appLanguageSetService, { language: DEFAULT_LANGUAGE }).catch(warn('the language'));
   };
-  if (editingHud) {
-    return (
-      <>
-        <style>{PREVIEW_CSS}</style>
-        <style>{SETTINGS_CSS}</style>
-        <HudTab ctx={ctx} onReturn={() => setEditingHud(false)} />
-      </>
-    );
-  }
   if (licenses) {
     return (
       <div className="st-licenses" data-dialog-fixed>
@@ -473,13 +453,8 @@ function SettingsView({ ctx, initialTab = 'general' }: { readonly ctx: UiContext
       <style>{SETTINGS_CSS}</style>
       <style>{MATRIX_CSS}</style>
       <DialogHeader className="st-head" title={text.title} icon={SETTINGS} intro={text.intro} />
-      <nav className="st-menu" data-settings-menu aria-label={text.title} ref={(menu) => {
-        if (menu && returnToHud.current) {
-          returnToHud.current = false;
-          menu.querySelector<HTMLButtonElement>('#settings-tab-hud')?.focus();
-        }
-      }}>
-        <Tabs tab={tab} tabs={tabs} names={text.tabs} label={text.title} onChoose={chooseTab} />
+      <nav className="st-menu" data-settings-menu aria-label={text.title}>
+        <Tabs tab={tab} tabs={tabs} names={text.tabs} label={text.title} onChoose={setTab} />
         {/* About ends the menu, so the settings end with it on every tab. */}
         <section className="st-about">
           <h2 data-label>{text.about}</h2>
@@ -567,6 +542,7 @@ function SettingsView({ ctx, initialTab = 'general' }: { readonly ctx: UiContext
             </section>
           </>
         ) : null}
+        {tab === 'hud' ? <HudTab ctx={ctx} /> : null}
         {tab === 'connections' ? <DataMatrix ctx={ctx} /> : null}
         {tab === 'controller' ? <ControllerTab ctx={ctx} backRef={tabBack} /> : null}
         {tab === 'plugins' ? <PluginsTab ctx={ctx} /> : null}

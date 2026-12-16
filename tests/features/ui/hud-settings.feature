@@ -10,6 +10,13 @@ Feature: Set up the ride HUD
     When I press "Settings"
     And I open the tab "HUD"
 
+  Scenario: HUD editing keeps the settings menu and the controls in its tab panel
+    Then the HUD controls share the settings panel beside the menu
+    When I click the sample HUD element "gauge-power"
+    Then the HUD controls share the settings panel beside the menu
+    When I open the tab "General"
+    Then the HUD preview is gone
+
   Scenario: The centred settings frame keeps its size throughout HUD editing
     Then the settings ask for the fixed dialog size
     When I press "Edit Top centre"
@@ -28,15 +35,17 @@ Feature: Set up the ride HUD
     When I click the sample HUD element "route-map"
     Then the HUD editor "Route" is open
     When I press "Done"
-    And I press "Settings"
-    Then the settings ask for the fixed dialog size
+    Then the HUD tab has focus
+    When I open the tab "General"
+    Then the "General" settings tab is still selected
+    And the settings ask for the fixed dialog size
     And the HUD preview is gone
-    And the HUD tab has focus
     When I open the tab "Controller"
     And I open the tab "HUD"
-    And I press "Settings"
+    Then the "HUD" settings tab is still selected
+    When I open the tab "Controller"
     Then the "Controller" settings tab is still selected
-    And the HUD tab has focus
+    And the HUD preview is gone
 
   Scenario: The sample also surrounds settings during a ride
     When I press Back
@@ -44,7 +53,8 @@ Feature: Set up the ride HUD
     And I press "Menu"
     And I press "Settings"
     And I open the tab "HUD"
-    Then the HUD preview fills the activity backdrop outside the settings frame
+    Then the HUD controls share the settings panel beside the menu
+    And the HUD preview fills the activity backdrop outside the settings frame
     And the settings ask for the fixed dialog size
     When I click the sample HUD element "widget-workout"
     Then the HUD editor "Workout steps" is open
@@ -64,7 +74,7 @@ Feature: Set up the ride HUD
     And I set the HUD scale "Heart rate" from 90 to 180
     And I press "Edit Power"
     And I press "Red FTP marker"
-    And I press "Average markers"
+    And I press "Average marker"
     Then the HUD dial "power" spans 100 to 400
     And the power gauge marks no FTP
     When ridrs restarted
@@ -81,6 +91,8 @@ Feature: Set up the ride HUD
     And the power gauge marks no FTP
     And the power gauge marks no average on its scale
     And the power gauge shows the average "480"
+    When "test-device" publishes a heart-rate measurement of 150 bpm from device "hrm-1"
+    Then the heart-rate gauge marks its average at 150 on its scale
 
   Scenario: Invalid bounds keep the previous window and reset restores the automatic scales
     When I press "Edit Cadence"
@@ -172,10 +184,11 @@ Feature: Set up the ride HUD
   Scenario: Heart rate can mark LTHR while keeping the average text without its triangle
     When I press "Edit Heart rate"
     And I press "Red LTHR marker"
-    And I press "Average markers"
+    And I press "Average marker"
     Then the heart rate dial marks LTHR at 170
     And the heart-rate gauge marks no average on its scale
     And the heart-rate gauge shows the average "137"
+    And the power gauge marks its average at 180 on its scale
     When I press Back
     And I start a free ride
     And "test-device" publishes a heart-rate measurement of 150 bpm from device "hrm-1"
@@ -205,11 +218,27 @@ Feature: Set up the ride HUD
     And I press "Add metric"
     And I press "Add metric"
     Then the HUD offers no button "Add metric"
-    When I press "Remove last metric"
+    And the HUD offers no button "Remove last metric"
+    When I press "Remove Heart rate"
     Then the HUD fields read "24:00, 12.00 km, 30.0 km/h, 205 W" in order
-    When I press "Remove last metric"
+    When I press "Remove Power"
     Then the HUD offers no button "Remove last metric"
     And the HUD fields read "24:00, 12.00 km, 30.0 km/h" in order
+
+  Scenario: Removing individual HUD metrics keeps the remaining order across restarts
+    When I press "Edit Top centre"
+    And I press "Add metric"
+    And I press "Add metric"
+    And I press "Remove Distance"
+    Then the HUD fields read "24:00, 30.0 km/h, 205 W, 146 bpm" in order
+    When I press "Remove Time"
+    Then the HUD fields read "30.0 km/h, 205 W, 146 bpm" in order
+    And the HUD offers no button "Remove Speed"
+    When ridrs restarted
+    And I reload the UI
+    And I press "Settings"
+    And I open the tab "HUD"
+    Then the HUD fields read "30.0 km/h, 205 W, 146 bpm" in order
 
   Scenario: Route distance can stand alone or be hidden without losing the map
     When I press "Edit Route"
@@ -242,3 +271,22 @@ Feature: Set up the ride HUD
     And the HUD fields read "92 rpm, 24:00, 205 W" in order
     And the route profile shows the distance "18.0 / 30.0 km"
     And the heart rate dial has no LTHR marker
+    And the power gauge marks its average at 180 on its scale
+    And the heart-rate gauge marks its average at 137 on its scale
+
+  Scenario: A disabled shared average marker migrates to two independent choices
+    When the saved HUD has both average markers disabled together
+    And ridrs restarted
+    And I reload the UI
+    And I press "Settings"
+    And I open the tab "HUD"
+    Then the HUD dial "cadence" spans 70 to 115
+    And the power gauge marks no average on its scale
+    And the heart-rate gauge marks no average on its scale
+    When I press "Edit Heart rate"
+    And I press "Average marker"
+    Then the power gauge marks no average on its scale
+    And the heart-rate gauge marks its average at 137 on its scale
+    When I press "Reset HUD"
+    Then the power gauge marks its average at 180 on its scale
+    And the heart-rate gauge marks its average at 137 on its scale

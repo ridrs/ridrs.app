@@ -361,7 +361,7 @@ function Dials({ ctx, athlete, power, heartRate, cadence, trainer, workoutTarget
         scale={scales.power}
         capturing={capturing}
         language={language}
-        average={{ label: text.average, value: power.average, marker: hud.averages }}
+        average={{ label: text.average, value: power.average, marker: hud.powerAverageMarker }}
         threshold={hud.ftpMarker && (!workoutTargets?.power || hud.ftpDuringIntervals) ? ftp : undefined}
         target={workoutTargets?.power}
         zoneName={text.zone}
@@ -375,7 +375,7 @@ function Dials({ ctx, athlete, power, heartRate, cadence, trainer, workoutTarget
         threshold={hud.lthrMarker ? lthr : undefined}
         capturing={capturing}
         language={language}
-        average={{ label: text.average, value: heartRate.average, marker: hud.averages }}
+        average={{ label: text.average, value: heartRate.average, marker: hud.heartRateAverageMarker }}
         zoneName={text.zone}
       />
       <Gauge

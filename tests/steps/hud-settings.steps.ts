@@ -168,24 +168,27 @@ Then('the HUD map and profile have no distance readout', async function (this: R
   });
 });
 
-When('the saved HUD predates route and LTHR settings', async function (this: RidrsWorld) {
-  const value = {
-    fields: ['cadence', 'time', 'power'],
-    power: { min: null, max: null },
-    heartRate: { min: null, max: null },
-    cadence: { min: 70, max: 115 },
-    ftpMarker: true,
-    ftpDuringIntervals: false,
-    averages: true,
-    progressRing: true,
-    countdown: true,
-    repeatDepth: 1,
-  };
-  await this.settingsFiles.write(
-    'config/user/ui-settings/hud.json',
-    new TextEncoder().encode(JSON.stringify({ version: 1, value })),
-  );
-});
+When(
+  /^the saved HUD (predates route and LTHR settings|has both average markers disabled together)$/,
+  async function (this: RidrsWorld, variant: string) {
+    const value = {
+      fields: ['cadence', 'time', 'power'],
+      power: { min: null, max: null },
+      heartRate: { min: null, max: null },
+      cadence: { min: 70, max: 115 },
+      ftpMarker: true,
+      ftpDuringIntervals: false,
+      averages: variant === 'predates route and LTHR settings',
+      progressRing: true,
+      countdown: true,
+      repeatDepth: 1,
+    };
+    await this.settingsFiles.write(
+      'config/user/ui-settings/hud.json',
+      new TextEncoder().encode(JSON.stringify({ version: 1, value })),
+    );
+  },
+);
 
 Then(
   /^the HUD preview fills the (main|activity) backdrop outside the settings frame$/,
@@ -235,3 +238,17 @@ Then(
     assert.equal(tab.getAttribute('aria-selected'), 'true');
   },
 );
+
+Then('the HUD controls share the settings panel beside the menu', function (this: RidrsWorld) {
+  const menu = ui(this).getByRole('navigation', { name: 'Settings' });
+  const tab = within(menu).getByRole('tab', { name: 'HUD', selected: true });
+  within(menu).getByRole('tab', { name: 'General' });
+  within(menu).getByRole('tab', { name: 'Controller' });
+  const panel = ui(this).getByRole('tabpanel', { name: 'HUD' });
+  assert.equal(panel.id, tab.getAttribute('aria-controls'));
+  assert.ok(menu.parentElement === panel.parentElement);
+  assert.ok(panel.querySelector('[data-dialog-hud]'));
+  within(panel).getByRole('button', { name: 'Edit Power' });
+  within(panel).getByRole('button', { name: 'Reset HUD' });
+  for (const input of ui(this).queryAllByRole('spinbutton')) assert.ok(panel.contains(input));
+});
