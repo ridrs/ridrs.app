@@ -213,4 +213,9 @@ def combine(terrain, axes, tiles, route, crs, tunnel, bridge, pitch):
     evidence.update(confidence=confidence, conflict=flags)
     if axes:
         evidence["axis"] = raw
+        if "lidar" in evidence:
+            # Transient data for resolving residual conflicts, never written to diagnostics.
+            evidence["cross_checks"] = dict(tiles=tiles, crs=crs, direct=direct, surface=surface,
+                                            ambiguous=ambiguous, rejected=rejected,
+                                            blocked=context["deck"] | np.isfinite(rail))
     return dem.clamp_grade(out, dem.SAMPLE_M)[0], original, direct, supported, evidence

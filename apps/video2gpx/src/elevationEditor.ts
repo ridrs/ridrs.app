@@ -10,7 +10,7 @@ export const statusText = {
 export const lineText = {
   relative: "LiDAR-Steigungsverlauf", original: "Original", path: "Verbundene 3D-Straßenachse", lidar: "LiDAR-Ankerlinie",
   curve: "Verbindungskurve", video: "Videoneigung", blend: "Kombination", underpass: "Unterführung",
-  manual: "Eigene Ankerpunkte",
+  cross: "LiDAR-Querprofile", manual: "Eigene Ankerpunkte",
 };
 type Mode = "linear" | "smooth";
 type Mark = { i: number; z: number; source?: string; kind: "anchor" | "trusted" | "excluded" };
@@ -24,7 +24,7 @@ export interface Section {
   decisionConfidence?: number;
   heightDelta?: number;
   gradeDelta?: number;
-  reason?: "relative" | "stable" | "coverage" | "structure" | "mismatch" | "uncertain" | "pitch";
+  reason?: "cross" | "relative" | "stable" | "coverage" | "structure" | "mismatch" | "uncertain" | "pitch";
   selected: Line["kind"]; lines: Line[]; draft?: State;
 }
 export interface Decision {

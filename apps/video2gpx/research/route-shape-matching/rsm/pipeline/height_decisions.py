@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 from scipy.ndimage import gaussian_filter1d
 
-from . import road_axis
+from . import cross_sections, road_axis
 from .common import jload
 
 
@@ -61,6 +61,9 @@ def decide(profile, records, edit):
 
 def _record(row, kind, edit):
     item = {k: row[k] for k in ("start", "end", "left", "right", "shape", "first")}
+    if row["initial"]["selected"] == "cross":
+        # Re-evaluate the automatic default within these exact bounds on reset.
+        item["cross"] = True
     if kind == "manual":
         z = np.asarray(edit["z"], float)
         original = np.asarray(row["lines"][0]["z"])
@@ -331,7 +334,40 @@ def _assessment(original, alternative, *, lidar_fraction=None, corroborated=Fals
                 heightDelta=height, gradeDelta=grade, alternative=alternative["kind"])
 
 
-def resolve(z, evidence, xy, protected, *, records=None, axes=None, route=None):
+def _second_pass(rows, replay, result, z, evidence, xy, protected, route, axes, checks):
+    base = z.round(1)
+    proposals = cross_sections.proposals(rows, replay, result, base, evidence, protected, route, axes, checks)
+    for j,l,r,y,observed,hits,chain in proposals:
+        if not _valid(y):
+            continue
+        row = rows[j]
+        path = chain[:,2] if chain is not None else None
+        if path is None and axes:
+            connected = road_axis.connected_path(route[l:r+1],axes[1],axes[2],base[[l,r]])
+            if connected is not None:
+                path = connected[:,2]
+        lines,_,_,coverage,_ = _candidates(base,evidence,l,r,path)
+        coverage["lidar"] = hits
+        candidate = dict(kind="cross", z=y.tolist())
+        lines.append(candidate)
+        # Compare every option on the same, widened window and the same observations.
+        for line in lines:
+            loss = cross_sections.error(np.asarray(line["z"]), observed)
+            line["score"] = round(100*max(0., 1-loss/5))
+        assessment = _assessment(lines[0], candidate, lidar_fraction=hits/len(y))
+        if assessment["decisionConfidence"] < REVIEW_THRESHOLD:
+            continue
+        initial = dict(status="auto",selected="cross")
+        row.update(coverage=coverage, lines=lines, recommendation="cross", reason="cross",
+                   initial=initial, **assessment)
+        if j not in replay:
+            shape = _key(xy,l,r)
+            row.update(left=l, right=r, shape=shape, key=f"{l}:{shape}",
+                       first=np.rint(xy[l]*1e7).astype(int).tolist(), **initial)
+            result[l:r+1] = y
+
+
+def resolve(z, evidence, xy, protected, *, records=None, axes=None, route=None, cross=None):
     records = records or {}
     result = z.copy()
     rows = []
@@ -367,6 +403,7 @@ def resolve(z, evidence, xy, protected, *, records=None, axes=None, route=None):
         l,r = boundary(start,lo,-1),boundary(end,hi,1)
         if l < r:
             intervals.append((start,end,l,r,None))
+    replay = set()
     skipped = len(records)
     for start,end,l,r,record in sorted(intervals):
         sl = slice(l,r+1)
@@ -412,7 +449,11 @@ def resolve(z, evidence, xy, protected, *, records=None, axes=None, route=None):
             y = np.array(record["z"],float)
             y[[0,-1]] = z[[l,r]].round(1)
             if len(y)==r-l+1 and _valid(y):
+                if record.get("cross"):
+                    replay.add(len(rows))
                 skipped -= 1
                 result[sl] = apply(row, dict(record,z=y.tolist()))
         rows.append(row)
+    if cross is not None and route is not None:
+        _second_pass(rows, replay, result, z, evidence, xy, protected, route, axes, cross)
     return result,rows,skipped

@@ -189,6 +189,7 @@ export class HeightReview {
     const active = this.choice!=="saved";
     const keep = this.choice==="original";
     const reason = {
+      cross: "LiDAR-Querprofile bestätigen die korrigierte Steigung zwischen den beiden Anschlüssen.",
       stable: "Die Steigung passt bereits. Ein Höhenversatz allein ist kein Grund für eine Änderung.",
       coverage: "Es fehlen verlässliche Messpunkte für einen durchgehenden Verlauf.",
       structure: "Hier können sich Straßen auf verschiedenen Ebenen kreuzen.",

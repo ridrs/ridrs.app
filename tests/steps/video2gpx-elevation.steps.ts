@@ -264,3 +264,11 @@ Then('confident corrections and saved choices require no Video2GPX action', asyn
   assert.deepEqual(reviewQueue(resolved), []);
   for (const section of resolved) assert.equal(automaticPreview({}, section), null);
 });
+
+Then('Video2GPX labels the LiDAR cross sections without requesting another review', async () => {
+  const { lineText, reviewQueue, automaticPreview } = await editor();
+  const section = { status: 'auto', selected: 'cross', recommendation: 'cross' };
+  assert.equal(lineText[section.selected], 'LiDAR-Querprofile');
+  assert.deepEqual(reviewQueue([section]), []);
+  assert.equal(automaticPreview({}, section), null);
+});

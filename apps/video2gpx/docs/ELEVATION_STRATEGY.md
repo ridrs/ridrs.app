@@ -369,4 +369,23 @@ A proposal requires agreement of the end-to-end rise, adequate local sample cove
 
 The [decision index](../../../docs/decisions/0194-review-elevation-by-route.md) is computed on the 5 m grid. A fixed cutoff of 75 applies to every route. Verify that a clean project needs no action. Recompute the profile without opening the UI, compare cached and direct exports, and check that no author decisions have been created.
 
-On the local Amalfi fixture with no saved edits, check the automatic grade at km 61.150 and the unresolved cases at km 58.745 and km 59.060. Use “Jetzt prüfen” and verify that the lowest confidence appears first. Make a choice and verify that the next case opens. Check that the queue disappears after the last choice. In “Messdaten und Vergleich”, enable “Alle Stellen anzeigen”, override a confident correction and reset it. Confirm the original automatic result returns.
+On the local Amalfi fixture with no saved edits, check the automatic grade at km 61.150 and the four corrections below. For queue navigation, use a project with several unresolved decisions. Use “Jetzt prüfen” and verify that the lowest confidence appears first. Make a choice and verify that the next case opens. Check that the queue disappears after the last choice. In “Messdaten und Vergleich”, enable “Alle Stellen anzeigen”, override a confident correction and reset it. Confirm the original automatic result returns.
+
+### Second pass road cross sections
+
+[ADR 0197](../../../docs/decisions/0197-video2gpx-cross-sections.md) adds a second check for open coverage and mismatch cases. Apply it only when local road axes and LiDAR are both available. Sample up to 8 m either side at 0.5 m intervals. The interpolated points still come from the same 2 m terrain grid. Count one median per station, favouring nearby 2 m strips with a height range up to 0.35 m.
+
+- **Ramps.** Require a LiDAR conflict or a rejected axis grade. Search up to 120 m farther at either end for direct, unambiguous road heights. Keep the interval within 80–250 m and clear of neighbouring decisions. Limit each end offset to 1 m and the difference between offsets to 0.8 m. Prefer matching 25 m approach grades. Fit the anchor line between the two road heights. At least 85% of stations must agree with the anchor line within 0.45 m, with at most four consecutive misses.
+- **Displaced road.** Require a connected ground-level axis on mapped road surface for at least 90% of stations where the route covers at most 50%. Require at least 5 m median displacement and at most 16 m maximum displacement. The axis must stay within 1.5 m of the chord between direct endpoints. Accept a chord of at most 2% over 80–300 m only with 80% support within 0.65 m and at most five consecutive misses.
+- **Validation.** Exclude protected structures and conflicting road levels. Check the rounded line and its approaches against video direction. For ramps require a change of at least two percentage points somewhere in the 50 m grades. Require median absolute grade error on matching strips at most 0.65 percentage points and improvement of at least 0.5 points (0.5 and 0.25 respectively for chords). Require at least 0.25 points improvement across all measurable strips. Score each option on that same interval, deducting 20 points per percentage point of median absolute error from 100 down to zero. Apply the usual confidence index and 75-point cutoff.
+
+Local Amalfi check using the 5 m grid without author edits. The error columns compare 50 m grades against all measurable strips in percentage points. They measure agreement with the local terrain data.
+
+| Warning km | Corrected km | Matching stations | Before | After | Confidence |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 24.490 | 24.465–24.740 | 49/56 | 0.68 | 0.11 | 88 |
+| 36.270 | 36.155–36.325 | 33/35 | 1.89 | 0.41 | 94 |
+| 45.430 | 45.385–45.555 | 35/35 | 2.80 | 0.20 | 98 |
+| 47.670 | 47.600–47.755 | 32/32 | 1.54 | 0.22 | 98 |
+
+Compare with the profile before this pass. Verify the other 30 decisions and all heights outside these intervals are identical. In **Alle Stellen anzeigen**, keep the original for each correction, rebuild, then reset each override. Verify that all four automatic profiles return and direct and cached GPX track points agree.

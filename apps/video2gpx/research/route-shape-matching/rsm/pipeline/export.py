@@ -75,17 +75,20 @@ def corrected_elevation(dem_dir: Path, glat: np.ndarray, glon: np.ndarray, grid:
                 route = np.column_stack(Transformer.from_crs(4326, crs, always_xy=True).transform(glon, glat))
             z, raw, direct, supported, evidence = height_fusion.combine(z, axes, tiles, route, crs, tunnel, bridge, pitch)
             protected = evidence.pop("protected")
+            cross = evidence.pop("cross_checks", None)
+            sections = []
             if evidence["conflict"].any() or decisions:
                 z, sections, skipped = H.resolve(z, evidence, np.column_stack((glat, glon)), protected,
-                                                 records=decisions, axes=axes, route=route)
+                                                 records=decisions, axes=axes, route=route, cross=cross)
                 if diag is not None:
                     diag.update(sections=sections, skipped=skipped)
                 st.update(review_auto=sum(r["status"]=="auto" for r in sections),
                           review_saved=sum(r["status"] in ("kept","manual") for r in sections), review_skipped=skipped)
             evidence.pop("before_underpass", None)
             take = np.isin(evidence["method"], ["lidar", "lidar_grade", "underpass"])
+            uses_cross = any(s["selected"] == "cross" for s in sections)
             for source, active in ((A.SOURCE, supported.any() or (evidence["method"] == "underpass").any()),
-                                   (lidar.SOURCE, take.any() or (evidence["method"] == "path").any())):
+                                   (lidar.SOURCE, uses_cross or take.any() or (evidence["method"] == "path").any())):
                 if active:
                     st["sources_used"].append(source["name"])
                     st["sources"].append(source)

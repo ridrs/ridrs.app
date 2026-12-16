@@ -66,6 +66,8 @@ The [elevation solver](../decisions/0192-video2gpx-elevation-decisions.md) ranks
 
 The pipeline evaluates [grade-based alternatives](../decisions/0193-preview-grade-based-elevation-decisions.md) between fixed endpoints. Both the cached profile and direct GPX export apply [confident decisions](../decisions/0194-review-elevation-by-route.md) before any author review. The browser sorts the remaining cases by increasing confidence. Only explicit overrides are persisted as author decisions.
 
+For remaining coverage and height mismatches the solver can [sample LiDAR cross sections](../decisions/0197-video2gpx-cross-sections.md) before returning the review queue. It batches local tile queries for eligible sections and checks the resulting grades against the road geometry and available video. Profile generation and direct export share this second pass. Its wider bounds also define the editable interval.
+
 For short mapped bridges, Video2GPX estimates each approach separately where regional terrain supports it. The correction runs in the elevation pipeline before the grade limit, so playback and export can use the same heights ([ADR 0188](../decisions/0188-video2gpx-bridge-grades.md)).
 
 Where steep banks make the regional grid unreliable, the pipeline can blend the multi-source estimate with the P13 surface profile. Grade continuity and agreement between terrain sources control the weights. This runs before the isolated bridge fit for both the profile and export ([ADR 0189](../decisions/0189-video2gpx-adaptive-elevation.md)).

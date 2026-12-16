@@ -40,12 +40,19 @@ def cache(directory, lat, lon, names=None):
         return None
 
 
-def sample(tiles, xy, crs):
-    """Bilinear interpolation on pixel centres, including the seam of adjacent tiles."""
-    path, ids, bounds, _ = tiles
+def _transverse(xy, offsets):
     t = np.gradient(xy, axis=0)
     normal = np.column_stack((-t[:, 1], t[:, 0])) / np.maximum(np.linalg.norm(t, axis=1)[:, None], 1e-8)
-    pts = xy[:, None, :] + normal[:, None, :] * np.arange(-4, 5, 2)[:, None]
+    return xy[:, None, :] + normal[:, None, :] * offsets[:, None]
+
+
+def sample(tiles, xy, crs):
+    return _sample(tiles, _transverse(xy, np.arange(-4, 5, 2)), crs)
+
+
+def _sample(tiles, pts, crs):
+    """Bilinear interpolation on pixel centres, including the seam of adjacent tiles."""
+    path, ids, bounds, _ = tiles
     lon, lat = Transformer.from_crs(crs, 4326, always_xy=True).transform(*pts.reshape(-1, 2).T)
     try:
         with np.load(path, allow_pickle=False) as data:
@@ -67,9 +74,30 @@ def sample(tiles, xy, crs):
                     values[m] = data[f"tile{k}"][r[m], c[m]]
             weight = (1-abs(x[:,None]-a))*(1-abs(y[:,None]-b))
             result = np.where(weight > 1e-8, values*weight, 0).sum(axis=1)
-        return result.reshape(len(xy), 5)
+        return result.reshape(pts.shape[:2])
     except BAD_CACHE:
-        return np.full((len(xy), 5), np.nan)
+        return np.full(pts.shape[:2], np.nan)
+
+
+# Interpolation pitch, not the native resolution or a count of independent measurements.
+_OFFSETS = np.arange(-8., 8.01, .5)
+
+
+def _flat_strip(data):
+    """One vote per station from the nearest quiet two-metre strip, including both ends."""
+    windows = np.lib.stride_tricks.sliding_window_view(data, 5, axis=1)
+    spread = np.ptp(windows, axis=-1)
+    cost = np.where(spread <= .35, abs(_OFFSETS[2:-2]) + spread, np.inf)
+    best = cost.argmin(axis=1)
+    medians = np.median(windows[np.arange(len(data)),best], axis=1)
+    return np.where(np.isfinite(cost.min(axis=1)), medians, np.nan)
+
+
+def cross_heights(tiles, paths, crs):
+    """Keep normals local to each alignment but read the intersecting tiles just once."""
+    points = np.concatenate([_transverse(path, _OFFSETS) for path in paths])
+    heights = _flat_strip(_sample(tiles, points, crs))
+    return np.split(heights, np.cumsum([len(path) for path in paths[:-1]]))
 
 
 def _votes(window, stride):
