@@ -26,12 +26,24 @@ const CSS = `
 .th-hero::before { content: ""; position: absolute; inset: 0; z-index: -1; background:
   linear-gradient(110deg, rgb(8 12 20 / .66) 0%, rgb(10 15 26 / .52) 46%, transparent 46%),
   linear-gradient(110deg, rgb(14 21 36 / .5) 0%, rgb(16 24 40 / .4) 58%, transparent 58%); }
+/* The left edge stays dark. The sky shows through progressively before each diagonal. */
+[data-breakpoint="wide"] .th-hero::before { background:
+  linear-gradient(to bottom, rgb(7 9 14 / .35), transparent 20%, transparent 65%, rgb(7 9 14 / .42)),
+  linear-gradient(110deg, rgb(2 5 8 / .87) 0%, rgb(4 7 11 / .85) 14%, rgb(13 17 26 / .56) 28%,
+    rgb(16 21 32 / .32) 36%, transparent 36%),
+  linear-gradient(110deg, rgb(3 5 9 / .50) 0%, rgb(15 21 34 / .38) 30%, rgb(22 29 44 / .22) 41%, transparent 41%); }
 [data-breakpoint="compact"] .th-hero::before { background:
   linear-gradient(110deg, rgb(8 12 20 / .66) 0%, rgb(10 15 26 / .52) 66%, transparent 66%),
   linear-gradient(110deg, rgb(14 21 36 / .5) 0%, rgb(16 24 40 / .4) 80%, transparent 80%); }
 .th-hero::after { content: ""; position: absolute; inset: 0; z-index: -1;
   background: linear-gradient(to bottom, rgb(7 9 14 / .35) 0, rgb(7 9 14 / 0) 18%, rgb(7 9 14 / 0) 78%,
     var(--ridrs-bg) 100%); }
+/* Continue the bottom edge into the photograph. Only the landscape under it softens. */
+[data-breakpoint="wide"] .th-hero::after {
+  top: var(--ms-hero-edge, 72%); background: rgb(7 10 16 / .56);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  -webkit-mask-image: linear-gradient(90deg, black 42%, transparent 76%);
+  mask-image: linear-gradient(90deg, black 42%, transparent 76%); }
 .th-credits { position: absolute; top: 12px; right: 40px; color: rgb(242 245 250 / .6);
   font: var(--ridrs-size-label) var(--ridrs-font-mono); text-shadow: 0 1px 4px rgb(0 0 0 / .6); }
 [data-breakpoint="compact"] .th-credits { right: 16px; top: 6px; }

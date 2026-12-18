@@ -54,9 +54,9 @@ const CSS = `
    first row if that is taller, not a wallpaper behind every tile. */
 .ms-backdrop { position: absolute; top: 0; left: 0; right: 0; z-index: 0;
   height: var(--ms-hero, clamp(400px, 46vh, 580px)); overflow: hidden;
-  /* Its foot fades out, into whatever the page draws beneath, so the stage has no hard edge. */
-  mask-image: linear-gradient(to bottom, #000 72%, transparent);
-  -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent); }
+  /* On wide screens the landscape stays clear to the measured bottom of the first row. */
+  mask-image: linear-gradient(to bottom, #000 var(--ms-hero-edge, 72%), transparent);
+  -webkit-mask-image: linear-gradient(to bottom, #000 var(--ms-hero-edge, 72%), transparent); }
 .ms-backdrop > [data-contribution] { height: 100%; }
 .ms-root[data-breakpoint="compact"] .ms-backdrop { height: var(--ms-hero, clamp(280px, 44vh, 400px)); }
 .ms-root[data-breakpoint="compact"] .ms-head { padding: 12px 16px 0; }
@@ -188,7 +188,7 @@ const HERO: Readonly<Record<Breakpoint, { readonly share: number; readonly min: 
   compact: { share: 0.44, min: 280, max: 400 },
 };
 /** The room under the first row before the stage ends. */
-const HERO_FOOT = 40;
+const HERO_FOOT = { wide: 88, medium: 40, compact: 40 };
 
 /**
  * The hero, the stage at the top of the tiles' page: the backdrop is a share of the window tall,
@@ -215,7 +215,11 @@ function useHero(grid: RefObject<HTMLDivElement | null>, breakpoint: Breakpoint)
         const box = cell.getBoundingClientRect();
         if (Math.abs(box.top - first) < 1) bottom = Math.max(bottom, box.bottom - top);
       }
-      column.style.setProperty('--ms-hero', `${Math.max(hero, Math.round(bottom) + HERO_FOOT)}px`);
+      const edge = Math.round(bottom);
+      column.style.setProperty('--ms-hero', `${Math.max(hero, edge + HERO_FOOT[breakpoint])}px`);
+      if (breakpoint === 'wide') {
+        column.style.setProperty('--ms-hero-edge', `${edge || Math.round(hero * 0.8)}px`);
+      }
     };
     const schedule = () => {
       if (!frame) frame = view.requestAnimationFrame(measure);
@@ -233,6 +237,7 @@ function useHero(grid: RefObject<HTMLDivElement | null>, breakpoint: Breakpoint)
       changed.disconnect();
       view.removeEventListener('resize', schedule);
       column.style.removeProperty('--ms-hero');
+      column.style.removeProperty('--ms-hero-edge');
     };
   }, [grid, breakpoint]);
 }

@@ -522,6 +522,74 @@ Then(
 );
 
 Then(
+  'the wide greeting is filled with the accent below the question',
+  async function (this: RidrsWorld) {
+    const title = await within(ui(this)).findByRole('heading', { level: 1 });
+    const question = ui(this).querySelector('.tb-sub');
+    assert.ok(question);
+    const colour = getComputedStyle(title).color;
+    assert.ok(colour && colour !== 'transparent' && colour !== 'rgba(0, 0, 0, 0)', colour);
+    assert.equal(getComputedStyle(question).flexDirection, 'column');
+  },
+);
+
+// happy-dom has no layout. Check the gradient stops here and their placement on a real display.
+function wideBands(world: RidrsWorld) {
+  const hero = ui(world).querySelector('[data-testid="main-hero"]');
+  return rulesIn(hero, '[data-breakpoint="wide"] .th-hero::before')
+    .flatMap(linearGradients)
+    .filter((gradient) => /^\s*[\d.]+deg/.test(gradient));
+}
+
+Then(
+  'both diagonal bands end within the first five columns on wide screens',
+  function (this: RidrsWorld) {
+    const ends = wideBands(this).map((band) => stopPositions(band).at(-1));
+    assert.equal(ends.length, 2);
+    for (const end of ends) assert.ok(end && end <= (5 / 12) * 100, `Band ends at ${end}%`);
+  },
+);
+
+Then(
+  'the next ride shades its text more than the greeting on wide screens',
+  function (this: RidrsWorld) {
+    const opacity = (gradient: string) => Number(/\/\s*([\d.]+)\)/.exec(gradient)?.[1]);
+    const glass = rulesIn(nextRideTile(this), '[data-breakpoint="wide"] .nr').join('');
+    const transmission = wideBands(this).reduce((light, band) => light * (1 - opacity(band)), 1);
+    assert.ok(
+      opacity(linearGradients(glass)[0] ?? '') > 1 - transmission,
+      'The glass must be denser than both bands together',
+    );
+  },
+);
+
+Then(
+  'the next ride extends past both bands without shifting its content',
+  function (this: RidrsWorld) {
+    const glass = rulesIn(nextRideTile(this), '[data-breakpoint="wide"] .nr').join('');
+    const extension = Number(/margin-right:\s*-(\d+)%/.exec(glass)?.[1]);
+    assert.ok(extension > 0, 'The glass must reach beyond the five-column tile');
+    assert.ok(glass.includes(`padding-right: calc(28px + ${extension}%)`));
+    const fade = stopPositions(linearGradients(glass)[0] ?? '').at(-2) ?? 0;
+    assert.ok(fade * (1 + extension / 100) > 100, 'The fade starts beyond the tile');
+  },
+);
+
+Then(
+  'the wide picture softens below the bottom edge of the first row',
+  async function (this: RidrsWorld) {
+    const hero = ui(this).querySelector('[data-testid="main-hero"]');
+    assert.ok(hero);
+    const foot = rulesIn(hero, '[data-breakpoint="wide"] .th-hero::after').join('');
+    assert.match(foot, /top: var\(--ms-hero-edge/);
+    assert.match(foot, /backdrop-filter: blur\(/);
+    const column = hero.closest<HTMLElement>('.ms-column');
+    assert.ok(column);
+    await waitFor(() => assert.match(column.style.getPropertyValue('--ms-hero-edge'), /px$/));
+  },
+);
+
+Then(
   'the workout and the route of the next ride are no cards within it',
   async function (this: RidrsWorld) {
     await waitFor(() => {

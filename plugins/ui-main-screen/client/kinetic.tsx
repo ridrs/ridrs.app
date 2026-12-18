@@ -7,7 +7,7 @@
  * Mono for small labels. Only light weights are bundled, so the 700 and 800 that plugins ask for
  * fall back to them and the app reads lighter (no faux bold).
  *
- * One outlined headline per page: the page's own title (the greeting on Today, an area's title).
+ * Area titles and the medium Ride greeting are outlined. The wide greeting is solid (ADR 0207).
  * Hero titles ("Ready to ride?") are solid Plus Jakarta Sans. A dialog's title is a headline like
  * every other one (docs/design/unification).
  */
@@ -24,7 +24,7 @@ const LABEL = `:is([class$="-eyebrow"], [class$="-classifier"], [class$="-kicker
 /** Elements that read as headlines across plugins: they take the display face (labels excepted). */
 const HEAD = `:is(h1, h2, h3, [class$="-title"], [class*="-title "], [class$="-greeting"], [class$="-name"], [class$="-teaser-title"]):not(${LABEL_ONLY})`;
 /** The page titles that are outlined. */
-const OUTLINED = `:is(.tb-greeting, .pv-title h1):not(.ms-dialog *)`;
+const OUTLINED = `:is([data-breakpoint="medium"] .tb-greeting, .pv-title h1):not(.ms-dialog *)`;
 /** Hero titles: big, solid, in the text face. */
 const HERO = `:is(.rs-title, .pv-hero-text h2)`;
 

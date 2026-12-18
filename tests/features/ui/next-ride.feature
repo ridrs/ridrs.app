@@ -114,6 +114,16 @@ Feature: The next ride is prepared in a tile on the Ride page
     And I press Enter
     Then the briefing shows the workout "Sweet Spot 3×12"
 
+  Scenario: On wide screens the landscape opens up beside the next ride
+    Then the main screen's breakpoint is "wide"
+    And the picture behind the greeting is cut by two parallel diagonal bands
+    And the next ride is a tile on the Ride page
+    And the wide greeting is filled with the accent below the question
+    And both diagonal bands end within the first five columns on wide screens
+    And the next ride shades its text more than the greeting on wide screens
+    And the next ride extends past both bands without shifting its content
+    And the wide picture softens below the bottom edge of the first row
+
   Scenario: The next ride is one glass panel over two diagonal bands, open to the right
     Then the picture behind the greeting is cut by two parallel diagonal bands
     And the workout and the route of the next ride are no cards within it

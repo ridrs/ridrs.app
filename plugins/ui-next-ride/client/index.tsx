@@ -59,6 +59,14 @@ const CSS = `
   border-radius: var(--ridrs-radius-card, 16px);
   background: linear-gradient(90deg, rgb(30 42 62 / .5) 0%, rgb(18 27 44 / .34) 50%, transparent 92%);
   color: var(--ridrs-text); font: var(--ridrs-size-small) var(--ridrs-font-text); transition: box-shadow var(--ridrs-ease); }
+/* The panel crosses both diagonals. Matching padding keeps its contents in five columns.
+   A small reflected highlight sits above the dark tint, which thins towards the landscape. */
+[data-breakpoint="wide"] .nr {
+  margin-right: -33%; padding-right: calc(28px + 33%);
+  background:
+    radial-gradient(ellipse 42% 72% at top left, rgb(177 223 198 / .27), rgb(129 169 169 / .13) 43%, transparent 88%),
+    linear-gradient(90deg, rgb(15 20 26 / .94) 0%, rgb(16 22 30 / .86) 32%, rgb(19 28 41 / .80) 56%,
+      rgb(22 32 48 / .58) 78%, transparent 99%); }
 /* On a medium screen the tile reaches past the dark bands of the page's picture: the glass holds longer. */
 [data-breakpoint="medium"] .nr {
   background: linear-gradient(90deg, rgb(18 27 44 / .5) 0%, rgb(12 19 33 / .5) 80%, transparent 100%); }
@@ -71,6 +79,19 @@ const CSS = `
   mask-position: 0 0, 0 0; -webkit-mask-position: 0 0, 0 0;
   mask-size: 100% 100%, 100% 1px; -webkit-mask-size: 100% 100%, 100% 1px;
   mask-repeat: no-repeat; -webkit-mask-repeat: no-repeat; }
+/* A cool reflection along the top and a fine lower rim that reaches beyond the text. */
+[data-breakpoint="wide"] .nr::before { content: ""; position: absolute; inset: 0; z-index: -1;
+  pointer-events: none; border-radius: inherit;
+  background: linear-gradient(110deg, transparent 17%, rgb(196 228 197 / .10) 23%, transparent 29%),
+    linear-gradient(to bottom, rgb(140 170 210 / .12), transparent 48%);
+  -webkit-mask-image: radial-gradient(ellipse 86% 74% at 24% 0%, black 25%, transparent 90%);
+  mask-image: radial-gradient(ellipse 86% 74% at 24% 0%, black 25%, transparent 90%); }
+[data-breakpoint="wide"] .nr::after {
+  box-shadow: inset 0 0 0 1px rgb(183 202 220 / .34);
+  -webkit-mask-image: linear-gradient(90deg, black, rgb(0 0 0 / .32) 44%, rgb(0 0 0 / .6) 76%, transparent 94%),
+    linear-gradient(90deg, black 12%, transparent 98%);
+  mask-image: linear-gradient(90deg, black, rgb(0 0 0 / .32) 44%, rgb(0 0 0 / .6) 76%, transparent 94%),
+    linear-gradient(90deg, black 12%, transparent 98%); }
 .nr-source { color: var(--ridrs-text); font-size: var(--ridrs-size-label);
   text-shadow: 0 1px 2px rgb(0 0 0 / .8), 0 0 8px rgb(0 0 0 / .6); }
 .nr-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
