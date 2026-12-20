@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# External CPU/MPS camera worker only. No weights in the application bundle.
+-r requirements-world.txt
+pycolmap==4.2.1
+opencv-python-headless==5.0.0.93

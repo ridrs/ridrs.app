@@ -104,7 +104,11 @@ export interface Api {
   inspectSeries(project: string): Promise<InspectSeriesLoad>;
   /** the 3D landscape (terrain lifted onto the road, road, water) as `world-landscape` wrote it; `build` runs the step first;
    *  null when it was never built (ADR 0231, ADR 0232) */
+  worldCamera(project: string, firstFive: boolean, frames: boolean, progress: (phase: string, current: number, total: number) => void): Promise<void>;
+  worldCameraCancel(project: string): Promise<void>;
   worldLandscape(project: string, firstFive: boolean, build: boolean): Promise<import("./world").WorldData | null>;
+  /** the analysis preview (H.264, same clock as the source) for the video beside the 3D view; null without one */
+  worldVideo(project: string): Promise<string | null>;
   /** the points tracked at video time t (what: "motion", "rotation" or both); a newer call ends an older one, which then answers `superseded` */
   inspectFrame(project: string, t: number, video: string | null, what: string): Promise<InspectFrame>;
   /** the Copernicus tiles, then (with a project) the national / regional blocks of its route */

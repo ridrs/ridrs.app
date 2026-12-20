@@ -12,6 +12,10 @@ The GPX uses playback time, not one timestamp per encoded packet. A camera edit 
 
 The alignment acceptance check runs the real extractor on a generated variable-rate video and the package exporter on a known projected track. With the root workspace dependencies and the research test venv installed, run `../../node_modules/.bin/cucumber-js --import tests/alignment/video-clock.steps.mjs tests/alignment/video-clock.feature` from this folder.
 
+## F5 camera path
+
+After matching the route, build a landscape in **3D Welt**. Install the optional [camera environment](research/route-shape-matching/PIPELINE_CLI.md#refined-camera-path) once, then select **F5-Kamerabahn berechnen**. Choose the first five minutes or the entire video before building the landscape. You can cancel and restart the fit. Completed analysis windows are cached locally. Select **Einzelbilder präzisieren** to estimate poses at the original frame timestamps. Check the preview and coverage before exporting.
+
 ## Repository layout and documentation
 
 This repository holds the product, the project and the research: the app (`src/`, `src-tauri/`), the research package and

@@ -227,6 +227,9 @@ How the decisions fit together, phase by phase and workstream by workstream: [ho
 | 0226 | [A continuous road beside the video clock](0226-video2gpx-continuous-road.md) | proposed |
 | 0231 | [The 3D landscape of a video2gpx route](0231-video2gpx-landscape.md) | proposed |
 | 0232 | [Show the video2gpx landscape in a Godot preview](0232-video2gpx-landscape-preview.md) | proposed |
+| 0233 | [Use a refined camera path for landscape playback and GPX export](0233-video2gpx-camera-path.md) | proposed |
+| 0234 | [Fit the Video2GPX camera from the project video](0234-video2gpx-automatic-camera.md) | proposed |
+| 0235 | [Localise individual source frames between F5 anchors](0235-video2gpx-frame-poses.md) | proposed |
 | 0238 | [Share training search across the three entry points](0238-shared-training-search.md) | proposed |
 | 0239 | [Choose inclusive ranges in the global training search](0239-training-search-ranges.md) | proposed |
 | 0240 | [Identify the search catalogue and compare workout intensity](0240-search-preview-intensity.md) | proposed |

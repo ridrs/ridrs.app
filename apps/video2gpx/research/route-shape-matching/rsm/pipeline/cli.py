@@ -83,11 +83,22 @@ def parse_args(argv):
         q.add_argument("--out", required=True, help="the finished run directory")
         q.add_argument("--dem-dir", default=None, help="the DEM directory (Copernicus tiles at the top, extra sources in sub-directories; default RSM_DEM_DIR)")
         q.add_argument("--sources", default=None, help="comma-separated source names (default: every enabled, verified source; see demsrc.SOURCES)")
+    sub.add_parser("camera-gpx", help="render the project GPX with current poses").add_argument("--out", required=True)
+    cp = sub.add_parser("camera-path", help="compute or import a camera trajectory for a finished run")
+    cp.add_argument("--out", required=True, help="the finished run directory")
+    mode = cp.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--auto", action="store_true", help="fit F5 using the saved landscape and the project video")
+    mode.add_argument("--frames", action="store_true", help="localise individual source frames on the existing camera path")
+    cp.add_argument("--first-five", action="store_true", help="use the five-minute landscape")
+    mode.add_argument("--poses", help="variant posen.json with station and height residual")
+    cp.add_argument("--reference", help="world snapshot with the source registration")
+    cp.add_argument("--height", type=float, help="eye height in metres used by the fit")
     wl = sub.add_parser("world-landscape", help="3D landscape of a finished run: terrain corridor, road, lift onto the road, horizon (ADR 0231)")
     wl.add_argument("--out", required=True, help="the finished run directory")
     wl.add_argument("--dest", required=True, help="the JSON to write")
     wl.add_argument("--dem-dir", default=None, help="directory of the local terrain caches (default RSM_DEM_DIR)")
     wl.add_argument("--first-five", action="store_true", help="limit the landscape to video time 00:00-05:00")
+    wl.add_argument("--refresh-video", action="store_true", help="read a saved --dest, return the landscape with current video poses on stdout only")
     wl.add_argument("--no-horizon", action="store_true", help="leave out the horizon rasters")
     re_ = sub.add_parser("route-elevation", help="road heights for a plain route GPX: snap onto OSM roads (with --pbf), fetch the regional DEM blocks, robust profile, dense GPX")
     re_.add_argument("--gpx", required=True, help="the route GPX (track or route points)")
@@ -185,7 +196,7 @@ class Run:
         emit(e)
 
     def hashes(self, P):
-        from . import anchors as AN
+        from . import anchors as AN, turnmarks as TM
         from . import align as AL
         from .hints import cost_hash_part as HI_COST
         from .hints import frame_cost_hash_part as HI_FRAMES
@@ -215,6 +226,7 @@ class Run:
                      rotation=[C.FAR, C.F_FAR, C.F_REF, "rotation3-pair-midpoints", C.ROT_BAND_OFF_VMS,
                                *([["rot_extract1", VI_ALT.params()]] if (C.MOTION_FROM_EXTRACT and C.ROT_FROM_EXTRACT) else []),
                                *([["a25", C.X0_MIN_S, C.X0_MAX_RMS, C.X0_MIN_PAIRS]] if C.ROT_X0_ROAD else []), ["gate_rms_rel1", GP_DEFAULT.max_rms_px, GP_DEFAULT.max_rms_rel], ["gate_rms_yaw1", GP_DEFAULT.max_rms_yaw, GP_DEFAULT.rms_yaw_ref],
+                               ["gate_fast1", GP_DEFAULT.fast_rel, GP_DEFAULT.fast_side_s],
                                *([["same1", C.CUT_SAME_SHARE, C.CUT_SAME_WIN_S, C.CUT_SAME_H]] if (C.CUT_ON and C.CUT_SAME_ON) else []),
                                *([["intro_user1", P["intro_end"]]] if P.get("intro_end") is not None else []),
                                *([["cuts_user1", P["cuts_user"], C.CUT_USER_HALF_S]] if P.get("cuts_user") else []),
@@ -231,7 +243,7 @@ class Run:
                      plausibility=[C.N_FOREIGN, C.N_SHUFFLE, C.SEED0, C.VERDICT_CONFIDENT_MARGIN, P["decoys"], "plaus1"],
                      refine=["refine4", ["road4", C.ROAD_CONF_M, C.ROAD_CONF_CELLS, C.ROAD_CONF_DEG], "bridge1", "bikepath_free1", *HI_COST(P), *(["hold1"] if C.STILL_ON else []), *(["shape1"] if C.FUSE_SHAPE_STEPS else []), *([["align_post1", C.ALIGN_POST_BAND_M, C.ALIGN_POST_FLOOR_M, C.ALIGN_POST_INFL, C.ALIGN_POST_MAX_SD_M, C.ALIGN_POST_GATE_M]] if AL.meas_mode(P) == "posterior" else []), "raster1", C.GPX_HZ, C.LOCAL_MINOR_NATS_PER_KM, C.LOCAL_ON, C.LOCAL_BUF_M, C.LOCAL_D0, C.LOCAL_EXTRA, C.LOCAL_SAME_M, C.LOCAL_REL_PER_M, file_sig(P["pbf"]), C.GAP_MEASURED_SHARE, C.ALIGN_ON, C.ALIGN_DS,
                              C.ALIGN_SMOOTH_M, C.ALIGN_REL, C.ALIGN_SIG0_DEG, C.ALIGN_BETA, C.ALIGN_NU, C.ALIGN_VMAX, C.ALIGN_MEAS_SD_M, C.ALIGN_MEAS_EVERY_M, C.ALIGN_MAX_DEV_M, ["align_check1", C.ALIGN_REJECT_FAR_SHARE], ["user_anchor_fuse2-vit-pass", C.USER_ANCHOR_HARD_SD_M, C.USER_ANCHOR_INSET_M, C.USER_ANCHOR_PASSES], ["post_split1", C.POST_SPLIT_SD_M], C.ALIGN_TURN_DEG, C.ALIGN_TURN_HALF_M, C.POST_STRAIGHT_EVERY_M, C.POST_STRAIGHT_INFL,
-                             "turn-marks1", "corridor-cell-ends1", "accept2", C.LOCAL_ACCEPT_ON, C.LOCAL_ACCEPT_MIN_S, C.LOCAL_ACCEPT_SPLIT_M, C.LOCAL_ACCEPT_LINE_M, C.LOCAL_ACCEPT_NATS, C.LOCAL_ACCEPT_R_M, C.LOCAL_KEPT_CONF, C.LM_MIN_DEG, C.LM_WIN_M, C.LM_TOL_DEG, C.LM_TOL_REL, C.LM_EXT_M, *ext],
+                             ["turn-marks2", TM.SHAPE_HALF_M, TM.SHAPE_MAX_M, TM.SHAPE_TOL_M, TM.SHAPE_RATIO], "corridor-cell-ends1", "accept2", C.LOCAL_ACCEPT_ON, C.LOCAL_ACCEPT_MIN_S, C.LOCAL_ACCEPT_SPLIT_M, C.LOCAL_ACCEPT_LINE_M, C.LOCAL_ACCEPT_NATS, C.LOCAL_ACCEPT_R_M, C.LOCAL_KEPT_CONF, C.LM_MIN_DEG, C.LM_WIN_M, C.LM_TOL_DEG, C.LM_TOL_REL, C.LM_EXT_M, *ext],
                      gpx=[P["decoys"], C.NODECOY, C.PEAK_FLAT, C.COVERAGE, C.YAW_RATIO, P["offset_m"], P["traffic_side"], P["vehicle"], C.OFFSET_M, C.OFFSET_SMOOTH_M, "gpx1", *(["still_pts1"] if C.STILL_ON else []), "raster1", C.GPX_HZ])
         for sid in C.STEPS:
             prev = sha(parts[sid], prev)
@@ -563,9 +575,44 @@ def main(argv=None) -> int:
             return EXIT["data"]
         emit({"type": "result", "terrain": a.dest, "tiles": rep["tiles"], "size": rep["size"], "per_zoom": rep["per_zoom"]})
         return 0
+    if a.cmd == "camera-gpx":
+        from .camera_path import project_gpx
+        emit(project_gpx(Path(a.out)))
+        return 0
+    if a.cmd == "camera-path":
+        from .camera_path import install
+        try:
+            out = Path(a.out)
+            if a.auto or a.frames:
+                from . import camera_auto, camera_frames, world_landscape
+                # Allow the temporary-directory context to discard decoded frames on cancel.
+                signal.signal(signal.SIGTERM, lambda *_: sys.exit(EXIT["cancelled"]))
+                saved = out/"world"/("landscape-first-five.json" if a.first_five else "landscape.json")
+                data, _, _ = world_landscape.read_landscape(out, saved, a.first_five)
+                compute = camera_frames.compute if a.frames else camera_auto.compute
+                result = compute(out, data, a.first_five, lambda phase, i, total:
+                    emit(dict(type="progress", phase=phase, current=i, total=total)))
+            else:
+                if not a.reference or a.height is None or a.first_five:
+                    raise ValueError("Import benötigt --poses, --reference und --height.")
+                result = install(out, jload(a.reference), jload(a.poses), a.height)
+        except (ValueError, KeyError, TypeError, IndexError, OSError, RuntimeError, subprocess.SubprocessError) as e:
+            emit({"type": "log", "level": "error", "message": f"{type(e).__name__}: {e}"})
+            return EXIT["data"]
+        emit({"type": "result", **result})
+        return 0
     if a.cmd == "world-landscape":
         from .dem import env_dem_dir
-        from .world_landscape import project
+        from .world_landscape import project, refresh_video
+        if a.refresh_video:
+            try:
+                data = refresh_video(Path(a.out), Path(a.dest), a.first_five)
+                if data is not None:
+                    print(json.dumps(data, separators=(",", ":"), allow_nan=False))
+            except (ValueError, KeyError, OSError) as e:
+                emit({"type": "log", "level": "error", "message": str(e)})
+                return EXIT["data"]
+            return 0
         dd = a.dem_dir or env_dem_dir()
         if not dd:
             emit({"type": "log", "level": "error", "message": "need a DEM directory (--dem-dir or RSM_DEM_DIR)"})

@@ -33,3 +33,4 @@ Checks with real hardware that the automated tests cannot cover: a real trainer,
 - [The FTP Ramp Test](ftp-ramp-test.md)
 - [Settings on Wide and Compact Displays](settings.md)
 - [Training search on a display](training-search.md)
+- [Video2GPX camera path](video2gpx-camera.md)

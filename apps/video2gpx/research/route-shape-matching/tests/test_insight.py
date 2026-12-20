@@ -141,6 +141,17 @@ def test_unresolved_double_bend_does_not_move_the_track():
     assert marks == [] and np.array_equal(out, 10*t)
 
 
+def test_a_mark_on_the_wrong_bend_of_a_double_bend_fails_the_shape_check():
+    arc = np.arange(1000.)
+    bends = lambda x, shift: .03 * np.exp(-.5 * ((x - 500 - shift) / 6)**2) + .025 * np.exp(-.5 * ((x - 530 - shift) / 6)**2)
+    sv = np.arange(0., 1000., 10.)                                          # where the video says each sample was
+    video = bends(sv, 0.)
+    road = bends(arc, 2.)                                                   # the road is 2 m further on
+    assert turnmarks._shape_agrees(500., 2., sv, video, arc, road)
+    assert not turnmarks._shape_agrees(530., -28., sv, video, arc, road)    # the second video apex taken for the first map bend
+    assert turnmarks._shape_agrees(500., 4.5, sv, video, arc, road)         # within the tolerance
+
+
 # ------------------------------------------------------------------ frame: the same numbers as the steps
 def _world(n_frames, yaw_rate=0.12, v=7.0, yh=150, f=450.0, h=1.2):
     """grey frames of a textured ground plane and a textured sky seen from a camera that drives forward and turns"""

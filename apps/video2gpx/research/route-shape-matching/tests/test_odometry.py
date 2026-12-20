@@ -84,6 +84,26 @@ def test_gating_reasons(tmp_path):
     assert (fl != 0).sum() == 5
 
 
+def test_oncoming_traffic_longer_than_the_spike_window_is_rejected(tmp_path):
+    # 1.2 s read at twice the speed (a clean fit on an oncoming truck), on a steady ride
+    def mut(rows):
+        for r in rows[200:230]:
+            r["rel_speed"] = r["s"] * 2 / DT
+    p = load_pairs(write_csv(tmp_path / "a.csv", 500, mutate=mut))
+    fl = pair_flags(p)
+    from rsm.odometry.gating import SPIKE
+    assert (fl[200:230] & SPIKE).all() and not fl[:195].any() and not fl[235:].any()
+
+
+def test_pulling_away_and_braking_are_not_traffic(tmp_path):
+    speed = np.r_[np.full(100, .4), np.linspace(.4, 1, 75), np.full(150, 1.), np.linspace(1, .3, 50), np.full(125, .3)]
+    def mut(rows):
+        for r, k in zip(rows, speed):
+            r["rel_speed"] = r["s"] * k / DT
+    p = load_pairs(write_csv(tmp_path / "a.csv", len(speed), mutate=mut))
+    assert not pair_flags(p).any()
+
+
 def test_cut_is_flagged_with_halfwidth_and_never_bridged(tmp_path):
     def mut(rows):
         rows[300]["diff"] = 60.0  # a scene cut
@@ -384,3 +404,9 @@ def test_rms_limit_rises_in_curves_on_a_noisy_video(tmp_path):
             r["yaw"] = 4.0
     p = load_pairs(write_csv(tmp_path / "clean.csv", n, mutate=clean))
     assert (pair_flags(p, GateParams())[a:b] & HIGH_RMS).all()
+
+
+def test_a_fast_start_or_finish_has_no_two_sided_traffic_evidence():
+    from rsm.odometry.gating import GateParams, _fast_bump
+    v = np.r_[np.full(20, 2.), np.ones(300), np.full(20, 2.)]
+    assert not _fast_bump(v, .04, GateParams()).any()

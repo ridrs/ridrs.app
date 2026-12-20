@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Stage 5 "3D Welt": the landscape of the route (ADR 0231) in the Godot preview (ADR 0232).
-// One step: terrain lifted onto the road, the road and the water. Video refinements are not part of it.
+// The reconstructed camera follows its own path over the mapped road (ADR 0233).
 import { api, type Api } from "../api";
 import { routePath } from "../app/router";
 import { getPlayer } from "../videoPanel";
@@ -9,6 +9,7 @@ import { banner, btn, chip, setBtnLabel } from "../ui/components";
 import { icon } from "../ui/icons";
 import { el } from "../util";
 import { Terrain, landscape, type WorldData } from "../world";
+import { cameraLabel } from "../worldComparison";
 import { worldViewer } from "../worldViewer";
 
 const m = (v: number) => v.toLocaleString("de-DE", { maximumFractionDigits: 1 }) + " m";
@@ -21,6 +22,8 @@ function details(terrain: Terrain, firstFive: boolean) {
   const water = data.tiles.some(t => t.wet || t.shore) || data.offshore?.length;
   const waterLabel = data.waterUnavailable ? "Gewässerdaten nicht lesbar" : water ? "Gewässer aus OSM" : "Keine bestätigten Gewässer";
   const lift = data.lift;
+  const check = data.video?.frameSummary;
+  const percentage = (n: number) => n.toLocaleString("de-DE", { style: "percent", maximumFractionDigits: 1 });
   return el("div", { class: "stack-s" },
     el("div", { class: "row wrap" },
       chip(firstFive ? "Erste 5 Minuten" : "Gesamte Route"), chip(`${data.step} m Geländeraster`),
@@ -28,7 +31,12 @@ function details(terrain: Terrain, firstFive: boolean) {
       chip(waterLabel, data.waterUnavailable ? "warn" : ""),
       chip(`Gelände an ${pct} % der Routenpunkte`, pct < 100 ? "warn" : "ok"),
       chip(`LiDAR an ${Math.floor(lidarCoverage * 100)} % der Routenpunkte`),
-      data.horizon && chip("Horizontgelände berechnet")),
+      data.horizon && chip("Horizontgelände berechnet"),
+      data.video && chip(cameraLabel(data.video))),
+    check && check.controlPoints > 0 && data.video && el("p", { class: "help" },
+      `Bei ${data.video.size.join(" × ")} liegen ${percentage(check.withinPixel / check.controlPoints)} der Kontrollpunkte innerhalb eines Pixels, ` +
+      `mit reiner Interpolation ${percentage(check.baselineWithinPixel / check.controlPoints)}. ` +
+      `Von ${check.frames.toLocaleString("de-DE")} Bildern sind ${check.interpolated.toLocaleString("de-DE")} interpoliert und ${check.unmatched.toLocaleString("de-DE")} ohne Zuordnung.`),
     el("p", { class: "help" }, "Straße vorläufig: Die Mittellinie (helle Linie) ist kartiert und recht sicher. Die Breite ist geschätzt, die Schraffur markiert das."),
     data.blend && !!data.blend.cells && el("p", { class: "help" },
       `${data.blend.cells.toLocaleString("de-DE")} Geländezellen ohne LiDAR an das LiDAR angeglichen, im Median um ${m(data.blend.medianM)}.`),
@@ -43,6 +51,11 @@ export function mountWorld(main: HTMLElement, load: Api["worldLandscape"] = (id,
   const firstFive = el("input", { type: "checkbox", checked: true });
   const message = el("div", { "aria-live": "polite" });
   const start = btn("Landschaft aufbauen", () => void run(true), { kind: "primary", icon: "play", attrs: { "data-primary": "" } });
+  const camera = btn("F5-Kamerabahn berechnen", () => void run(false, "camera"));
+  const frames = btn("Einzelbilder präzisieren", () => void run(false, "frames"));
+  const cancel = btn("Berechnung abbrechen", () => {
+    if (S.cur) void api.worldCameraCancel(S.cur.app.id).catch(e => message.replaceChildren(banner("bad", String(e))));
+  });
   const output = el("div");
   const info = el("div");
   const root = el("div", { class: "world-view", hidden: true },
@@ -51,16 +64,22 @@ export function mountWorld(main: HTMLElement, load: Api["worldLandscape"] = (id,
         el("label", { class: "row" }, firstFive, "Nur die ersten 5 Minuten aufbauen"),
         start),
       el("p", { class: "help" }, "Geländemodelle entlang der Route, an das Höhenprofil der Straße angepasst, mit Fahrbahn und Gewässern."),
+      el("div", { class: "row wrap" }, camera, frames, cancel),
+      el("p", { class: "help" }, "Nach dem Aufbau kann F5 die Kamerabahn aus dem Video berechnen. Die Bildanalyse kann länger als die Fahrt dauern. Für die Projektion lässt sich danach jedes Videobild nachführen. Wo Bildspuren fehlen, bleibt die Position geschätzt."),
       message),
     el("section", { class: "panel stack" }, el("h2", {}, "Vorschau"), output, info));
   main.append(root);
 
   let generation = 0, viewer: ReturnType<typeof worldViewer> | undefined;
+  let fitting = false;
   let saved: WorldData | undefined, busy = false, opened = false, hadVideo = false;
 
   function update() {
     firstFive.disabled = start.disabled = busy;
-    setBtnLabel(start, busy ? "Läuft" : saved ? "Neu aufbauen" : "Landschaft aufbauen");
+    camera.disabled = busy || !saved;
+    frames.disabled = busy || !saved?.video?.poses.length;
+    cancel.hidden = !fitting;
+    setBtnLabel(start, busy && !fitting ? "Läuft" : saved ? "Neu aufbauen" : "Landschaft aufbauen");
   }
 
   function empty(text: string) {
@@ -72,7 +91,7 @@ export function mountWorld(main: HTMLElement, load: Api["worldLandscape"] = (id,
     generation++;
     viewer?.dispose();
     viewer = saved = undefined;
-    opened = busy = false;
+    fitting = opened = busy = false;
     message.replaceChildren();
     empty("Baue die Landschaft für die Geländeansicht auf.");
     update();
@@ -97,7 +116,11 @@ export function mountWorld(main: HTMLElement, load: Api["worldLandscape"] = (id,
       else {
         const app = S.cur?.app, path = app?.video;
         const source = data.video && app && path
-          ? { track: data.video, url: async (other?: string) => api.mediaUrl(await api.videoPlayback(app.id, other ?? path, app.probe?.codec ?? "")) } : undefined;
+          ? { track: data.video, url: async (other?: string) => {
+            // The analysis preview plays everywhere; the source (4K VP9 in Matroska, say) may not.
+            const preview = other ? null : await api.worldVideo(app.id).catch(() => null);
+            return api.mediaUrl(preview ?? await api.videoPlayback(app.id, other ?? path, app.probe?.codec ?? ""));
+          } } : undefined;
         viewer = worldViewer(terrain, update, e => fail(e, token), undefined, source);
         output.replaceChildren(viewer.host);
       }
@@ -105,15 +128,27 @@ export function mountWorld(main: HTMLElement, load: Api["worldLandscape"] = (id,
     } catch (e) { fail(e, token); }
   }
 
-  async function run(build: boolean) {
+  async function run(build: boolean, fit?: "camera" | "frames") {
     if (!S.cur || !S.result || busy) return;
     const token = generation, id = S.cur.app.id;
+    fitting = !!fit;
     opened = busy = true;
     message.replaceChildren();
     update();
     if (!saved) empty(build ? "Landschaft wird aufgebaut …" : "Gespeicherte Landschaft wird geladen …");
     try {
-      const data = await load(id, firstFive.checked, build);
+      if (fit) {
+        message.textContent = fit === "frames" ? "Einzelbilder werden vorbereitet …" : "Kamerabahn wird vorbereitet …";
+        await api.worldCamera(id, firstFive.checked, fit === "frames", (phase, current, total) => {
+          if (token === generation) message.textContent = `${phase} · ${current} von ${total}`;
+        });
+        if (token !== generation) return;
+        message.replaceChildren();
+      }
+      let data = await load(id, firstFive.checked, build);
+      if (token === generation && build && saved?.video?.frames && data) {
+        data = await load(id, firstFive.checked, false);
+      }
       if (token !== generation) return;
       if (!data) { empty("Baue die Landschaft für die Geländeansicht auf."); return; }
       saved = data;
@@ -121,10 +156,10 @@ export function mountWorld(main: HTMLElement, load: Api["worldLandscape"] = (id,
     } catch (e) {
       if (token !== generation) return;
       message.replaceChildren(banner("bad", String(e instanceof Error ? e.message : e),
-        el("a", { href: routePath.project(id, "ergebnis", "hoehe") }, "Höhendaten prüfen")));
+        fit ? undefined : el("a", { href: routePath.project(id, "ergebnis", "hoehe") }, "Höhendaten prüfen")));
       if (!saved) empty("Keine Vorschau verfügbar.");
     } finally {
-      if (token === generation) { busy = false; update(); }
+      if (token === generation) { fitting = busy = false; update(); }
     }
   }
 

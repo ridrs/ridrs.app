@@ -44,9 +44,9 @@ export function worldViewer(terrain: Terrain, onReady: () => void, onError: (rea
   const hint = el("p", { class: "small" });
   const gap = el("span", { class: "chip warn" });
   const showPath = el("input", { type: "checkbox", checked: true, onchange: () => update() });
-  const pathLabel = el("label", { class: "row" }, showPath, "COLMAP-Fahrlinie");
+  const pathLabel = el("label", { class: "row" }, showPath, "Fahrlinie aus Video");
   const pathKey = el("span", { class: "world-path-key small" },
-    el("span", {}, "Messung"), el("span", {}, "Übergang oder Schätzung"));
+    el("span", {}, "Aus Bildspuren"), el("span", {}, "Übergang oder Schätzung"));
   const routeControls = el("div", { class: "stack-s" }, el("div", { class: "row wrap between" }, readout, pathLabel, gap), pathKey, scrub, hint);
   const controls = el("div", { class: "world-controls stack-s" }, mode.el, routeControls);
   const expand = btn("Vollbild", () => void open(), { icon: "expand", size: "sm" });
@@ -96,6 +96,8 @@ export function worldViewer(terrain: Terrain, onReady: () => void, onError: (rea
     const sample = atTime(track, shown);
     missing.hidden = !!sample;
     const label = !sample ? "Keine Position" : sample.kind === "measured" ? "Messkamera"
+      : sample.kind === "local" ? "Einzelbild nur lokal nachgeführt"
+      : sample.kind === "tracked" ? "Einzelbild nachgeführt"
       : sample.kind === "visual" ? "Aus Bildspuren geschätzt" : sample.kind === "blend" ? "Kameraübergang"
       : "Perspektive aus Route geschätzt";
     time.value = String(shown);
@@ -143,7 +145,17 @@ export function worldViewer(terrain: Terrain, onReady: () => void, onError: (rea
     play.disabled = false;
     try {
       const url = await resolve();
-      if (!signal.aborted && id === loadingId) movie.src = url;
+      if (!signal.aborted && id === loadingId) {
+        movie.src = url;
+        // A source the webview cannot decode may never report an error: give up after 20 s.
+        setTimeout(() => {
+          if (id !== loadingId || movie.readyState > 0) return;
+          movie.removeAttribute("src"); movie.load();
+          imageStatus.textContent = "Video nicht abspielbar";
+          imageStatus.hidden = false;
+          play.disabled = true;
+        }, 20000);
+      }
     } catch { if (id === loadingId) retrySource(); }
   }
 

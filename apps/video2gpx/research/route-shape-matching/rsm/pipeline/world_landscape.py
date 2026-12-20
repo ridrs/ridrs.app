@@ -34,7 +34,7 @@ import shapely as sh
 from pyproj import Transformer
 from scipy.ndimage import gaussian_filter1d, median_filter
 
-from . import dem, demsrc, export, lidar, offset, road_axis, world_water
+from . import camera_path, dem, demsrc, export, lidar, offset, road_axis, world_water
 from .common import jload
 from .routeterrain import M_PER_DEG, haversine_arc, to_metres
 
@@ -642,11 +642,25 @@ def align_fallback(data, hz):
     return dict(cells=len(changes), medianM=round(float(np.median(c)), 2), maxM=round(float(c.max()), 2))
 
 
+def blend_axes(route, heights, d, axes, weight):
+    """Match the fallback camera in worldViewer.sync where a partial track rejoins the route."""
+    if weight == 1:
+        return axes
+    from scipy.spatial.transform import Rotation, Slerp
+    dx, dy, dz = [np.diff(np.interp([d-2, d+4], route[:, 0], v))[0] for v in (route[:, 1], heights, route[:, 2])]
+    if np.hypot(dx, dz) < 1e-6:
+        return axes
+    forward = np.array([dx, dy, dz])/np.linalg.norm([dx, dy, dz])
+    right = np.array([-dz, 0., dx])/np.hypot(dx, dz)
+    base = np.stack((right, np.cross(forward, right), forward))
+    return Slerp([0., 1.], Rotation.from_matrix([base, axes]))(weight).as_matrix().tolist()
+
+
 def video_track(out, data, lat, lon, first_five):
     """The video clock on the landscape: per matched video time the route distance, road height and grade.
 
     `shot` changes at every cut, break and unmatched stretch, so the viewer never bridges them.
-    The camera then rides the driving line at eye height; there are no measured poses here.
+    Outside reconstructed spans the camera rides the modelled driving line at eye height.
     """
     with np.load(out / "refine/result.npz") as result:
         grid = export.out_grid(result)
@@ -660,7 +674,9 @@ def video_track(out, data, lat, lon, first_five):
     route = np.asarray(data["route"], float)
     stations = np.flatnonzero(np.r_[True, np.diff(haversine_arc(lat, lon)) > .01])
     arc = stations * dem.SAMPLE_M
-    s = np.asarray(grid["s"], float)
+    path = camera_path.load(out, first_five)
+    s = np.array(grid["s"], float)
+    camera_path.interpolate(path, t, s)
     usable &= (s >= arc[0]) & (s <= arc[-1])
     if not usable.any():
         return None
@@ -674,8 +690,49 @@ def video_track(out, data, lat, lon, first_five):
     grade = np.arctan2(b-a, np.maximum(run, 1e-6))
     samples = np.column_stack((t.round(3), distance.round(3), shot, y.round(3), grade.round(6)))[usable]
     focal = float(jload(out / "project.json").get("steps", {}).get("route_search", {}).get("summary", {}).get("f_eff") or 360)
-    return dict(samples=[[float(v[0]), float(v[1]), int(v[2]), float(v[3]), float(v[4])] for v in samples],
+    track = dict(samples=[[float(v[0]), float(v[1]), int(v[2]), float(v[3]), float(v[4])] for v in samples],
                 poses=[], size=[640, 360], height=1.6, lens=[focal, focal, 320., 180.])
+    if path:
+        for p in path["poses"]:
+            if not samples[0, 0] <= p["t"] <= samples[-1, 0] or p["s"] > arc[-1]:
+                continue
+            d = float(np.interp(p["s"], arc, route[:, 0]))
+            # Retain the solver's eye clearance even if the height profile has been edited.
+            w = p["weight"]
+            eye = float(np.interp(d, route[:, 0], heights)) + w*p["eye"] + (1-w)*track["height"]
+            track["poses"].append(dict(t=p["t"], distance=d, block=p["block"], kind=p["kind"],
+                                       C=[p["x"], eye, p["z"]], R=blend_axes(route, heights, d, p["R"], w)))
+        if track["poses"]:
+            track.update(size=path["size"], lens=path["lens"])
+            if path.get("automatic"):
+                track["automatic"] = path["automatic"]
+            if np.any(np.diff([p["distance"] for p in track["poses"]]) <= 0):
+                # An edit can replay a bend. Only the video clock is unambiguous.
+                for pose in track["poses"]:
+                    del pose["distance"]
+    return track
+
+
+def refresh_video(out, saved, first_five):
+    """Overlay local camera data when opening an existing preview, without rewriting shared project files."""
+    if not any(path.is_file() for path in camera_path.variants(out)):
+        return None
+    data, lat, lon = read_landscape(out, saved, first_five)
+    from . import camera_frames
+    data["video"] = video_track(out, data, lat, lon, first_five)
+    camera_frames.attach(out, data["video"], first_five)
+    return data
+
+
+def read_landscape(out, saved, first_five):
+    data = jload(saved)
+    lat, lon = route_inputs(out, first_five)
+    x, north = to_metres(lat, lon, lat[0], lon[0])
+    d = haversine_arc(lat, lon)
+    expected = np.column_stack((d, x, -north))[np.r_[True, np.diff(d) > .01]]
+    if len(expected) != len(data["route"]) or not np.allclose(data["route"], expected, atol=.002, rtol=0):
+        raise ValueError("Die gespeicherte Landschaft gehört zu einer anderen Route. Bitte neu aufbauen.")
+    return data, lat, lon
 
 
 def project(out, directory, *, first_five=False, with_horizon=True):

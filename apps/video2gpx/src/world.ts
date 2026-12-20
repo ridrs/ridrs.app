@@ -3,6 +3,7 @@
 // water, as the pipeline step `world-landscape` writes them, meshed for the Godot preview (ADR 0232).
 import { WaterMesh, type Offshore, type WaterTile } from "./worldWater";
 import { RoadMesh, centreLine, type RoadSample } from "./worldRoad";
+import { atDistance } from "./worldComparison";
 import type { EdgeLine } from "./worldEdges";
 import { horizonMeshes, type HorizonRing } from "./worldHorizon";
 
@@ -311,12 +312,17 @@ export class WorldCamera {
   seek(s: number) {
     const t = this.terrain;
     this.distance = Math.max(0, Math.min(t.length, s));
-    const here = t.point(this.distance);
-    const from = t.point(Math.max(0, this.distance - 6)), to = t.point(Math.min(t.length, this.distance + 18));
+    const point = (s: number) => {
+      const road = t.point(s);
+      const line = t.data.video && atDistance(t.data.video, s);
+      return line ? { ...road, ...line } : road;
+    };
+    const here = point(this.distance);
+    const from = point(Math.max(0, this.distance - 6)), to = point(Math.min(t.length, this.distance + 18));
     // Anticipate sharp ridges in the bare ground, particularly above tunnels.
     let y = Math.max(here.y, t.height(here.x, here.z) ?? here.y);
     for (let d = -30; d <= 30; d += 5) {
-      const sample = t.point(Math.max(0, Math.min(t.length, this.distance + d)));
+      const sample = point(Math.max(0, Math.min(t.length, this.distance + d)));
       y = Math.max(y, (t.height(sample.x, sample.z) ?? sample.y) - d * d / 50);
     }
     this.pose = { x: here.x, y: y + 14, z: here.z, yaw: Math.atan2(to.x - from.x, from.z - to.z), pitch: -0.36 };

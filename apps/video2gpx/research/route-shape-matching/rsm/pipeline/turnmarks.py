@@ -37,6 +37,30 @@ def _peaks(curve):
     return np.sort(np.concatenate([find_peaks(sign * curve, height=.008, prominence=.008)[0] for sign in (-1, 1)]))
 
 
+SHAPE_HALF_M = 45.     # the stretch of curvature compared around a matched apex
+SHAPE_MAX_M = 40.      # the largest shift tried
+SHAPE_TOL_M = 4.       # a correction further than this from the best shape fit ...
+SHAPE_RATIO = 3.       # ... that fits more than this many times worse is dropped
+
+
+def _shape_agrees(x, corr, sv, video, sg, mapped):
+    """Does shifting the map by `corr` also line up the curvature AROUND the apex? A single
+    video apex can pick one bend of a double bend whose two apices the 30 m window merges
+    differently on video and map (Amalfi lnuhu2pjvja 208 s: -24.6 m, the whole curve fits at -3.5 m;
+    185 s: +7.6 m against +2.0 m). The best shift over the stretch must be near the correction."""
+    grid = np.arange(x - SHAPE_HALF_M, x + SHAPE_HALF_M, 1.)
+    ok = np.isfinite(video) & np.isfinite(sv)
+    if ok.sum() < 3 or not np.isfinite(mapped).any():
+        return True
+    vv = np.interp(grid, sv[ok], video[ok])
+    good = np.isfinite(mapped)
+    shifts = np.arange(-SHAPE_MAX_M, SHAPE_MAX_M + .25, .5)
+    curves = np.interp(grid + np.r_[shifts, corr][:, None], sg[good], mapped[good])
+    errors = np.mean((vv - curves)**2, axis=1)
+    best = shifts[errors[:-1].argmin()]
+    return abs(corr - best) <= SHAPE_TOL_M or errors[-1] <= SHAPE_RATIO * errors[:-1].min()
+
+
 def snap(t, s, tv, video, sg, mapped, valid):
     """Match independently detected signed apices near the existing solution. Require reciprocal
     unambiguous matches; constrain the arc scaling between knots. Unmatched stretches outside
@@ -72,10 +96,13 @@ def snap(t, s, tv, video, sg, mapped, valid):
                 options = sorted(options)
                 return options[0][1] if len(options) == 1 or options[1][0] - options[0][0] > .35 else None
             knots = []
+            sv = np.interp(tv, tt, ss, left=np.nan, right=np.nan)
             for i, options in choices.items():
                 j = clear(options)
                 if j is not None and clear(reverse[j]) == i:
                     x = np.interp(tv[i], tt, ss)
+                    if not _shape_agrees(x, sg[j] - x, sv, video, sg, mapped):
+                        continue
                     knots.append((x, sg[j], min(abs(video[i]), abs(mapped[j])), tv[i]))
             # Only keep ordered matches whose correction preserves plausible local speed:
             # a smoothstep displacement then scales the original speed by 0.25 to 2.5.

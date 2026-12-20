@@ -12,7 +12,7 @@ from xml.sax.saxutils import escape, quoteattr
 
 import numpy as np
 
-from . import VERSION, dem as D, offset as O, road_axis as A, grade_evidence, height_fusion, lidar, height_decisions as H
+from . import VERSION, camera_path, dem as D, offset as O, road_axis as A, grade_evidence, height_fusion, lidar, height_decisions as H
 from .common import emit, frozen_info, jdump, jload, sha
 from .steps_d import ATTRIB, cut_plan, fmt, out_grid, parse_time
 
@@ -400,6 +400,8 @@ def export(out: Path, dest: Path, summary_path: Path, dem_dir: Path | None, fps:
         raise ValueError("no route samples remain after the skipped intro")
     t, s, conf = t_all[i0:i1 + 1], s_all[i0:i1 + 1], conf_all[i0:i1 + 1]
     t, s, conf, still = add_still_edges(R, t, s, conf)
+    camera = camera_path.load(out)
+    camera_path.interpolate(camera, t, s)
     vmax = VMAX.get(veh, 50.0)
     # A scene cut can jump forwards or backwards. It is not a speed spike and
     # neither its distance nor its speed belongs to either filmed piece.
@@ -428,6 +430,7 @@ def export(out: Path, dest: Path, summary_path: Path, dem_dir: Path | None, fps:
     px, py = np.interp(s_k, sg, PL[:, 0]), np.interp(s_k, sg, PL[:, 1])
     lon, lat = tr.transform(px, py)
     lon, lat = np.asarray(lon, float), np.asarray(lat, float)
+    camera_points = camera_path.interpolate(camera, t_k, s_k, lat, lon)
     spd = np.where(still_k, 0.0, speeds)
 
     # --- elevation
@@ -513,6 +516,8 @@ def export(out: Path, dest: Path, summary_path: Path, dem_dir: Path | None, fps:
     desc = (f"Reconstructed from the video, no GPS. {proj['driving_line']['rule']} Verdict: {proj['verdict']} ({proj.get('verdict_basis', '')}); "
             f"mean confidence {cm:.2f}, {100 * low:.0f} % of the time below 0.5. Map data {ATTRIB}."
             + (f" Elevation: {ele_info['attribution']}." if ele_pts is not None else " No elevation."))
+    if camera_points:
+        desc += f" Refined video trajectory at {camera_points} points, route model elsewhere."
     meta = dict(name=name, desc=desc, year=datetime.now().year, link=link, time=times[0], verdict=proj["verdict"], start_frame=sf if sf is not None else "",
                 pipeline=pipe, attribution=ATTRIB + ("; " + ele_info["attribution"] if ele_pts is not None else ""),
                 elevation_sources="+".join(["copernicus-glo30"] + [n for n in ele_info.get("sources_used", []) if n not in ("copernicus", "cop_flm")]),
@@ -527,6 +532,8 @@ def export(out: Path, dest: Path, summary_path: Path, dem_dir: Path | None, fps:
                 bbox=dict(south=float(lat.min()), west=float(lon.min()), north=float(lat.max()), east=float(lon.max())),
                 confidence_mean=round(cm, 4), confidence_below_05=round(low, 4), verdict=proj["verdict"], verdict_basis=proj.get("verdict_basis"),
                 vehicle=veh, offset_m=off, traffic_side=side, start_time=times[0], pipeline_hash=pipe, version=VERSION)
+    if camera_points:
+        summ["camera_points"] = camera_points
     jdump(Path(summary_path), summ)
     progress(100, "done")
     return summ

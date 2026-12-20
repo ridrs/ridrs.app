@@ -1804,3 +1804,19 @@ def test_stored_route_steps_match_beyond_10000_steps():
     np.testing.assert_array_equal(pathctx.step_index(t, step_t), np.flatnonzero(cells >= 0))
     with pytest.raises(AssertionError, match="stored route and rebuilt steps differ"):
         pathctx.step_index(t, step_t + 0.3)                               # steps that really differ still fail
+
+
+def test_timing_filters_invalidate_the_right_checkpoints(tmp_path, monkeypatch):
+    from dataclasses import replace
+    from rsm.pipeline import cli, turnmarks
+    vid, pbf = tmp_path/"v.mp4", tmp_path/"p.pbf"
+    vid.write_bytes(b"x"); pbf.write_bytes(b"y")
+    run = cli.Run(cli.parse_args(["run", "--video", str(vid), "--bbox", "1,2,3,4", "--pbf", str(pbf), "--out", str(tmp_path/"o")]))
+    params = dict(video=str(vid), bbox={}, pbf=str(pbf), vehicle="auto", offset_m=None, traffic_side="auto", decoys=0)
+    old = run.hashes(params)
+    monkeypatch.setattr(cli, "GP_DEFAULT", replace(cli.GP_DEFAULT, fast_rel=.8))
+    gate = run.hashes(params)
+    assert old["motion"] == gate["motion"] and old["rotation"] != gate["rotation"]
+    monkeypatch.setattr(turnmarks, "SHAPE_TOL_M", 5.)
+    shape = run.hashes(params)
+    assert gate["route_search"] == shape["route_search"] and gate["refine"] != shape["refine"]

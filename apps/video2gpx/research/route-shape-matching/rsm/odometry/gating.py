@@ -21,7 +21,11 @@ frame pairs, not seconds):
               better than a gap; a clean video (Monaco, UWSxwOHNApI: absolute limit) is not touched, its few admitted pairs were 25-32 % off.
   cut         frame difference above `cut_factor` (4) x its 61-pair running median (>= 1) and above `cut_min_diff` (25),
               dilated by +-7 pairs (a scene cut, or a bump / flash big enough to look like one)
-  spike       speed more than 0.35 |median| + 2e-4 from the 31-pair running median of the usable speeds
+  spike       speed more than 0.35 |median| + 2e-4 from the 31-pair running median of the usable speeds, or more than
+              (1 + `fast_rel`) (1.6) x the larger of the medians of the `fast_side_s` (3 s) before and after it (oncoming traffic
+              that fits cleanly for longer than the 31-pair window: Amalfi lnuhu2pjvja 191.3-191.9 s, a truck read 52-66 km/h
+              at 27 km/h and pushed the path 8 m ahead). A vehicle does not run 60 % faster than both the 3 s before and the 3 s
+              after; pulling away and braking stay below the larger side.
   neg_speed   rel_speed <= -1e-4 (vms requires > -1e-4)
   excluded    before `exclude_before_s` (e.g. a title or map intro the caller knows about)
   false_stop  the speed (1 s running median of the clean pairs) falls below `stop_rel` (0.2) x the `stop_ref_pct` (75th) percentile of
@@ -75,6 +79,8 @@ class GateParams:
     spike_rel: float = 0.35
     spike_abs: float = 2e-4
     spike_window: int = 31
+    fast_rel: float = 0.6
+    fast_side_s: float = 3.0
     cut_factor: float = 4.0
     cut_min_diff: float = 25.0
     cut_median_window: int = 61
@@ -118,6 +124,20 @@ def _nan_running_median(x: np.ndarray, size: int) -> np.ndarray:
         return x
     filled[~good] = np.interp(idx[~good], idx[good], x[good])
     return median_filter(filled, size=size, mode="nearest")
+
+
+def _fast_bump(v: np.ndarray, dt: float, gp: GateParams) -> np.ndarray:
+    """speeds above (1 + fast_rel) x the larger of the running medians of the fast_side_s before and after the pair"""
+    w = max(3, int(round(gp.fast_side_s / dt)))
+    if np.isfinite(v).sum() < 2 * w:
+        return np.zeros(len(v), bool)
+    med = _nan_running_median(v, w)
+    h = w // 2 + 1
+    before = np.concatenate([np.full(h, np.nan), med[:-h]])
+    after = np.concatenate([med[h:], np.full(h, np.nan)])
+    ref = np.maximum(before, after)  # both sides must exist, even at the ends
+    with np.errstate(invalid="ignore"):
+        return np.isfinite(ref) & (v > (1 + gp.fast_rel) * ref + gp.spike_abs)
 
 
 def rms_limit(rms_px: np.ndarray, inliers: np.ndarray, gp: GateParams = GateParams()) -> float:
@@ -173,6 +193,7 @@ def pair_flags(p: Pairs, gp: GateParams = GateParams()) -> np.ndarray:
     vv = np.where(fitted & ~rms_bad, v, np.nan)
     med = _nan_running_median(vv, gp.spike_window)
     spike = fitted & ~rms_bad & (np.abs(vv - med) > gp.spike_rel * np.abs(med) + gp.spike_abs)
+    spike |= fitted & ~rms_bad & _fast_bump(np.where(spike, np.nan, vv), p.dt, gp)
     neg = fitted & (v <= gp.neg_speed)
     excl = p.time < gp.exclude_before_s
     stop = _false_stop(p, np.where(fitted & ~rms_bad & ~neg, v, np.nan), diff, gp) & fitted

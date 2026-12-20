@@ -39,6 +39,7 @@ fi
 PYTHONDONTWRITEBYTECODE=1 "$PY" -m PyInstaller --noconfirm --clean --onedir --name rsm-pipeline \
   --distpath sidecar --workpath sidecar-work --specpath sidecar-work --optimize 2 \
   --paths "$RSM" --collect-submodules rsm --hidden-import rsm.pipeline.allmods \
+  --add-data "$RSM/rsm/pipeline/camera_worker.py:rsm/pipeline" \
   --add-data "$RSM/rsm/pipeline/frozen.json:rsm/pipeline" \
   $NATIVE_ARGS \
   --exclude-module tkinter --exclude-module matplotlib --exclude-module pandas \

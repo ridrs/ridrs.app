@@ -46,6 +46,12 @@ The **Analyse** stage shows why a weak stretch is weak:
 - the video's curvature against the map's;
 - rotation, speed, quality.
 
+## Checking the camera against the video
+
+Build the landscape in **3D Welt** and select **F5-Kamerabahn berechnen**. The resulting camera can follow a different line through a bend from the mapped road. **Einzelbilder präzisieren** then follows details between the camera samples and checks their positions in each intermediate image. The video clock shows when an estimate only has local support or uses a transition. The distance slider and GPX retain the original F5 path.
+
+See the [camera setup](../../apps/video2gpx/research/route-shape-matching/PIPELINE_CLI.md#refined-camera-path) and the [projection checks](../testing/manual-checks/video2gpx-camera.md).
+
 ## Checking elevation
 
 Where [local Campania road axes](../../apps/video2gpx/docs/ELEVATION_STRATEGY.md#local-road-axes-in-campania) are installed, the elevation view shows where the calculation used them and marks short interpolations. The calculated grades and exported heights include this source. The 3D road axis is the preferred elevation reference where it is reliable. Video2GPX ignores road elevations on segments steeper than 20% in either direction and checks grades above 10% against the surrounding road. Where LiDAR supports a continuous correction, the tooltip shows “LiDAR · unplausible Achsensteigung”. GPX heights are for comparison only.
