@@ -87,7 +87,7 @@ def parse_args(argv):
     cp = sub.add_parser("camera-path", help="compute or import a camera trajectory for a finished run")
     cp.add_argument("--out", required=True, help="the finished run directory")
     mode = cp.add_mutually_exclusive_group(required=True)
-    mode.add_argument("--auto", action="store_true", help="fit F5 using the saved landscape and the project video")
+    mode.add_argument("--auto", action="store_true", help="recover metric camera motion and frame poses from image tracks")
     mode.add_argument("--frames", action="store_true", help="localise individual source frames on the existing camera path")
     cp.add_argument("--first-five", action="store_true", help="use the five-minute landscape")
     mode.add_argument("--poses", help="variant posen.json with station and height residual")

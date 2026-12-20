@@ -323,23 +323,9 @@ An edited video (cuts into other places, inserted title shots or close-ups) is n
 
 ## Refined camera path
 
-### Automatic F5 fit
+### Automatic visual odometry
 
-Start in the route-shape-matching directory. The regular pipeline venv runs the solver. Install the optional image worker in a separate environment. Python 3.13 was tested on Apple silicon.
-
-```sh
-python3.13 -m venv work/camera-env
-work/camera-env/bin/python -m pip install -r requirements-camera.txt
-export V2G_COLMAP_PYTHON="$PWD/work/camera-env/bin/python"
-```
-
-The development checkout defaults to the interpreter above. For the packaged sidecar, set the absolute path in the environment of the app. Supply the SegFormer weights locally under the applicable model terms. The worker only reads the Hugging Face cache and accepts safetensors. For a fresh cache, the following commands fetch the configuration and the safe conversion used in the experiments. The fit itself runs offline.
-
-```sh
-model=nvidia/segformer-b2-finetuned-cityscapes-1024-1024
-work/camera-env/bin/hf download "$model" config.json
-work/camera-env/bin/hf download "$model" model.safetensors --revision refs/pr/3
-```
+The [camera solver](../../../../docs/decisions/0236-video2gpx-visual-odometry.md) uses the regular pipeline environment and FFmpeg. It needs a forward-facing video with stable optics and a matched route. No additional image worker or model download is needed.
 
 Use a finished project and the original video. Set `RUN` to its `out` folder. If the matching landscape already exists, skip the first command.
 
@@ -348,15 +334,15 @@ python -m rsm.pipeline world-landscape --out "$RUN" --dest "$RUN/world/landscape
 python -m rsm.pipeline camera-path --out "$RUN" --auto --first-five
 ```
 
-For the complete video omit both `--first-five` flags and use `landscape.json`. The landscape command needs the project's terrain cache via `RSM_DEM_DIR` or `--dem-dir`. The app uses the same commands in **3D Welt**. The fit emits progress for image analysis and optimisation followed by the cache path, pose count and covered time range. Allow more than playback time for processing. Repeating the job reuses completed reconstruction windows. Cancellation or an unsuccessful fit leaves the last valid result available.
+For the complete video omit both `--first-five` flags and use `landscape.json`. The landscape command needs the project's terrain cache via `RSM_DEM_DIR` or `--dem-dir`. The app uses the same commands in **3D Welt**. Select **Kamerabahn berechnen** to estimate motion and individual frame poses in one pass. The result gives the local trajectory path and the frame archive. The solver decodes the video once and stores short tracks in temporary files. Allocate space proportional to video duration. Cancellation and failures leave the previous result available.
 
-The [F5 method](../../../../docs/decisions/0234-video2gpx-automatic-camera.md) assumes a forward-facing camera with a stable lens and reliable route matching. It uses bend correspondences to initialise station without manual corrections. Missing horizon terrain removes the skyline constraint. Unsupported sections may have only a transition or the modelled line. Coverage counts output poses at 4 Hz, including transitions. It does not measure positional accuracy.
+The road match supplies scale and world position. Moving objects are rejected by geometric consistency checks. Dominant traffic, large camera rotations, little parallax and inaccurate route matching can bias the fit. Check the number of frames without support separately from local reprojection errors.
 
 The development cache lives in `work/camera-path`. The packaged sidecar uses `RSM_DATA_DIR/camera-path`. A full automatic fit takes precedence for export. Otherwise the most recent matching fit applies. The app calls `camera-gpx --out RUN` for standard GPX plus station samples for elevation, returning JSON null when there is no binding. Stored project files remain unchanged.
 
 ### Individual source frames
 
-In **3D Welt** select **Einzelbilder präzisieren** after fitting or importing a path. The equivalent CLI command is
+The automatic fit already includes this step. For an import or legacy fit, select **Einzelbilder präzisieren** in **3D Welt**. The equivalent CLI command is
 
 ```sh
 python -m rsm.pipeline camera-path --out "$RUN" --frames --first-five
@@ -367,15 +353,13 @@ Omit `--first-five` for the whole recording with its full landscape. This pass o
 | Field | Meaning |
 |---|---|
 | `index.json` | `origin` as latitude and longitude, `size` and `K` at tracking resolution, `sourceSize` and `sourceK` at original resolution, pinhole model, status names and summary including chunk order |
-| `t`, `block` | Source presentation seconds, continuous F5 section or −1 outside the path |
+| `t`, `block` | Source presentation seconds, continuous camera section or −1 outside the path |
 | `C`, `R` | Camera centre in metres east, up and south, and world-to-camera rotation. Project a visible point X with positive depth by dividing `sourceK @ R @ (X - C)` by its last coordinate. |
-| `status` | 0 unmatched with NaN position and rotation, 1 interpolated, 2 supported F5 anchor, 3 tracked between supported anchors, 4 tracked with weaker global support |
+| `status` | 0 unmatched with NaN position and rotation, 1 interpolated, 2 supported camera anchor, 3 tracked between supported anchors, 4 tracked with weaker global support |
 | `p90`, `inliers`, `checks` | 90th percentile control error in tracking pixels for accepted fits, PnP inlier count and number of control observations. Missing errors are NaN. |
 | `t0`, `t1`, `xyz`, `uv0`, `uv1`, `control` | Separate point table when triangulation succeeded. World point and observations in tracking pixels at two endpoint times. The control flag marks features held out of PnP. A point belongs to the chunk of its first observation. |
 
-The last fraction of a second can use local two-view geometry and the preceding speed. These estimates have status 4. The summary compares the number of control observations between F5 anchors within one tracking pixel for position interpolation with SLERP and the resulting trajectory. It includes rejected poses at their fallback locations whenever a control set was available. Untrackable details and intervals without triangulation have no such measurement. Validate visibility and depth before projecting colour. The pinhole model assumes any lens distortion is already corrected.
-
-New F5 reconstruction blocks also retain local `local_xyz`, `observations` (point index and registered image index), `pixels`, and the number of reused masks. These points have independent scales across blocks.
+The last fraction of a second can use local two-view geometry and the preceding speed. These estimates have status 4. The summary compares the number of control observations between camera anchors within one tracking pixel for position interpolation with SLERP and the resulting trajectory. It includes rejected poses at their fallback locations whenever a control set was available. Untrackable details and intervals without triangulation have no such measurement. Validate visibility and depth before projecting colour. The pinhole model assumes any lens distortion is already corrected.
 
 ### Import a research fit
 

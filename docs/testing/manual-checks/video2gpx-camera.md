@@ -11,12 +11,12 @@ Use a development checkout with an [imported trajectory](../../../apps/video2gpx
 
 ## Automatic fit
 
-1. Choose another video with a matched route and a saved five-minute landscape. With the [camera environment](../../../apps/video2gpx/research/route-shape-matching/PIPELINE_CLI.md#refined-camera-path) installed, select **F5-Kamerabahn berechnen**. Check progress, cancel during image analysis and verify that the previous view still works.
-2. Run again. Check that completed blocks are reused, the label shows **F5 automatisch** and the comparison distinguishes visual support from transitions. Check a bend with oncoming traffic and a standstill.
+1. Choose a matched video with a saved five-minute landscape and no previous fit. Use the standard pipeline environment with FFmpeg. Select **Kamerabahn berechnen**. Check progress for tracking, world registration and individual frames. Confirm the label shows **Bildspuren**. No second step is needed.
+2. Run again, cancel during image analysis and reopen the project. Verify that the previous trajectory and frame archive still load. Compare a bend with oncoming traffic, a stop and an edit.
 3. Clear the five-minute checkbox. Build the full landscape and fit again. Compare both exports at the same video times, including after the first five minutes. Confirm that the original project GPX remains unchanged.
-4. To compare with the manual Amalfi reference, use a separate copy of the project. Compare the station at 208 s, longitudinal acceleration at 192.75–194.2 s, and lateral alignment in the 209–221 s gap. Record the video, coverage, lens and terrain sources. A reference pose is an estimate.
+4. To compare with the manual Amalfi reference, inspect the station at 208 s and the position and orientation between 180 and 220 s. Record the video, coverage, lens and terrain sources. A reference pose is an estimate.
 
-## Local comparison on 2026-12-20
+## Earlier F5 comparison on 2026-12-20
 
 The original Amalfi video was decoded again for three overlapping windows starting at 173, 189 and 205 s. The fit used the existing matched route and five-minute landscape. The manual F5 poses were used only for the comparison. The fit returned 208 poses, including 192 with direct model support.
 
@@ -32,12 +32,12 @@ A separate 36 s clip of the reverse drive ran through the CLI from video to save
 
 ## Individual source frames
 
-1. After an automatic fit, select **Einzelbilder präzisieren**. Check the original frame count, the separate count with local support only, and the control point comparison at the displayed tracking resolution. Stop once and ensure the previous result is still available.
-2. Scrub through a bend in **Mit Video**. Check a moving vehicle, a transition, the last frame and both sides of a cut. Confirm that the distance slider and GPX continue to use F5. Reopen the project and check that the refined playback returns.
-3. Inspect the [frame archive](../../../apps/video2gpx/research/route-shape-matching/PIPELINE_CLI.md#individual-source-frames). Check increasing presentation timestamps, proper rotations, NaNs for missing matches and the pinhole matrix at source resolution. End-of-clip poses beyond the last F5 sample need the local status.
+1. For imported or older fits, select **Einzelbilder präzisieren**. An automatic run includes this check. Check the original frame count, the separate count with local support only, and the control point comparison at the displayed tracking resolution. Stop once and ensure the previous result is still available.
+2. Scrub through a bend in **Mit Video**. Check a moving vehicle, a transition, the last frame and both sides of a cut. Confirm that the distance slider and GPX continue to use the registered path. Reopen the project and check that the refined playback returns.
+3. Inspect the [frame archive](../../../apps/video2gpx/research/route-shape-matching/PIPELINE_CLI.md#individual-source-frames). Check increasing presentation timestamps, proper rotations, NaNs for missing matches and the pinhole matrix at source resolution. End-of-clip poses beyond the last anchor need the local status.
 4. Compare the same control observations before and after the frame pass. Count observations within one tracking pixel on intervals with valid triangulation, including fallback poses there. Report how many source frames lacked support separately. Check a distant feature and a nearby surface against independently measured geometry before using the output for texturing.
 
-### Frame comparison on 2026-12-20
+### Earlier F5 frame comparison on 2026-12-20
 
 The baseline interpolates F5 centres linearly and rotations by spherical interpolation. The frame pass uses the same endpoints. The table counts observations on separate control tiles within one tracking pixel, including rejected estimates at their fallback positions on triangulable intervals. These controls also gate acceptance. They measure local agreement with tracked features. They do not establish absolute pose accuracy.
 
@@ -54,3 +54,53 @@ Both timings exclude the initial F5 reconstruction. The Amalfi run used an exist
 | Reverse drive | 2,158 | 100 | 1,373 | 361 | 324 | 0 |
 
 All unmatched Amalfi frames preceded the first match at 28.996 s. The archived timestamps agreed with ffprobe packet presentation times to within one microsecond. The headless playback lookup returned the archived centre for all 18,402 available poses, including the first and final frames of each matched segment.
+
+## Visual odometry comparison on 2026-12-20
+
+Start with the same matched project, video and landscape for both algorithms. Retain the old archive before running the [new solver](../../../apps/video2gpx/research/route-shape-matching/PIPELINE_CLI.md#refined-camera-path). From the pipeline directory, run the [paired comparison](../../../apps/video2gpx/research/route-shape-matching/tools/compare_camera_frames.py) with the two directories that contain the archive indexes.
+
+```sh
+python -m tools.compare_camera_frames "$VIDEO" "$OLD_DIR" "$NEW_DIR"
+```
+
+This replays common control tracks with matching first pixels and endpoints, using each archive's own 3D points and calibration. Exclude the two endpoint images when measuring prediction error. Report the percentage within one tracking pixel on this shared subset, including fallbacks. Coverage of interpolated and unmatched frames is reported separately. Both algorithms use control errors to accept poses, so this is a local consistency check on visible features.
+
+| Common observations | Count | Earlier F5 within 1 px | Visual odometry within 1 px | Median error, old → new | p90 error, old → new |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Amalfi, 1280 × 720 | 3,450,204 | 95.37% | 96.13% | 0.196 → 0.147 px | 0.656 → 0.528 px |
+| Reverse drive, 854 × 480 | 227,121 | 93.23% | 95.83% | 0.249 → 0.173 px | 0.812 → 0.501 px |
+
+The earlier comparison uses the archived F5 frame runs above. The paired evaluation includes shared tracks in the terminal partial interval. The in-app percentages use each method's own controls between regular anchors and can differ.
+
+To check projection beyond a landmark's two reconstruction views, run the archived three-view check.
+
+```sh
+python -m tools.compare_camera_frames --next-view "$OLD_DIR" "$NEW_DIR"
+```
+
+For adjacent intervals A–B and B–C, link control tracks at B within 0.75 pixels. Require agreement of the observed endpoints in both archives. Project the 3D point reconstructed from A and B into C using the pose at C. Compare against the observed pixel at C. The third view was excluded from the two-view triangulation. Its pose still uses other features in the video. Nearby features can be confused at B, and points that disappear before C cannot be checked.
+
+| Recording | Linked observations | Median error, old → new | p90 error, old → new | Within 1 px, old → new |
+| --- | ---: | ---: | ---: | ---: |
+| Amalfi | 26,318 | 1.606 → 0.888 px | 4.443 → 1.996 px | 29.23% → 56.78% |
+| Reverse drive | 1,180 | 3.257 → 0.921 px | 7.011 → 2.067 px | 9.07% → 54.92% |
+
+| Recording | Source frames | Direct anchors | Tracked | Local only | Interpolated | Unmatched |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Amalfi, first 300 s | 17,982 | 1,054 | 14,676 | 362 | 152 | 1,738 |
+| Reverse drive, 36 s | 2,158 | 117 | 1,566 | 310 | 165 | 0 |
+
+All missing frames preceded the first Amalfi match at 28.996 s. The playback lookup reproduced the archived position and orientation for all 18,402 matched frames. Source timestamps agreed with ffprobe to within one microsecond.
+
+For a separate world check, compare all 1,083 common Amalfi anchor times from 29.012 to 299.516 s against the manually adjusted experimental F5 fit. Interpolate the horizontal centre at each reference time, project the difference onto the normal to the reference trajectory for lateral error and take the rotation angle to the nearest sample for orientation. The reference shares the earlier algorithm's assumptions. This is a development comparison on the same road used to adjust the parameters. It cannot establish absolute accuracy or generalisation to other cameras.
+
+| Difference from manual reference | Earlier automatic F5 median / p90 | Visual odometry median / p90 |
+| --- | ---: | ---: |
+| Horizontal position | 1.78 / 3.53 m | 1.34 / 2.68 m |
+| Station | 1.71 / 3.54 m | 1.14 / 2.34 m |
+| Lateral position | 0.29 / 0.92 m | 0.50 / 1.09 m |
+| Orientation | 0.89 / 2.00° | 1.35 / 2.75° |
+
+At 208 s, the station was 1,502.99 m against 1,503.72 m in the manual reference and 1,506.80 m in the earlier automatic fit. Check lateral alignment and camera angles against independent geometry before texturing a surface.
+
+On the reverse clip the camera stage including frame localisation took about 160 s for a fresh F5 run and 9.9 s with visual odometry. The respective user plus system CPU times were 288 s and 22 s. No precomputed path or segmentation was used to initialise either run. These are individual local runs with different background load. The 300 s Amalfi pass took 155 s with other tests running. No complete cold F5 time was measured for this longer example.

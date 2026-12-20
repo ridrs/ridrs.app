@@ -48,7 +48,7 @@ The **Analyse** stage shows why a weak stretch is weak:
 
 ## Checking the camera against the video
 
-Build the landscape in **3D Welt** and select **F5-Kamerabahn berechnen**. The resulting camera can follow a different line through a bend from the mapped road. **Einzelbilder präzisieren** then follows details between the camera samples and checks their positions in each intermediate image. The video clock shows when an estimate only has local support or uses a transition. The distance slider and GPX retain the original F5 path.
+After building the landscape in **3D Welt**, select **Kamerabahn berechnen**. The app tracks details across frames and fits the camera to the route. It can follow a different line through a bend from the mapped road. **Mit Video** uses the individual frame poses and indicates local estimates and transitions. The distance slider and GPX use the registered path at four samples per second. Old recordings and imported fits can still use **Einzelbilder präzisieren**.
 
 See the [camera setup](../../apps/video2gpx/research/route-shape-matching/PIPELINE_CLI.md#refined-camera-path) and the [projection checks](../testing/manual-checks/video2gpx-camera.md).
 

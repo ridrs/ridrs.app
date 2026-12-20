@@ -2,7 +2,7 @@
 
 # ADR 0234: Fit the Video2GPX camera from the project video
 
-Status: proposed on 2026-12-20.
+Status: superseded by [ADR 0236](0236-video2gpx-visual-odometry.md).
 
 ## Context
 

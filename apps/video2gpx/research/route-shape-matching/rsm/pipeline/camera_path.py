@@ -49,7 +49,7 @@ def cache_file(out, variant=""):
 
 
 def variants(out):
-    return [cache_file(out, name) for name in ("", "-preview", "-full")]
+    return [cache_file(out, name) for name in ("", "-preview", "-full", "-flow-preview", "-flow-full")]
 
 
 def signature(out):
@@ -71,7 +71,7 @@ def install(out, reference, rows, height):
     return bind(out, reference["snapshot"]["data"]["route"], rows, height, K, reg["size"], spans)
 
 
-def bind(out, route, rows, height, K, size, spans, automatic=None):
+def bind(out, route, rows, height, K, size, spans, automatic=None, *, stage=None):
     from .export import cut_plan, out_grid, path_lonlat
     lat, lon = path_lonlat(out)
     x, north = to_metres(lat, lon, lat[0], lon[0])
@@ -118,6 +118,9 @@ def bind(out, route, rows, height, K, size, spans, automatic=None):
     left = np.where(grid["t"][right] == t, right, right-1)
     valid = (shot[left] == shot[right]) & ~unavailable[left] & ~unavailable[right]
     split = (np.diff(shot[right]) != 0) | (np.diff(t) > MAX_INTERVAL) | ~valid[1:] | ~valid[:-1]
+    # Flow marks individual knots, older imports supply continuous intervals.
+    knots = {round(a, 6) for a, b in spans if a == b}
+    ranges = [(a, b) for a, b in spans if a < b]
     poses = []
     for block, ids in enumerate(np.split(np.arange(len(t)), np.flatnonzero(split)+1)):
         if len(ids) < 2:
@@ -161,7 +164,7 @@ def bind(out, route, rows, height, K, size, spans, automatic=None):
         s[ids] = corrected
         current = []
         for i, w in zip(ids, weights):
-            supported = w == 1 and any(a <= t[i] <= b for a, b in spans)
+            supported = w == 1 and (round(t[i], 6) in knots or any(a <= t[i] <= b for a, b in ranges))
             current.append(dict(t=t[i], s=s[i], x=C[i, 0], z=C[i, 2], eye=eye[i], weight=w, R=R[i].round(9).tolist(),
                               block=block, kind="visual" if supported else "blend"))
         poses.extend(current)
@@ -172,6 +175,8 @@ def bind(out, route, rows, height, K, size, spans, automatic=None):
     if automatic:
         automatic["accepted"] = len(poses)
     dest = cache_file(out, ("-preview" if automatic["firstFive"] else "-full") if automatic else "")
+    if stage is not None:
+        dest = stage
     dest.parent.mkdir(parents=True, exist_ok=True)
     jdump(dest, dict(signature=signature(out), origin=[lat[0], lon[0]], size=size.tolist(), lens=lens, poses=poses, automatic=automatic))
     return dict(path=str(dest), poses=len(poses), start=poses[0]["t"], end=poses[-1]["t"])

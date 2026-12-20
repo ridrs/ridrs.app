@@ -20,3 +20,7 @@ Feature: Use the reconstructed driving line in a Video2GPX landscape
   Scenario: Use source timestamps at rounded F5 boundaries
     Given a reconstructed camera beside a Video2GPX route
     Then the first and last frame retain their poses despite rounding
+
+  Scenario: Identify a camera reconstructed from optical flow alone
+    Given a reconstructed camera beside a Video2GPX route
+    Then the camera label distinguishes visual odometry from legacy fits

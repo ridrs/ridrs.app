@@ -27,7 +27,7 @@ export interface Comparison {
     baselineWithinPixel: number;
     withinPixel: number;
   };
-  automatic?: { frames: number; accepted: number };
+  automatic?: { method?: "flow"; frames: number; accepted: number };
 }
 
 function bracket<T>(items: T[], t: number, time: (item: T) => number) {
@@ -130,7 +130,7 @@ export function atTime(track: Comparison, t: number): VideoPose | null {
   const height = seg.a[3] != null && seg.b[3] != null ? seg.a[3] + (seg.b[3] - seg.a[3]) * seg.u : undefined;
   const pitch = seg.a[4] != null && seg.b[4] != null ? seg.a[4] + (seg.b[4] - seg.a[4]) * seg.u : undefined;
   const pair = bracket(track.poses, t, p => p.t);
-  // F5 timestamps can differ from their source frames by up to 6 ms.
+  // Anchor timestamps can differ from their source frames by up to 6 ms.
   // Beyond that tolerance only a checked local tail may extend the shot.
   if (!pair && track.poses.length && track.frames?.length) {
     const before = t < track.poses[0].t;
@@ -167,7 +167,7 @@ export function cameraLabel(track: Comparison) {
   const { poses, automatic } = track;
   if (!poses.length) return "Fahrlinie aus Route geschätzt";
   const origin = automatic
-    ? `F5 automatisch · ${Math.round(100 * automatic.accepted / automatic.frames)} % der Abtastpunkte (4 Hz)`
+    ? `${automatic.method === "flow" ? "Bildspuren" : "F5 automatisch"} · ${Math.round(100 * automatic.accepted / automatic.frames)} % der Abtastpunkte (4 Hz)`
     : "Fahrlinie importiert";
   const support = automatic ? ` · ${poses.filter(p => p.kind === "visual").length.toLocaleString("de-DE")} direkt bildgestützt` : "";
   const checked = track.frames?.filter(row => row[9] >= 0).length ?? 0;

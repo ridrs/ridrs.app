@@ -237,7 +237,7 @@ pub fn camera_cache(ctx: &Ctx, settings: &settings::Settings) -> bool {
     }
 }
 
-/// Keep the entire tree (solver, COLMAP, segmenter and ffmpeg) in one cancellable group.
+/// Keep the entire tree (solver and ffmpeg) in one cancellable group.
 pub fn world_camera(ctx: &Ctx, project: &str, first_five: bool, frames: bool) -> Result<(), String> {
     let out = ctx.project_dir(project)?.join("out");
     let mut cmd = pipeline::pipeline_cmd(ctx, &settings::load(ctx));

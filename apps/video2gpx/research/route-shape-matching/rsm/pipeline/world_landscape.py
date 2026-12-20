@@ -656,7 +656,7 @@ def blend_axes(route, heights, d, axes, weight):
     return Slerp([0., 1.], Rotation.from_matrix([base, axes]))(weight).as_matrix().tolist()
 
 
-def video_track(out, data, lat, lon, first_five):
+def video_track(out, data, lat, lon, first_five, *, path=None):
     """The video clock on the landscape: per matched video time the route distance, road height and grade.
 
     `shot` changes at every cut, break and unmatched stretch, so the viewer never bridges them.
@@ -674,7 +674,8 @@ def video_track(out, data, lat, lon, first_five):
     route = np.asarray(data["route"], float)
     stations = np.flatnonzero(np.r_[True, np.diff(haversine_arc(lat, lon)) > .01])
     arc = stations * dem.SAMPLE_M
-    path = camera_path.load(out, first_five)
+    if path is None:
+        path = camera_path.load(out, first_five)
     s = np.array(grid["s"], float)
     camera_path.interpolate(path, t, s)
     usable &= (s >= arc[0]) & (s <= arc[-1])

@@ -100,39 +100,44 @@ def test_rejoin_the_route_smoothly_at_the_end_of_a_partial_path(run):
     assert poses[-3]["z"] == pytest.approx((model+1.5)/2)
 
 
-def test_automatic_fit_from_masked_local_reconstruction(run, monkeypatch):
-    from rsm.pipeline import camera_auto as auto, camera_fit as fit
+def test_automatic_fit_from_image_tracks_with_no_prior_camera(run, monkeypatch):
+    from types import SimpleNamespace
+    from rsm.pipeline import camera_auto as auto, camera_frames as frames
     out, ref, rows, lat, lon = run
     data = ref["snapshot"]["data"]
-    road = fit.Road(data, np.arange(len(lat))*5)
-    times = np.arange(5., 12., .25)
-    state = np.zeros((len(times), 6))
-    state[:, 0] = 8*times
-    state[:, 1] = 1.
-    C, R = road.poses(state, 1.5)
-    K = np.array([[300., 0, 256], [0, 300, 144], [0, 0, 1]])
-    masks = np.full((len(times), 288, 512), 2, np.uint8)
-    for v in range(145, 288):
-        w = (v-144)*2
-        u = 256-round((v-144)/1.5)
-        masks[:, v, max(0, u-w):min(512, u+w)] = 0
-    block = out/"model.npz"
-    np.savez(block, K=K, pts=times, times=times, C=C/7., R=R, masks=masks)
-    monkeypatch.setattr(auto, "prepare", lambda *_: (out, {"size": [512, 288]}, [(5., 12.)], 1.5))
-    monkeypatch.setattr(auto, "extract", lambda *_: block)
+    project = json.loads((out/"project.json").read_text())
+    project["steps"] = dict(route_search=dict(summary=dict(f_eff=360., kappa=1.)))
+    (out/"project.json").write_text(json.dumps(project))
+    info = SimpleNamespace(width=640, height=360, duration=18.)
+    monkeypatch.setattr(auto, "probe", lambda _: info)
+    monkeypatch.setattr(frames, "probe", lambda _: info)
+    times = np.arange(5., 18., .05)
+    monkeypatch.setattr(frames, "decode", lambda *_: ((t, t) for t in times))
+    K = np.array([[360., 0, 320.], [0, 360., 180.], [0, 0, 1.]])
+    rng = np.random.default_rng(123)
+    X = rng.uniform([-5., -3., 10.], [5., 3., 22.], (500, 3))
+
+    def observe(images, masks):
+        return np.stack([frames.project(K, X, [0, 0, (v-images[0])*8], np.eye(3)) for v in images])
+
+    monkeypatch.setattr(frames, "track_points", observe)
     progress = []
+    assert cam.load(out) is None
     result = auto.compute(out, data, False, lambda *args: progress.append(args))
-    assert result["poses"] == len(times)
-    assert [p[0] for p in progress] == ["Bildanalyse", "Kamerabahn"]
+    assert result["poses"] == 52
+    assert result["archive"]["frames"] == len(times)
+    assert result["archive"]["tracked"] > 65
+    assert {"Kamerabewegung", "Weltbezug"} <= {p[0] for p in progress}
     track = world.video_track(out, data, lat, lon, False)
-    assert track["automatic"]["sections"][0]["links"] == len(times)-1
-    assert track["automatic"]["sections"][0]["road"] > 10
-    assert track["poses"][12]["C"] == pytest.approx(C[12], abs=.2)
+    assert track["automatic"]["method"] == "flow"
+    assert track["poses"][12]["C"][0] == pytest.approx(64, abs=.3)
     assert track["poses"][12]["kind"] == "visual"
-    monkeypatch.setattr(auto, "extract", lambda *_: None)
+    frames.attach(out, track, False)
+    assert len(track["frames"]) >= 255
+    monkeypatch.setattr(frames, "track_points", lambda *_: None)
     with pytest.raises(ValueError, match="Bildspuren"):
         auto.compute(out, data, False)
-    assert cam.load(out)["automatic"]["accepted"] == len(times)
+    assert cam.load(out)["automatic"]["accepted"] == 52
 
 
 def test_partial_automatic_fit_can_rejoin_when_station_correction_exceeds_fade(run):

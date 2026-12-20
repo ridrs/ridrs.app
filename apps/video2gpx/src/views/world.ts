@@ -51,7 +51,7 @@ export function mountWorld(main: HTMLElement, load: Api["worldLandscape"] = (id,
   const firstFive = el("input", { type: "checkbox", checked: true });
   const message = el("div", { "aria-live": "polite" });
   const start = btn("Landschaft aufbauen", () => void run(true), { kind: "primary", icon: "play", attrs: { "data-primary": "" } });
-  const camera = btn("F5-Kamerabahn berechnen", () => void run(false, "camera"));
+  const camera = btn("Kamerabahn berechnen", () => void run(false, "camera"));
   const frames = btn("Einzelbilder präzisieren", () => void run(false, "frames"));
   const cancel = btn("Berechnung abbrechen", () => {
     if (S.cur) void api.worldCameraCancel(S.cur.app.id).catch(e => message.replaceChildren(banner("bad", String(e))));
@@ -65,7 +65,7 @@ export function mountWorld(main: HTMLElement, load: Api["worldLandscape"] = (id,
         start),
       el("p", { class: "help" }, "Geländemodelle entlang der Route, an das Höhenprofil der Straße angepasst, mit Fahrbahn und Gewässern."),
       el("div", { class: "row wrap" }, camera, frames, cancel),
-      el("p", { class: "help" }, "Nach dem Aufbau kann F5 die Kamerabahn aus dem Video berechnen. Die Bildanalyse kann länger als die Fahrt dauern. Für die Projektion lässt sich danach jedes Videobild nachführen. Wo Bildspuren fehlen, bleibt die Position geschätzt."),
+      el("p", { class: "help" }, "Die Kamera folgt Bildpunkten im Video. Die Berechnung umfasst alle Einzelbilder. Wo die Bildspuren fehlen, bleibt die Position geschätzt."),
       message),
     el("section", { class: "panel stack" }, el("h2", {}, "Vorschau"), output, info));
   main.append(root);
@@ -77,6 +77,7 @@ export function mountWorld(main: HTMLElement, load: Api["worldLandscape"] = (id,
   function update() {
     firstFive.disabled = start.disabled = busy;
     camera.disabled = busy || !saved;
+    frames.hidden = !saved?.video?.poses.length || saved.video.automatic?.method === "flow";
     frames.disabled = busy || !saved?.video?.poses.length;
     cancel.hidden = !fitting;
     setBtnLabel(start, busy && !fitting ? "Läuft" : saved ? "Neu aufbauen" : "Landschaft aufbauen");

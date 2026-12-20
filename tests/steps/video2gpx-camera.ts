@@ -126,3 +126,16 @@ Then(
     assert.equal(atTime(track, 0.996).C, undefined);
   },
 );
+
+Then(
+  'the camera label distinguishes visual odometry from legacy fits',
+  async function (this: CameraExample) {
+    const { cameraLabel } = await import(moduleUrl.href);
+    const label = cameraLabel({
+      ...this.track,
+      automatic: { method: 'flow', frames: 10, accepted: 8 },
+    });
+    assert.match(label, /Bildspuren.*80/);
+    assert.doesNotMatch(label, /F5/);
+  },
+);

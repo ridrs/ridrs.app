@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Localise original video frames on the corrected F5 trajectory (ADR 0235)."""
-from contextlib import closing
+"""Localise original video frames on the registered trajectory (ADR 0235)."""
+from contextlib import closing, nullcontext
 from pathlib import Path
 from queue import Empty, SimpleQueue
 import re
@@ -165,7 +165,7 @@ def locate(K, X, uv, control, C, R):
     return c, rot, p90, len(indices)
 
 
-def interval(K, a, b, frames, masks):
+def interval(K, a, b, frames, masks, recorded=None):
     """Include both endpoints so the caller can share the last image with the next pair."""
     times, images = zip(*frames)
     C = np.array([a["C"], b["C"]], float)
@@ -181,7 +181,8 @@ def interval(K, a, b, frames, masks):
     points = None
     support = TRACKED if kind[0] == kind[-1] == ANCHOR else LOCAL
     if len(times) > 2:
-        points = triangulate(K, C, R, track_points(images, masks))
+        pts = recorded(times) if recorded else track_points(images, masks)
+        points = triangulate(K, C, R, pts)
     if points is not None:
         X, observed, control = points
         for i in range(1, len(times)-1):
@@ -262,8 +263,8 @@ def score(poses, points, K):
     return observed.shape[0]*observed.shape[1], hits(base, axes), hits(C[1:-1], R[1:-1])
 
 
-def terminal_pair(K, a, b, frames):
-    """Last partial interval. Recover direction and rotation, borrow only speed from F5."""
+def terminal_pair(K, a, b, frames, recorded=None):
+    """Last partial interval. Recover direction and rotation, borrow only speed from the anchors."""
     t, images = zip(*frames)
     if len(t) < 3 or max(np.diff(t)) > .125 or a["block"] != b["block"]:
         return None
@@ -273,7 +274,7 @@ def terminal_pair(K, a, b, frames):
     scale = distance*(t[-1]-t[0])/(b["t"]-a["t"])
     if scale < .12:
         return None
-    pts = track_points(images, [None, None])
+    pts = recorded(t) if recorded else track_points(images, [None, None])
     if pts is None:
         return None
     fit = ~control_tiles(K, pts[0])
@@ -310,7 +311,7 @@ def point_table(points, t0, t1):
             uv[0].astype(np.float32), uv[-1].astype(np.float32), control)
 
 
-def reconstruct(source, track, masks, K, metrics=None, tail_until=0.):
+def reconstruct(source, track, masks, K, metrics=None, tail_until=0., recorded=None):
     for a, b, frames in segments(source, track["poses"], tail_until):
         if b is None:
             t = np.array([s for s, _ in frames])
@@ -326,7 +327,7 @@ def reconstruct(source, track, masks, K, metrics=None, tail_until=0.):
             landmarks = None
             if a is track["poses"][-1] and len(track["poses"]) >= 2 and t[0] < tail_until:
                 count = np.searchsorted(t, tail_until)
-                tail = terminal_pair(K, track["poses"][-2], a, frames[:count])
+                tail = terminal_pair(K, track["poses"][-2], a, frames[:count], recorded)
                 if tail is not None:
                     fits, points = tail
                     landmarks = point_table(points, t[0], t[count-1])
@@ -337,7 +338,7 @@ def reconstruct(source, track, masks, K, metrics=None, tail_until=0.):
             yield (t, c, r, kind, err, inliers, block, checks), landmarks
             continue
         labels = masks.get(a["t"]), masks.get(b["t"])
-        solved, points = interval(K, a, b, frames, labels)
+        solved, points = interval(K, a, b, frames, labels, recorded)
         n = len(frames)-1
         count = np.zeros(n, np.int32)
         landmarks = None
@@ -383,9 +384,11 @@ def write_chunks(folder, stream, end, progress):
                 anchors=int(counts[ANCHOR]), interpolated=int(counts[INTERPOLATED]), unmatched=int(counts[UNKNOWN]))
 
 
-def compute(out, data, first_five, progress=lambda *_: None):
-    from . import camera_auto, world_landscape as world
-    track = world.video_track(out, data, *world.route_inputs(out, first_five), first_five)
+def compute(out, data, first_five, progress=lambda *_: None, *, path=None, recorded=None):
+    from . import world_landscape as world
+    if path is None:
+        path = camera_path.load(out, first_five)
+    track = world.video_track(out, data, *world.route_inputs(out, first_five), first_five, path=path)
     if not track or not track["poses"]:
         raise ValueError("Bitte zuerst eine Kamerabahn berechnen oder importieren.")
     dest = destination(out, track, first_five)
@@ -394,10 +397,6 @@ def compute(out, data, first_five, progress=lambda *_: None):
     video = jload(out/"project.json")["params"]["video"]
     info = probe(video)
     end = min(world.PREVIEW_SECONDS, info.duration) if first_five else info.duration
-    blocks = []
-    if track.get("automatic"):
-        root, _, spans, _ = camera_auto.prepare(out, world.PREVIEW_SECONDS if track["automatic"]["firstFive"] else None)
-        blocks = [root/(sha(span)+".npz") for span in spans]
     fx, fy, cx, cy = track["lens"]
     K = np.array([[fx, 0., cx], [0., fy, cy], [0., 0., 1.]])
     size = track["size"]
@@ -409,13 +408,14 @@ def compute(out, data, first_five, progress=lambda *_: None):
         threads = cv.getNumThreads()
         try:
             cv.setNumThreads(3)
-            with closing(decode(video, size, end)) as source:
+            decoder = nullcontext(recorded.source()) if recorded else closing(decode(video, size, end))
+            with decoder as source:
                 metrics = np.zeros(3, np.int64)
                 from .export import cut_plan
                 cuts = cut_plan(out) or {}
                 last = track["poses"][-1]["t"]
                 stop = min([end]+[v for k in ("times", "breaks") for v in cuts.get(k, []) if v > last])
-                stream = reconstruct(source, track, Masks(blocks), K, metrics, stop if last >= end-.51 else 0.)
+                stream = reconstruct(source, track, Masks([]), K, metrics, stop if last >= end-.51 else 0., recorded)
                 report = write_chunks(folder, stream, end, progress)
                 report.update(controlPoints=int(metrics[0]), baselineWithinPixel=int(metrics[1]),
                               withinPixel=int(metrics[2]))
@@ -427,7 +427,7 @@ def compute(out, data, first_five, progress=lambda *_: None):
             raise ValueError("Projekt während der Berechnung geändert.")
         jdump(folder/"index.json", dict(summary=report, K=K.tolist(), size=size, model="PINHOLE",
                                         sourceK=native.tolist(), sourceSize=[info.width, info.height],
-                                        origin=camera_path.load(out, first_five)["origin"],
+                                        origin=path["origin"],
                                         status=["unmatched", "interpolated", "anchor", "tracked", "local"]))
         folder.rename(dest)
     return dict(path=str(dest), **report)
@@ -452,7 +452,7 @@ def attach(out, track, first_five):
             error = np.where(kind >= TRACKED, chunk["p90"], np.where(kind == ANCHOR, -1, -2))
             rows.extend(np.column_stack((chunk["t"][use], chunk["block"][use], chunk["C"][use].round(5),
                                          q.round(8), error[use].round(3), kind[use] == LOCAL)).tolist())
-    # F5 times may be rounded by up to 6 ms relative to source PTS (see segments).
+    # Anchor times may be rounded by up to 6 ms relative to source PTS (see segments).
     # Extend playback only, holding the first/last known station at the edges.
     if rows and track.get("samples"):
         first, last = track["samples"][0], track["samples"][-1]

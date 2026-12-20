@@ -1,173 +1,214 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Automatic F5 trajectory from the project video and a finished landscape."""
-import json
-import logging
-import os
-from pathlib import Path
-import subprocess
+"""One decode for the metric trajectory and all frame poses (ADR 0236)."""
+from contextlib import closing
 import tempfile
+from pathlib import Path
 
+import cv2 as cv
 import numpy as np
+from scipy.spatial.transform import Rotation
 
-from . import camera_path, config, dem, export
-from .common import ROOT, ffmpeg_bin, jload, sha
+from . import camera_flow as flow, camera_frames as frames, camera_path, config, dem, export
+from .common import jload
 from .vmsx.decode import probe
 
-WORKER = Path(__file__).with_name("camera_worker.py")
+
+class Recording:
+    """Spool tracks by source time. Only one interval of pixels is live."""
+    def __init__(self, folder):
+        self.folder = folder
+        self.clock = []
+        self.files = {}
+
+    def add(self, buf):
+        if len(buf) < 2:
+            return
+        ts, images = zip(*buf)
+        if len(buf) > 90 or max(np.diff(ts)) > .125:
+            return
+        pts = frames.track_points(images, [None, None])
+        if pts is not None:
+            dest = self.folder/f"{len(self.files)}.npy"
+            np.save(dest, pts.astype(np.float32))
+            self.files[ts[0]] = dest
+
+    def __call__(self, times):
+        dest = self.files.get(times[0])
+        if dest:
+            pts = np.load(dest)
+            if len(pts) == len(times):
+                return pts.astype(float)
+        return None
+
+    def source(self):
+        return ((t, None) for t in self.clock)
 
 
-def windows(end, cuts):
-    start = np.ceil((cuts.get("intro_end") or 0)*4)/4
-    spans = []
-    for stop in sorted({end, *(t for key in ("times", "breaks") for t in cuts.get(key, []) if start < t < end)}):
-        while stop-start >= 4:
-            last = stop if stop-start <= 25 else start+20
-            spans.append((float(start), float(last)))
-            if last == stop:
+def capture(source, recording, grid, cuts, end, progress, max_station=np.inf):
+    """Sample real PTS at 4 Hz. Never track through unmatched spans, stops or cuts."""
+    boundaries = np.union1d(cuts.get("times", []), cuts.get("breaks", []))
+    valid = ~grid["extrap"] & ~grid["in_still"] & (grid["t"] >= (cuts.get("intro_end") or 0))
+    shot = np.searchsorted(boundaries, grid["t"], side="right")+np.cumsum(~valid)
+    ts, stations, shots, buf = [], [], [], []
+    second = bucket = -1
+    clock = grid["t"]
+    for t, image in source:
+        recording.clock.append(t)
+        if int(t) != second:
+            second = int(t)
+            progress("Bildspuren · Videosekunden", second+1, int(np.ceil(end)))
+        if buf and (t-buf[0][0] > .51 or len(buf) >= 90):
+            buf = []
+        if buf:
+            buf.append((t, image))
+        target = int(4*t+1e-8)
+        if target <= bucket:
+            continue
+        j = np.searchsorted(clock, t)
+        if j == len(clock):
+            continue
+        # The source image nearest an exact clock tick may start a few ms earlier.
+        near = clock[j]-t <= .006
+        # A rounded station is harmless, a source image from the previous shot is not.
+        if near and np.searchsorted(boundaries, t, side="right") != np.searchsorted(boundaries, clock[j], side="right"):
+            continue
+        if not valid[j] or (not near and (j == 0 or not valid[j-1] or shot[j] != shot[j-1])):
+            continue
+        s = np.interp(clock[j] if near else t, clock, grid["s"])
+        if s > max_station:
+            continue
+        if buf and shots[-1] == shot[j] and s > stations[-1] and t-ts[-1] <= camera_path.MAX_INTERVAL:
+            recording.add(buf)
+        ts.append(t)
+        shots.append(shot[j])
+        stations.append(s)
+        bucket = max(target, int(4*clock[j])) if near else target
+        buf = [(t, image)]
+    if buf and ts[-1] >= end-.51:
+        after = boundaries[boundaries > ts[-1]]
+        stop = min(end, after[0]) if len(after) else end
+        recording.add([row for row in buf if row[0] < stop])
+    return np.array(ts), np.array(stations), np.array(shots)
+
+
+def sections(t, base, shot):
+    split = (np.diff(shot) != 0) | (np.diff(t) > camera_path.MAX_INTERVAL) | (np.diff(base) <= 0)
+    for run in np.split(np.arange(len(t)), np.flatnonzero(split)+1):
+        while len(run) >= 5:
+            if len(run) <= 1200:
+                yield run
                 break
-            start += 16
-        start = np.ceil(stop*4)/4
-    return spans
+            yield run[:1152]
+            run = run[1104:]
 
 
-def prepare(out, limit):
-    project = jload(out/"project.json")
-    video = Path(project["params"]["video"]).resolve()
-    info = probe(str(video))
-    spans = windows(min(info.duration, limit or info.duration), export.cut_plan(out) or {})
-    if not spans:
-        raise ValueError("Kein zusammenhängender Videoabschnitt von mindestens vier Sekunden.")
-    h = min(720, info.height)
-    w = round(h*info.width/info.height/2)*2
-    params = project["steps"]["route_search"]["summary"]
-    focal = float(params["f_eff"])
-    height = float(params["kappa"])*config.F360*config.CAMERA_H/focal
-    if not .6 < height < 3.5:
-        raise ValueError("Ungültige Kamerahöhe.")
-    job = dict(video=str(video), size=[w, h], camera=[focal*h/360]*2+[w/2, h/2]+[0.]*4,
-               ffmpeg=ffmpeg_bin(), refine_focal=True)
-    key = sha("f5-1", job, video.stat().st_size, video.stat().st_mtime_ns, WORKER.read_text())
-    return camera_path.cache_root(out)/"blocks"/key, job, spans, height
-
-
-def extract(root, job, span):
-    """Keep observations, calibration, masks and local reconstruction between runs."""
-    path = root/(sha(span)+".npz")
-    if path.is_file():
-        return path
-    root.mkdir(exist_ok=True, parents=True)
-    python = os.environ.get("V2G_COLMAP_PYTHON") or ROOT/"work/camera-env/bin/python"
-    if not Path(python).is_file():
-        raise ValueError("Kamera-Umgebung fehlt. V2G_COLMAP_PYTHON oder work/camera-env einrichten.")
-    with tempfile.TemporaryDirectory(dir=root) as tmp:
-        folder = Path(tmp)
-        previous = root/(sha((span[0]-16., span[0]+4.))+".npz")
-        proc = subprocess.run([python, "-I", "-B", WORKER, folder], input=json.dumps(dict(job, span=span, previous=str(previous))),
-                              text=True, capture_output=True, env=dict(os.environ, HF_HUB_OFFLINE="1"))
-        if proc.returncode:
-            if proc.returncode == 4:
-                logging.warning("No camera model at %s", span)
-                return None
-            if "LocalEntryNotFoundError" in proc.stderr or "Lokale SegFormer-Gewichte fehlen" in proc.stderr:
-                raise ValueError("Das lokale SegFormer-Modell fehlt. Siehe Kamera-Installation in PIPELINE_CLI.md.")
-            raise ValueError("Kameraberechnung fehlgeschlagen: " + proc.stderr[-900:])
-        with np.load(folder/"model.npz") as model, np.load(folder/"labels.npz") as labels:
-            np.savez_compressed(folder/"block.npz", **model, masks=labels["masks"], pts=labels["times"],
-                                digests=labels["digests"], reused=labels["reused"])
-        (folder/"block.npz").replace(path)
-    return path
+def solve(recording, K, t, base, shot, arc, xyz, h, progress):
+    """Estimate calibration on separated pairs, then retain one depth link per interval."""
+    files = list(recording.files.values())
+    samples = [np.load(path)[[0, -1]].astype(float) for path in files[::max(1, len(files)//50)]]
+    K = flow.calibrate(K, samples)
+    Q = np.tile(np.eye(3), (len(t)-1, 1, 1))
+    v = np.full((len(Q), 3), np.nan)
+    ratios = np.full(len(Q), np.nan)
+    previous = None
+    for i, stamp in enumerate(t[:-1]):
+        if i % 16 == 0:
+            progress("Kamerabewegung", i+1, len(Q))
+        file = recording.files.get(stamp)
+        pts = np.load(file)[[0, -1]].astype(float) if file else None
+        result = flow.motion(K, pts)
+        if result is None:
+            previous = None
+            continue
+        Q[i], v[i] = result
+        current = flow.depth_links(K, pts, Q[i], v[i])
+        ratios[i] = flow.ratio(previous, current)
+        previous = current
+    rows, spans = {}, []
+    groups = list(sections(t, base, shot))
+    for k, ids in enumerate(groups):
+        progress("Weltbezug", k+1, len(groups))
+        result = flow.align(t[ids], base[ids], arc, xyz, h, Q[ids[:-1]], v[ids[:-1]], ratios[ids[1:-1]])
+        if result is None:
+            continue
+        s, C, R, good = result
+        eye = C[:, 1]-np.interp(s, arc, xyz[:, 1])-h
+        offset = np.hypot(C[:, 0]-np.interp(s, arc, xyz[:, 0]), C[:, 2]-np.interp(s, arc, xyz[:, 2]))
+        valid = (abs(s-base[ids]) < 39) & (abs(eye) < .75) & (offset < 6)
+        for j, index in enumerate(ids):
+            if not valid[j]:
+                continue
+            weight = min(j+1, len(ids)-j, 48)
+            row = dict(t=t[index], x=np.array([s[j], 0., eye[j]]), C=C[j], R=R[j])
+            if index in rows:
+                old, w = rows[index]
+                u = weight/(w+weight)
+                for key in ("C", "x"):
+                    row[key] = (1-u)*old[key]+u*row[key]
+                delta = Rotation.from_matrix(row["R"]@old["R"].T).as_rotvec()
+                row["R"] = Rotation.from_rotvec(u*delta).as_matrix()@old["R"]
+            rows[index] = row, weight
+        # A knot bordering a failed pair has weaker support on one side.
+        measured = np.r_[True, good] & np.r_[good, True]
+        spans.extend((t[i], t[i]) for i in ids[measured])
+    ordered = [rows[i][0] for i in sorted(rows)]
+    # Exclude a backwards step locally rather than losing a complete shot.
+    return K, [row for i, row in enumerate(ordered)
+               if not i or row["t"]-ordered[i-1]["t"] > camera_path.MAX_INTERVAL
+               or row["x"][0] > ordered[i-1]["x"][0]], spans
 
 
 def compute(out, data, first_five, progress=lambda *_: None):
-    from . import camera_fit as fit, world_landscape as world
+    from . import world_landscape as world
     from .routeterrain import haversine_arc
     signature = camera_path.signature(out)
-    root, job, spans, height = prepare(out, world.PREVIEW_SECONDS if first_five else None)
-    vehicle = jload(out/"project.json")["effective"]["vehicle"]
+    project = jload(out/"project.json")
+    video = project["params"]["video"]
+    info = probe(video)
+    end = min(info.duration, world.PREVIEW_SECONDS) if first_five else info.duration
+    height = min(720, info.height)
+    width = round(height*info.width/info.height/2)*2
+    params = project["steps"]["route_search"]["summary"]
+    focal = float(params["f_eff"])
+    if not np.isfinite(focal) or focal <= 0:
+        raise ValueError("Ungültige Brennweite.")
+    h = float(params["kappa"])*config.F360*config.CAMERA_H/focal
+    if not .6 < h < 3.5:
+        raise ValueError("Ungültige Kamerahöhe.")
+    f = focal*height/360
+    K = np.array([[f, 0., width/2], [0., f, height/2], [0., 0., 1.]])
     lat, lon = world.route_inputs(out, first_five)
     arc = np.flatnonzero(np.r_[True, np.diff(haversine_arc(lat, lon)) > .01])*dem.SAMPLE_M
-    road = fit.Road(data, arc)
+    xyz = np.asarray(data["route"], float)[:, [1, 0, 2]]
+    xyz[:, 1] = np.asarray(data["road"])[:, 0]
     with np.load(out/"refine/result.npz") as result:
         grid = export.out_grid(result)
-    cuts = export.cut_plan(out) or {}
-    boundaries = np.union1d(cuts.get("times", []), cuts.get("breaks", []))
-    available = ~grid["extrap"] & ~grid["in_still"]
-    shot = np.searchsorted(boundaries, grid["t"], side="right")+np.cumsum(~available)
-    horizon = None
-    raster = out/"world"/("horizon-first-five.npz" if first_five else "horizon.npz")
-    if data.get("horizon") and raster.is_file():
-        horizon = world.Horizon(raster)
-
-    observations, models, focal, supported = {}, [], [], []
-    for order, span in enumerate(spans):
-        progress("Bildanalyse", order+1, len(spans))
-        path = extract(root, job, span)
-        if path is None:
-            continue
-        with np.load(path) as block:
-            times, C, R = block["times"], block["C"], block["R"]
-            parts = list(camera_path.pieces([dict(t=t, C=c) for t, c in zip(times, C)]))
-            if not parts:
-                continue
-            focal.append(block["K"])
-            for start, end in parts:
-                good = (times >= start) & (times <= end)
-                models.append((times[good], C[good], R[good]))
-                supported.append((start, end))
-            for t, mask in zip(block["pts"], block["masks"]):
-                # The same frame can occur in two overlapping reconstructions.
-                if round(4*t) not in observations and grid["t"][0] <= t <= grid["t"][-1]:
-                    observations[round(4*t)] = (t, fit.measure(mask))
-    if not observations:
-        raise ValueError("Keine stabilen Bildspuren. Die bisherige Fahrlinie bleibt erhalten.")
-    K = np.median(focal, axis=0)
-    KC = np.diag([512/job["size"][0], 288/job["size"][1], 1.])@K
-    times, measurements = zip(*sorted(observations.values(), key=lambda row: row[0]))
-    t = np.asarray(times)
-    stations = np.interp(t, grid["t"], grid["s"])
-    right = np.searchsorted(grid["t"], t)
-    left = np.where(grid["t"][right] == t, right, right-1)
-    valid = available[right] & available[left] & (shot[right] == shot[left]) & (stations <= arc[-1])
-    ids = np.flatnonzero(valid)
-    split = (np.diff(shot[right[ids]]) != 0) | (np.diff(t[ids]) > camera_path.MAX_INTERVAL) | (np.diff(stations[ids]) <= 0)
-    # Bound the sparse system for long rides. Blend neighbouring solutions in a 12 s overlap.
-    chunks = []
-    for run in np.split(ids, np.flatnonzero(split)+1):
-        while len(run) >= 12:
-            if len(run) <= 1200:
-                chunks.append(run)
-                break
-            chunks.append(run[:1152])
-            run = run[1104:]
-    states = np.zeros((len(t), 6))
-    weight = np.zeros(len(t))
-    stats = []
-    for number, chunk in enumerate(chunks):
-        progress("Kamerabahn", number+1, len(chunks))
-        parts = [m for m in models if m[0][-1] >= t[chunk[0]] and m[0][0] <= t[chunk[-1]]]
-        obs = tuple(map(np.stack, zip(*(measurements[j] for j in chunk))))
-        result = fit.solve(road, t[chunk], stations[chunk], height, KC, obs, parts, horizon, vehicle)
-        if result is None:
-            continue
-        state, _, _, report = result
-        stats.append(report)
-        w = np.minimum(np.arange(1, len(chunk)+1), np.arange(len(chunk), 0, -1)).clip(max=48)
-        weight[chunk] += w
-        states[chunk] += state*w[:, None]
-    states /= np.maximum(weight[:, None], 1)
-    C, R = road.poses(states, height)
-    s, lateral, dh, yaw, pitch, roll = states.T
-    deviation = abs(lateral-np.interp(s, road.arc, road.offset))
-    ok = ((weight > 0) & (s >= 0) & (s <= arc[-1]) & (abs(s-stations) < 39)
-          & (deviation <= 6) & (abs(dh) < .75) & (abs(yaw) < 35) & (abs(pitch) < 35) & (abs(roll) < 55))
-    # A bad local fit must not turn a forward trajectory into a loop.
-    for run in np.split(ids, np.flatnonzero(split)+1):
-        ok[run] &= np.r_[True, np.diff(s[run]) > 0]
-    rows = [dict(t=t[j], x=states[j], C=C[j], R=R[j]) for j in np.flatnonzero(ok)]
-    if not rows:
-        raise ValueError("Keine belastbare Kamerabahn. Die bisherige Fahrlinie bleibt erhalten.")
-    if signature != camera_path.signature(out):
-        raise ValueError("Das Projekt wurde während der Berechnung geändert.")
-    summary = dict(frames=max(len(t), round((spans[-1][1]-spans[0][0])*4)),
-                   firstFive=first_five, sections=stats)
-    return camera_path.bind(out, data["route"], rows, height, K, job["size"], supported, summary)
+    dest = camera_path.cache_file(out, "-flow-preview" if first_five else "-flow-full")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
+        recording = Recording(Path(tmp))
+        threads = cv.getNumThreads()
+        try:
+            cv.setNumThreads(3)
+            with closing(frames.decode(video, [width, height], end)) as source:
+                t, base, shot = capture(source, recording, grid, export.cut_plan(out) or {}, end, progress, arc[-1])
+            if len(t) < 5:
+                raise ValueError("Keine zusammenhängenden Bildspuren.")
+            K, rows, spans = solve(recording, K, t, base, shot, arc, xyz, h, progress)
+        finally:
+            cv.setNumThreads(threads)
+        if len(rows) < 2:
+            raise ValueError("Keine stabilen Bildspuren. Die bisherige Kamerabahn bleibt erhalten.")
+        stage = Path(tmp)/"trajectory.json"
+        summary = dict(frames=len(t), firstFive=first_five, method="flow")
+        # Only snap the binding at a shot onset. The frame archive keeps its exact PTS.
+        for row in rows:
+            j = np.searchsorted(grid["t"], row["t"])
+            if grid["t"][j]-row["t"] <= .006 and (not j or grid["extrap"][j-1] or grid["in_still"][j-1]):
+                row["t"] = grid["t"][j]
+        result = camera_path.bind(out, data["route"], rows, h, K, [width, height], spans, summary, stage=stage)
+        dense = frames.compute(out, data, first_five, progress, path=jload(stage), recorded=recording)
+        if signature != camera_path.signature(out):
+            raise ValueError("Das Projekt wurde während der Berechnung geändert.")
+        stage.replace(dest)
+        return dict(result, path=str(dest), archive=dense)

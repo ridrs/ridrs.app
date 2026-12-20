@@ -2,7 +2,7 @@
 
 # ADR 0235: Localise individual source frames between F5 anchors
 
-Status: proposed on 2026-12-20.
+Status: partly superseded by [ADR 0236](0236-video2gpx-visual-odometry.md).
 
 ## Context
 
