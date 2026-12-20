@@ -16,3 +16,8 @@ research/video-motion-speed
 
 # test material (Van Gestel rides, CC BY-NC-SA): local only, never committed
 test-data/
+
+# Generated Godot Web runtime
+public/godot/runtime/
+godot/.godot/
+godot/*.uid

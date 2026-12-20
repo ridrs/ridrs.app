@@ -68,6 +68,10 @@ export function createTauriApi(): Api {
     profileDecide: (project, edit) => invoke("profile_decide", { project, edit }),
     profileDiag: (project) => invoke("profile_diag", { project }),
     inspectSeries: (project) => invoke("inspect_series", { project }),
+    worldLandscape: async (project, firstFive, build) => {
+      const text = await invoke<string | null>("world_landscape", { project, firstFive, build });
+      return text == null ? null : JSON.parse(text);
+    },
     inspectFrame: (project, t, video, what) => invoke("inspect_frame", { project, t, video, what }),
     demDownload: (tiles, project) => invoke("dem_download", { tiles, project: project ?? null }),
     demCancel: () => invoke("dem_cancel"),

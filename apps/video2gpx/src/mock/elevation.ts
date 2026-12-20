@@ -134,3 +134,23 @@ export function download(fire: (n: string, p: any) => void, wait: (ms: number) =
     fire("demd", { ok: true });
   })();
 }
+
+// Browser fixture only: a landscape like `world-landscape` writes, without water or horizon.
+export function mockWorld(): import("../world").WorldData {
+  if (!state.tile) throw new Error("Für diese Route sind weder LiDAR- noch andere lokale Geländehöhen verfügbar.");
+  const cells = 64, step = 5, tiles = [];
+  for (let x = -640; x < 640; x += 320) {
+    for (let z = -2560; z < 320; z += 320) {
+      const heights = Array.from({ length: (cells + 1) ** 2 }, (_, i) => {
+        const s = -z - Math.floor(i / (cells + 1)) * step;
+        const u = x + (i % (cells + 1)) * step - 80 * Math.sin(s / 210);
+        return truth(s) + Math.abs(u) * (0.32 + 0.14 * Math.sin(s / 74) + 0.06 * Math.sin((s + u) / 26));
+      });
+      tiles.push({ x, z, heights });
+    }
+  }
+  const p = profile();
+  return { cells, step, tiles,
+    road: ARCS.map((s, i) => [p.z[i], 1.5, 3.25, -80 * Math.sin(s / 210) / 210 ** 2, p.tunnel?.includes(i) ? -1 : 0]),
+    route: ARCS.map(s => [s, 80 * Math.sin(s / 210), -s]), sources: ["Simulierte Höhendaten · Browser-Demo"] };
+}

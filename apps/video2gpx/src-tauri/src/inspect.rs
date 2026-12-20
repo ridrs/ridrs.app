@@ -194,3 +194,25 @@ mod tests {
         let _ = std::fs::remove_dir_all(d);
     }
 }
+
+/// The 3D landscape of the route (ADR 0231, ADR 0232) as `world-landscape` wrote it. Reads the saved file
+/// unless `build` asks for a new one; None when nothing was built yet.
+pub fn world_landscape(ctx: &Ctx, project: &str, first_five: bool, build: bool) -> Result<Option<String>, String> {
+    let out = ctx.project_dir(project)?.join("out");
+    let dest = out.join("world").join(if first_five { "landscape-first-five.json" } else { "landscape.json" });
+    if build {
+        let settings = settings::load(ctx);
+        let mut cmd = pipeline::pipeline_cmd(ctx, &settings);
+        cmd.arg("world-landscape").arg("--out").arg(&out).arg("--dest").arg(&dest).arg("--dem-dir").arg(ctx.dem_dir());
+        if first_five { cmd.arg("--first-five"); }
+        let output = cmd.output().map_err(|e| format!("Pipeline nicht startbar: {e}"))?;
+        if !output.status.success() {
+            return Err(error_of(&output.stdout, &output.stderr));
+        }
+    }
+    match std::fs::read_to_string(&dest) {
+        Ok(text) => Ok(Some(text)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound && !build => Ok(None),
+        Err(e) => Err(format!("Landschaft nicht lesbar: {e}")),
+    }
+}

@@ -102,6 +102,9 @@ export interface Api {
   profileDiag(project: string): Promise<ElevationDiag | null>;
   /** the Analyse stage: the per-second series of the result and its weak stretches (cached in out/inspect/series.json) */
   inspectSeries(project: string): Promise<InspectSeriesLoad>;
+  /** the 3D landscape (terrain lifted onto the road, road, water) as `world-landscape` wrote it; `build` runs the step first;
+   *  null when it was never built (ADR 0231, ADR 0232) */
+  worldLandscape(project: string, firstFive: boolean, build: boolean): Promise<import("./world").WorldData | null>;
   /** the points tracked at video time t (what: "motion", "rotation" or both); a newer call ends an older one, which then answers `superseded` */
   inspectFrame(project: string, t: number, video: string | null, what: string): Promise<InspectFrame>;
   /** the Copernicus tiles, then (with a project) the national / regional blocks of its route */

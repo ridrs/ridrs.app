@@ -570,9 +570,12 @@ def _save_decision(out, dest, dem_dir, edit):
                 sources_used=p["corrections"]["sources_used"])
 
 
-def elevation_profile(out: Path, dest: Path, dem_dir: Path | None, edit=None) -> dict:
+def elevation_profile(out: Path, dest: Path | None, dem_dir: Path | None, edit=None, *, preview_samples: int | None = None) -> dict:
     """Elevation along the WHOLE decoded path for the app's playback profile: corrected DEM elevation every SAMPLE_M metres of centre-line arc
-    (the arc of route_points.json `arc_m`), sampled on the driving line, same corrections as the export. Writes dest (JSON). Raises ValueError if tiles are missing."""
+    (the arc of route_points.json `arc_m`), sampled on the driving line, same corrections as the export. Returns the profile in memory if dest is None, otherwise writes dest (JSON). Raises ValueError if tiles are missing."""
+    if preview_samples is not None and (dest is not None or edit is not None):
+        raise ValueError("A partial preview profile cannot be saved.")
+    report = progress if dest is not None else lambda *_: None
     if edit is not None:
         return _save_decision(Path(out), Path(dest), dem_dir, edit)
     from pyproj import Transformer
@@ -583,8 +586,9 @@ def elevation_profile(out: Path, dest: Path, dem_dir: Path | None, edit=None) ->
     sg, xy = R["sg"], R["xy"]
     PL, _dl, _g = O.driving_line(xy, float(eff["offset_m"]), eff["traffic_side"], R["oneway"])
     tr = Transformer.from_crs(str(R["crs"]), 4326, always_xy=True)
-    progress(10, "load")
+    report(10, "load")
     grid = np.arange(0.0, float(sg[-1]) + D.SAMPLE_M, D.SAMPLE_M)
+    grid = grid[:preview_samples]
     gx, gy = np.interp(grid, sg, PL[:, 0]), np.interp(grid, sg, PL[:, 1])
     glon, glat = (np.asarray(v, float) for v in tr.transform(gx, gy))
     tiles = D.tiles_for_bbox(*D.expand_bbox(glat, glon, DEM_PAD_M))
@@ -595,7 +599,7 @@ def elevation_profile(out: Path, dest: Path, dem_dir: Path | None, edit=None) ->
     if miss:
         raise ValueError(f"DEM tiles missing: {', '.join(miss)}")
     dm.close()
-    progress(30, "elevation")
+    report(30, "elevation")
     gi = np.clip(np.rint(grid).astype(int), 0, len(sg) - 1)
     tunnel = np.asarray(R["tunnel"], bool)[gi]
     if "bridge" in R.files:
@@ -606,7 +610,7 @@ def elevation_profile(out: Path, dest: Path, dem_dir: Path | None, edit=None) ->
         if gf.exists():
             from rsm.network.graph import NetGraph
             bridge = bridges_from_graph(NetGraph.load(gf), xy)[gi]
-    progress(70, "corrections")
+    report(70, "corrections")
     dg: dict = {}
     records = H.read(out)
     z, _z_raw, st = corrected_elevation(dem_dir, glat, glon, grid, tunnel, bridge, diag=dg, out=out, decisions=records, center=(str(R["crs"]), xy[gi]))
@@ -620,8 +624,10 @@ def elevation_profile(out: Path, dest: Path, dem_dir: Path | None, edit=None) ->
                blocks=route_blocks(glat, glon, dem_dir))
     res.update(sections=dg.get("sections", []), skipped=dg.get("skipped", 0))
     res["revision"] = sha(ph, res["z"], res["sections"], records)
+    if dest is None:
+        return res
     if dg.get("S") is not None:
-        progress(90, "diagnostics")
+        report(90, "diagnostics")
         dest = Path(dest)
         diag = elevation_diag(dg, z, st)
         tmp = dest.with_name(DIAG_FILE + ".tmp")
@@ -629,5 +635,5 @@ def elevation_profile(out: Path, dest: Path, dem_dir: Path | None, edit=None) ->
         os.replace(tmp, dest.with_name(DIAG_FILE))
         res["diag"] = DIAG_FILE
     jdump(Path(dest), res)
-    progress(100, "done")
+    report(100, "done")
     return dict(points=len(z), ascent_m=res["ascent_m"], descent_m=res["descent_m"], tiles=tiles, sources_used=st["sources_used"])

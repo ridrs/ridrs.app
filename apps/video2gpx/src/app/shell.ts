@@ -1,4 +1,4 @@
-// The frame of the app: global bar, 4-step workflow bar, views, toasts, live region.
+// The frame of the app: global bar, 5-step workflow bar, views, toasts, live region.
 import { profileCurrent } from "../elevation";
 import { imp, importPct } from "../features/import";
 import { active, activeName, toolsReady } from "../features/run";
@@ -12,7 +12,7 @@ import { STAGES, currentRoute, go, routePath, type ResultView, type Route, type 
 /** a run started during an import that has not begun yet: no percentage to show */
 const waitsForVideo = (r: RunState) => r.input?.state === "growing" && !runningSteps(r).length && finishedSteps(r) === 0;
 
-export const STAGE_LABEL: Record<Stage, string> = { einrichten: "Einrichten", berechnung: "Berechnung", ergebnis: "Ergebnis", export: "Export" };
+export const STAGE_LABEL: Record<Stage, string> = { einrichten: "Einrichten", berechnung: "Berechnung", ergebnis: "Ergebnis", export: "Export", welt: "3D Welt" };
 export const RESULT_VIEW_LABEL: Record<ResultView, string> = { uebersicht: "Übersicht", hoehe: "Höhe", analyse: "Analyse" };
 const VIEW_TITLE = { start: "Start", tools: "Werkzeuge", maps: "Kartendaten", settings: "Einstellungen", selfcheck: "Selbsttest" } as const;
 type PlainView = keyof typeof VIEW_TITLE;
@@ -51,7 +51,7 @@ export function buildShell(): Regions {
       el("a", { href: routePath.maps, class: "bar-link" }, icon("map"), el("span", {}, "Kartendaten")), toolsLink,
       el("a", { href: routePath.settings, class: "bar-link" }, icon("settings"), el("span", {}, "Einstellungen"))));
 
-  // 4-step workflow bar (Ergebnis holds Übersicht, Höhe and Analyse views)
+  // 5-step workflow bar (Ergebnis holds Übersicht, Höhe and Analyse views)
   const ol = el("ol", { class: "stage-steps" });
   STAGES.forEach((s, i) => {
     stageLinks[s] = el("a", { class: "stage-link" }, el("span", { class: "stage-n" }, String(i + 1)), el("span", { class: "stage-l" }, STAGE_LABEL[s]), el("span", { class: "stage-x" }));

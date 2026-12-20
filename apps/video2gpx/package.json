@@ -5,8 +5,9 @@
   "type": "module",
   "description": "Strassenvideo ohne GPS rein, GPX mit passenden Zeitstempeln raus (Beta).",
   "scripts": {
-    "dev": "vite --port 1450 --strictPort",
-    "build": "tsc --noEmit && vite build && rm -rf dist/mock",
+    "build:world": "node scripts/build-world.mjs",
+    "dev": "pnpm build:world && vite --port 1450 --strictPort",
+    "build": "pnpm build:world && tsc --noEmit && vite build && rm -rf dist/mock",
     "preview": "vite preview --port 1450 --strictPort",
     "tauri": "tauri",
     "ui-shots": "node scripts/ui-shots.mjs",
@@ -15,6 +16,7 @@
   "dependencies": {
     "@tauri-apps/api": "2.12.4",
     "@tauri-apps/plugin-dialog": "^2",
+    "delaunator": "5.1.0",
     "leaflet": "1.9.4"
   },
   "devDependencies": {

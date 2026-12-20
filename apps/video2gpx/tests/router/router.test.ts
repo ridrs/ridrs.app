@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { STAGES, RESULT_VIEWS, parseRoute, routePath } from "../../src/app/router.ts";
 
 test("ergebnis merges Übersicht, Höhe and Analyse into one stage with 3 views", () => {
-  assert.deepEqual([...STAGES], ["einrichten", "berechnung", "ergebnis", "export"]);
+  assert.deepEqual([...STAGES], ["einrichten", "berechnung", "ergebnis", "export", "welt"]);
   assert.deepEqual([...RESULT_VIEWS], ["uebersicht", "hoehe", "analyse"]);
 
   assert.deepEqual(parseRoute("#/p/demo-1/ergebnis"), { view: "project", id: "demo-1", stage: "ergebnis", sub: "uebersicht" });

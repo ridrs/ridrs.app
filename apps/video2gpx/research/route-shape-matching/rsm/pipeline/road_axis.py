@@ -49,14 +49,33 @@ def _grade_checks(z, ds):
     return _touching(hard), _touching(steep), _touching(isolated)
 
 
-def load(directory, lat, lon, names=None, *, details=False):
-    """Return only data near this route. The content revision invalidates profiles even on in-place replacement."""
+def _enabled(directory, lat, lon, names=None):
     if names is None and os.environ.get("RSM_DEM_SOURCES"):
         names = [s.strip() for s in os.environ["RSM_DEM_SOURCES"].split(",")]
-    if not directory or (names is not None and NAME not in names) or len(lat) < 2:
+    return (directory and (names is None or NAME in names) and len(lat) >= 2
+            and np.any((lon >= 13) & (lon <= 16) & (lat >= 39.8) & (lat <= 41.7)))
+
+
+def carriageways(directory, lat, lon):
+    """Optional Campania AC_VEI polygons for the world preview only."""
+    if not _enabled(directory, lat, lon):
+        return None
+    try:
+        with np.load(Path(directory) / NAME / "carriageways.npz", allow_pickle=False) as data:
+            encoded = data["polygons"].tobytes().decode("ascii").splitlines()
+        polygons = sh.from_wkb(encoded, on_invalid="ignore")
+        valid = np.isin(sh.get_type_id(polygons), [3, 6]) & sh.is_valid(polygons)
+        return polygons[valid] if valid.any() else None
+    except (OSError, EOFError, KeyError, TypeError, ValueError, zipfile.BadZipFile, sh.errors.GEOSException):
+        return None
+
+
+def load(directory, lat, lon, names=None, *, details=False):
+    """Return only data near this route. The content revision invalidates profiles even on in-place replacement."""
+    if not _enabled(directory, lat, lon, names):
         return None
     path = Path(directory) / NAME / "roads.npz"
-    if not path.is_file() or not np.any((lon >= 13) & (lon <= 16) & (lat >= 39.8) & (lat <= 41.7)):
+    if not path.is_file():
         return None
     xy = np.column_stack(Transformer.from_crs(4326, 25833, always_xy=True).transform(lon, lat))
     try:

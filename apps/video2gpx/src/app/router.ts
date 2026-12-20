@@ -1,5 +1,5 @@
 // Hash routes. ?mock= stays in the query string, so a scenario and a route combine: /?mock=result#/p/demo-1/ergebnis
-export const STAGES = ["einrichten", "berechnung", "ergebnis", "export"] as const;
+export const STAGES = ["einrichten", "berechnung", "ergebnis", "export", "welt"] as const;
 export type Stage = (typeof STAGES)[number];
 export const RESULT_VIEWS = ["uebersicht", "hoehe", "analyse"] as const;
 export type ResultView = (typeof RESULT_VIEWS)[number];

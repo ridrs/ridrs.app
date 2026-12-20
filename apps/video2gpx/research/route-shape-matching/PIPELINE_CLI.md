@@ -18,6 +18,7 @@ python -m rsm.pipeline inspect-series --out DIR [--dest FILE] [--window-m 30]   
 python -m rsm.pipeline inspect-frame --out DIR --t SECONDS [--video FILE] [--what motion,rotation]   # read only: the points tracked for the frame pair and far-feature window at video time T
 python -m rsm.pipeline dem-plan --out DIR [--dem-dir DIR] [--sources a,b]         # extra elevation blocks the route needs, offline (see "Elevation sources")
 python -m rsm.pipeline dem-fetch --out DIR [--dem-dir DIR] [--sources a,b]        # download them (progress events), see "Elevation sources"
+python -m rsm.pipeline world-landscape --out RUN --dest JSON [--dem-dir DIR] [--first-five] [--no-horizon]   # 3D landscape: terrain corridor, road, water, lift onto the road, horizon, see "3D landscape"
 python -m rsm.pipeline route-elevation --gpx IN --dest OUT [--report JSON] [--pbf PBF] [--dem-dir DIR] [--step 5] [--no-fetch] [--cache-dir DIR]   # road heights for a plain route GPX, see "Route elevation"
 ```
 
@@ -319,6 +320,19 @@ An edited video (cuts into other places, inserted title shots or close-ups) is n
 - **`export` reuses the profile.** When `out/elevation_profile.json` is current (hash and blocks as above, and newer than `refine/result.npz`), the export does not compute the elevation again: the height of each GPX point is interpolated from the 5 m profile at the point's arc, so the GPX `ele` are the profile's values. The summary's `elevation` then carries `profile_reused: true` and the profile's `corrections`, `source`, `sources`, `attribution`. Otherwise it computes as before. (`export(use_profile=False)` forces that in code.)
 - `dem-plan` also reports `missing_bytes` per source.
 
+
+## 3D landscape (`world-landscape`, 2026-12-20; `rsm.pipeline.world_landscape`, ridrs ADR 0231; shown in stage 5 of the app, ADR 0232)
+
+From local caches only, never downloading. Frame: metres, x east, y up, z south, origin at the first route point.
+
+1. **Corridor.** Tiles of 32×32 cells (2 m, coarser on long routes) within 240 m of the route: laser terrain first (MASE LiDAR, laser sources of the catalogue), then regional DTMs, then Copernicus GLO-30. `fallback` marks filled cells.
+2. **Road.** Per station `[height, offset, halfWidth, curvature, structure(, officialWeight)]`: the profile height, the driving line's offset from the axis, the half width (laser cross sections, mapped width, in Campania the AC_VEI polygons), the curvature (right positive), bridge 1 / tunnel −1.
+3. **Water.** Sea (OSM coastline) and mapped lakes of the run's `params.pbf`, meshed against the road: `wet` / `shore` / `shallows` on the tiles, shore heights as `bank` (`[vertex, height, …]`), extra tiles for nearby opposite shores within the sample budget, coarse far water as `offshore`. `uncertainLakes` counts lakes without a level; `waterUnavailable` marks a missing or unreadable map (the landscape is still written).
+4. **Lift.** The tiles hold the terrain lifted onto the road: the gap between road profile and terrain at the driving line (bridges and tunnels left out), smoothed over 100 m, applied in full to 40 m, faded out by 150 m, less below 3 m above sea level. `lift` reports the median and range of the gap. Shore heights move with their vertices.
+5. **Video clock.** `video`: per matched video time (cuts, breaks and unmatched stretches start a new `shot`; `--first-five` stops at 300 s) `[t, routeDistance, shot, roadHeight, grade]` in `samples`, with `lens` from the route search's `f_eff` (640×360 frame) and no measured poses. The app's video mode places its camera with it; `null` without matched time.
+6. **Horizon.** `world/horizon.npz` (`world/horizon-first-five.npz` with `--first-five`): `near_*` 2 m within 1.6 km of the route box, `far_*` 20 m within 25 km of its centre (`x0`, `z0`, `step`, `heights`, NaN without data), not lifted. `horizon` in the JSON gives the frames, coverage and sources. Copernicus is a surface model: in the distance it includes trees and roofs.
+
+The result line: `{"type": "result", "landscape": DEST, "tiles": n, "stations": n, "lift": {...}, "horizon": {...}}`.
 
 ## Route elevation (`route-elevation`, 2026-12-07; `rsm.pipeline.routeele`)
 

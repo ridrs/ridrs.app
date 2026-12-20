@@ -254,6 +254,8 @@ function mockInfo(o: IncyclistOptions): IncyclistInfo {
   return { video: v, plan, est_bytes: plan.est_bytes + 2e6, start: { lat: CENTER[0], lon: CENTER[1] }, link: null, dem: EL.dem(), profile: EL.profileStatus(), preview: mockPreview };
 }
 let mockPreview: string | null = null;
+/** the mock landscape was built once in this page */
+let worldBuilt = false;
 const OPTS: IncyclistOptions = { title: "", name: "", country: "", drop_audio: true, sdr: false, max_height: null, folder: false, start_time: null };
 let incCancel = false;
 const INC_LABELS = ["Höhendaten prüfen", "GPX mit Höhen", "Video vorbereiten", "ZIP schreiben"];
@@ -432,6 +434,12 @@ export function createMockApi(): Api {
     profileLoad: async (_p, recompute) => { await wait(frozen ? 0 : recompute ? 700 : 300); const r = EL.load(!!recompute); if (r.ready && demFiles.length === 0) demFiles.push({ name: DEM_TILE, sea: false, bytes: 43_277_344, path: "/app/dem/x.tif" }); return r; },
     profileDecide: async () => ({ready:false, reason:"error", error:"Speichern erfordert die Desktop-App."}),
     profileDiag: async () => { await wait(frozen ? 0 : 200); return EL.diag(); },
+    worldLandscape: async (_project, _firstFive, build) => {
+      await wait(frozen ? 0 : build ? 900 : 150);
+      if (!build && !worldBuilt) return null;
+      worldBuilt = true;
+      return (await import("./elevation")).mockWorld();
+    },
     inspectSeries: async () => { await wait(frozen ? 0 : 450); return { ready: true, series: AN.series(), cached: false }; },
     inspectFrame: async (_p, t, _v, what) => { await wait(frozen ? 0 : qp("frame") === "slow" ? 3000 : 700); return AN.frame(t, what); },
     demList: async () => demFiles.map((d) => ({ ...d })),

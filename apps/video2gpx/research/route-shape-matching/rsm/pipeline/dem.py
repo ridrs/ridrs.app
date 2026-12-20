@@ -81,9 +81,10 @@ class Dem:
             self.cogs[name] = Cog(p) if p.exists() else None
         return self.cogs[name]
 
-    def sample(self, lat, lon) -> np.ndarray:
+    def sample(self, lat, lon, *, missing=0.) -> np.ndarray:
+        """Use missing where no TIFF exists. A zero in a loaded coastal tile is a valid height."""
         lat, lon = np.asarray(lat, float), np.asarray(lon, float)
-        out = np.zeros(len(lat))
+        out = np.full(len(lat), missing, dtype=float)
         la, lo = np.floor(lat).astype(int), np.floor(lon).astype(int)
         for a, b in set(zip(la.tolist(), lo.tolist())):
             m = (la == a) & (lo == b)

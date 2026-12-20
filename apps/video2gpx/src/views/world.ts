@@ -1,0 +1,141 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Stage 5 "3D Welt": the landscape of the route (ADR 0231) in the Godot preview (ADR 0232).
+// One step: terrain lifted onto the road, the road and the water. Video refinements are not part of it.
+import { api, type Api } from "../api";
+import { routePath } from "../app/router";
+import { getPlayer } from "../videoPanel";
+import { S, bus } from "../state";
+import { banner, btn, chip, setBtnLabel } from "../ui/components";
+import { icon } from "../ui/icons";
+import { el } from "../util";
+import { Terrain, landscape, type WorldData } from "../world";
+import { worldViewer } from "../worldViewer";
+
+const m = (v: number) => v.toLocaleString("de-DE", { maximumFractionDigits: 1 }) + " m";
+
+function details(terrain: Terrain, firstFive: boolean) {
+  const { data, coverage, lidarCoverage } = terrain;
+  const pct = Math.floor(coverage * 100);
+  const mapped = data.road?.filter(sample => (sample[5] ?? 0) > 0).length ?? 0;
+  const share = (mapped / data.route.length).toLocaleString("de-DE", { style: "percent", maximumFractionDigits: 1 });
+  const water = data.tiles.some(t => t.wet || t.shore) || data.offshore?.length;
+  const waterLabel = data.waterUnavailable ? "Gewässerdaten nicht lesbar" : water ? "Gewässer aus OSM" : "Keine bestätigten Gewässer";
+  const lift = data.lift;
+  return el("div", { class: "stack-s" },
+    el("div", { class: "row wrap" },
+      chip(firstFive ? "Erste 5 Minuten" : "Gesamte Route"), chip(`${data.step} m Geländeraster`),
+      chip(mapped ? `Amtliche Breite an ${share} der Routenpunkte` : "Straßenbreite geschätzt"),
+      chip(waterLabel, data.waterUnavailable ? "warn" : ""),
+      chip(`Gelände an ${pct} % der Routenpunkte`, pct < 100 ? "warn" : "ok"),
+      chip(`LiDAR an ${Math.floor(lidarCoverage * 100)} % der Routenpunkte`),
+      data.horizon && chip("Horizontgelände berechnet")),
+    lift && el("p", { class: "help" },
+      `Gelände entlang der Straße an das Höhenprofil angehoben: Abstand im Median ${m(lift.gapMedian)}, von ${m(lift.gapRange[0])} bis ${m(lift.gapRange[1])}. Voll bis ${lift.full} m neben der Route, ausgeblendet bis ${lift.fade} m.`),
+    !!data.uncertainLakes && el("p", { class: "help" },
+      `Unklarer Wasserstand bei ${data.uncertainLakes === 1 ? "einem Binnengewässer" : data.uncertainLakes + " Binnengewässern"}. Dort bleibt das Gelände erhalten.`),
+    el("p", { class: "help wrap-any" }, data.sources.join(" · ")));
+}
+
+export function mountWorld(main: HTMLElement, load: Api["worldLandscape"] = (id, firstFive, build) => api.worldLandscape(id, firstFive, build)) {
+  const firstFive = el("input", { type: "checkbox", checked: true });
+  const message = el("div", { "aria-live": "polite" });
+  const start = btn("Landschaft aufbauen", () => void run(true), { kind: "primary", icon: "play", attrs: { "data-primary": "" } });
+  const output = el("div");
+  const info = el("div");
+  const root = el("div", { class: "world-view", hidden: true },
+    el("section", { class: "panel stack" },
+      el("div", { class: "row wrap between" }, el("h2", {}, "3D-Landschaft"),
+        el("label", { class: "row" }, firstFive, "Nur die ersten 5 Minuten aufbauen"),
+        start),
+      el("p", { class: "help" }, "Geländemodelle entlang der Route, an das Höhenprofil der Straße angepasst, mit Fahrbahn und Gewässern."),
+      message),
+    el("section", { class: "panel stack" }, el("h2", {}, "Vorschau"), output, info));
+  main.append(root);
+
+  let generation = 0, viewer: ReturnType<typeof worldViewer> | undefined;
+  let saved: WorldData | undefined, busy = false, opened = false, hadVideo = false;
+
+  function update() {
+    firstFive.disabled = start.disabled = busy;
+    setBtnLabel(start, busy ? "Läuft" : saved ? "Neu aufbauen" : "Landschaft aufbauen");
+  }
+
+  function empty(text: string) {
+    output.replaceChildren(el("div", { class: "world-empty" }, icon("mountain"), text));
+    info.replaceChildren();
+  }
+
+  function reset() {
+    generation++;
+    viewer?.dispose();
+    viewer = saved = undefined;
+    opened = busy = false;
+    message.replaceChildren();
+    empty("Baue die Landschaft für die Geländeansicht auf.");
+    update();
+  }
+
+  function fail(e: unknown, token = generation) {
+    if (token !== generation) return;
+    viewer?.dispose();
+    viewer = undefined;
+    output.replaceChildren(banner("bad", String(e instanceof Error ? e.message : e)));
+    info.replaceChildren();
+  }
+
+  function show(data: WorldData) {
+    const token = generation;
+    try {
+      const terrain = new Terrain(landscape(data));
+      // Another video clock needs another video pane: build the viewer anew.
+      if (viewer && !!data.video !== hadVideo) { viewer.dispose(); viewer = undefined; }
+      hadVideo = !!data.video;
+      if (viewer) viewer.setTerrain(terrain, data.video ?? undefined);
+      else {
+        const app = S.cur?.app, path = app?.video;
+        const source = data.video && app && path
+          ? { track: data.video, url: async (other?: string) => api.mediaUrl(await api.videoPlayback(app.id, other ?? path, app.probe?.codec ?? "")) } : undefined;
+        viewer = worldViewer(terrain, update, e => fail(e, token), undefined, source);
+        output.replaceChildren(viewer.host);
+      }
+      info.replaceChildren(details(terrain, firstFive.checked));
+    } catch (e) { fail(e, token); }
+  }
+
+  async function run(build: boolean) {
+    if (!S.cur || !S.result || busy) return;
+    const token = generation, id = S.cur.app.id;
+    opened = busy = true;
+    message.replaceChildren();
+    update();
+    if (!saved) empty(build ? "Landschaft wird aufgebaut …" : "Gespeicherte Landschaft wird geladen …");
+    try {
+      const data = await load(id, firstFive.checked, build);
+      if (token !== generation) return;
+      if (!data) { empty("Baue die Landschaft für die Geländeansicht auf."); return; }
+      saved = data;
+      show(data);
+    } catch (e) {
+      if (token !== generation) return;
+      message.replaceChildren(banner("bad", String(e instanceof Error ? e.message : e),
+        el("a", { href: routePath.project(id, "ergebnis", "hoehe") }, "Höhendaten prüfen")));
+      if (!saved) empty("Keine Vorschau verfügbar.");
+    } finally {
+      if (token === generation) { busy = false; update(); }
+    }
+  }
+
+  function restore() {
+    if (!root.hidden && !opened) void run(false);
+  }
+  reset();
+  firstFive.onchange = () => { reset(); restore(); };
+  bus.on("project", reset);
+  bus.on("result", () => { reset(); restore(); });
+  bus.on("stage", (stage: string | null) => {
+    if (stage !== "welt") { viewer?.pause(); viewer?.close(); }
+    else getPlayer()?.pause();
+    root.hidden = stage !== "welt";
+    restore();
+  });
+}

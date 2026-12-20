@@ -17,6 +17,7 @@ import { isImagePath } from "./util";
 import { initVideoPanel } from "./videoPanel";
 import { mountAnalyse } from "./views/analyse";
 import { mountElevation } from "./views/elevation";
+import { mountWorld } from "./views/world";
 import { mountExport } from "./views/export";
 import { initMapData, mountMaps } from "./views/maps";
 import { mountResult } from "./views/result";
@@ -36,6 +37,7 @@ async function main() {
   initMapPanel(R.map); initVideoPanel(R.video);
   mountStart(R.views.start); mountTools(R.views.tools); mountMaps(R.views.maps); mountSettings(R.views.settings);
   mountSetup(R.side, R.ws); mountRun(R.main, R.info); mountElevation(R.main); mountExport(R.main); const res = mountResult(R.head, R.timeline); mountAnalyse(R.main, R.video, R.head); mountRouteEditor(res.adjustHost); mountAnchors(res.anchorBarHost, res.anchorTrayHost, res.adjustHost);
+  mountWorld(R.main);
   onShow("start", showStart); onShow("settings", showSettings); onShow("tools", () => void recheck());
   if (api.mock) { const m = await import("./mock/selfcheck"); m.mountSelfcheck(R.views.selfcheck); }
 

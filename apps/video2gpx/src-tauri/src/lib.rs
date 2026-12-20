@@ -293,6 +293,12 @@ async fn profile_diag(ctx: State<'_, Ctx>, project: String) -> R<Value> {
     tauri::async_runtime::spawn_blocking(move || incyclist::profile_diag(&c, &project)).await.map_err(|e| e.to_string())?
 }
 #[tauri::command]
+async fn world_landscape(ctx: State<'_, Ctx>, project: String, first_five: bool, build: bool) -> R<Option<String>> {
+    let c = ctx.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || inspect::world_landscape(&c, &project, first_five, build)).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 async fn inspect_series(ctx: State<'_, Ctx>, project: String) -> R<Value> {
     let c = ctx.inner().clone();
     tauri::async_runtime::spawn_blocking(move || inspect::inspect_series(&c, &project)).await.map_err(|e| e.to_string())?
@@ -391,7 +397,7 @@ pub fn run() {
             pipeline_start, pipeline_status, pipeline_cancel, pipeline_retime, pipeline_reroute, result_load, gpx_export,
             hint_import, hint_read, hint_remove, atlas_job_read, atlas_hint_download, atlas_result_write, continuous, road_frame,
             import_templates, import_resolve, import_preview, import_start, import_cancel, import_status, reveal,
-            incyclist_info, incyclist_export, incyclist_cancel, incyclist_preview_set, incyclist_preview_clear, dem_status, dem_download, dem_cancel, dem_list, dem_remove, geo_country, profile_load, profile_decide, profile_diag, inspect_series, inspect_frame,
+            incyclist_info, incyclist_export, incyclist_cancel, incyclist_preview_set, incyclist_preview_clear, dem_status, dem_download, dem_cancel, dem_list, dem_remove, geo_country, profile_load, profile_decide, profile_diag, world_landscape, inspect_series, inspect_frame,
         ])
         .run(tauri::generate_context!())
         .expect("error while running video2gpx");

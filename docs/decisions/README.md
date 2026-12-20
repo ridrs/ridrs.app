@@ -225,6 +225,8 @@ How the decisions fit together, phase by phase and workstream by workstream: [ho
 | 0206 | [Keep empty positions in the top centre HUD](0206-empty-hud-positions.md) | proposed |
 | 0207 | [The wide Ride greeting and Next Ride panel](0207-wide-ride-greeting.md) | proposed |
 | 0226 | [A continuous road beside the video clock](0226-video2gpx-continuous-road.md) | proposed |
+| 0231 | [The 3D landscape of a video2gpx route](0231-video2gpx-landscape.md) | proposed |
+| 0232 | [Show the video2gpx landscape in a Godot preview](0232-video2gpx-landscape-preview.md) | proposed |
 | 0238 | [Share training search across the three entry points](0238-shared-training-search.md) | proposed |
 | 0239 | [Choose inclusive ranges in the global training search](0239-training-search-ranges.md) | proposed |
 | 0240 | [Identify the search catalogue and compare workout intensity](0240-search-preview-intensity.md) | proposed |

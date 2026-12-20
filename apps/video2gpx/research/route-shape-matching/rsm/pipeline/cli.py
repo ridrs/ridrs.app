@@ -83,6 +83,12 @@ def parse_args(argv):
         q.add_argument("--out", required=True, help="the finished run directory")
         q.add_argument("--dem-dir", default=None, help="the DEM directory (Copernicus tiles at the top, extra sources in sub-directories; default RSM_DEM_DIR)")
         q.add_argument("--sources", default=None, help="comma-separated source names (default: every enabled, verified source; see demsrc.SOURCES)")
+    wl = sub.add_parser("world-landscape", help="3D landscape of a finished run: terrain corridor, road, lift onto the road, horizon (ADR 0231)")
+    wl.add_argument("--out", required=True, help="the finished run directory")
+    wl.add_argument("--dest", required=True, help="the JSON to write")
+    wl.add_argument("--dem-dir", default=None, help="directory of the local terrain caches (default RSM_DEM_DIR)")
+    wl.add_argument("--first-five", action="store_true", help="limit the landscape to video time 00:00-05:00")
+    wl.add_argument("--no-horizon", action="store_true", help="leave out the horizon rasters")
     re_ = sub.add_parser("route-elevation", help="road heights for a plain route GPX: snap onto OSM roads (with --pbf), fetch the regional DEM blocks, robust profile, dense GPX")
     re_.add_argument("--gpx", required=True, help="the route GPX (track or route points)")
     re_.add_argument("--dest", required=True, help="the GPX to write")
@@ -556,6 +562,22 @@ def main(argv=None) -> int:
             emit({"type": "log", "level": "error", "message": f"{type(e).__name__}: {e}"})
             return EXIT["data"]
         emit({"type": "result", "terrain": a.dest, "tiles": rep["tiles"], "size": rep["size"], "per_zoom": rep["per_zoom"]})
+        return 0
+    if a.cmd == "world-landscape":
+        from .dem import env_dem_dir
+        from .world_landscape import project
+        dd = a.dem_dir or env_dem_dir()
+        if not dd:
+            emit({"type": "log", "level": "error", "message": "need a DEM directory (--dem-dir or RSM_DEM_DIR)"})
+            return EXIT["args"]
+        try:
+            data = project(Path(a.out), Path(dd), first_five=a.first_five, with_horizon=not a.no_horizon)
+        except (ValueError, KeyError, OSError) as e:
+            emit({"type": "log", "level": "error", "message": f"{type(e).__name__}: {e}"})
+            return EXIT["data"]
+        jdump(Path(a.dest), data)
+        emit({"type": "result", "landscape": a.dest, "tiles": len(data["tiles"]), "stations": len(data["road"]),
+              "lift": data["lift"], "horizon": data.get("horizon")})
         return 0
     if a.cmd == "route-elevation":
         from .dem import env_dem_dir

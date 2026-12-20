@@ -1,4 +1,4 @@
-/* App frame: global bar, 4-step workflow bar, workspace grid */
+/* App frame: global bar, 5-step workflow bar, workspace grid */
 .bar { position: sticky; top: 0; z-index: 1100; display: flex; align-items: center; gap: var(--sp-3); height: var(--bar-h); padding: 0 var(--sp-4); background: var(--c-surface); border-bottom: 1px solid var(--c-border); }
 .brand { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: var(--c-text); text-decoration: none; letter-spacing: -.015em; font-size: 15px; }
 .brand:hover { color: var(--c-accent); }
@@ -52,9 +52,9 @@ main#main { flex: 1; min-height: 0; outline: none; }
 .ws[data-stage="ergebnis"]:is([data-sub="hoehe"], [data-sub="analyse"]) { grid-template-areas: "head head" "video map" "main main"; }
 .ws[data-stage="ergebnis"]:is([data-sub="hoehe"], [data-sub="analyse"]) .ws-timeline { display: none; }
 
-/* Stage 4: Export */
-.ws[data-stage="export"] { grid-template-columns: minmax(0, 1fr); grid-template-areas: "main"; max-width: 1120px; }
-.ws[data-stage="export"] :is(.ws-head, .ws-map, .ws-video, .ws-side, .ws-info, .ws-timeline) { display: none; }
+/* Stages 4 and 5: Export and 3D Welt */
+.ws:is([data-stage="export"], [data-stage="welt"]) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "main"; max-width: 1120px; }
+.ws:is([data-stage="export"], [data-stage="welt"]) :is(.ws-head, .ws-map, .ws-video, .ws-side, .ws-info, .ws-timeline) { display: none; }
 
 /* Equal-height video + map on Ergebnis (all 3 views) */
 .ws[data-stage="ergebnis"] .ws-map { align-self: stretch; display: flex; flex-direction: column; }
