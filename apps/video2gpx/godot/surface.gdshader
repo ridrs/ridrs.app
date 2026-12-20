@@ -82,6 +82,7 @@ void fragment() {
     surface += (0.03*(swell-0.5) + 0.075*(waves-0.5)*detail + 0.12*glint) * vec3(0.78,1.0,1.0);
     lit = mix(surface, vec3(0.62,0.81,0.94), 0.72*reflection);
   }
-  float haze = 1.0 - exp(-length(relative) * 0.0016);
+  // Aerial perspective: near detail stays clear, ridges 20 km away keep a faint silhouette.
+  float haze = 1.0 - exp(-length(relative) / 9000.0);
   ALBEDO = mix(lit, vec3(0.79, 0.89, 0.98), haze);
 }

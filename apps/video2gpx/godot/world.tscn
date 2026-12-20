@@ -24,5 +24,5 @@ environment = SubResource("Environment")
 [node name="Camera" type="Camera3D" parent="."]
 current = true
 fov = 65.0
-near = 0.3
-far = 3000.0
+near = 0.5
+far = 40000.0

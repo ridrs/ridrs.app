@@ -556,6 +556,31 @@ class Horizon:
         return out
 
 
+HORIZON_STEPS = (("near", 20.), ("far", 100.))   # drawn resolution of the two rings in the preview
+
+
+def horizon_mesh(path):
+    """The horizon rings as the preview draws them: block means of the rasters at 20 m and 100 m.
+
+    Heights in decimetres (None without data). The near ring covers the corridor's surroundings,
+    the far ring everything out to the raster's edge; the preview leaves out what the finer layer covers.
+    """
+    rings = []
+    with np.load(path) as a:
+        for key, step in HORIZON_STEPS:
+            h, src = a[f"{key}_heights"].astype(np.float32), float(a[f"{key}_step"])
+            k = max(1, int(round(step/src)))
+            rows, cols = h.shape[0]//k, h.shape[1]//k
+            block = h[:rows*k, :cols*k].reshape(rows, k, cols, k)
+            valid = np.isfinite(block).sum(axis=(1, 3))
+            mean = np.where(valid > 0, np.nansum(block, axis=(1, 3))/np.maximum(valid, 1), np.nan)
+            heights = np.where(np.isfinite(mean), np.round(mean*10), np.nan)
+            rings.append(dict(x0=float(a[f"{key}_x0"])+(k*src-src)/2, z0=float(a[f"{key}_z0"])+(k*src-src)/2,
+                              step=k*src, cols=int(cols), rows=int(rows),
+                              heights=[None if not np.isfinite(v) else int(v) for v in heights.ravel()]))
+    return rings
+
+
 # ---------------------------------------------------------------- step
 
 def video_track(out, data, lat, lon, first_five):
@@ -611,6 +636,7 @@ def project(out, directory, *, first_five=False, with_horizon=True):
         try:
             data["horizon"] = horizon(data, float(lat[0]), float(lon[0]), directory, out / "world" / name)
             data["sources"] = list(dict.fromkeys(data["sources"] + data["horizon"]["sources"]))
+            data["horizon"]["rings"] = horizon_mesh(out / "world" / name)
         except (OSError, ValueError) as error:
             logging.warning("Horizon unavailable: %s", error)
             data["horizon"] = None

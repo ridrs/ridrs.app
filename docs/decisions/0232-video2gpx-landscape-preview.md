@@ -16,7 +16,7 @@ The frontend meshes the tiles, the road and the water (`world.ts`, `worldRoad.ts
 
 The preview and the full screen offer the same three views: **Route** (along the driving line), **Freiflug** (free flight) and **Mit Video**, the project video beside the 3D view. The video view follows the video clock that `world-landscape` writes (`video`: route distance, road height and grade per matched video time); the camera rides the driving line at 1.6 m eye height with the route search's focal length. It is an estimate from the route, not a measured camera pose; cuts and unmatched stretches show no position.
 
-The video steps, measured camera poses, objects and point clouds of the experimental branch are not part of this stage. The horizon raster is computed but not yet drawn.
+The video steps, measured camera poses, objects and point clouds of the experimental branch are not part of this stage. The terrain beyond the corridor comes from the horizon rasters, drawn as two coarse rings: 20 m around the corridor and 100 m out to 25 km, with sea level as water. The near ring stays 3 m under the corridor, because Godot loads corridor tiles only within 3 km; the far ring leaves out what the near ring covers. The camera sees 40 km, and the haze keeps distant ridges as faint silhouettes.
 
 ## Consequences
 

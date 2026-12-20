@@ -4,6 +4,7 @@
 import { WaterMesh, type Offshore, type WaterTile } from "./worldWater";
 import { RoadMesh, type RoadSample } from "./worldRoad";
 import type { EdgeLine } from "./worldEdges";
+import { horizonMeshes, type HorizonRing } from "./worldHorizon";
 
 /** A mesh drawn as is, without the terrain's packed arrays. */
 export interface ObjectMesh {
@@ -33,7 +34,7 @@ export interface WorldData {
   lift?: { sigma: number; full: number; fade: number; shore: number; gapMedian: number; gapRange: [number, number]; liftedMax: number };
   // The video clock on the route (time, distance, shot, road height, grade); null without matched video time.
   video?: import("./worldComparison").Comparison | null;
-  horizon?: { file: string; near: HorizonRaster; far: HorizonRaster; sources: string[] } | null;
+  horizon?: { file: string; near: HorizonRaster; far: HorizonRaster; sources: string[]; rings?: HorizonRing[] } | null;
   sources: string[];
 }
 
@@ -153,6 +154,10 @@ export class Terrain {
     this.start = first;
     this.coverage = covered / route.length;
     this.lidarCoverage = laser / route.length;
+    // The terrain out to the horizon, always drawn: Godot selects every range within its radius.
+    for (const { x, z, mesh } of horizonMeshes(data.horizon?.rings ?? [], (x, z) => this.ground(x, z, false, true))) {
+      this.ranges.push({ x, z, radius: 1e7, objects: mesh, offset: 0, count: mesh.indices.length });
+    }
   }
 
   // Terrain edges move vertices away from the raster. Their lighting follows

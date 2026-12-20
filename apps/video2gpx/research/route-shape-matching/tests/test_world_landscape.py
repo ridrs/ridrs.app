@@ -294,3 +294,15 @@ def test_the_video_clock_maps_matched_time_to_route_distance(monkeypatch, tmp_pa
     i = int(np.flatnonzero(s[:, 0] == 50)[0])
     assert s[i, 1] == pytest.approx(100., abs=.5) and s[i, 3] == pytest.approx(110., abs=.3)
     assert v["lens"][0] == 400 and v["poses"] == []
+
+
+def test_the_horizon_rings_are_block_means_in_decimetres(tmp_path):
+    near = np.arange(100., dtype=np.float32).reshape(10, 10)
+    near[0, 0] = np.nan
+    far = np.full((30, 30), 5., np.float32)
+    np.savez(tmp_path / "h.npz", near_x0=0., near_z0=0., near_step=2., near_heights=near,
+             far_x0=-100., far_z0=-100., far_step=20., far_heights=far)
+    n, f = world.horizon_mesh(tmp_path / "h.npz")
+    assert (n["step"], n["cols"], n["rows"]) == (20., 1, 1) and n["x0"] == 9.
+    assert n["heights"] == [int(round(np.nanmean(near)*10))]
+    assert (f["step"], f["cols"], f["rows"], f["heights"][0]) == (100., 6, 6, 50)
