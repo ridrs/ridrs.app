@@ -306,3 +306,22 @@ def test_the_horizon_rings_are_block_means_in_decimetres(tmp_path):
     assert (n["step"], n["cols"], n["rows"]) == (20., 1, 1) and n["x0"] == 9.
     assert n["heights"] == [int(round(np.nanmean(near)*10))]
     assert (f["step"], f["cols"], f["rows"], f["heights"][0]) == (100., 6, 6, 50)
+
+
+def test_coarse_heights_join_the_laser_without_a_step():
+    laser = np.full((60, 60), np.nan, np.float32)
+    laser[:, :30] = 100.
+    coarse = np.full((60, 60), 104., np.float32)            # a surface model 4 m above the ground
+    out = world.harmonize(laser, coarse, 20.)
+    assert (out[:, :30] == 100.).all()                     # laser kept as it is
+    assert abs(out[30, 30]-100.) < .2                       # no step at the edge
+    assert out[30, 59] > out[30, 31]                        # the offset fades out away from the laser
+    assert np.isnan(world.harmonize(laser, np.full_like(coarse, np.nan), 20.)[0, 59])
+
+
+def test_corridor_cells_without_laser_take_the_harmonized_heights():
+    data = tiles(lambda x, z: np.full_like(x, 5.))
+    data["tiles"][0]["fallback"] = "1" + "0"*(33*33-1)
+    info = world.align_fallback(data, lambda x, z: np.full(np.shape(x), 3.))
+    assert data["tiles"][0]["heights"][0] == 3. and data["tiles"][0]["heights"][1] == 5.
+    assert info == {"cells": 1, "medianM": 2.0, "maxM": 2.0}

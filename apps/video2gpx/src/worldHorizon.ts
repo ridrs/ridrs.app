@@ -68,8 +68,8 @@ export function horizonMeshes(rings: HorizonRing[], corridor: Height) {
   const [near, far] = rings;
   const nearHeight = near ? sampler(near) : () => null;
   return [
-    // Under the corridor the near ring stays, 3 m lower: Godot loads corridor tiles only within 3 km.
-    ...(near ? ring(near, corridor, 3, false) : []),
+    // Never under the corridor: a 20 m mean cuts through terraces the laser shows (ADR 0232).
+    ...(near ? ring(near, corridor, 3, true) : []),
     ...(far ? ring(far, (x, z) => corridor(x, z) ?? nearHeight(x, z), 1, true) : []),
   ];
 }

@@ -802,3 +802,35 @@ export class RoadMesh {
     return cell ? hit(cell) : null;
   }
 }
+
+/** UV2.x of the centre line in surface.gdshader (object materials lie below -90). */
+export const CENTRE_LINE = -108;
+
+/**
+ * The road axis as a painted line, 0.24 m wide and 4 cm above the pavement (ADR 0232). The axis is the
+ * mapped centre line and fairly certain; the width around it is an estimate, which the shader marks.
+ * Tunnels are left out, and so are gaps of more than 25 m between stations.
+ */
+export function centreLine(data: WorldData) {
+  const { route, road = [] } = data;
+  const positions: number[] = [], indices: number[] = [];
+  let previous = -1;
+  for (let i = 0; i < road.length; i++) {
+    if (road[i][4] === -1) { previous = -1; continue; }
+    const p = section(route, road, i);
+    const base = positions.length / 3;
+    for (const d of [-0.12, 0.12]) {
+      const g = rail(p, d);
+      positions.push(g.x, g.y + 0.04, g.z);
+    }
+    if (previous >= 0 && route[i][0] - route[previous][0] <= 25) {
+      const a = base - 2;
+      indices.push(a, base, a + 1, a + 1, base, base + 1);
+    }
+    previous = i;
+  }
+  const n = positions.length / 3;
+  const surface = new Float32Array(2 * n);
+  for (let k = 0; k < n; k++) { surface[2 * k] = CENTRE_LINE; surface[2 * k + 1] = 1.25; }
+  return { positions: new Float32Array(positions), slopes: new Float32Array(2 * n), surface, indices: Uint32Array.from(indices) };
+}

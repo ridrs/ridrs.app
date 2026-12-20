@@ -4,6 +4,9 @@ import { godotMesh } from "./godotMesh";
 import { el } from "./util";
 import type { Terrain, WorldCamera } from "./world";
 
+// Corridor tiles within this distance are loaded: the horizon ring leaves the corridor to them.
+const VIEW = 8256;
+
 export function godotView(terrain: Terrain, camera: WorldCamera, onReady: () => void, onError: (reason: string) => void) {
   const frame = el("iframe", {
     src: "/godot/index.html", title: "3D-Welt in Godot", tabIndex: -1,
@@ -110,7 +113,7 @@ export function godotView(terrain: Terrain, camera: WorldCamera, onReady: () => 
     const selected: { id: number; distance: number }[] = [];
     terrain.ranges.forEach((range, id) => {
       const distance = Math.hypot(range.x - x, range.z - z);
-      if (range.count && distance <= 3256 + (range.radius ?? span)) selected.push({ id, distance });
+      if (range.count && distance <= VIEW + (range.radius ?? span)) selected.push({ id, distance });
     });
     // Godot consumes the nearest entries first, from the end of the array.
     selected.sort((a, b) => b.distance - a.distance);

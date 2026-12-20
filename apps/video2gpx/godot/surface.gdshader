@@ -51,13 +51,21 @@ void fragment() {
   float aa = clamp(fwidth(edge) * 0.55, 0.015, 0.55);
   vec3 asphalt = vec3(0.31, 0.325, 0.35);
   vec3 verge = vec3(0.61, 0.565, 0.49);
+  // The pavement is provisional: its width is an estimate. Diagonal hatching marks the whole surface,
+  // more strongly within a metre of the estimated edge; it fades before turning into moire.
+  float footprint_r = length(fwidth(world));
+  float hatch_detail = 1.0 - smoothstep(0.08, 0.6, footprint_r);
+  float hatch = smoothstep(0.42, 0.5, abs(fract((world.x + world.y) / 1.4) - 0.5)) * hatch_detail;
+  float near_edge = smoothstep(-1.2, -0.2, edge);
+  asphalt = mix(asphalt, vec3(0.47, 0.47, 0.46), hatch * mix(0.35, 0.9, near_edge));
   vec3 road = mix(asphalt, verge, smoothstep(-aa, aa, edge));
   ground = mix(road, ground, smoothstep(0.45 - aa, 0.7 + aa, edge));
   vec3 lit = ground * (vec3(0.37, 0.43, 0.54) + sun * vec3(0.82, 0.77, 0.62));
   if (edge < -90.0) {
     // Separate meshes use UV2 for material and shade (worldDbgt.ts).
     vec3 color = vec3(0.69, 0.64, 0.55);
-    if (edge < -105.5) color = vec3(0.28, 0.49, 0.24);
+    if (edge < -107.5) color = vec3(0.97, 0.95, 0.84);
+    else if (edge < -105.5) color = vec3(0.28, 0.49, 0.24);
     else if (edge < -104.5) color = vec3(0.44, 0.32, 0.22);
     else if (edge < -103.5) color = vec3(0.75, 0.43, 0.29);
     else if (edge < -102.5) color = vec3(0.99, 0.88, 0.69);

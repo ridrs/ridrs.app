@@ -2,7 +2,7 @@
 // The 3D landscape of a route (ADR 0231): the terrain corridor lifted onto the road, the road and the
 // water, as the pipeline step `world-landscape` writes them, meshed for the Godot preview (ADR 0232).
 import { WaterMesh, type Offshore, type WaterTile } from "./worldWater";
-import { RoadMesh, type RoadSample } from "./worldRoad";
+import { RoadMesh, centreLine, type RoadSample } from "./worldRoad";
 import type { EdgeLine } from "./worldEdges";
 import { horizonMeshes, type HorizonRing } from "./worldHorizon";
 
@@ -34,6 +34,8 @@ export interface WorldData {
   lift?: { sigma: number; full: number; fade: number; shore: number; gapMedian: number; gapRange: [number, number]; liftedMax: number };
   // The video clock on the route (time, distance, shot, road height, grade); null without matched video time.
   video?: import("./worldComparison").Comparison | null;
+  // Corridor cells without laser aligned to the laser (count, median and largest change in metres).
+  blend?: { cells: number; medianM: number; maxM: number };
   horizon?: { file: string; near: HorizonRaster; far: HorizonRaster; sources: string[]; rings?: HorizonRing[] } | null;
   sources: string[];
 }
@@ -154,6 +156,14 @@ export class Terrain {
     this.start = first;
     this.coverage = covered / route.length;
     this.lidarCoverage = laser / route.length;
+    // The mapped road axis, drawn above the provisional pavement.
+    if (data.road?.length) {
+      const line = centreLine(data);
+      if (line.indices.length) {
+        const r = route[Math.floor(route.length / 2)];
+        this.ranges.push({ x: r[1], z: r[2], radius: 1e7, objects: line, offset: 0, count: line.indices.length });
+      }
+    }
     // The terrain out to the horizon, always drawn: Godot selects every range within its radius.
     for (const { x, z, mesh } of horizonMeshes(data.horizon?.rings ?? [], (x, z) => this.ground(x, z, false, true))) {
       this.ranges.push({ x, z, radius: 1e7, objects: mesh, offset: 0, count: mesh.indices.length });

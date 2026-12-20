@@ -491,19 +491,55 @@ def surface(data):
 
 # ---------------------------------------------------------------- horizon
 
+BLEND_SIGMA, BLEND_FADE = 300., 1500.   # metres: smoothing of the laser offset and its fade beyond the laser
+
+
+def harmonize(laser, coarse, step):
+    """Stitch a laser raster and a coarser model without a step at the laser's edge.
+
+    Where laser heights exist they are kept unchanged. Elsewhere the coarse model (regional DTM or
+    Copernicus, a surface model about 4 m above bare ground) is shifted by the local laser-minus-coarse
+    offset, smoothed over BLEND_SIGMA and faded out over BLEND_FADE from the laser's edge.
+    """
+    from scipy.ndimage import distance_transform_edt, gaussian_filter
+    has = np.isfinite(laser)
+    out = np.where(has, laser, coarse).astype(np.float32)
+    both = has & np.isfinite(coarse)
+    if not both.any() or has.all():
+        return out
+    diff = np.where(both, laser-coarse, 0.).astype(np.float32)
+    sigma = max(1., BLEND_SIGMA/step)
+    weight = gaussian_filter(both.astype(np.float32), sigma, mode="nearest")
+    offset = gaussian_filter(diff, sigma, mode="nearest")/np.maximum(weight, 1e-6)
+    # Far from any laser cell the smoothed weight vanishes: fall back to the nearest offset.
+    reach = weight > 1e-3
+    if not reach.all():
+        _, (ri, ci) = distance_transform_edt(~reach, return_indices=True)
+        offset = offset[ri, ci]
+    distance = distance_transform_edt(~has)*step
+    fill = ~has & np.isfinite(coarse)
+    out[fill] = (coarse+offset*np.exp(-distance/BLEND_FADE))[fill]
+    return out
+
+
 def _raster(lat0, lon0, x0, x1, z0, z1, step, mase, multi, laser, fallback, cop, used):
     east_scale = M_PER_DEG*math.cos(math.radians(lat0))
     xs, zs = np.arange(x0, x1+1e-6, step), np.arange(z0, z1+1e-6, step)
-    heights = np.full((len(zs), len(xs)), np.nan, np.float32)
+    measured = np.full((len(zs), len(xs)), np.nan, np.float32)
+    coarse = np.full((len(zs), len(xs)), np.nan, np.float32)
     rows = max(1, 400_000//len(xs))
     for a in range(0, len(zs), rows):
         lons = np.broadcast_to(lon0+xs/east_scale, (len(zs[a:a+rows]), len(xs)))
         lats = np.broadcast_to((lat0-zs[a:a+rows]/M_PER_DEG)[:, None], lons.shape)
-        h = sample_lidar(np.ascontiguousarray(lats), np.ascontiguousarray(lons), mase, multi, laser, used)
-        if (~np.isfinite(h)).any():
-            fill_missing(h, lats, lons, multi, fallback, used, cop)
-        heights[a:a+rows] = h
-    return dict(x0=float(x0), z0=float(z0), step=float(step), heights=heights)
+        lats, lons = np.ascontiguousarray(lats), np.ascontiguousarray(lons)
+        measured[a:a+rows] = sample_lidar(lats, lons, mase, multi, laser, used)
+        # The coarse model everywhere, also under the laser: their difference aligns the two.
+        c = np.full(lats.shape, np.nan)
+        fill_missing(c, lats, lons, multi, fallback, used, cop)
+        coarse[a:a+rows] = c
+    heights = harmonize(measured, coarse, step)
+    return dict(x0=float(x0), z0=float(z0), step=float(step), heights=heights,
+                laser=np.isfinite(measured))
 
 
 def horizon(data, lat0, lon0, directory, dest, near_m=NEAR_M, far_m=FAR_M):
@@ -532,7 +568,8 @@ def horizon(data, lat0, lon0, directory, dest, near_m=NEAR_M, far_m=FAR_M):
     np.savez_compressed(tmp, **{f"near_{k}": v for k, v in near.items()}, **{f"far_{k}": v for k, v in far.items()})
     tmp.replace(dest)
     frame = lambda r: dict(x0=r["x0"], z0=r["z0"], step=r["step"], shape=list(r["heights"].shape),
-                           coverage=round(float(np.isfinite(r["heights"]).mean()), 3))
+                           coverage=round(float(np.isfinite(r["heights"]).mean()), 3),
+                           laser=round(float(r["laser"].mean()), 3))
     return dict(file=dest.name, near=frame(near), far=frame(far), sources=list(used.values()))
 
 
@@ -583,6 +620,28 @@ def horizon_mesh(path):
 
 # ---------------------------------------------------------------- step
 
+def align_fallback(data, hz):
+    """Corridor cells without laser take the harmonized raster instead of the raw coarse model,
+    so the corridor has no step where the laser ends. Returns how many cells changed and by how much."""
+    stride = data["cells"]+1
+    dz, dx = np.divmod(np.arange(stride**2), stride)
+    changes = []
+    for tile in data["tiles"]:
+        mark = tile.get("fallback")
+        if not mark or "1" not in mark:
+            continue
+        at = np.flatnonzero(np.frombuffer(mark.encode(), np.uint8) == ord("1"))
+        y = hz(tile["x"]+dx[at]*data["step"], tile["z"]+dz[at]*data["step"])
+        ok = np.isfinite(y)
+        heights = tile["heights"]
+        for i, v in zip(at[ok], y[ok]):
+            if heights[i] is not None:
+                changes.append(float(v)-heights[i])
+            heights[i] = round(float(v), 2)
+    c = np.abs(np.asarray(changes)) if changes else np.zeros(1)
+    return dict(cells=len(changes), medianM=round(float(np.median(c)), 2), maxM=round(float(c.max()), 2))
+
+
 def video_track(out, data, lat, lon, first_five):
     """The video clock on the landscape: per matched video time the route distance, road height and grade.
 
@@ -624,6 +683,19 @@ def project(out, directory, *, first_five=False, with_horizon=True):
     out, directory = Path(out), Path(directory)
     lat, lon = route_inputs(out, first_five)
     data = build(lat, lon, directory)
+    hz = None
+    if with_horizon:
+        name = "horizon-first-five.npz" if first_five else "horizon.npz"
+        try:
+            data["horizon"] = horizon(data, float(lat[0]), float(lon[0]), directory, out / "world" / name)
+            data["sources"] = list(dict.fromkeys(data["sources"] + data["horizon"]["sources"]))
+            data["horizon"]["rings"] = horizon_mesh(out / "world" / name)
+            hz = Horizon(out / "world" / name)
+        except (OSError, ValueError) as error:
+            logging.warning("Horizon unavailable: %s", error)
+            data["horizon"] = None
+    if hz is not None:
+        data["blend"] = align_fallback(data, hz)
     add_road(data, out, directory, lat, lon, first_five)
     data["lift"] = lift_tiles(data)
     try:
@@ -631,13 +703,4 @@ def project(out, directory, *, first_five=False, with_horizon=True):
     except (OSError, KeyError, ValueError) as error:
         logging.warning("Video clock unavailable: %s", error)
         data["video"] = None
-    if with_horizon:
-        name = "horizon-first-five.npz" if first_five else "horizon.npz"
-        try:
-            data["horizon"] = horizon(data, float(lat[0]), float(lon[0]), directory, out / "world" / name)
-            data["sources"] = list(dict.fromkeys(data["sources"] + data["horizon"]["sources"]))
-            data["horizon"]["rings"] = horizon_mesh(out / "world" / name)
-        except (OSError, ValueError) as error:
-            logging.warning("Horizon unavailable: %s", error)
-            data["horizon"] = None
     return data

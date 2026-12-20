@@ -14,9 +14,11 @@ The workflow gets a fifth stage, "3D Welt". It has one step: build the landscape
 
 The frontend meshes the tiles, the road and the water (`world.ts`, `worldRoad.ts`, `worldWater.ts`, `worldEdges.ts`) and draws them with the single-threaded Godot 4.7 Web export (MIT) in a local same-origin frame. The Godot project lives in `godot/`; `pnpm build:world` exports the engine, the scene and the notices to `public/godot/runtime/`, which is generated and not checked in. Video2GPX owns the data, the route and free camera controls and ground queries; Godot owns the 3D camera, sky, materials and drawing. The tiles arrive already lifted onto the road, so the preview does not lift them again.
 
+The road is drawn as provisional. Its axis, the mapped centre line, is fairly certain and shown as a solid light line. Its width is an estimate, so the pavement carries a diagonal hatching that is strongest within a metre of the estimated edge.
+
 The preview and the full screen offer the same three views: **Route** (along the driving line), **Freiflug** (free flight) and **Mit Video**, the project video beside the 3D view. The video view follows the video clock that `world-landscape` writes (`video`: route distance, road height and grade per matched video time); the camera rides the driving line at 1.6 m eye height with the route search's focal length. It is an estimate from the route, not a measured camera pose; cuts and unmatched stretches show no position.
 
-The video steps, measured camera poses, objects and point clouds of the experimental branch are not part of this stage. The terrain beyond the corridor comes from the horizon rasters, drawn as two coarse rings: 20 m around the corridor and 100 m out to 25 km, with sea level as water. The near ring stays 3 m under the corridor, because Godot loads corridor tiles only within 3 km; the far ring leaves out what the near ring covers. The camera sees 40 km, and the haze keeps distant ridges as faint silhouettes.
+The video steps, measured camera poses, objects and point clouds of the experimental branch are not part of this stage. The terrain beyond the corridor comes from the horizon rasters, drawn as two coarse rings: 20 m around the corridor and 100 m out to 25 km, with sea level as water. Neither ring is drawn under the corridor: a 20 m mean cuts through the terraces the laser shows. To leave no holes, the preview loads corridor tiles within 8 km. The far ring leaves out what the near ring covers. The camera sees 40 km, and the haze keeps distant ridges as faint silhouettes.
 
 ## Consequences
 
