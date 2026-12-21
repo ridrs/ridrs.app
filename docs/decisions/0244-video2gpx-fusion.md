@@ -16,7 +16,7 @@ Load the resulting static landscape in the same Godot frame as the [landscape pr
 
 ## Second comparison
 
-Read the optional second mesh from `out/world/fusion-2` under the same project and clock checks. Each revision has a separate manifest and reuses the same binary format. Rust accepts only the two known revision names. The viewer caches both selections to compare from a frozen frame or a lateral position. If a revision is missing or invalid the other remains available.
+Read the optional second mesh from `out/world/fusion-2` under the same project and clock checks. Each revision has a separate manifest and reuses the same binary format. Rust accepts only the two known revision names. The camera and the processing stage are independent selections. Route distance and video time address the same reconstruction intervals. The viewer caches both selections to compare from a frozen frame or a lateral position. If a revision is missing or invalid the other remains available.
 
 The second reconstruction uses triangulated image correspondences to correct local occlusions. It fits one low wall through overlapping measurements and grades the shoulder toward its base. This reduces duplicate surfaces but an inferred wall can still cover a real opening.
 

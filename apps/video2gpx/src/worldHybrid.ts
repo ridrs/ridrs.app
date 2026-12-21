@@ -20,6 +20,31 @@ export interface HybridSource extends Partial<Record<FusionKey, FusionSource>> {
   read: (part: number) => Promise<ArrayBuffer>;
 }
 
+export type WorldStage = "lidar" | "hybrid" | FusionKey;
+
+export function worldStages(source?: HybridSource) {
+  const options: [WorldStage, string][] = [["lidar", "LiDAR mit Straße"]];
+  if (source) options.push(["hybrid", "Variante A"]);
+  if (source?.fusion) options.push(["fusion", "Fusion"]);
+  if (source?.["fusion-2"]) options.push(["fusion-2", "Fusion 2"]);
+  return options;
+}
+
+// The registered stations are monotone. Invert them so a route seek
+// streams the same interval as a video seek, even at a cut.
+export function timeAtStation({ samples }: Comparison, distance: number) {
+  if (!samples.length) return;
+  if (!Number.isFinite(distance) || distance < samples[0][1] || distance > samples.at(-1)![1]) return;
+  let lo = 0, hi = samples.length - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (samples[mid][1] <= distance) lo = mid;
+    else hi = mid;
+  }
+  const [a, x] = samples[lo], [b, y] = samples[hi];
+  return distance === y ? b : a + (b - a) * ((distance - x) / (y - x));
+}
+
 // Reject the optional preview as a whole if the camera cannot follow it through a cut.
 export function hybridManifest(value: unknown, project: string): HybridRide {
   const { project: owner, start, step, count, track } = value as HybridRide;
@@ -32,7 +57,8 @@ export function hybridManifest(value: unknown, project: string): HybridRide {
       !Number.isFinite(start) || start < 0 || !Number.isFinite(step) || step <= 0 ||
       track.size.length !== 2 || !track.size.every(v => Number.isFinite(v) && v > 0) ||
       track.lens.length !== 4 || !track.lens.every(Number.isFinite) || !(track.lens[0] > 0 && track.lens[1] > 0) ||
-      !rows(track.samples.map(([t, s, b]) => [t, s, b]), 3, 2, .32) || track.samples[0][0] !== start || track.samples.at(-1)![0] !== end ||
+      !rows(track.samples.map(([t, s, b]) => [t, s, b]), 3, 2, .32) || track.samples.some((p, i) => i > 0 && p[1] < track.samples[i-1][1]) ||
+      track.samples[0][0] !== start || track.samples.at(-1)![0] !== end ||
       !rows(track.poses.map(p => [p.t, p.block, ...p.C, ...p.R.flat()]), 14, 1, .32) ||
       !track.frames || !rows(track.frames, 11, 1, .125) || track.frames.some(f => Math.abs(Math.hypot(...f.slice(5,9))-1) > .001)) {
     throw new Error("Variante A passt nicht zum Projekt oder hat eine unvollständige Kamerabahn.");

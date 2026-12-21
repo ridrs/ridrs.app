@@ -154,7 +154,7 @@ export function mountWorld(main: HTMLElement, load: Api["worldLandscape"] = (id,
       if (token !== generation) return;
       if (!data) { empty("Baue die Landschaft für die Geländeansicht auf."); return; }
       let hybrid: HybridSource | undefined;
-      if (data.video && !viewer) {
+      if (!viewer || !!data.video !== hadVideo) {
         try {
           const index = await api.worldHybrid(id, null);
           if (index.byteLength) {

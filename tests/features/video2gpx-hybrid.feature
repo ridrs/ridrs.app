@@ -24,3 +24,7 @@ Feature: Inspect a project reconstruction in the Godot world
     Given a Variant A ride from 29 to 329 seconds
     Then Fusion 2 and its comparison read different revisions of the same ride
     And a mismatched second revision is rejected independently
+  Scenario: Camera and processing stage are independent
+    Given a Variant A ride from 29 to 329 seconds
+    Then the available world stages are LiDAR with road, Variant A and each installed fusion
+    And moving along the route selects the matching reconstruction interval by distance

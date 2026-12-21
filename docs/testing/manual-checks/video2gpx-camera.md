@@ -109,14 +109,15 @@ On the reverse clip the camera stage including frame localisation took about 160
 
 Use a project with an installed [reconstruction](../../decisions/0237-video2gpx-hybrid.md). The [headless scenarios](../../../tests/features/video2gpx-hybrid.feature) check the index, decoding and out-of-order transfers.
 
-1. Select **Variante A** on the Amalfi project. Check 00:29 and 05:29, and play across 00:44 and 04:59. Record missing surfaces, jumps or late transfers.
-2. Seek rapidly between 00:50, 00:54.75, 00:57.25 and 04:05. Toggle **Bisherige Landschaft anzeigen**. Record the displayed interval, time and camera alignment for each view.
-3. Switch to **Freiflug** and move sideways through a few metres. Look for an extra wall in front of the facade. Verify **Route** restores the saved landscape and that a project without a reconstruction keeps its original controls.
+1. Select **Mit Video** and **Variante A** on the Amalfi project. Check 00:29 and 05:29, and play across 00:44 and 04:59. Record missing surfaces, jumps or late transfers.
+2. Seek rapidly between 00:50, 00:54.75, 00:57.25 and 04:05. Alternate between **LiDAR mit Straße** and **Variante A**. Record the displayed interval, time and camera alignment for each view.
+3. Switch to **Freiflug** and move sideways through a few metres. Look for an extra wall in front of the facade. Verify **Route** keeps **Variante A** and that a project without a reconstruction keeps its original controls.
 
 ## Continuous fusion
 
-1. Open **3D Welt → Fusion** on the prepared Amalfi project. At 00:54.75 switch between **Variante A**, **Fusion** and **Bisherige Landschaft anzeigen**. Record any jump in camera or time.
+1. Choose **Mit Video** and **Fusion** in **3D Welt** on the prepared Amalfi project. At 00:54.75 switch between **Variante A**, **Fusion** and **LiDAR mit Straße**. Record any jump in camera or time.
 2. Follow the deck and both parapets around 01:14 and inspect the road at 05:00.10. Check the right wall at 04:30.25 in **Freiflug**. Look for an extra pavement, clipping, detached bases and missing road edges.
 3. Scrub across the entire 00:29–05:29 range. Play across 00:44 and check that the fusion keeps the same scene. A project with only Variant A must keep the original controls.
-4. With both revisions present, choose **Fusion 2** and toggle **Erste Fusion anzeigen** at 02:45 and 03:41. Inspect the low wall on the outside of the bend. Switch to **Freiflug**, move sideways and toggle again. The camera must remain still.
+4. With both revisions present, alternate between **Fusion** and **Fusion 2** at 02:45 and 03:41. Inspect the low wall on the outside of the bend. Switch to **Freiflug**, move sideways and compare again. The camera must remain still.
 5. Check that removing the second preview from a test fixture leaves **Fusion** and **Variante A** usable. A mismatched second manifest must leave the first one readable.
+6. In each of **Route**, **Freiflug** and **Mit Video**, cycle through all four choices under **Bearbeitungsstand**. Check the same pose, the same video time when paused and the selected stage after switching views. Repeat in full screen. Move the route slider to the end and check the last interval of **Variante A**.

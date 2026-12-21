@@ -4,7 +4,7 @@ import { btn, segmented, setBtnLabel } from "./ui/components";
 import { el } from "./util";
 import { WorldCamera, type Terrain } from "./world";
 import { atTime, videoClock, type Comparison, type VideoSource } from "./worldComparison";
-import { fusionMeshes, hybridStream, type FusionKey, type HybridSource } from "./worldHybrid";
+import { fusionMeshes, hybridStream, hybridPart, timeAtStation, worldStages, type WorldStage, type FusionKey, type HybridSource } from "./worldHybrid";
 import { godotView, type PointSource } from "./godotView";
 
 const km = (s: number) => (s / 1000).toFixed(2).replace(".", ",") + " km";
@@ -25,12 +25,21 @@ export function worldViewer(terrain: Terrain, onReady: () => void, onError: (rea
   let free = false, frame = 0, last = 0;
   let nativeWindow: import("@tauri-apps/api/window").Window | undefined;
   // Route, free flight and, with a video clock, the video beside the 3D view: in the preview and in full screen alike.
-  type Mode = "route" | "fly" | "video" | "hybrid" | FusionKey;
-  let inHybrid = false, inFusion: FusionKey | undefined, pendingMesh = false;
+  type Mode = "route" | "fly" | "video";
+  let stage: WorldStage = "lidar", active: WorldStage = "lidar", pendingMesh = false;
+  const choices = worldStages(hybrid);
   const fusion: Partial<Record<FusionKey, ReturnType<typeof fusionMeshes>>> = {};
   let selection = 0;
   surface.append(meshNotice);
-  let normalTrack = source?.track;
+  // Share one camera across all processing stages, including LiDAR.
+  // Keep the full video timeline when it extends beyond the local reconstruction.
+  function comparison(next?: Comparison) {
+    const ride = hybrid?.ride.track;
+    if (!ride || !next) return next ?? ride;
+    return next.samples[0][0] < ride.samples[0][0] || next.samples.at(-1)![0] > ride.samples.at(-1)![0] ? next : ride;
+  }
+  const routeEnd = () => Math.max(terrain.length, hybrid?.ride.track.samples.at(-1)?.[1] ?? 0);
+  const outside = el("span", { class: "small", hidden: true }, "Außerhalb der Rekonstruktion · LiDAR mit Straße");
   const meshStatus = el("span", { class: "small", role: "status", hidden: true });
   const stream = hybrid && hybridStream(hybrid.ride, hybrid.read, (mesh, i) => {
     meshStatus.hidden = i === undefined;
@@ -52,12 +61,22 @@ export function worldViewer(terrain: Terrain, onReady: () => void, onError: (rea
   });
   // Keep the entire joined surface in project coordinates while scrubbing or flying.
   // A slow transfer must never replace a newly selected view.
-  async function selectSurface() {
-    const id = ++selection;
-    const previous = inFusion === "fusion-2" && !!hybrid?.fusion;
-    if (!inHybrid || (baseline.checked && !previous)) { stream?.clear(); return; }
-    const key = previous && baseline.checked ? "fusion" : inFusion;
-    if (!key || !hybrid?.[key]) { stream?.show(shown); return; }
+  function showStage() {
+    if (!hybrid) return;
+    const available = inRange && hybridPart(hybrid.ride, shown) !== undefined;
+    outside.hidden = available || stage === "lidar";
+    const next = available ? stage : "lidar";
+    if (active !== next) {
+      active = next;
+      ++selection;
+      if (next === "lidar") stream?.clear();
+      else if (next !== "hybrid") void selectFusion(next, selection);
+    }
+    if (active === "hybrid") stream?.show(shown);
+  }
+  async function selectFusion(key: FusionKey, id: number) {
+    const source = hybrid?.[key];
+    if (!source) return;
     if (renderer.frame.dataset.fusion === key) {
       // A quick toggle can return to the still-visible mesh during a transfer.
       pendingMesh = false;
@@ -73,7 +92,6 @@ export function worldViewer(terrain: Terrain, onReady: () => void, onError: (rea
     const label = key === "fusion" ? "Fusion" : "Fusion 2";
     meshNotice.textContent = label + " wird geladen …";
     meshStatus.textContent = label;
-    const source = hybrid[key];
     try {
       fusion[key] ??= fusionMeshes(source.parts, source.read, signal, n => {
         if (selection === id) meshStatus.textContent = label + " · " + n + " / " + source.parts;
@@ -92,40 +110,33 @@ export function worldViewer(terrain: Terrain, onReady: () => void, onError: (rea
       meshStatus.textContent = meshNotice.textContent = label + " konnte nicht geladen werden. " + String(e);
     }
   }
-  const baseline = el("input", { type: "checkbox", onchange: () => {
-    void selectSurface();
-    update();
-  } });
-  const compareText = el("span", {});
-  const compareLabel = el("label", { class: "row", hidden: true }, baseline, compareText);
   const modes: [Mode, string][] = [["route", "Route"], ["fly", "Freiflug"]];
   if (source) modes.push(["video", "Mit Video"]);
-  if (source && hybrid) modes.push(["hybrid", "Variante A"]);
-  if (source && hybrid?.fusion) modes.push(["fusion", "Fusion"]);
-  if (source && hybrid?.["fusion-2"]) modes.push(["fusion-2", "Fusion 2"]);
   const mode = segmented<Mode>("Ansicht", modes, "route", v => {
     stop();
-    const was = comparing;
-    comparing = v === "video" || v === "hybrid" || v === "fusion" || v === "fusion-2";
+    if (comparing && v !== "video") movie.pause();
+    comparing = v === "video";
     free = v === "fly";
-    // Free flight keeps the selected section for lateral inspection.
-    if (!free) inFusion = v === "fusion" || v === "fusion-2" ? v : undefined;
-    inHybrid = !!inFusion || v === "hybrid" || (free && inHybrid);
-    track = inHybrid ? hybrid?.ride.track : normalTrack;
-    if (!free) baseline.checked = false;
     if (comparing && track) {
       shown = Math.max(track.samples[0][0], Math.min(shown, track.samples.at(-1)![0]));
-      if (movie.readyState && Math.abs(movie.currentTime - shown) > .05) seekTime(shown);
+      if (movie.readyState && Math.abs(movie.currentTime - shown) > .005) seekTime(shown);
     }
-    if (!free) void selectSurface();
-    if (was && !comparing) movie.pause();
-    if (!free && !comparing) camera.seek(camera.distance);
+    if (v === "route") seekRoute(camera.distance);
     surface.focus();
     update();
   });
+  const processing = segmented<WorldStage>("Bearbeitungsstand", choices, stage, v => {
+    stage = v;
+    update();
+    if (!comparing) surface.focus();
+  });
+  const selectors = el("div", { class: "world-selectors" },
+    el("div", { class: "world-choice" }, el("span", { class: "small" }, "Ansicht"), mode.el));
+  if (hybrid) selectors.append(el("div", { class: "world-choice" },
+    el("span", { class: "small" }, "Bearbeitungsstand"), processing.el));
   const readout = el("span", { class: "world-position tnum" });
-  const slider = el("input", { type: "range", min: 0, max: terrain.length, step: "any", "aria-label": "Position auf der Route",
-    oninput: () => { camera.seek(slider.valueAsNumber); update(); } });
+  const slider = el("input", { type: "range", min: 0, max: routeEnd(), step: "any", "aria-label": "Position auf der Route",
+    oninput: () => { seekRoute(slider.valueAsNumber); update(); } });
   const back = btn("−10 m", () => jump(-10), { size: "sm", title: "10 Meter zurück" });
   const next = btn("+10 m", () => jump(10), { size: "sm", title: "10 Meter vor" });
   const scrub = el("div", { class: "row world-scrub" }, back, slider, next);
@@ -136,12 +147,12 @@ export function worldViewer(terrain: Terrain, onReady: () => void, onError: (rea
   const pathKey = el("span", { class: "world-path-key small" },
     el("span", {}, "Aus Bildspuren"), el("span", {}, "Übergang oder Schätzung"));
   const routeControls = el("div", { class: "stack-s" }, el("div", { class: "row wrap between" }, readout, pathLabel, gap), pathKey, scrub, hint);
-  const controls = el("div", { class: "world-controls stack-s" }, mode.el, routeControls);
+  const controls = el("div", { class: "world-controls stack-s" }, selectors, routeControls);
   const expand = btn("Vollbild", () => void open(), { icon: "expand", size: "sm" });
   expand.hidden = true;
   const bar = el("div", { class: "world-bar row between", hidden: true },
     stages ?? "", btn("Vollbild beenden", close, { icon: "cross" }));
-  let track = source?.track;
+  let track = comparison(source?.track);
   let comparing = false;
   const movie = el("video", { muted: true, playsInline: true, preload: "metadata", "aria-label": "Originalvideo" });
   const imageStatus = el("span", { class: "world-image-status", role: "status" }, "Video wird geladen …");
@@ -156,10 +167,10 @@ export function worldViewer(terrain: Terrain, onReady: () => void, onError: (rea
     btn("+1 s", () => seekTime(movie.currentTime + 1), { size: "sm" }));
   const timeLabel = el("span", { class: "world-clock tnum" });
   const compareControls = el("div", { class: "stack-s" }, timeLabel, timeline);
-  if (hybrid) controls.append(el("div", { class: "row wrap" }, compareLabel, meshStatus));
+  if (hybrid) controls.append(meshStatus, outside);
   if (source) {
     screens.prepend(moviePane);
-    mode.el.after(compareControls);
+    selectors.after(compareControls);
   }
   // Moving an iframe to another parent would reload Godot. Promote its existing
   // non-modal dialog to the top layer and only move the controls.
@@ -168,7 +179,7 @@ export function worldViewer(terrain: Terrain, onReady: () => void, onError: (rea
   let full = false;
   const listeners = new AbortController();
   const { signal } = listeners;
-  let shown = track?.samples[0][0] ?? 0;
+  let shown = track?.samples[0][0] ?? 0, inRange = true;
   let animation = 0;
   let original: string | undefined;
   let usingOriginal = false;
@@ -182,7 +193,8 @@ export function worldViewer(terrain: Terrain, onReady: () => void, onError: (rea
     const end = track.samples.at(-1)![0];
     if (t >= end && !movie.paused) { movie.pause(); movie.currentTime = end; }
     shown = Math.max(track.samples[0][0], Math.min(end, t));
-    if (inHybrid && !inFusion && !baseline.checked) stream?.show(shown);
+    inRange = true;
+    showStage();
     const sample = atTime(track, shown);
     missing.hidden = !!sample;
     const label = !sample ? "Keine Position" : sample.kind === "measured" ? "Messkamera"
@@ -297,9 +309,7 @@ export function worldViewer(terrain: Terrain, onReady: () => void, onError: (rea
   function update() {
     dialog.classList.toggle("world-compare", comparing);
     routeControls.hidden = comparing;
-    compareLabel.hidden = !inHybrid;
-    const compareFusion = inFusion === "fusion-2" && !!hybrid?.fusion;
-    compareText.textContent = compareFusion ? "Erste Fusion anzeigen" : "Bisherige Landschaft anzeigen";
+    if (!comparing) showStage();
     dialog.classList.toggle("world-fly", free);
     moviePane.hidden = compareControls.hidden = !comparing;
     missing.hidden = true;
@@ -320,18 +330,39 @@ export function worldViewer(terrain: Terrain, onReady: () => void, onError: (rea
     gap.hidden = terrain.lidar(x, z) !== null;
     if (!gap.hidden) gap.textContent = terrain.ground(x, z) === null ? "Keine Geländedaten" : "Ergänztes Höhenmodell";
     scrub.hidden = free;
-    readout.textContent = free ? `Freiflug · ${Math.round(y)} m Höhe` : km(camera.distance) + " / " + km(terrain.length);
+    readout.textContent = free ? `Freiflug · ${Math.round(y)} m Höhe` : km(camera.distance) + " / " + km(routeEnd());
     slider.value = String(camera.distance);
     slider.setAttribute("aria-valuetext", km(camera.distance));
     back.disabled = camera.distance <= 0;
-    next.disabled = camera.distance >= terrain.length;
+    next.disabled = camera.distance >= routeEnd();
     hint.textContent = free ? "WASD bewegen · Maus ziehen zum Umsehen · E/Q steigen und sinken · Umschalt schneller"
       : "Ins Bild klicken, dann ↑/↓ oder W/S vor und zurück · Umschalt schneller";
     renderer.draw();
   }
 
+  function seekRoute(distance: number) {
+    const d = Math.max(0, Math.min(distance, routeEnd()));
+    const t = hybrid && timeAtStation(hybrid.ride.track, d);
+    if (hybrid && t !== undefined && d > terrain.length) {
+      // The last seconds of the reconstruction extend past the saved road.
+      const sample = atTime(hybrid.ride.track, t);
+      if (sample?.C && sample.R) {
+        const [x, y, z] = sample.C;
+        const forward = sample.R[2];
+        camera.distance = d;
+        camera.pose = { x, y: y + 14 - hybrid.ride.track.height, z,
+          yaw: Math.atan2(forward[0], -forward[2]), pitch: -.36 };
+      }
+    } else camera.seek(d);
+    if (hybrid) {
+      inRange = t !== undefined;
+      if (t !== undefined) shown = t;
+      else if (track) shown = timeAtStation(track, d) ?? shown;
+    }
+  }
+
   function jump(metres: number) {
-    camera.seek(camera.distance + metres);
+    seekRoute(camera.distance + metres);
     update();
   }
 
@@ -348,7 +379,7 @@ export function worldViewer(terrain: Terrain, onReady: () => void, onError: (rea
     const forward = held("KeyW", "ArrowUp") - held("KeyS", "ArrowDown");
     if (free) {
       camera.fly(forward * d, (held("KeyD", "ArrowRight") - held("KeyA", "ArrowLeft")) * d, (held("KeyE") - held("KeyQ")) * d);
-    } else camera.seek(camera.distance + forward * d);
+    } else seekRoute(camera.distance + forward * d);
     update();
     frame = requestAnimationFrame(move);
   }
@@ -436,23 +467,20 @@ export function worldViewer(terrain: Terrain, onReady: () => void, onError: (rea
   dialog.addEventListener("close", () => { if (!dialog.open) close(); });
   dialog.addEventListener("cancel", e => { e.preventDefault(); close(); });
   document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) close(); }, { signal });
+  if (hybrid) seekRoute(camera.distance);
   update();
   function setTrack(next?: Comparison) {
     if (!next || next === track) return;
-    normalTrack = next;
-    if (!inHybrid) track = next;
+    track = comparison(next);
     update();
   }
-  function setTerrain(next: Terrain, comparison?: Comparison) {
-    if (comparison) {
-      normalTrack = comparison;
-      if (!inHybrid) track = comparison;
-    }
+  function setTerrain(next: Terrain, nextTrack?: Comparison) {
+    if (nextTrack) track = comparison(nextTrack);
     terrain = next;
     camera.setTerrain(next);
     // A rebuilt landscape can have another length: the slider follows it, the camera stays on the route.
-    slider.max = String(next.length);
-    if (!free) camera.seek(Math.min(camera.distance, next.length));
+    slider.max = String(routeEnd());
+    if (!free && !comparing) seekRoute(camera.distance);
     renderer.setTerrain(next);
     update();
   }

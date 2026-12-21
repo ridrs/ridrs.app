@@ -217,3 +217,37 @@ Then('a mismatched second revision is rejected independently', async function (t
   assert.equal(sources['fusion-2'], undefined);
   assert.match(sources.error, /Fusion/);
 });
+
+Then(
+  'the available world stages are LiDAR with road, Variant A and each installed fusion',
+  async function (this: Example) {
+    const { worldStages } = await import(moduleUrl.href);
+    const base = [['lidar', 'LiDAR mit Straße']];
+    const variant = [...base, ['hybrid', 'Variante A']];
+    const second = ['fusion-2', 'Fusion 2'];
+    assert.deepEqual(worldStages(), base);
+    assert.deepEqual(worldStages({ ride: this.ride }), variant);
+    assert.deepEqual(worldStages({ ride: this.ride, 'fusion-2': {} }), [...variant, second]);
+    assert.deepEqual(worldStages({ ride: this.ride, fusion: {}, 'fusion-2': {} }), [
+      ...variant,
+      ['fusion', 'Fusion'],
+      second,
+    ]);
+  },
+);
+Then(
+  'moving along the route selects the matching reconstruction interval by distance',
+  async function (this: Example) {
+    const { timeAtStation } = await import(moduleUrl.href);
+    for (const [distance, time] of [
+      [0, 29],
+      [149.5, 43.95],
+      [150, 44],
+      [3000, 329],
+    ]) {
+      assert.equal(timeAtStation(this.manifest.track, distance), time);
+    }
+    assert.equal(timeAtStation(this.manifest.track, 3001), undefined);
+    assert.equal(timeAtStation(this.manifest.track, -1), undefined);
+  },
+);
