@@ -1,6 +1,6 @@
 {
  "version": "1.0",
- "code_hash": "1058909faa36522c",
+ "code_hash": "ca29884a592bf2cf",
  "modules": {
   "rsm": "286998c641fe",
   "rsm.angle": "1b01c0fa1f42",
@@ -33,12 +33,13 @@
   "rsm.pipeline": "5065ab43a0de",
   "rsm.pipeline._pbf_native": "344b950a0f30",
   "rsm.pipeline.align": "fbf70a398819",
-  "rsm.pipeline.allmods": "9c31556a61f7",
+  "rsm.pipeline.allmods": "a9b5f973a062",
   "rsm.pipeline.anchors": "382f8d60807f",
   "rsm.pipeline.calib": "f0b100b58686",
-  "rsm.pipeline.cli": "f287e06ab14b",
+  "rsm.pipeline.cli": "4814fb098380",
   "rsm.pipeline.common": "ca5cfd8053e6",
   "rsm.pipeline.config": "14f6e600e794",
+  "rsm.pipeline.continuous": "031283353a95",
   "rsm.pipeline.cross_sections": "f96216ae7ee0",
   "rsm.pipeline.cuts": "405842e44d9a",
   "rsm.pipeline.dem": "5ec1967df142",

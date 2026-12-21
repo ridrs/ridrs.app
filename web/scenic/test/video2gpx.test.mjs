@@ -4,6 +4,8 @@
 // Prüfmodus to level 1, protection against the import, "Route aus video2gpx übernehmen", undo.
 // test/fixtures/video2gpx/ holds the shared example job and payload; apps/video2gpx/tests/atlas/fixtures/ of ridrs_app has byte-identical copies.
 import { test } from 'node:test';
+import { zipSync, strToU8 } from 'fflate';
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { handleAdmin, HttpError } from '../src/admin.js';
@@ -47,6 +49,30 @@ function setup(videos = [vid(ID)]) {
 }
 const upload = (call, p) => call('POST', `videos/${ID}/video2gpx`, p);
 const clone = (x) => JSON.parse(JSON.stringify(x));
+
+test('a checked road is published with the clock, survives a bad replacement and follows undo', async () => {
+  const { env, call } = setup();
+  const objects = new Map();
+  env.IMAGES = { put: async (k, bytes) => objects.set(k, bytes), get: async k => ({ body: objects.get(k) }) };
+  const gpx = '<gpx><trk><trkseg>' + [0,1,2].map(n => `<trkpt lat="45.0000000" lon="${(7+n*.00004).toFixed(7)}"><ele>100.0</ele></trkpt>`).join('') + '</trkseg></trk></gpx>';
+  const files = { [ID+'.scenic.json']: strToU8(JSON.stringify(RESULT)), 'road.gpx': strToU8(gpx),
+    'playback.json': strToU8(JSON.stringify({video_id: ID, format:'ridrs-video-playback',version:1,length_m:6.29,
+      segments:[{kind:'video',from_m:0,to_m:6.29,anchors:[[0,5],[6.29,6]]}]})) };
+  const manifest = {video_id: ID,version:1,format:'ridrs-scenic-export',duration_s:150,time_base:'original_seconds',revision:'a'.repeat(64),
+    files:Object.fromEntries(Object.entries(files).map(([k,b])=>[k,{bytes:b.length,sha256:createHash('sha256').update(b).digest('hex')}]))};
+  const send = async f => handleAdmin(new Request(BASE+'/api/admin/videos/'+ID+'/video2gpx', { method:'POST',
+    headers:{'content-type':'application/zip'},body:zipSync({...f,'manifest.json':strToU8(JSON.stringify(manifest))}) }),env,WHO,null);
+  const read = async () => (await (await worker.fetch(new Request(BASE+'/api/ride/v1/catalog.json'),env,null)).json()).routes[0].download.continuous;
+  assert.equal((await send(files)).status,200);
+  const road = await read();
+  assert.equal(road.distance,6.29);
+  await assert.rejects(send({...files,'road.gpx':strToU8(gpx.replace('100.0','109.0'))}));
+  assert.deepEqual(await read(),road);
+  const plain = await upload(call,RESULT);
+  assert.equal(await read(),undefined);
+  await call('POST',`log/${plain.log_id}/undo`);
+  assert.deepEqual(await read(),road);
+});
 
 test('job: public endpoint and admin copy give exactly the shared example job', async () => {
   const { env, call, DB } = setup();

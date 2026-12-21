@@ -498,9 +498,21 @@ importers:
 
   packages/ui-selection:
     dependencies:
+      '@ridrs/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@ridrs/ride':
+        specifier: workspace:*
+        version: link:../ride
       '@ridrs/ui-preview':
         specifier: workspace:*
         version: link:../ui-preview
+      '@ridrs/ui-sdk':
+        specifier: workspace:*
+        version: link:../ui-sdk
+      '@ridrs/video-playback':
+        specifier: workspace:*
+        version: link:../video-playback
     devDependencies:
       '@types/react':
         specifier: 19.3.0
@@ -2015,6 +2027,9 @@ importers:
       '@ridrs/ui-sdk':
         specifier: workspace:*
         version: link:../../packages/ui-sdk
+      '@ridrs/ui-selection':
+        specifier: workspace:*
+        version: link:../../packages/ui-selection
       '@ridrs/video-playback':
         specifier: workspace:*
         version: link:../../packages/video-playback
@@ -2042,6 +2057,9 @@ importers:
       '@ridrs/ui-sdk':
         specifier: workspace:*
         version: link:../../packages/ui-sdk
+      '@ridrs/ui-selection':
+        specifier: workspace:*
+        version: link:../../packages/ui-selection
       '@ridrs/video-playback':
         specifier: workspace:*
         version: link:../../packages/video-playback
@@ -2096,6 +2114,9 @@ importers:
       '@ridrs/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@ridrs/ride':
+        specifier: workspace:*
+        version: link:../../packages/ride
 
   plugins/workout-player:
     dependencies:

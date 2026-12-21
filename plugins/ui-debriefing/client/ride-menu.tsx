@@ -168,7 +168,11 @@ function LiveSummary({ ctx, sessionId }: { readonly ctx: UiContext; readonly ses
       key: 'distance',
       icon: ICONS.distance,
       label: text.distance,
-      value: summary?.distance === undefined ? '–' : withUnit(numbers.one.format(summary.distance / 1000), 'km'),
+      value:
+        summary?.distance === undefined
+          ? '–'
+          : withUnit(numbers.one.format(summary.distance / 1000), 'km') +
+            (summary.skipped ? ` · ↷ ${numbers.whole.format(summary.skipped)} m` : ''),
     },
     {
       key: 'power',
@@ -758,6 +762,7 @@ function StatsPanel({ ctx, summary }: { readonly ctx: UiContext; readonly summar
   const value = (number: number | undefined, format: Intl.NumberFormat, unit?: string) =>
     number === undefined ? '–' : unit ? `${format.format(number)} ${unit}` : format.format(number);
   const rows = [
+    ...(summary?.skipped ? [[text.skippedDistance, value(summary.skipped, numbers.whole, 'm')] as const] : []),
     [text.averagePower, value(summary?.averagePower, numbers.whole, 'W')],
     [text.normalizedPower, value(summary?.normalizedPower, numbers.whole, 'W')],
     [text.intensityFactor, value(summary?.intensityFactor, numbers.two)],

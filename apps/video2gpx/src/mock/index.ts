@@ -396,6 +396,10 @@ export function createMockApi(): Api {
     atlasJobRead: async () => JSON.stringify(ATLAS_JOB),
     atlasHintDownload: async (project, _url, name) => { const r = { name, path: `/mock/${project}/hint/${name}`, text: hintText(false).text }; hints[project] = r; return r; },
     atlasResultWrite: async (dest, text) => ({ path: dest, bytes: text.length }),
+    reviewRoad: async () => { throw new Error("Für die Straßenprüfung wird die lokale Pipeline benötigt."); },
+    saveRoad: async () => { throw new Error("Kein Export in der Demo."); },
+    roadFrame: async () => { throw new Error("Kein Original in der Demo."); },
+    pickRoad: async () => null,
     appVersion: async () => "0.1.0",
     importTemplates: async () => [...BUILTIN, ...(settings.import_templates ?? []).map((t) => ({ ...t, builtin: false }))],
     importResolve: async (project, req) => {

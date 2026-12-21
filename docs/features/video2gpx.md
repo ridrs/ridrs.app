@@ -4,6 +4,8 @@
 
 ## What Riders Get
 
+In Export, “Straße und Film prüfen” previews the complete road across camera cuts. “Scenic-Auftrag zuordnen” attaches a matching job to an existing local project. Review every transition and complete the Scenic checklist to save the [new ZIP](../decisions/0226-video2gpx-continuous-road.md). Upload it in Scenic admin and download the [video route](video-routes.md) in ridrs. The same upload still takes the separate JSON for a classic ride. See the [manual check](../testing/manual-checks/video2gpx-continuous.md).
+
 Most ride videos have no GPS: a YouTube ride, a helmet camera, a motorcycle tour. Without a track there is no gradient, no map and no distance, so the trainer cannot follow the road.
 
 **video2gpx** is a desktop app (beta, macOS, also runs on Linux). It turns such a video into a **GPX file whose timestamps are the video's time**, with an elevation profile. It can also export an Incyclist package that ridrs rides as a [video route](video-routes.md) ([ADR 0090](../decisions/0090-own-video-packages-picked-in-rust.md)).

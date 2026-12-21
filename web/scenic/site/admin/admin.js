@@ -600,10 +600,10 @@ function v2gBox(D) {
   const offer = v2gUploaded(D) && D.route?.method !== 'video2gpx_track' && (!agree || agree.median_m > 50);
   const pct = (x) => (x == null ? '–' : `${(x * 100).toFixed(1).replace('.', ',')} %`);
   return `<div class="field" style="margin-top:.6rem"><span>video2gpx</span>
-    <p class="meta">Job-Datei für die Desktop-App video2gpx (Suchrahmen, Start/Ziel, Route als Hinweis). Das Ergebnis (<span class="mono">${esc(D.id)}.scenic.json</span>) hier hochladen: es wird geprüft und als Track mit Stufe 2 gespeichert; der Prüfmodus hebt es auf Stufe 1.</p>
+    <p class="meta">Die Job-Datei enthält Suchrahmen, Start, Ziel und Routenhinweis. Hier das Video2GPX-Fahrpaket (ZIP mit Straße und Bildzuordnung) oder die bisherige Datei <span class="mono">${esc(D.id)}.scenic.json</span> hochladen. Der Track erhält nach der Prüfung Stufe 2. Der Prüfmodus hebt ihn auf Stufe 1.</p>
     <p class="row"><button type="button" class="btn small" id="v2g-job">Job-Datei laden</button>
       <button type="button" class="btn small" id="v2g-upload">video2gpx-Ergebnis hochladen</button>
-      <input type="file" id="v2g-file" accept=".json,application/json" hidden aria-label="video2gpx-Ergebnis"></p>
+      <input type="file" id="v2g-file" accept=".json,.zip,application/json,application/zip" hidden aria-label="video2gpx-Ergebnis"></p>
     ${v2gUploaded(D) && meta ? `<p class="meta">Hochgeladen: ${esc(meta.verdict)} · Abdeckung ${pct(meta.coverage)} · ${meta.route_km ?? '–'} km · Pipeline <span class="mono">${esc(meta.pipeline_hash)}</span>
       · App ${esc(meta.app_version ?? '–')} · geprüft von ${esc(meta.qc?.checked_by ?? '–')}${agree ? ` · Abstand zur Scenic-Route Median ${agree.median_m} m, max. ${Math.round(agree.max_m)} m` : ' · keine Scenic-Route zum Vergleich'}
       ${meta.qc?.checks?.some((x) => x.overridden) ? `<br>Übergangen: ${meta.qc.checks.filter((x) => x.overridden).map((x) => `${esc(x.id)} („${esc(x.note)}“)`).join(', ')}` : ''}${meta.qc?.note ? `<br>Notiz: ${esc(meta.qc.note)}` : ''}</p>` : ''}
@@ -738,9 +738,10 @@ function bindSections() {
   $('#v2g-file').onchange = guard(async (e) => {
     const file = e.target.files?.[0]; e.target.value = '';
     if (!file) return;
-    if (file.size > 1.5 * 1024 * 1024) throw new Error('Höchstens 1,5 MB');
+    const zip = /\.zip$/i.test(file.name);
+    if (file.size > (zip ? 8000000 : 1500000)) throw new Error('Höchstens 8 MB als ZIP oder 1,5 MB als JSON');
     let body;
-    try { body = JSON.parse(await file.text()); } catch { throw new Error('Die Datei ist kein JSON'); }
+    try { body = zip ? file.slice(0,file.size,'application/zip') : JSON.parse(await file.text()); } catch { throw new Error('Die Datei ist kein JSON'); }
     let r;
     try { r = await api('POST', `videos/${ed.id}/video2gpx`, body); } catch (err) {
       // Points outside the job's search frame: the editor may confirm the placement and upload anyway (noted in the result).

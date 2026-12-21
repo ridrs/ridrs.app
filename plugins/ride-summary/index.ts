@@ -54,6 +54,8 @@ export default definePlugin({
         if (ftp?.sessionId === payload.sessionId) tally.setFtp(ftp.ftp);
       }
       const running = payload.state === 'running';
+      const jump = payload.world?.road?.jump;
+      if (jump) tally.jump(jump.from, jump.to, jump.odometer);
       tally.setRunning(running, now);
       if (running && timer === undefined) timer = ctx.clock.scheduleEvery(EVERY_MS, write);
       if (!running) stopTimer();

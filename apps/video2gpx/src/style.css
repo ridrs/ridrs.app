@@ -5,6 +5,16 @@
 @import "./ui/layout.css";
 @import "./ui/views.css";
 
+.road-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); }
+.road-pair canvas, .road-pair img, .road-player video {
+  width: 100%; background: var(--c-surface-2); border-radius: var(--r-1);
+}
+.road-player { width: min(100%, 560px); margin-inline: auto; }
+.road-gap { aspect-ratio: 16/9; align-content: center; text-align: center; background: var(--c-warn-bg); color: var(--c-warn); }
+.road-review input[type=range] { width: 100%; }
+.road-review select { max-width: 100%; }
+@media (max-width: 640px) { .road-pair { grid-template-columns: 1fr; } }
+
 /* Ortsangaben (anchorPanel.ts): list under the timeline, orange dashed frames on the map */
 .anchors { border-top: 1px solid var(--c-border, #ddd); padding-top: 8px; margin-top: 8px; }
 .anchor-list { list-style: none; margin: 0; padding: 0; }

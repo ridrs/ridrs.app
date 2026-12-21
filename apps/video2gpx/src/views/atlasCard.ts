@@ -4,7 +4,9 @@
 import { api } from "../api";
 import { revealLabel } from "../app/platform";
 import { routePath } from "../app/router";
-import { buildPayload, freshQc, jumpCuts, payloadName, qcChecks, qcFor, qcReady, type AtlasCheckId, type AtlasQcState, type QcItem } from "../atlas";
+import { buildPayload, freshQc, jumpCuts, payloadName, qcChecks, qcFor, qcReady, parseJob, jobPlan, type AtlasCheckId, type AtlasQcState, type QcItem } from "../atlas";
+import { checkJob, reviewKey, type RoadRequest } from "../continuous";
+import { roadReview } from "./roadReview";
 import { E, elevationBusy, loadElevation, profileCurrent } from "../elevation";
 import { zAt } from "../ridePanel";
 import { S, bus, saveCur, toast } from "../state";
@@ -19,6 +21,75 @@ export function atlasCard(): { el: HTMLElement; build(): void } {
   const root = el("section", { class: "panel stack card", "aria-labelledby": "atlas-h", hidden: true });
   let list: HTMLUListElement, jumpHint: HTMLElement, saveBtn: HTMLButtonElement, res: HTMLElement, t0In: HTMLInputElement, t1In: HTMLInputElement, note: HTMLTextAreaElement;
   const persist = debounce(() => void saveCur({}), 400);
+  const review = el("div", { class: "road-review stack" });
+  const feedback = el("p", { class: "small", "aria-live": "polite" });
+  const prepare = btn("Straße und Film prüfen", () => void preview());
+  const pack = btn("Fahrpaket speichern …", () => void write(true), { disabled: true });
+  let slow: number[] = [], generation = 0, key = "", approved = "";
+  let dispose = () => {};
+  function invalidate() {
+    generation++;
+    dispose(); dispose = () => {};
+    key = approved = "";
+    pack.disabled = true;
+    prepare.disabled = false;
+    feedback.textContent = "";
+  }
+  function request(): RoadRequest {
+    const app = S.cur!.app, r = S.result!;
+    const st = state() ?? freshQc(r.points, r.intro_end);
+    if (st.t_start == null || st.t_end == null || st.t_start >= st.t_end || !app.probe?.duration)
+      throw new Error("Zuschnitt und Videolänge prüfen.");
+    return { video_id: app.atlas?.video_id ?? "localReview", result: r.sig, start: st.t_start,
+      end: st.t_end, duration: app.probe.duration, slow };
+  }
+  function currentKey() {
+    try { return profileCurrent() ? reviewKey(request(), E.profile!.revision ?? "") : ""; }
+    catch { return ""; }
+  }
+  async function attach() {
+    const cur = S.cur, r = S.result;
+    if (!cur?.app.video || !r) return;
+    try {
+      const path = await api.pickJob();
+      if (!path) return;
+      const job = parseJob(await api.atlasJobRead(path));
+      checkJob(job, cur.app.video, cur.app.probe?.duration ?? 0, r.points, cur.app.incyclist?.source_url);
+      if (!await api.confirm(`Scenic-Auftrag „${job.title ?? job.video_id}“ (${job.video_id}) zuordnen? Die bestehende Berechnung bleibt erhalten. Bitte dieselbe ungekürzte Videofassung bestätigen.`)) return;
+      if (cur !== S.cur || r !== S.result) return;
+      const atlas = jobPlan(job).atlas;
+      await api.projectSave(cur.app.id, { ...cur.app, atlas });
+      if (cur !== S.cur) return;
+      cur.app.atlas = atlas;
+      build();
+    } catch (error) { toast(String(error), "error"); }
+  }
+  async function preview() {
+    invalidate();
+    const app = S.cur!.app, token = generation;
+    prepare.disabled = true;
+    feedback.textContent = "Straße und Bildgrenzen werden berechnet …";
+    try {
+      await ensureProfile();
+      if (token !== generation) return;
+      if (!profileCurrent() || elevationBusy()) throw new Error("Bitte zuerst unter Höhe das aktuelle Profil berechnen.");
+      const q = request(), before = currentKey();
+      const result = await api.reviewRoad(app.id, q);
+      if (token !== generation) return;
+      if (currentKey() !== before) throw new Error("Zuschnitt oder Profil geändert. Bitte erneut prüfen.");
+      key = before;
+      feedback.textContent = "";
+      dispose = roadReview(review, result, app.id,
+        async () => api.mediaUrl(await api.videoPlayback(app.id, app.video!, app.probe?.codec ?? "")),
+        (s, omit) => {
+          slow = omit ? [...slow, s] : slow.filter(x => x !== s);
+          void preview();
+        },
+        ok => { approved = ok ? result.revision : ""; render(); });
+    } catch (error) {
+      if (token === generation) feedback.textContent = String(error);
+    } finally { if (token === generation) prepare.disabled = false; }
+  }
 
   const state = (): AtlasQcState | null => {
     const a = S.cur?.app.atlas, r = S.result;
@@ -79,6 +150,7 @@ export function atlasCard(): { el: HTMLElement; build(): void } {
   }
 
   function render() {
+    if (key && key !== currentKey()) { invalidate(); slow = []; }
     const st = state();
     if (!st || !list) return;
     const its = items();
@@ -89,6 +161,8 @@ export function atlasCard(): { el: HTMLElement; build(): void } {
     renderJumps(st);
     const ready = qcReady(its);
     saveBtn.disabled = !ready;
+    pack.disabled = !ready || !approved || elevationBusy();
+    pack.title = !approved ? "Straße und alle Übergänge prüfen" : !ready ? "Scenic-Prüfliste abschließen" : "";
     saveBtn.title = ready ? "" : "Erst alle Punkte grün oder mit Notiz übergehen";
   }
   const renderSoon = debounce(render, 250);
@@ -107,16 +181,26 @@ export function atlasCard(): { el: HTMLElement; build(): void } {
       el("a", { class: "small", href: routePath.project(S.cur!.app.id, "ergebnis", "analyse") }, "Zur Analyse")));
   }
 
-  async function write() {
+  async function write(continuous = false) {
     const cur = S.cur, r = S.result, st = state();
     if (!cur?.app.atlas || !r || !st) return;
     const job = cur.app.atlas.job, its = items();
     try {
-      const pj = r.project ?? {};
+      const pj = r.project ?? {}, token = generation, version = await api.appVersion().catch(() => "unbekannt");
+      if (token !== generation || cur !== S.cur) return;
       const payload = buildPayload({ job, verdict: r.verdict, verdict_basis: r.verdict_basis, points: r.points, standstills: r.standstills, cutTimes: r.cut_times,
         pipeline_hash: String(pj.pipeline_hash ?? pj.code_hash ?? ""), vehicle: String(pj.effective?.vehicle ?? cur.app.vehicle ?? "auto"),
-        offset_m: typeof pj.effective?.offset_m === "number" ? pj.effective.offset_m : null, app_version: await api.appVersion().catch(() => "unbekannt"),
+        offset_m: typeof pj.effective?.offset_m === "number" ? pj.effective.offset_m : null, app_version: version,
         state: st, items: its, eleAt: profileCurrent() && E.profile ? (s: number) => zAt(E.profile!, s) : null });
+      if (continuous) {
+        const dest = await api.pickRoad(job.video_id + ".scenic.zip");
+        if (!dest || cur !== S.cur || token !== generation) return;
+        if (!approved || currentKey() !== key || !qcReady(items())) throw new Error("Fahrt erneut prüfen.");
+        const w = await api.saveRoad(cur.app.id, { ...request(), payload, approved }, dest);
+        if (cur === S.cur) res.replaceChildren(el("p", { class: "ok-text" }, "Fahrpaket gespeichert · " + w.path),
+          btn(revealLabel, () => void api.reveal(w.path), { size: "sm" }));
+        return;
+      }
       const dest = await api.pickSaveAtlas(payloadName(job));
       if (!dest) return;
       const w = await api.atlasResultWrite(dest, JSON.stringify(payload));
@@ -130,9 +214,18 @@ export function atlasCard(): { el: HTMLElement; build(): void } {
   }
 
   function build() {
+    invalidate(); slow = [];
     const a = S.cur?.app.atlas, r = S.result;
-    root.hidden = !a || !r;
-    if (!a || !r) { root.replaceChildren(); return; }
+    root.hidden = !r;
+    if (!r) { root.replaceChildren(); return; }
+    const road = el("div", { class: "stack" }, el("h3", {}, "Durchgehende Videofahrt"),
+      el("p", { class: "small muted" }, "Die Straße bleibt an Schnitten erhalten. Prüfe jeden Übergang vor dem Speichern."),
+      el("div", { class: "row wrap" }, prepare, a ? pack : btn("Scenic-Auftrag zuordnen …", () => void attach())),
+      feedback, review);
+    if (!a) {
+      root.replaceChildren(el("h2", { id: "atlas-h" }, "ridrs Scenic"), road);
+      return;
+    }
     const st = state()!;
     const job = a.job;
     t0In = el("input", { type: "text", class: "narrow", value: fmt(st.t_start), "aria-label": "Erste Fahrsekunde", onchange: () => { st.t_start = parseT(t0In.value); persist(); render(); } });
@@ -149,11 +242,12 @@ export function atlasCard(): { el: HTMLElement; build(): void } {
       ...(job.route_gpx ? [] : [banner("info", "ridrs Scenic hat für dieses Video keine Route: die Linie von video2gpx kann dort die erste werden.")]),
       el("div", { class: "row wrap end-align" }, field("Erste Fahrsekunde", t0In).el, field("Letzte Fahrsekunde", t1In).el, reset),
       jumpHint, list, field("Notiz für ridrs Scenic (optional)", note).el,
-      el("div", { class: "row wrap" }, saveBtn), res);
+      el("div", { class: "row wrap" }, saveBtn), road, res);
     render();
     void ensureProfile();
   }
   bus.on("elevation", () => { if (!root.hidden) renderSoon(); });
+  bus.on("stage", s => { if (s !== "export") invalidate(); });
 
   return { el: root, build };
 }

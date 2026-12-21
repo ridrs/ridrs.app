@@ -3,6 +3,7 @@
 import {
   type ActivityState,
   activityStateChangedEvent,
+  activityWorldRequestedEvent,
   GODOT_VIEW_KEY,
   godotViewStartService,
   godotViewState,
@@ -24,7 +25,16 @@ import {
   videoViewTimetableService,
 } from '@ridrs/contracts';
 import { createPhysicsPresentation, PRESENTATION_DEFAULTS } from '@ridrs/presentation';
-import { buildTrack, parseRouteLine, type Track, videoShare, WorldPublisher } from '@ridrs/ride';
+import {
+  buildTrack,
+  parseRouteLine,
+  type Track,
+  videoShare,
+  WorldPublisher,
+  gradientAt,
+  type Playback,
+  readPlayback,
+} from '@ridrs/ride';
 import { Terrain } from '@ridrs/road-view';
 import type { UiComponent, UiContext } from '@ridrs/ui-sdk';
 import { streamNotice, useLanguage, useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
@@ -36,9 +46,12 @@ import {
   type VideoSource,
   webCodecsDecoder,
 } from '@ridrs/video-playback';
-import { type RefObject, useEffect, useRef, useState } from 'react';
+import { VideoTurnControls, type JunctionCard, JunctionChoice, type RoundOption, useTurns } from '@ridrs/ui-selection/turns';
+import { type RefObject, useEffect, useRef, useState, useCallback } from 'react';
 import { createRoot } from 'react-dom/client';
 import { GodotLink, type GodotShown } from './godot-view.ts';
+import { GapHud, type VideoGap } from './gap-hud.tsx';
+import { GapTrack } from './gap-track.tsx';
 import { messages } from './i18n/index.ts';
 import { RouteVideoLayer } from './route-layer.ts';
 import { isRoadWindowKey, RoadWindowLink } from './road-window.ts';
@@ -110,6 +123,7 @@ function routeOf(ctx: UiContext, state: ActivityState): string | undefined {
 
 /** A route ridden here: its name, its track and the stretches its videos cover (ADR 0155). */
 export interface RiddenRoute {
+  readonly clock?: Playback;
   readonly id: string;
   readonly title: string;
   readonly track: Track;
@@ -132,8 +146,14 @@ export async function loadRoute(
   id: string,
   title: string | undefined,
   files: Readonly<Record<string, string>> | undefined,
+  revision?: string,
 ): Promise<RiddenRoute> {
-  const url = files?.[ROUTE_FILE];
+  // A journal can name a different edition from the current catalog. Resolve both
+  // files from that one directory, even if a newer download is ready.
+  const dir = revision ? `scenic-road/${revision}/` : '';
+  const url = files?.[revision ? dir + 'road.gpx' : ROUTE_FILE];
+  const clockUrl = files?.[dir + 'playback.json'];
+  if (revision && !clockUrl) throw new Error('The saved Scenic edition is unavailable');
   if (!url) {
     throw new Error(`The route "${id}" is not downloaded`);
   }
@@ -146,6 +166,19 @@ export async function loadRoute(
     throw new Error(`The GPX of the route "${id}" has fewer than two points`);
   }
   const track = buildTrack(line.points);
+  if (clockUrl) {
+    const res = await fetch(clockUrl);
+    if (!res.ok) throw new Error('Scenic clock unavailable');
+    const clock = readPlayback(await res.text(), id.split('/').at(-1) ?? '', track.length);
+    return {
+      id,
+      title: title ?? id,
+      routeUrl: url,
+      track,
+      clock,
+      stretches: [{ offer: id, from: 0, to: clock.length_m, videoFrom: 0, videoTo: Number.MAX_SAFE_INTEGER }],
+    };
+  }
   const [stretches, terrain] = await Promise.all([loadStretches(id, files), loadTerrain(files)]);
   return {
     id,
@@ -221,7 +254,7 @@ function usePlacedVideos(ctx: UiContext, route: RiddenRoute): RefObject<readonly
         }
         loading.set(offer, signature);
         const stretches = route.stretches.filter((stretch) => stretch.offer === offer);
-        Promise.all(stretches.map((stretch) => placeVideo(route.track, stretch, files))).then(
+        Promise.all(stretches.map((stretch) => placeVideo(route.track, stretch, files, route.clock))).then(
           (videos) => {
             if (!current || loading.get(offer) !== signature) return;
             loading.delete(offer);
@@ -261,6 +294,7 @@ interface OpenVideo {
   readonly window: VideoWindow;
   remote?: RemoteVideo;
   player?: FramePlayer<VideoFrame>;
+  primed?: boolean;
   failed?: boolean;
   closed?: boolean;
 }
@@ -314,12 +348,19 @@ function useRouteFiles(ctx: UiContext, id: string | undefined): RouteFiles | und
 }
 
 /** The ride's route, once the activity state names one of this world, and its track. */
-function useRoute(ctx: UiContext): { readonly id: string | undefined; readonly loaded: Loaded } {
+function useRoute(ctx: UiContext) {
   const [id, setId] = useState<string>();
+  const [joinedAt,setJoinedAt]=useState<number>();
+  const [revision, setRevision] = useState<string>();
   const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' });
   const routeFiles = useRouteFiles(ctx, id);
   useEffect(
-    () => ctx.events.subscribe(activityStateChangedEvent, ({ payload }) => setId(routeOf(ctx, payload))),
+    () =>
+      ctx.events.subscribe(activityStateChangedEvent, ({ payload }) => {
+        setId(routeOf(ctx, payload));
+        setJoinedAt('world' in payload ? payload.world?.road?.joinedAt : undefined);
+        setRevision('world' in payload ? payload.world?.road?.revision : undefined);
+      }),
     [ctx],
   );
   useEffect(() => {
@@ -329,7 +370,7 @@ function useRoute(ctx: UiContext): { readonly id: string | undefined; readonly l
     }
     let current = true;
     setLoaded({ status: 'loading' });
-    loadRoute(id, routeFiles.title, routeFiles.files).then(
+    loadRoute(id, routeFiles.title, routeFiles.files, revision).then(
       (route) => {
         if (current) setLoaded({ status: 'ready', ...route });
       },
@@ -341,8 +382,8 @@ function useRoute(ctx: UiContext): { readonly id: string | undefined; readonly l
     return () => {
       current = false;
     };
-  }, [ctx, id, routeFiles]);
-  return { id, loaded };
+  }, [ctx, id, routeFiles, revision]);
+  return { id, loaded, joinedAt };
 }
 
 /**
@@ -351,6 +392,7 @@ function useRoute(ctx: UiContext): { readonly id: string | undefined; readonly l
  * and where the rider is, all from the route's GPX. It never steers the ride (rule 10).
  */
 function useRouteWorld(ctx: UiContext, route: RiddenRoute) {
+  const turns = useRef<((distance:number,speed:number,jump:number)=>void) | undefined>(undefined);
   const area = useRef<HTMLDivElement>(null);
   /** The videos' canvas over the road's: shown where a video plays, faded where the road comes. */
   const videoCanvas = useRef<HTMLCanvasElement>(null);
@@ -366,14 +408,25 @@ function useRouteWorld(ctx: UiContext, route: RiddenRoute) {
   /** What Godot does with the road under the page (ADR 0166). */
   const [godot, setGodot] = useState<GodotShown>({ kind: 'missing' });
   const placed = usePlacedVideos(ctx, route);
+  const [gap, setGap] = useState<VideoGap>();
+  const [riding, setRiding] = useState(false);
 
   useEffect(() => {
     const { track } = route;
     const presentation = createPhysicsPresentation(ctx.events);
+    let jump = 0;
+    let startDistance = 0;
+    let running = false;
+    let edition: Extract<ActivityState, { state: 'running' }>['world'];
     const publisher = new WorldPublisher(track, {
       terrain: ({ samples, ...window }) =>
-        ctx.events.publish(uiTerrainObservedEvent, { ...window, samples: [...samples] }),
-      position: (position) => ctx.events.publish(uiPositionObservedEvent, position),
+        ctx.events.publish(uiTerrainObservedEvent, {
+          ...window,
+          samples: [...samples],
+          ...(jump ? { jump } : {}),
+        }),
+      position: (position) =>
+        ctx.events.publish(uiPositionObservedEvent, { ...position, ...(jump ? { jump } : {}) }),
     });
     // The road, the terrain and their structures, drawn by Godot under the page (ADR 0166).
     const godotView = new GodotLink(
@@ -410,6 +463,16 @@ function useRouteWorld(ctx: UiContext, route: RiddenRoute) {
     let session: string | undefined;
     const stopWatching = ctx.events.subscribe(activityStateChangedEvent, ({ payload }) => {
       publisher.rideState(payload);
+      running = payload.state === 'running';
+      setRiding(running);
+      edition = 'world' in payload ? payload.world : undefined;
+      const landing = edition?.road?.jump;
+      if (landing && jump !== landing.count) {
+        jump = landing.count;
+        startDistance = landing.odometer - landing.to;
+        publisher.mount(startDistance, landing.odometer);
+        setGap(undefined);
+      }
       session = 'sessionId' in payload ? payload.sessionId : undefined;
       if (payload.state === 'finished') {
         roadWindow.dispose();
@@ -418,8 +481,9 @@ function useRouteWorld(ctx: UiContext, route: RiddenRoute) {
     });
     // A ride that switched to this route mid-ride starts it at the distance it had (ADR 0108).
     const initial = presentation.at(Number.MAX_SAFE_INTEGER);
-    const startDistance = initial.status === 'available' && initial.sessionId === session ? initial.distance : 0;
-    publisher.mount(startDistance);
+    const odometer = initial.status === 'available' && initial.sessionId === session ? initial.distance : 0;
+    if (!jump) startDistance = route.clock ? (edition?.road?.joinedAt ?? 0) - (edition?.entry ?? 0) : odometer;
+    publisher.mount(startDistance, odometer);
 
     // The videos along the route (ADR 0155): opened ahead of their stretch, closed behind it. Where
     // the system decodes no video (the headless scenarios), the world still says what it shows.
@@ -478,7 +542,7 @@ function useRouteWorld(ctx: UiContext, route: RiddenRoute) {
     /** The distance a presented state gives, as the frames follow it: else `held` holds. */
     const distanceOf = (shown: ReturnType<typeof presentation.at>, held: number) =>
       shown.status === 'available' && shown.sessionId === session
-        ? Math.max(0, shown.distance - startDistance)
+        ? Math.max(edition?.road?.jump?.to ?? 0, shown.distance - startDistance)
         : Number.isNaN(held)
           ? 0
           : held;
@@ -536,6 +600,43 @@ function useRouteWorld(ctx: UiContext, route: RiddenRoute) {
         }
       }
       const ahead = now.showing === 'road' ? nextVideoIn(videos, distance) : undefined;
+      const missing = route.clock?.segments.find(
+        (p) => p.kind === 'road' && distance >= p.from_m && distance < p.to_m,
+      );
+      if (route.clock) {
+        const next = missing && videos.find((v) => v.piece.from === missing.to_m);
+        const player = next && opened.get(next.key);
+        const ready = player?.primed && !player.failed && !player.player?.error;
+        const road = edition?.road;
+        const canSkip =
+          running && ready && missing && road?.gaps.some(([a, b]) => a === missing.from_m && b === missing.to_m);
+        const metres = missing ? Math.ceil(missing.to_m - distance) : 0;
+        const skip = canSkip
+          ? () => {
+              if (!running || !session || !road || !missing || player?.failed || player?.player?.error) return;
+              ctx.events.publish(activityWorldRequestedEvent, {
+                skip: {
+                  route: route.id,
+                  revision: road.revision,
+                  sessionId: session,
+                  to: missing.to_m,
+                  gradients: Array.from({ length: 21 }, (_, i) => gradientAt(track, missing.to_m + i)),
+                },
+              });
+            }
+          : undefined;
+        const following = !!next && !player?.failed && !player?.player?.error;
+        setGap((prev) =>
+          !missing
+            ? undefined
+            : prev?.metres === metres &&
+                prev.end === missing.to_m &&
+                prev.following === following &&
+                !!prev.skip === !!skip
+              ? prev
+              : { metres, end: missing.to_m, following, skip },
+        );
+      }
       const tenths = ahead === undefined ? undefined : Math.max(0.1, Math.round(ahead / 100) / 10);
       const next: Hint | undefined =
         tenths !== undefined
@@ -552,11 +653,17 @@ function useRouteWorld(ctx: UiContext, route: RiddenRoute) {
       let visible = false;
       let onLayer = false;
       if (decodes) {
-        const wanted = videosToOpen(videos, distance, speed);
+        const wanted = videosToOpen(videos, distance, speed, missing?.to_m);
         const keys = new Set(wanted.map(({ key }) => key));
         // The reader of the piece the layer is fed stays open while it is.
         for (const key of [...opened.keys()]) if (!keys.has(key) && key !== routeLayer.piece) close(key);
         for (const window of wanted) if (!opened.has(window.key)) open(window);
+        // Opening the reader alone does not decode a frame. Prime only the next piece.
+        const upcoming = wanted.find((w) => w.piece.from > distance);
+        const warming = upcoming && opened.get(upcoming.key);
+        if (warming?.player && !warming.failed && !warming.primed) {
+          warming.primed = !!warming.player.frameAt(warming.window.piece.timeFrom);
+        }
         const output = routeLayer.frame(videos, distance, speed, time, (window) => {
           const entry = opened.get(window.key);
           return entry?.player && !entry.failed ? entry.remote : undefined;
@@ -594,7 +701,7 @@ function useRouteWorld(ctx: UiContext, route: RiddenRoute) {
         // canvas holds the picture at once, without a fade.
         const onCanvas = visible && !onLayer;
         if (target) {
-          target.style.transition = onCanvas && layerShown ? 'none' : FADE;
+          target.style.transition = route.clock || (onCanvas && layerShown) ? 'none' : FADE;
           target.style.opacity = onCanvas ? '1' : '0';
         }
         const said = onLayer ? 'layer' : onCanvas ? 'canvas' : 'road';
@@ -620,13 +727,14 @@ function useRouteWorld(ctx: UiContext, route: RiddenRoute) {
         setFinished(true);
       }
     };
-    show(0, 0, 0);
+    show(Math.max(0, odometer - startDistance), 0, 0);
     const stopFrames = ctx.frames.onFrame((frame) => {
       const shown = presentation.at(frame.time);
       const ours = shown.status === 'available' && shown.sessionId === session;
-      const distance = ours ? Math.max(0, shown.distance - startDistance) : Number.isNaN(shownDistance) ? 0 : shownDistance;
+      const distance = distanceOf(shown, shownDistance);
       show(distance, frame.time, ours ? shown.speed : 0);
-      publisher.frame(shown);
+      if (running && ours) turns.current?.(distance,shown.speed,jump);
+      if (!ours || shown.distance >= (edition?.road?.jump?.odometer ?? 0)) publisher.frame(shown);
     });
     return () => {
       stopFrames();
@@ -651,7 +759,7 @@ function useRouteWorld(ctx: UiContext, route: RiddenRoute) {
   const clear = native || godot.kind === 'shown';
   useEffect(() => (clear && area.current ? seeThrough(area.current) : undefined), [clear]);
 
-  return { area, videoCanvas, finished, hint: hintShown, clear, godot, videoKey };
+  return { area, videoCanvas, finished, hint: hintShown, clear, godot, videoKey, gap, riding, turns };
 }
 
 /** What the hint says: how far the next video is, or that the video ends soon (ADRs 0155, 0157). */
@@ -710,9 +818,51 @@ const CREDITS = {
   pointerEvents: 'none',
 } as const;
 
+/** Follow the road coordinate, including an entry or a landing. A jump cancels
+ * any choice made for a junction that the rider just skipped. */
+function RoadTurns({ ctx, route, turns }: {
+  ctx: UiContext;
+  route: RiddenRoute;
+  turns: ReturnType<typeof useRouteWorld>['turns'];
+}) {
+  const text = useMessages(ctx, messages);
+  const { junctions, reversals, usable } = useTurns(ctx, `${ctx.pluginId}/${LANDSCAPE}`, route.id);
+  const choice = useRef(new JunctionChoice());
+  const last = useRef(0);
+  const [card, setCard] = useState<JunctionCard>({phase:'none'});
+  const round = useRef<RoundOption | undefined>(undefined);
+  const [roundTitle, setTitle] = useState<string>();
+  const turnRound = useCallback(() => {
+    const target = round.current;
+    if (!target) return;
+    round.current = undefined;
+    setTitle(undefined);
+    ctx.events.publish(activityWorldRequestedEvent, {world:{...target.world,entry:target.entry}});
+  },[ctx]);
+  useEffect(()=>{
+    const refresh = () => choice.current.set(junctions, key => usable.get(key), reversals);
+    refresh();
+    turns.current = (distance, speed, jump) => {
+      if (last.current !== jump) {
+        last.current = jump;
+        choice.current = new JunctionChoice();
+        refresh();
+      }
+      const {card,turn} = choice.current.update(distance,speed);
+      setCard(card);
+      round.current=turn?undefined:choice.current.round(distance);
+      setTitle(round.current?.title);
+      if(turn)ctx.events.publish(activityWorldRequestedEvent,{world:{...turn.world,entry:turn.entry}});
+    };
+    return ()=>{turns.current=undefined};
+  },[ctx,turns,junctions,reversals,usable]);
+  return <VideoTurnControls card={card} choice={choice.current} title={route.title} text={text}
+    onBack={ctx.onBack} roundTitle={roundTitle} onTurn={turnRound} />;
+}
+
 function RouteWorld({ ctx, route }: { readonly ctx: UiContext; readonly route: RiddenRoute }) {
   const text = useMessages(ctx, messages);
-  const { area, videoCanvas, finished, hint, clear, godot, videoKey } = useRouteWorld(ctx, route);
+  const { area, videoCanvas, finished, hint, clear, godot, videoKey, gap, riding, turns } = useRouteWorld(ctx, route);
   const offer = useStateEntries(ctx, routeOfferState).get(videoKey ?? '');
   const language = useLanguage(ctx);
   const notice = streamNotice(offer?.stream && offer.availability.state === 'failed' ? 'interrupted' : offer?.stream?.status, language);
@@ -723,12 +873,14 @@ function RouteWorld({ ctx, route }: { readonly ctx: UiContext; readonly route: R
       data-route={route.id}
       data-route-title={route.title}
       data-route-length={route.track.length.toFixed(1)}
-      role="img"
+      role={route.clock ? 'group' : 'img'}
       aria-label={text.road(route.title)}
       style={{ position: 'absolute', inset: 0, background: clear ? 'transparent' : 'rgb(11 18 32)' }}
     >
       {/* Under the videos' canvas: a video that shows covers it. */}
-      {godot.kind !== 'shown' ? (
+      {godot.kind !== 'shown' && gap ? (
+        <GapTrack track={route.track} distance={gap.end - gap.metres} end={gap.end} />
+      ) : godot.kind !== 'shown' ? (
         <div data-testid="route-world-road-note" style={NOTE}>
           {godot.kind === 'starting'
             ? text.roadLoading
@@ -752,8 +904,17 @@ function RouteWorld({ ctx, route }: { readonly ctx: UiContext; readonly route: R
           pointerEvents: 'none',
         }}
       />
-      {notice && !finished ? <div role="status" style={HINT}>{notice}</div> : null}
-      {!notice && hint !== undefined && !finished ? (
+      {notice && !finished ? (
+        <div role="status" style={HINT}>
+          {notice}
+        </div>
+      ) : null}
+      {route.clock && !finished ? (
+        <GapHud gap={notice ? undefined : gap} running={riding} text={text} onBack={ctx.onBack}>
+          <RoadTurns ctx={ctx} route={route} turns={turns} />
+        </GapHud>
+      ) : null}
+      {!notice && !gap && hint !== undefined && !finished ? (
         <div data-testid="route-next-video" style={HINT}>
           {hint.kind === 'next'
             ? text.videoIn(hint.km.toLocaleString(language, { minimumFractionDigits: 1, maximumFractionDigits: 1 }))
@@ -776,7 +937,7 @@ function RouteWorld({ ctx, route }: { readonly ctx: UiContext; readonly route: R
 
 function RouteLandscapeView({ ctx }: { readonly ctx: UiContext }) {
   const text = useMessages(ctx, messages);
-  const { id, loaded } = useRoute(ctx);
+  const { id, loaded, joinedAt } = useRoute(ctx);
   // Another world's ride, or a free ride: this landscape shows and tells nothing.
   if (id === undefined) {
     return null;
@@ -799,7 +960,7 @@ function RouteLandscapeView({ ctx }: { readonly ctx: UiContext }) {
       </div>
     );
   }
-  return <RouteWorld key={loaded.id} ctx={ctx} route={loaded} />;
+  return <RouteWorld key={`${loaded.id}/${joinedAt ?? ''}`} ctx={ctx} route={loaded} />;
 }
 
 export const RouteLandscape: UiComponent = (container, ctx) => {

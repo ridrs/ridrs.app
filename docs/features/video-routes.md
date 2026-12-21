@@ -4,6 +4,10 @@
 
 ## What Riders Get
 
+Some Scenic videos include a [continuous road](../decisions/0226-video2gpx-continuous-road.md). Across a camera cut the trainer follows the road. A message in the middle of the screen counts down the remaining metres, for example “Video resumes in 33 m”. Pausing hides the message until you resume. It disappears when the picture returns.
+
+Keep riding to cover the full distance. For a gap of at least 300 m, **Skip gap** appears at the lower left once the next clip is ready, in the same place as **Skip intro**. Selecting it opens a warning with **Keep riding** selected. If you confirm the skip, the summary separates the skipped metres and the [FIT file](fit-files.md) leaves out positions and elevations for the entire activity.
+
 - **Real roads on video:** the climbs of the Vercors, the Amalfi coast, valleys in Germany. The routes come from [ridrs Scenic](../../web/scenic/README.md), from the rider's own Incyclist packages, or from a video download.
 - **The video follows the rider exactly.** It moves as far as the rider moved, not at the camera's speed. Fast or slow, the picture never runs away and never lags behind.
 - **The trainer follows the road:** the video's track sets gradient and surface ([trainer control](trainer-control.md)).

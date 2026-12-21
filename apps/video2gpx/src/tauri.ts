@@ -43,6 +43,10 @@ export function createTauriApi(): Api {
     atlasJobRead: (path) => invoke("atlas_job_read", { path }),
     atlasHintDownload: (project, url, name) => invoke("atlas_hint_download", { project, url, name }),
     atlasResultWrite: (dest, text) => invoke("atlas_result_write", { dest, text }),
+    reviewRoad: (project, request) => invoke("continuous", { project, request, dest: null }),
+    saveRoad: (project, request, dest) => invoke("continuous", { project, request, dest }),
+    roadFrame: (project, t) => invoke("road_frame", { project, t }),
+    pickRoad: (defaultName) => save({ title: "Scenic-Fahrpaket speichern", defaultPath: defaultName, filters: [{ name: "ZIP", extensions: ["zip"] }] }),
     appVersion: () => getVersion(),
     hintRemove: (project) => invoke("hint_remove", { project }),
     // contract of plan-ui section 8: commands import_templates / import_resolve / import_preview / import_start / import_status, event import-progress

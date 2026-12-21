@@ -224,5 +224,6 @@ How the decisions fit together, phase by phase and workstream by workstream: [ho
 | 0205 | [Directions and controls at video junctions](0205-video-junction-directions.md) | proposed |
 | 0206 | [Keep empty positions in the top centre HUD](0206-empty-hud-positions.md) | proposed |
 | 0207 | [The wide Ride greeting and Next Ride panel](0207-wide-ride-greeting.md) | proposed |
+| 0226 | [A continuous road beside the video clock](0226-video2gpx-continuous-road.md) | proposed |
 
 ★ The number is used twice; see above.

@@ -48,7 +48,7 @@ export function useRideEntry(ctx: UiContext): number {
   useEffect(
     () =>
       ctx.events.subscribe(activityStateChangedEvent, ({ payload }) =>
-        setEntry(payload.state === 'idle' ? 0 : (payload.world?.entry ?? 0)),
+        setEntry(payload.state === 'idle' ? 0 : (payload.world?.road?.jump?.to ?? payload.world?.entry ?? 0)),
       ),
     [ctx],
   );
@@ -74,7 +74,7 @@ export function useTrack(offer: RouteOffer | undefined): TrackPosition[] | undef
     const paths = Object.keys(files);
     const read = async (path: string) => new Uint8Array(await (await fetch(files[path] ?? '')).arrayBuffer());
     (async () => {
-      const found = await findControl(paths, read);
+      const found = files['playback.json'] ? undefined : await findControl(paths, read);
       const gpx = found
         ? entryNamed(paths, besideControl(found.path, found.control.gpx))
         : entryNamed(paths, ROUTE_FILE);
@@ -143,7 +143,7 @@ async function readVideoPlaces(
 ): Promise<readonly MeasuredPlace[] | undefined> {
   const paths = Object.keys(files);
   const read = async (path: string) => new Uint8Array(await (await fetch(files[path] ?? '')).arrayBuffer());
-  const found = await findControl(paths, read);
+  const found = files['playback.json'] ? undefined : await findControl(paths, read);
   const gpx = found
     ? entryNamed(paths, besideControl(found.path, found.control.gpx))
     : entryNamed(paths, ROUTE_FILE);

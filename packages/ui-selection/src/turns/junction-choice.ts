@@ -139,23 +139,28 @@ export class JunctionChoice {
     const showFrom = Math.max(TURNING.showMetres, speed * TURNING.showSeconds);
     // Keep an active choice through changes of speed and readiness of earlier junctions.
     const available = (j: RouteJunction) => j.options.some((o) => this.usable(o.offer));
-    const active = this.current && this.junctions.find((j) => j.at === this.current?.at && available(j));
-    const next = active ?? this.junctions.find((j) =>
-      j.at > distance && j.at > this.passed && j.at <= distance + showFrom && available(j),
-    );
+    const active =
+      this.current && this.junctions.find((j) => j.at === this.current?.at && available(j));
+    const next =
+      active ??
+      this.junctions.find(
+        (j) => j.at > distance && j.at > this.passed && j.at <= distance + showFrom && available(j),
+      );
     const ahead = next ? next.at - distance : Number.POSITIVE_INFINITY;
     const options = new Map<string, TurnOption>();
     for (const option of next?.options ?? []) {
       const usable = this.usable(option.offer);
       // The side and what is left are this junction's.
-      if (usable) options.set(option.offer, { ...usable, side: option.side, remaining: option.remaining });
+      if (usable)
+        options.set(option.offer, { ...usable, side: option.side, remaining: option.remaining });
     }
     if (!next) {
       this.current = undefined;
       if (this.shown.phase !== 'none') this.shown = { phase: 'none' };
       return { card: this.shown, ...(passed ? { passed: true as const } : {}) };
     }
-    if (this.current?.at !== next.at) this.current = { at: next.at, chosen: STAY, dismissed: false };
+    if (this.current?.at !== next.at)
+      this.current = { at: next.at, chosen: STAY, dismissed: false };
     const current = this.current;
     if (current.chosen !== STAY && !options.has(current.chosen)) current.chosen = STAY;
     const phase = ahead <= TURNING.lockMetres ? 'locked' : 'choosing';
@@ -168,14 +173,23 @@ export class JunctionChoice {
       const choices = phase === 'locked' ? [current.chosen] : ways.map((way) => way.offer);
       const old = this.shown;
       const same =
-        old.phase === phase && old.at === current.at && old.chosen === current.chosen &&
-        old.staySide === staySide && old.choices.length === choices.length &&
+        old.phase === phase &&
+        old.at === current.at &&
+        old.chosen === current.chosen &&
+        old.staySide === staySide &&
+        old.choices.length === choices.length &&
         choices.every((id, i) => {
           const a = old.options.get(id);
           const b = options.get(id);
-          return old.choices[i] === id && a?.title === b?.title && a?.side === b?.side && a?.remaining === b?.remaining;
+          return (
+            old.choices[i] === id &&
+            a?.title === b?.title &&
+            a?.side === b?.side &&
+            a?.remaining === b?.remaining
+          );
         });
-      if (!same) this.shown = { phase, at: current.at, staySide, choices, options, chosen: current.chosen };
+      if (!same)
+        this.shown = { phase, at: current.at, staySide, choices, options, chosen: current.chosen };
     }
     return { card: this.shown, ...(passed ? { passed: true as const } : {}) };
   }
@@ -204,7 +218,8 @@ export function roundAt(
     const entry = reversalEntry({ route: reversal.offer, knots: reversal.knots }, distance);
     if (entry === undefined) continue;
     const left = option.length === undefined ? entry : option.length - entry;
-    if (!best || left > best.left) best = { option: { ...option, side: 'straight', remaining: left, entry }, left };
+    if (!best || left > best.left)
+      best = { option: { ...option, side: 'straight', remaining: left, entry }, left };
   }
   return best?.option;
 }

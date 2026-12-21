@@ -2,9 +2,18 @@
 
 import type { UiContext } from '@ridrs/ui-sdk';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { isTurnRoundKey } from './turn-round-key.ts';
-import type { Messages } from './i18n/en.ts';
 import { type JunctionCard, type JunctionChoice, STAY } from './junction-choice.ts';
+import { isTurnRoundKey } from './turn-round-key.ts';
+
+interface Messages {
+  km(km: string): string;
+  junction: string;
+  straight: string;
+  left: string;
+  right: string;
+  stay: string;
+  turnRound(title: string): string;
+}
 
 const TURN_CSS = `
 .vw-turns { position: absolute; left: 16px; bottom: 22px; display: flex; align-items: center;
@@ -37,8 +46,17 @@ const paths = {
 
 function Arrow({ side }: { side: keyof typeof paths }) {
   return (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-      strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       <path d={paths[side]} />
     </svg>
   );
@@ -47,7 +65,8 @@ function Arrow({ side }: { side: keyof typeof paths }) {
 function Tip({ name, detail }: { name: string; detail: string }) {
   return (
     <span role="tooltip" className="vw-turn-tip">
-      <span>{name}</span><small>{detail}</small>
+      <span>{name}</span>
+      <small>{detail}</small>
     </span>
   );
 }
@@ -60,7 +79,11 @@ interface JunctionProps {
   readonly onBack: UiContext['onBack'];
 }
 
-export function VideoTurnControls({ roundTitle, onTurn, ...props }: JunctionProps & {
+export function VideoTurnControls({
+  roundTitle,
+  onTurn,
+  ...props
+}: JunctionProps & {
   readonly roundTitle?: string;
   readonly onTurn: () => void;
 }) {
@@ -69,22 +92,31 @@ export function VideoTurnControls({ roundTitle, onTurn, ...props }: JunctionProp
   return (
     <div className="vw-turns" data-ride-controls="bottom-left">
       <style>{TURN_CSS}</style>
-      {roundTitle !== undefined ? <TurnRoundView text={text} title={roundTitle} onTurn={onTurn} /> : null}
+      {roundTitle !== undefined ? (
+        <TurnRoundView text={text} title={roundTitle} onTurn={onTurn} />
+      ) : null}
       {card.phase !== 'none' ? <JunctionButtons key={card.at} {...props} card={card} /> : null}
     </div>
   );
 }
 
-function JunctionButtons({ card, choice, title, text, onBack }: JunctionProps & {
+function JunctionButtons({
+  card,
+  choice,
+  title,
+  text,
+  onBack,
+}: JunctionProps & {
   readonly card: Exclude<JunctionCard, { phase: 'none' }>;
 }) {
-  const group = useRef<HTMLDivElement>(null);
+  const group = useRef<HTMLFieldSetElement>(null);
   const stay = useRef<HTMLButtonElement>(null);
   const [tip, setTip] = useState<string>();
   const choosing = card.phase === 'choosing';
   useLayoutEffect(() => {
     if (!choosing) return;
-    const before = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
+    const before =
+      document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
     const controls = group.current;
     stay.current?.focus();
     // Initial focus gives the controller a starting point. Only a rider action opens the tip.
@@ -104,8 +136,14 @@ function JunctionButtons({ card, choice, title, text, onBack }: JunctionProps & 
     setTip(way);
   };
   return (
-    <div ref={group} className="vw-junction" data-testid="junction-card"
-      data-phase={card.phase} role="group" aria-label={text.junction}>
+    <fieldset
+      ref={group}
+      style={{ border: 0, margin: 0, padding: 0 }}
+      className="vw-junction"
+      data-testid="junction-card"
+      data-phase={card.phase}
+      aria-label={text.junction}
+    >
       {card.choices.map((way) => {
         const option = card.options.get(way);
         const side = option?.side ?? card.staySide;
@@ -114,23 +152,39 @@ function JunctionButtons({ card, choice, title, text, onBack }: JunctionProps & 
         const showTip = choosing && tip === way;
         return (
           <div key={way} className="vw-way">
-            <button type="button" ref={way === STAY ? stay : undefined}
-              data-testid={`junction-${way}`} data-side={side} data-route={name} data-tip={showTip || undefined}
-              aria-pressed={way === card.chosen} aria-label={`${text[side]} · ${name} · ${detail}`} disabled={!choosing}
-              onFocus={() => select(way)} onBlur={() => setTip(undefined)}
-              onClick={(event) => { event.currentTarget.focus(); select(way); }}>
+            <button
+              type="button"
+              ref={way === STAY ? stay : undefined}
+              data-testid={`junction-${way}`}
+              data-side={side}
+              data-route={name}
+              data-tip={showTip || undefined}
+              aria-pressed={way === card.chosen}
+              aria-label={`${text[side]} · ${name} · ${detail}`}
+              disabled={!choosing}
+              onFocus={() => select(way)}
+              onBlur={() => setTip(undefined)}
+              onClick={(event) => {
+                event.currentTarget.focus();
+                select(way);
+              }}
+            >
               <Arrow side={side} />
             </button>
             {showTip && <Tip name={name} detail={detail} />}
           </div>
         );
       })}
-    </div>
+    </fieldset>
   );
 }
 
 /** Only activation or R turns the ride round. Focus reveals the other video's name. */
-function TurnRoundView({ text, title, onTurn }: {
+function TurnRoundView({
+  text,
+  title,
+  onTurn,
+}: {
   readonly text: Messages;
   readonly title: string;
   readonly onTurn: () => void;
@@ -147,9 +201,17 @@ function TurnRoundView({ text, title, onTurn }: {
   }, [onTurn]);
   return (
     <>
-      <button type="button" className="vw-round" data-testid="turn-round" onClick={onTurn}
-        onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} data-tip={focused || undefined}
-        aria-label={text.turnRound(title)} aria-keyshortcuts="R">
+      <button
+        type="button"
+        className="vw-round"
+        data-testid="turn-round"
+        onClick={onTurn}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        data-tip={focused || undefined}
+        aria-label={text.turnRound(title)}
+        aria-keyshortcuts="R"
+      >
         <Arrow side="round" />
       </button>
       {focused && <Tip name={text.turnRound(title)} detail="R" />}

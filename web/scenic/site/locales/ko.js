@@ -177,6 +177,7 @@ export default {
   'detail.source_page': '{author}에서 보기',
   'detail.package': '영상 없는 패키지',
   'detail.package_title': '원본 다운로드의 제어 파일과 트랙(영상 제외). 원본 다운로드의 영상을 옆에 두세요(Incyclist).',
+  'detail.coverage': '영상 있음 {km} km · 영상 없음 {m} m',
   'detail.ride_in_app': 'ridrs 앱의 라이드 › Scenic에서 라이딩할 수 있습니다.',
   'detail.credits': '영상, 트랙, 사진: {author} ({source}), 라이선스 {license}.',
   'detail.tour': '{name}, 파트 {part}',

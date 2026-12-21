@@ -16,6 +16,7 @@ import { FTS_INSERT } from './search-index.js';
 import { buildTrack, anchorLevel, evaluateReview, kmAlong, project, LOC_RULES, KEYS } from '../site/lib/route-sync.js';
 import { sniffImage, contentId, MAX_IMAGE_BYTES, RIGHTS } from './images.js';
 import { routeLines } from './route-lines.js';
+import { inspectRide } from './continuous.js';
 import { tracksAdmin, trackSub } from './tracks.js';
 import { buildJob, validateResult, resultMeta, routeAgreement, uploadLevel, MAX_RESULT_BYTES, ROUTE_OFFER_M } from './video2gpx.js';
 
@@ -361,15 +362,21 @@ export async function loadJob(env, id, origin, { where = '' } = {}) {
  * Stores an uploaded video2gpx result (<id>.scenic.json): validated against the job, then sync_track + route_sync (method video2gpx,
  * /api/sync/<id>.json), manual (the import never overwrites it), Lokalisierungsstufe 2 with the route agreement. One logged change (undo).
  */
-async function uploadResult(env, who, id, request, origin) {
+export async function uploadResult(env, who, id, request, origin) {
   const len = +request.headers.get('content-length') || 0;
-  if (len > MAX_RESULT_BYTES) throw new HttpError(413, 'Höchstens 1,5 MB');
-  const text = await request.text();
-  if (text.length > MAX_RESULT_BYTES) throw new HttpError(413, 'Höchstens 1,5 MB');
-  let p;
-  try { p = JSON.parse(text); } catch { bad('Die Datei ist kein JSON'); }
+  const zip = request.headers.get('content-type')?.startsWith('application/zip');
+  const limit = zip ? 8000000 : MAX_RESULT_BYTES;
+  if (len > limit) throw new HttpError(413, 'Ergebnis zu groß');
+  const bytes = new Uint8Array(await request.arrayBuffer());
+  if (bytes.length > limit) throw new HttpError(413, 'Ergebnis zu groß');
+  let p, ride;
+  try {
+    if (zip) ride = await inspectRide(bytes,id);
+    p = ride ? ride.sync : JSON.parse(new TextDecoder().decode(bytes));
+  } catch { bad(zip ? 'Fahrpaket, Straßenverlauf oder Prüfsummen ungültig' : 'Die Datei ist kein JSON'); }
   const j = await loadJob(env, id, origin);
   if (!j) throw new HttpError(404, 'Video nicht gefunden');
+  if (ride && j.video.duration_s && Math.abs(j.video.duration_s-ride.duration)>2) bad('Andere Videofassung');
   let res;
   // ?outside_bbox=1: the editor confirmed that points outside the job's search frame are right (the video is placed correctly).
   const allowOutsideBbox = new URL(request.url).searchParams.get('outside_bbox') === '1';
@@ -379,6 +386,7 @@ async function uploadResult(env, who, id, request, origin) {
   const agree = routeAgreement(j.line, res.track.c);
   const level = uploadLevel(loc0, hash), routeLevel = j.job.route_level;
   const meta = resultMeta(p, who);
+  if (ride) meta.continuous = { ...ride.facts, sync: hash };
   if (res.outside) meta.bbox_override = { ...res.outside, by: who, bbox: j.job.bbox };
   const next = {
     manual: true, manual_localization: true,
@@ -396,6 +404,7 @@ async function uploadResult(env, who, id, request, origin) {
   if (cur.sync?.method === 'video2gpx' && cur.sync.hash === hash && cur.localization?.gates === next.localization.gates) return { changed: false, ...result, level: cur.localization.loc_level };
   const from = loc0?.loc_level ?? null;
   const extra = from !== level ? [locLog(env, id, from, level, from === 1 ? 'track_changed' : 'video2gpx_uploaded')] : [];
+  if (ride) await ride.store(env.IMAGES);
   const r = await change(env, who, 'sync', id, 'video2gpx', next, { old: cur, extra });
   return { ...r, ...result };
 }

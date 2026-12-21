@@ -62,6 +62,19 @@ const CONTROLS_CSS = `
 @media (max-width: 1359px) {
   .as-hud { --ridrs-hud-inset-bottom-center: var(--ridrs-hud-inset-bottom-left, var(--ridrs-hud-inset-bottom)); }
 }
+@media (max-height: 680px) {
+  .as-landscape:has([data-ride-message="center"]) ~ .as-hud {
+    --ridrs-hud-inset-bottom-center: 84px;
+    --ridrs-hud-route-scale: scale(.82);
+  }
+}
+/* Keep the dials below the centred message. The expanded panel takes 320px
+   plus the two 16px margins to the left of the 564px dial row. */
+.as-landscape:has([data-ride-controls="bottom-left"][data-expanded="true"]) ~ .as-hud {
+  --ridrs-hud-inset-bottom-left: 176px;
+  --ridrs-hud-inset-bottom-center: 84px;
+  --ridrs-hud-center-offset: max(0px, 634px - 50%);
+}
 /*
  * The window's title bar over the ride, drawn like the Mac's own: a flat, nearly transparent
  * material a little darker than the landscape, with a hairline below. In fullscreen it has no

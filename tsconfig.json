@@ -15,6 +15,7 @@
       "@ridrs/road-view": ["./packages/road-view/src/index.ts"],
       "@ridrs/same-view": ["./packages/same-view/src/index.ts"],
       "@ridrs/video-playback": ["./packages/video-playback/src/index.ts"],
+      "@ridrs/ui-selection/turns": ["./packages/ui-selection/src/turns/index.ts"],
       "@ridrs/replay": ["./packages/replay/src/index.ts"],
       "@ridrs/ride": ["./packages/ride/src/index.ts"],
       "@ridrs/recording": ["./packages/recording/src/index.ts"],

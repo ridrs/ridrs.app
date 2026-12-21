@@ -2,6 +2,14 @@
 
 # Feeding the World: Sensors and Drivers
 
+The [continuous Video2GPX export](../decisions/0226-video2gpx-continuous-road.md) uses the same metre definition as `buildTrack`. A downloaded Scenic video with a verified road uses the route world. The player follows the clip clock within each filmed interval. During a cut it shows the road with the distance to the next clip. Without Godot a north-up view draws the line from the same GPX.
+
+The route world centres the remaining whole metres (rounded up) over the road. The compact 44 px action shares the glass style of Skip intro and the lower-left row with turn choices. The activity screen makes room for the confirmation by moving the dials sideways on narrow screens. It scales down the route panel while a centred message is visible on short screens. Pausing discards the confirmation. The frame loop sets `data-showing` synchronously, so the first frame of the next clip hides both elements even if React still has a render pending.
+
+The world pins the road revision at the start. Road distance is the entry plus odometer change since joining the world. An accepted skip establishes a new entry at the unchanged odometer. The driver accepts the landing terrain immediately, then accepts observations tagged with the current jump number. The movie decoder never advances the odometer.
+
+The junction index reads the selected untimed road for continuous videos. A revision change invalidates its input signature. Both video worlds use the junction choice, turn buttons and readiness checks in `@ridrs/ui-selection/turns`. A landing resets the choice so that crossing a junction by skipping footage cannot take a previously selected turn.
+
 What it gives riders: [physics at 100 Hz](../features/physics.md); the reference world: [the video routes](../features/video-routes.md).
 
 A **world** knows the terrain; the **physics** knows how far the rider went. The world is not a host plugin that publishes events to the physics: it is a **sensor** whose observations a **driver** validates and turns into the input `world.terrain-preview`. The writer `spatial-terrain` puts every accepted window into the spatial data layer, where the physics reads it. This page is for developers who add a world: a route, a terrain, a test course. Decision records: [ADR 0044](../decisions/0044-ui-landscape-as-world-sensor-and-spatial-layer.md) (amended 2026-11-04), [ADR 0043](../decisions/0043-terrain-preview-by-event.md); the layer: [spatial.md](spatial.md); the physics side: [physics.md](physics.md).

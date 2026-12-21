@@ -10,6 +10,12 @@ The video routes that ridrs Scenic (`web/scenic`, served under ridrs.app/scenic)
 - **URLs** are absolute. Files of Scenic carry `?h=<first 12 hex digits of their SHA-256>`, so a changed file gets a new URL.
 - **Example:** `web/scenic/test/fixtures/ride-catalog/catalog.example.json`, the answer for the test catalog in `web/scenic/test/fixtures/vangestel/`; Scenic's tests check that the worker answers exactly that.
 
+## Optional continuous road
+
+An eligible YouTube offer can carry `download.continuous` ([ADR 0226](../decisions/0226-video2gpx-continuous-road.md)). The absolute `url` ends with `/api/videos/<id>/road/<revision>/`. Append `road.gpx` or `playback.json`. The archive SHA-256 is `revision`. The two files have SHA-256 values `road` and `playback` respectively. The `sync` value identifies the corresponding camera track. All digests are lowercase hex.
+
+`distance`, `ascent` and `missing` give road length, positive elevation gain and unfilmed distance in metres. The pairs in `gaps` use road metres, start inclusive and end exclusive. The playback file fixes the original movie seconds at the anchors of each filmed interval. Clients validate both files before selecting the revision. The original XML, timed GPX and movie download continue to work independently.
+
 ## Shape
 
 ```json

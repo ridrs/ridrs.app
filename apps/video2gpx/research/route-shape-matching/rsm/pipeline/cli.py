@@ -55,6 +55,10 @@ def parse_args(argv):
     r.add_argument("--resume", action="store_true")
     r.add_argument("--from-step", default=None, choices=C.STEPS, help="with --resume: reuse the results of the steps before this one as they are and rerun it and all later steps")
     sub.add_parser("version")
+    ride = sub.add_parser("continuous", help="Review road and video pieces, or write a reviewed Scenic ZIP. JSON request on stdin.")
+    ride.add_argument("--out", required=True)
+    ride.add_argument("--dem-dir", required=True)
+    ride.add_argument("--dest", help="ZIP destination. Without it, return the review data.")
     x = sub.add_parser("export", help="Incyclist GPX (trim, elevation) + JSON summary of a finished run")
     x.add_argument("--out", required=True, help="the finished run directory")
     x.add_argument("--dest", required=True, help="the GPX to write")
@@ -464,6 +468,15 @@ def main(argv=None) -> int:
             emit({"type": "log", "level": "error", "message": str(e)})
             return EXIT["args"]
         except RuntimeError as e:
+            emit({"type": "log", "level": "error", "message": str(e)})
+            return EXIT["data"]
+    if a.cmd == "continuous":
+        from .continuous import run as continuous
+        try:
+            result = continuous(Path(a.out), Path(a.dem_dir), json.load(sys.stdin), Path(a.dest) if a.dest else None)
+            emit({"type": "result", **result})
+            return 0
+        except (ValueError, KeyError, TypeError, OSError, IndexError) as e:
             emit({"type": "log", "level": "error", "message": str(e)})
             return EXIT["data"]
     if a.cmd == "profile":

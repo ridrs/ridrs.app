@@ -132,12 +132,14 @@ export function catalogOffers(
     const id = offerId(route);
     const source = catalog.sources[route.source];
     const author = route.author ?? source?.author;
+    const road = route.download.continuous;
     return {
       id,
       kind: 'video',
       title: route.title,
-      distance: route.distance,
-      ascent: route.ascent,
+      distance: road?.distance ?? route.distance,
+      ascent: road?.ascent ?? route.ascent,
+      ...(road ? { videos: { count: 1, share: 1 - road.missing / road.distance, offers: [id] } } : {}),
       duration: route.duration,
       sparkline: [...route.sparkline],
       ...picturesOf(route),

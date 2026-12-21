@@ -177,6 +177,7 @@ export default {
   'detail.source_page': 'Bij {author}',
   'detail.package': 'Pakket zonder video',
   'detail.package_title': 'Stuurbestand en track van de originele download, zonder de video. Zet de video uit de originele download ernaast (Incyclist).',
+  'detail.coverage': '{km} km met video · {m} m zonder video',
   'detail.ride_in_app': 'Te rijden in de ridrs-app onder Rijden › Scenic.',
   'detail.credits': 'Video, track en beelden: {author} ({source}), licentie {license}.',
   'detail.tour': '{name}, deel {part}',

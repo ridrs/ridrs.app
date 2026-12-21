@@ -32,8 +32,8 @@ import {
 } from '@ridrs/video-playback';
 import { createRoot } from 'react-dom/client';
 import { isPqBt2020 } from './hdr.ts';
-import { VideoTurnControls } from './junction-buttons.tsx';
-import { type JunctionCard, JunctionChoice, type RoundOption, STAY } from './junction-choice.ts';
+import { RIDE_SKIP_STYLE, VideoTurnControls, type JunctionCard, JunctionChoice, type RoundOption, STAY,
+  Preloads, type TurnTarget, useTurns } from '@ridrs/ui-selection/turns';
 import { createHdrRenderer, type HdrRenderer } from './hdr-renderer.ts';
 import type { Messages } from './i18n/en.ts';
 import { messages } from './i18n/index.ts';
@@ -46,7 +46,6 @@ import { RefinedFramePlayer, stretchSource } from './refined-player.ts';
 import { buildTimetable } from './timetable.ts';
 import type { Track } from './track.ts';
 import { VideoOutput } from './video-output.ts';
-import { Preloads, type TurnTarget, useTurns } from './turns.ts';
 import { WorldPublisher } from './world-publisher.ts';
 
 /** ms between the physics' samples: the timetable asks the video time at each (ADR 0144). */
@@ -585,16 +584,6 @@ const OVERLAY = {
   pointerEvents: 'none',
 } as const;
 
-/**
- * "Skip intro" at the bottom left while the lead-in plays: a pill of glass like the ride's own
- * buttons, reachable with the arrows and Enter like them (AGENTS.md, rule 12).
- */
-const SKIP_INTRO_CSS = `
-.vw-skip-intro { position: absolute; left: 16px; bottom: 16px; height: 56px; padding: 0 24px;
-  border: 0; border-radius: 28px; background: var(--ridrs-card-quiet);
-  box-shadow: var(--ridrs-edge), var(--ridrs-shadow); color: var(--ridrs-text);
-  font: 600 16px var(--ridrs-font-text); cursor: pointer; }
-`;
 
 function VideoWorld({
   ctx,
@@ -633,7 +622,7 @@ function VideoWorld({
     if (chosen === undefined) return;
     const target = chosen === STAY ? undefined : targets.get(chosen);
     const id = target?.world.route;
-    if (!target || id === undefined) preloads.drop();
+    if (!target || id === undefined || target.world.road) preloads.drop();
     else preloads.open(id, () => loadRoute(id, target.files));
   }, [chosen, targets]);
 
@@ -663,12 +652,11 @@ function VideoWorld({
       />
       {notice && !finished ? <div role="status" style={{ ...OVERLAY, top: 16 }}>{notice}</div> : null}
       {intro ? (
-        <>
-          <style>{SKIP_INTRO_CSS}</style>
-          <button type="button" data-ride-controls="bottom-left" className="vw-skip-intro" data-testid="skip-intro" onClick={skipIntro}>
-            {text.skipIntro}
-          </button>
-        </>
+        <button type="button" data-ride-controls="bottom-left" className="vw-skip-intro"
+          data-testid="skip-intro" style={{ ...RIDE_SKIP_STYLE, position: 'absolute', left: 16, bottom: 16 }}
+          onClick={skipIntro}>
+          {text.skipIntro}
+        </button>
       ) : null}
       {finished ? (
         <div data-testid="route-finished" style={{ ...OVERLAY, top: '40%', fontSize: 32 }}>

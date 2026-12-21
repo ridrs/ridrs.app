@@ -2,6 +2,19 @@
 
 /** The route world's texts in English (ADR 0072): the shape of every language. */
 export const en = {
+  km: (km: string) => `${km} km`,
+  junction: 'Junction',
+  straight: 'Straight on',
+  left: 'Left',
+  right: 'Right',
+  stay: 'Stay on route',
+  turnRound: (title: string) => `Turn round · ${title}`,
+  noFilm: 'No footage',
+  unfilmed: (m: number) => `Video resumes in ${m} m`,
+  skip: 'Skip gap',
+  keepRiding: 'Keep riding',
+  confirmSkip: 'Skip now',
+  skipWarning: 'Skip this road? Your ride will be shorter. The whole FIT file will omit GPS and altitude.',
   loading: 'Loading the route…',
   cannotRide: (reason: string) => `The route cannot be ridden: ${reason}`,
   complete: 'Route complete',

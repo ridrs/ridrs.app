@@ -3,6 +3,7 @@
 import { listedOffers, type MediaFiles, type RouteJunction, type RouteOffer, type RouteReversal } from '@ridrs/contracts';
 import {
   besideControl,
+  buildTrack,
   decodeText,
   entryNamed,
   findControl,
@@ -10,6 +11,7 @@ import {
   findReversals,
   type Junction,
   mergeJunctions,
+  parseRouteLine,
   parseTimedTrack,
   plausibleTrack,
   type Reversal,
@@ -65,7 +67,7 @@ export function routesTakingPart(offers: Iterable<RouteOffer>): string[] {
     .filter(
       (offer) =>
         offer.kind === 'video' &&
-        offer.world.landscape === VIDEO_LANDSCAPE &&
+        (offer.world.landscape === VIDEO_LANDSCAPE || !!offer.world.road) &&
         offer.availability.state === 'ready',
     )
     .map((offer) => offer.id)
@@ -113,6 +115,7 @@ export class JunctionIndex {
   private stored: Stored | undefined;
   private published = new Set<string>();
   private readonly tracks = new Map<string, { hash: string; track: Track }>();
+  private editions = new Map<string,string>();
   /** How many routes the last run looked for junctions of, for the scenarios. */
   searched: readonly string[] = [];
 
@@ -125,8 +128,10 @@ export class JunctionIndex {
 
   /** The offers changed: a run when the routes taking part did. */
   offers(offers: Iterable<RouteOffer>): Promise<void> {
-    const routes = routesTakingPart(offers);
-    const signature = routes.join('\n');
+    const list = [...offers];
+    const routes = routesTakingPart(list);
+    this.editions = new Map(list.flatMap(o=>o.world.road ? [[o.id,o.world.road.revision] as const] : []));
+    const signature = JSON.stringify(routes.map(id=>[id,this.editions.get(id)]));
     if (signature === this.signature) return this.running ?? Promise.resolve();
     this.signature = signature;
     this.routes = routes;
@@ -169,18 +174,24 @@ export class JunctionIndex {
 
   private async loadTrack(media: MediaFiles, offer: string): Promise<{ hash: string; track: Track } | undefined> {
     const folder = folderOf(offer);
-    const paths = (await media.entries(folder)).map(({ path }) => path);
+    const revision = this.editions.get(offer);
     const read = (path: string) => media.read(`${folder}/${path}`);
-    const found = await findControl(paths, read);
-    const gpx = found ? entryNamed(paths, besideControl(found.path, found.control.gpx)) : undefined;
+    let gpx: string | undefined;
+    if (revision) {
+      gpx = `scenic-road/${revision}/road.gpx`;
+    } else {
+      const paths = (await media.entries(folder)).map(({ path }) => path);
+      const found = await findControl(paths, read);
+      gpx = found ? entryNamed(paths, besideControl(found.path, found.control.gpx)) : undefined;
+    }
     if (!gpx) return undefined;
     const bytes = await read(gpx);
     const hash = await sha256(bytes);
     const known = this.tracks.get(offer);
     if (known?.hash === hash) return known;
-    const points = parseTimedTrack(decodeText(bytes));
+    const points = revision ? parseRouteLine(decodeText(bytes)).points : parseTimedTrack(decodeText(bytes));
     if (points.length < 2) return undefined;
-    const loaded = { hash, track: plausibleTrack(points).track };
+    const loaded = { hash, track: revision ? buildTrack(points) : plausibleTrack(points).track };
     this.tracks.set(offer, loaded);
     return loaded;
   }

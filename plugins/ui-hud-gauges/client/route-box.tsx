@@ -1002,6 +1002,8 @@ function RoutePanel({ ctx, offer, distance, measured, rider, onExpand, onTelepor
         top: 'var(--ridrs-hud-inset-top)',
         right: 16,
         width: WIDTH,
+        transformOrigin: 'top right',
+        transform: 'var(--ridrs-hud-route-scale, none)',
         boxSizing: 'border-box',
         display: 'flex',
         flexDirection: 'column',

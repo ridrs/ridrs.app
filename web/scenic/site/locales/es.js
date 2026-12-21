@@ -177,6 +177,7 @@ export default {
   'detail.source_page': 'En {author}',
   'detail.package': 'Paquete sin vídeo',
   'detail.package_title': 'Archivo de control y track de la descarga original, sin el vídeo. Coloca al lado el vídeo de la descarga original (Incyclist).',
+  'detail.coverage': '{km} km con vídeo · {m} m sin vídeo',
   'detail.ride_in_app': 'Para rodar en la app ridrs en Rodar › Scenic.',
   'detail.credits': 'Vídeo, track e imágenes: {author} ({source}), licencia {license}.',
   'detail.tour': '{name}, parte {part}',

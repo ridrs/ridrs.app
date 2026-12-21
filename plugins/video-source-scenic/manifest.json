@@ -10,6 +10,7 @@
   "optionalRequires": [
     "net.http",
     "storage.app-files",
+    "storage.media",
     "route.downloader"
   ],
   "entry": "index.ts",

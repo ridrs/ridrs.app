@@ -22,6 +22,7 @@
 // Everything else is served from dist/ (static assets). Visible = published in the admin (video.site_published), not hidden,
 // public on YouTube and no channel opt-out; the pipeline's static files hold every video, so the worker filters them too.
 import { adminIdentity, sameOriginWrite } from './auth.js';
+import { publishedRoad } from './continuous.js';
 import { basePath, routePath, VIDEO_ID } from './base.js';
 import { FTS_INSERT } from './search-index.js';
 import { packageZip, rideCatalog, ridePicture, slugOf } from './rides.js';
@@ -89,7 +90,7 @@ async function video(env, id, origin) {
     env.DB.prepare('SELECT * FROM video_tech WHERE video_id = ?1').bind(id),
     env.DB.prepare('SELECT * FROM route WHERE video_id = ?1').bind(id),
     env.DB.prepare('SELECT * FROM route_sync WHERE video_id = ?1').bind(id),
-    env.DB.prepare('SELECT loc_level, loc_key, method, err_along_med_m, err_along_max_m, anchor_count, verified_at, rules_version FROM localization WHERE video_id = ?1').bind(id),
+    env.DB.prepare("SELECT loc_level, loc_key, method, err_along_med_m, err_along_max_m, anchor_count, verified_at, rules_version, json_extract(gates,'$.video2gpx.continuous') AS road FROM localization WHERE video_id = ?1").bind(id),
     env.DB.prepare('SELECT dim, value, share FROM route_road WHERE video_id = ?1 ORDER BY share DESC').bind(id),
     // The uploaded preview before the AI-made tile; the hero is made for the app and leaves its left half empty.
     env.DB.prepare("SELECT image_id, width, height, rights, credit, role FROM video_image WHERE video_id = ?1 AND role IN ('preview', 'tile') ORDER BY (role = 'preview') DESC, is_primary DESC, uploaded_at DESC LIMIT 1").bind(id),
@@ -129,6 +130,7 @@ async function video(env, id, origin) {
     // The profile of a synced track without a route; with one it is route.elevation.
     elevation: r ? null : elevationBlock(ele),
     sync: s ?? null,
+    continuous: publishedRoad(loc.results[0]?.road,s?.hash,origin,id),
     localization: loc.results[0] ?? null,
     image: picture ? { ...picture, width: null, height: null, rights: null, credit: v.author }
       : im ? { url: `api/images/${im.image_id}`, width: im.width, height: im.height, rights: im.rights, credit: im.credit, ...(im.role === 'preview' ? {} : { generated: true }) } : null,
@@ -308,6 +310,7 @@ async function rideCatalogResponse(env, request, site) {
   // route's profile: the YouTube downloader of the app fetches the package and the video (ridrs_app ADR 0105).
   const { results: candidates } = await env.DB.prepare(`SELECT v.video_id, v.title, v.place, v.country, v.duration_s, v.source, v.site_published,
       c.name AS channel, t.fps, t.bitrate_kbps, r.distance_km, r.ascent_m, r.profile, rs.method AS sync_method,
+      json_extract(l.gates,'$.video2gpx.continuous') AS road,
       rs.path AS sync_path, rs.hash AS sync_hash, s.name AS source_name, s.author, s.url AS source_url, s.license_id, s.license_name, s.license_url,
       (SELECT i.image_id FROM video_image i WHERE i.video_id = v.video_id AND i.role = 'preview' ORDER BY i.is_primary DESC, i.uploaded_at DESC LIMIT 1) AS image_id, ${AI_PICTURES}
     FROM video v JOIN localization l ON l.video_id = v.video_id LEFT JOIN route r ON r.video_id = v.video_id
@@ -321,7 +324,7 @@ async function rideCatalogResponse(env, request, site) {
     const ele = elevationOf({ track: await loadTrack(env, row.video_id, sync, site).catch(() => null), route: row.distance_km > 0 ? row : null });
     if (!ele) continue;
     const climbs = await currentClimbs(approved.get(row.video_id), ele, { sync, route: row });
-    videos.push({ ...row, ele, climbs, osm: climbs.length > 0 && approved.get(row.video_id).osm });
+    videos.push({ ...row, ele, continuous:publishedRoad(row.road,row.sync_hash,site,row.video_id), climbs, osm: climbs.length > 0 && approved.get(row.video_id).osm });
   }
   const tracks = await catalogTracks(env, site, new Set([...results, ...videos].map((r) => r.video_id)));
   const body = JSON.stringify(rideCatalog(results, site, videos, tracks));
@@ -423,6 +426,16 @@ export default {
       }
       if (request.method !== 'GET' && request.method !== 'HEAD') return json({ error: 'method not allowed' }, { status: 405 });
       if (p === '/api/points') return await points(env);
+      const road = p.match(/^\/api\/videos\/([\w-]+)\/road\/([a-f0-9]{64})\/(road\.gpx|playback\.json)$/);
+      if (road) {
+        const [,id,revision,name] = road;
+        const row = await env.DB.prepare(`SELECT json_extract(l.gates,'$.video2gpx.continuous') AS road, rs.hash
+          FROM video v JOIN localization l USING(video_id) JOIN route_sync rs USING(video_id)
+          WHERE v.video_id=?1 AND ${IN_ROUTE}`).bind(id).first();
+        if (publishedRoad(row?.road,row?.hash,site,id)?.revision !== revision) return new Response(null,{status:404});
+        const file = await env.IMAGES.get(`rides/${id}/${revision}/${name}`);
+        return file ? new Response(file.body,{headers:{'content-type':name==='road.gpx'?'application/gpx+xml':'application/json','cache-control':'private, no-store'}}) : new Response(null,{status:404});
+      }
       if (p === '/api/tracks') return json(await publicTracks(env), { maxAge: 120 });
       if ((m0 = /^\/api\/tracks\/(\d+)$/.exec(p))) { const t = await publicTrack(env, m0[1], IN_ROUTE); return t ? json(t) : json({ error: 'not found' }, { status: 404 }); }
       if ((m0 = /^\/api\/tracks\/(\d+)\/route\.gpx$/.exec(p))) {

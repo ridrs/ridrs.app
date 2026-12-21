@@ -67,6 +67,10 @@ export interface Api {
   atlasHintDownload(project: string, url: string, name: string): Promise<{ name: string; path: string; text: string }>;
   /** writes `<id>.scenic.json` */
   atlasResultWrite(dest: string, text: string): Promise<{ path: string; bytes: number }>;
+  reviewRoad(project: string, request: import("./continuous").RoadRequest): Promise<import("./continuous").Review>;
+  saveRoad(project: string, request: import("./continuous").RoadRequest, dest: string): Promise<{ path: string; bytes: number }>;
+  roadFrame(project: string, t: number): Promise<{ t: number; jpeg: number[] }>;
+  pickRoad(defaultName: string): Promise<string | null>;
   /** the app's version (tauri.conf.json) */
   appVersion(): Promise<string>;
   // import by template (plan-ui section 8); replaces the free shell command (importDisplay / importRun)

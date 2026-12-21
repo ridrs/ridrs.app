@@ -41,28 +41,45 @@ export function useTurns(
     ReadonlyMap<string, { junctions: RouteJunction[]; reversals: RouteReversal[] }>
   >(new Map());
   const [ready, setReady] = useState<ReadonlySet<string>>(() => new Set(readied));
-  useEffect(() => ctx.state.watch(routeOfferState, ({ entries }) => setOffers(new Map(entries))), [ctx]);
-  useEffect(() => ctx.state.watch(routeJunctionsState, ({ entries }) => setAll(new Map(entries))), [ctx]);
+  useEffect(
+    () => ctx.state.watch(routeOfferState, ({ entries }) => setOffers(new Map(entries))),
+    [ctx],
+  );
+  useEffect(
+    () => ctx.state.watch(routeJunctionsState, ({ entries }) => setAll(new Map(entries))),
+    [ctx],
+  );
   const key = useMemo(
     () =>
       route === undefined
         ? undefined
-        : [...offers.values()].find((offer) => offer.world.landscape === landscape && offer.world.route === route)?.id,
+        : [...offers.values()].find(
+            (offer) => offer.world.landscape === landscape && offer.world.route === route,
+          )?.id,
     [offers, landscape, route],
   );
-  const junctions = useMemo(() => (key === undefined ? [] : (all.get(key)?.junctions ?? [])), [all, key]);
-  const reversals = useMemo(() => (key === undefined ? [] : (all.get(key)?.reversals ?? [])), [all, key]);
+  const junctions = useMemo(
+    () => (key === undefined ? [] : (all.get(key)?.junctions ?? [])),
+    [all, key],
+  );
+  const reversals = useMemo(
+    () => (key === undefined ? [] : (all.get(key)?.reversals ?? [])),
+    [all, key],
+  );
   const targets = useMemo(() => {
     const found = new Map<string, TurnTarget>();
     // In the order the rider comes to them: the ways at junctions, then the roads to turn round onto.
     const ways = [
-      ...junctions.flatMap(({ options }) => options.map(({ offer, side, remaining }) => ({ offer, side, remaining }))),
+      ...junctions.flatMap(({ options }) =>
+        options.map(({ offer, side, remaining }) => ({ offer, side, remaining })),
+      ),
       ...reversals.map(({ offer }) => ({ offer, side: 'straight' as const, remaining: undefined })),
     ];
     for (const way of ways) {
       const offer = offers.get(way.offer);
       const availability = offer?.availability;
-      if (!offer || availability?.state !== 'ready' || !availability.files || found.has(way.offer)) continue;
+      if (!offer || availability?.state !== 'ready' || !availability.files || found.has(way.offer))
+        continue;
       found.set(way.offer, {
         offer: way.offer,
         title: offer.title,

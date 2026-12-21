@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type { AppFiles, HttpClient } from '@ridrs/contracts';
+import type { Edition } from './continuous.ts';
 
 /**
  * The ride catalog of ridrs Scenic (docs/formats/scenic-ride-catalog-v1.md): the parts this plugin
@@ -115,6 +116,7 @@ export interface CatalogRoute {
    */
   readonly download: {
     readonly kind?: string;
+    readonly continuous?: Edition;
     readonly url: string;
     readonly format: string;
     readonly size: number;

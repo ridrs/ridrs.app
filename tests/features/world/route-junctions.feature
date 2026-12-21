@@ -15,6 +15,14 @@ Feature: Every video route on the device knows where others can be turned onto
   Background:
     Given the route junctions are kept by "route-junctions" for the routes of the probe source "probe-routes"
 
+  Scenario: A continuous video turns and reverses along its untimed road
+    Given the probe source has a continuous eastbound video with a different camera track
+    And the probe source has the video route "north" from 2000 m east -2000 m north to 2000 m east 2000 m north
+    And the probe source has the video route "west" from 4000 m east 0 m north to 0 m east 0 m north
+    When the host has started
+    Then the route "probe-routes/east" has a junction at 2000 m onto "probe-routes/north" leaving to the left, joined at 2000 m
+    And at 2500 m the route "probe-routes/east" can be turned round onto "probe-routes/west", joined at 1500 m
+
   Scenario: Two routes that cross know their junction
     Given the probe source has the video route "east" from 0 m east 0 m north to 4000 m east 0 m north
     And the probe source has the video route "north" from 2000 m east -2000 m north to 2000 m east 2000 m north

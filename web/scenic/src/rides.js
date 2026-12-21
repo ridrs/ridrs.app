@@ -107,6 +107,7 @@ function youtubeRoute(r, site) {
   route.download = { kind: 'youtube', url: `${site}/api/videos/${r.video_id}/incyclist.zip`, format: 'incyclist-gpx-import',
     size: Math.round(((rate * 1000) / 8) * facts.duration), video: r.video_id };
   if (r.fps) route.download.fps = r.fps;
+  if (r.continuous) route.download.continuous = r.continuous;
   return route;
 }
 

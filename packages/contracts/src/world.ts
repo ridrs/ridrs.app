@@ -61,6 +61,7 @@ export const worldTerrainPreviewEvent = defineEvent('world.terrain-preview', ter
 export const uiTerrainObservedEvent = defineEvent(
   'ui.terrain-observed',
   z.object({
+    jump: z.number().int().nonnegative().optional(),
     revision: z.number(),
     originDistance: z.number(),
     spacing: z.number(),
@@ -98,6 +99,7 @@ export const worldPositionEvent = defineEvent('world.position', worldPositionSch
 export const uiPositionObservedEvent = defineEvent(
   'ui.position-observed',
   z.object({
+    jump: z.number().int().nonnegative().optional(),
     distance: z.number(),
     latitude: z.number(),
     longitude: z.number(),

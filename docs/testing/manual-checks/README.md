@@ -5,6 +5,7 @@
 Checks with real hardware that the automated tests cannot cover: a real trainer, a real heart-rate sensor, a real display. Each page says what to do, what to record and which scenario runs the same composition without hardware.
 
 - [Briefing footer](briefing-footer.md)
+- [Video2GPX continuous road](video2gpx-continuous.md)
 - [Power and Cadence in the Native App](power-and-cadence.md)
 - [Heart Rate and Values at Different Rates](heart-rate.md)
 - [Virtual Speed](virtual-speed.md)

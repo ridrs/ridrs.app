@@ -593,6 +593,7 @@ async function openVideo(id, start = 0, { stack = null, route = null } = {}) {
     <p>${v.route?.gpx ? `<a class="btn btn-primary" href="${esc(v.route.gpx)}" download>${t('detail.gpx')}</a>` : ''}
       <a class="btn" href="${esc(v.url)}" target="_blank" rel="noopener">${v.ride ? esc(t('detail.source_page', { author: v.channel.name })) : t('detail.youtube')}</a>
       ${incyclistButton(v)}</p>
+    ${v.continuous ? `<p class="meta">${esc(t('detail.coverage', { km: km1((v.continuous.distance - v.continuous.missing) / 1000), m: km1(v.continuous.missing) }))}</p>` : ''}
     ${v.ride ? `<p class="meta">${esc(t('detail.ride_in_app'))} ${esc(t('detail.download', { gb: km1(v.ride.download_size / 1e9) }))}</p>` : ''}
     ${credits(v)}
     ${v.incyclist && !v.incyclist.available ? `<p class="meta">${t('incyclist.unavailable')}</p>`
@@ -618,6 +619,12 @@ async function openVideo(id, start = 0, { stack = null, route = null } = {}) {
       <a href="${esc(v.url)}" target="_blank" rel="noopener">${t('detail.watch_youtube')}</a></div>`;
   }
   let line = v.route?.line?.map(([la, lo]) => [lo, la]);
+  if (v.continuous) {
+    const road = await fetch(v.continuous.url+'road.gpx').then(r=>r.ok?r.text():'').catch(()=> '');
+    if (current !== id) return;
+    const coords = Array.from(road.matchAll(/<trkpt lat="([^"]+)" lon="([^"]+)"/g), m=>[+m[2],+m[1]]);
+    if (coords.length>1) line=coords;
+  }
   const pbox = body.querySelector('#profile');
   // A click or drag on the profile seeks the video, like dragging its pointer on the map (once the video and its track are loaded).
   profileCtl = pbox ? mountProfile(pbox, elevation.profile, line, v.climbs ?? [],

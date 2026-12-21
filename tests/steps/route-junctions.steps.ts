@@ -132,6 +132,29 @@ Given(
 const POINT = '{int} m east {int} m north';
 
 Given(
+  'the probe source has a continuous eastbound video with a different camera track',
+  function (this: RidrsWorld) {
+    const probe = probeOf(this);
+    const offer = writeRoute(probe, 'east', [0, 5000], [4000, 5000]);
+    const revision = 'b'.repeat(64);
+    const dir = join(probe.media, 'videos', offer.id, 'scenic-road', revision);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      join(dir, 'road.gpx'),
+      straightGpx([0, 0], [4000, 0]).replace(/<time>[^<]+<\/time>/g, ''),
+    );
+    probe.offers.set(offer.id, {
+      ...offer,
+      world: {
+        landscape: 'ui-world-route/landscape',
+        route: offer.id,
+        road: { revision, gaps: [] },
+      },
+    });
+  },
+);
+
+Given(
   `the probe source has the video route {string} from ${POINT} to ${POINT}`,
   function (this: RidrsWorld, id: string, x0: number, y0: number, x1: number, y1: number) {
     const probe = probeOf(this);

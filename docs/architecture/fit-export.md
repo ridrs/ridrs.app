@@ -8,6 +8,8 @@ Every saved ride is exported as a FIT activity file next to its recording, by `e
 
 ## The activity model (`buildActivity`, pure)
 
+For a [continuous road](../decisions/0226-video2gpx-continuous-road.md), ordinary gaps keep the latest recorded world position, including elevation. Any accepted `activity.state-changed.world.road.jump` in the ride suppresses latitude, longitude and altitude across all records. The file remains a virtual cycling activity. Recorded timer transitions, sensor data, speed and odometer follow the usual rules. No export step reads the current catalog or movie. The [scenarios](../../tests/features/export/continuous.feature) compare the file with the recording and CLI using the official SDK.
+
 From the recording's non-pre-roll events:
 
 - **Record times:** `t_k = ceil(startedAt / 1000)·1000 + k·1000` for every `t_k ≤ endedAt`.

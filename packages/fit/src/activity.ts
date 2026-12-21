@@ -181,7 +181,13 @@ export function buildActivity(recording: ActivitySource): ActivityModel {
   const cadence = new Cursor(metricSeries(ride, metricCadenceEvent.id));
   const heartRate = new Cursor(metricSeries(ride, metricHeartRateEvent.id));
   const samples = new Cursor(sampleSeries(ride));
-  const positions = new Cursor(positionSeries(ride));
+  // Only an accepted transition suppresses geography. Requests can be stale or declined.
+  const jumped = ride.some(({ envelope }) => {
+    if (envelope.type !== activityStateChangedEvent.id) return false;
+    const state = envelope.payload as ActivityState;
+    return state.state !== 'idle' && !!state.world?.road?.jump;
+  });
+  const positions = new Cursor(jumped ? [] : positionSeries(ride));
 
   const pauses = pausesOf(ride, endedAt);
   const paused = (at: number) => pauses.some((p) => at > p.from && at < p.to);

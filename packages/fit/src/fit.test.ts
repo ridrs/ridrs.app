@@ -210,6 +210,56 @@ function position(
 }
 
 describe('buildActivity with a world position', () => {
+  it.each([
+    [0, 2000],
+    [1200, 1400],
+    [1350, 1550],
+  ])('rides two km with the cut taken at %i m (zero rides through)', (from, total) => {
+    const events: RecordingEvent[] = [];
+    for (let d = 0; d <= total; d += 10) {
+      const at = T0 + d * 100;
+      if (from && d === from)
+        events.push(
+          event('activity.state-changed', at, {
+            state: 'running',
+            world: {
+              road: { jump: { from, to: 1800, odometer: d, count: 1, skipped: 1800 - from } },
+            },
+          }),
+        );
+      const road = d + (from && d >= from ? 1800 - from : 0);
+      events.push(
+        batch(at, d / 10, 10, d),
+        position(at, road, [45 + road / 111195, 7, 40]),
+        power(at, 180),
+      );
+    }
+    const model = buildActivity({
+      header,
+      events,
+      footer: {
+        kind: 'footer',
+        status: 'complete',
+        endedAt: T0 + total * 100,
+        lastSeq: seq,
+        counts: { events: events.length, diagnostics: 0, byType: {} },
+      },
+    });
+    const data = decode(encodeActivity(model));
+    for (const group of [data.sessionMesgs, data.lapMesgs]) {
+      expect(group?.[0]?.totalDistance).toBe(total);
+      expect(group?.[0]?.totalTimerTime).toBe(total / 10);
+    }
+    expect(data.recordMesgs?.length).toBe(total / 10 + 1);
+    for (const r of data.recordMesgs ?? []) {
+      expect(r.speed).toBe(10);
+      expect(r.power).toBe(180);
+      expect(r.positionLat !== undefined).toBe(!from);
+      expect(r.positionLong !== undefined).toBe(!from);
+      expect(r.altitude !== undefined).toBe(!from);
+    }
+  });
+
   it('takes the latest position at or before each record, and none before the first', () => {
     const activity = buildActivity({
       header,

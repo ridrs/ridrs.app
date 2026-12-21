@@ -309,6 +309,7 @@ function GaugeRow({ children }: { readonly children: ReactNode }) {
         position: 'absolute',
         bottom: 'var(--ridrs-hud-inset-bottom-center, var(--ridrs-hud-inset-bottom))',
         left: '50%',
+        marginLeft: 'var(--ridrs-hud-center-offset, 0px)',
         transform: 'translateX(-50%)',
         display: 'flex',
         // Not stretched: a stretched gauge sizes its dial from the row, and the row from the dial.

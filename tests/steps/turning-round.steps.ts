@@ -6,11 +6,11 @@ import assert from 'node:assert/strict';
 import { Given, Then } from '@cucumber/cucumber';
 import type { RouteReversal } from '@ridrs/contracts';
 import {
+  isTurnRoundKey,
   JunctionChoice,
   type RoundOption,
   type TurnOption,
-} from '../../plugins/ui-world-video/client/junction-choice.ts';
-import { isTurnRoundKey } from '../../plugins/ui-world-video/client/turn-round-key.ts';
+} from '@ridrs/ui-selection/turns';
 import type { RidrsWorld } from '../support/world.ts';
 
 interface Round {

@@ -15,7 +15,7 @@ import {
   JunctionChoice,
   STAY,
   type TurnOption,
-} from '../../plugins/ui-world-video/client/junction-choice.ts';
+} from '@ridrs/ui-selection/turns';
 import type { RidrsWorld } from '../support/world.ts';
 
 interface Turning {
@@ -233,9 +233,7 @@ Then(
     const { createElement } = await import('react');
     const { createRoot } = await import('react-dom/client');
     const { waitFor } = await import('@testing-library/dom');
-    const { VideoTurnControls } = await import(
-      '../../plugins/ui-world-video/client/junction-buttons.tsx'
-    );
+    const { VideoTurnControls } = await import('@ridrs/ui-selection/turns');
     const { en } = await import('../../plugins/ui-world-video/client/i18n/en.ts');
     const element = document.body.appendChild(document.createElement('div'));
     const root = createRoot(element);

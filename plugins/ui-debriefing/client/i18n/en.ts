@@ -4,6 +4,7 @@ import type { TrainingUpload } from '@ridrs/contracts';
 
 /** The activity menu and debriefing texts in English (ADR 0072, ADR 0108, ADR 0116): the shape of every language. */
 export const en = {
+  skippedDistance: 'Skipped distance',
   menuTitle: 'Ride menu',
   menuSubtitle: 'Your ride is running. Change workout or route, check your stats, or adjust settings.',
   newFtpKicker: 'Ride finished',

@@ -77,6 +77,17 @@ export class RideTally {
   private ftp: number | undefined;
   private distance: number | undefined;
   private ascent: number | undefined;
+  private skipped = 0;
+  private jumps = 0;
+  private lastJump: string | undefined;
+
+  jump(from: number, to: number, odometer: number): void {
+    const key = `${from}/${to}/${odometer}`;
+    if (this.lastJump === key) return;
+    this.lastJump = key;
+    this.skipped += to - from;
+    this.jumps++;
+  }
 
   constructor(sessionId: string, now: number) {
     this.sessionId = sessionId;
@@ -217,6 +228,7 @@ export class RideTally {
       rideTimeMs: this.rideMs,
       ...(this.distance === undefined ? {} : { distance: this.distance }),
       ...(this.ascent === undefined ? {} : { ascent: this.ascent }),
+      ...(this.jumps ? { jumps: this.jumps, skipped: this.skipped } : {}),
       ...(this.ftp === undefined ? {} : { ftp: this.ftp }),
       powerSeconds: record(this.powerSeconds),
       heartRateSeconds: record(this.heartRateSeconds),

@@ -211,6 +211,18 @@ fn atlas_result_write(dest: String, text: String) -> R<Value> {
     atlas::result_write(&dest, &text)
 }
 
+#[tauri::command]
+async fn continuous(ctx: State<'_, Ctx>, project: String, request: Value, dest: Option<String>) -> R<Value> {
+    let c = ctx.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || atlas::continuous(&c, &project, request, dest)).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn road_frame(ctx: State<'_, Ctx>, project: String, t: f64) -> R<Value> {
+    let c = ctx.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || atlas::road_frame(&c, &project, t)).await.map_err(|e| e.to_string())?
+}
+
 /// Built-in import templates and the user's (the user's are saved through `settings_set`).
 #[tauri::command]
 fn import_templates(ctx: State<Ctx>) -> Vec<settings::ImportTemplate> {
@@ -377,7 +389,8 @@ pub fn run() {
             pbf_list, pbf_link, pbf_remove, geofabrik_candidates, pbf_download, pbf_download_cancel,
             geo_search, geo_suggest,
             pipeline_start, pipeline_status, pipeline_cancel, pipeline_retime, pipeline_reroute, result_load, gpx_export,
-            hint_import, hint_read, hint_remove, atlas_job_read, atlas_hint_download, atlas_result_write, import_templates, import_resolve, import_preview, import_start, import_cancel, import_status, reveal,
+            hint_import, hint_read, hint_remove, atlas_job_read, atlas_hint_download, atlas_result_write, continuous, road_frame,
+            import_templates, import_resolve, import_preview, import_start, import_cancel, import_status, reveal,
             incyclist_info, incyclist_export, incyclist_cancel, incyclist_preview_set, incyclist_preview_clear, dem_status, dem_download, dem_cancel, dem_list, dem_remove, geo_country, profile_load, profile_decide, profile_diag, inspect_series, inspect_frame,
         ])
         .run(tauri::generate_context!())

@@ -14,6 +14,33 @@ Atlas admin "Job-Datei laden" -> <id>.v2g.json -> video2gpx: drop or "Atlas-Job 
 Not built (open maintainer decisions of the plan): the `video2gpx://` deep link (step C), sending directly with a service token (step D),
 map lines and `data/manual.json` in the atlas build (step E), replacing the atlas route automatically, deleting the local video.
 
+## Continuous road and optional movie clock
+
+Open Export and choose **Straße und Film prüfen** on a completed local project. The review uses the current height profile.
+In development select this checkout's Python pipeline. Recompute the profile under Höhe when required.
+**Scenic-Auftrag zuordnen …** binds a matching job to an existing project after checking its source ID, duration,
+time range and search box. Confirm the same untrimmed edition. This keeps the original reconstruction and its hints.
+The map uses the exported lane, with north up. Orange shows road without film. The stills display original presentation
+timestamps. A clip may resume later than the first post-cut picture because its position needs a measured anchor.
+Review every transition and complete the Scenic checklist to enable **Fahrpaket speichern …**. Changing the trim,
+omitting slow footage or recomputing the result requires another review. The previous single-file export stays available.
+
+The desktop calls the same command twice from `research/route-shape-matching`.
+
+```sh
+python -m rsm.pipeline continuous --out "$OUT" --dem-dir "$DEM" < review-request.json > review.json
+python -m rsm.pipeline continuous --out "$OUT" --dem-dir "$DEM" --dest ride.scenic.zip < export-request.json
+```
+
+The first request is a JSON object with `video_id`, `duration`, `start`, `end` (absolute original seconds),
+`result` (SHA-256 of the bytes of route_points.json) and optional `slow` (start times of slow events to omit).
+The result includes `revision`, `line` (metres, longitude, latitude, elevation), `events`, `uncertain_samples` and `playback`.
+For the second pass add `approved` (the reviewed revision) and `payload` (the existing Scenic JSON from `buildPayload`).
+The destination is replaced atomically only after the pipeline verifies the revision and the sync data. The ZIP contains
+the legacy Scenic JSON, road.gpx, playback.json and manifest.json. See [ADR 0226](../../../docs/decisions/0226-video2gpx-continuous-road.md)
+and the [manual check](../../../docs/testing/manual-checks/video2gpx-continuous.md). This ZIP is for local testing until
+Scenic supports the package format.
+
 ## Opening a job (`src/features/atlasJob.ts`, `src/atlas.ts` `parseJob`, `jobPlan`)
 
 - A `*.v2g.json` dropped on the window, or picked with **"Atlas-Job öffnen …"** on the start page, creates a new project. The file is

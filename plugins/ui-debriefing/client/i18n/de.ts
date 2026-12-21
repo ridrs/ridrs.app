@@ -5,6 +5,7 @@ import type { Messages } from './en.ts';
 
 /** The activity menu and debriefing texts in German (ADR 0072, ADR 0108, ADR 0116). */
 export const de: Messages = {
+  skippedDistance: 'Übersprungene Strecke',
   menuTitle: 'Aktivitätsmenü',
   menuSubtitle:
     'Deine Fahrt läuft weiter. Wechsle Workout oder Strecke, sieh dir deine Werte an oder ändere die Einstellungen.',

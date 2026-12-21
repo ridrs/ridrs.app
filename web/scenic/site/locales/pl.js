@@ -177,6 +177,7 @@ export default {
   'detail.source_page': 'U {author}',
   'detail.package': 'Pakiet bez wideo',
   'detail.package_title': 'Plik sterujący i ślad z oryginalnego pobrania, bez wideo. Połóż obok wideo z oryginalnego pobrania (Incyclist).',
+  'detail.coverage': '{km} km z filmem · {m} m bez filmu',
   'detail.ride_in_app': 'Do jazdy w aplikacji ridrs w Jazda › Scenic.',
   'detail.credits': 'Wideo, ślad i zdjęcia: {author} ({source}), licencja {license}.',
   'detail.tour': '{name}, część {part}',

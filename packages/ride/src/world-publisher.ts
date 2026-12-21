@@ -83,6 +83,7 @@ export class WorldPublisher {
 
   mount(startDistance = 0, odometer = Math.max(0, startDistance)): void {
     this.startDistance = startDistance;
+    this.positioned = undefined;
     this.sendTerrain(Math.max(0, odometer));
   }
 

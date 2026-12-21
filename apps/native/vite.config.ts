@@ -36,6 +36,7 @@ export default defineConfig({
       // Before the package itself: an alias also matches the package's subpaths.
       '@ridrs/ui-sdk/react': workspace('packages/ui-sdk/src/react.ts'),
       '@ridrs/ui-sdk': workspace('packages/ui-sdk/src/index.ts'),
+      '@ridrs/ui-selection/turns': workspace('packages/ui-selection/src/turns/index.ts'),
       '@ridrs/ui-selection': workspace('packages/ui-selection/src/index.ts'),
       '@ridrs/ui-shell': workspace('packages/ui-shell/src/index.ts'),
     },

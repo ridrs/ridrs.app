@@ -177,6 +177,7 @@ export default {
   'detail.source_page': '{author}のページ',
   'detail.package': '動画なしパッケージ',
   'detail.package_title': '元のダウンロードの制御ファイルとトラック（動画なし）。元のダウンロードの動画を横に置いてください（Incyclist）。',
+  'detail.coverage': '映像あり {km} km · 映像なし {m} m',
   'detail.ride_in_app': 'ridrsアプリの「ライド › Scenic」で走れます。',
   'detail.credits': '動画・トラック・画像：{author}（{source}）、ライセンス {license}。',
   'detail.tour': '{name} パート{part}',

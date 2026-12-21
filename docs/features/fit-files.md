@@ -4,6 +4,8 @@
 
 ## What Riders Get
 
+Riding through an unfilmed stretch of a Scenic road preserves GPS and height. Confirming a skip shortens the ride and removes GPS and absolute height from the whole virtual cycling file. This keeps mapping services from drawing a line across the skipped road. The file retains your recorded distance, speed, power, heart rate, cadence and timer.
+
 - **Every saved ride is a FIT file,** next to its recording, ready for intervals.icu, Strava, Garmin Connect or any other training platform. After the ride, the debriefing uploads it to the connected platforms the rider chose.
 - **Honest files.** A value that was not measured is left out, never written as 0, so a dropped heart-rate strap does not pull the average down. Pauses stop the timer, and no records are written while the ride stands.
 - **FIT workouts both ways.** Workouts from a Garmin, Wahoo or any other FIT source import without loss, and every workout exports to FIT ([structured workouts](structured-workouts.md)).

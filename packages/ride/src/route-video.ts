@@ -137,7 +137,7 @@ export function projectOnRoute(
 }
 
 /** A piece of the video from its points on the route: `times` s of the video at `distances` m. */
-function pieceOf(
+export function pieceOf(
   times: readonly number[],
   distances: readonly number[],
   from: number,

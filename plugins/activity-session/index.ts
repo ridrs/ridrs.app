@@ -16,11 +16,41 @@ import {
   type Bicycle,
   definePlugin,
   equipmentBicycleChangedEvent,
+  physicsStateEvent,
+  type RideWorld,
   type PluginContext,
   type RideAthlete,
 } from '@ridrs/contracts';
 
 const states = new WeakMap<PluginContext, ActivityState>();
+
+/** Entry in road metres, measured against the odometer at the last accepted jump. */
+export function skipRoad(
+  world: RideWorld,
+  odometer: number,
+  target: number,
+  gradients: number[] = Array(21).fill(0),
+): RideWorld | undefined {
+  const road = world.road;
+  if (!road) return;
+  const last = road.jump;
+  const from = (last?.to ?? world.entry ?? 0) + odometer - (last?.odometer ?? road.joinedAt ?? 0);
+  if (!road.gaps.some(([a, b]) => from >= a && from < b && target === b)) return;
+  return {
+    ...world,
+    road: {
+      ...road,
+      jump: {
+        from,
+        to: target,
+        odometer,
+        count: (last?.count ?? 0) + 1,
+        skipped: (last?.skipped ?? 0) + target - from,
+        gradients,
+      },
+    },
+  };
+}
 
 function transition(ctx: PluginContext, next: ActivityState): void {
   states.set(ctx, next);
@@ -60,6 +90,11 @@ export default definePlugin({
   start(ctx) {
     transition(ctx, { state: 'idle' });
     const current = (): ActivityState => states.get(ctx) ?? { state: 'idle' };
+    let odometer = 0;
+    ctx.events.subscribe(physicsStateEvent, ({ payload }) => {
+      const state = current();
+      if (state.state === 'running' && state.sessionId === payload.sessionId) odometer = payload.distance;
+    });
     let bicycle: Bicycle | undefined;
     ctx.events.subscribe(equipmentBicycleChangedEvent, ({ payload }) => {
       bicycle = payload;
@@ -71,6 +106,8 @@ export default definePlugin({
 
     ctx.events.subscribe(activityStartRequestedEvent, ({ payload }) => {
       const state = current();
+      if (state.state === 'idle' || state.state === 'finished') odometer = 0;
+      if (payload.world?.road?.jump || payload.world?.road?.joinedAt !== undefined) return;
       if (state.state === 'running' || state.state === 'paused') {
         reject(ctx, 'start', state);
         return;
@@ -126,14 +163,33 @@ export default definePlugin({
 
     ctx.events.subscribe(activityWorldRequestedEvent, ({ payload }) => {
       const state = current();
+      const skip = payload.skip;
+      if (skip) {
+        if (
+          payload.world ||
+          state.state !== 'running' ||
+          state.sessionId !== skip.sessionId ||
+          state.world?.route !== skip.route ||
+          state.world.road?.revision !== skip.revision
+        )
+          return;
+        const world = skipRoad(state.world, odometer, skip.to, skip.gradients);
+        if (!world?.road?.jump) return;
+        transition(ctx, { ...state, world });
+        return;
+      }
+      if (payload.world?.road?.jump) return;
       if (state.state !== 'running' && state.state !== 'paused') {
         reject(ctx, 'change the world of', state);
         return;
       }
       const { world: _previous, ...rest } = state;
+      const world = payload.world?.road
+        ? { ...payload.world, road: { ...payload.world.road, joinedAt: odometer } }
+        : payload.world;
       transition(ctx, {
         ...rest,
-        ...(payload.world ? { world: payload.world } : {}),
+        ...(world ? { world } : {}),
       });
     });
 

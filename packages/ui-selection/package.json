@@ -5,12 +5,17 @@
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./turns": "./src/turns/index.ts"
   },
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "dependencies": {
-    "@ridrs/ui-preview": "workspace:*"
+    "@ridrs/contracts": "workspace:*",
+    "@ridrs/ride": "workspace:*",
+    "@ridrs/ui-preview": "workspace:*",
+    "@ridrs/ui-sdk": "workspace:*",
+    "@ridrs/video-playback": "workspace:*"
   },
   "peerDependencies": {
     "react": "19.3.1"

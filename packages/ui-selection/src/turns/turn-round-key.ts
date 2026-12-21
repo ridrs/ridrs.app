@@ -18,7 +18,11 @@ function typesText(target: TurnRoundKeyPress['target']): boolean {
     readonly type?: string;
     readonly isContentEditable?: boolean;
   };
-  return tagName === 'TEXTAREA' || (tagName === 'INPUT' && type !== 'button') || isContentEditable === true;
+  return (
+    tagName === 'TEXTAREA' ||
+    (tagName === 'INPUT' && type !== 'button') ||
+    isContentEditable === true
+  );
 }
 
 /** Whether a key press is R for turning round (ADR 0170): no modifier, not typed into a field. */

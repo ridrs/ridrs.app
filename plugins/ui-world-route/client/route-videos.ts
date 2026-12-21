@@ -2,6 +2,11 @@
 
 import {
   plausibleTrack,
+  buildTrack,
+  parseRouteLine,
+  continuousVideo,
+  readPlayback,
+  type Playback,
   projectVideoOnRoute,
   routeVideoTimeAt,
   type RouteStretch,
@@ -51,8 +56,20 @@ export async function placeVideo(
   track: Track,
   stretch: RouteStretch,
   files: Readonly<Record<string, string>>,
+  ownClock?: Playback,
 ): Promise<PlacedVideo> {
   const video = await loadDownloadedRoute(stretch.offer, files);
+  if (ownClock) return { stretch, video, onRoute: continuousVideo(ownClock, stretch) };
+  if (files['playback.json'] && files['route.gpx']) {
+    const [roadResponse, clockResponse] = await Promise.all([
+      fetch(files['route.gpx']),
+      fetch(files['playback.json']),
+    ]);
+    if (!roadResponse.ok || !clockResponse.ok) throw new Error('Scenic road unavailable');
+    const road = buildTrack(parseRouteLine(await roadResponse.text()).points);
+    const clock = readPlayback(await clockResponse.text(), stretch.offer.split('/').at(-1) ?? '', road.length);
+    return { stretch, video, onRoute: continuousVideo(clock, stretch, { road, route: track }) };
+  }
   const response = await fetch(video.gpxUrl);
   if (!response.ok) throw new Error(`The track of the video "${stretch.offer}" cannot be read (${response.status})`);
   const { track: filmed } = plausibleTrack(parseGpx(await response.text()));
@@ -113,9 +130,16 @@ export function videoEndsIn(windows: readonly VideoWindow[], distance: number): 
 }
 
 /** The pieces to have open at `distance` m and `speed` m/s: the one there and those soon ahead. */
-export function videosToOpen(windows: readonly VideoWindow[], distance: number, speed: number): VideoWindow[] {
+export function videosToOpen(
+  windows: readonly VideoWindow[],
+  distance: number,
+  speed: number,
+  gapEnd?: number,
+): VideoWindow[] {
   const reach = Math.max(ROUTE_VIDEOS.preloadDistance, Math.max(0, speed) * ROUTE_VIDEOS.preloadSeconds);
-  return windows.filter(({ piece }) => piece.to > distance && piece.from <= distance + reach);
+  return windows.filter(
+    ({ piece }) => piece.to > distance && (piece.from <= distance + reach || piece.from === gapEnd),
+  );
 }
 
 /** What a ride showed of its route's videos (phase 4 of the plan): logged when it ends. */

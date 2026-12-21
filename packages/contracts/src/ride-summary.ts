@@ -21,6 +21,8 @@ export const rideSummarySchema = z
     rideTimeMs: z.number().nonnegative(),
     /** m, the ride's odometer (`physics.state`); absent without physics. */
     distance: z.number().nonnegative().optional(),
+    skipped: z.number().positive().optional(),
+    jumps: z.number().int().positive().optional(),
     /** m climbed along the road (`physics.state`); absent without physics. */
     ascent: z.number().nonnegative().optional(),
     /** The FTP the ride is ridden with (`activity.athlete`), W. */

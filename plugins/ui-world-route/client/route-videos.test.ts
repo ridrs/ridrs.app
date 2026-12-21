@@ -105,6 +105,7 @@ describe('what the route world shows', () => {
     // At 25 m/s, 90 s reach 2250 m.
     expect(videosToOpen(all, 6800, 25)).toEqual([three]);
     expect(videosToOpen(all, 3000, 5)).toEqual([two]);
+    expect(videosToOpen(all, 4000, 5, 9000)).toEqual([three]);
   });
 });
 

@@ -12,6 +12,63 @@ const MAX_JOB: u64 = 1_000_000;
 const MAX_HINT: u64 = 30_000_000;
 const MAX_RESULT: usize = 2_000_000;
 
+/// Both passes use the same sidecar. The archive is produced only for the reviewed revision.
+pub fn continuous(ctx: &Ctx, project: &str, request: Value, dest: Option<String>) -> Result<Value, String> {
+    use std::io::Write;
+    use std::process::Stdio;
+    let app = crate::projects::load(ctx, project)?;
+    let out = ctx.project_dir(project)?.join("out");
+    let s = crate::settings::load(ctx);
+    let mut command = crate::pipeline::pipeline_cmd(ctx, &s);
+    command.arg("continuous").arg("--out").arg(&out).arg("--dem-dir").arg(ctx.dem_dir());
+    if let Some(path) = dest {
+        if !path.to_lowercase().ends_with(".zip") || !Path::new(&path).is_absolute() {
+            return Err("Bitte eine ZIP-Datei auswählen.".into());
+        }
+        if !request["video_id"].is_string() || request["video_id"] != app["atlas"]["video_id"] {
+            return Err("Der Scenic-Auftrag hat sich geändert.".into());
+        }
+        command.arg("--dest").arg(path);
+    }
+    let mut child = command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped())
+        .spawn().map_err(|e| format!("Pipeline nicht startbar: {e}"))?;
+    let sent = child.stdin.take().ok_or("Keine Eingabe")?.write_all(request.to_string().as_bytes());
+    let output = child.wait_with_output().map_err(|e| e.to_string())?;
+    for line in String::from_utf8_lossy(&output.stdout).lines().rev() {
+        if let Ok(value) = serde_json::from_str::<Value>(line) {
+            if value["type"] == "result" && output.status.success() && sent.is_ok() {
+                return Ok(value);
+            }
+            if value["level"] == "error" {
+                return Err(value["message"].as_str().unwrap_or("Export fehlgeschlagen").into());
+            }
+        }
+    }
+    Err(format!("Video2GPX-Pipeline prüfen: {}", String::from_utf8_lossy(&output.stderr).lines().last().unwrap_or("keine Antwort")))
+}
+
+/// The review needs frames of the original, not the low-resolution playback proxy.
+/// showinfo reports the actual presentation time of the frame returned by the seek.
+pub fn road_frame(ctx: &Ctx, project: &str, t: f64) -> Result<Value, String> {
+    let app = crate::projects::load(ctx, project)?;
+    let path = app["video"].as_str().ok_or("Kein Video")?;
+    if !t.is_finite() || t < 0. || !Path::new(path).is_file() {
+        return Err("Videodatei oder Zeit ungültig.".into());
+    }
+    let ff = crate::settings::ffmpeg(&crate::settings::load(ctx)).ok_or("ffmpeg fehlt")?;
+    let o = std::process::Command::new(ff)
+        .args(["-nostdin", "-hide_banner", "-copyts", "-start_at_zero", "-ss", &format!("{t:.6}"), "-i", path,
+               "-an", "-frames:v", "1", "-vf", "scale=640:-2,settb=1/1000000,showinfo",
+               "-fps_mode", "passthrough", "-f", "image2pipe", "-vcodec", "mjpeg", "-"])
+        .output().map_err(|e| e.to_string())?;
+    let pts = String::from_utf8_lossy(&o.stderr).lines().filter(|l| l.contains("showinfo"))
+        .find_map(|l| l.split_once(" pts:")?.1.split_whitespace().next()?.parse::<i64>().ok());
+    if !o.status.success() || !o.stdout.starts_with(&[0xff, 0xd8]) {
+        return Err("Originalbild nicht lesbar.".into());
+    }
+    Ok(json!({"t": pts.ok_or("Zeitstempel fehlt")? as f64 / 1e6, "jpeg":o.stdout}))
+}
+
 /// The text of a job file; only `*.v2g.json`, at most 1 MB.
 pub fn job_read(path: &str) -> Result<String, String> {
     if !path.to_lowercase().ends_with(".v2g.json") {

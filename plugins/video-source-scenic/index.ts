@@ -2,6 +2,8 @@
 
 import {
   definePlugin,
+  activityStateChangedEvent,
+  storageMediaCapability,
   netHttpCapability,
   type RouteDownloads,
   type RouteOffer,
@@ -16,6 +18,7 @@ import {
 } from '@ridrs/contracts';
 import { fetchCatalog, keepOnDevice, type RideCatalog, readCache, writeCache } from './catalog.ts';
 import { catalogOffers, offerId, routeDownloads, trackOffers, trackVideos, withPictures } from './offers.ts';
+import { downloadRoad, type Edition } from './continuous.ts';
 
 /** Where the app finds ridrs Scenic, and its ride catalog (docs/formats/scenic-ride-catalog-v1.md). */
 const SCENIC = 'https://ridrs.app/scenic/';
@@ -35,6 +38,16 @@ const CATALOG_URL = new URL('api/ride/v1/catalog.json', SCENIC).href;
 export default definePlugin({
   start(ctx) {
     const http = ctx.capabilities.find(netHttpCapability);
+    const media = ctx.capabilities.find(storageMediaCapability);
+    const roads = new Map<string, Edition>();
+    const checked = new Map<string, Awaited<ReturnType<typeof downloadRoad>>>();
+    const pending = new Map<string, Edition>();
+    let active: string | undefined;
+    ctx.events.subscribe(activityStateChangedEvent, ({ payload }) => {
+      const last = active;
+      active = payload.state === 'running' || payload.state === 'paused' ? payload.world?.route : undefined;
+      if (last && last !== active) show(last);
+    });
     const files = ctx.capabilities.find(storageAppFilesCapability);
     let offers = new Map<string, RouteOffer>();
     /** The downloads of each route's kind, by the route's offer id. */
@@ -52,19 +65,57 @@ export default definePlugin({
       const offer = offers.get(id);
       const downloads = routes.get(id);
       if (offer && downloads) {
-        const availability = initial ?? downloads.availability(id);
+        let availability = initial ?? downloads.availability(id);
+        const road = roads.get(id);
+        const previous = checked.get(id);
+        let shown = offer;
+        if ((road || (active === id && previous)) && availability.state === 'ready') {
+          if (
+            road &&
+            media &&
+            previous?.world.road?.revision !== road.revision &&
+            !pending.has(id) &&
+            (!previous || active !== id)
+          ) {
+            pending.set(id, road);
+            const stale = () =>
+              pending.get(id) !== road || roads.get(id) !== road || (!!previous && active === id);
+            downloadRoad(id, road, media, http, stale)
+              .then((result) => {
+                if (stale()) return;
+                checked.set(id, result);
+                show(id);
+              })
+              .catch((error: unknown) => {
+                if (stale()) return;
+                if (!previous) show(id, { state: 'failed', reason: String(error), size: 1 });
+                failed(error);
+              })
+              .finally(() => {
+                if (pending.get(id) === road) pending.delete(id);
+              });
+          }
+          if (previous) {
+            const { files: extra, ...information } = previous;
+            shown = { ...offer, ...information };
+            availability = { ...availability, files: { ...availability.files, ...extra } };
+          } else
+            availability = media
+              ? { state: 'importing' }
+              : { state: 'failed', reason: 'No media storage', size: 1 };
+        }
         if (availability.state === 'fetchable') streaming.delete(id);
         if (availability.state === 'ready') {
           if (availability.streamed) streaming.add(id);
           else streaming.delete(id);
-        } else if (availability.state === 'importing' && !started.has(id) && downloads.streams?.(id)) {
+        } else if (!road && availability.state === 'importing' && !started.has(id) && downloads.streams?.(id)) {
           streaming.add(id);
         }
         const stream = downloads.streamStatus?.(id) ?? (streaming.has(id) ? {} : undefined);
         const download = availability.state === 'ready' || stream ? undefined : started.get(id);
         // A route on the device shows the pictures of its folder: its overlay and its small one.
         ctx.state.set(routeOfferState, id, {
-          ...withPictures(offer, downloads.pictures(id)),
+          ...withPictures(shown, downloads.pictures(id)),
           ...(download ? { download } : {}),
           ...(stream ? { stream } : {}),
           ...(streams(id) ? { streamable: true as const } : {}),
@@ -89,6 +140,10 @@ export default definePlugin({
 
     /** Offers the routes of `catalog`: withdraws those that left it, then finds the new ones on the device. */
     const apply = async (catalog: RideCatalog) => {
+      roads.clear();
+      pending.clear();
+      for (const row of catalog.routes)
+        if (row.download.continuous) roads.set(offerId(row), row.download.continuous);
       const described = routeDownloads(catalog).filter((route) => kinds.has(route.kind));
       const next = new Map(
         [...trackOffers(catalog), ...catalogOffers(catalog)]
@@ -122,7 +177,9 @@ export default definePlugin({
       // A download on its way goes on as it was started, whatever is asked for now.
       const availability = downloads.availability(key);
       const save = !stream && availability.state === 'ready' && availability.streamed;
-      if (underWay.has(key) || (!save && availability.state !== 'fetchable' && availability.state !== 'failed')) return;
+      if (!save && availability.state === 'ready' && roads.has(key)) return show(key);
+      if (underWay.has(key) || (!save && availability.state !== 'fetchable' && availability.state !== 'failed'))
+        return;
       if (stream) {
         streaming.add(key);
         started.delete(key);
@@ -166,6 +223,7 @@ export default definePlugin({
       return {};
     });
     ctx.services.provide(routeCancelService, ({ key }) => {
+      pending.delete(key);
       routes.get(key)?.cancel(key);
       return {};
     });
@@ -174,6 +232,8 @@ export default definePlugin({
       return {};
     });
     ctx.services.provide(routeRemoveService, async ({ key }) => {
+      checked.delete(key);
+      pending.delete(key);
       await routes.get(key)?.remove(key);
       return {};
     });

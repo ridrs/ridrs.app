@@ -29,16 +29,30 @@ export default definePlugin({
     let session: string | undefined;
     let worldKey: string | undefined;
     let odometer = 0;
+    let jump = 0;
 
     ctx.events.subscribe(activityStateChangedEvent, ({ payload }) => {
       if (payload.state === 'idle' || payload.state === 'finished') {
         session = undefined;
         worldKey = undefined;
         odometer = 0;
+        jump = 0;
         lastRevisions.clear();
         return;
       }
       const nextWorld = payload.world ? `${payload.world.landscape}/${payload.world.route ?? ''}` : '';
+      const landing = payload.world?.road?.jump;
+      if (session !== payload.sessionId || worldKey !== nextWorld || !landing) jump = 0;
+      if (landing && landing.count !== jump) {
+        jump = landing.count;
+        lastRevisions.clear();
+        ctx.inputs.accept(worldTerrainPreviewEvent, {
+          revision: ++accepted,
+          originDistance: landing.odometer,
+          spacing: 1,
+          samples: landing.gradients.map((gradient) => ({ gradient })),
+        });
+      }
       if (payload.sessionId !== session) {
         session = payload.sessionId;
         worldKey = nextWorld;
@@ -64,6 +78,7 @@ export default definePlugin({
     });
 
     ctx.events.subscribe(uiTerrainObservedEvent, ({ payload, source }) => {
+      if ((payload.jump ?? 0) !== jump) return;
       const result = validateTerrainWindow(payload, {
         odometer: session !== undefined ? odometer : 0,
         lastRevision: lastRevisions.get(source),
@@ -82,6 +97,7 @@ export default definePlugin({
     });
 
     ctx.events.subscribe(uiPositionObservedEvent, ({ payload, source }) => {
+      if ((payload.jump ?? 0) !== jump) return;
       const result = validatePosition(payload, { odometer: session !== undefined ? odometer : 0 });
       if (!result.valid) {
         ctx.reportDiagnostic(

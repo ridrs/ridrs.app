@@ -20,6 +20,25 @@ export const rideWorldSchema = z
      * junction (ADR 0169); absent means its start.
      */
     entry: z.number().nonnegative().optional(),
+    /** A pinned Scenic edition and its permitted road-only jumps. */
+    road: z
+      .object({
+        revision: z.string().regex(/^[a-f0-9]{64}$/),
+        /** Odometer when changing to this edition during an activity. */
+        joinedAt: z.number().nonnegative().optional(),
+        gaps: z.array(z.tuple([z.number().nonnegative(), z.number().positive()])),
+        jump: z
+          .object({
+            from: z.number().nonnegative(),
+            to: z.number().positive(),
+            odometer: z.number().nonnegative(),
+            count: z.number().int().positive(),
+            skipped: z.number().positive(),
+            gradients: z.array(z.number().min(-0.3).max(0.3)).length(21),
+          })
+          .optional(),
+      })
+      .optional(),
   })
   .strict();
 
@@ -123,7 +142,20 @@ export const activityInterruptedEvent = defineEvent('activity.interrupted', z.ob
 /** Changes the ongoing ride's world (or clears it for a free ride when `world` is omitted; ADR 0108). */
 export const activityWorldRequestedEvent = defineEvent(
   'activity.world-requested',
-  z.object({ world: rideWorldSchema.optional() }).strict(),
+  z
+    .object({
+      world: rideWorldSchema.optional(),
+      skip: z
+        .object({
+          sessionId: z.string(),
+          route: z.string(),
+          revision: z.string(),
+          to: z.number().positive(),
+          gradients: z.array(z.number().min(-0.3).max(0.3)).length(21),
+        })
+        .optional(),
+    })
+    .strict(),
 );
 
 /** Loads, switches or clears (`workout` omitted) the structured workout of an ongoing ride (ADR 0108). */

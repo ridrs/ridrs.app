@@ -8,6 +8,7 @@
  * clock, and no I/O but through the `storage.media` it is given.
  */
 export * from './climbs.ts';
+export * from './continuous.ts';
 export * from './control.ts';
 export * from './folder.ts';
 export * from './junctions.ts';
