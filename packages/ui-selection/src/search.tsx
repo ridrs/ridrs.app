@@ -37,7 +37,7 @@ export function SearchField({
         value={value}
         onKeyDown={(event) => {
           if (
-            event.key !== 'ArrowDown' ||
+            (event.key !== 'ArrowDown' && !(nextControl && event.key === 'Enter')) ||
             event.nativeEvent.isComposing ||
             event.altKey ||
             event.ctrlKey ||

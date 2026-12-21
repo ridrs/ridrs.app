@@ -975,7 +975,7 @@ function RouteSections({
     : undefined;
   const filtering = search.active || !!terrain || presets.length > 0;
   const candidates = allowed ? listed.filter(({ offer }) => allowed.has(offer)) : listed;
-  const shown = filtering ? findTraining(candidates, search.query, search.filters) : candidates;
+  const shown = filtering ? findTraining(candidates, search.query, search.filters, searchText) : candidates;
   const toggleFilter = (filter: Filter, on: boolean) =>
     change((s) => ({ ...s, filters: on ? [...s.filters, filter] : s.filters.filter((f) => f !== filter) }));
   const section = (title: string, kinds: readonly RouteOffer['kind'][], none: string) => {
@@ -1014,7 +1014,7 @@ function RouteSections({
   };
   return (
     <AreaSearch ctx={ctx} kind="route" resultSelector=".pv-teaser-open" search={search} count={shown.length}
-      history={!!history} countries={countries} extraCount={presets.length}
+      history={!!history} countries={countries} presets={presets.map((filter) => ({ label: text.filter[filter], remove: () => toggleFilter(filter, false) }))}
       onReset={() => { if (state.filters.length) change((s) => ({ ...s, filters: [] })); }}
       extra={(['favourites', 'downloaded', 'short'] as const).map((filter) => (
         <Toggle className="se-switch" key={filter} label={text.filter[filter]}

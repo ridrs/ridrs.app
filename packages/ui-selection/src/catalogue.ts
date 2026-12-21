@@ -11,6 +11,7 @@ export function searchNames<T extends { readonly name: string }>(
   items: readonly T[],
   query: string,
   accepts: (item: T) => boolean,
+  keywords?: (item: T) => readonly (string | undefined)[],
 ): T[] {
   // A separator specifies direction. "Marburg -" must exclude "Lahntal - Marburg".
   const phrase = fold(query.trim()).replace(/\s+/g, ' ');
@@ -21,7 +22,15 @@ export function searchNames<T extends { readonly name: string }>(
     if (!parts.length) return true;
     const name = fold(item.name);
     if (directional) return name.includes(phrase);
-    return parts.every((part) => name.includes(part));
+    if (parts.every((part) => name.includes(part))) return true;
+    if (!keywords) return false;
+    // Require a whole facet label. "sweet" finds a title, "sweet spot" also finds the goal.
+    const labels = keywords(item).flatMap((label) => {
+      if (!label) return [];
+      const words = fold(label.trim()).split(/\s+/);
+      return words.every((word) => parts.includes(word)) ? words : [];
+    });
+    return parts.every((part) => name.includes(part) || labels.includes(part));
   });
 }
 

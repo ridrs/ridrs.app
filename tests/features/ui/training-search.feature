@@ -156,3 +156,114 @@ Feature: Find today's ride or workout in the live catalogues
     Then the search slider "Distance from" reads 0
     And the search slider "Ascent from" reads 0
     And the search slider "Uphill grade from" reads 0
+
+  Scenario: Catalogue UX finds a course by name and localised country and a workout by goal
+    When I press "Settings"
+    And I press "Deutsch"
+    And I press "Schließen"
+    And I type "frankreich petit" into "Suche"
+    Then the search finds "Le petit Menglonnais"
+    When I press "Training"
+    Then the "training" screen is shown
+    When I type "grundlage waves" into "Suche"
+    Then the search finds "Gentle Waves"
+
+  Scenario: Catalogue UX removes a hidden route preset without clearing the name or terrain
+    When I type "petit" into "Search"
+    And I press "Filters"
+    And I press "Terrain"
+    And I press "Terrain: Hilly"
+    And I press "Favourites"
+    And I press "Filters"
+    Then the search finds ""
+    When I press "Remove filter Favourites"
+    Then the search finds "Le petit Menglonnais"
+    When I press "Remove filter Terrain: Hilly"
+    Then the focus is on "Search"
+    And the search finds "Le petit Menglonnais"
+
+  Scenario: Catalogue UX changes a time budget and keeps the remaining workout filters
+    When I press "Training"
+    Then the "training" screen is shown
+    When I type "sweet 3x12" into "Search"
+    And I press "Filters"
+    And I press "Goal"
+    And I press "Goal: Sweet spot"
+    And I press "Up to 60 min"
+    Then the search slider "Duration to" reads 60
+    And the search finds ""
+    When I press "Filters"
+    And I press "Remove filter Duration: ≤ 60 min"
+    Then the search finds "Sweet Spot 3×12"
+    And the button "Remove filter Goal: Sweet spot" is enabled
+    When I press the key "Enter"
+    Then the focus is on "Sweet Spot 3×12"
+
+  Scenario: Catalogue UX can return from the first range to the filters button
+    When I press "Filters"
+    And I move the focus to "Duration from"
+    And I press the arrow key "Up"
+    Then the focus is on "Filters"
+
+  Scenario: Keep the query when removing all filters from an empty result
+    When I type "petit" into "Search"
+    And I press "Filters"
+    And I press "Favourites"
+    And I press "Country"
+    And I press "Country: Germany"
+    Then the search finds ""
+    When I press "Clear filters"
+    Then the focus is on "Search"
+    And the search finds "Le petit Menglonnais"
+    And the button "Favourites" is off
+
+  Scenario: Down from the expanded filters goes to the first slider on either page
+    When I press "Filters"
+    And I move the focus to "Filters"
+    And I press the arrow key "Down"
+    Then the focus is on "Duration from"
+    When I press "Training"
+    Then the "training" screen is shown
+    When I press "Filters"
+    And I move the focus to "Filters"
+    And I press the arrow key "Down"
+    Then the focus is on "Duration from"
+
+  Scenario: Closing the filter panel keeps the time limit and focus on the opener
+    When I press "Training"
+    Then the "training" screen is shown
+    When I press "Filters"
+    Then the search filter panel is open
+    When I press "Up to 60 min"
+    And I move the focus to "Duration from"
+    And I press the arrow key "Up"
+    Then the focus is on "Filters"
+    When I press Enter
+    Then the search filter panel is closed
+    And the focus is on "Filters"
+    And the button "Remove filter Duration: ≤ 60 min" is enabled
+    When I press Enter
+    Then the search slider "Duration to" reads 60
+    When I type "sweet" into "Search"
+    And I press "Up to 90 min"
+    And I press "Show 1 result"
+    Then the search filter panel is closed
+    And the focus is on "Sweet Spot 3×12"
+    And the button "Remove filter Duration: ≤ 90 min" is enabled
+    When I press "Filters"
+    And I move the focus to "Duration from"
+    And I press Back
+    Then the search filter panel is closed
+    And the focus is on "Filters"
+    When I press Enter
+    Then the search slider "Duration to" reads 365
+
+  Scenario: Closing a category first keeps the other route filters accessible
+    When I press "Filters"
+    And I press "Terrain"
+    And I press the key "Escape"
+    Then the focus is on "Terrain"
+    And the search filter panel is open
+    When I press Back
+    Then the focus is on "Filters"
+    And the search filter panel is closed

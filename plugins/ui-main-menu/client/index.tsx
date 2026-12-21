@@ -59,9 +59,14 @@ ${topBarActionCss('.mm-footer [data-menu-item]')}
 [data-breakpoint="medium"] .mm-brand, [data-breakpoint="compact"] .mm-brand { display: none; }
 [data-breakpoint="medium"] .mm-brand-mark, [data-breakpoint="compact"] .mm-brand-mark { display: block; flex: none;
   width: 28px; height: auto; }
-[data-breakpoint="compact"] .mm-nav { gap: 10px; }
+[data-breakpoint="compact"] .mm-nav { gap: 10px; container-type: inline-size; }
 [data-breakpoint="compact"] .mm-list [data-menu-item] { padding: 8px 12px; }
 [data-breakpoint="compact"] .mm-list [data-menu-icon] { display: none; }
+/* Leave room for both catalogue tabs beside the bin, even with the Mac title bar inset. */
+@container (max-width: 274px) {
+  [data-breakpoint="compact"] .mm-brand-mark { display: none; }
+  [data-breakpoint="compact"] .mm-list [data-menu-item] { padding-inline: var(--ridrs-space-1); }
+}
 `;
 
 function MainMenuView({ ctx }: { readonly ctx: UiContext }) {

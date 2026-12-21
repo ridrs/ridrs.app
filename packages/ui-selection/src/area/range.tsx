@@ -17,6 +17,13 @@ interface Props {
   readonly change: (next: Bounds | undefined) => void;
 }
 
+export function rangeLabel(value: Bounds, unit: string) {
+  const { from, to } = value;
+  if (to === undefined) return `≥ ${from} ${unit}`;
+  if (!from) return `≤ ${to} ${unit}`;
+  return `${from} – ${to} ${unit}`;
+}
+
 /** Give the first two hours more room, with the longer rides still selectable up to six hours. */
 export function SearchRange({
   text,
@@ -38,13 +45,7 @@ export function SearchRange({
   const dragging = useRef<{ side: End; offset: number; coincident: boolean } | undefined>(
     undefined,
   );
-  const label = !value
-    ? text.any
-    : to === end
-      ? `≥ ${from} ${unit}`
-      : !from
-        ? `≤ ${to} ${unit}`
-        : `${from} – ${to} ${unit}`;
+  const label = value ? rangeLabel(value, unit) : `0 – ∞ ${unit}`;
 
   function move(side: End, next: number) {
     const low = side === 'from' ? Math.max(0, Math.min(next, to, end - step)) : from;
@@ -95,9 +96,16 @@ export function SearchRange({
     if (['Enter', 'ArrowUp', 'ArrowDown'].includes(event.key)) {
       event.preventDefault();
       const controls = Array.from(
-        input.closest('.se-layout')?.querySelectorAll<HTMLElement>('button, input') ?? [],
+        input.closest('.se-options')?.querySelectorAll<HTMLElement>('button, input') ?? [],
       ).filter((node) => !node.matches(':disabled') && getComputedStyle(node).display !== 'none');
-      controls[controls.indexOf(input) + (event.key === 'ArrowUp' ? -1 : 1)]?.focus();
+      const index = controls.indexOf(input) + (event.key === 'ArrowUp' ? -1 : 1);
+      const target =
+        index < 0
+          ? input
+              .closest('.se-page')
+              ?.querySelector<HTMLButtonElement>('.se-toolbar [aria-expanded]')
+          : controls[index];
+      target?.focus();
       return;
     }
     const jump: Record<string, number> = {
@@ -149,7 +157,10 @@ export function SearchRange({
           dragging.current = undefined;
         }}
       >
-        <span className="se-fill" style={{ left: position(from), width: position(to - from) }} />
+        <span
+          className="se-fill"
+          style={{ left: position(from), right: `calc(100% - ${position(to)})` }}
+        />
         {handle('from', from)}
         {handle('to', to)}
         <div className="se-ticks" aria-hidden="true">

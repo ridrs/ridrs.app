@@ -6,7 +6,7 @@ import type { UiContext } from '@ridrs/ui-sdk';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useAthleteProfile, useMessages, useWorkoutLibraries } from '@ridrs/ui-sdk/react';
 import { defaultPowerZones, libraryEntryAtLength } from '@ridrs/workout';
-import { AreaSearch, findTraining, session, useAreaSearch, type Session } from '@ridrs/ui-selection';
+import { AreaSearch, areaMessages, findTraining, session, useAreaSearch, type Session } from '@ridrs/ui-selection';
 import { type DetailsRequest, focusBack, focusKeyProps, OpenDetails, WorkoutDetailsView } from './details.tsx';
 import { RideDetails } from './ride-details.tsx';
 import { WorkoutEditorView } from './editor.tsx';
@@ -236,6 +236,7 @@ const NEW_WORKOUT = 'new-workout';
 const CreateWorkout = createContext<() => void>(() => undefined);
 
 function TrainingAreaView({ ctx }: { readonly ctx: UiContext }) {
+  const searchText = useMessages(ctx, areaMessages);
   const text = useMessages(ctx, messages);
   const week = useWeek(ctx);
   const { setDrag } = week;
@@ -262,7 +263,7 @@ function TrainingAreaView({ ctx }: { readonly ctx: UiContext }) {
     source, items: source.workouts.map((workout) => session(source.provider, workout, profile)),
   })) : undefined, [sources, profile, searching]);
   const shown: Provider[] = indexed ? indexed.map(({ source, items }) => {
-    const found = search.active ? findTraining(items, search.query, search.filters) : items;
+    const found = search.active ? findTraining(items, search.query, search.filters, searchText) : items;
     return { ...source, workouts: found.map((item) => item.entry), matches: new Map(found.map((item) => [item.entry, item])) };
   }).filter((source) => source.workouts.length > 0) : sources;
   const own = shown.find((source) => source.provider === DEFAULT_PROVIDER);

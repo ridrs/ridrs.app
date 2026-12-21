@@ -1271,11 +1271,27 @@ Then(
   },
 );
 
-Then('the search panorama is {string}', async function (this: RidrsWorld, file: string) {
+Then('the plain search field reads {string}', async function (this: RidrsWorld, label: string) {
+  const toolbar = await within(ui(this)).findByRole('form', { name: label });
+  const field = within(toolbar).getByRole('searchbox', { name: 'Search' });
+  assert.equal(field.getAttribute('placeholder'), label);
+  assert.ok(
+    !toolbar.querySelector('img, picture'),
+    'The search bar must not repeat the hero image',
+  );
+});
+
+Then('the search filter panel is {word}', async function (this: RidrsWorld, state: string) {
+  const toggle = await within(ui(this)).findByRole('button', { name: 'Filters' });
+  const open = state === 'open';
   await waitFor(() => {
-    const image = within(ui(this)).getByTestId('search-panorama');
-    assert.ok(image.getAttribute('src')?.endsWith(`/${file}`));
-    assert.equal(image.getAttribute('alt'), '');
+    assert.equal(toggle.getAttribute('aria-expanded'), String(open));
+    const panel = within(ui(this)).queryByRole('complementary', { name: 'Filters' });
+    assert.equal(!!panel, open);
+    if (panel) {
+      assert.ok(panel.id && toggle.getAttribute('aria-controls') === panel.id);
+      assert.ok(within(panel).getByRole('slider', { name: 'Duration from' }));
+    }
   });
 });
 

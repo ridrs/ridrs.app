@@ -13,6 +13,7 @@ import {
 import { hillyRoute, type RouteEstimate, routeEstimator } from '@ridrs/ride';
 import { chartWorkout, workoutMetrics } from '@ridrs/workout';
 import { searchNames } from '../catalogue.ts';
+import { en, type Messages } from './i18n/en.ts';
 
 interface Match {
   readonly name: string;
@@ -148,8 +149,20 @@ export function findTraining<T extends Training>(
   items: readonly T[],
   query: string,
   filters: Filters,
+  text: Pick<Messages, 'countries' | 'goals'> = en,
 ): T[] {
-  const found = searchNames(items, query, (item) => matches(item, filters));
+  const found = searchNames(
+    items,
+    query,
+    (item) => matches(item, filters),
+    (item) => {
+      if (item.kind === 'route') {
+        const country = item.offer.tags.country;
+        return country ? [country, text.countries[country]] : [];
+      }
+      return [item.entry.folder, item.goal && text.goals[item.goal]];
+    },
+  );
   return found.sort((a, b) => {
     if (filters.history === 'ridden' && a.kind === 'route' && b.kind === 'route') {
       const byDate = (b.last?.startedAt ?? 0) - (a.last?.startedAt ?? 0);

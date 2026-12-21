@@ -2,6 +2,7 @@
 
 import type { CompletedWorkout, LibraryWorkout, RouteOffer } from '@ridrs/contracts';
 import { describe, expect, it } from 'vitest';
+import { de } from './i18n/de.ts';
 import { courses, findTraining, session } from './training.ts';
 
 const route = (id: string, changes: Partial<RouteOffer> = {}): RouteOffer => ({
@@ -39,6 +40,21 @@ const ride = (id: string, startedAt: number): CompletedWorkout => ({
 });
 
 describe('training search', () => {
+  it('combines name fragments with complete country, folder or goal labels', () => {
+    const list = courses([route('Col de Prémol'), route('Lahntal - Marburg')], undefined, []);
+    expect(findTraining(list, 'frankreich premol', {}, de)).toEqual([list[0]]);
+    expect(findTraining(list, 'france premol', { country: 'Germany' }, de)).toEqual([]);
+    expect(findTraining(list, 'marburg -', {}, de)).toEqual([]);
+
+    const workouts = [
+      { ...session('local', { ...entry, folder: 'Low cadence' }), goal: 'sweet-spot' as const },
+    ];
+    expect(findTraining(workouts, 'sweet', {})).toEqual([]);
+    expect(findTraining(workouts, 'sweet spot temp', {})).toEqual(workouts);
+    expect(findTraining(workouts, 'low cadence', {})).toEqual(workouts);
+    expect(findTraining(workouts, 'cadence', {})).toEqual([]);
+  });
+
   it('uses the entire time budget, closest first, and excludes open courses and overages', () => {
     const list = courses(
       [

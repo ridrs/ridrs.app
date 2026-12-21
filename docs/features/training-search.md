@@ -2,21 +2,29 @@
 
 # Find training that fits the time available
 
-On **Ride**, find **Search routes** below the next ride. Open **Filters**, drag the right handle of **Duration** to 60 min, then choose **Hilly** under **Terrain** and **France** under **Country**. Each section shows the longest estimated rides within the hour first. Leave the name field empty to browse them all. Select a result to open its regular details, including download options.
+On **Ride**, find **Route or country** below the next ride. Open **Filters**, select **≤ 60 min** under **Duration**, then choose **Hilly** under **Terrain** and **France** under **Country**. Each section shows the longest estimated rides within the hour first. Leave the name field empty to browse them all. Select a result to open its regular details, including download options.
 
-On **Training**, find **Search workouts** below the calendar. The mountain road marks route search and the track sprinter marks workout search. Each page keeps its own query and filters as you switch between them.
+On **Training**, find **Workout, goal, folder** below the calendar. Each page keeps its own query and filters as you switch between them.
 
 ## Setting a range
 
+Choose **≤ 30 min**, **≤ 60 min** or **≤ 90 min** to replace the duration range with a time limit. Press the same shortcut again to clear it.
+
 Move the left handle to set a minimum and the right handle to set a maximum. Both limits count. For example, set 30–60 min and 10–40 km. A route of exactly 40 km qualifies if its duration also fits. A route without a known or estimated duration drops out. Drag back to 0 and ∞ to clear one range. Choose **Any** to clear a category. **Reset** clears the query and all filters.
 
-Left and Right change the focused limit. Up and Down move between handles and controls. Enter moves forward. Duration changes in five-minute steps up to six hours. The first two hours take up more of the scale for finer control. Use **Page Up** and **Page Down** to jump between scale marks.
+With **Filters** open, press Down on its button to focus the first duration handle. Up from that handle returns to **Filters**. Left and Right change the focused limit. Up and Down move between handles and controls. Enter moves forward. Duration changes in five-minute steps up to six hours. The first two hours take up more of the scale for finer control. Use **Page Up** and **Page Down** to jump between scale marks.
 
 ## Finding a name
 
 Search on Ride and Training, in the briefing and in the ride menu accepts parts of a name in any order. Type **3x12 sweet** for **Sweet Spot 3×12** or **premol** for **Prémol**. Include a separate hyphen to specify direction, as in **Marburg -**. Press Down after typing to focus the first available match. **Clear search** keeps your filters.
 
-Open **Filters** for the sliders and categories. They appear on the left on wide displays and above the matches on narrow displays. Closing the panel keeps the filters active. The results show elevation profiles and workout intervals when available and space permits. In the briefing and during a ride, filtering keeps your current choice. Check the selection next to **Confirm** before applying it.
+On Ride, combine a title fragment with a country, for example **France petit** or **Frankreich petit** when using German. On Training, combine a name with a workout goal or folder. Use the complete label. For example, **sweet** finds titles containing that word, while **sweet spot** also finds workouts with that goal. Press Enter in the field after typing to focus the first match, then Enter again to open it.
+
+The search bar shows the result count. **Filters** opens a panel directly below the field. The cards keep their width. Open a category and use the arrow keys to highlight an option. Enter selects it. Escape closes an open list. Choose **Filters** again to keep your selections and close the panel. To go straight to the first match, choose the button showing the number of results. On Training, Back from the panel restores the entire workout library.
+
+Close the panel to see every active filter. Press the × on a value to remove just that filter. If your query and filters return no results, **Clear filters** keeps the query.
+
+The results show elevation profiles and workout intervals when available and space permits. In the briefing and during a ride, filtering keeps your current choice. Check the selection next to **Confirm** before applying it.
 
 ## Choosing a route
 
@@ -36,4 +44,4 @@ On **Training**, open **Filters** to set a duration, training goal, load in TSS 
 
 The [GPX scenario](../../tests/features/ui/search-video-coverage.feature) checks that a route with 50 % video coverage becomes available offline after downloading its video. The [search scenarios](../../tests/features/ui/training-search.feature) exercise the Scenic fixture, the Sweet Spot workout and a saved ride after restarting. The [route estimate tests](../../packages/ride/src/route-estimate.test.ts) compare different FTPs and rider weights on the same road. These are model checks. The time estimate has no measured accuracy guarantee.
 
-See [the design decision](../decisions/0241-inline-catalogue-search.md) and [the display check](../testing/manual-checks/training-search.md).
+See [the filter design](../decisions/0255-visible-catalogue-filters.md) and [the display check](../testing/manual-checks/training-search.md).

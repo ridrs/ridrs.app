@@ -230,5 +230,6 @@ How the decisions fit together, phase by phase and workstream by workstream: [ho
 | 0240 | [Identify the search catalogue and compare workout intensity](0240-search-preview-intensity.md) | proposed |
 | 0241 | [Search within Ride and Training](0241-inline-catalogue-search.md) | proposed |
 | 0242 | [Read past rides from the calendar on demand](0242-calendar-ride-analysis.md) | proposed |
+| 0255 | [Make catalogue filters visible and reversible](0255-visible-catalogue-filters.md) | proposed |
 
 ★ The number is used twice; see above.
