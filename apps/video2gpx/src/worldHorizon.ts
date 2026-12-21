@@ -3,6 +3,7 @@
 // The near ring (20 m) leaves out what the corridor covers, the far ring (100 m) what the near ring covers.
 // Where a ring reaches under the finer layer its vertices take that layer's height, lower, so the seam
 // closes without the coarse surface poking through. Sea level (Copernicus 0 m) is drawn as water.
+import { BAND } from "./worldCoast";
 import type { ObjectMesh } from "./world";
 
 export interface HorizonRing { x0: number; z0: number; step: number; cols: number; rows: number; heights: (number | null)[] }
@@ -24,7 +25,7 @@ function sampler(ring: HorizonRing): Height {
 }
 
 /** Meshes of one ring; `finer` is the layer it gives way to. */
-function ring(r: HorizonRing, finer: Height, sink: number, skip: boolean): { x: number; z: number; mesh: ObjectMesh }[] {
+function ring(r: HorizonRing, finer: Height, sink: number, coast?: Float32Array, offshore?: Height): { x: number; z: number; mesh: ObjectMesh }[] {
   const { x0, z0, step, cols, rows, heights } = r;
   const y = new Float32Array(cols * rows), wet = new Uint8Array(cols * rows), under = new Uint8Array(cols * rows), known = new Uint8Array(cols * rows);
   for (let i = 0; i < cols * rows; i++) {
@@ -33,7 +34,23 @@ function ring(r: HorizonRing, finer: Height, sink: number, skip: boolean): { x: 
     if (inner !== null) { y[i] = inner - sink; under[i] = known[i] = 1; continue; }
     if (h == null) continue;
     known[i] = 1;
-    if (h / 10 <= SEA) { y[i] = 0; wet[i] = 1; } else y[i] = h / 10;
+    // Where a separate mapped sea exists it owns the surface. Otherwise
+    // mixed 20 m height pixels form a staircase above the water plane.
+    if (offshore?.(x, z) === 0) {
+      // Continue a steep slope below the surface. A shallow skirt here
+      // would project almost the entire coarse cell out into the sea.
+      const distance = coast?.[i] ?? BAND;
+      let grade = 0.12;
+      if (coast && distance < BAND) {
+        for (const j of [i - 1, i + 1, i - cols, i + cols]) {
+          if (Math.abs(j % cols - i % cols) > 1 || heights[j] == null) continue;
+          grade = Math.max(grade, heights[j]! / 10 / Math.max(4, coast[j]));
+        }
+      }
+      y[i] = -Math.max(0.15, distance * Math.min(grade, 3));
+    } else if (coast && coast[i] < BAND) {
+      y[i] = Math.max(0.06, h / 10);
+    } else if (h / 10 <= SEA) { y[i] = 0; wet[i] = 1; } else y[i] = h / 10;
   }
   const out: { x: number; z: number; mesh: ObjectMesh }[] = [];
   for (let r0 = 0; r0 < rows - 1; r0 += CHUNK) for (let c0 = 0; c0 < cols - 1; c0 += CHUNK) {
@@ -43,7 +60,7 @@ function ring(r: HorizonRing, finer: Height, sink: number, skip: boolean): { x: 
     for (let r = r0; r < r1; r++) for (let c = c0; c < c1; c++) {
       const a = r * cols + c, b = a + 1, d = a + cols, e = d + 1;
       if (!known[a] || !known[b] || !known[d] || !known[e]) continue;
-      if (skip && under[a] && under[b] && under[d] && under[e]) continue;
+      if (under[a] && under[b] && under[d] && under[e]) continue;
       index.push(at(a), at(d), at(b), at(b), at(d), at(e));
     }
     if (!index.length) continue;
@@ -55,7 +72,7 @@ function ring(r: HorizonRing, finer: Height, sink: number, skip: boolean): { x: 
       const up = r ? y[i - cols] : y[i], down = r < rows - 1 ? y[i + cols] : y[i];
       slopes[2 * k] = (left - right) / (2 * step);
       slopes[2 * k + 1] = (up - down) / (2 * step);
-      surface[2 * k] = 100;
+      surface[2 * k] = 100 + (BAND - (coast?.[i] ?? BAND));
       surface[2 * k + 1] = wet[i] ? 24 : -1;
     }
     out.push({ x: x0 + (c0 + c1) / 2 * step, z: z0 + (r0 + r1) / 2 * step, mesh: { positions, slopes, surface, indices: Uint32Array.from(index) } });
@@ -64,12 +81,12 @@ function ring(r: HorizonRing, finer: Height, sink: number, skip: boolean): { x: 
 }
 
 /** The horizon meshes around a corridor whose ground is `corridor`. */
-export function horizonMeshes(rings: HorizonRing[], corridor: Height) {
+export function horizonMeshes(rings: HorizonRing[], corridor: Height, coast?: Float32Array, offshore?: Height) {
   const [near, far] = rings;
   const nearHeight = near ? sampler(near) : () => null;
   return [
     // Never under the corridor: a 20 m mean cuts through terraces the laser shows (ADR 0232).
-    ...(near ? ring(near, corridor, 3, true) : []),
-    ...(far ? ring(far, (x, z) => corridor(x, z) ?? nearHeight(x, z), 1, true) : []),
+    ...(near ? ring(near, corridor, 3, coast, offshore) : []),
+    ...(far ? ring(far, (x, z) => corridor(x, z) ?? nearHeight(x, z), 1) : []),
   ];
 }

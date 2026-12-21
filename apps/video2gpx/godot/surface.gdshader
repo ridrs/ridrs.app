@@ -48,12 +48,34 @@ void fragment() {
     beach *= 0.76 + 0.24*smoothstep(0.0,0.65,-2.0-shore);
     ground = mix(ground, beach, bank);
   }
+  // UV2.x above the dry terrain sentinel carries metres into the 32 m coastal band.
+  // Shallow, level ground reads as gravel. Steep slopes retain limestone facets.
+  float footprint_r = length(fwidth(world));
+  float height = relative.y + CAMERA_POSITION_WORLD.y;
+  if (edge > 100.0 && shore < 0.0) {
+    float distance_inland = 132.0 - edge;
+    float variation = noise(world * 0.083) - 0.5;
+    float beach = smoothstep(0.73, 0.975, 0.65 * n.y + 0.35 * face.y)
+                * (1.0 - smoothstep(2.4, 5.4, height));
+    float cliff = 1.0 - smoothstep(0.52, 0.88, n.y);
+    float reach = mix(mix(10.0, 27.0, cliff), 29.0, beach);
+    float coast = 1.0 - smoothstep(reach * 0.54, reach, distance_inland + 3.5 * variation);
+    float grain = (noise(world * 3.3) - 0.5) * (1.0 - smoothstep(0.05, 0.36, footprint_r));
+    float strata = noise(vec2(dot(world, vec2(0.057, 0.083)), height * 0.16 + variation));
+    vec3 stone = vec3(0.705, 0.645, 0.56) + vec3(0.12 * variation + 0.07 * (strata - 0.5));
+    vec3 gravel = vec3(0.845, 0.755, 0.625) + vec3(0.05 * variation + 0.085 * grain);
+    float dry = smoothstep(0.03, 0.78, height + 0.15 * variation);
+    vec3 strand = mix(stone, gravel, beach);
+    strand *= mix(vec3(0.61, 0.65, 0.69), vec3(1.0), dry);
+    // Soft reflected skylight on shaded pale rock.
+    strand += vec3(0.14, 0.17, 0.20) * cliff * (1.0 - smoothstep(0.0, 0.52, sun)) * dry;
+    ground = mix(ground, strand, coast);
+  }
   float aa = clamp(fwidth(edge) * 0.55, 0.015, 0.55);
   vec3 asphalt = vec3(0.31, 0.325, 0.35);
   vec3 verge = vec3(0.61, 0.565, 0.49);
   // The pavement is provisional: its width is an estimate. Diagonal hatching marks the whole surface,
   // more strongly within a metre of the estimated edge; it fades before turning into moire.
-  float footprint_r = length(fwidth(world));
   float hatch_detail = 1.0 - smoothstep(0.08, 0.6, footprint_r);
   float hatch = smoothstep(0.42, 0.5, abs(fract((world.x + world.y) / 1.4) - 0.5)) * hatch_detail;
   float near_edge = smoothstep(-1.2, -0.2, edge);
@@ -89,7 +111,17 @@ void fragment() {
     float glint = smoothstep(0.69,0.94,waves) * detail;
     float grazing = 1.0 - abs(normalize(relative).y);
     float reflection = pow(grazing, 3.0);
-    vec3 surface = mix(vec3(0.16,0.66,0.68), vec3(0.034,0.32,0.49), smoothstep(0.0,24.0,shore));
+    // Broad colour fields stay fixed to the seabed. Break up the wash
+    // along the coast, filtering the narrow crest at grazing angles.
+    float shoal = noise(world * 0.067 + 0.6 * swell) - 0.5;
+    float depth = shore * (1.0 + 0.44 * shoal + 0.17 * (swell - 0.5));
+    vec3 lagoon = mix(vec3(0.42,0.755,0.705), vec3(0.09,0.555,0.585), smoothstep(0.0,6.0,depth));
+    vec3 surface = mix(lagoon, vec3(0.035,0.305,0.455), smoothstep(2.0,26.0,depth));
+    float wash = 0.25 + 0.85 * swell + 0.32 * (waves - 0.5) * detail;
+    float softness = 0.19 + min(0.9, footprint * 0.45);
+    float foam = 1.0 - smoothstep(wash - softness, wash + softness, shore);
+    foam *= (0.25 + 0.58 * smoothstep(0.27,0.82,swell)) * (1.0 - smoothstep(0.75,3.8,footprint));
+    surface = mix(surface, vec3(0.93,0.985,0.94), foam);
     surface += (0.03*(swell-0.5) + 0.075*(waves-0.5)*detail + 0.12*glint) * vec3(0.78,1.0,1.0);
     lit = mix(surface, vec3(0.62,0.81,0.94), 0.72*reflection);
   }

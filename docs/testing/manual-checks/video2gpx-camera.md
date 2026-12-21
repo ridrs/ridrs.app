@@ -121,3 +121,22 @@ Use a project with an installed [reconstruction](../../decisions/0237-video2gpx-
 4. With both revisions present, alternate between **Fusion** and **Fusion 2** at 02:45 and 03:41. Inspect the low wall on the outside of the bend. Switch to **Freiflug**, move sideways and compare again. The camera must remain still.
 5. Check that removing the second preview from a test fixture leaves **Fusion** and **Variante A** usable. A mismatched second manifest must leave the first one readable.
 6. In each of **Route**, **Freiflug** and **Mit Video**, cycle through all four choices under **Bearbeitungsstand**. Check the same pose, the same video time when paused and the selected stage after switching views. Repeat in full screen. Move the route slider to the end and check the last interval of **Variante A**.
+
+## Coastline
+
+Use the same two Amalfi JSON snapshots throughout. From `apps/video2gpx` set `OUT` to the project's `out` folder. Capture a baseline before changing the terrain or shader. Repeat the three commands with `RUN=after` following each change.
+
+```sh
+RUN=before
+pnpm build:world
+node scripts/world-check.mjs "$OUT/world/landscape-first-five.json" "build/$RUN-2" scripts/coast-vietri.json
+node scripts/world-check.mjs "$OUT/world/landscape.json" "build/$RUN-8" scripts/coast-amalfi.json
+```
+
+Generate the [comparison](../../../apps/video2gpx/scripts/coast-check.mjs) and open `build/coast/index.html` in the built-in browser. To use a local URL, serve only that folder with `python3 -m http.server 1473 --bind 127.0.0.1 --directory build/coast` and open `http://127.0.0.1:1473/`.
+
+```sh
+node scripts/coast-check.mjs build/before-2 build/after-2 build/before-8 build/after-8 build/coast
+```
+
+Slide between the two Godot renders. The script checks the camera poses against the [2 m](../../../apps/video2gpx/scripts/coast-vietri.json) and [8 m](../../../apps/video2gpx/scripts/coast-amalfi.json) presets. Open **Google Earth** for a wider view towards each shore. Compare the order of headlands, coves and beach arcs. The viewpoints are approximate. Record any repeated columns at **Felsbuchten**, any lost offshore rocks at **Bucht**, any abrupt colour change at **Kiesstrand** and the shape of the harbour at **Hafen**. Check [both scenarios](../../../tests/features/video2gpx-coast.feature) and repeat after any correction. Keep renders and project data local.

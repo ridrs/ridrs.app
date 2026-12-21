@@ -46,6 +46,10 @@ The **Analyse** stage shows why a weak stretch is weak:
 - the video's curvature against the map's;
 - rotation, speed, quality.
 
+## Checking the coast
+
+Open an existing landscape in **3D Welt** and fly along the shore in **Freiflug**. The [coastal preview](../decisions/0245-video2gpx-coast.md) reduces height jumps where laser coverage ends. Flat low ground fades into wet gravel, steep banks show rock and shallow water lightens near shore. Beach width and water colour are visual estimates. The saved elevations and GPX are unchanged.
+
 ## Checking the camera against the video
 
 After building the landscape in **3D Welt**, select **Kamerabahn berechnen**. The app tracks details across frames and fits the camera to the route. It can follow a different line through a bend from the mapped road. **Mit Video** uses the individual frame poses and indicates local estimates and transitions. The distance slider and GPX use the registered path at four samples per second. Old recordings and imported fits can still use **Einzelbilder präzisieren**.

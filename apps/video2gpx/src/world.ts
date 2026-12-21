@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The 3D landscape of a route (ADR 0231): the terrain corridor lifted onto the road, the road and the
 // water, as the pipeline step `world-landscape` writes them, meshed for the Godot preview (ADR 0232).
+import { BAND, coastDistances, shapeCoast } from "./worldCoast";
 import { WaterMesh, type Offshore, type WaterTile } from "./worldWater";
 import { RoadMesh, centreLine, type RoadSample } from "./worldRoad";
 import { atDistance } from "./worldComparison";
@@ -79,8 +80,11 @@ export class Terrain {
         this.rendered.set(key, h);
       }
     }
-    const water = this.waterMesh = new WaterMesh(data);
-    const road = this.road = new RoadMesh(data, water, (x, z) => this.ground(x, z, false, true));
+    const { fields: coast, horizon, offshoreDistance } = coastDistances(data);
+    const water = this.waterMesh = new WaterMesh(data, offshoreDistance);
+    shapeCoast(data, water, coast, this.rendered, (x, z) => this.lidar(x, z));
+    const surface = (x: number, z: number) => this.ground(x, z, false, true);
+    const road = this.road = new RoadMesh(data, water, surface);
     const base = tiles.length * size;
     const waterBase = base + road.positions.length/3;
     this.vertices = new Float32Array(3 * (waterBase + water.vertexCount));
@@ -92,13 +96,15 @@ export class Terrain {
     for (const [k, tile] of tiles.entries()) {
       const offset = count;
       // Central differences for smooth lighting, continuing across shared tile boundaries.
-      const west = this.tiles.get((tile.x - span) + "," + tile.z)?.heights;
-      const east = this.tiles.get((tile.x + span) + "," + tile.z)?.heights;
-      const north = this.tiles.get(tile.x + "," + (tile.z - span))?.heights;
-      const south = this.tiles.get(tile.x + "," + (tile.z + span))?.heights;
-      const h = this.rendered.get(tile.x + "," + tile.z) ?? tile.heights;
+      const adjacent = (x: number, z: number) => this.rendered.get(x + "," + z) ?? this.tiles.get(x + "," + z)?.heights;
+      const west = adjacent(tile.x - span, tile.z), east = adjacent(tile.x + span, tile.z);
+      const north = adjacent(tile.x, tile.z - span), south = adjacent(tile.x, tile.z + span);
+      const h = adjacent(tile.x, tile.z)!;
+      const distance = coast.get(tile);
       for (let i = 0; i < size; i++) {
         const a = k * size + i, y = h[i];
+        // Ground has no road edge. Encode proximity to the sea above its sentinel.
+        if (distance) this.edges[a] = 100 + (BAND - distance[i]);
         this.vertices[3 * a] = tile.x + i % stride * step;
         this.vertices[3 * a + 1] = y ?? 0;
         this.vertices[3 * a + 2] = tile.z + Math.floor(i / stride) * step;
@@ -127,10 +133,19 @@ export class Terrain {
     // Match the source grid's lighting where the cut or fill meets unmodified ground.
     for (let a = base; a < waterBase; a++) {
       if (this.edges[a] <= 0.6) continue;
-      const x = this.vertices[3 * a], z = this.vertices[3 * a + 2], y = this.ground(x, z);
+      const x = this.vertices[3 * a], z = this.vertices[3 * a + 2], y = surface(x, z);
       if (y === null) continue;
-      this.slopes[2 * a] = ((this.ground(x - step, z) ?? y) - (this.ground(x + step, z) ?? y)) / (2 * step);
-      this.slopes[2 * a + 1] = ((this.ground(x, z - step) ?? y) - (this.ground(x, z + step) ?? y)) / (2 * step);
+      if (this.edges[a] === 100) {
+        const tx = Math.floor(x / span) * span, tz = Math.floor(z / span) * span;
+        const tile = this.tiles.get(tx + "," + tz);
+        const field = tile && coast.get(tile);
+        if (field) {
+          const d = this.sample(field, (x - tx) / step, (z - tz) / step);
+          this.edges[a] += BAND - (d ?? BAND);
+        }
+      }
+      this.slopes[2 * a] = ((surface(x - step, z) ?? y) - (surface(x + step, z) ?? y)) / (2 * step);
+      this.slopes[2 * a + 1] = ((surface(x, z - step) ?? y) - (surface(x, z + step) ?? y)) / (2 * step);
     }
     this.shapeLighting(road.shaped, indices, roadStart, roadStart + road.indices.length);
     count += water.pack(waterBase, count, this.vertices, indices, this.water);
@@ -166,7 +181,8 @@ export class Terrain {
       }
     }
     // The terrain out to the horizon, always drawn: Godot selects every range within its radius.
-    for (const { x, z, mesh } of horizonMeshes(data.horizon?.rings ?? [], (x, z) => this.ground(x, z, false, true))) {
+    const corridor = (x: number, z: number) => water.bankHeight(x, z) ?? surface(x, z);
+    for (const { x, z, mesh } of horizonMeshes(data.horizon?.rings ?? [], corridor, horizon, (x, z) => water.distantLevel(x, z))) {
       this.ranges.push({ x, z, radius: 1e7, objects: mesh, offset: 0, count: mesh.indices.length });
     }
   }
@@ -266,7 +282,7 @@ export class Terrain {
     return null;
   }
 
-  private sample(h: (number | null)[], u: number, v: number, exclude?: string) {
+  private sample(h: (number | null)[] | Float32Array, u: number, v: number, exclude?: string) {
     const { cells } = this.data;
     const col = Math.min(cells - 1, Math.floor(u)), row = Math.min(cells - 1, Math.floor(v));
     const i = row * (cells + 1) + col;

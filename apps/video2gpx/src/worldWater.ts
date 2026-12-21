@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { BAND } from "./worldCoast";
 import type { WorldData } from "./world";
 import type { Footprint } from "./worldRoadCut";
 
@@ -69,7 +70,7 @@ export class WaterMesh {
   private offshoreSize = 0;
   private readonly span: number;
 
-  constructor(private data: WorldData) {
+  constructor(private data: WorldData, coast?: (x: number, z: number) => number) {
     const { cells, step } = data;
     const stride = cells + 1,
       span = (this.span = cells * step);
@@ -124,7 +125,27 @@ export class WaterMesh {
       if (!this.offshore.has(key)) this.offshore.set(key, []);
       this.offshore.get(key)!.push(tile);
       const offset = this.indices.length;
-      for (let i = 0; i < points.length; i += 2) this.indices.push(vertex(points[i], level, points[i + 1], 32));
+      // Offshore faces can span half a kilometre. Bisect long sides at
+      // the coast so the shallows stay in metres even on a large face.
+      const point = (x: number, z: number) => vertex(x, level, z, level === 0 && coast ? coast(x, z) : BAND);
+      const side = (a: number, b: number) => {
+        return (this.positions[3*a] - this.positions[3*b]) ** 2 + (this.positions[3*a+2] - this.positions[3*b+2]) ** 2;
+      };
+      const face = (a: number, b: number, c: number) => {
+        const ab = side(a, b), bc = side(b, c), ca = side(c, a);
+        if (Math.min(this.distances[a], this.distances[b], this.distances[c]) === BAND || Math.max(ab, bc, ca) <= 12 ** 2) {
+          this.indices.push(a, b, c);
+          return;
+        }
+        if (bc > ab && bc >= ca) [a, b, c] = [b, c, a];
+        else if (ca > ab) [a, b, c] = [c, a, b];
+        const m = point((this.positions[3*a] + this.positions[3*b]) / 2,
+                        (this.positions[3*a+2] + this.positions[3*b+2]) / 2);
+        face(a, m, c);
+        face(m, b, c);
+      };
+      for (let i = 0; i < points.length; i += 6)
+        face(point(points[i], points[i+1]), point(points[i+2], points[i+3]), point(points[i+4], points[i+5]));
       this.ranges.push({ x, z, radius: size, offset, count: this.indices.length - offset });
     }
   }
