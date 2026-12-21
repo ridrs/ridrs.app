@@ -2,7 +2,7 @@
 import { api } from "./api";
 import { btn, segmented, setBtnLabel } from "./ui/components";
 import { el } from "./util";
-import { WorldCamera, type Terrain } from "./world";
+import { WorldCamera, Terrain } from "./world";
 import { atTime, videoClock, type Comparison, type VideoSource } from "./worldComparison";
 import { fusionMeshes, hybridStream, hybridPart, timeAtStation, worldStages, type WorldStage, type FusionKey, type HybridSource } from "./worldHybrid";
 import { godotView, type PointSource } from "./godotView";
@@ -15,6 +15,7 @@ export function worldViewer(terrain: Terrain, onReady: () => void, onError: (rea
   const meshNotice = el("div", { class: "world-no-position", hidden: true });
   const renderer = godotView(terrain, camera, () => {
     loading.remove();
+    streets.disabled = false;
     if (!pendingMesh) meshNotice.hidden = true;
     expand.hidden = full;
     onReady();
@@ -143,10 +144,29 @@ export function worldViewer(terrain: Terrain, onReady: () => void, onError: (rea
   const hint = el("p", { class: "small" });
   const gap = el("span", { class: "chip warn" });
   const showPath = el("input", { type: "checkbox", checked: true, onchange: () => update() });
+  const streets = el("input", { type: "checkbox", checked: terrain.showStreets, onchange: () => {
+    // Re-cutting a long corridor can take several seconds. Keep the camera
+    // still and let the webview paint the status before starting the mesh.
+    stop();
+    streets.disabled = true;
+    const current = terrain;
+    loading.textContent = "Straßen und Gelände werden neu aufgebaut …";
+    surface.append(loading);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (signal.aborted || current !== terrain) return;
+      try {
+        setTerrain(new Terrain(current.data, streets.checked));
+        surface.focus();
+      } catch (error) {
+        onError(String(error));
+      }
+    }));
+  } });
+  const streetLabel = el("label", { class: "row" }, streets, "Weitere OSM-Straßen");
   const pathLabel = el("label", { class: "row" }, showPath, "Fahrlinie aus Video");
   const pathKey = el("span", { class: "world-path-key small" },
     el("span", {}, "Aus Bildspuren"), el("span", {}, "Übergang oder Schätzung"));
-  const routeControls = el("div", { class: "stack-s" }, el("div", { class: "row wrap between" }, readout, pathLabel, gap), pathKey, scrub, hint);
+  const routeControls = el("div", { class: "stack-s" }, el("div", { class: "row wrap between" }, readout, streetLabel, pathLabel, gap), pathKey, scrub, hint);
   const controls = el("div", { class: "world-controls stack-s" }, selectors, routeControls);
   const expand = btn("Vollbild", () => void open(), { icon: "expand", size: "sm" });
   expand.hidden = true;
@@ -314,6 +334,7 @@ export function worldViewer(terrain: Terrain, onReady: () => void, onError: (rea
     moviePane.hidden = compareControls.hidden = !comparing;
     missing.hidden = true;
     const hasPath = renderer.flightPath(track, free && showPath.checked);
+    streetLabel.hidden = !terrain.data.streets?.length || stage !== "lidar";
     pathLabel.hidden = !free || !hasPath;
     pathKey.hidden = pathLabel.hidden || !showPath.checked;
     renderer.lens(comparing ? track : undefined);
@@ -477,6 +498,7 @@ export function worldViewer(terrain: Terrain, onReady: () => void, onError: (rea
   function setTerrain(next: Terrain, nextTrack?: Comparison) {
     if (nextTrack) track = comparison(nextTrack);
     terrain = next;
+    streets.checked = next.showStreets;
     camera.setTerrain(next);
     // A rebuilt landscape can have another length: the slider follows it, the camera stays on the route.
     slider.max = String(routeEnd());

@@ -113,6 +113,40 @@ Use a project with an installed [reconstruction](../../decisions/0237-video2gpx-
 2. Seek rapidly between 00:50, 00:54.75, 00:57.25 and 04:05. Alternate between **LiDAR mit Straße** and **Variante A**. Record the displayed interval, time and camera alignment for each view.
 3. Switch to **Freiflug** and move sideways through a few metres. Look for an extra wall in front of the facade. Verify **Route** keeps **Variante A** and that a project without a reconstruction keeps its original controls.
 
+## Nearby streets
+
+Build the first five minutes of Amalfi. In **Freiflug**, look down at the terraces near the start. Toggle **Weitere OSM-Straßen** in both windowed and full-screen views. Record the same view twice and check that the camera and the light route axis stay put. Check for floating pavement or terrain covering the extra streets. Repeat with a landscape without laser coverage and confirm that the toggle is absent.
+
+### Repeatable comparisons
+
+Use the [Vietri views](../../../apps/video2gpx/scripts/vietri-views.json) on the first five minutes and the [Amalfi views](../../../apps/video2gpx/scripts/amalfi-views.json) on the entire ride. For another project set the camera in its own local frame. Coordinates are metres east, up and south from the route origin. Yaw and pitch are in radians, with zero looking north, positive yaw turning east and negative pitch looking down.
+
+From `apps/video2gpx` with Google Chrome installed, set `OUT` to the finished project's `out` folder. Build the landscape in the app first. Keep both runs on the same JSON snapshot.
+
+```sh
+pnpm build:world
+node scripts/world-check.mjs "$OUT/world/landscape-first-five.json" /tmp/vietri-off scripts/vietri-views.json --without-streets
+node scripts/world-check.mjs "$OUT/world/landscape-first-five.json" /tmp/vietri-on scripts/vietri-views.json
+node scripts/world-check.mjs "$OUT/world/landscape.json" /tmp/amalfi-on scripts/amalfi-views.json
+```
+
+The [check](../../../apps/video2gpx/scripts/world-check.mjs) renders one 960 × 600 JPEG per pose after Godot finishes loading the scene. Compare matching filenames. Inspect the inner shoulder in `vicolo`, the terrace between parallel roads in `tornante`, the road edge in `ground` and the longitudinal grade in `slope`. The output includes `cameras.json` and `streets.json`. Check that the enabled snapshot contains runs. A missing pavement hit at a street station or a folded footprint fails the check. Grades are ratios. Compare the station grade with `maxStripGrade` on the rendered mesh. `maxStripGradeChange` is the largest absolute difference of successive strip grades within one run. Edge residuals compare nominal edges to the lifted laser grid before the terrain cut. The optional bank error is the 90th percentile of absolute vertical differences in metres between the final terrain triangles and the source rails outside other pavements. Both diagnostics describe consistency with the input and cannot establish survey accuracy.
+
+Inspect `overlapM2` in `streets.json`. The two ride values are projected intersections with the extra roads, first for pavement and then with both shoulders included. `betweenStreets` sums pairwise pavement intersections among the extra roads, including junctions. `largest` identifies the top five pairs by their zero-based indices in that snapshot’s `streets` array. Use the `sp183` pose to check for parallel streets sharing the same terrace. Indices can change between builds.
+
+### Checking the height fit
+
+From `apps/video2gpx/research/route-shape-matching`, point `DEM` to the same local elevation cache used by the app. The [midpoint check](../../../apps/video2gpx/research/route-shape-matching/tools/check_street_profiles.py) rebuilds the street profiles before the common vertical correction. It verifies the plan axes against the saved landscape and samples the original LiDAR raster halfway between successive stations within each run.
+
+```sh
+.venv/bin/python -m tools.check_street_profiles --out "$OUT" --dem-dir "$DEM" --first-five
+.venv/bin/python -m tools.check_street_profiles --out "$OUT" --dem-dir "$DEM"
+```
+
+Compare the number of samples and missing measurements alongside the absolute height errors in metres. The largest error includes its local east/south position for inspection. These samples share the source raster with the profile fit. They cannot validate absolute elevation or prove which road a terrace belongs to.
+
+Run the [profile tests](../../../apps/video2gpx/research/route-shape-matching/tests/test_world_streets.py) in the route matching environment and the [mesh scenarios](../../../tests/features/video2gpx-streets.feature) in the root suite. Keep any external reference photos separate from project data, camera presets and test fixtures.
+
 ## Continuous fusion
 
 1. Choose **Mit Video** and **Fusion** in **3D Welt** on the prepared Amalfi project. At 00:54.75 switch between **Variante A**, **Fusion** and **LiDAR mit Straße**. Record any jump in camera or time.

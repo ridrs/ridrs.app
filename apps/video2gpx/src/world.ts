@@ -3,7 +3,7 @@
 // water, as the pipeline step `world-landscape` writes them, meshed for the Godot preview (ADR 0232).
 import { BAND, coastDistances, shapeCoast } from "./worldCoast";
 import { WaterMesh, type Offshore, type WaterTile } from "./worldWater";
-import { RoadMesh, centreLine, type RoadSample } from "./worldRoad";
+import { RoadMesh, centreLine, STREET_BANK, type RoadSample } from "./worldRoad";
 import { atDistance } from "./worldComparison";
 import type { EdgeLine } from "./worldEdges";
 import { horizonMeshes, type HorizonRing } from "./worldHorizon";
@@ -30,6 +30,10 @@ export interface WorldData {
   waterUnavailable?: boolean;
   route: [distance: number, x: number, z: number][];
   road?: RoadSample[];
+  // Independent OSM strips on laser terraces. Only the main road has a ride clock.
+  streets?: [x: number, height: number, z: number, halfWidth: number][][];
+  // Left and right laser relief relative to each street station on coarse grids.
+  streetBanks?: [left: number | null, right: number | null][][];
   // Terrain edges; the landscape step has none, the road mesh accepts them.
   edges?: EdgeLine[];
   // The gap between the road profile and the terrain that the tiles were lifted by.
@@ -65,7 +69,7 @@ export class Terrain {
   private tiles = new Map<string, WorldData["tiles"][number]>();
   private track: number[] = [];
 
-  constructor(readonly data: WorldData) {
+  constructor(readonly data: WorldData, readonly showStreets = true) {
     const { tiles, step, cells, route } = data;
     const stride = cells + 1, size = stride ** 2;
 
@@ -84,7 +88,7 @@ export class Terrain {
     const water = this.waterMesh = new WaterMesh(data, offshoreDistance);
     shapeCoast(data, water, coast, this.rendered, (x, z) => this.lidar(x, z));
     const surface = (x: number, z: number) => this.ground(x, z, false, true);
-    const road = this.road = new RoadMesh(data, water, surface);
+    const road = this.road = new RoadMesh(showStreets ? data : { ...data, streets: undefined }, water, surface);
     const base = tiles.length * size;
     const waterBase = base + road.positions.length/3;
     this.vertices = new Float32Array(3 * (waterBase + water.vertexCount));
@@ -223,6 +227,9 @@ export class Terrain {
     for (let i = start; i < count; i += 3) {
       const a = indices[i], b = indices[i + 1], c = indices[i + 2];
       if (Math.max(this.edges[a], this.edges[b], this.edges[c]) > 0.6) continue;
+      // A sliver along a clipped shoulder can have three points on the
+      // same rail. Its nearly zero projected area is no pavement normal.
+      if (this.water[a] === STREET_BANK || this.water[b] === STREET_BANK || this.water[c] === STREET_BANK) continue;
       const dx = v[3 * b] - v[3 * a], dy = v[3 * b + 1] - v[3 * a + 1], dz = v[3 * b + 2] - v[3 * a + 2];
       const ex = v[3 * c] - v[3 * a], ey = v[3 * c + 1] - v[3 * a + 1], ez = v[3 * c + 2] - v[3 * a + 2];
       const ny = dz * ex - dx * ez, sign = Math.sign(ny);

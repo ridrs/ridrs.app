@@ -4,7 +4,7 @@ import Delaunator from "delaunator";
 import { clipBank, type WaterMesh } from "./worldWater";
 import { Edges, FADE } from "./worldEdges";
 
-type ShapedPoint = GroundPoint & { wall?: number; shaped?: boolean; face?: boolean };
+type ShapedPoint = GroundPoint & { wall?: number; terrace?: boolean; shaped?: boolean; face?: boolean };
 import type { WorldData } from "./world";
 
 // Right-positive offset from the road axis to the GPX line and signed curvature in 1/m.
@@ -82,7 +82,12 @@ function section(route: WorldData["route"], road: RoadSample[], i: number) {
 }
 
 type Kind = RoadSample[4];
-type Section = ReturnType<typeof section>;
+type Banks = NonNullable<WorldData["streetBanks"]>[number];
+type Section = ReturnType<typeof section> & {
+  banks?: Banks[number];
+  leftMargin?: number;
+  rightMargin?: number;
+};
 type Segment = {
   a: Section;
   b: Section;
@@ -90,6 +95,7 @@ type Segment = {
   cut: Footprint;
   from: GroundPoint[];
   to: GroundPoint[];
+  sideRoad: boolean;
   startCap: boolean;
   endCap: boolean;
 };
@@ -99,9 +105,14 @@ type Grid = Map<string, Cell>;
 type Ground = (x: number, z: number) => number | null;
 const blend = 6;
 const shoulder = 0.55;
+// A laser terrace already has a bank. Preserve it beyond this distance
+// from the outer shoulder instead of flattening the entire hillside.
+const terraceBlend = 1.8;
+export const STREET_BANK = -1.25;
+export const STREET_PAVEMENT = -1.5;
+const bankReach = 2.5 * terraceBlend;
 
-// Cubic Hermite in plan, preserving every GPX station. The profile stays linear
-// between stations, just like the exported elevations.
+// Cubic Hermite in plan. The ride profile stays linear like the exported elevations.
 function between(a: Section, b: Section, t: number): Section {
   const u = 1 - t,
     length = Math.hypot(b.x - a.x, b.z - a.z);
@@ -112,7 +123,12 @@ function between(a: Section, b: Section, t: number): Section {
   const nx = mix(a.nx, b.nx),
     nz = mix(a.nz, b.nz),
     len = Math.hypot(nx, nz) || 1;
+  const relief = (side: number) => {
+    const p = a.banks?.[side], q = b.banks?.[side];
+    return p == null || q == null ? null : mix(p, q);
+  };
   return {
+    banks: a.banks && b.banks ? [relief(0), relief(1)] : undefined,
     distance: mix(a.distance, b.distance),
     x,
     z,
@@ -145,20 +161,22 @@ function rail(p: Section, d: number): GroundPoint {
 
 export function crossSection(p: Section) {
   return [
-    -p.left - shoulder,
+    -p.left - (p.leftMargin ?? shoulder),
     -p.left,
     Math.min(0, p.offset),
     Math.max(0, p.offset),
     p.right,
-    p.right + shoulder,
+    p.right + (p.rightMargin ?? shoulder),
   ].map((d) => rail(p, d));
 }
 
 // Every original station survives. Also sample the Hermite plan in bends
 // and keep a row inside even a single short structure interval.
-export function roadSections(data: WorldData) {
+export function roadSections(data: Pick<WorldData, "route" | "road">, street?: { banks?: Banks }) {
   const { route, road = [] } = data;
-  const stations = road.map((_, i) => section(route, road, i));
+  const stations: Section[] = road.map((_, i) => section(route, road, i));
+  const banks = street?.banks;
+  if (banks) stations.forEach((s, i) => { s.banks = banks[i]; });
   const path: { a: Section; b: Section; kind: Kind }[] = [];
   for (let i = 1; i < stations.length; i++) {
     const a = stations[i - 1],
@@ -173,10 +191,37 @@ export function roadSections(data: WorldData) {
     const after = next && next !== prev && road[i + 1]?.[4] !== next;
     const turn = Math.hypot(b.nx - a.nx, b.nz - a.nz);
     let n = Math.max(1, Math.ceil(turn / 0.1), Math.ceil(distance / 2), prev && next ? 2 : 1);
+    // Only secondary roads have a free vertical profile between samples.
+    // Harmonic mean slopes keep a monotone interval monotone and put a
+    // horizontal tangent at a crest. Never span a break in laser coverage.
+    let start = 0, end = 0;
+    if (street) {
+      const grade = (b.height - a.height) / distance;
+      const tangent = (p: Section | undefined, q: Section | undefined) => {
+        if (!p || !q || q.distance - p.distance > 25) return grade;
+        const slope = (q.height - p.height) / (q.distance - p.distance);
+        return slope * grade > 0 ? 2 * slope * grade / (slope + grade) : 0;
+      };
+      start = tangent(stations[i - 2], a) - grade;
+      end = tangent(b, stations[i + 1]) - grade;
+      // The middle control point of the derivative is grade - start - end.
+      // Keep that control inside the same grade budget as the laser fit.
+      const peak = -Math.sign(grade) * (start + end);
+      if (peak > 0) {
+        const scale = clamp((0.35 - Math.abs(grade)) / peak);
+        start *= scale;
+        end *= scale;
+      }
+      n = Math.max(n, Math.min(6, Math.ceil((Math.abs(start) + Math.abs(end)) / 0.04)));
+    }
     if (before || after) n = 2 * Math.max(2, Math.ceil(n / 2));
     let last = a;
     for (let j = 1; j <= n; j++) {
-      const row = j === n ? b : between(a, b, j / n);
+      const t = j / n;
+      const row = j === n ? b : between(a, b, t);
+      if (street && j < n) {
+        row.height += distance * t * (1 - t) * ((1 - t) * start - t * end);
+      }
       const kind = prev === next ? prev : before && j <= n / 2 ? prev : after && j > n / 2 ? next : 0;
       path.push({ a: last, b: row, kind });
       last = row;
@@ -189,6 +234,12 @@ export function roadSections(data: WorldData) {
   const limited = { left: new Set<Section>(), right: new Set<Section>() };
   function narrow(p: Section, side: "left" | "right", width: number) {
     const shift = side === "right" ? p.offset : -p.offset;
+    // On a very tight side street the inside verge alone can be wider
+    // than the remaining turn radius. Keep it inside the same safe sweep.
+    if (street && width < 0.4) {
+      const margin = side === "left" ? "leftMargin" : "rightMargin";
+      p[margin] = Math.min(p[margin] ?? shoulder, Math.max(0, width + shoulder - 0.4));
+    }
     const safe = Math.max(0.4, shift + 0.4, width);
     if (safe < p[side]) {
       p[side] = safe;
@@ -235,7 +286,20 @@ function bankAt(
   raw: number,
   level?: number,
   seamOnly = false,
-): GroundPoint {
+): ShapedPoint {
+  // Adjacent terraces can be metres apart vertically with only a narrow
+  // slope in between. A nearest-only choice introduces a step at the bisector.
+  // Blend short, inverse-distance influences. Weight by segment length so
+  // that extra tessellation in a tight bend does not amplify its influence.
+  let correction = 0, sum = 0, streetDistance = Infinity;
+  let bankDelta = 0, bankWeight = 0, bankMix = 0;
+  let streetSeam = false;
+  function support(d2: number, h: number, length: number) {
+    const d = Math.sqrt(d2);
+    const w = length * (1 - ease(d / terraceBlend)) / Math.max(d2, 1e-10);
+    correction += w * (h - raw);
+    sum += w;
+  }
   let nearest = seamOnly ? 1e-10 : Infinity,
     y = raw,
     edge = seamOnly ? Infinity : 100;
@@ -250,8 +314,30 @@ function bankAt(
       const u = x - p.x - t * dx,
         v = z - p.z - t * dz;
       const d2 = u * u + v * v;
+      if (seg.sideRoad && !seamOnly) {
+        streetDistance = Math.min(streetDistance, d2);
+        if (d2 < terraceBlend ** 2) support(d2, p.y + t * (q.y - p.y), Math.hypot(dx, dz));
+        if (a.banks && b.banks && d2 < bankReach ** 2 && level === undefined) {
+          // The two native samples sit on the outer rails. Across the rail
+          // fade back to the tile. Along it weight clamped ends less.
+          const side = i === 0 ? 0 : 1;
+          const h = a.banks[side], k = b.banks[side];
+          const len = Math.hypot(dx, dz);
+          if (h !== null && k !== null && len > 0) {
+            const across = (i === 0 ? -1 : 1) * (v * dx - u * dz) / len;
+            const along = (u * dx + v * dz) / len;
+            const falloff = across > terraceBlend ? bankReach - terraceBlend : terraceBlend;
+            const fade = 1 - ease(Math.hypot((across - terraceBlend) / falloff, along / terraceBlend));
+            bankDelta += fade * len * ((1 - t) * h + t * k);
+            bankWeight += fade * len;
+            bankMix = Math.max(bankMix, fade);
+          }
+        }
+        continue;
+      }
       if (d2 >= nearest) continue;
       nearest = d2;
+      streetSeam = seg.sideRoad;
       const dist = Math.sqrt(d2);
       const reach =
         i === 0 ? a.leftReach + t * (b.leftReach - a.leftReach) : a.rightReach + t * (b.rightReach - a.rightReach);
@@ -276,8 +362,14 @@ function bankAt(
         const u = x - p.x - t * dx,
           v = z - p.z - t * dz;
         const d2 = u * u + v * v;
+        if (seg.sideRoad && !seamOnly) {
+          streetDistance = Math.min(streetDistance, d2);
+          if (d2 < terraceBlend ** 2) support(d2, p.y + t * (q.y - p.y), Math.hypot(dx, dz));
+          continue;
+        }
         if (d2 >= nearest) continue;
         nearest = d2;
+        streetSeam = seg.sideRoad;
         const dist = Math.sqrt(d2);
         const weight = level === undefined || dist < 0.002 ? 1 : ease(Math.abs(raw - level) / 0.5);
         y = raw + (p.y + t * (q.y - p.y) - raw) * (1 - ease(dist / blend)) * weight;
@@ -285,18 +377,59 @@ function bankAt(
       }
     }
   }
-  return { x, z, y, edge };
+  if (bankWeight > 0) {
+    y += ease(Math.sqrt(nearest) / (blend - shoulder)) * bankMix * bankDelta / bankWeight;
+  }
+  if (sum > 0 && nearest > 1e-10) {
+    const dry = level === undefined || streetDistance < .002 ** 2 ? 1 : ease(Math.abs(raw - level) / .5);
+    const weight = dry * ease(Math.sqrt(nearest) / .5);
+    y += weight * (correction + sum * (raw - y)) / (1 + sum);
+  }
+  if (streetDistance < Infinity) edge = Math.min(edge, shoulder + Math.sqrt(streetDistance));
+  const terrace = seamOnly ? streetSeam : streetDistance <= (terraceBlend + 0.005) ** 2 && streetDistance < nearest;
+  return { x, z, y, edge, terrace };
+}
+
+export function streetSections(street: NonNullable<WorldData["streets"]>[number], banks?: Banks) {
+  let distance = 0;
+  const route: WorldData["route"] = [];
+  const road: RoadSample[] = [];
+  for (const [x, y, z, halfWidth] of street) {
+    const prev = route.at(-1);
+    if (prev) distance += Math.hypot(x - prev[1], z - prev[2]);
+    route.push([distance, x, z]);
+    road.push([y, 0, halfWidth, 0, 0]);
+  }
+  return roadSections({ route, road }, { banks });
 }
 
 function corridor(data: WorldData, water: WaterMesh, ground: Ground, edges: Edges) {
   const { step } = data;
   const grid: Grid = new Map();
   const path = roadSections(data);
+  const mainCount = path.length;
+  // Cut all strips out of the same terrain. Each run has its own end caps and
+  // normals, so neither a junction nor a laser gap creates a connecting chord.
+  for (const [i, street] of (data.streets ?? []).entries()) {
+    for (const segment of streetSections(street, data.streetBanks?.[i])) path.push(segment);
+  }
   const rows = new Map<Section, GroundPoint[]>();
   function pavement(p: Section) {
     let row = rows.get(p);
     if (!row) {
       row = crossSection(p);
+      if (p.banks) {
+        // Work in residuals against the coarse grid. Spreading the absolute
+        // rail height outwards would flatten the slope a second time.
+        const delta = (d: number, h: number | null) => {
+          if (h === null) return null;
+          const { x, z } = rail(p, d);
+          const base = ground(x, z);
+          return base === null ? null : p.height + h - base;
+        };
+        const distance = shoulder + terraceBlend;
+        p.banks = [delta(-p.left - distance, p.banks[0]), delta(p.right + distance, p.banks[1])];
+      }
       rows.set(p, row);
     }
     return row;
@@ -306,12 +439,14 @@ function corridor(data: WorldData, water: WaterMesh, ground: Ground, edges: Edge
     const from = pavement(a),
       to = pavement(b);
     const cut = footprint(from[0], from[5], to[0], to[5]);
-    const segment = { a, b, kind, cut, from, to, startCap: path[i - 1]?.b !== a, endCap: path[i + 1]?.a !== b };
+    const sideRoad = i >= mainCount;
+    const segment = { a, b, kind, cut, from, to, sideRoad, startCap: path[i - 1]?.b !== a, endCap: path[i + 1]?.a !== b };
     segments.push(segment);
-    const x0 = Math.floor((cut.minX - blend) / step) * step,
-      z0 = Math.floor((cut.minZ - blend) / step) * step;
-    for (let x = x0; x <= cut.maxX + blend; x += step) {
-      for (let z = z0; z <= cut.maxZ + blend; z += step) {
+    const reach = sideRoad ? (a.banks ? bankReach : terraceBlend) : blend;
+    const x0 = Math.floor((cut.minX - reach) / step) * step,
+      z0 = Math.floor((cut.minZ - reach) / step) * step;
+    for (let x = x0; x <= cut.maxX + reach; x += step) {
+      for (let z = z0; z <= cut.maxZ + reach; z += step) {
         const key = x + "," + z;
         let cell = grid.get(key);
         if (!cell) {
@@ -365,8 +500,11 @@ function corridor(data: WorldData, water: WaterMesh, ground: Ground, edges: Edge
     const { a, b, from, to } = seg;
     for (const i of [0, 5]) {
       line(from[i], to[i]);
-      for (const f of [0.45, 1]) {
-        const at = (p: Section) => rail(p, i === 0 ? -p.left - f * p.leftReach : p.right + f * p.rightReach);
+      for (const f of a.banks ? [0.45, 1, bankReach / terraceBlend] : [0.45, 1]) {
+        const at = (p: Section) => {
+          const reach = seg.sideRoad ? shoulder + f * terraceBlend : f * (i === 0 ? p.leftReach : p.rightReach);
+          return rail(p, i === 0 ? -p.left - reach : p.right + reach);
+        };
         line(at(a), at(b));
       }
     }
@@ -473,18 +611,21 @@ export class RoadMesh {
   private pavement = new Map<string, Range[]>();
   private relief = new Map<string, Range[]>();
   private strips: Range[] = [];
+  private streetVertices: Range[] = [];
   // Vertices whose height a terrain edge changed, and the duplicated
   // vertices of wall faces. Their lighting follows the mesh, not the raster.
   readonly shaped: number[] = [];
   private faces: number[] = [];
+  private terraces: number[] = [];
 
-  private vertex(p: GroundPoint & { shaped?: boolean; face?: boolean }) {
+  private vertex(p: ShapedPoint) {
     if (p.index === undefined) {
       p.index = this.edges.length;
       this.positions.push(p.x, p.y, p.z);
       this.edges.push(p.edge);
       if (p.shaped || p.face) this.shaped.push(p.index);
       if (p.face) this.faces.push(p.index);
+      if (p.terrace) this.terraces.push(p.index);
     }
     return p.index;
   }
@@ -620,6 +761,7 @@ export class RoadMesh {
             if (onEdge.edge !== Infinity) {
               p.y = onEdge.y;
               p.edge = onEdge.edge;
+              p.terrace = onEdge.terrace;
             }
           }
           for (let j = 2; j < poly.length; j++) this.faceOrGround(poly[0], poly[j - 1], poly[j]);
@@ -721,7 +863,13 @@ export class RoadMesh {
           }
         }
       };
+      const offset = this.edges.length;
       strip(from, to, this.pavement);
+      if (seg.sideRoad) {
+        const last = this.streetVertices.at(-1);
+        if (last && last.offset + last.count === offset) last.count = this.edges.length - last.offset;
+        else this.streetVertices.push({ offset, count: this.edges.length - offset });
+      }
       if (kind && !overWater.has(seg)) strip(relief.get(a)!, relief.get(b)!, this.relief);
       if (!overWater.has(seg)) this.shoreFill(water, cut, kind ? relief.get(a)! : from, kind ? relief.get(b)! : to);
       batch.count = this.indices.length - batch.offset;
@@ -742,8 +890,14 @@ export class RoadMesh {
     // A wall face uses the solid, unblended shading of a dry bank.
     for (const i of this.faces) water[base + i] = -2;
     this.faces.length = 0;
+    for (const i of this.terraces) water[base + i] = STREET_BANK;
+    this.terraces.length = 0;
+    // UV2.y between ordinary dry land (-1) and banks (<= -2). Pavement
+    // rows have dedicated vertices, so this tag is constant per triangle.
+    for (const { offset, count } of this.streetVertices) water.fill(STREET_PAVEMENT, base + offset, base + offset + count);
+    this.streetVertices.length = 0;
     for (let i = 0; i < this.shaped.length; i++) this.shaped[i] += base;
-    // Negative values below -1 identify dry bank vertices by height above local water.
+    // Dry bank vertices carry height above local water.
     for (const [start, end, level] of this.banks) {
       for (let i = start; i < end; i++) water[base + i] = -2 - Math.max(0, this.positions[3 * i + 1] - level);
     }

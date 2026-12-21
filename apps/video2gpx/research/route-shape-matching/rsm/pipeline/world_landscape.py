@@ -34,7 +34,7 @@ import shapely as sh
 from pyproj import Transformer
 from scipy.ndimage import gaussian_filter1d, median_filter
 
-from . import camera_path, dem, demsrc, export, lidar, offset, road_axis, world_water
+from . import camera_path, dem, demsrc, export, lidar, offset, road_axis, world_streets, world_water
 from .common import jload
 from .routeterrain import M_PER_DEG, haversine_arc, to_metres
 
@@ -188,6 +188,28 @@ def cross_sections(directory, lat, lon, normal):
         return sample_lidar(lats, lons, mase, multi, laser, {})
     finally:
         multi.close()
+
+
+def local_laser(directory, lat, lon):
+    """Query the native DTM in local east/south coordinates without fallback."""
+    east_scale = M_PER_DEG * math.cos(math.radians(lat))
+
+    def laser(x, z):
+        lats, lons = lat - z / M_PER_DEG, lon + x / east_scale
+        mase, multi, sources_laser, _ = sources(directory, lats.ravel(), lons.ravel())
+        try:
+            # The tile sampler expects a grid, including for a single row.
+            return sample_lidar(np.atleast_2d(lats), np.atleast_2d(lons), mase, multi,
+                                sources_laser, {}).reshape(lats.shape)
+        finally:
+            multi.close()
+
+    return laser
+
+
+def street_banks(data, directory, lat, lon):
+    """Recover relief lost when the corridor grid is coarser than two metres."""
+    return world_streets.bank_offsets(data['streets'], local_laser(directory, lat, lon))
 
 
 def half_width(scans, mapped, structure):
@@ -478,6 +500,12 @@ def lift_tiles(data):
             tile["bank"] = [v for pair in zip(at, moved.tolist()) for v in pair]
         lifted.append(add[np.isfinite(h)])
     lifted = np.concatenate(lifted) if lifted else np.zeros(0)
+    # The laser terraces share the same vertical datum correction as the surrounding tiles.
+    for street in data.get("streets", []):
+        x, y, z, _ = np.asarray(street).T
+        correction = world_streets.street_lift(x, y, z, raised.lift(x, z, y))
+        for point, height in zip(street, y + correction):
+            point[1] = round(float(height), 3)
     gap = raised.gap
     return dict(sigma=GAP_SIGMA, full=LIFT_FULL, fade=LIFT_FADE, shore=LIFT_SHORE,
                 gapMedian=round(float(np.median(gap)), 3), gapRange=[round(float(gap.min()), 3), round(float(gap.max()), 3)],
@@ -755,6 +783,18 @@ def project(out, directory, *, first_five=False, with_horizon=True):
     if hz is not None:
         data["blend"] = align_fallback(data, hz)
     add_road(data, out, directory, lat, lon, first_five)
+    try:
+        data["streets"] = world_streets.profiles(data, out, directory, lat[0], lon[0], cross_sections, PAD_M)
+        if data["streets"]:
+            data["sources"].append(world_streets.CREDIT)
+    except (OSError, KeyError, ValueError, RuntimeError, sh.errors.GEOSException) as error:
+        logging.warning("Street geometry unavailable: %s", error)
+        data["streets"] = []
+    if data["streets"] and data["step"] > 2:
+        try:
+            data["streetBanks"] = street_banks(data, directory, lat[0], lon[0])
+        except (OSError, KeyError, ValueError, RuntimeError) as error:
+            logging.warning("Street banks unavailable: %s", error)
     data["lift"] = lift_tiles(data)
     try:
         data["video"] = video_track(out, data, lat, lon, first_five)

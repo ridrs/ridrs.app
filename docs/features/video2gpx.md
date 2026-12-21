@@ -50,6 +50,10 @@ The **Analyse** stage shows why a weak stretch is weak:
 
 Open an existing landscape in **3D Welt** and fly along the shore in **Freiflug**. The [coastal preview](../decisions/0245-video2gpx-coast.md) reduces height jumps where laser coverage ends. Flat low ground fades into wet gravel, steep banks show rock and shallow water lightens near shore. Beach width and water colour are visual estimates. The saved elevations and GPX are unchanged.
 
+## Checking nearby streets
+
+In **3D Welt**, build the landscape or choose **Neu aufbauen** for an older preview. In **Route** or **Freiflug**, toggle **Weitere OSM-Straßen** to compare the same view. The extra roads follow [local LiDAR terraces](../decisions/0243-video2gpx-streets.md). The light centre line marks the ride. Junctions are approximate and the extra roads omit bridges, tunnels and gaps in coverage.
+
 ## Checking the camera against the video
 
 After building the landscape in **3D Welt**, select **Kamerabahn berechnen**. The app tracks details across frames and fits the camera to the route. It can follow a different line through a bend from the mapped road. **Mit Video** uses the individual frame poses and indicates local estimates and transitions. The distance slider and GPX use the registered path at four samples per second. Old recordings and imported fits can still use **Einzelbilder präzisieren**.

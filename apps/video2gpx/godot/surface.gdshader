@@ -5,6 +5,7 @@ render_mode unshaded, cull_disabled, fog_disabled;
 varying vec3 relative;
 varying vec3 normal_slope;
 varying vec2 world;
+varying float terrace;
 
 float hash(vec2 p) {
   vec3 q = fract(vec3(p.xyx)*vec3(0.1031,0.1030,0.0973));
@@ -19,6 +20,7 @@ float noise(vec2 p) {
 }
 void vertex() {
   world = VERTEX.xz;
+  terrace = abs(UV2.y + 1.25) < 0.01 ? 1.0 : 0.0;
   relative = VERTEX - CAMERA_POSITION_WORLD;
   normal_slope = vec3(UV.x, 1.0, UV.y);
 }
@@ -38,6 +40,13 @@ void fragment() {
   // smoothed: without this a face between two terrain edges shows grass stripes.
   float steep = edge > 0.45 ? 1.0 - smoothstep(0.3, 0.55, face.y) : 0.0;
   n = normalize(mix(n, face, max(bank, steep)*0.87));
+  // A narrow cut in the laser terrain has very uneven triangle sizes.
+  // Keep the large-scale slope continuous across its triangulation.
+  if (terrace > 0.0) {
+    vec3 hill = normalize(normal_slope);
+    n = normalize(mix(n, hill, 0.67 * terrace));
+    steep = mix(steep, 1.0 - smoothstep(0.35, 0.78, n.y), terrace);
+  }
   float sun = max(dot(n, normalize(vec3(-0.65, 0.76, 0.42))), 0.0);
   vec3 ground = mix(vec3(0.65, 0.61, 0.52), vec3(0.48, 0.63, 0.41), smoothstep(0.57, 0.97, n.y));
   ground = mix(ground, vec3(0.6, 0.56, 0.48), steep);
@@ -79,7 +88,16 @@ void fragment() {
   float hatch_detail = 1.0 - smoothstep(0.08, 0.6, footprint_r);
   float hatch = smoothstep(0.42, 0.5, abs(fract((world.x + world.y) / 1.4) - 0.5)) * hatch_detail;
   float near_edge = smoothstep(-1.2, -0.2, edge);
-  asphalt = mix(asphalt, vec3(0.47, 0.47, 0.46), hatch * mix(0.35, 0.9, near_edge));
+  if (abs(shore + 1.5) < 0.01) {
+    // Nearby OSM streets have no surveyed lane paint. Keep the aggregate
+    // anchored in metres and filter it out before it shimmers at distance.
+    float grain = (noise(world * 4.0) - 0.5) * (1.0 - smoothstep(0.045, 0.22, footprint_r));
+    float wear = noise(world * 0.27) - 0.5;
+    asphalt = vec3(0.425, 0.421, 0.412) + vec3(0.055 * wear + 0.07 * grain);
+    asphalt = mix(asphalt, verge, 0.32 * smoothstep(-0.45 - aa, aa, edge));
+  } else {
+    asphalt = mix(asphalt, vec3(0.47, 0.47, 0.46), hatch * mix(0.35, 0.9, near_edge));
+  }
   vec3 road = mix(asphalt, verge, smoothstep(-aa, aa, edge));
   ground = mix(road, ground, smoothstep(0.45 - aa, 0.7 + aa, edge));
   vec3 lit = ground * (vec3(0.37, 0.43, 0.54) + sun * vec3(0.82, 0.77, 0.62));

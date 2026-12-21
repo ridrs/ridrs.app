@@ -39,6 +39,10 @@ function details(terrain: Terrain, firstFive: boolean) {
       `mit reiner Interpolation ${percentage(check.baselineWithinPixel / check.controlPoints)}. ` +
       `Von ${check.frames.toLocaleString("de-DE")} Bildern sind ${check.interpolated.toLocaleString("de-DE")} interpoliert und ${check.unmatched.toLocaleString("de-DE")} ohne Zuordnung.`),
     el("p", { class: "help" }, "Straße vorläufig: Die Mittellinie (helle Linie) ist kartiert und recht sicher. Die Breite ist geschätzt, die Schraffur markiert das."),
+    el("p", { class: "help" }, data.streets?.length
+      ? "Weitere OSM-Straßen folgen den LiDAR-Terrassen. Breiten und Anschlüsse sind geschätzt. Brücken, Tunnel und Abschnitte ohne ausreichende Messdaten fehlen."
+      : data.streets ? "Keine weiteren Straßen mit passendem LiDAR-Profil gefunden."
+      : "Für weitere OSM-Straßen die Landschaft neu aufbauen."),
     data.blend && !!data.blend.cells && el("p", { class: "help" },
       `${data.blend.cells.toLocaleString("de-DE")} Geländezellen ohne LiDAR an das LiDAR angeglichen, im Median um ${m(data.blend.medianM)}.`),
     lift && el("p", { class: "help" },
