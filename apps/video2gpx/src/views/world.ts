@@ -10,6 +10,7 @@ import { icon } from "../ui/icons";
 import { el } from "../util";
 import { Terrain, landscape, type WorldData } from "../world";
 import { cameraLabel } from "../worldComparison";
+import { fusionSources, hybridManifest, type HybridSource } from "../worldHybrid";
 import { worldViewer } from "../worldViewer";
 
 const m = (v: number) => v.toLocaleString("de-DE", { maximumFractionDigits: 1 }) + " m";
@@ -106,7 +107,7 @@ export function mountWorld(main: HTMLElement, load: Api["worldLandscape"] = (id,
     info.replaceChildren();
   }
 
-  function show(data: WorldData) {
+  function show(data: WorldData, hybrid?: HybridSource) {
     const token = generation;
     try {
       const terrain = new Terrain(landscape(data));
@@ -122,7 +123,7 @@ export function mountWorld(main: HTMLElement, load: Api["worldLandscape"] = (id,
             const preview = other ? null : await api.worldVideo(app.id).catch(() => null);
             return api.mediaUrl(preview ?? await api.videoPlayback(app.id, other ?? path, app.probe?.codec ?? ""));
           } } : undefined;
-        viewer = worldViewer(terrain, update, e => fail(e, token), undefined, source);
+        viewer = worldViewer(terrain, update, e => fail(e, token), undefined, source, hybrid);
         output.replaceChildren(viewer.host);
       }
       info.replaceChildren(details(terrain, firstFive.checked));
@@ -152,8 +153,23 @@ export function mountWorld(main: HTMLElement, load: Api["worldLandscape"] = (id,
       }
       if (token !== generation) return;
       if (!data) { empty("Baue die Landschaft für die Geländeansicht auf."); return; }
+      let hybrid: HybridSource | undefined;
+      if (data.video && !viewer) {
+        try {
+          const index = await api.worldHybrid(id, null);
+          if (index.byteLength) {
+            const ride = hybridManifest(JSON.parse(new TextDecoder().decode(index)), id);
+            const { error, ...sources } = await fusionSources(ride, (part, key) => api.worldHybrid(id, part, key));
+            hybrid = { ride, read: part => api.worldHybrid(id, part), ...sources };
+            if (error && token === generation) message.replaceChildren(banner("bad", error));
+          }
+        } catch (e) {
+          if (token === generation) message.replaceChildren(banner("bad", "Variante A konnte nicht geladen werden. " + String(e)));
+        }
+        if (token !== generation) return;
+      }
       saved = data;
-      show(data);
+      show(data, hybrid);
     } catch (e) {
       if (token !== generation) return;
       message.replaceChildren(banner("bad", String(e instanceof Error ? e.message : e),

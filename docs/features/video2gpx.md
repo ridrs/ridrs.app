@@ -50,6 +50,12 @@ The **Analyse** stage shows why a weak stretch is weak:
 
 After building the landscape in **3D Welt**, select **Kamerabahn berechnen**. The app tracks details across frames and fits the camera to the route. It can follow a different line through a bend from the mapped road. **Mit Video** uses the individual frame poses and indicates local estimates and transitions. The distance slider and GPX use the registered path at four samples per second. Old recordings and imported fits can still use **Einzelbilder präzisieren**.
 
+Projects with an installed [reconstruction](../decisions/0237-video2gpx-hybrid.md) also offer **Variante A**. Scrub or play the recording alongside the reconstructed surface. Toggle **Bisherige Landschaft anzeigen** to inspect the saved landscape from the same camera. Switch to **Freiflug** to inspect the current interval from the side. **Route** returns to the ordinary landscape.
+
+For projects with the [combined landscape](../decisions/0244-video2gpx-fusion.md) installed, select **Fusion** in **3D Welt**. Compare the road, retaining walls and slopes with **Variante A** or toggle **Bisherige Landschaft anzeigen** without changing the video time. **Freiflug** then keeps the whole fused corridor. The height refinements are local to the preview. The GPX stays unchanged.
+
+With the second reconstruction installed, choose **Fusion 2**. Toggle **Erste Fusion anzeigen** to compare the two revisions from the same camera. This also works in **Freiflug**. Both revisions use the same video clock.
+
 See the [camera setup](../../apps/video2gpx/research/route-shape-matching/PIPELINE_CLI.md#refined-camera-path) and the [projection checks](../testing/manual-checks/video2gpx-camera.md).
 
 ## Checking elevation

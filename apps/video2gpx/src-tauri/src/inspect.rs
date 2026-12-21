@@ -318,3 +318,62 @@ pub fn world_video(ctx: &Ctx, project: &str) -> Result<Option<String>, String> {
     let p = ctx.project_dir(project)?.join("preview.mp4");
     Ok(p.is_file().then(|| p.to_string_lossy().into_owned()))
 }
+
+/// Read the optional preview indices and numbered meshes from known project folders.
+/// Return raw bytes so that a mesh never expands into millions of JSON numbers.
+pub fn world_hybrid(ctx: &Ctx, project: &str, part: Option<u8>, revision: Option<&str>) -> Result<Vec<u8>, String> {
+    use std::io::Read;
+    let base = ctx.project_dir(project)?;
+    let (folder, count) = match revision {
+        None => ("out/world/hybrid-a", 20),
+        Some("fusion") => ("out/world/fusion", 64),
+        Some("fusion-2") => ("out/world/fusion-2", 64),
+        _ => return Err("Unbekannte Vorschau".into()),
+    };
+    let dir = base.join(folder);
+    let (name, limit) = match part {
+        None => ("manifest.json".to_string(), 8 << 20),
+        Some(i) if i < count => (format!("part{i}.bin"), 24 << 20),
+        _ => return Err("Ungültiger Abschnitt".into()),
+    };
+    let path = dir.join(name);
+    if part.is_none() && !path.exists() { return Ok(Vec::new()); }
+    let root = base.canonicalize().map_err(|e| e.to_string())?;
+    let file = path.canonicalize().map_err(|e| e.to_string())?;
+    if !file.starts_with(root.join(folder)) || !file.is_file() {
+        return Err("Ungültige Projektdatei".into());
+    }
+    let mut bytes = Vec::new();
+    std::fs::File::open(file).and_then(|f| f.take(limit + 1).read_to_end(&mut bytes)).map_err(|e| e.to_string())?;
+    if bytes.is_empty() || bytes.len() as u64 > limit { return Err("Ungültige Dateigröße".into()); }
+    Ok(bytes)
+}
+
+#[cfg(test)]
+mod hybrid_tests {
+    use super::*;
+    #[test]
+    fn only_reads_published_parts_inside_project() {
+        let path = std::env::temp_dir().join(format!("v2g-mesh-test-{}", std::process::id()));
+        std::fs::create_dir(&path).unwrap();
+        let ctx = Ctx::new(path.clone(), std::sync::Arc::new(|_, _| {}));
+        let dir = ctx.project_dir("ride").unwrap().join("out/world/hybrid-a");
+        assert!(world_hybrid(&ctx, "ride", None, None).unwrap().is_empty());
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("part0.bin"), [1, 2, 3]).unwrap();
+        assert_eq!(world_hybrid(&ctx, "ride", Some(0), None).unwrap(), vec![1, 2, 3]);
+        assert!(world_hybrid(&ctx, "ride", Some(20), None).is_err());
+        let fusion = ctx.project_dir("ride").unwrap().join("out/world/fusion");
+        std::fs::create_dir_all(&fusion).unwrap();
+        std::fs::write(fusion.join("part0.bin"), [4, 5, 6]).unwrap();
+        assert_eq!(world_hybrid(&ctx, "ride", Some(0), Some("fusion")).unwrap(), vec![4, 5, 6]);
+        assert!(world_hybrid(&ctx, "ride", Some(64), Some("fusion")).is_err());
+        assert!(world_hybrid(&ctx, "../ride", Some(0), None).is_err());
+        let second = ctx.project_dir("ride").unwrap().join("out/world/fusion-2");
+        std::fs::create_dir_all(&second).unwrap();
+        std::fs::write(second.join("part0.bin"), [7, 8, 9]).unwrap();
+        assert_eq!(world_hybrid(&ctx, "ride", Some(0), Some("fusion-2")).unwrap(), vec![7, 8, 9]);
+        assert!(world_hybrid(&ctx, "ride", Some(0), Some("../fusion")).is_err());
+        std::fs::remove_dir_all(path).unwrap();
+    }
+}

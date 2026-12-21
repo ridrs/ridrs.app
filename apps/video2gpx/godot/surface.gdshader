@@ -61,7 +61,10 @@ void fragment() {
   vec3 road = mix(asphalt, verge, smoothstep(-aa, aa, edge));
   ground = mix(road, ground, smoothstep(0.45 - aa, 0.7 + aa, edge));
   vec3 lit = ground * (vec3(0.37, 0.43, 0.54) + sun * vec3(0.82, 0.77, 0.62));
-  if (edge < -90.0) {
+  if (edge < -120.0) {
+    // Measured colours already include illumination. UV stores red/green, UV2.y blue.
+    lit = vec3(UV, shore);
+  } else if (edge < -90.0) {
     // Separate meshes use UV2 for material and shade (worldDbgt.ts).
     vec3 color = vec3(0.69, 0.64, 0.55);
     if (edge < -107.5) color = vec3(0.97, 0.95, 0.84);

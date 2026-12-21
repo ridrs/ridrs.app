@@ -233,11 +233,13 @@ How the decisions fit together, phase by phase and workstream by workstream: [ho
 | 0235 | [Localise individual source frames between F5 anchors](0235-video2gpx-frame-poses.md) | partly superseded by [0236](0236-video2gpx-visual-odometry.md) |
 | 0235 | [Localise individual source frames between F5 anchors](0235-video2gpx-frame-poses.md) | proposed |
 | 0236 | [Reconstruct the camera from image tracks and the matched road](0236-video2gpx-visual-odometry.md) | proposed |
+| 0237 | [Inspect time-indexed reconstruction meshes in Video2GPX](0237-video2gpx-hybrid.md) | proposed |
 | 0238 | [Share training search across the three entry points](0238-shared-training-search.md) | proposed |
 | 0239 | [Choose inclusive ranges in the global training search](0239-training-search-ranges.md) | proposed |
 | 0240 | [Identify the search catalogue and compare workout intensity](0240-search-preview-intensity.md) | proposed |
 | 0241 | [Search within Ride and Training](0241-inline-catalogue-search.md) | proposed |
 | 0242 | [Read past rides from the calendar on demand](0242-calendar-ride-analysis.md) | proposed |
+| 0244 | [Preview a continuous road and terrain fusion in Video2GPX](0244-video2gpx-fusion.md) | proposed |
 | 0255 | [Make catalogue filters visible and reversible](0255-visible-catalogue-filters.md) | proposed |
 | 0256 | [Check video ranges before reuse and select the Mac renderer by capability](0256-verified-video-ranges-and-native-playback.md) | proposed |
 | 0257 | [Cancel pending requests and isolate native jobs across restarts](0257-cancellation-and-late-replies.md) | proposed |

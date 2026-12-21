@@ -434,6 +434,7 @@ export function createMockApi(): Api {
     profileLoad: async (_p, recompute) => { await wait(frozen ? 0 : recompute ? 700 : 300); const r = EL.load(!!recompute); if (r.ready && demFiles.length === 0) demFiles.push({ name: DEM_TILE, sea: false, bytes: 43_277_344, path: "/app/dem/x.tif" }); return r; },
     profileDecide: async () => ({ready:false, reason:"error", error:"Speichern erfordert die Desktop-App."}),
     profileDiag: async () => { await wait(frozen ? 0 : 200); return EL.diag(); },
+    worldHybrid: async () => new ArrayBuffer(0),
     worldVideo: async () => null,
     worldCamera: async () => { throw new Error("Die Kamerabahn kann nur in der Desktop-App berechnet werden."); },
     worldCameraCancel: async () => {},

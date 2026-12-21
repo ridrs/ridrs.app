@@ -68,6 +68,7 @@ export function createTauriApi(): Api {
     profileDecide: (project, edit) => invoke("profile_decide", { project, edit }),
     profileDiag: (project) => invoke("profile_diag", { project }),
     inspectSeries: (project) => invoke("inspect_series", { project }),
+    worldHybrid: (project, part, revision) => invoke("world_hybrid", { project, part, revision }),
     worldVideo: (project) => invoke("world_video", { project }),
     worldCamera: async (project, firstFive, frames, progress) => {
       const stop = await listen<{ project: string; phase: string; current: number; total: number }>("camera-progress", ({ payload }) => {

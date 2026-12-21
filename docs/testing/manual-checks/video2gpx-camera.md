@@ -104,3 +104,19 @@ For a separate world check, compare all 1,083 common Amalfi anchor times from 29
 At 208 s, the station was 1,502.99 m against 1,503.72 m in the manual reference and 1,506.80 m in the earlier automatic fit. Check lateral alignment and camera angles against independent geometry before texturing a surface.
 
 On the reverse clip the camera stage including frame localisation took about 160 s for a fresh F5 run and 9.9 s with visual odometry. The respective user plus system CPU times were 288 s and 22 s. No precomputed path or segmentation was used to initialise either run. These are individual local runs with different background load. The 300 s Amalfi pass took 155 s with other tests running. No complete cold F5 time was measured for this longer example.
+
+## Variant A in the 3D world
+
+Use a project with an installed [reconstruction](../../decisions/0237-video2gpx-hybrid.md). The [headless scenarios](../../../tests/features/video2gpx-hybrid.feature) check the index, decoding and out-of-order transfers.
+
+1. Select **Variante A** on the Amalfi project. Check 00:29 and 05:29, and play across 00:44 and 04:59. Record missing surfaces, jumps or late transfers.
+2. Seek rapidly between 00:50, 00:54.75, 00:57.25 and 04:05. Toggle **Bisherige Landschaft anzeigen**. Record the displayed interval, time and camera alignment for each view.
+3. Switch to **Freiflug** and move sideways through a few metres. Look for an extra wall in front of the facade. Verify **Route** restores the saved landscape and that a project without a reconstruction keeps its original controls.
+
+## Continuous fusion
+
+1. Open **3D Welt → Fusion** on the prepared Amalfi project. At 00:54.75 switch between **Variante A**, **Fusion** and **Bisherige Landschaft anzeigen**. Record any jump in camera or time.
+2. Follow the deck and both parapets around 01:14 and inspect the road at 05:00.10. Check the right wall at 04:30.25 in **Freiflug**. Look for an extra pavement, clipping, detached bases and missing road edges.
+3. Scrub across the entire 00:29–05:29 range. Play across 00:44 and check that the fusion keeps the same scene. A project with only Variant A must keep the original controls.
+4. With both revisions present, choose **Fusion 2** and toggle **Erste Fusion anzeigen** at 02:45 and 03:41. Inspect the low wall on the outside of the bend. Switch to **Freiflug**, move sideways and toggle again. The camera must remain still.
+5. Check that removing the second preview from a test fixture leaves **Fusion** and **Variante A** usable. A mismatched second manifest must leave the first one readable.
