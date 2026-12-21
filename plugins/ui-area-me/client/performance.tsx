@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { DEFAULT_PROVIDER } from '@ridrs/contracts';
-import { localizeNumber, type UiContext } from '@ridrs/ui-sdk';
-import { useLanguage, useMessages } from '@ridrs/ui-sdk/react';
+import type { UiContext } from '@ridrs/ui-sdk';
+import { useMessages } from '@ridrs/ui-sdk/react';
 import { heartRateZonesForLthr, recognizeZones } from '@ridrs/workout';
 import { NumberField } from './fields.tsx';
 import { messages } from './i18n/index.ts';
-import { NOT_SET } from './parts.tsx';
 import type { AthleteProfileAccess, ProfileChange } from './profile.ts';
 
 /** Where the first step of an unset value starts from: a place on the scale, never an estimate. */
@@ -38,7 +37,7 @@ export function lthrFollow(access: AthleteProfileAccess): {
 
 /**
  * The performance values in the editor (ADR 0142), one row of plain fields: FTP, weight, LTHR and
- * maximum heart rate, W/kg calculated beside them. Under the row, only once something changed, what
+ * maximum heart rate; W/kg only on Me. Under the row, only once something changed, what
  * saving changes: power zones keep their % FTP, heart rate zones follow a new LTHR, the maximum heart
  * rate changes no zones.
  */
@@ -50,15 +49,9 @@ export function PerformanceFields({
   readonly access: AthleteProfileAccess;
 }) {
   const text = useMessages(ctx, messages);
-  const language = useLanguage(ctx);
   const { profile, editor, canWrite, change, source } = access;
   const value = (name: Value): number | undefined => (editor.draft[name] as number | undefined) ?? profile?.[name];
   const changed = (name: Value) => value(name) !== profile?.[name];
-
-  const ftp = value('ftp');
-  const weight = value('weight');
-  const wattsPerKg =
-    ftp !== undefined && weight !== undefined ? localizeNumber((ftp / weight).toFixed(2), language) : undefined;
 
   const heartRateZones = profile?.heartRateZones;
   const { movesZones } = lthrFollow(access);
@@ -85,7 +78,6 @@ export function PerformanceFields({
     ...(changed('lthr') && heartRateZones === undefined && access.provider === DEFAULT_PROVIDER
       ? [{ key: 'lthr', line: text.impactLthrDerived }]
       : []),
-    ...(changed('weight') || changed('ftp') ? [{ key: 'weight', line: text.impactWeight }] : []),
     ...(changed('maxHeartRate') ? [{ key: 'max', line: text.impactMaxHeartRate }] : []),
   ];
 
@@ -124,10 +116,6 @@ export function PerformanceFields({
           min: 100,
           max: 230,
         })}
-        <div className="me-ed-value me-ed-wkg">
-          <span className="me-ed-label">{text.wkg}</span>
-          <output data-testid="watts-per-kg">{wattsPerKg ? `${wattsPerKg} W/kg` : NOT_SET}</output>
-        </div>
       </div>
       {impacts.length > 0 ? (
         <ul className="me-ed-impacts" data-testid="save-impact" aria-label={text.whenSaved}>

@@ -79,8 +79,6 @@ export const de: Messages = {
   zoneModelOf: (kind: string) => `${kind}: Zonenmodell`,
   customModel: 'Eigene Zonen',
   modelStatus: { original: 'Original', customized: 'Angepasst', custom: 'Eigenes' },
-  referenceOf: (name: string, value: string) => `${name} ${value}`,
-  referenceMissing: (name: string) => `${name} nicht gesetzt`,
   defaultModel: 'Standard',
   modelSource: (source: string) => `Quelle: ${source}`,
   unconfiguredZone: (label: string, name: string) =>
@@ -101,7 +99,6 @@ export const de: Messages = {
   impactLthrOriginal: (model: string) => `Herzfrequenzzonen (${model}) werden aus der neuen LTHF neu berechnet.`,
   impactLthrKept: (model: string) => `Herzfrequenzzonen (${model}) behalten ihre % der LTHF und wandern mit.`,
   impactLthrKeptBy: (source: string) => `Die Herzfrequenzzonen bleiben, wie ${source} sie führt.`,
-  impactWeight: 'W/kg wird neu berechnet.',
   impactMaxHeartRate: 'Die maximale Herzfrequenz ändert keine Zonen.',
   impactNone: 'Noch nichts geändert.',
   weightAndHeartRate: 'Gewicht und Herzfrequenz',

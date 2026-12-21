@@ -425,7 +425,7 @@ function ModelSelect({
 
 /**
  * The zones of one kind in the editor of Me (ADR 0142), kept plain: the heading with the model's
- * state, the zone model as a list with the number of zones and the reference beside it, and the
+ * state, the zone model as a list with the number of zones beside it, and the
  * zones as a table of plain fields: name, the range with the field of where the zone ends, and
  * that end's share of the FTP or LTHR. The number of zones is a field beside the model. `zones` are the zones shown: the draft's, else the saved ones moved with a
  * new LTHR in the draft. Reset to default puts the recognized model's own bounds back, never another
@@ -437,7 +437,6 @@ export function ZonesEditorSection({
   access,
   profile,
   zones,
-  onEnterReference,
 }: {
   readonly ctx: UiContext;
   readonly kind: ZoneKind;
@@ -445,7 +444,6 @@ export function ZonesEditorSection({
   /** The profile with the draft's values, so that watts and bpm follow a changed FTP or LTHR. */
   readonly profile: AthleteProfile | undefined;
   readonly zones: Zones | undefined;
-  readonly onEnterReference: () => void;
 }) {
   const text = useMessages(ctx, messages);
   const language = useLanguage(ctx);
@@ -461,12 +459,7 @@ export function ZonesEditorSection({
   const defaults = model ? zonesOfModel(model, profile?.lthr) : undefined;
   const problem = zones ? zonesProblem(zones) : undefined;
   const set = (next: Zones) => change({ [field]: next });
-  const missing = power ? profile?.ftp === undefined : profile?.lthr === undefined;
   const referenceName = power ? text.ftp : text.lthr;
-  const reference =
-    view?.reference === undefined
-      ? text.referenceMissing(referenceName)
-      : text.referenceOf(referenceName, `${view.reference} ${power ? 'W' : 'bpm'}`);
   const shares = view !== undefined && view.absolute && view.reference !== undefined;
 
   const rename = (index: number, name: string) =>
@@ -515,20 +508,7 @@ export function ZonesEditorSection({
             />
           </span>
         ) : null}
-        {view ? (
-          <span className="me-ed-model-meta" data-testid={`${kind}-reference`}>
-            {reference}
-          </span>
-        ) : null}
       </div>
-      {missing ? (
-        <p className="me-ed-hint" data-testid={power ? 'zones-need-ftp' : 'zones-need-lthr'}>
-          {power ? text.powerZonesNeedFtp : text.heartRateZonesNeedLthr}{' '}
-          <button type="button" className="me-ed-link" onClick={onEnterReference}>
-            {power ? text.enterFtp : text.enterLthr}
-          </button>
-        </p>
-      ) : null}
       {writable && replacesOwnBounds(kind, zones, profile?.lthr) ? (
         <p className="me-ed-hint" data-testid="replaces-own">
           {text.replacesOwn}

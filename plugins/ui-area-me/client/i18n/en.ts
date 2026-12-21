@@ -82,8 +82,6 @@ export const en = {
     'original' | 'customized' | 'custom',
     string
   >,
-  referenceOf: (name: string, value: string) => `${name} ${value}`,
-  referenceMissing: (name: string) => `${name} not set`,
   defaultModel: 'Default',
   modelSource: (source: string) => `Source: ${source}`,
   unconfiguredZone: (label: string, name: string) =>
@@ -104,7 +102,6 @@ export const en = {
   impactLthrOriginal: (model: string) => `Heart rate zones (${model}) are calculated again from the new LTHR.`,
   impactLthrKept: (model: string) => `Heart rate zones (${model}) keep their % of the LTHR and move with it.`,
   impactLthrKeptBy: (source: string) => `The heart rate zones stay as ${source} keeps them.`,
-  impactWeight: 'W/kg is calculated again.',
   impactMaxHeartRate: 'The maximum heart rate changes no zones.',
   impactNone: 'Nothing changed yet.',
   weightAndHeartRate: 'Weight and heart rate',

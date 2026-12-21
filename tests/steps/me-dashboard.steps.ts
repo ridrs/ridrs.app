@@ -48,6 +48,26 @@ Then('the W\\/kg ratio reads {string}', async function (this: RidrsWorld, expect
   });
 });
 
+Then('the editor shows no W\\/kg', async function (this: RidrsWorld) {
+  await this.settle();
+  const editor = shownScreen(this).querySelector<HTMLElement>('.me-editor-body');
+  assert.ok(editor, 'Expected the editor of Me');
+  assert.equal(editor.querySelector('[data-testid="watts-per-kg"]'), null, 'The editor shows W/kg');
+  assert.ok(!editor.textContent?.includes('W/kg'), 'The editor names W/kg');
+});
+
+Then('the zone models in the editor name no FTP or LTHR', async function (this: RidrsWorld) {
+  await this.settle();
+  const rows = [...shownScreen(this).querySelectorAll<HTMLElement>('.me-ed-model')];
+  assert.equal(rows.length, 2, 'Expected the power and the heart rate zone model in the editor');
+  for (const row of rows) {
+    assert.ok(
+      !/FTP|LTHR/.test(row.textContent ?? ''),
+      `The zone model names a reference: ${row.textContent}`,
+    );
+  }
+});
+
 Then(
   'the Me header shows the data source {string} as {string}',
   async function (this: RidrsWorld, provider: string, state: string) {

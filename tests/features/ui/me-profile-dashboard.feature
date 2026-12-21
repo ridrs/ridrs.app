@@ -64,10 +64,10 @@ Feature: The Me page as a performance profile dashboard
     Then the page offers a "Back to Me" button
     And the page offers a "Reset to saved values" button
     And the page offers a "Cancel" button
+    And the editor shows no W/kg
     When I step the FTP up
     Then the FTP reads "275 W"
-    And the W/kg ratio reads "3.67 W/kg"
-    And the page says "W/kg is calculated again."
+    And the editor shows no W/kg
     When I press "Save changes"
     Then the "me" screen is shown
     And the FTP reads "275 W"
@@ -92,7 +92,7 @@ Feature: The Me page as a performance profile dashboard
     When I press "Edit profile"
     Then the "me" screen is shown
     And the power zone model is "Custom zones", "Custom"
-    And the page says "FTP 250 W"
+    And the FTP reads "250 W"
     And power zone 1 reads "Active Recovery" and "up to 137 W"
     And the last power zone reads "Neuromuscular Power" and "from 376 W"
     And the button "Save changes" is disabled

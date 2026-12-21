@@ -6,7 +6,7 @@ Feature: The zones in the editor of Me
   kind shows its zone model as a list: the published model the zones are recognized as by their
   number and names (Coggan / Allen or Joe Friel for power, Coggan or Joe Friel Classic for heart
   rate), whether they are the model's own bounds ("Original"), changed ("Customized") or no model's
-  ("Custom"), the number of zones as a field, and the reference value. The zones are a table: each
+  ("Custom"), and the number of zones as a field. The zones are a table: each
   row has the zone's name, its range with the field of where it ends in watts or bpm, and that end's
   share of the FTP or LTHR; typing either moves it, and the arrow keys step the end. An end stays
   between its neighbours. Power zones are kept in % FTP, heart rate zones in bpm (ADR 0082). More
@@ -32,7 +32,7 @@ Feature: The zones in the editor of Me
     And the heart rate zones end at "137, 152, 159, 169, 175, 180"
     When I press "Edit profile"
     Then the power zone model is "Joe Friel – Cycling Power", "Original"
-    And the page says "FTP 250 W"
+    And the FTP reads "250 W"
     And power zone 1 reads "Active Recovery" and "up to 137 W"
     And power zone 2 reads "Endurance" and "138–187 W"
     And the last power zone reads "Neuromuscular" and "from 376 W"
@@ -165,6 +165,7 @@ Feature: The zones in the editor of Me
     And the local athlete profile has 6 power zones with the upper bounds "55, 75, 90, 105, 120, open"
     When I press "Edit profile"
     Then the power zone model is "Coggan / Allen", "Original"
+    And the zone models in the editor name no FTP or LTHR
 
   Scenario: A model chosen over adjusted bounds replaces them, and Cancel brings them back
     When I press "Edit profile"

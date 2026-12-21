@@ -3,7 +3,7 @@
 import type { AthleteProfile } from '@ridrs/contracts';
 import type { UiContext } from '@ridrs/ui-sdk';
 import { useMessages } from '@ridrs/ui-sdk/react';
-import { type ReactNode, type RefObject, useRef } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { messages } from './i18n/index.ts';
 import { EditorFrame } from './parts.tsx';
 import { FtpWindowSection } from './ftp-window.tsx';
@@ -30,7 +30,6 @@ export function ProfileEditor({
 }) {
   const text = useMessages(ctx, messages);
   const { profile, editor, source, dirty, saving, reset, close, save } = access;
-  const page = useRef<HTMLDivElement>(null);
   const { along } = lthrFollow(access);
   // The profile as it will be saved: the draft's values over the saved ones.
   const effective = profile ? ({ ...profile, ...along, ...editor.draft } as AthleteProfile) : undefined;
@@ -44,10 +43,6 @@ export function ProfileEditor({
       : access.weightOnly
         ? text.weightOnlyWritable(source?.label ?? '')
         : undefined;
-
-  // "Enter FTP" or "Enter LTHR" at the zones: the value's field, above on the same page.
-  const toReference = (field: 'ftp' | 'lthr') =>
-    page.current?.querySelector<HTMLInputElement>(`input[data-testid="${field}"]`)?.focus();
 
   return (
     <EditorFrame
@@ -66,7 +61,7 @@ export function ProfileEditor({
       onSave={() => save(along)}
       testId="profile-editor"
     >
-      <div ref={page} className="me-ed-sections">
+      <div className="me-ed-sections">
         <PerformanceFields ctx={ctx} access={access} />
         <FtpWindowSection ctx={ctx} {...(access.source?.label ? { providerLabel: access.source.label } : {})} />
         <div className="me-ed-zone-columns">
@@ -76,7 +71,6 @@ export function ProfileEditor({
           access={access}
           profile={effective}
           zones={powerZones}
-          onEnterReference={() => toReference('ftp')}
         />
         <ZonesEditorSection
           ctx={ctx}
@@ -84,7 +78,6 @@ export function ProfileEditor({
           access={access}
           profile={effective}
           zones={heartRateZones}
-          onEnterReference={() => toReference('lthr')}
         />
         </div>
       </div>
