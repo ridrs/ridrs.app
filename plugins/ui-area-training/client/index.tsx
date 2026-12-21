@@ -3,11 +3,12 @@
 import { AreaPage, iconStyle, PREVIEW_CSS, MenuEntry, reactComponent, Toggle, useBack } from '@ridrs/ui-preview';
 import { DEFAULT_PROVIDER, type LibraryWorkout } from '@ridrs/contracts';
 import type { UiContext } from '@ridrs/ui-sdk';
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useAthleteProfile, useMessages, useWorkoutLibraries } from '@ridrs/ui-sdk/react';
 import { defaultPowerZones, libraryEntryAtLength } from '@ridrs/workout';
 import { AreaSearch, findTraining, session, useAreaSearch, type Session } from '@ridrs/ui-selection';
 import { type DetailsRequest, focusBack, focusKeyProps, OpenDetails, WorkoutDetailsView } from './details.tsx';
+import { RideDetails } from './ride-details.tsx';
 import { WorkoutEditorView } from './editor.tsx';
 import { messages } from './i18n/index.ts';
 import { catalogueMessages } from './i18n/catalogue.ts';
@@ -287,7 +288,7 @@ function TrainingAreaView({ ctx }: { readonly ctx: UiContext }) {
     if (current.current) returnTo.current = current.current.focusKey;
     setOpened(undefined);
   }, []);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (opened !== undefined || creating || returnTo.current === undefined) return;
     focusBack(returnTo.current);
     returnTo.current = undefined;
@@ -366,6 +367,10 @@ function TrainingAreaView({ ctx }: { readonly ctx: UiContext }) {
         }}
       />
     );
+  }
+
+  if (opened?.subject.kind === 'ride') {
+    return <RideDetails ctx={ctx} ride={opened.subject.ride} id={opened.subject.id} close={close} />;
   }
 
   if (opened) {

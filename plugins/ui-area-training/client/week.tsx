@@ -24,6 +24,7 @@ import {
   type Workout,
   type WorkoutDetailsSubject,
 } from '@ridrs/contracts';
+import { sameRide } from '@ridrs/workout';
 import type { UiContext } from '@ridrs/ui-sdk';
 import { useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
 import { type DragEvent, type ReactNode, useContext, useEffect, useRef, useState } from 'react';
@@ -147,6 +148,7 @@ export function useWeek(ctx: UiContext) {
   const [state, change] = useTraining(ctx);
   const today = localToday();
   const [offset, setOffset] = useState(0);
+  const [monthOffset, setMonthOffset] = useState(0);
   const [drag, setDrag] = useState<Drag>();
   // A workout the details want planned (ADR 0174): the days that take it offer "Plan on …".
   const [placing, setPlacing] = useState<LibraryDrag>();
@@ -404,6 +406,13 @@ export function useWeek(ctx: UiContext) {
   return {
     today,
     monday,
+    monthOffset,
+    setMonthOffset,
+    localId(ride: CompletedWorkout) {
+      const local = histories.get(DEFAULT_PROVIDER)?.data?.workouts ?? [];
+      return local.find(item => item.externalId && item.externalId === ride.externalId)?.id
+        ?? local.find(item => sameRide(item, ride, sessions))?.id;
+    },
     detailsOf,
     offset,
     setOffset,
@@ -471,6 +480,11 @@ export const WEEK_CSS = `
 :root[data-input-mode="pointer"]:not([data-cursor-hidden]) .tw-entry[data-state="planned"][draggable="true"]:hover { background: var(--ridrs-card-quiet); }
 .tw-entry[data-kind="rest"]::before, .tw-entry[data-kind="note"]::before { background: var(--ridrs-text-muted); }
 .tw-entry[data-kind="outdoor"]::before { background: var(--ridrs-ok); }
+.tw-ride { display: grid; gap: var(--ridrs-space-1); width: 100%; }
+.tw-ride .tw-more { margin-left:auto; flex:none; }
+.tw-ride::after { content: ""; position: absolute; inset: 0; }
+.tw-entry[data-state="done"]:hover { background: var(--ridrs-surface-raised); }
+.tw-entry[data-state="done"]:hover .tw-entry-name { text-decoration: underline; }
 .tw-entry[data-state="done"]::before { background: var(--ridrs-accent); }
 .tw-entry[data-state="done"] .tw-entry-name { display: flex; align-items: center; gap: 6px; }
 .tw-entry[data-state="done"] .pv-glyph { width: 14px; height: 14px; color: var(--ridrs-accent); }
@@ -658,6 +672,8 @@ function Day({
         })}
         {done.map(({ ride, plan }) => {
           const removals = week.removalsOf(ride);
+          const id = week.localId(ride);
+          const focusKey = `ride:${id ?? ride.id}`;
           return (
           <li
             key={ride.id}
@@ -676,15 +692,20 @@ function Day({
             }
             onDragEnd={removals ? endDrag : undefined}
           >
+            <button type="button" className="tw-entry-open tw-ride" aria-label={text.analyse(ride.name)}
+              {...focusKeyProps(focusKey)}
+              onClick={() => openDetails({ subject: { kind: 'ride', ride, id }, focusKey })}>
             <span className="tw-entry-name">
               <span className="pv-glyph" aria-hidden="true" style={iconStyle(CHECK)} />
               {ride.name}
+              <span className="pv-glyph tw-more" aria-hidden="true" style={iconStyle(CHEVRON_RIGHT)} />
             </span>
             {plan || detailOf(ride) ? (
               <span className="tw-entry-label">
                 {[plan ? text.asPlanned : undefined, detailOf(ride) || undefined].filter(Boolean).join(' · ')}
               </span>
             ) : null}
+            </button>
           </li>
           );
         })}
@@ -835,7 +856,7 @@ export function WeekCalendar({
 /** The month as whole weeks, Monday first: the large calendar, paged by month. */
 export function MonthCalendar({ ctx, week }: { readonly ctx: UiContext; readonly week: Week }) {
   const text = useMessages(ctx, messages);
-  const [offset, setOffset] = useState(0);
+  const { monthOffset: offset, setMonthOffset: setOffset } = week;
   const month = addMonths(week.today.slice(0, 7), offset);
   const days = monthDays(month);
   // The providers read the weeks of the month shown when it is paged to (ADR 0088).

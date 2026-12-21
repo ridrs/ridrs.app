@@ -12,7 +12,7 @@ import {
   rideSummaryState,
   trainerTargetPowerEvent,
 } from '@ridrs/contracts';
-import { RideTally } from './tally.ts';
+import { RideTally } from '@ridrs/workout';
 
 /** How often a running ride's summary is written: the ride menu's numbers move once a second. */
 const EVERY_MS = 1000;

@@ -14,12 +14,13 @@ import {
 } from '@ridrs/contracts';
 import { createPhysicsPresentation } from '@ridrs/presentation';
 import type { TrackPosition } from '@ridrs/ride';
+import { canDrawMap, MAP_ATTRIBUTION } from '@ridrs/ui-preview';
 import { formatDecimal, localizeNumber, type UiContext } from '@ridrs/ui-sdk';
 import { useLanguage, useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
 import { memo, type MouseEvent, useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { HUD_PANEL_GLASS } from './hud-style.ts';
 import { messages } from './i18n/index.ts';
-import { BigLiveMap, canDrawMap, LiveMap, MAP_ATTRIBUTION } from './live-map.tsx';
+import { BigLiveMap, LiveMap } from './live-map.tsx';
 import { isMapKey } from './map-key.ts';
 import {
   type OtherVideoTrack,

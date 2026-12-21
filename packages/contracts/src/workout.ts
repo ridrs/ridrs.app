@@ -504,10 +504,13 @@ export const rideBriefingSchema = z
     world: z
       .object({ landscape: z.string().min(1), route: z.string().min(1).optional() })
       .strict()
+      .nullable() // Explicitly ride without a route, regardless of the previous choice.
       .optional(),
     workout: z
       .discriminatedUnion('kind', [
         z.object({ kind: z.literal('none') }).strict(),
+        // A saved ride can outlive its calendar entry. Targets already have the original watts.
+        z.object({ kind: z.literal('recorded'), workout: workoutSchema }).strict(),
         z
           .object({
             kind: z.literal('library'),

@@ -476,6 +476,9 @@ importers:
       '@ridrs/ui-sdk':
         specifier: workspace:*
         version: link:../ui-sdk
+      maplibre-gl:
+        specifier: 6.16.0
+        version: 6.16.0
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -778,9 +781,15 @@ importers:
       '@ridrs/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@ridrs/fit':
+        specifier: workspace:*
+        version: link:../../packages/fit
       '@ridrs/recording':
         specifier: workspace:*
         version: link:../../packages/recording
+      '@ridrs/workout':
+        specifier: workspace:*
+        version: link:../../packages/workout
 
   plugins/library-ridrs:
     dependencies:
@@ -1418,6 +1427,9 @@ importers:
       '@ridrs/ride':
         specifier: workspace:*
         version: link:../../packages/ride
+      '@ridrs/ui-preview':
+        specifier: workspace:*
+        version: link:../../packages/ui-preview
       '@ridrs/ui-sdk':
         specifier: workspace:*
         version: link:../../packages/ui-sdk

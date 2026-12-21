@@ -110,7 +110,7 @@ function localDate(now: number): string {
 
 /** A pick as the key of its item; the key of no pick is `undefined`. */
 function pickKey(pick: WorkoutPick | undefined): string | undefined {
-  if (!pick || pick.kind === 'none') return pick?.kind;
+  if (!pick || pick.kind === 'none' || pick.kind === 'recorded') return pick?.kind;
   return pick.kind === 'library' ? `library/${pick.from}/${pick.workoutId}` : `planned/${pick.from}/${pick.id}`;
 }
 

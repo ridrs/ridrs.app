@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { type WorkoutDetailsSubject, workoutDetailsCapability } from '@ridrs/contracts';
+import { type CompletedWorkout, type WorkoutDetailsSubject, workoutDetailsCapability } from '@ridrs/contracts';
 import type { UiContext } from '@ridrs/ui-sdk';
 import { createContext, useEffect, useRef } from 'react';
 
 /** A workout to show in full, and which control of the area opened it (the focus goes back there). */
 export interface DetailsRequest {
-  readonly subject: WorkoutDetailsSubject;
+  readonly subject: WorkoutDetailsSubject | { kind: 'ride'; ride: CompletedWorkout; id?: string };
   readonly focusKey: string;
 }
 

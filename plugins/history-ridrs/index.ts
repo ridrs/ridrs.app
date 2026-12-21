@@ -23,6 +23,7 @@ import {
   ridePath,
   summaryOfText,
 } from '@ridrs/recording';
+import { provideAnalysis } from './analysis.ts';
 import { provideRouteIndex } from './route-index.ts';
 
 /**
@@ -136,6 +137,7 @@ export default definePlugin({
     renaming = unnamed.length > 0;
     publish();
     watchRides(ctx, rides, files, add, publish);
+    provideAnalysis(ctx, storage, files);
     provideRouteIndex(ctx, storage, files, rides, publish);
 
     // In the background: the start does not wait for the old recordings, one at a time.

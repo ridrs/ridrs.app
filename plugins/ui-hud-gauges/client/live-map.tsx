@@ -2,6 +2,7 @@
 
 import type { RideWorld, WorldPosition } from '@ridrs/contracts';
 import type { TrackPosition } from '@ridrs/ride';
+import { loadMapLibre, MAP_STYLE } from '@ridrs/ui-preview';
 import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import {
@@ -17,13 +18,6 @@ import {
   thin,
 } from './route.ts';
 
-/**
- * OpenFreeMap's dark blue style (ADR 0097), in the colours of the ride cards: free, no key, from
- * OpenStreetMap through OpenMapTiles.
- */
-const STYLE = 'https://tiles.openfreemap.org/styles/fiord';
-/** What the style asks to be shown with the map. */
-export const MAP_ATTRIBUTION = 'OpenFreeMap © OpenMapTiles Data from OpenStreetMap';
 /** How far the map leans back, in degrees from straight down. */
 const PITCH = 48;
 /** How close the camera follows the rider: a few hundred metres of road ahead. */
@@ -31,16 +25,6 @@ const ZOOM = 15;
 /** Points of the track the map draws at most. */
 const MAX_POINTS = 2000;
 const LIME = '#ccff00';
-
-/** Whether this page can draw a WebGL map at all; the headless scenarios cannot. */
-export function canDrawMap(): boolean {
-  try {
-    const canvas = document.createElement('canvas');
-    return Boolean(canvas.getContext('webgl2') ?? canvas.getContext('webgl'));
-  } catch {
-    return false;
-  }
-}
 
 /** The rules MapLibre's own stylesheet would give the map; the box does without the whole file. */
 const MAP_CSS = `
@@ -112,15 +96,13 @@ export function LiveMap({
     if (!element || !start) return undefined;
     let cancelled = false;
     let map: MapLibreMap | undefined;
-    // The native page needs a worker URL from the bundler (ADR 0097).
-    Promise.all([import('maplibre-gl'), import('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url')])
-      .then(([{ Map, MercatorCoordinate, setWorkerUrl }, { default: workerUrl }]) => {
+    loadMapLibre()
+      .then(({ Map, MercatorCoordinate }) => {
         if (cancelled) return;
-        setWorkerUrl(workerUrl);
         const initial = latest.current ?? start;
         const created = new Map({
           container: element,
-          style: STYLE,
+          style: MAP_STYLE,
           attributionControl: false,
           interactive: false,
           pitch: PITCH,
@@ -280,14 +262,13 @@ export function BigLiveMap({
     if (!element) return undefined;
     let cancelled = false;
     shown.current = trackRef.current ? thin(measureTrack(trackRef.current), MAX_POINTS) : [];
-    Promise.all([import('maplibre-gl'), import('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url')])
-      .then(([{ Map, setWorkerUrl }, { default: workerUrl }]) => {
+    loadMapLibre()
+      .then(({ Map }) => {
         if (cancelled) return;
-        setWorkerUrl(workerUrl);
         const start = shown.current[0] ?? othersRef.current[0]?.places[0];
         const created = new Map({
           container: element,
-          style: STYLE,
+          style: MAP_STYLE,
           attributionControl: false,
           interactive: true,
           pitch: 0,

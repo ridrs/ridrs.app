@@ -21,6 +21,7 @@ export {
   type IconButtonProps,
 } from './kit.tsx';
 export { HUD_INSETS, KIT_CSS, topBarActionCss } from './kit-style.ts';
+export { canDrawMap, loadMapLibre, MAP_ATTRIBUTION, MAP_STYLE, type MapInstance } from './map.ts';
 /**
  * The clickable preview of the app's areas in the early alpha (ADR 0059): what the area plugins
  * share, so that none of them imports another.

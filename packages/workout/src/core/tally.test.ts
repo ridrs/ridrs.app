@@ -93,7 +93,9 @@ describe('RideTally', () => {
     tally.setRoad(300, 0.1);
     const summary = tally.summary();
     expect(summary.distance).toBe(300);
-    expect(summary.ascent).toBeCloseTo(100 * (0.05 / Math.sqrt(1.0025)) + 100 * (0.1 / Math.sqrt(1.01)));
+    expect(summary.ascent).toBeCloseTo(
+      100 * (0.05 / Math.sqrt(1.0025)) + 100 * (0.1 / Math.sqrt(1.01)),
+    );
   });
 
   it('gives no IF or training load without an FTP', () => {

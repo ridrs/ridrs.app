@@ -6,6 +6,8 @@
   "type": "module",
   "dependencies": {
     "@ridrs/contracts": "workspace:*",
-    "@ridrs/recording": "workspace:*"
+    "@ridrs/fit": "workspace:*",
+    "@ridrs/recording": "workspace:*",
+    "@ridrs/workout": "workspace:*"
   }
 }

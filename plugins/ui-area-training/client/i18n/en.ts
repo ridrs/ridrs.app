@@ -3,8 +3,24 @@
 /** The training area's texts in English (ADR 0072): the shape of every language. */
 export const en = {
   title: 'Training',
+  analyse: (name: string) => `Analyse ${name}`,
+  history: {
+    map: 'Recorded route', expand: 'Expand map', shrink: 'Shrink map', start: 'Start', finish: 'Finish',
+    title: 'Ride analysis', repeat: 'Ride again', fit: 'Export FIT',
+    route: 'Route only', workout: 'Workout only', calendar: 'Calendar',
+    summary: 'Only the provider summary is available for this ride.',
+    loading: 'Reading recording…', failed: 'This recording could not be read.',
+    error: 'Action failed. Please try again.', saved: 'FIT file saved.',
+    power: 'Power', heartRate: 'Heart rate', cadence: 'Cadence', speed: 'Speed',
+    duration: 'Ride time', distance: 'Distance', ascent: 'Ascent', average: 'Avg power', load: 'Load',
+    averages: 'Averages', chart: 'Ride timeline', cursor: 'Time', target: 'Target', actual: 'Actual',
+    intervals: 'Intervals', free: 'No recorded intervals.', empty: 'No readings',
+    peaks: 'Power bests', best: 'Record', ride: 'Ride', period: 'Duration', local: 'On this device',
+    pending: 'Comparing local rides…', incomplete: 'Record comparison incomplete.',
+    reset: 'Full ride', recorded: 'Workout with the original power targets',
+  },
   intro:
-    'The calendar is the hub: drag a workout from below onto a day to plan it, a planned workout onto another day to move it, and into the bin to remove it.',
+    'Open a completed ride to analyse it. Drag a workout onto a day to plan or move it, or into the bin to remove it.',
   pictureCredits: 'Photo: Munbaik Cycling Clothing, Unsplash',
   weekdays: {
     Monday: 'Monday',

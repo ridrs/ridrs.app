@@ -50,6 +50,7 @@
     },
     "state": [
       "app.language",
+      "route.offer",
       "athlete.profile",
       "data.source",
       "training.calendar",
@@ -63,7 +64,12 @@
       "training.calendar.move",
       "training.library.load",
       "training.library.save",
-      "training.range.load"
+      "training.range.load",
+      "training.history.detail",
+      "training.history.fit",
+      "training.history.peaks",
+      "files.save",
+      "ride.briefing-set"
     ],
     "uses": [
       "ui.workout-chart",

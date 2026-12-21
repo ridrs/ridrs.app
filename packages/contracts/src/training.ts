@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { rideWorldSchema } from './activity.ts';
 import { defineState } from './app-state.ts';
 import { defineDataType, providerIdSchema } from './data-sources.ts';
+import { rideSummarySchema } from './ride-summary.ts';
 import { defineService } from './services.ts';
 import { workoutSchema, workoutStepSchema, workoutTemplateFileSchema } from './workout.ts';
 
@@ -254,6 +255,66 @@ export const trainingHistoryState = trainingHistoryType.topic;
 export const trainingHistoryRoutesService = defineService('training.history.routes', {
   request: z.object({}).strict(),
   response: z.object({}).strict(),
+});
+
+const historyRide = z.object({ id: z.string().min(1) }).strict();
+const readings = z.array(z.number().nullable());
+const rideAnalysisSchema = z
+  .object({
+    summary: rideSummarySchema,
+    world: rideWorldSchema.optional(),
+    workout: workoutSchema.optional(),
+    /** World positions on the same active clock as the graphs. A new segment starts after a course change. */
+    positions: z.array(
+      z
+        .object({
+          second: z.number().nonnegative(),
+          latitude: z.number().min(-90).max(90),
+          longitude: z.number().min(-180).max(180),
+          segment: z.number().int().nonnegative(),
+        })
+        .strict(),
+    ),
+    /** One mean per active second, including a partial final second. Speed in km/h. */
+    tracks: z
+      .object({
+        power: readings,
+        target: readings,
+        heartRate: readings,
+        cadence: readings,
+        speed: readings,
+      })
+      .strict(),
+    intervals: z.array(
+      z
+        .object({
+          index: z.number().int().nonnegative(),
+          from: z.number().nonnegative(),
+          to: z.number().nonnegative(),
+          target: z.number().nullable(),
+          actual: z.number().nullable(),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+
+export type RideAnalysis = z.infer<typeof rideAnalysisSchema>;
+
+export const trainingHistoryDetailService = defineService('training.history.detail', {
+  request: historyRide,
+  response: rideAnalysisSchema,
+});
+
+/** A single sealed file per request. Closing the page stops the scan. */
+export const trainingHistoryPeaksService = defineService('training.history.peaks', {
+  request: historyRide,
+  response: z.object({ peaks: rideSummarySchema.shape.peakPower }).strict(),
+});
+
+export const trainingHistoryFitService = defineService('training.history.fit', {
+  request: historyRide,
+  response: z.object({ data: z.string() }).strict(),
 });
 
 export const trainingHistoryRemoveService = trainingHistoryType.writes.remove;

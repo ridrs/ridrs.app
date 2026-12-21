@@ -87,3 +87,19 @@ The events ADR 0029 anticipated are real: `device.raw-write` (published by the d
 ## Courses in saved rides
 
 The file listing still supplies local history at startup. A search requests `training.history.routes` when local history contains unindexed rides. The provider acknowledges immediately, then reads missing recordings sequentially and publishes `worlds` on each local `training.history` entry. An empty list means no course. Absence means unknown. The cache in `training/route-history-v1.json` maps sealed file names to distinct landscape and route pairs. Only files still in the live history contribute. The recording format and replay are unchanged. See [ADR 0204](../decisions/0204-search-by-training-time.md).
+
+## Analysis of a completed ride
+
+The calendar resolves a merged entry to a local session by its external id or the shared ride match. The client never supplies a storage path. The file map owned by `history-ridrs` resolves every request, including after a rename or removal. The three services in [ADR 0242](../decisions/0242-calendar-ride-analysis.md) run beside the simulation.
+
+| Service | Result |
+| --- | --- |
+| `training.history.detail` | Summary, five aligned series including the power target, step boundaries and means, timed positions, first course and recorded workout |
+| `training.history.peaks` | Rolling power bests for one session, cached in memory by sealed file name |
+| `training.history.fit` | Base64 activity file for `files.save`, regenerated on a missing copy |
+
+A selective JSON Lines reader extracts the needed events after decompression. The power comparison needs only lifecycle and power events. The live and historical computations use the same `RideTally` in `@ridrs/workout`. Its observation callback cuts intervals at the recorded transitions, including those between whole seconds. A gap in a channel stays null. Active seconds with no power break rolling windows. The UI reduces the SVG path to local minima and maxima, keeping the per-second readings for the cursor.
+
+The detail reader takes validated `world.position` inputs only while running. Their timestamps use the active clock. A course change or teleport starts another segment so the map draws no connecting road. The client fits the recorded positions in north-up Web Mercator and uses the same projection for the SVG track and optional MapLibre background. The overlay and cursor work without a network or GPU.
+
+The briefing accepts a `recorded` workout and an explicit `null` world. The fixed choice exists in memory. It keeps the original watt targets and drops the old calendar link. It goes through the normal ride start input after confirmation.

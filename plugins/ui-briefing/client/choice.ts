@@ -51,7 +51,7 @@ export function startingAnswers(
   fixed: RideBriefing | undefined,
 ): { readonly answers: Answers; readonly fixed: Fixed } {
   const remembered = last?.workout !== undefined;
-  const world = fixed?.world ?? (remembered ? (last?.world ?? null) : undefined);
+  const world = fixed?.world !== undefined ? fixed.world : remembered ? (last?.world ?? null) : undefined;
   const workout = fixed?.workout ?? (remembered ? last?.workout : undefined);
   return {
     answers: { world, workout },
@@ -105,6 +105,7 @@ export function findWorkout(
   calendars: ReadonlyMap<string, Calendar>,
 ): Found {
   if (!pick || pick.kind === 'none') return { state: 'none' };
+  if (pick.kind === 'recorded') return { state: 'found', ride: { workout: pick.workout } };
   if (pick.kind === 'library') {
     const entry = libraries.get(pick.from)?.data?.workouts.find((each) => each.id === pick.workoutId);
     if (!entry) return { state: 'missing' };
@@ -151,7 +152,7 @@ export function stillLoading(
   libraries: ReadonlyMap<string, Library>,
   calendars: ReadonlyMap<string, Calendar>,
 ): boolean {
-  if (!pick || pick.kind === 'none') return false;
+  if (!pick || pick.kind === 'none' || pick.kind === 'recorded') return false;
   return pending(pick.kind === 'library' ? libraries.get(pick.from) : calendars.get(pick.from));
 }
 

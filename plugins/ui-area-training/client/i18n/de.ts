@@ -5,8 +5,24 @@ import type { Messages } from './en.ts';
 /** The training area's texts in German (ADR 0072). */
 export const de: Messages = {
   title: 'Training',
+  analyse: (name: string) => `Fahrt analysieren – ${name}`,
+  history: {
+    map: 'Gefahrene Strecke', expand: 'Karte vergrößern', shrink: 'Karte verkleinern', start: 'Start', finish: 'Ziel',
+    title: 'Fahrtanalyse', repeat: 'Erneut fahren', fit: 'FIT exportieren',
+    route: 'Nur Strecke', workout: 'Nur Workout', calendar: 'Kalender',
+    summary: 'Für diese Fahrt liegt nur die Zusammenfassung des Anbieters vor.',
+    loading: 'Aufzeichnung wird gelesen …', failed: 'Die Aufzeichnung konnte nicht gelesen werden.',
+    error: 'Aktion fehlgeschlagen. Bitte erneut versuchen.', saved: 'FIT-Datei gespeichert.',
+    power: 'Leistung', heartRate: 'Herzfrequenz', cadence: 'Trittfrequenz', speed: 'Geschwindigkeit',
+    duration: 'Fahrzeit', distance: 'Distanz', ascent: 'Höhenmeter', average: 'Ø Leistung', load: 'Belastung',
+    averages: 'Durchschnitt', chart: 'Fahrtverlauf', cursor: 'Zeitpunkt', target: 'Soll', actual: 'Ist',
+    intervals: 'Intervalle', free: 'Keine aufgezeichneten Intervalle.', empty: 'Keine Messwerte',
+    peaks: 'Bestleistungen', best: 'Rekord', ride: 'Fahrt', period: 'Dauer', local: 'Auf diesem Gerät',
+    pending: 'Vergleiche lokale Fahrten …', incomplete: 'Rekordvergleich unvollständig.',
+    reset: 'Ganze Fahrt', recorded: 'Workout mit den damaligen Wattzielen',
+  },
   intro:
-    'Der Kalender ist die Zentrale: Ein Workout von unten auf einen Tag ziehen plant es, ein geplantes Workout auf einen anderen Tag ziehen verschiebt es, in den Papierkorb ziehen entfernt es.',
+    'Öffne eine abgeschlossene Fahrt für die Auswertung. Ziehe ein Workout auf einen Tag, um es zu planen, oder in den Papierkorb, um es zu entfernen.',
   pictureCredits: 'Foto: Munbaik Cycling Clothing, Unsplash',
   weekdays: {
     Monday: 'Montag',

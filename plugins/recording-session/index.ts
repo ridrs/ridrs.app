@@ -47,6 +47,7 @@ import {
   readRecording,
   parseRideName,
   recordingName,
+  toBase64,
   ridePath,
   rideScreenshotsOf,
   summaryOfText,
@@ -500,15 +501,6 @@ async function deleteRecording(ctx: PluginContext, recorder: Recorder, sessionId
     throw new Error(`The recording of ride ${sessionId} could not be deleted: ${reason(error)}`);
   }
   setRide(ctx, { ...ride, state: 'deleted' });
-}
-
-function toBase64(bytes: Uint8Array): string {
-  let binary = '';
-  const chunk = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunk) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
-  }
-  return btoa(binary);
 }
 
 function fromBase64(data: string): Uint8Array {

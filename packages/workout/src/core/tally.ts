@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type { RideSummary } from '@ridrs/contracts';
-import { normalizedPower } from '@ridrs/workout';
+import { normalizedPower } from './metrics.ts';
 
 /** The first width of a chart bucket; it doubles whenever the buckets would be more than `MAX_BUCKETS`. */
 export const FIRST_BUCKET_MS = 5_000;
@@ -29,7 +29,10 @@ const emptyBucket = (): Bucket => ({
   target: { sum: 0, ms: 0 },
 });
 
-const merged = (a: Mean, b: Mean | undefined): Mean => ({ sum: a.sum + (b?.sum ?? 0), ms: a.ms + (b?.ms ?? 0) });
+const merged = (a: Mean, b: Mean | undefined): Mean => ({
+  sum: a.sum + (b?.sum ?? 0),
+  ms: a.ms + (b?.ms ?? 0),
+});
 
 const meanOf = (mean: Mean): number | null => (mean.ms > 0 ? mean.sum / mean.ms : null);
 
@@ -89,7 +92,18 @@ export class RideTally {
     this.jumps++;
   }
 
-  constructor(sessionId: string, now: number) {
+  constructor(
+    sessionId: string,
+    now: number,
+    private readonly observe?: (
+      fromMs: number,
+      ms: number,
+      power: number | undefined,
+      target: number | undefined,
+      heartRate: number | undefined,
+      cadence: number | undefined,
+    ) => void,
+  ) {
     this.sessionId = sessionId;
     this.at = now;
   }
@@ -128,7 +142,8 @@ export class RideTally {
   /** The odometer (m) and the gradient (rise over run) of the road the ride covered since the last one. */
   setRoad(distance: number, gradient: number): void {
     const covered = this.distance === undefined ? 0 : Math.max(0, distance - this.distance);
-    this.ascent = (this.ascent ?? 0) + (covered * Math.max(0, gradient)) / Math.sqrt(1 + gradient * gradient);
+    this.ascent =
+      (this.ascent ?? 0) + (covered * Math.max(0, gradient)) / Math.sqrt(1 + gradient * gradient);
     this.distance = distance;
   }
 
@@ -162,6 +177,8 @@ export class RideTally {
   }
 
   private count(ms: number): void {
+    // A recorded ride needs the same active-time slices at full resolution.
+    this.observe?.(this.rideMs, ms, this.power, this.target, this.heartRate, this.cadence);
     const bucket = this.bucketAt(this.rideMs);
     if (this.power !== undefined) {
       this.powerMs += ms;
@@ -215,13 +232,16 @@ export class RideTally {
   summary(): RideSummary {
     const averagePower = this.powerMs > 0 ? (this.powerWorkJ * 1000) / this.powerMs : undefined;
     // The second under way counts once it has a reading, so a short ride has an NP at once.
-    const seconds = this.second.ms > 0 ? [...this.seconds, this.second.sum / this.second.ms] : this.seconds;
+    const seconds =
+      this.second.ms > 0 ? [...this.seconds, this.second.sum / this.second.ms] : this.seconds;
     const np = normalizedPower(seconds);
     const intensityFactor = np !== undefined && this.ftp ? np / this.ftp : undefined;
     const peakPower = peakPowersOf(this.secondPowers);
     const aerobicDecoupling = decouplingOf(this.pairedSeconds);
     const targetCompliance =
-      this.targetedExpectedJ > 0 ? (this.targetedActualJ / this.targetedExpectedJ) * 100 : undefined;
+      this.targetedExpectedJ > 0
+        ? (this.targetedActualJ / this.targetedExpectedJ) * 100
+        : undefined;
     const series = (channel: Channel) => this.buckets.map((bucket) => meanOf(bucket[channel]));
     return {
       sessionId: this.sessionId,
@@ -236,7 +256,10 @@ export class RideTally {
       ...(np === undefined ? {} : { normalizedPower: np }),
       ...(intensityFactor === undefined
         ? {}
-        : { intensityFactor, trainingLoad: (this.powerMs / 3_600_000) * intensityFactor ** 2 * 100 }),
+        : {
+            intensityFactor,
+            trainingLoad: (this.powerMs / 3_600_000) * intensityFactor ** 2 * 100,
+          }),
       ...(this.powerMs > 0 ? { energy: (this.powerWorkJ / 1000) * KCAL_PER_KJ } : {}),
       ...(this.pedalledMs > 0 ? { averageCadence: this.cadenceSum / this.pedalledMs } : {}),
       ...(peakPower === undefined ? {} : { peakPower }),
@@ -252,7 +275,10 @@ export class RideTally {
   }
 }
 
-function rollingPeak(values: readonly (number | null)[], windowSeconds: number): number | undefined {
+function rollingPeak(
+  values: readonly (number | null)[],
+  windowSeconds: number,
+): number | undefined {
   let sum = 0;
   let run = 0;
   let best: number | undefined;
@@ -281,7 +307,8 @@ function peakPowersOf(values: readonly (number | null)[]): RideSummary['peakPowe
   const m1 = rollingPeak(values, 60);
   const m5 = rollingPeak(values, 300);
   const m20 = rollingPeak(values, 1200);
-  if (s5 === undefined && m1 === undefined && m5 === undefined && m20 === undefined) return undefined;
+  if (s5 === undefined && m1 === undefined && m5 === undefined && m20 === undefined)
+    return undefined;
   return {
     ...(s5 === undefined ? {} : { s5 }),
     ...(m1 === undefined ? {} : { m1 }),
@@ -292,7 +319,9 @@ function peakPowersOf(values: readonly (number | null)[]): RideSummary['peakPowe
 
 const MIN_DECOUPLING_SECONDS = 60;
 
-function decouplingOf(paired: readonly { readonly power: number; readonly hr: number }[]): number | undefined {
+function decouplingOf(
+  paired: readonly { readonly power: number; readonly hr: number }[],
+): number | undefined {
   if (paired.length < MIN_DECOUPLING_SECONDS) return undefined;
   const half = Math.floor(paired.length / 2);
   const ef = (slice: readonly { readonly power: number; readonly hr: number }[]) => {
@@ -319,5 +348,7 @@ function addMean(mean: Mean, value: number, ms: number): void {
 }
 
 function record(map: ReadonlyMap<number, number>): Record<string, number> {
-  return Object.fromEntries([...map].filter(([key]) => key >= 0).map(([key, seconds]) => [String(key), seconds]));
+  return Object.fromEntries(
+    [...map].filter(([key]) => key >= 0).map(([key, seconds]) => [String(key), seconds]),
+  );
 }

@@ -21,7 +21,10 @@
   "services": {
     "provides": [
       "training.history.remove",
-      "training.history.routes"
+      "training.history.routes",
+      "training.history.detail",
+      "training.history.fit",
+      "training.history.peaks"
     ]
   }
 }

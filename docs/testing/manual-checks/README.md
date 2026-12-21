@@ -23,6 +23,7 @@ Checks with real hardware that the automated tests cannot cover: a real trainer,
 - [Turning Round onto a Video of the Same Road](turning-round.md)
 - [A Streamed Route](streamed-route.md)
 - [The Road View Through a Video's Lens](same-view.md)
+- [Calendar ride analysis](ride-history.md)
 - [Recording, Replay and FIT Export](recording-and-replay.md)
 - [Trainer Control](trainer-control.md)
 - [The FTP Ramp Test](ftp-ramp-test.md)

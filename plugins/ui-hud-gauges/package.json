@@ -8,6 +8,7 @@
     "@ridrs/contracts": "workspace:*",
     "@ridrs/presentation": "workspace:*",
     "@ridrs/ride": "workspace:*",
+    "@ridrs/ui-preview": "workspace:*",
     "@ridrs/ui-sdk": "workspace:*",
     "@ridrs/workout": "workspace:*",
     "maplibre-gl": "6.16.0",

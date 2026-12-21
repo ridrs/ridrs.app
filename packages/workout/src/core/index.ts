@@ -54,6 +54,7 @@ export {
   withSkippedRestsWritten,
   withSong,
 } from './tabata.ts';
+export { RideTally } from './tally.ts';
 export {
   durationOf,
   type RepeatPosition,
