@@ -120,8 +120,11 @@ async function start() {
   const camera = new WorldCamera(terrain);
   const view = godotView(terrain, camera, () => {}, console.error);
   Object.assign(window, {
-    metrics: measure(terrain),
-    showPose(pose: WorldCamera["pose"]) {
+    metrics: { ...measure(terrain), scenery: terrain.data.scenery?.summary, skippedHouses: terrain.skippedHouses,
+      triangles: Object.fromEntries(["trees", "houses", "windows"].map(layer => [layer,
+        terrain.ranges.filter(r => r.layer === layer).reduce((sum, r) => sum + r.count/3, 0)])) },
+    showPose(pose: WorldCamera["pose"], stage = 4) {
+      terrain.sceneryStage = stage;
       Object.assign(camera.pose, pose);
       // Request a scene revision so data-ready waits for the last tile
       // and the rendered frame even after a jump across the whole route.

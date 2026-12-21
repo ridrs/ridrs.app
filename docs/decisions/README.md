@@ -242,6 +242,9 @@ How the decisions fit together, phase by phase and workstream by workstream: [ho
 | 0243 | [Preview nearby OSM roads on LiDAR terraces](0243-video2gpx-streets.md) | proposed |
 | 0244 | [Preview a continuous road and terrain fusion in Video2GPX](0244-video2gpx-fusion.md) | proposed |
 | 0245 | [Join the Video2GPX coastline to the terrain in the preview](0245-video2gpx-coast.md) | proposed |
+| 0247 | [Inspect distant terrain, vegetation and buildings in Video2GPX](0247-video2gpx-distant-landscape.md) | proposed |
+| 0248 | [Estimate roof levels in absolute coordinates](0248-video2gpx-roof-survey.md) | proposed |
+| 0249 | [Split roof planes and test height references separately](0249-video2gpx-roof-facets.md) | proposed |
 | 0255 | [Make catalogue filters visible and reversible](0255-visible-catalogue-filters.md) | proposed |
 | 0256 | [Check video ranges before reuse and select the Mac renderer by capability](0256-verified-video-ranges-and-native-playback.md) | proposed |
 | 0257 | [Cancel pending requests and isolate native jobs across restarts](0257-cancellation-and-late-replies.md) | proposed |

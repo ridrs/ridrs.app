@@ -6,6 +6,7 @@ varying vec3 relative;
 varying vec3 normal_slope;
 varying vec2 world;
 varying float terrace;
+varying vec4 land;
 
 float hash(vec2 p) {
   vec3 q = fract(vec3(p.xyx)*vec3(0.1031,0.1030,0.0973));
@@ -20,6 +21,7 @@ float noise(vec2 p) {
 }
 void vertex() {
   world = VERTEX.xz;
+  land = COLOR.r < 0.99 ? COLOR : vec4(0.0);
   terrace = abs(UV2.y + 1.25) < 0.01 ? 1.0 : 0.0;
   relative = VERTEX - CAMERA_POSITION_WORLD;
   normal_slope = vec3(UV.x, 1.0, UV.y);
@@ -50,6 +52,11 @@ void fragment() {
   float sun = max(dot(n, normalize(vec3(-0.65, 0.76, 0.42))), 0.0);
   vec3 ground = mix(vec3(0.65, 0.61, 0.52), vec3(0.48, 0.63, 0.41), smoothstep(0.57, 0.97, n.y));
   ground = mix(ground, vec3(0.6, 0.56, 0.48), steep);
+  if (land.a > 0.0) {
+    vec3 classified = land.rgb / max(land.a, 0.001);
+    classified *= 0.88 + 0.16 * noise(world * 0.036) + 0.1 * noise(world * 0.21);
+    ground = mix(ground, classified, land.a * smoothstep(0.34, 0.70, n.y));
+  }
   if (bank > 0.0) {
     vec3 rock = vec3(0.57,0.53,0.46);
     vec3 gravel = vec3(0.76,0.695,0.565);

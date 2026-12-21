@@ -34,6 +34,10 @@ function details(terrain: Terrain, firstFive: boolean) {
       chip(`LiDAR an ${Math.floor(lidarCoverage * 100)} % der Routenpunkte`),
       data.horizon && chip("Horizontgelände berechnet"),
       data.video && chip(cameraLabel(data.video))),
+    data.scenery && el("p", { class: "help" },
+      `Fernlandschaft · ${data.scenery.summary.buildings} Grundrisse, davon ${data.scenery.summary.heightSource.estimate ?? 0} mit geschätzter Höhe. ` +
+      `Aus LiDAR abgeleitet sind ${data.scenery.summary.heightSource.lidar ?? 0} Höhen und ${data.scenery.summary.formSource?.lidar ?? 0} Dachformen. ` +
+      `${data.scenery.summary.roofSource.local ?? 0} Dachfarben aus mindestens drei Satellitenpixeln. Fenster und Baumpositionen sind modelliert. ${terrain.skippedHouses.length} Grundrisse ohne sicheren Bodenanschluss ausgeblendet.`),
     check && check.controlPoints > 0 && data.video && el("p", { class: "help" },
       `Bei ${data.video.size.join(" × ")} liegen ${percentage(check.withinPixel / check.controlPoints)} der Kontrollpunkte innerhalb eines Pixels, ` +
       `mit reiner Interpolation ${percentage(check.baselineWithinPixel / check.controlPoints)}. ` +
@@ -152,7 +156,7 @@ export function mountWorld(main: HTMLElement, load: Api["worldLandscape"] = (id,
         message.replaceChildren();
       }
       let data = await load(id, firstFive.checked, build);
-      if (token === generation && build && saved?.video?.frames && data) {
+      if (token === generation && build && (saved?.video?.frames || saved?.scenery) && data) {
         data = await load(id, firstFive.checked, false);
       }
       if (token !== generation) return;

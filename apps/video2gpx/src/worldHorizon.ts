@@ -25,7 +25,7 @@ function sampler(ring: HorizonRing): Height {
 }
 
 /** Meshes of one ring; `finer` is the layer it gives way to. */
-function ring(r: HorizonRing, finer: Height, sink: number, coast?: Float32Array, offshore?: Height): { x: number; z: number; mesh: ObjectMesh }[] {
+function ring(r: HorizonRing, finer: Height, sink: number, coast?: Float32Array, offshore?: Height, capture?: (height: Height) => void): { x: number; z: number; mesh: ObjectMesh }[] {
   const { x0, z0, step, cols, rows, heights } = r;
   const y = new Float32Array(cols * rows), wet = new Uint8Array(cols * rows), under = new Uint8Array(cols * rows), known = new Uint8Array(cols * rows);
   for (let i = 0; i < cols * rows; i++) {
@@ -52,6 +52,16 @@ function ring(r: HorizonRing, finer: Height, sink: number, coast?: Float32Array,
       y[i] = Math.max(0.06, h / 10);
     } else if (h / 10 <= SEA) { y[i] = 0; wet[i] = 1; } else y[i] = h / 10;
   }
+  // Scenery needs the actual triangles, including the lowered seam and shoreline.
+  capture?.((x, z) => {
+    const u = (x - x0) / step, v = (z - z0) / step;
+    const c = Math.floor(u), r = Math.floor(v);
+    if (c < 0 || r < 0 || c >= cols-1 || r >= rows-1) return null;
+    const a = r*cols+c, b = a+1, d = a+cols, e = d+1;
+    if (![a,b,d,e].every(i => known[i] && !wet[i]) || [a,b,d,e].every(i => under[i])) return null;
+    const dx = u-c, dz = v-r;
+    return dx+dz <= 1 ? y[a]+dx*(y[b]-y[a])+dz*(y[d]-y[a]) : y[e]+(1-dx)*(y[d]-y[e])+(1-dz)*(y[b]-y[e]);
+  });
   const out: { x: number; z: number; mesh: ObjectMesh }[] = [];
   for (let r0 = 0; r0 < rows - 1; r0 += CHUNK) for (let c0 = 0; c0 < cols - 1; c0 += CHUNK) {
     const r1 = Math.min(rows - 1, r0 + CHUNK), c1 = Math.min(cols - 1, c0 + CHUNK);
@@ -81,12 +91,12 @@ function ring(r: HorizonRing, finer: Height, sink: number, coast?: Float32Array,
 }
 
 /** The horizon meshes around a corridor whose ground is `corridor`. */
-export function horizonMeshes(rings: HorizonRing[], corridor: Height, coast?: Float32Array, offshore?: Height) {
+export function horizonMeshes(rings: HorizonRing[], corridor: Height, coast?: Float32Array, offshore?: Height, capture?: (height: Height) => void) {
   const [near, far] = rings;
   const nearHeight = near ? sampler(near) : () => null;
   return [
     // Never under the corridor: a 20 m mean cuts through terraces the laser shows (ADR 0232).
-    ...(near ? ring(near, corridor, 3, coast, offshore) : []),
+    ...(near ? ring(near, corridor, 3, coast, offshore, capture) : []),
     ...(far ? ring(far, (x, z) => corridor(x, z) ?? nearHeight(x, z), 1) : []),
   ];
 }

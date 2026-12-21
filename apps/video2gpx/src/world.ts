@@ -6,6 +6,7 @@ import { WaterMesh, type Offshore, type WaterTile } from "./worldWater";
 import { RoadMesh, centreLine, STREET_BANK, type RoadSample } from "./worldRoad";
 import { atDistance } from "./worldComparison";
 import type { EdgeLine } from "./worldEdges";
+import { sceneryMeshes, type Scenery, type Layer } from "./worldScenery";
 import { horizonMeshes, type HorizonRing } from "./worldHorizon";
 
 /** A mesh drawn as is, without the terrain's packed arrays. */
@@ -21,6 +22,7 @@ export interface HorizonRaster { x0: number; z0: number; step: number; shape: [n
 
 // Metres east, up and south. Adjacent tiles share their last row/column.
 export interface WorldData {
+  scenery?: Scenery;
   step: number;
   cells: number;
   // Same order as heights. A "1" marks a sample filled from a coarser model. Heights are lifted onto the road.
@@ -61,7 +63,9 @@ export class Terrain {
   private waterMesh: WaterMesh;
   private rendered = new Map<string, (number | null)[]>();
   private road: RoadMesh;
-  readonly ranges: { x: number; z: number; radius?: number; objects?: ObjectMesh; offset: number; count: number }[] = [];
+  readonly skippedHouses: number[] = [];
+  sceneryStage = 4;
+  readonly ranges: { layer?: Layer; x: number; z: number; radius?: number; objects?: ObjectMesh; offset: number; count: number }[] = [];
   readonly length: number;
   readonly start: number;
   readonly coverage: number;
@@ -186,8 +190,18 @@ export class Terrain {
     }
     // The terrain out to the horizon, always drawn: Godot selects every range within its radius.
     const corridor = (x: number, z: number) => water.bankHeight(x, z) ?? surface(x, z);
-    for (const { x, z, mesh } of horizonMeshes(data.horizon?.rings ?? [], corridor, horizon, (x, z) => water.distantLevel(x, z))) {
+    let ringHeight: (x: number, z: number) => number | null = () => null;
+    for (const { x, z, mesh } of horizonMeshes(data.horizon?.rings ?? [], corridor, horizon, (x, z) => water.distantLevel(x, z), sample => { ringHeight = sample; })) {
       this.ranges.push({ x, z, radius: 1e7, objects: mesh, offset: 0, count: mesh.indices.length });
+    }
+    if (data.scenery) {
+      const ground = (x: number, z: number) => {
+        if (water.level(x,z) !== null || water.distantLevel(x,z) !== null || this.pavementHeight(x,z) !== null) return null;
+        return this.height(x,z,"terrain") ?? ringHeight(x,z);
+      };
+      for (const { x, z, layer, mesh } of sceneryMeshes(data.scenery, ground, this.skippedHouses)) {
+        this.ranges.push({ x, z, layer, objects: mesh, offset: 0, count: mesh.indices.length });
+      }
     }
   }
 

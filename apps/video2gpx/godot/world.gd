@@ -127,6 +127,15 @@ func add_tile(id: int) -> void:
 	arrays[Mesh.ARRAY_VERTEX] = JavaScriptBridge.js_buffer_to_packed_byte_array(tile.positions).to_vector3_array()
 	arrays[Mesh.ARRAY_TEX_UV] = JavaScriptBridge.js_buffer_to_packed_byte_array(tile.slopes).to_vector2_array()
 	arrays[Mesh.ARRAY_TEX_UV2] = JavaScriptBridge.js_buffer_to_packed_byte_array(tile.surface).to_vector2_array()
+	# Alpha is coverage of a classified land sample.
+	if tile.cover != null:
+		var rgba := JavaScriptBridge.js_buffer_to_packed_byte_array(tile.cover)
+		var colors := PackedColorArray()
+		colors.resize(rgba.size() / 4)
+		for i in colors.size():
+			var k := 4 * i
+			colors[i] = Color8(rgba[k], rgba[k+1], rgba[k+2], rgba[k+3])
+		arrays[Mesh.ARRAY_COLOR] = colors
 	arrays[Mesh.ARRAY_INDEX] = JavaScriptBridge.js_buffer_to_packed_byte_array(tile.indices).to_int32_array()
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)

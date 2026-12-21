@@ -155,18 +155,26 @@ export function worldViewer(terrain: Terrain, onReady: () => void, onError: (rea
     requestAnimationFrame(() => requestAnimationFrame(() => {
       if (signal.aborted || current !== terrain) return;
       try {
-        setTerrain(new Terrain(current.data, streets.checked));
+        const next = new Terrain(current.data, streets.checked);
+        next.sceneryStage = current.sceneryStage;
+        setTerrain(next);
         surface.focus();
       } catch (error) {
         onError(String(error));
       }
     }));
   } });
+  const layers = el("select", { "aria-label": "Fernlandschaft", onchange: () => {
+    terrain.sceneryStage = Number(layers.value);
+    renderer.setTerrain(terrain);
+    surface.focus();
+  } }, ...["Aus", "Boden", "+ Bewuchs", "+ Gebäude", "+ Fenster"].map((name, i) => el("option", { value: String(i) }, name)));
+  const layerLabel = el("label", { class: "row" }, "Fernlandschaft", layers);
   const streetLabel = el("label", { class: "row" }, streets, "Weitere OSM-Straßen");
   const pathLabel = el("label", { class: "row" }, showPath, "Fahrlinie aus Video");
   const pathKey = el("span", { class: "world-path-key small" },
     el("span", {}, "Aus Bildspuren"), el("span", {}, "Übergang oder Schätzung"));
-  const routeControls = el("div", { class: "stack-s" }, el("div", { class: "row wrap between" }, readout, streetLabel, pathLabel, gap), pathKey, scrub, hint);
+  const routeControls = el("div", { class: "stack-s" }, el("div", { class: "row wrap between" }, readout, streetLabel, layerLabel, pathLabel, gap), pathKey, scrub, hint);
   const controls = el("div", { class: "world-controls stack-s" }, selectors, routeControls);
   const expand = btn("Vollbild", () => void open(), { icon: "expand", size: "sm" });
   expand.hidden = true;
@@ -334,6 +342,8 @@ export function worldViewer(terrain: Terrain, onReady: () => void, onError: (rea
     moviePane.hidden = compareControls.hidden = !comparing;
     missing.hidden = true;
     const hasPath = renderer.flightPath(track, free && showPath.checked);
+    layerLabel.hidden = !terrain.data.scenery || stage !== "lidar";
+    layers.value = String(terrain.sceneryStage);
     streetLabel.hidden = !terrain.data.streets?.length || stage !== "lidar";
     pathLabel.hidden = !free || !hasPath;
     pathKey.hidden = pathLabel.hidden || !showPath.checked;

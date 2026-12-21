@@ -3,3 +3,6 @@
 pytest==9.2.0
 # test oracle for rsm.core.similarity only; production uses numpy/scipy
 scikit-image==0.26.0
+# Offline land-cover conversion and its raster tests. Excluded from the packaged sidecar.
+rasterio==1.5.2
+affine==3.0.1

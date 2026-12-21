@@ -50,6 +50,10 @@ The **Analyse** stage shows why a weak stretch is weak:
 
 Open an existing landscape in **3D Welt** and fly along the shore in **Freiflug**. The [coastal preview](../decisions/0245-video2gpx-coast.md) reduces height jumps where laser coverage ends. Flat low ground fades into wet gravel, steep banks show rock and shallow water lightens near shore. Beach width and water colour are visual estimates. The saved elevations and GPX are unchanged.
 
+## Checking the distant landscape
+
+For the [prepared five-minute preview](../testing/manual-checks/video2gpx-camera.md#distant-landscape), select **Fernlandschaft** in the LiDAR view. Compare the bare terrain, land cover, vegetation, buildings and windows from the same viewpoint. The [source map and building inspector](../decisions/0247-video2gpx-distant-landscape.md) in the local comparison distinguish mapped geometry, satellite colour support and estimates. Buildings and vegetation extend to the road. Use **Höhen** and **Dachformen** to inspect [survey evidence](../decisions/0248-video2gpx-roof-survey.md), modelled surfaces and held-out points. A level cap can mean the roof form is unresolved. The [roof comparison](../decisions/0249-video2gpx-roof-facets.md) links **Dachstufe**, **First** and **Flügel** to plan views of individual faces. Yellow points are reserved for testing. The regional spot heights and Microsoft estimates are comparison data only.
+
 ## Checking nearby streets
 
 In **3D Welt**, build the landscape or choose **Neu aufbauen** for an older preview. In **Route** or **Freiflug**, toggle **Weitere OSM-Straßen** to compare the same view. The extra roads follow [local LiDAR terraces](../decisions/0243-video2gpx-streets.md). The light centre line marks the ride. Junctions are approximate and the extra roads omit bridges, tunnels and gaps in coverage.

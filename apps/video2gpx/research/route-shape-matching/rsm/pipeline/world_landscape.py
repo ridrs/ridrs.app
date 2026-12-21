@@ -743,14 +743,29 @@ def video_track(out, data, lat, lon, first_five, *, path=None):
 
 
 def refresh_video(out, saved, first_five):
-    """Overlay local camera data when opening an existing preview, without rewriting shared project files."""
-    if not any(path.is_file() for path in camera_path.variants(out)):
+    """Overlay local camera and scenery caches without rewriting the shared landscape."""
+    camera = any(path.is_file() for path in camera_path.variants(out))
+    cache = camera_path.cache_file(out, '-scenery')
+    scenery = first_five and cache.is_file()
+    if not camera and not scenery:
         return None
     data, lat, lon = read_landscape(out, saved, first_five)
-    from . import camera_frames
-    data["video"] = video_track(out, data, lat, lon, first_five)
-    camera_frames.attach(out, data["video"], first_five)
-    return data
+    if camera:
+        from . import camera_frames
+        data["video"] = video_track(out, data, lat, lon, first_five)
+        camera_frames.attach(out, data["video"], first_five)
+    if scenery:
+        try:
+            layer = jload(cache)
+            if layer['route'] == data['route'] and layer['origin'] == [lon[0], lat[0]]:
+                scene = layer['scenery']
+                if all(k in scene for k in ('trees', 'houses', 'cover', 'summary', 'credits')):
+                    data['sources'] = list(dict.fromkeys(data['sources'] + scene['credits']))
+                    data['scenery'] = scene
+                    return data
+        except (OSError, ValueError, TypeError, KeyError) as error:
+            logging.warning('Scenery unavailable: %s', error)
+    return data if camera else None
 
 
 def read_landscape(out, saved, first_five):

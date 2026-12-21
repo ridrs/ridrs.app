@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Render several named free-flight views against one immutable landscape.
-// node scripts/world-check.mjs <landscape.json> <output folder> <views.json> [--without-streets]
+// node scripts/world-check.mjs <landscape.json> <output folder> <views.json> [--without-streets|--scenery]
 import { chromium } from "playwright-core";
 import { build } from "vite";
 import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
@@ -8,8 +8,8 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const [file, dest, cameras, option] = process.argv.slice(2);
-if (!file || !dest || !cameras || (option && option !== "--without-streets"))
-  throw new Error("Usage: node scripts/world-check.mjs <landscape.json> <output folder> <views.json> [--without-streets]");
+if (!file || !dest || !cameras || (option && !["--without-streets", "--scenery"].includes(option)))
+  throw new Error("Usage: node scripts/world-check.mjs <landscape.json> <output folder> <views.json> [--without-streets|--scenery]");
 const root = fileURLToPath(new URL("../", import.meta.url));
 const views = JSON.parse(readFileSync(cameras, "utf8"));
 if (!Object.keys(views).length) throw new Error("No cameras supplied");
@@ -39,17 +39,22 @@ try {
     if (/^\/godot\/(runtime\/)?[a-z.]+$/.test(path)) return route.fulfill({ path: join(root, "public", path) });
     return route.abort();
   });
-  await page.goto(option ? "http://127.0.0.1/?hide" : "http://127.0.0.1/", { waitUntil: "commit" });
+  await page.goto(option === "--without-streets" ? "http://127.0.0.1/?hide" : "http://127.0.0.1/", { waitUntil: "commit" });
   await page.waitForFunction(() => !!window.showPose, undefined, { timeout: 60000 });
   const metrics = await page.evaluate(() => window.metrics);
   writeFileSync(join(dest, "streets.json"), JSON.stringify(metrics, null, 2));
   console.log(metrics);
   if (metrics.missingPavement || metrics.folded) process.exitCode = 1;
-  for (const [name, camera] of Object.entries(views)) {
-    await page.evaluate(camera => window.showPose(camera), camera);
-    await page.waitForSelector("iframe[data-ready]", { timeout: 60000 });
-    await page.screenshot({ path: join(dest, name + ".jpg"), quality: 95 });
-    console.log("Rendered", name);
+  if (option === "--scenery" && !metrics.scenery) throw new Error("Missing scenery");
+  for (const stage of option === "--scenery" ? [0,1,2,3,4] : [4]) {
+    const folder = option === "--scenery" ? join(dest, String(stage)) : dest;
+    mkdirSync(folder, { recursive: true });
+    for (const [name, camera] of Object.entries(views)) {
+      await page.evaluate(([pose, layer]) => window.showPose(pose, layer), [camera, stage]);
+      await page.waitForSelector("iframe[data-ready]", { timeout: 60000 });
+      await page.screenshot({ path: join(folder, name + ".jpg"), quality: 95 });
+      console.log("Rendered", stage, name);
+    }
   }
   writeFileSync(join(dest, "cameras.json"), JSON.stringify(views, null, 2));
 } finally {

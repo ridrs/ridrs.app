@@ -174,3 +174,36 @@ node scripts/coast-check.mjs build/before-2 build/after-2 build/before-8 build/a
 ```
 
 Slide between the two Godot renders. The script checks the camera poses against the [2 m](../../../apps/video2gpx/scripts/coast-vietri.json) and [8 m](../../../apps/video2gpx/scripts/coast-amalfi.json) presets. Open **Google Earth** for a wider view towards each shore. Compare the order of headlands, coves and beach arcs. The viewpoints are approximate. Record any repeated columns at **Felsbuchten**, any lost offshore rocks at **Bucht**, any abrupt colour change at **Kiesstrand** and the shape of the harbour at **Hafen**. Check [both scenarios](../../../tests/features/video2gpx-coast.feature) and repeat after any correction. Keep renders and project data local.
+
+## Distant landscape
+
+Use the Vietri video project with a saved first-five landscape and matching horizon, the southern Italy OSM PBF, the Vietri and Cetara [DBGT archives](https://sit.regione.campania.it/carta-tecnica-regionale) and the matching 512 × 288 Cityscapes camera mask blocks. The converter reads [land cover](https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N39E012_Map.tif) and [RGBNIR](https://esa-worldcover-s2.s3.eu-central-1.amazonaws.com/rgbnir/2021/N40/ESA_WorldCover_10m_2021_v200_N40E014_S2RGBNIR.tif) locally. Set LAND and RGB to those GeoTIFFs or aligned full-resolution crops covering 14.69–14.75 E and 40.65–40.69 N. Use the pipeline environment with the pinned development dependencies and Pyogrio. Start in apps/video2gpx.
+
+For the [roof survey](../../decisions/0248-video2gpx-roof-survey.md), place the three original [PST-A](https://sim.mase.gov.it/pst/) archives dtm_2x2.zip, dsm_first_2x2.zip and dsm_last_2x2.zip in work/distance/lidar. Select Campania contract 140, tiles C40681470, C40681472, C40681474, C40661468, C40661470, C40661472, C40661474, C40641468 and C40641470 with suffix _0202. Extract the four Vietri CTR 2020 sheets 467091–467094 in separate subdirectories there, including POI.shp and its sidecars. Use the Italy row for 122010100 in the [Microsoft index](https://minedbuildings.z5.web.core.windows.net/global-buildings/dataset-links.csv) for 122010100.gz. The reference run used the 2026-02-03 directory uploaded on 2026-02-23. Use a fresh destination for both runs. The [multiple roof planes](../../decisions/0249-video2gpx-roof-facets.md) use the same local inputs as the baseline.
+
+```sh
+pnpm build:world
+R=research/route-shape-matching
+D="$R/work/distance"
+(
+  cd "$R" || exit 1
+  .venv/bin/python -m pytest -q tests/test_scenery.py tests/test_roof_survey.py tests/test_world*.py
+  set -- --project "$PROJECT" --osm "$PBF" --land "$LAND" --rgb "$RGB" --dbgt "$DBGT/65157.zip" "$DBGT/65041.zip" --masks "$MASKS" --lidar work/distance/lidar
+  .venv/bin/python -m tools.scenery "$@" --dest work/distance/baseline --single-roof
+  .venv/bin/python -m tools.scenery "$@" --dest work/distance/facets --activate
+)
+node scripts/world-check.mjs "$D/baseline/preview.json" "$D/baseline/review/4" scripts/distance-vietri.json
+cp "$D/baseline/review/4/streets.json" "$D/baseline/review/streets.json"
+node scripts/world-check.mjs "$D/facets/preview.json" "$D/facets/review" scripts/distance-vietri.json --scenery
+(
+  cd "$R" || exit 1
+  set -- --lidar work/distance/lidar --reference work/distance/lidar/122010100.gz
+  .venv/bin/python -m tools.roof_check "$@" --dest work/distance/baseline
+  .venv/bin/python -m tools.roof_check "$@" --dest work/distance/facets --previous work/distance/baseline
+)
+node scripts/scenery-check.mjs "$D/facets" "$D/baseline/review"
+```
+
+Open facets/review/index.html locally. Slide across the front wing in **Dachstufe**, the shared ridge in **First** and the sloped wing in **Flügel**. Compare their selected footprint, plane heights and reserved points underneath. Check the three regressions and the differences between previousMAE and meshMAE in buildings.csv. Inspect folds.csv for the other four block rotations. In validation.json compare the fixed 159 matches across grades, area and overlap, then compare the external and surface results under calibration. The experimental offset must stay out of the preview. Compare both riding views, roofs, slopes, town, fields and coast. Drag between stages 0 and 4, then 1 and 2, then 3 and 4. Check for floating houses, missing courtyards, trees in water and windows facing inward. Select the gable, hip, level roof and large disagreement examples. Compare green model ticks with reserved orange points. Open buildings.csv to check assignment, support, estimated rise, distance to route and external differences. Check controls.csv against CTR point elevations. Use validation.json for source hashes, coverage and mean absolute errors by area (below 100, 100 to below 300, at least 300 square metres) and terrain grade (below 15%, 15 to below 35%, at least 35%). Inspect individual roofs on the colour support map. Compare the retained count to the candidate count, the per-source summary in evidence.json and the skipped indices in review/streets.json. Repeat conversion and compare the bytes of scenery-first-five.json. Use Google Earth for visual checks of the overall settlement pattern only.
+
+The optional activation flag puts a project-specific overlay in the worktree camera cache. Reopen **3D Welt** in this worktree with the local Python pipeline, select the first five minutes and switch **Fernlandschaft** in the LiDAR view. Verify that stage changes keep the camera fixed. Check that the full landscape remains independent. Keep all data products local.

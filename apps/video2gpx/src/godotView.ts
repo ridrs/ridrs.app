@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { cameraPath, type Comparison } from "./worldComparison";
 import type { HybridMesh } from "./worldHybrid";
+import { coverColors } from "./worldScenery";
 import { godotMesh } from "./godotMesh";
 import { el } from "./util";
 import type { Terrain, WorldCamera } from "./world";
@@ -33,7 +34,14 @@ export function godotView(terrain: Terrain, camera: WorldCamera, onReady: () => 
     pointColors: new Float32Array(),
     pointsRevision: 0,
     pointSize: 3,
-    mesh: (id: number) => Array.isArray(hybrid) ? hybrid[id] : hybrid ?? godotMesh(terrain, terrain.ranges[id]),
+    mesh(id: number) {
+      if (hybrid) return Array.isArray(hybrid) ? hybrid[id] : hybrid;
+      const range = terrain.ranges[id];
+      const mesh = godotMesh(terrain, range);
+      const grid = terrain.data.scenery?.cover;
+      if (!grid || range.layer || !terrain.sceneryStage) return mesh;
+      return { ...mesh, cover: coverColors(grid, mesh) };
+    },
     ready() {
       if (!active) return;
       clearTimeout(timeout);
@@ -115,6 +123,9 @@ export function godotView(terrain: Terrain, camera: WorldCamera, onReady: () => 
     const span = terrain.data.cells * terrain.data.step;
     const selected: { id: number; distance: number }[] = [];
     terrain.ranges.forEach((range, id) => {
+      const stage = terrain.sceneryStage;
+      if (range.layer === "trees" && stage < 2 || range.layer === "houses" && stage < 3 ||
+          range.layer === "windows" && stage < 4) return;
       const distance = Math.hypot(range.x - x, range.z - z);
       if (range.count && distance <= VIEW + (range.radius ?? span)) selected.push({ id, distance });
     });
