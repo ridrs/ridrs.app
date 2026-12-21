@@ -6,6 +6,7 @@ import type { BikePaths, EnvCheck, PipelineEvent, ResultData, RoutePoint, RunPar
 import { anchorsParam, rerunArgs } from "../anchors";
 import { resultSig } from "../atlas";
 import { introParam } from "../intro";
+import { cutsParam } from "../cuts";
 import { normalizeEdit } from "../routeEdit";
 import { importPct, importingFor } from "./import";
 
@@ -188,6 +189,7 @@ export async function start(resume: boolean, fromStep: StepId | null = null): Pr
       align_mode: app.align_mode ?? "posterior",
       anchors: anchorsParam(app.anchors),
       intro_end: introParam(app.intro_end),
+      cuts: cutsParam(app.cuts),
     };
   }
   // the video is still being imported: the backend keeps the run until the import has delivered the file

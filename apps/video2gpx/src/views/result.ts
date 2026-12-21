@@ -14,6 +14,7 @@ import { icon, type IconName } from "../ui/icons";
 import { CONF_COLORS, confClass, el, fmtBytes, fmtDur, fmtKm, pointAt } from "../util";
 import { getPlayer, togglePlay, videoDuration } from "../videoPanel";
 import { introChanged, introMmss, introParam } from "../intro";
+import { addCut, cutsChanged, cutsParam, removeCut } from "../cuts";
 import { start } from "../features/run";
 import { isRouteEdited, normalizeEdit } from "../routeEdit";
 
@@ -23,6 +24,7 @@ let head: HTMLElement, tl: HTMLElement;
 let vIcon: HTMLElement, vTitle: HTMLHeadingElement, vFacts: HTMLElement, vChips: HTMLElement, vReasons: HTMLElement, vAlert: HTMLElement;
 let exportBtn: HTMLButtonElement, analyseBtn: HTMLButtonElement;
 const tabBtns = {} as Record<ResultView, HTMLButtonElement>;
+let cutSetBtn: HTMLButtonElement, cutRerunBtn: HTMLButtonElement, cutList: HTMLElement, cutStatus: HTMLElement;
 let playBtn: HTMLButtonElement, introBtn: HTMLButtonElement, introSetBtn: HTMLButtonElement, introRerunBtn: HTMLButtonElement, introAutoBtn: HTMLButtonElement, introStatus: HTMLElement;
 let timeEl: HTMLElement, track: HTMLElement, canvas: HTMLCanvasElement, tip: HTMLElement, eleNote: HTMLElement, eleRange: HTMLElement, refLegend: HTMLElement, sigDisc: HTMLDetailsElement, sigSum: HTMLElement, sigBody: HTMLElement;
 let adjustDisc: HTMLDetailsElement, adjustSummary: HTMLElement, adjustForProject = "";
@@ -132,12 +134,23 @@ export function mountResult(headEl: HTMLElement, tlEl: HTMLElement): ResultMount
     el("div", { class: "row wrap" }, el("span", { class: "label" }, "Intro-Ende"), introStatus),
     el("div", { class: "row wrap" }, introSetBtn, introAutoBtn, introRerunBtn));
 
+  // scene cuts set by hand ("Schnitt hier", src/cuts.ts): a fade or cut the pipeline did not find becomes a jump of the route there
+  cutSetBtn = btn("Schnitt hier", () => void setCuts(addCut(S.cur?.app.cuts, curT)), { size: "sm" });
+  cutSetBtn.title = "Die aktuelle Videozeit als Szenenschnitt markieren (z. B. eine Überblendung, die nicht erkannt wurde): die Route springt dort. Wirkt nach „Neu berechnen“.";
+  cutRerunBtn = btn("Neu berechnen", () => void rerunIntro(), { size: "sm", kind: "primary" });
+  cutRerunBtn.hidden = true;
+  cutStatus = el("span", { class: "small muted" });
+  cutList = el("div", { class: "row wrap" });
+  const cutSection = el("div", { class: "adjust-sec row wrap between" },
+    el("div", { class: "row wrap" }, el("span", { class: "label" }, "Schnitte"), cutStatus, cutList),
+    el("div", { class: "row wrap" }, cutSetBtn, cutRerunBtn));
+
   const adjustHost = el("div", { class: "disc-body adjust-body stack" });
   adjustSummary = el("span", { class: "small muted" });
   adjustDisc = el("details", { class: "disc adjust-disc" },
     el("summary", {}, icon("chevron"), icon("sliders"), el("span", { class: "adjust-title" }, "Route anpassen & korrigieren"), adjustSummary),
     adjustHost);
-  adjustHost.append(introSection);
+  adjustHost.append(introSection, cutSection);
 
   tl.append(tlPanel, el("div", { class: "panel adjust-panel" }, adjustDisc));
 
@@ -187,6 +200,12 @@ async function setIntro(t: number | null) {
   renderHead();
 }
 
+async function setCuts(v: number[] | null) {
+  if (!S.cur) return;
+  await saveCur({ cuts: cutsParam(v) });
+  renderHead();
+}
+
 async function rerunIntro() {
   const id = S.cur?.app.id;
   if (id && await start(false, null)) go(routePath.project(id, "berechnung"));
@@ -230,8 +249,17 @@ function renderHead() {
   introStatus.textContent = manual != null ? `von Hand auf ${introMmss(manual)} gesetzt${pending ? " (noch nicht berechnet)" : ""}` : r.intro_end != null ? `automatisch bei ${fmtDur(r.intro_end)}` : "automatisch (kein Intro erkannt)";
 
   const edited = isRouteEdited(normalizeEdit(r.reroute));
-  const activeBits = [edited ? "Route angepasst" : null, manual != null ? `Intro ${introMmss(manual)}` : null].filter(Boolean);
-  adjustSummary.textContent = activeBits.length ? activeBits.join(" · ") : "Route ziehen · Intro-Ende · Erweitert";
+  // cuts set by hand: one chip per cut (click: jump there, ×: remove), rerun when they differ from the last run
+  const cutsHand = cutsParam(cur.app.cuts) ?? [], cutsPending = cutsChanged(cutsHand, cur.app.last_run?.cuts);
+  cutRerunBtn.hidden = !cutsPending || !cur.app.last_run;
+  cutRerunBtn.title = "Mit den gesetzten Schnitten neu berechnen";
+  cutStatus.textContent = cutsHand.length ? `${cutsHand.length} von Hand${cutsPending ? " (noch nicht berechnet)" : ""}` : `nur erkannte (${r.cut_times.length})`;
+  cutList.replaceChildren(...cutsHand.map((t) => el("span", { class: "row" },
+    btn(introMmss(t), () => seek(t), { size: "sm", title: `Zum Schnitt bei ${fmtDur(t)} springen` }),
+    btn("×", () => void setCuts(removeCut(cutsHand, t)), { size: "sm", title: `Schnitt bei ${fmtDur(t)} entfernen` }))));
+  const activeBits = [edited ? "Route angepasst" : null, manual != null ? `Intro ${introMmss(manual)}` : null,
+    cutsHand.length ? `${cutsHand.length} Schnitt${cutsHand.length > 1 ? "e" : ""}` : null].filter(Boolean);
+  adjustSummary.textContent = activeBits.length ? activeBits.join(" · ") : "Route ziehen · Intro-Ende · Schnitte · Erweitert";
   const projKey = `${cur.app.id}:${r.sig}`;
   if (adjustForProject !== projKey) {
     adjustForProject = projKey;

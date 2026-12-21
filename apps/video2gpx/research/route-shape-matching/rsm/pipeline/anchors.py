@@ -77,9 +77,9 @@ def grow_bbox(bbox: dict, anchors: list[dict], margin_m: float = GROW_MARGIN_M) 
 
 
 def hash_part(P: dict) -> list:
-    """the anchors in the hashes of route_search onward ([] without anchors: old hashes unchanged)"""
+    """the anchors in the hashes of route_search onward ([] without anchors: old hashes unchanged); anchors3: feasibility over the kappa grid (ensure)"""
     a = P.get("anchors")
-    return [["anchors2", [[x["t"], [x["bbox"][k] for k in KEYS]] for x in a], TOL_CELLS, MIN_TOL_M, LAT_TOL_M, NEAR_S]] if a else []
+    return [["anchors3-kappa-range", [[x["t"], [x["bbox"][k] for k in KEYS]] for x in a], TOL_CELLS, MIN_TOL_M, LAT_TOL_M, NEAR_S]] if a else []
 
 
 def step_of(t_steps, t: float, near_s: float = NEAR_S) -> int | None:
@@ -200,22 +200,36 @@ def start(P: dict):
 
 
 def ensure(W, g, E, st, cons=None):
-    """route_search (once per search on an edge set, before the scan): drop the active anchors that make the decode infeasible on a reference grid
-    (kappa 1, the middle f of the scan) together with the start / end frame, and keep only the others in effect"""
+    """route_search (once per search on an edge set, before the scan): drop the active anchors that make the decode infeasible together with the
+    start / end frame, and keep only the others in effect. Feasible = feasible on the reference grid (middle f of the scan) of at least one kappa of the
+    scan grid C.K_GRID, tried from kappa 1 outwards (the grid of the next kappa is built only when the nearer ones fail). Until 2026-12-14 kappa 1
+    only: an anchor that only a larger distance scale reaches together with the end frame was dropped (Kyoto UShAI6t08U8, kappa 1.40: the anchor at
+    Nishioji-Sanjo 99:10 with the end frame at Imamiya, infeasible at 1.0, feasible at 1.4)."""
     if not _ACTIVE:
         return
     import dataclasses
     from rsm.hmm_cal import dp
     from . import config as C
     from .steps_b import frame_masks, grid_for
-    G = grid_for(g, E, 1.0)
-    pre = dp.prepare(G, dataclasses.replace(dp.Par(**C.UTURN_PAR), a_ang=C.F_REF / float(np.median(C.F_GRID)), kappa=1.0))
-    sm, em = frame_masks(g, G, cons) if cons else (None, None)
+    kappas = sorted({1.0, *(float(k) for k in C.K_GRID)}, key=lambda k: abs(np.log(k)))
+    preps: dict = {}
+
+    def prep(k):
+        if k not in preps:
+            G = grid_for(g, E, k)
+            pre = dp.prepare(G, dataclasses.replace(dp.Par(**C.UTURN_PAR), a_ang=C.F_REF / float(np.median(C.F_GRID)), kappa=k))
+            preps[k] = (pre, *(frame_masks(g, G, cons) if cons else (None, None)))
+        return preps[k]
+
     allv = list(_ACTIVE)
 
     def feasible(sub):
         activate(sub)
-        return bool(np.isfinite(dp.viterbi(pre, st, start_ok=sm, end_ok=em)["score"]))
+        for k in kappas:
+            pre, sm, em = prep(k)
+            if np.isfinite(dp.viterbi(pre, st, start_ok=sm, end_ok=em)["score"]):
+                return True
+        return False
 
     kept, dropped = prune(allv, feasible)
     activate(kept)

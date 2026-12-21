@@ -597,6 +597,44 @@ def verify_transitions(video: str, classical_cuts: list[dict], extra_cands: list
     return dedup, rejected
 
 
+def parse_user_cuts(v) -> list[float]:
+    """cuts set by hand (--cuts "t1,t2", app.json `cuts`) -> sorted unique video seconds rounded to 1/100 s; ValueError unless every one is a positive
+    finite number"""
+    if v is None or (isinstance(v, str) and not v.strip()):
+        return []
+    items = [x for x in v.split(",") if x.strip()] if isinstance(v, str) else list(v)
+    out = set()
+    for x in items:
+        try:
+            t = float(x)
+        except (TypeError, ValueError):
+            raise ValueError(f"cut time {x!r} is not a number") from None
+        if not (np.isfinite(t) and t > 0):
+            raise ValueError(f"cut time {x!r} must be a positive video second")
+        out.add(round(t, 2))
+    return sorted(out)
+
+
+def with_user_cuts(cuts: list[dict], user: list[float] | None, half: float | None = None, dedup: float | None = None) -> list[dict]:
+    """the confirmed cuts plus the cuts set by hand ("Schnitt hier", --cuts), sorted by time. A user cut within `dedup` (C.CUT_DEDUP_S) of a confirmed
+    cut only marks it (cue "user"; its detected span and kind stay); any other becomes dict(t, t_first = t - half, t_last = t + half, kind "user")
+    with half = C.CUT_USER_HALF_S, so plan() excises the blended samples around it as for a detected dissolve."""
+    if not user:
+        return cuts
+    half = float(C.CUT_USER_HALF_S if half is None else half)
+    dedup = float(C.CUT_DEDUP_S if dedup is None else dedup)
+    out = [dict(c) for c in cuts]
+    for t in sorted(float(x) for x in user):
+        near = [c for c in out if abs(float(c["t"]) - t) <= dedup]
+        if near:
+            c = min(near, key=lambda c: abs(float(c["t"]) - t))
+            if "user" not in c.get("cues", []):
+                c["cues"] = [*c.get("cues", []), "user"]
+            continue
+        out.append(dict(t=round(t, 3), t_first=round(t - half, 3), t_last=round(t + half, 3), kind="user", cues=["user"]))
+    return sorted(out, key=lambda c: float(c["t"]))
+
+
 def plan(tracks: list[dict], cuts: list[dict], intro_user: float | None = None, resumed: list[tuple[float, float]] | None = None) -> tuple[list[dict], dict]:
     """-> (tracks to use, info). Tracks after a cut get cut_before = cut time; tracks of inserted shots and of the intro are dropped (see module doc).
     intro_user ("Intro-Ende hier setzen", --intro-end): the intro ends there instead of at the last early cut (also without cuts; a track across it is split

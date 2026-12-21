@@ -120,6 +120,8 @@ export interface RunParamsSaved {
   anchors?: { t: number; bbox: Bbox }[] | null;
   /** intro end set by hand (video s, src/intro.ts; pipeline --intro-end); null or missing = from the scene cuts */
   intro_end?: number | null;
+  /** scene cuts set by hand (video s, src/cuts.ts; pipeline --cuts); null or missing = only the detected ones */
+  cuts?: number[] | null;
 }
 
 /** route hint stored in the project (a copy of the .gpx / .kml in the project folder) */
@@ -139,6 +141,8 @@ export interface ProjectApp {
   anchors?: { t: number; bbox: Bbox }[] | null;
   /** intro end set by hand in the result view ("Intro-Ende hier setzen", src/intro.ts) */
   intro_end?: number | null;
+  /** scene cuts set by hand in the result view ("Schnitt hier", src/cuts.ts) */
+  cuts?: number[] | null;
   suggested?: boolean;
   suggestion?: Suggestion | null;
   pbf?: string | null;

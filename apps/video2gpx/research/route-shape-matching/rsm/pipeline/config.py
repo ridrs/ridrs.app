@@ -265,6 +265,11 @@ CURVE_LAG_WARN_S = 2.0       # status: windows with a lag above this many second
 
 # --- posterior on straights (refine step, Fable fix 3): on a straight the cell posterior carries no heading information; thinned and inflated there so the
 # distance factor rho keeps the value of the last curve instead of being pulled back to the global kappa
+# A40: a posterior wider than this (sd, m) is split over two places on the path (the same street passed twice, after a free cut jump): its mean lies
+# between them on no road the video drives. There the fusion measures the Viterbi arc (which honours the user anchors) with this sd instead
+# (steps_c.posterior_or_decode). Kyoto UShAI6t08U8: the only steps above 200 m of the whole video are 92:57-96:48 (74 of 2667, sd 0.7-1.3 km, mean
+# 1.8-2.2 km from the decode); everywhere else the sd stays below.
+POST_SPLIT_SD_M = 200.0
 POST_STRAIGHT_EVERY_M = 200.0   # one posterior measurement per this many metres of straight path (0 = off: every step as before)
 POST_STRAIGHT_INFL = 2.0        # sd factor of those measurements
 FUSE_SHAPE_STEPS = True        # fusion: inside a step the distance follows the vms track's own time profile (steps_c.shaped_D), not a straight line in time
@@ -416,6 +421,11 @@ CUT_CAND_ROT_INL_MIN_MED = 50.0 # local median far inliers required
 CUT_CAND_ROT_MAX_S = 4.5    # maximum contiguous far-feature collapse duration (s)
 CUT_CAND_MERGE_S = 1.2      # merge nearby visual-verification candidates within this span (s)
 CUT_DEDUP_S = 1.5           # deduplicate confirmed transitions closer than this (s)
+# cuts set by hand ("Schnitt hier", app; --cuts, cuts.with_user_cuts; 2026-12-14): a cut the detector misses becomes a cut with a blend span of
+# +-CUT_USER_HALF_S (the samples inside are excised like those of a detected dissolve); a user cut within CUT_DEDUP_S of a detected cut only marks it.
+# Kyoto UShAI6t08U8: dissolves at 92:55, 96:53, 98:10 while driving fail verify_transition_frames (e_dip 0.70 / 0.75 / 0.68, devC 0.36-0.62) and are
+# not found by loosening it either (sweep over all 40 runs: none of the three at e_dip 0.80, 10 unchecked others in 7 videos would pass).
+CUT_USER_HALF_S = 0.6
 CUT_TRANS_HALF_S = 2.4      # half-window (s) decoded at CUT_TRANS_FPS for fade/dissolve verification
 CUT_TRANS_FPS = 5.0         # frame rate (Hz) for fade/dissolve verification
 CUT_TRANS_H = 135           # frame height (px, 16:9 width = 240) for visual transition verification

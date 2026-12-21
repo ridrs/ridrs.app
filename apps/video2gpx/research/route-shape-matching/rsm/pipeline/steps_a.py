@@ -235,7 +235,8 @@ def road_x0(csv_path: str) -> float | None:
     return float(np.median(-c[ok] / s[ok]))
 
 
-def scene_cuts(d: Path, out: Path, tracks: list[dict], ta, tb, ok, n_inl, W: Worker, video: str | None = None, intro_user: float | None = None, n_pts=None) -> list[dict]:
+def scene_cuts(d: Path, out: Path, tracks: list[dict], ta, tb, ok, n_inl, W: Worker, video: str | None = None, intro_user: float | None = None, n_pts=None,
+               user_cuts: list[float] | None = None) -> list[dict]:
     """final cut decision (classical frame-difference impulse + multi-type visual transition detection, rsm.pipeline.cuts) and the plan applied to the tracks:
     jumps at cuts, inserted shots dropped, start rule. Writes rotation/cuts.json; status lines only for a video with cuts."""
     f = d / "motion" / "cuts.json"
@@ -260,6 +261,11 @@ def scene_cuts(d: Path, out: Path, tracks: list[dict], ta, tb, ok, n_inl, W: Wor
         for c in rejected:
             W.log("info", f"scene cut candidate at {K.mmss(c['t'])} rejected: the frames before and after show the same scene "
                   f"({100 * c['same']['share']:.0f} % of the points fit, limit {100 * C.CUT_SAME_SHARE:.0f} %; a flash or an exposure jump)")
+    if user_cuts:                        # cuts set by hand ("Schnitt hier", --cuts): added where the detector found none (cuts.with_user_cuts)
+        n_det = len(cuts)
+        cuts = K.with_user_cuts(cuts, user_cuts)
+        W.log("info", f"cuts set by hand: {len(user_cuts)} ({', '.join(K.mmss(t) for t in user_cuts[:8])}); {len(cuts) - n_det} added, "
+              f"{len(user_cuts) - (len(cuts) - n_det)} already detected")
     resume = []
     if C.SKIP_ON and video and len(cuts) >= 2:       # longer inserted shots (panorama, drone): the drive goes on after them where it was before them
         early = [float(c["t"]) for c in cuts if float(c["t"]) < C.CUT_INTRO_S]
@@ -413,7 +419,8 @@ def rotation_series(d: Path, P: dict, W: Worker, meta: dict | None = None):
     W.progress(97.0, "series")
     tr = T.far_tracks(str(d / "motion" / "motion.csv"), S)
     if C.CUT_ON:
-        tr = scene_cuts(d, out, tr, z["ta"], z["tb"], z["ok"], z["n_inl"], W, P["video"], intro_user=P.get("intro_end"), n_pts=z["n_pts"])
+        tr = scene_cuts(d, out, tr, z["ta"], z["tb"], z["ok"], z["n_inl"], W, P["video"], intro_user=P.get("intro_end"), n_pts=z["n_pts"],
+                        user_cuts=P.get("cuts_user"))
     pickle.dump(tr, open(out / "tracks.pkl", "wb"))
     cut_sp = [(float(c.get("t_first", c["t"])), float(c.get("t_last", c["t"]))) for c in jload(out / "cuts.json")["cuts"]] if (C.CUT_ON and (out / "cuts.json").exists()) else []
     T.save_far_heading(out / "far_heading.npz", T.far_heading(S, cut_sp))     # far-only heading for the vms speed gaps (odofail.build, ROT_BRIDGE_ON)

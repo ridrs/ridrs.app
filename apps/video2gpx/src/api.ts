@@ -16,6 +16,8 @@ export interface RunParams {
   anchors?: { t: number; bbox: Bbox }[] | null;
   /** intro end set by hand (pipeline `--intro-end`); null or missing = from the scene cuts */
   intro_end?: number | null;
+  /** scene cuts set by hand (pipeline `--cuts`); null or missing = only the detected ones */
+  cuts?: number[] | null;
   /** with resume: reuse the steps before this one as they are and rerun it and all later ones (pipeline `--from-step`) */
   from_step?: string | null;
   /** the video is still being imported: start now and follow the growing file

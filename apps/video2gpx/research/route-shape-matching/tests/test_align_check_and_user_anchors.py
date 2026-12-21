@@ -87,6 +87,21 @@ def test_user_anchor_becomes_the_arc_of_the_pass_nearest_to_the_reference():
         assert 90 <= np.interp(s, sg, xy[:, 1]) <= 110 and np.interp(s, sg, xy[:, 0]) > 15
 
 
+def test_user_anchor_takes_the_pass_the_decode_is_in_not_the_one_nearest_to_the_posterior_mean():
+    """route_search keeps an anchor only with the decode inside the frame at its time, so the pass holding the Viterbi arc there is the one meant. Kyoto
+    UShAI6t08U8 (A40): the Sanjo frame at 93:20 is passed again at 98:10 (Nishioji-Sanjo, 2.2 km later on the path); after the free jump at the 92:55 cut
+    the posterior mean lay nearer the later pass, and the pin moved two whole pieces there (held still by the cut-piece clamp)"""
+    sg, xy = _hairpin()
+    rect = (-5.0, 90.0, 25.0, 110.0)
+    t_ref = np.array([0.0, 100.0])
+    s_pm, s_vit = np.array([0.0, 400.0]), np.array([0.0, 125.0])   # at 80 s: posterior mean 320 m (way back), Viterbi 100 m (way up, inside)
+    t, lo, hi = SC.user_anchor_meas(sg, xy, [dict(t=80.0, rect=rect)], t_ref, s_pm, s_vit=s_vit)[0]
+    assert lo <= 100.0 <= hi and hi < 120.0
+    # a decode outside every pass at that time (the anchor was not enforced there): the pass nearest to the posterior mean as before
+    t, lo, hi = SC.user_anchor_meas(sg, xy, [dict(t=80.0, rect=rect)], t_ref, s_pm, s_vit=np.array([0.0, 200.0]))[0]
+    assert lo > 231
+
+
 def test_user_anchor_the_path_does_not_pass_gives_no_measurement():
     sg, xy = _hairpin()
     assert SC.user_anchor_meas(sg, xy, [dict(t=10.0, rect=(500.0, 500.0, 520.0, 520.0))], np.array([0.0, 1.0]), np.array([0.0, 1.0])) == []
@@ -111,3 +126,15 @@ def test_user_frame_the_route_is_inside_changes_nothing():
     a = rts.fuse(t, dm, np.zeros_like(dm), meas, 0.0)["xs"][:, 0]
     b = SC.fuse_with_pins(t, dm, np.zeros_like(dm), meas, 0.0, rts.FuseParams(), [(50.0, 520.0, 540.0)])["xs"][:, 0]
     assert np.array_equal(a, b)
+
+
+def test_a_split_posterior_is_replaced_by_the_decode_and_a_sure_one_is_kept():
+    """A40, Kyoto UShAI6t08U8 92:57-96:48: after a free cut jump the posterior covered Sanjo westwards now and the same street again at 98:10 (sd 0.7-1.3 km);
+    its mean lay 1.8-2.2 km ahead of the decode and pulled the fused route there. Above C.POST_SPLIT_SD_M the measurement is the Viterbi arc with sd
+    C.POST_SPLIT_SD_M; below, the posterior mean and its sd as before"""
+    pm = np.array([100.0, 3000.0, 3100.0, 500.0])
+    sd = np.array([12.0, 1200.0, 700.0, C.POST_SPLIT_SD_M])
+    vit = np.array([105.0, 1000.0, 1100.0, 480.0])
+    z, s = SC.posterior_or_decode(pm, sd, vit)
+    assert z.tolist() == [100.0, 1000.0, 1100.0, 500.0]
+    assert s.tolist() == [12.0, C.POST_SPLIT_SD_M, C.POST_SPLIT_SD_M, C.POST_SPLIT_SD_M]

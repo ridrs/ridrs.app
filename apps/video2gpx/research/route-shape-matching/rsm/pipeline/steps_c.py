@@ -271,6 +271,15 @@ def jump_process(nodes, dg, jumps, gap_rel: float):
 USER_ANCHOR_KIND = rts.HARD_KINDS[0]
 
 
+def posterior_or_decode(pm, pm_sd, s_vit, cap: float | None = None):
+    """A40: the position measurement of every step from the cell posterior: its mean and sd, except where the sd is above cap (C.POST_SPLIT_SD_M): a
+    posterior split over two places on the path, whose mean lies on neither; there the Viterbi arc with sd cap. -> (z, sd)"""
+    cap = float(C.POST_SPLIT_SD_M if cap is None else cap)
+    pm, sd, vit = (np.asarray(x, float) for x in (pm, pm_sd, s_vit))
+    split = sd > cap
+    return np.where(split, vit, pm), np.where(split, cap, sd)
+
+
 def fuse(v: Video, anchors, t_out, fp=None, pp=None, extra=None, cut_spans=None, still=None, jumps=None, user=None):
     """rsm.fusion.core.fuse. extra (optional): list of (t, s, sd[, c]) position measurements of the dense heading alignment, added to the posterior and anchors;
     c = their own Huber constant (K2: sharp curve measurements), None = the default.
@@ -293,7 +302,8 @@ def fuse(v: Video, anchors, t_out, fp=None, pp=None, extra=None, cut_spans=None,
         si = np.clip(np.rint(v.pm[ok]).astype(int), 0, len(phs) - 1)
         straight = np.degrees(np.abs(phs[np.minimum(si + hw, len(phs) - 1)] - phs[np.maximum(si - hw, 0)])) < C.ALIGN_TURN_DEG
     last = -1e18
-    for t, z, sd, stg in zip(ctx.t_step[ok], v.pm[ok], v.pm_sd[ok], straight):
+    z_all, sd_all = posterior_or_decode(v.pm[ok], v.pm_sd[ok], ctx.s_vit[ok])
+    for t, z, sd, stg in zip(ctx.t_step[ok], z_all, sd_all, straight):
         R = float((pp.infl ** 2) * (sd ** 2 + pp.floor ** 2))
         if stg:
             if z - last < C.POST_STRAIGHT_EVERY_M:
@@ -491,10 +501,12 @@ def _grown(rect, m: float) -> tuple:
     return (rect[0] - m, rect[1] - m, rect[2] + m, rect[3] + m)
 
 
-def user_anchor_meas(sg, xy, anchors, t_ref, s_ref) -> list[tuple[float, float, float]]:
+def user_anchor_meas(sg, xy, anchors, t_ref, s_ref, s_vit=None) -> list[tuple[float, float, float]]:
     """A35: user anchors [{t, rect: (x0, y0, x1, y1) in the path CRS}] -> frames on the path (t, lo, hi): the arc interval the path spends inside the frame.
-    The path (1 m grid) may pass a frame several times (a hairpin): the pass nearest to the reference s(t_anchor) is taken. A frame the path does not pass
-    gives nothing."""
+    The path (1 m grid) may pass a frame several times (a hairpin, or a street driven again later): the pass holding the Viterbi arc s_vit(t_anchor) is
+    taken, since route_search keeps an anchor only with the decode inside the frame at its time (A40); without one, the pass nearest to the reference
+    s_ref(t_anchor) (the posterior mean). Until A40 always the nearest to the posterior mean: Kyoto UShAI6t08U8, after the free jump at a cut the posterior
+    mean lay 2.2 km on, nearer the later pass of the Sanjo frame, and the pin moved two pieces there. A frame the path does not pass gives nothing."""
     sg, xy = np.asarray(sg, float), np.asarray(xy, float)
     out = []
     for a in anchors:
@@ -504,6 +516,12 @@ def user_anchor_meas(sg, xy, anchors, t_ref, s_ref) -> list[tuple[float, float, 
             continue
         e = np.flatnonzero(np.diff(np.r_[0, m.astype(np.int8), 0]))
         runs = [(sg[i], sg[k - 1]) for i, k in zip(e[0::2], e[1::2])]
+        if s_vit is not None:
+            sv = float(np.interp(a["t"], t_ref, s_vit))
+            inside = [r for r in runs if r[0] <= sv <= r[1]]
+            if inside:
+                out.append((float(a["t"]), float(inside[0][0]), float(inside[0][1])))
+                continue
         sr = float(np.interp(a["t"], t_ref, s_ref))
         lo, hi = min(runs, key=lambda r: 0.0 if r[0] <= sr <= r[1] else min(abs(sr - r[0]), abs(sr - r[1])))
         out.append((float(a["t"]), float(lo), float(hi)))
@@ -668,7 +686,8 @@ def refine(d: Path, P: dict, W: Worker):
     # A35: the user anchors kept by route_search are measurements of the fusion too (before: masks of the decode only, so the route passed the frame,
     # but possibly at another second)
     used_user = (route.get("anchors") or {}).get("used") or []
-    user = user_anchor_meas(ctx.path.sg, ctx.path.xy, [dict(t=float(a["t"]), rect=_grown(AN.rect_xy(g.crs, a["bbox"]), AN.LAT_TOL_M)) for a in used_user], ctx.t_step, ctx.s_pm)
+    user = user_anchor_meas(ctx.path.sg, ctx.path.xy, [dict(t=float(a["t"]), rect=_grown(AN.rect_xy(g.crs, a["bbox"]), AN.LAT_TOL_M)) for a in used_user], ctx.t_step, ctx.s_pm,
+                            s_vit=ctx.s_vit)
     if used_user:
         W.log("info", f"user anchors in the fusion: {len(user)} of {len(used_user)}" + ("" if len(user) == len(used_user) else " (the route does not pass the other frames)"))
     prog(92.0, "fusion")

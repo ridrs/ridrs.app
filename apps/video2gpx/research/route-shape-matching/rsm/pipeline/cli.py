@@ -52,6 +52,8 @@ def parse_args(argv):
     r.add_argument("--anchors", default=None, help="user anchors: JSON file (or inline JSON) of [{t: video s, bbox: [S,W,N,E]}]; the camera is inside the frame at t (anchors.py)")
     r.add_argument("--intro-end", type=float, default=None, help="video second at which the intro ends, set by hand: replaces the intro found from the scene cuts "
                                                                   "(the route starts after it; app: \"Intro-Ende hier setzen\")")
+    r.add_argument("--cuts", default=None, help="scene cuts set by hand, comma-separated video seconds: a cut the detector misses (a dissolve while driving) "
+                                                "becomes a jump there (app: \"Schnitt hier\"; cuts.with_user_cuts)")
     r.add_argument("--resume", action="store_true")
     r.add_argument("--from-step", default=None, choices=C.STEPS, help="with --resume: reuse the results of the steps before this one as they are and rerun it and all later steps")
     sub.add_parser("version")
@@ -209,6 +211,7 @@ class Run:
                                *([["a25", C.X0_MIN_S, C.X0_MAX_RMS, C.X0_MIN_PAIRS]] if C.ROT_X0_ROAD else []), ["gate_rms_rel1", GP_DEFAULT.max_rms_px, GP_DEFAULT.max_rms_rel], ["gate_rms_yaw1", GP_DEFAULT.max_rms_yaw, GP_DEFAULT.rms_yaw_ref],
                                *([["same1", C.CUT_SAME_SHARE, C.CUT_SAME_WIN_S, C.CUT_SAME_H]] if (C.CUT_ON and C.CUT_SAME_ON) else []),
                                *([["intro_user1", P["intro_end"]]] if P.get("intro_end") is not None else []),
+                               *([["cuts_user1", P["cuts_user"], C.CUT_USER_HALF_S]] if P.get("cuts_user") else []),
                                *([["strong2", C.CUT_STRONG_IMPULSE, C.CUT_STRONG_FACTOR, C.CUT_STRONG_MIN_DIFF, C.CUT_STRONG_AROUND, C.CUT_STRONG_NB_SHARE]] if C.CUT_ON else []),
                                *([["cuts4", C.CUT_CAND_FACTOR, C.CUT_CAND_MIN_DIFF, C.CUT_CAND_IMPULSE, C.CUT_CAND_DROP_IMPULSE, C.CUT_CAND_DROP_DIFF, C.CUT_CAND_DROP_AROUND,
                                    C.CUT_CAND_ROAD_MIN_S, C.CUT_CAND_ROAD_MAX_S, C.CUT_CAND_ROT_PTS_SHARE, C.CUT_CAND_ROT_PTS_MIN_MED, C.CUT_CAND_ROT_INL_SHARE,
@@ -221,7 +224,7 @@ class Run:
                      route_search=[C.F_GRID, C.K_GRID, C.REFINE_K, C.REFINE_F, C.H, "search1", ["road4", C.ROAD_CONF_M, C.ROAD_CONF_CELLS, C.ROAD_CONF_DEG], C.CUT_PRIOR_SD_M, ["uturn1", C.UTURN, C.UTURN_PAR], *(["free_jump1"] if C.CUT_FREE_JUMP else []), *cons, *bike_cal, *odo, *bridge, *AN.hash_part(P), *HI_COST(P), *HI_FRAMES(P)],
                      plausibility=[C.N_FOREIGN, C.N_SHUFFLE, C.SEED0, C.VERDICT_CONFIDENT_MARGIN, P["decoys"], "plaus1"],
                      refine=["refine4", ["road4", C.ROAD_CONF_M, C.ROAD_CONF_CELLS, C.ROAD_CONF_DEG], "bridge1", "bikepath_free1", *HI_COST(P), *(["hold1"] if C.STILL_ON else []), *(["shape1"] if C.FUSE_SHAPE_STEPS else []), *([["align_post1", C.ALIGN_POST_BAND_M, C.ALIGN_POST_FLOOR_M, C.ALIGN_POST_INFL, C.ALIGN_POST_MAX_SD_M, C.ALIGN_POST_GATE_M]] if AL.meas_mode(P) == "posterior" else []), "raster1", C.GPX_HZ, C.LOCAL_MINOR_NATS_PER_KM, C.LOCAL_ON, C.LOCAL_BUF_M, C.LOCAL_D0, C.LOCAL_EXTRA, C.LOCAL_SAME_M, C.LOCAL_REL_PER_M, file_sig(P["pbf"]), C.GAP_MEASURED_SHARE, C.ALIGN_ON, C.ALIGN_DS,
-                             C.ALIGN_SMOOTH_M, C.ALIGN_REL, C.ALIGN_SIG0_DEG, C.ALIGN_BETA, C.ALIGN_NU, C.ALIGN_VMAX, C.ALIGN_MEAS_SD_M, C.ALIGN_MEAS_EVERY_M, C.ALIGN_MAX_DEV_M, ["align_check1", C.ALIGN_REJECT_FAR_SHARE], ["user_anchor_fuse1", C.USER_ANCHOR_HARD_SD_M, C.USER_ANCHOR_INSET_M, C.USER_ANCHOR_PASSES], C.ALIGN_TURN_DEG, C.ALIGN_TURN_HALF_M, C.POST_STRAIGHT_EVERY_M, C.POST_STRAIGHT_INFL,
+                             C.ALIGN_SMOOTH_M, C.ALIGN_REL, C.ALIGN_SIG0_DEG, C.ALIGN_BETA, C.ALIGN_NU, C.ALIGN_VMAX, C.ALIGN_MEAS_SD_M, C.ALIGN_MEAS_EVERY_M, C.ALIGN_MAX_DEV_M, ["align_check1", C.ALIGN_REJECT_FAR_SHARE], ["user_anchor_fuse2-vit-pass", C.USER_ANCHOR_HARD_SD_M, C.USER_ANCHOR_INSET_M, C.USER_ANCHOR_PASSES], ["post_split1", C.POST_SPLIT_SD_M], C.ALIGN_TURN_DEG, C.ALIGN_TURN_HALF_M, C.POST_STRAIGHT_EVERY_M, C.POST_STRAIGHT_INFL,
                              "turn-marks1", "corridor-cell-ends1", "accept2", C.LOCAL_ACCEPT_ON, C.LOCAL_ACCEPT_MIN_S, C.LOCAL_ACCEPT_SPLIT_M, C.LOCAL_ACCEPT_LINE_M, C.LOCAL_ACCEPT_NATS, C.LOCAL_ACCEPT_R_M, C.LOCAL_KEPT_CONF, C.LM_MIN_DEG, C.LM_WIN_M, C.LM_TOL_DEG, C.LM_TOL_REL, C.LM_EXT_M, *ext],
                      gpx=[P["decoys"], C.NODECOY, C.PEAK_FLAT, C.COVERAGE, C.YAW_RATIO, P["offset_m"], P["traffic_side"], P["vehicle"], C.OFFSET_M, C.OFFSET_SMOOTH_M, "gpx1", *(["still_pts1"] if C.STILL_ON else []), "raster1", C.GPX_HZ])
         for sid in C.STEPS:
@@ -342,6 +345,8 @@ class Run:
                 raise ValueError("--from-step needs --resume")
             if a.intro_end is not None and not a.intro_end > 0:
                 raise ValueError("--intro-end must be a positive video second")
+            from . import cuts as K
+            cuts_user = K.parse_user_cuts(a.cuts)
         except ValueError as e:
             emit({"type": "log", "level": "error", "message": str(e)})
             return EXIT["args"]
@@ -350,6 +355,8 @@ class Run:
                  start_tol_m=a.start_tol_m, hint_buffer_m=a.hint_buffer_m, hint_fallback=a.hint_fallback, **extra)
         if a.intro_end is not None:
             P["intro_end"] = float(a.intro_end)
+        if cuts_user:
+            P["cuts_user"] = cuts_user
         if a.bike_paths is not None:
             P["bike_paths"] = a.bike_paths
         if a.align_mode is not None:

@@ -97,7 +97,8 @@ Two entry points:
 ### 1. Run (or reuse) the pipeline
 
 Input: a YouTube URL or id, or a local video file. Options pass through to the run script; the important ones are `--bbox`,
-`--start-bbox`, `--hint`/`--no-hint`, `--vehicle`, `--intro-end`, `--anchors`. See `Ridrs/video2gpx-yt.sh --help`.
+`--start-bbox`, `--hint`/`--no-hint`, `--vehicle`, `--intro-end`, `--anchors`, `--cuts` (cuts the detector missed, e.g. dissolves while driving;
+frame-check each one first). See `Ridrs/video2gpx-yt.sh --help`.
 
 If `video2gpx-runs/<id>/run/project.json` and `run/refine/result.npz` exist and its `pipeline_hash` is the `code_hash` of `main`'s
 `rsm/pipeline/frozen.json`, the run is finished and current: go on with step 2, unless the user wants a fresh run. A run of an older

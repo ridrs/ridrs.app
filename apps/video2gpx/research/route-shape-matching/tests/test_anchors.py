@@ -119,6 +119,37 @@ def test_infeasible_anchor_is_dropped_and_the_others_kept():
     assert [x["t"] for x in dropped] == [bad["t"]]
 
 
+
+def test_feasibility_is_checked_over_the_kappa_range_not_at_kappa_1_only(monkeypatch):
+    """anchors.ensure checked the anchors on a reference grid at kappa 1 only and dropped those that only a larger distance scale reaches together with
+    the end frame (Kyoto UShAI6t08U8, run kappa 1.40: the anchor at Nishioji-Sanjo 99:10 with the end frame at Imamiya is infeasible at kappa 1 and
+    feasible at 1.4). Toy: a straight road, nominal distances half the real ones (kappa 2), an end frame at 2700 m and an anchor at 100 m: feasible
+    without the anchor at kappa 1, infeasible with it, feasible at kappa 2. The anchor must be kept."""
+    from rsm.hmm import seq
+    from rsm.pipeline import config as C, steps_b
+    from tests.test_track2 import make_graph
+    g = make_graph([[(0.0, 0.0), (1500.0, 0.0)], [(1500.0, 0.0), (3000.0, 0.0)], [(1500.0, 0.0), (1500.0, 600.0)]])
+    s = np.arange(0.0, 2700.0, 4.0)
+    st = seq.make_steps([dict(t=s / 8.0, s=s / 2.0, th=np.zeros(len(s)))], C.H)
+    j = int(np.argmin(np.abs(st.t - 100.0 / 8.0)))
+    a = AN.parse([{"t": float(st.t[j]), "bbox": _bbox_around(g, np.array([100.0, 0.0]), 25.0)}])
+    monkeypatch.setattr(steps_b, "frame_masks", lambda g_, G, cons: (None, np.hypot(G.xy[:, 0] - 2700.0, G.xy[:, 1]) <= 40.0))
+
+    class W:
+        logs = []
+
+        def log(self, level, msg):
+            self.logs.append((level, msg))
+
+    w = W()
+    AN.start(dict(anchors=a))
+    AN.ensure(w, g, None, st, dict(end=True))
+    assert AN._ACTIVE == a and AN._DROPPED == [] and not w.logs
+    AN.start(dict(anchors=a))
+    monkeypatch.setattr(C, "K_GRID", (1.0,))                 # the old check: kappa 1 only
+    AN.ensure(w, g, None, st, dict(end=True))
+    assert AN._ACTIVE == [] and AN._DROPPED == a
+
 def test_anchors_change_only_the_route_side_hashes():
     from rsm.pipeline.cli import Run
     P = dict(video=__file__, bbox=dict(south=46.5, west=8.5, north=46.7, east=8.7), pbf=__file__, vehicle="auto", offset_m=None, traffic_side="auto", decoys=0,

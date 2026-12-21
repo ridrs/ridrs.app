@@ -227,6 +227,8 @@ pub struct RunParams {
     pub anchors: Option<Vec<Value>>,
     /// video second at which the intro ends, set by hand ("Intro-Ende hier setzen"): replaces the intro found from the scene cuts (`--intro-end`)
     pub intro_end: Option<f64>,
+    /// scene cuts set by hand ("Schnitt hier"): video seconds where the route jumps although the pipeline found no cut there (`--cuts`)
+    pub cuts: Option<Vec<f64>>,
     /// with `resume`: reuse the steps before this one as they are and rerun it and all later ones (`--from-step`)
     pub from_step: Option<String>,
     /// The video is still being imported: accept the start now, wait for the end of the import and run with the imported
@@ -275,6 +277,11 @@ pub fn build_args(p: &RunParams, out: &Path) -> Vec<String> {
     }
     if let Some(t) = p.intro_end.filter(|t| t.is_finite() && *t > 0.0) {
         a.extend(["--intro-end".into(), format!("{t:.2}")]);
+    }
+    let mut cuts: Vec<f64> = p.cuts.iter().flatten().copied().filter(|t| t.is_finite() && *t > 0.0).collect();
+    if !cuts.is_empty() {
+        cuts.sort_by(f64::total_cmp);
+        a.extend(["--cuts".into(), cuts.iter().map(|t| format!("{t:.2}")).collect::<Vec<_>>().join(",")]);
     }
     if p.anchors.as_ref().is_some_and(|v| !v.is_empty()) {
         a.extend(["--anchors".into(), anchors_path(out).to_string_lossy().into()]);
@@ -402,6 +409,16 @@ mod tests {
         for t in [None, Some(0.0), Some(-3.0), Some(f64::NAN)] {
             let p = RunParams { intro_end: t, ..p.clone() };
             assert!(!build_args(&p, Path::new("/o")).join(" ").contains("--intro-end"));
+        }
+    }
+
+    #[test]
+    fn args_with_cuts_set_by_hand() {
+        let p: RunParams = serde_json::from_str(r#"{"project":"p","video":"v.mp4","bbox":[1,2,3,4],"pbf":"x.pbf","cuts":[5813.474,5575.6,-1.0,5890.27]}"#).unwrap();
+        assert!(build_args(&p, Path::new("/o")).join(" ").ends_with("--cuts 5575.60,5813.47,5890.27"));
+        for c in [None, Some(vec![]), Some(vec![0.0, -3.0, f64::NAN])] {
+            let p = RunParams { cuts: c, ..p.clone() };
+            assert!(!build_args(&p, Path::new("/o")).join(" ").contains("--cuts"));
         }
     }
 

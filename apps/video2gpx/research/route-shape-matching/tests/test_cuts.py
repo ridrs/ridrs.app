@@ -160,6 +160,52 @@ def test_a_user_intro_end_replaces_the_detected_one():
     assert info["intro_source"] == "cuts"
 
 
+
+def test_a_user_cut_is_added_where_none_was_detected_and_splits_the_track():
+    """"Schnitt hier" (app, --cuts): a cut the detector missed (Kyoto UShAI6t08U8: dissolves at 92:55, 96:53, 98:10 while driving, cuts.json
+    transition_candidates rot_drop that fail verify_transition_frames) becomes a cut with a short blend span; the plan splits the track there and the
+    piece after it starts with a jump"""
+    cuts = K.with_user_cuts([dict(t=200.0, t_first=199.8, t_last=200.2, kind="hard")], [300.0])
+    assert [c["t"] for c in cuts] == [200.0, 300.0]
+    u = cuts[1]
+    assert u["kind"] == "user" and u["cues"] == ["user"]
+    assert u["t_first"] == pytest.approx(300.0 - C.CUT_USER_HALF_S) and u["t_last"] == pytest.approx(300.0 + C.CUT_USER_HALF_S)
+    out, info = K.plan([_track(1, 600)], cuts)
+    assert info["n_cuts"] == 2 and len(out) == 3
+    assert [x.get("cut_before") for x in out] == [None, 200.0, 300.0]
+    assert float(out[1]["t"][-1]) <= 300.0 - C.CUT_USER_HALF_S and float(out[2]["t"][0]) >= 300.0 + C.CUT_USER_HALF_S
+
+
+def test_a_user_cut_next_to_a_detected_one_keeps_the_detected_one():
+    """the detector's span and kind are better than the fixed user span: a user cut within CUT_DEDUP_S of a detected cut only marks it"""
+    det = dict(t=5682.87, t_first=5682.27, t_last=5683.87, kind="dissolve", cues=["visual", "dissolve"])
+    cuts = K.with_user_cuts([det], [5683.5, 5683.0])
+    assert len(cuts) == 1
+    assert cuts[0]["t_first"] == 5682.27 and cuts[0]["kind"] == "dissolve" and cuts[0]["cues"] == ["visual", "dissolve", "user"]
+    assert K.with_user_cuts([det], []) == [det] and K.with_user_cuts([det], None) == [det]
+
+
+def test_user_cuts_are_parsed_sorted_and_rejected_when_not_positive():
+    assert K.parse_user_cuts("5813.47,5575.6, 5890.27") == [5575.6, 5813.47, 5890.27]
+    assert K.parse_user_cuts([12.345, 12.346]) == [12.35]
+    assert K.parse_user_cuts(None) == [] and K.parse_user_cuts("") == []
+    for bad in ("0", "-3", "x", "nan"):
+        with pytest.raises(ValueError):
+            K.parse_user_cuts(bad)
+
+
+def test_user_cuts_change_the_rotation_hash_and_the_later_ones_only():
+    from rsm.pipeline.cli import Run, parse_args
+    P = dict(video=__file__, bbox=dict(south=46.5, west=8.5, north=46.7, east=8.7), pbf=__file__, vehicle="auto", offset_m=None, traffic_side="auto", decoys=0,
+             start_tol_m=150.0, hint_buffer_m=300.0, hint_fallback="auto")
+    h0, h1, h2 = Run.hashes(None, P), Run.hashes(None, dict(P, cuts_user=[5575.6])), Run.hashes(None, dict(P, cuts_user=[5575.6, 5890.27]))
+    assert h0["motion"] == h1["motion"] == h2["motion"]
+    for s in ("rotation", "map", "route_search", "refine", "gpx"):
+        assert len({h0[s], h1[s], h2[s]}) == 3
+    assert Run.hashes(None, dict(P, cuts_user=[])) == h0
+    a = parse_args(["run", "--video", "v", "--bbox", "1,2,3,4", "--pbf", "p", "--out", "o", "--cuts", "5813.47,5575.6"])
+    assert a.cuts == "5813.47,5575.6"
+
 def test_the_gpx_skips_a_user_intro_without_cuts(tmp_path):
     import json
     (tmp_path / "rotation").mkdir()

@@ -43,12 +43,14 @@ Mechanism (`rsm/pipeline/anchors.py`):
   (`route.pkl["anchors"]["used"]`). The plausibility step (decoys) does not use them.
 - **timing (refine fusion, A35, 2026-11-30)**: the masks fix the road, not the second: the fused position could pass the frame seconds early
   (Passo Gardena 6:44: 25 m outside the frame, the hairpin 6 s early). Every kept anchor is now also a frame on the path: the arc interval the path
-  spends inside the frame (grown by `LAT_TOL_M`; of several passes, as at a hairpin, the one nearest to the posterior mean at t; `steps_c.user_anchor_meas`).
+  spends inside the frame (grown by `LAT_TOL_M`; of several passes, as at a hairpin or a street driven again later, the one holding the Viterbi arc at t, which route_search forced into the frame; only
+  without one the pass nearest to the posterior mean at t, as before A40; `steps_c.user_anchor_meas`).
   `steps_c.fuse_with_pins` fuses as before; where the route misses a frame at its time, a pin `USER_ANCHOR_INSET_M` inside the nearer frame edge with sd
   `USER_ANCHOR_HARD_SD_M` is added, never discounted by the Huber weights (`rts.HARD_KINDS`), and the fusion runs again (at most `USER_ANCHOR_PASSES`).
   A frame the route is inside at its time changes nothing. Logged as "user anchors in the fusion: n of m"; summary key `user_anchors_fused`.
-- **infeasible anchors**: before each search (`_search` → `anchors.ensure`) a Viterbi pass without back pointers on a reference grid
-  (kappa 1, middle f, start / end frame applied) checks the anchors; if no path satisfies all, they are added greedily in time order and each one
+- **infeasible anchors**: before each search (`_search` → `anchors.ensure`) a Viterbi pass without back pointers on reference grids
+  (middle f, start / end frame applied; the kappas of the scan grid `C.K_GRID` from 1 outwards, the next grid built only when the nearer ones fail:
+  feasible at any of them is feasible; kappa 1 only until A40, which dropped anchors that only a larger distance scale reaches) checks the anchors; if no path satisfies all, they are added greedily in time order and each one
   that makes the decode infeasible is dropped (`anchors.prune`), logged and reported: status `user_anchors` (good / difficult / problem),
   `route.pkl` and the route_search summary `anchors = {n, used, dropped, dropped_t}`, the final result summary key `anchors`.
 
@@ -56,6 +58,21 @@ Tests: `research/route-shape-matching/tests/test_align_check_and_user_anchors.py
 measurements, no change inside the frame); `research/route-shape-matching/tests/test_anchors.py` (parsing, time → step, frame → cells, toy decode forced through an anchor,
 infeasible anchor dropped, hashes, resume / `--from-step` with a fake worker); `tests/anchors/anchors.test.ts` (`pnpm test:ui`: storage,
 step choice → CLI options, German report); `pipeline.rs` `args_with_anchors_and_from_step`.
+
+
+## Cuts set by hand ("Schnitt hier", A40)
+
+In the result view, section **Route anpassen & korrigieren** → **Schnitte**: spool the video to a fade or cut the pipeline did not find (for example a
+dissolve while driving: the image blends into another place) and press **Schnitt hier**. The cut is stored in the project (`app.json`, key `cuts`:
+sorted video seconds, `src/cuts.ts`); a cut within 0.5 s of another replaces it. Each cut is listed as a button (click: spool there) with × to remove
+it. **Neu berechnen** appears when the cuts differ from those of the last run; like the intro end set by hand, a change reruns the rotation step and
+every later one (motion is reused).
+
+Pipeline: `--cuts T1,T2,...` (`cuts.parse_user_cuts`: positive seconds, rounded to 1/100 s), rotation token `cuts_user1`. In the rotation step, after
+the visual verification, `cuts.with_user_cuts` adds each cut set by hand that is not within `CUT_DEDUP_S` (1.5 s) of a detected one, with a blend
+span of ±`CUT_USER_HALF_S` (0.6 s, kind `user`); a detected cut nearby only gets the cue `user`. From there it is a cut like any other: the plan splits
+the tracks, the route jumps there freely, refine holds the position across it, and the GPX starts a new segment. Combine it with anchors when the
+place after the cut is known: a piece between two cuts is placed by its shape alone.
 
 ## Check on Gotthard (2026-11-14)
 

@@ -150,10 +150,10 @@ def main() -> None:
                      start_bbox=box(params.get("start_bbox")), end_bbox=box(params.get("end_bbox")), hint=params.get("hint"),
                      hint_buffer_m=params.get("hint_buffer_m") if params.get("hint") else None, hint_fallback=params.get("hint_fallback") or "auto",
                      bike_paths=params.get("bike_paths"), align_mode=params.get("align_mode") or "posterior", anchors=params.get("anchors"),
-                     intro_end=intro_user)
+                     intro_end=intro_user, cuts=params.get("cuts_user") or None)
     app.update(name=title, video=str(vdst), probe=pr, poster=str(pdir / "poster.jpg") if has_poster else None,
                bbox=run_saved["bbox"], start_frame=run_saved["start_bbox"], end_frame=run_saved["end_bbox"], vehicle=run_saved["vehicle"],
-               pbf=run_saved["pbf"], intro_end=intro_user, last_run=run_saved, verdict=rp.get("verdict"), suggested=True,
+               pbf=run_saved["pbf"], intro_end=intro_user, cuts=run_saved["cuts"], last_run=run_saved, verdict=rp.get("verdict"), suggested=True,
                review={"run": str(rd), "at": now_ms(), "pipeline_hash": pj.get("pipeline_hash") or pj.get("code_hash")})
     if job is not None:
         atlas = dict(base=(job.get("scenic") or job.get("atlas") or {}).get("base") or "https://ridrs.app/scenic", video_id=job.get("video_id") or vid)
