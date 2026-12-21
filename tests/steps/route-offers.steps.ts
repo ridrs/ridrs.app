@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import assert from 'node:assert/strict';
-import { Given, Then } from '@cucumber/cucumber';
+import { Given, Then, When } from '@cucumber/cucumber';
 import { activityStartRequestedEvent, type RideWorld } from '@ridrs/contracts';
-import { isInaccessible, waitFor, within } from '@testing-library/dom';
+import { fireEvent, isInaccessible, waitFor, within } from '@testing-library/dom';
 import type { RidrsWorld } from '../support/world.ts';
 
 function ui(world: RidrsWorld): HTMLElement {
@@ -286,3 +286,24 @@ Then("the route's profile colours each stretch by its gradient", async function 
     assert.ok(grades.size >= 3, `Grades: ${[...grades]}`);
   });
 });
+
+When(
+  'the route picture of {string} fails to load',
+  async function (this: RidrsWorld, title: string) {
+    const img = card(this, title).querySelector('img');
+    assert.ok(img);
+    fireEvent.error(img);
+    await this.settle();
+  },
+);
+
+Then(
+  'the route {string} shows just its elevation profile',
+  async function (this: RidrsWorld, title: string) {
+    await waitFor(() => {
+      const route = card(this, title);
+      assert.ok(!route.querySelector('img'));
+      within(route).getByRole('img', { name: `Elevation profile of ${title}` });
+    });
+  },
+);

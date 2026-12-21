@@ -101,6 +101,7 @@ Feature: Downloading a video route
 
   Scenario: The Downloaded filter lists only the routes downloaded to this device
     When I press "Ride"
+    And I press "Filters"
     And I press "Downloaded"
     Then the section "Scenic" lists 0 routes
     And the section "Worlds and routes" lists 0 routes

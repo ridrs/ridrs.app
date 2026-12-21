@@ -15,7 +15,8 @@
     "@ridrs/ride": "workspace:*",
     "@ridrs/ui-preview": "workspace:*",
     "@ridrs/ui-sdk": "workspace:*",
-    "@ridrs/video-playback": "workspace:*"
+    "@ridrs/video-playback": "workspace:*",
+    "@ridrs/workout": "workspace:*"
   },
   "peerDependencies": {
     "react": "19.3.1"

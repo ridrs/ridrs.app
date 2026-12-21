@@ -41,12 +41,14 @@
     "state": [
       "app.language",
       "route.offer",
+      "training.history",
       "route.import",
       "video.refinement",
       "athlete.profile",
       "data.source"
     ],
     "calls": [
+      "training.history.routes",
       "route.download-options",
       "route.fetch",
       "route.cancel",

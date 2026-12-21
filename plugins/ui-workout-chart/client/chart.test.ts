@@ -46,6 +46,31 @@ const html = (input: ChartInput, language: 'en' | 'de' = 'en') =>
 describe('the micro chart', () => {
   const markup = html({ workout: sweetSpot, athlete: { ftp: 250 }, variant: 'micro' });
 
+  it('can show relative intensity without assigning zones or inventing an FTP', () => {
+    const workout = { ...sweetSpot, steps: [percent('rest', 90, 50), percent('on', 240, 115)] };
+    const input = { workout, variant: 'micro' } as const;
+    const preview = html({ ...input, intensityColours: true });
+    expect(preview).toContain('data-zoned="false"');
+    expect(preview).toContain('var(--wc-easy)');
+    expect(preview).toContain('var(--wc-hard)');
+    expect(html(input)).toContain('var(--wc-neutral)');
+    expect(html(input)).not.toContain('var(--wc-hard)');
+  });
+
+  it('leaves free riding and unresolved watts neutral even in a coloured preview', () => {
+    const workout: Workout = { ...sweetSpot, steps: [
+      { kind: 'interval', id: 'w', duration: { kind: 'time', seconds: 120 },
+        effort: { kind: 'target', primary: { unit: 'watts', start: { low: 230, high: 230 } } } },
+      { kind: 'interval', id: 'f', duration: { kind: 'time', seconds: 60 }, effort: { kind: 'free' } },
+    ] };
+    const input = { workout, variant: 'micro', intensityColours: true } as const;
+    expect(html(input).match(/var\(--wc-neutral\)/g)).toHaveLength(2);
+    const resolved = html({ ...input, athlete: { ftp: 200 } });
+    expect(resolved).toContain('var(--wc-hard)');
+    expect(resolved).toContain('data-marker="free"');
+    expect(resolved).toContain('var(--wc-neutral)');
+  });
+
   it('is a described picture that is not focusable', () => {
     expect(markup).toContain('role="img"');
     expect(markup).toContain('aria-label="65 minutes, 3 intervals of 12 minutes at 90 %"');

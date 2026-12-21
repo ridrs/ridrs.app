@@ -22,7 +22,7 @@ import {
 import { describeSummary, durationText } from './describe.ts';
 import type { Messages } from './i18n/index.ts';
 import { draggedPower, draggedSeconds, findInterval, type HandleKind, handlesOf, powerOf } from './handles.ts';
-import { PALETTE_CSS, zoneColour } from './palette.ts';
+import { intensityColour, PALETTE_CSS, zoneColour } from './palette.ts';
 import { type StepInfo, stepInfos } from './steps.ts';
 
 export type ChartInput = UiCapabilityInput<typeof workoutChartCapability>;
@@ -215,7 +215,8 @@ export function Chart({ input, text, onStepFocused, onStepChanged }: Props): Rea
         <Hatch id={patternId} />
         {layout.shapes.map((shape) => (
           <g key={shape.segmentIndex} data-shape data-step-id={shape.stepId}>
-            <ShapeFill shape={shape} patternId={patternId} zoneCount={zoneCount} />
+            <ShapeFill shape={shape} patternId={patternId} zoneCount={zoneCount}
+              intensity={variant === 'micro' && input.intensityColours === true} />
           </g>
         ))}
         {layout.ftpLine ? (
@@ -302,15 +303,17 @@ function Hatch({ id }: { readonly id: string }) {
 
 /** One step's body: filled in its zone colour, a range as a band, a hatched overlay where the height is assumed. */
 function ShapeFill({
+  intensity = false,
   shape,
   patternId,
   zoneCount,
 }: {
+  readonly intensity?: boolean;
   readonly shape: ChartShape;
   readonly patternId: string;
   readonly zoneCount: number;
 }) {
-  const colour = zoneColour(shape.zone, zoneCount);
+  const colour = intensity ? intensityColour(shape.meanPercentFtp) : zoneColour(shape.zone, zoneCount);
   return (
     <>
       <path data-fill d={path(shape.polygon)} fill={colour} opacity={shape.band ? 0.5 : 1} />

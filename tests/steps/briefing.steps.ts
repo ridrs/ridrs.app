@@ -362,3 +362,25 @@ Then('the briefing explains {string}', async function (this: RidrsWorld, text: s
     ),
   );
 });
+
+When(
+  'the selection picture of {string} fails to load',
+  async function (this: RidrsWorld, name: string) {
+    const item = within(briefing(this)).getByRole('button', { name });
+    const image = item.querySelector('img');
+    assert.ok(image);
+    fireEvent.error(image);
+    await this.settle();
+  },
+);
+
+Then(
+  'the selection shows the route icon for {string}',
+  async function (this: RidrsWorld, name: string) {
+    await waitFor(() => {
+      const item = within(briefing(this)).getByRole('button', { name });
+      assert.ok(item.querySelector('[data-icon="route"]'));
+      assert.ok(!item.querySelector('img'));
+    });
+  },
+);

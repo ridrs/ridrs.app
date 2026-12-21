@@ -15,6 +15,8 @@ export const de: Messages = {
   filter: 'Filter',
   all: 'Alle',
   onDevice: 'Auf diesem Gerät',
+  clearSearch: 'Suchtext löschen',
+  matches: (n: number) => `${n} Treffer`,
   nothingMatches: 'Nichts passt zu deiner Suche.',
   selection: {
     route: { title: 'Route auswählen', subtitle: 'Wähle die Strecke für deine nächste Fahrt.', search: 'Routen suchen' },

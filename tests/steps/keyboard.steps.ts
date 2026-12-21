@@ -59,9 +59,9 @@ When('I press the key {string}', async function (this: RidrsWorld, key: string) 
 
 /** What can take the focus: buttons and other controls with a role, by name. */
 function focusableNamed(name: string): HTMLElement | undefined {
-  return [...document.body.querySelectorAll<HTMLElement>('button, [tabindex]')].find(
-    (element) => !(element as HTMLButtonElement).disabled && nameOf(element) === name,
-  );
+  return [
+    ...document.body.querySelectorAll<HTMLElement>('button, [tabindex], input[type="search"]'),
+  ].find((element) => !(element as HTMLButtonElement).disabled && nameOf(element) === name);
 }
 
 /**
@@ -70,6 +70,7 @@ function focusableNamed(name: string): HTMLElement | undefined {
  * Down for itself.
  */
 When('I move the focus to {string}', async function (this: RidrsWorld, name: string) {
+  await untilQuiet(ui(this));
   let target: HTMLElement | undefined;
   await waitFor(
     () => {
@@ -88,10 +89,16 @@ When('I move the focus to {string}', async function (this: RidrsWorld, name: str
       focused !== document.body &&
       target &&
       focused.compareDocumentPosition(target) & Node.DOCUMENT_POSITION_PRECEDING;
-    fireEvent.keyDown(keyTarget(), { key: before ? 'ArrowLeft' : 'ArrowRight' });
+    // Left and Right move the caret in the inline catalogue field.
+    const search = focused?.matches('input[type="search"]');
+    const key = search ? (before ? 'ArrowUp' : 'ArrowDown') : before ? 'ArrowLeft' : 'ArrowRight';
+    fireEvent.keyDown(keyTarget(), { key });
     await this.settle();
   }
-  assert.ok(document.activeElement === target, `The arrows never reached "${name}"`);
+  assert.ok(
+    document.activeElement === target,
+    `The arrows never reached "${name}" from "${nameOf(keyTarget())}"`,
+  );
 });
 
 When('I press Back', async function (this: RidrsWorld) {

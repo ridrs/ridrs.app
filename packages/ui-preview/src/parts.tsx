@@ -296,6 +296,7 @@ export function Card({
   children,
   onDragStart,
 }: CardProps) {
+  const [unavailable, setUnavailable] = useState<string>();
   const facts = details.filter(
     (detail): detail is string | CardFact => detail !== undefined && detail !== '',
   );
@@ -333,7 +334,15 @@ export function Card({
       onDragStart={onDragStart}
     >
       <style>{PREVIEW_CSS}</style>
-      {image ? <img className="pv-teaser-image" src={image} alt="" decoding="async" /> : null}
+      {image && image !== unavailable ? (
+        <img
+          className="pv-teaser-image"
+          src={image}
+          alt=""
+          decoding="async"
+          onError={() => setUnavailable(image)}
+        />
+      ) : null}
       {backdrop ? <div className="pv-teaser-backdrop">{backdrop}</div> : null}
       <span className="pv-teaser-classifier">
         {icon ? <span className="pv-glyph" aria-hidden="true" style={iconStyle(icon)} /> : null}

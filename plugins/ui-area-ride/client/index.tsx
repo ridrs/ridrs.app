@@ -2,7 +2,9 @@
 
 import {
   activityStartRequestedEvent,
-  listedOffers,
+  DEFAULT_PROVIDER,
+  trainingHistoryRoutesService,
+  trainingHistoryState,
   offlineRoutes,
   routeStreamInfo,
   type RouteDownloadOption,
@@ -41,9 +43,10 @@ import {
   userDocument,
 } from '@ridrs/ui-preview';
 import type { UiCapabilityHandle, UiContext } from '@ridrs/ui-sdk';
+import { AreaSearch, areaMessages, courses, findTraining, useAreaSearch, type AreaFilters, type Course } from '@ridrs/ui-selection';
 import { routeEstimator } from '@ridrs/ride';
 import { useAthleteProfile, useLanguage, useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
-import { type CSSProperties, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { z } from 'zod';
 import { openBriefing } from './briefing.ts';
 import { type Messages, messages } from './i18n/index.ts';
@@ -488,6 +491,7 @@ function DownloadTool({
 
 /** A route in a list: its picture fills the card, the profile rises behind its title. */
 function RouteCard({
+  match,
   offline,
   ctx,
   offer,
@@ -496,12 +500,25 @@ function RouteCard({
 }: {
   readonly ctx: UiContext;
   readonly offer: RouteOffer;
+  readonly match: Course | undefined;
   readonly offline: boolean;
   readonly onOpen: () => void;
   readonly onDownload: Download;
 }) {
   const text = useMessages(ctx, messages);
   const kind = kindName(offer, text);
+  const search = useMessages(ctx, areaMessages);
+  const country = offer.tags.country;
+  const availability = offline ? search.offline : search.online;
+  const details = match ? [
+    ...facts(offer, text).slice(0, 2),
+    country && (search.countries[country] ?? country),
+    match.seconds ? `≈ ${Math.ceil(match.seconds / 60)} min` : undefined,
+    match.estimate.watts ? `${match.estimate.watts} W` : undefined,
+    match.video
+      ? { icon: VIDEO, text: `${match.video} % ${search.video} · ${availability}` }
+      : availability,
+  ] : facts(offer, text);
   // A card loads the small picture: it decodes quicker than the full one of the details.
   const { image, generated } = cardPicture(offer);
   return (
@@ -510,7 +527,7 @@ function RouteCard({
       classifier={generated ? `${kind} · ${text.aiPictureShort}` : kind}
       icon={kindIcon(offer)}
       title={offer.title}
-      details={facts(offer, text)}
+      details={details}
       image={image}
       backdrop={<RouteProfileSlot ctx={ctx} offer={offer} variant="card" />}
       tools={
@@ -929,16 +946,43 @@ function RouteSections({
   const [state, change] = useRide(ctx);
   const offers = useOffers(ctx);
   const importers = useImporters(ctx);
-  // A video offered only for routes is no card of its own (ADR 0176).
-  const listed = listedOffers(offers);
-  const offline = offlineRoutes(offers);
-  const shown = filterRoutes(listed, state.filters, state.favourites, offline, useAthleteProfile(ctx));
+  const input = useAreaSearch(ctx);
+  const searchText = useMessages(ctx, areaMessages);
+  const athlete = useAthleteProfile(ctx);
+  // Preserve Ride's saved presets. Terrain now has one mutually exclusive choice.
+  const terrain = state.filters.find((f) => f === 'flat' || f === 'hilly');
+  const presets = state.filters.filter((f) => f !== 'flat' && f !== 'hilly');
+  const search = {
+    ...input,
+    filters: terrain ? { ...input.filters, terrain } : input.filters,
+    change: ({ terrain: next, ...filters }: AreaFilters) => {
+      if (terrain !== next) change((s) => ({ ...s, filters: next ? [...presets, next] : presets }));
+      input.change(filters);
+    },
+  };
+  const history = useStateEntries(ctx, trainingHistoryState).get(DEFAULT_PROVIDER);
+  const rides = history?.status === 'ready' ? history.data?.workouts : undefined;
+  const needsIndex = rides?.some((ride) => !ride.worlds);
+  const inspectHistory = search.expanded || !!search.filters.history;
+  useEffect(() => {
+    if (inspectHistory && needsIndex) ctx.call(trainingHistoryRoutesService, {}).catch((error: unknown) =>
+      ctx.logger.warn(`Cannot index the local routes: ${String(error)}`));
+  }, [ctx, inspectHistory, needsIndex]);
+  const listed = useMemo(() => courses(offers, athlete, rides), [offers, athlete, rides]);
+  const countries = [...new Set(listed.flatMap(({ offer }) => offer.tags.country ? [offer.tags.country] : []))].sort();
+  const allowed = presets.length
+    ? new Set(filterRoutes(offers, presets, state.favourites, offlineRoutes(offers), athlete))
+    : undefined;
+  const filtering = search.active || !!terrain || presets.length > 0;
+  const candidates = allowed ? listed.filter(({ offer }) => allowed.has(offer)) : listed;
+  const shown = filtering ? findTraining(candidates, search.query, search.filters) : candidates;
   const toggleFilter = (filter: Filter, on: boolean) =>
     change((s) => ({ ...s, filters: on ? [...s.filters, filter] : s.filters.filter((f) => f !== filter) }));
   const section = (title: string, kinds: readonly RouteOffer['kind'][], none: string) => {
-    const routes = shown.filter((offer) => kinds.includes(offer.kind));
-    const imports = [...importers].filter(([, state]) => kinds.includes(state.kind));
-    const any = listed.some((offer) => kinds.includes(offer.kind));
+    const routes = shown.filter(({ offer }) => kinds.includes(offer.kind));
+    const imports = input.active ? [] : [...importers].filter(([, state]) => kinds.includes(state.kind));
+    const any = listed.some(({ offer }) => kinds.includes(offer.kind));
+    if (input.active && routes.length === 0) return null;
     return (
       <section className="pv-section" aria-label={title}>
         <h2>{title}</h2>
@@ -952,13 +996,14 @@ function RouteSections({
             {imports.map(([provider, state]) => (
               <ImportCard key={provider} ctx={ctx} provider={provider} state={state} />
             ))}
-            {routes.map((offer) => (
+            {routes.map((course) => (
               <RouteCard
-                key={offer.id}
+                key={course.offer.id}
                 ctx={ctx}
-                offer={offer}
-                offline={offline.has(offer.id)}
-                onOpen={() => onOpen(offer)}
+                offer={course.offer}
+                offline={course.offline}
+                match={filtering || search.expanded ? course : undefined}
+                onOpen={() => onOpen(course.offer)}
                 onDownload={onDownload}
               />
             ))}
@@ -968,23 +1013,21 @@ function RouteSections({
     );
   };
   return (
-    <>
-      <section className="pv-section" aria-label={text.filters}>
-        <div className="pv-row">
-          {FILTERS.map((filter) => (
-            <Toggle
-              key={filter}
-              label={text.filter[filter]}
-              on={state.filters.includes(filter)}
-              onChange={(on) => toggleFilter(filter, on)}
-            />
-          ))}
-        </div>
-      </section>
+    <AreaSearch ctx={ctx} kind="route" resultSelector=".pv-teaser-open" search={search} count={shown.length}
+      history={!!history} countries={countries} extraCount={presets.length}
+      onReset={() => { if (state.filters.length) change((s) => ({ ...s, filters: [] })); }}
+      extra={(['favourites', 'downloaded', 'short'] as const).map((filter) => (
+        <Toggle className="se-switch" key={filter} label={text.filter[filter]}
+          on={state.filters.includes(filter)} onChange={(on) => toggleFilter(filter, on)} />
+      ))}
+      note={<p className="pv-muted">
+        {athlete?.ftp ? searchText.estimated : searchText.fallback}
+        {history && (!rides || needsIndex) ? ' ' + searchText.limited : ''}
+      </p>}>
       {/* Scenic: its routes ridden by their GPX, then its videos (ADR 0153). */}
       {section(text.videos, ['route', 'video'], text.noVideo)}
       {section(text.worlds, ['world'], text.noWorld)}
-    </>
+    </AreaSearch>
   );
 }
 
@@ -1014,6 +1057,15 @@ function RoutesTileView({ ctx }: { readonly ctx: UiContext }) {
  */
 const ROUTES_TILE_CSS = `
 .pv-page.pv-routes { gap: 24px; padding: 8px 0 0; }
+.pv-routes .pv-teaser-details { flex-wrap: wrap; row-gap: var(--ridrs-space-1); }
+.pv-routes .pv-teaser-details > .pv-teaser-fact:nth-child(n+3):last-child {
+  flex-basis: 100%; margin-left: 0; white-space: normal; }
+/* Leave the profile the space above the text, even when a long title or the search facts wrap. */
+.pv-routes .pv-teaser .pv-teaser-classifier { order: -1; }
+.pv-routes .pv-teaser .pv-teaser-backdrop { position: relative; inset: auto; min-height: 0;
+  margin: auto -21px 0 -15px; }
+.pv-routes .pv-teaser .pv-teaser-open { flex-shrink: 0; margin-top: 0; }
+.pv-routes .pv-teaser:not(:has(.pv-teaser-backdrop)) .pv-teaser-open { margin-top: auto; }
 .pv-routes .pv-section > h2 { font-size: 22px; }
 .pv-routes .pv-cards[data-wide] { grid-template-columns: minmax(0, 1fr); grid-auto-rows: calc(100cqw * 10 / 16); }
 @container (min-width: 736px) { .pv-routes .pv-cards[data-wide] { grid-template-columns: repeat(2, minmax(0, 1fr));

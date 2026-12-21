@@ -13,6 +13,8 @@ export const en = {
   filter: 'Filter',
   all: 'All',
   onDevice: 'On this device',
+  clearSearch: 'Clear search',
+  matches: (n: number) => n === 1 ? '1 result' : `${n} results`,
   nothingMatches: 'Nothing matches your search.',
   selection: {
     route: { title: 'Select route', subtitle: 'Choose the road for your next ride.', search: 'Search routes' },

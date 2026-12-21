@@ -152,4 +152,30 @@ export const RIDE_MENU_CSS = `
   /* The choice keeps its frame: the list scrolls, Cancel and Confirm stay in view. */
   .rm:has(> .rm-select) { grid-template-rows: auto auto minmax(0, 1fr); height: 100%; overflow: hidden; }
 }
+
+/* Give the list the space usually occupied by dashboard chrome. Keep the live readings. */
+@media (max-width: 767px), (max-height: 700px) {
+  .rm:has(> .rm-select) { --rm-gap: 10px; padding: 16px; grid-template-columns: minmax(0, 1fr); }
+  .rm:has(> .rm-select) .rm-head { padding-bottom: 8px; column-gap: 12px; }
+  .rm:has(> .rm-select) .rm-head h1 { font-size: var(--ridrs-size-value); }
+  .rm:has(> .rm-select) .rm-head-icon { width: 28px; height: 28px; }
+  .rm:has(> .rm-select) :is(.rm-intro, .rm-strip .rm-icon) { display: none; }
+  .rm:has(> .rm-select) .rm-strip { padding: 6px; gap: 6px 0; }
+  .rm:has(> .rm-select) .rm-strip > div { display: block; padding: 0 6px; }
+  .rm:has(> .rm-select) .rm-strip dt { overflow-wrap: anywhere; }
+  .rm:has(> .rm-select) .rm-strip dd { font-size: var(--ridrs-size-body); white-space: normal; }
+  .rm:has(> .rm-select) .rm-strip dd small { font-size: var(--ridrs-size-small); }
+  .rm-select { grid-template-columns: minmax(0, 1fr); --pv-inset-x: 0px; }
+}
+@media (min-width: 768px) and (max-width: 1100px) {
+  .rm:has(> .rm-select) .rm-strip { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .rm:has(> .rm-select) .rm-strip .rm-icon { display: none; }
+  .rm:has(> .rm-select) .rm-strip > div { display: block; padding-inline: 10px; border-left: 1px solid var(--ridrs-line); }
+  .rm:has(> .rm-select) .rm-strip > div:first-child { border-left: 0; }
+}
+@media (max-height: 520px) {
+  .as-dialog:has(.rm-select) { padding: 8px; }
+  .rm:has(> .rm-select) { grid-template-rows: auto minmax(0, 1fr); }
+  .rm:has(> .rm-select) .rm-strip { display: none; }
+}
 `;

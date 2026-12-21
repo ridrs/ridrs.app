@@ -6,14 +6,14 @@ Feature: The app speaks English or German
   takes effect at once in everything shown, and it is kept when ridrs restarts.
 
   Background:
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-devices, ui-area-ride, ui-route-profile, ui-area-training, ui-area-me, ui-garage, ui-search, ui-settings" together with a test device plugin "test-device"
+    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-devices, ui-area-ride, ui-route-profile, ui-area-training, ui-area-me, ui-garage, ui-settings" together with a test device plugin "test-device"
     And the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown
 
   Scenario: English is the default
     Then the menu offers "Ride, Training" in this order
-    And the top bar offers "Search, Devices, Settings, Garage, Profile" in this order
+    And the top bar offers "Devices, Settings, Garage, Profile" in this order
     When I press "Settings"
     Then the button "English" is on
 
@@ -24,7 +24,7 @@ Feature: The app speaks English or German
     And the screen shows the heading "Einstellungen"
     When I press "Schließen"
     Then the menu offers "Fahren, Training" in this order
-    And the top bar offers "Suche, Geräte, Einstellungen, Garage, Profil" in this order
+    And the top bar offers "Geräte, Einstellungen, Garage, Profil" in this order
     When I press "Fahren"
     Then the "main" screen is shown
     And the page shows the section "Welten und Routen"

@@ -110,12 +110,14 @@ Feature: The ride page lists the routes that plugins offer
 
   Scenario: Filters work across all offers
     When I press "Ride"
-    And I press "Flat"
+    And I press "Filters"
+    And I press "Terrain"
+    And I press "Terrain: Flat"
     Then the section "Worlds and routes" lists 0 routes
     And the section "Scenic" lists "Marburg - Lahntal"
     And the section "Scenic" does not list "Col de Pennes - Climb it twice!"
-    When I press "Flat"
-    And I press "Hilly"
+    When I press "Terrain"
+    And I press "Terrain: Hilly"
     Then the section "Worlds and routes" lists "Demo course"
     And the section "Scenic" lists "Col de Pennes - Climb it twice!"
     And the section "Scenic" does not list "Marburg - Lahntal"
@@ -126,3 +128,11 @@ Feature: The ride page lists the routes that plugins offer
     When I press "Ride"
     Then the section "Worlds and routes" lists "Demo course"
     And the section "Scenic" lists 0 routes
+
+  Scenario: An unavailable thumbnail leaves a usable route search result
+    When I type "climb it twice" into "Search"
+    Then the search finds "Col de Pennes - Climb it twice!"
+    When the route picture of "Col de Pennes - Climb it twice!" fails to load
+    Then the route "Col de Pennes - Climb it twice!" shows just its elevation profile
+    When I open the search result "Col de Pennes - Climb it twice!"
+    Then the route details read "France"

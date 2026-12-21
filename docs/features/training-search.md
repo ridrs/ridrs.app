@@ -2,7 +2,21 @@
 
 # Find training that fits the time available
 
-Open **Search** in the top bar. Choose **60 min**, **Routes**, **Hilly** and **France**. The longest estimated rides within the hour appear first. Leave the name field empty to browse them all. Select a result to open its regular details, including download options. Select a filter again to remove it, or use **Reset**. The time control adjusts in five-minute steps up to six hours. With a time budget, a result must have a known or estimated duration. Country filters require a country in the offer.
+On **Ride**, find **Search routes** below the next ride. Open **Filters**, drag the right handle of **Duration** to 60 min, then choose **Hilly** under **Terrain** and **France** under **Country**. Each section shows the longest estimated rides within the hour first. Leave the name field empty to browse them all. Select a result to open its regular details, including download options.
+
+On **Training**, find **Search workouts** below the calendar. The mountain road marks route search and the track sprinter marks workout search. Each page keeps its own query and filters as you switch between them.
+
+## Setting a range
+
+Move the left handle to set a minimum and the right handle to set a maximum. Both limits count. For example, set 30–60 min and 10–40 km. A route of exactly 40 km qualifies if its duration also fits. A route without a known or estimated duration drops out. Drag back to 0 and ∞ to clear one range. Choose **Any** to clear a category. **Reset** clears the query and all filters.
+
+Left and Right change the focused limit. Up and Down move between handles and controls. Enter moves forward. Duration changes in five-minute steps up to six hours. The first two hours take up more of the scale for finer control. Use **Page Up** and **Page Down** to jump between scale marks.
+
+## Finding a name
+
+Search on Ride and Training, in the briefing and in the ride menu accepts parts of a name in any order. Type **3x12 sweet** for **Sweet Spot 3×12** or **premol** for **Prémol**. Include a separate hyphen to specify direction, as in **Marburg -**. Press Down after typing to focus the first available match. **Clear search** keeps your filters.
+
+Open **Filters** for the sliders and categories. They appear on the left on wide displays and above the matches on narrow displays. Closing the panel keeps the filters active. The results show elevation profiles and workout intervals when available and space permits. In the briefing and during a ride, filtering keeps your current choice. Check the selection next to **Confirm** before applying it.
 
 ## Choosing a route
 
@@ -14,10 +28,12 @@ The camera rider's pace can be very different from yours. Search estimates each 
 
 ## Choosing a workout
 
-Switch to **Workouts** to keep the time budget and choose a training goal, load in TSS and a power zone. A workout matches any zone it spends time in, including recovery intervals. Set FTP in your profile to use personal zones. Workouts with an unknown value drop out when that filter is active. Templates are listed at their usual length. The details allow length changes where supported.
+The small chart beside a workout shows the planned effort over time. Blue and cyan are easier steps, green and lime are tempo and threshold, and orange and red indicate harder intervals. A ramp takes the colour of its mean target. Percentage targets work without an FTP. Steps with no power target and watts without an FTP remain grey. The preview uses a common scale across workouts. The zone filter uses your own profile.
+
+On **Training**, open **Filters** to set a duration, training goal, load in TSS and power zone. If multiple libraries are available, choose a source. A workout matches any zone it spends time in, including recovery intervals. Set FTP in your profile to use personal zones. Workouts with an unknown value drop out when that filter is active. Templates are listed at their usual length. The details allow length changes where supported.
 
 ## What was checked
 
 The [GPX scenario](../../tests/features/ui/search-video-coverage.feature) checks that a route with 50 % video coverage becomes available offline after downloading its video. The [search scenarios](../../tests/features/ui/training-search.feature) exercise the Scenic fixture, the Sweet Spot workout and a saved ride after restarting. The [route estimate tests](../../packages/ride/src/route-estimate.test.ts) compare different FTPs and rider weights on the same road. These are model checks. The time estimate has no measured accuracy guarantee.
 
-See [the design decision](../decisions/0204-search-by-training-time.md) and [the display check](../testing/manual-checks/training-search.md).
+See [the design decision](../decisions/0241-inline-catalogue-search.md) and [the display check](../testing/manual-checks/training-search.md).

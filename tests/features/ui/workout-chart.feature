@@ -96,11 +96,20 @@ Feature: Workout charts in the Training area
     And the ridrs UI is shown
     When I press "Training"
     Then the catalogue shows exactly "Tempo 40, Endurance 90, Sweet Spot 3x12"
-    When I move the focus to "Duration: 30 to 60 min"
+    When I move the focus to "Search"
+    And I press the arrow key "Down"
+    Then the focus is on "Filters"
     And I press Enter
+    And I move the focus to "Duration from"
+    And I press the key "PageUp"
+    And I press the key "Enter"
+    And I press the key "Home"
+    And I press the key "PageUp"
     Then the catalogue shows exactly "Tempo 40"
-    When I move the focus to "Duration: 60 to 90 min"
-    And I press Enter
+    When I press the key "PageUp"
+    And I press the arrow key "Up"
+    Then the focus is on "Duration from"
+    When I press the key "PageUp"
     Then the catalogue shows exactly "Endurance 90, Sweet Spot 3x12"
     When I press Back
     Then the catalogue shows exactly "Tempo 40, Endurance 90, Sweet Spot 3x12"

@@ -1,29 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { AreaPage, iconStyle, PREVIEW_CSS, MenuEntry, reactComponent, Toggle, useBack } from '@ridrs/ui-preview';
-import {
-  DEFAULT_PROVIDER,
-  type LibraryWorkout,
-  WORKOUT_FOCUSES,
-} from '@ridrs/contracts';
+import { DEFAULT_PROVIDER, type LibraryWorkout } from '@ridrs/contracts';
 import type { UiContext } from '@ridrs/ui-sdk';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { useMessages, useWorkoutLibraries } from '@ridrs/ui-sdk/react';
-import { libraryEntryAtLength } from '@ridrs/workout';
-import {
-  type CatalogueFilter,
-  type CatalogueItem,
-  type DurationClass,
-  durationClassesIn,
-  focusesIn,
-  passes,
-} from './catalogue.ts';
+import { useAthleteProfile, useMessages, useWorkoutLibraries } from '@ridrs/ui-sdk/react';
+import { defaultPowerZones, libraryEntryAtLength } from '@ridrs/workout';
+import { AreaSearch, findTraining, session, useAreaSearch, type Session } from '@ridrs/ui-selection';
 import { type DetailsRequest, focusBack, focusKeyProps, OpenDetails, WorkoutDetailsView } from './details.tsx';
 import { WorkoutEditorView } from './editor.tsx';
 import { messages } from './i18n/index.ts';
 import { catalogueMessages } from './i18n/catalogue.ts';
 import { MonthCalendar, startDrag, WEEK_CSS, type Week, WeekCalendar, useWeek } from './week.tsx';
-import { CHART_SLOT_CSS, type ChartAthlete, chartWorkout, useChartAthlete, WorkoutChartSlot } from './workout-chart.tsx';
+import { CHART_SLOT_CSS, type ChartAthlete, chartWorkout, chartAthlete, WorkoutChartSlot } from './workout-chart.tsx';
 
 /** From Lucide (ISC, see the folder's LICENSE), painted as masks in the text colour. */
 const DUMBBELL = new URL('./assets/icons/dumbbell.svg', import.meta.url).href;
@@ -32,7 +21,12 @@ const STAR = new URL('./assets/icons/star.svg', import.meta.url).href;
 /** By Munbaik Cycling Clothing on Unsplash (Unsplash License, see the folder's README). */
 const PICTURE = new URL('./assets/pictures/hero.jpg', import.meta.url).href;
 
-type Provider = { readonly provider: string; readonly label: string; readonly workouts: readonly LibraryWorkout[] };
+interface Provider {
+  readonly provider: string;
+  readonly label: string;
+  readonly workouts: readonly LibraryWorkout[];
+  readonly matches?: ReadonlyMap<LibraryWorkout, Session>;
+}
 
 /** One workout of a library: its chart (or its plain facts without the chart plugin), draggable, and Enter opens it. */
 function LibraryCard({
@@ -41,6 +35,7 @@ function LibraryCard({
   provider,
   workout,
   athlete,
+  match,
   favourable = false,
 }: {
   readonly ctx: UiContext;
@@ -49,21 +44,24 @@ function LibraryCard({
   readonly workout: LibraryWorkout;
   readonly athlete: ChartAthlete | undefined;
   /** The workouts of this device can be marked as favourites. */
+  readonly match: Session | undefined;
   readonly favourable?: boolean;
 }) {
   const text = useMessages(ctx, messages);
   const open = useContext(OpenDetails);
   const { setDrag } = week;
   const [charted, setCharted] = useState(false);
-  const chart = chartWorkout(workout);
+  const chart = match ? match.workout : chartWorkout(workout);
+  const seconds = match?.seconds ?? workout.durationSeconds;
+  const load = match?.load ?? workout.trainingLoad;
   // The chart says duration and load itself; without it the card does.
   const facts = [
     workout.folder,
-    ...(charted
+    ...(charted && !match
       ? []
       : [
-          workout.durationSeconds === undefined ? undefined : `${Math.round(workout.durationSeconds / 60)} min`,
-          workout.trainingLoad === undefined ? undefined : `${Math.round(workout.trainingLoad)} TSS`,
+          seconds === undefined ? undefined : `${Math.round(seconds / 60)} min`,
+          load === undefined ? undefined : `${Math.round(load)} TSS`,
         ]),
   ]
     .filter(Boolean)
@@ -82,6 +80,7 @@ function LibraryCard({
       <button
         type="button"
         className="pv-open tr-library-open"
+        data-search={!!match}
         aria-label={workout.name}
         {...focusKeyProps(`library:${provider}:${workout.id}`)}
         onClick={() =>
@@ -93,7 +92,16 @@ function LibraryCard({
       >
         <h4>{workout.name}</h4>
         {facts ? <span className="pv-muted">{facts}</span> : null}
-        {chart ? <WorkoutChartSlot ctx={ctx} workout={chart} athlete={athlete} variant="mini" onAvailability={setCharted} /> : null}
+        {chart ? (
+          <WorkoutChartSlot
+            ctx={ctx}
+            workout={chart}
+            athlete={athlete}
+            variant={match ? 'micro' : 'mini'}
+            intensityColours={!!match}
+            onAvailability={setCharted}
+          />
+        ) : null}
       </button>
       {favourable ? (
         <div className="pv-row">
@@ -116,65 +124,23 @@ function LibraryCard({
   );
 }
 
-/** Chips that narrow the catalogue; a chosen one is pressed, the same again lets everything through. */
-function FilterGroup({
-  title,
-  options,
-  chosen,
-  onChoose,
-  all,
-}: {
-  readonly title: string;
-  readonly options: readonly { readonly value: string; readonly label: string }[];
-  readonly chosen: string | undefined;
-  readonly onChoose: (value: string | undefined) => void;
-  readonly all: string;
-}) {
-  return (
-    <div className="tr-filter-group" role="group" aria-label={title}>
-      <span aria-hidden="true">{title}</span>
-      <button type="button" className="pv-chip" aria-pressed={chosen === undefined} aria-label={`${title}: ${all}`} onClick={() => onChoose(undefined)}>
-        {all}
-      </button>
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          className="pv-chip"
-          aria-pressed={chosen === option.value}
-          aria-label={`${title}: ${option.label}`}
-          onClick={() => onChoose(chosen === option.value ? undefined : option.value)}
-        >
-          {option.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 /** The workouts of every provider's library, read only, grouped by provider (ADR 0075). */
 function Library({
   ctx,
   week,
   providers,
-  filter,
+  searching,
   athlete,
 }: {
   readonly ctx: UiContext;
   readonly week: Week;
   readonly providers: readonly Provider[];
-  readonly filter: CatalogueFilter;
+  readonly searching: boolean;
   readonly athlete: ChartAthlete | undefined;
 }) {
   const text = useMessages(ctx, messages);
   const browse = useMessages(ctx, catalogueMessages);
   const create = useContext(CreateWorkout);
-  const shown = providers
-    .map((source) => ({
-      ...source,
-      workouts: source.workouts.filter((workout) => passes({ provider: source.provider, workout }, filter)),
-    }))
-    .filter((source) => source.workouts.length > 0);
   return (
     <section className="pv-section" data-testid="library">
       <h2>{text.library}</h2>
@@ -194,14 +160,13 @@ function Library({
         </button>
       ) : null}
       </div>
-      {providers.length === 0 ? <p className="pv-muted">{text.libraryEmpty}</p> : null}
-      {providers.length > 0 && shown.length === 0 ? <p className="pv-muted">{browse.noMatch}</p> : null}
-      {shown.map((source) => (
+      {!searching && providers.length === 0 ? <p className="pv-muted">{text.libraryEmpty}</p> : null}
+      {providers.map((source) => (
         <div key={source.provider} data-provider={source.provider}>
           <h3>{source.label}</h3>
           <div className="pv-cards">
             {source.workouts.map((workout) => (
-              <LibraryCard key={workout.id} ctx={ctx} week={week} provider={source.provider} workout={workout} athlete={athlete} />
+              <LibraryCard key={workout.id} ctx={ctx} week={week} provider={source.provider} workout={workout} match={source.matches?.get(workout)} athlete={athlete} />
             ))}
           </div>
         </div>
@@ -273,10 +238,10 @@ function TrainingAreaView({ ctx }: { readonly ctx: UiContext }) {
   const text = useMessages(ctx, messages);
   const week = useWeek(ctx);
   const { setDrag } = week;
-  const browse = useMessages(ctx, catalogueMessages);
-  const athlete = useChartAthlete(ctx);
+  const profile = useAthleteProfile(ctx);
+  const athlete = useMemo(() => chartAthlete(profile), [profile]);
   const libraries = useWorkoutLibraries(ctx);
-  const [filter, setFilter] = useState<CatalogueFilter>({});
+  const search = useAreaSearch(ctx);
   const sources = useMemo(
     () =>
       [...libraries.values()]
@@ -289,21 +254,19 @@ function TrainingAreaView({ ctx }: { readonly ctx: UiContext }) {
         .sort((a, b) => a.provider.localeCompare(b.provider)),
     [libraries, text],
   );
-  const catalogue = useMemo<CatalogueItem[]>(
-    () => sources.flatMap((source) => source.workouts.map((workout) => ({ provider: source.provider, workout }))),
-    [sources],
-  );
-  // The workouts of this device are the section "Workouts"; the placeholders stand in until it has its own.
-  const own = sources.find((source) => source.provider === DEFAULT_PROVIDER);
-  // The box of the rider's workouts is there while the library of ridrs is, also empty: the first one is dropped into it.
+  // Calculate zone times only when searching. Keep the provider and original entry
+  // together so a match still opens, drags and plans the same workout.
+  const searching = search.active || search.expanded;
+  const indexed = useMemo(() => searching ? sources.map((source) => ({
+    source, items: source.workouts.map((workout) => session(source.provider, workout, profile)),
+  })) : undefined, [sources, profile, searching]);
+  const shown: Provider[] = indexed ? indexed.map(({ source, items }) => {
+    const found = search.active ? findTraining(items, search.query, search.filters) : items;
+    return { ...source, workouts: found.map((item) => item.entry), matches: new Map(found.map((item) => [item.entry, item])) };
+  }).filter((source) => source.workouts.length > 0) : sources;
+  const own = shown.find((source) => source.provider === DEFAULT_PROVIDER);
   const hasOwn = libraries.has(DEFAULT_PROVIDER);
-  const others = sources.filter((source) => source.provider !== DEFAULT_PROVIDER);
-  const filtering = filter.focus !== undefined || filter.duration !== undefined || filter.provider !== undefined;
-  const choose = (field: keyof CatalogueFilter) => (value: string | undefined) =>
-    setFilter((was) => {
-      const { [field]: _, ...rest } = was;
-      return value === undefined ? rest : { ...rest, [field]: value };
-    });
+  const others = shown.filter((source) => source.provider !== DEFAULT_PROVIDER);
   // The details of a workout are an inner view of the area, in place of its content; closing them
   // gives the focus back to the card or entry that opened them.
   const [opened, setOpened] = useState<DetailsRequest>();
@@ -380,8 +343,9 @@ function TrainingAreaView({ ctx }: { readonly ctx: UiContext }) {
       return true;
     }
     // Back first takes the filters off, then leaves the area.
-    if (filtering) {
-      setFilter({});
+    if (search.active || search.expanded) {
+      search.reset();
+      if (search.expanded) search.toggle();
       return true;
     }
     return false;
@@ -432,65 +396,48 @@ function TrainingAreaView({ ctx }: { readonly ctx: UiContext }) {
 
   return (
     <CreateWorkout.Provider value={createWorkout}>
-<OpenDetails.Provider value={open}>
-    <AreaPage title={text.title} intro={text.intro} picture={{ image: PICTURE, credits: text.pictureCredits }}>
-      <style>{WEEK_CSS}</style>
-      <style>{CHART_SLOT_CSS}</style>
-      <section className="pv-section">
-        <WeekCalendar ctx={ctx} week={week} onOpenLarge={() => setLarge(true)} />
-        <p className="pv-muted">{text.exportLater}</p>
-      </section>
+      <OpenDetails.Provider value={open}>
+        <AreaPage title={text.title} intro={text.intro} picture={{ image: PICTURE, credits: text.pictureCredits }}>
+          <style>{WEEK_CSS}</style>
+          <style>{CHART_SLOT_CSS}</style>
+          <section className="pv-section">
+            <WeekCalendar ctx={ctx} week={week} onOpenLarge={() => setLarge(true)} />
+            <p className="pv-muted">{text.exportLater}</p>
+          </section>
 
-      {catalogue.length > 0 ? (
-        <section className="pv-section tr-filters" data-testid="catalogue-filters" aria-label={browse.filters}>
-          <FilterGroup
-            title={browse.focus}
-            all={browse.all}
-            chosen={filter.focus}
-            onChoose={choose('focus')}
-            options={focusesIn(catalogue, WORKOUT_FOCUSES).map((value) => ({ value, label: browse.focuses[value] ?? value }))}
-          />
-          <FilterGroup
-            title={browse.duration}
-            all={browse.all}
-            chosen={filter.duration}
-            onChoose={choose('duration')}
-            options={durationClassesIn(catalogue).map((value: DurationClass) => ({ value, label: browse.durations[value] }))}
-          />
-          {sources.length > 1 ? (
-            <FilterGroup
-              title={browse.provider}
-              all={browse.all}
-              chosen={filter.provider}
-              onChoose={choose('provider')}
-              options={sources.map((source) => ({ value: source.provider, label: source.label }))}
-            />
-          ) : null}
-        </section>
-      ) : null}
+          <AreaSearch ctx={ctx} kind="workout" resultSelector=".tr-library-open" search={search} sources={sources}
+            zones={profile?.ftp ? (profile.powerZones ?? defaultPowerZones()).length : 0}
+            count={shown.reduce((count, source) => count + source.workouts.length, 0)}>
+            {hasOwn && (!search.active || own || week.drag) ? (
+              <section className="pv-section">
+                <h2>{text.workouts}</h2>
+                {week.kept ? (
+                  <p className="tw-note" role="status">
+                    {week.kept}
+                  </p>
+                ) : null}
+                <WorkoutsDrop ctx={ctx} week={week}>
+                  {(own?.workouts ?? []).map((workout) => (
+                    <LibraryCard
+                      key={workout.id}
+                      ctx={ctx}
+                      week={week}
+                      provider={DEFAULT_PROVIDER}
+                      workout={workout}
+                      match={own?.matches?.get(workout)}
+                      athlete={athlete}
+                      favourable
+                    />
+                  ))}
+                </WorkoutsDrop>
+              </section>
+            ) : null}
 
-      {hasOwn ? (
-        <section className="pv-section">
-          <h2>{text.workouts}</h2>
-          {week.kept ? (
-            <p className="tw-note" role="status">
-              {week.kept}
-            </p>
-          ) : null}
-          <WorkoutsDrop ctx={ctx} week={week}>
-            {(own?.workouts ?? [])
-              .filter((workout) => passes({ provider: DEFAULT_PROVIDER, workout }, filter))
-              .map((workout) => (
-                <LibraryCard key={workout.id} ctx={ctx} week={week} provider={DEFAULT_PROVIDER} workout={workout} athlete={athlete} favourable />
-              ))}
-          </WorkoutsDrop>
-        </section>
-      ) : null}
-
-      <Library ctx={ctx} week={week} providers={others} filter={filter} athlete={athlete} />
-    </AreaPage>
-    </OpenDetails.Provider>
-</CreateWorkout.Provider>
+            <Library ctx={ctx} week={week} providers={others} searching={search.active} athlete={athlete} />
+          </AreaSearch>
+        </AreaPage>
+      </OpenDetails.Provider>
+    </CreateWorkout.Provider>
   );
 }
 

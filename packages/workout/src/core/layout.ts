@@ -47,6 +47,8 @@ export interface ChartShape {
   readonly ramp: boolean;
   /** The 1-based power zone of its mean height, for its colour; absent: neutral (no FTP). */
   readonly zone?: number;
+  /** Mean prescribed power before clipping. Absent for estimates and unresolved watts. */
+  readonly meanPercentFtp?: number;
   /** Drawn hatched: no power target, or a length that ends by the lap button or a condition. */
   readonly marker?: IntensityMarker;
   readonly heightEstimated: boolean;
@@ -208,6 +210,9 @@ function lay(
           }
         : {}),
       ramp: intensity.ramp,
+      ...(context.basis === 'percent-ftp' && intensity.power
+        ? { meanPercentFtp: (start + end) / 2 }
+        : {}),
       // With an FTP the basis is % FTP; a ramp takes the zone of its mean.
       ...(zones && intensity.power ? { zone: zoneOf((start + end) / 2, zones) } : {}),
       ...(intensity.marker ? { marker: intensity.marker } : {}),

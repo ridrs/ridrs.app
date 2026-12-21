@@ -2,11 +2,15 @@
 
 import { Button, Chip } from '@ridrs/ui-preview';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { searchNames } from './catalogue.ts';
 import { SelectionIcon as Icon } from './icons.tsx';
+import { SearchField } from './search.tsx';
 
 /** The texts a selection shows; a plugin's own messages carry them. */
 export interface SelectionMessages {
   readonly locale: string;
+  readonly clearSearch: string;
+  readonly matches: (count: number) => string;
   readonly confirm: string;
   readonly selected: string;
   readonly filter: string;
@@ -24,6 +28,7 @@ export interface SelectionMessages {
 
 /** What a row shows beside its name. */
 export interface ItemContent {
+  readonly duration?: string;
   readonly facts: readonly string[];
   readonly preview?: ReactNode;
 }
@@ -53,7 +58,7 @@ export interface SelectionFilter {
 const NEAR = '300px';
 
 /** Whether an element has come near the visible part; at once where that cannot be observed. */
-function useNear<T extends Element>() {
+export function useNear<T extends Element>() {
   const element = useRef<T>(null);
   const [near, setNear] = useState(typeof IntersectionObserver === 'undefined');
   useEffect(() => {
@@ -63,7 +68,7 @@ function useNear<T extends Element>() {
         if (entries.some((entry) => entry.isIntersecting)) setNear(true);
       },
       // The list clips its rows, so the margin only counts from the list itself.
-      { root: element.current.closest('.br-list'), rootMargin: `${NEAR} 0px` },
+      { root: element.current.closest('[data-search-scroll]'), rootMargin: `${NEAR} 0px` },
     );
     observer.observe(element.current);
     return () => observer.disconnect();
@@ -89,6 +94,9 @@ function Row({
   const { element, near } = useNear<HTMLLIElement>();
   const content = useMemo(() => (near ? item.content() : undefined), [near, item]);
   const facts = content?.facts ?? [];
+  const [failedImage, setFailedImage] = useState<string>();
+  const image = item.image !== failedImage ? item.image : undefined;
+  const generated = image && item.generated;
   return (
     <li ref={element}>
       <button
@@ -99,19 +107,30 @@ function Row({
         disabled={item.disabled}
         aria-label={item.name}
         aria-description={
-          [...facts, ...(item.generated ? [text.aiPictureShort] : [])].join(', ') || undefined
+          [
+            ...(content?.duration ? [content.duration] : []),
+            ...facts,
+            ...(generated ? [text.aiPictureShort] : []),
+          ].join(', ') || undefined
         }
         // Enter, the controller and assistive technology click without a pointer: detail is 0.
         onClick={(event) => onSelect(event.detail === 0)}
         onDoubleClick={onConfirm}
       >
         <span className="br-item-picture" aria-hidden="true">
-          {item.image ? (
-            <img src={item.image} alt="" loading="lazy" decoding="async" />
+          {image ? (
+            <img
+              key={image}
+              src={image}
+              onError={() => setFailedImage(image)}
+              alt=""
+              loading="lazy"
+              decoding="async"
+            />
           ) : (
             <Icon name={icon} />
           )}
-          {item.generated ? (
+          {generated ? (
             <span className="br-item-ai" data-generated>
               {text.aiMark}
             </span>
@@ -130,6 +149,11 @@ function Row({
         <span className="br-item-preview" aria-hidden="true">
           {content?.preview}
         </span>
+        {icon === 'workout' && (
+          <span className="br-item-time" aria-hidden="true">
+            {content?.duration}
+          </span>
+        )}
         <span className="br-item-mark" aria-hidden="true">
           {selected ? <Icon name="check" /> : null}
         </span>
@@ -177,6 +201,10 @@ export function SelectionView({
   const [draft, setDraft] = useState(committed);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState(defaultFilter);
+  const list = useRef<HTMLDivElement>(null);
+  const firstPage = () => {
+    if (list.current) list.current.scrollTop = 0;
+  };
   const confirm = useRef<HTMLButtonElement>(null);
   const moveOn = useRef(false);
   // After the render that enables Confirm.
@@ -196,11 +224,10 @@ export function SelectionView({
   const selected = items.find(({ key }) => key === draft);
   // The filters follow the items: one that is not offered any more filters nothing.
   const active = filters.some(({ id }) => id === filter) ? filter : undefined;
-  const wanted = query.trim().toLocaleLowerCase(text.locale);
-  const shown = items.filter(
-    (item) =>
-      (!active || !item.filters || item.filters.includes(active)) &&
-      item.name.toLocaleLowerCase(text.locale).includes(wanted),
+  const shown = searchNames(
+    items,
+    query,
+    (item) => !active || !item.filters || item.filters.includes(active),
   );
   const { title, subtitle, search } = text.selection[kind];
 
@@ -209,7 +236,12 @@ export function SelectionView({
       <section className="br-select" aria-label={title} data-testid={`briefing-select-${kind}`}>
         <div className="br-select-head">
           <div>
-            <h2 className="br-select-title">{title}</h2>
+            <div className="br-heading">
+              <h2 className="br-select-title">{title}</h2>
+              <span className="br-count" role="status">
+                {text.matches(shown.length)}
+              </span>
+            </div>
             <p
               className="br-hint"
               data-warn={hint === undefined ? undefined : true}
@@ -218,28 +250,35 @@ export function SelectionView({
               {hint ?? subtitle}
             </p>
           </div>
-          <div className="br-search">
-            <Icon name="search" />
-            <input
-              type="search"
-              aria-label={search}
-              placeholder={search}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-          </div>
+          <SearchField
+            results={list}
+            label={search}
+            clear={text.clearSearch}
+            value={query}
+            onChange={(value) => {
+              setQuery(value);
+              firstPage();
+            }}
+          />
           {filters.length > 0 ? (
             // biome-ignore lint/a11y/useSemanticElements: a row of toggle buttons beside the search, not a form part; a fieldset brings a frame and a legend of its own.
             <div className="br-filters" role="group" aria-label={text.filter}>
               {[{ id: undefined, label: text.all }, ...filters].map(({ id, label }) => (
-                <Chip key={id ?? ''} pressed={active === id} onClick={() => setFilter(id)}>
+                <Chip
+                  key={id ?? ''}
+                  pressed={active === id}
+                  onClick={() => {
+                    setFilter(id);
+                    firstPage();
+                  }}
+                >
                   {label}
                 </Chip>
               ))}
             </div>
           ) : null}
         </div>
-        <div className="br-list">
+        <div ref={list} data-search-scroll="" className="br-list">
           <ul data-picker={kind} aria-label={title}>
             {shown.map((item) => (
               <Row

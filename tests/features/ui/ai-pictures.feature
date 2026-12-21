@@ -48,3 +48,15 @@ Feature: Pictures made by AI say so
     And the briefing marks the picture of "Pass at dusk" as made by AI
     And the briefing does not mark the picture of "Coast at dawn" as made by AI
     And the briefing explains "AI: AI-generated picture, not a photo of the route"
+
+  Scenario: An unavailable picture in the selection falls back to the route icon
+    When I press "Ride"
+    And I press "Lake road"
+    And I press "Go"
+    And I press "No workout"
+    And I press "Confirm"
+    And I press "Change route"
+    And the selection picture of "Lake road" fails to load
+    Then the selection shows the route icon for "Lake road"
+    And the briefing does not mark the picture of "Lake road" as made by AI
+    And the selection marks "Lake road"

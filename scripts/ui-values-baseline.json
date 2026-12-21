@@ -19,7 +19,7 @@
   },
   "ui-area-training": {
     "hex": 0,
-    "fontSize": 9,
+    "fontSize": 8,
     "radius": 1,
     "role": 0
   },
@@ -135,12 +135,6 @@
     "hex": 12,
     "fontSize": 1,
     "radius": 3,
-    "role": 0
-  },
-  "ui-search": {
-    "hex": 0,
-    "fontSize": 0,
-    "radius": 0,
     "role": 0
   },
   "ui-settings": {

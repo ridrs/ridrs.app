@@ -1,7 +1,7 @@
 @ui
 Feature: The app's areas as a clickable preview
   The main menu across the top has two areas by the rider's intent: Ride (the main screen, with
-  the tiles and the routes) and Training (docs/ideas/main-menu-structure.md, ADR 0120). Search, the
+  the tiles and the routes) and Training (docs/ideas/main-menu-structure.md, ADR 0120). The
   device status, Settings, the garage and the profile (Me) are global actions at the right of the
   menu. Every area and every global screen is a plugin of its own: an area is shown under the menu
   in the main screen's content area, a global
@@ -10,7 +10,7 @@ Feature: The app's areas as a clickable preview
   nobody takes it for a working feature (ADR 0059).
 
   Background:
-    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-devices, ui-area-ride, ui-route-profile, ui-area-training, ui-area-me, ui-garage, ui-search, ui-settings" together with a test device plugin "test-device"
+    Given the ridrs plugins "activity-session, ui-main-screen, ui-main-menu, ui-main-top-bar, ui-devices, ui-area-ride, ui-route-profile, ui-area-training, ui-area-me, ui-garage, ui-settings" together with a test device plugin "test-device"
     And the host has started
     And the main screen is 1400 px wide
     And the ridrs UI is shown
@@ -37,7 +37,7 @@ Feature: The app's areas as a clickable preview
     And the picture's credits read "Photo: Munbaik Cycling Clothing, Unsplash"
 
   Scenario: The top bar offers the global actions
-    Then the top bar offers "Search, Devices, Settings, Garage, Profile" in this order
+    Then the top bar offers "Devices, Settings, Garage, Profile" in this order
 
   Scenario Outline: A global action opens its screen in a dialog over the page, and Back closes it
     When I press "Training"
@@ -51,7 +51,6 @@ Feature: The app's areas as a clickable preview
 
     Examples:
       | action   | screen   |
-      | Search   | search   |
       | Devices  | setup    |
       | Settings | settings |
       | Garage   | garage   |
@@ -70,13 +69,13 @@ Feature: The app's areas as a clickable preview
     And the menu entry "Ride" is the current page
     And the tile "ui-area-ride/routes" is shown on the main screen
 
-  Scenario: An area chosen in a dialog closes it
-    When I press "Search"
-    And I type "alp" into "Search"
-    And I press "Alpine Loop"
+  Scenario: Ride searches within the page
+    When I type "alp" into "Search"
+    And I press "Filters"
     Then the "main" screen is shown
     And no dialog is shown
     And the menu entry "Ride" is the current page
+    And ridrs has no plugin "ui-search"
 
   Scenario: The arrows stay in the dialog, and Back gives the focus back to its action
     When I move the focus to "Settings"
@@ -95,7 +94,7 @@ Feature: The app's areas as a clickable preview
   Scenario: The global actions stay on a narrow screen without the greeting
     Given the main screen is 400 px wide
     Then the top bar is not shown
-    And the top bar offers "Search, Devices, Settings, Garage, Profile" in this order
+    And the top bar offers "Devices, Settings, Garage, Profile" in this order
 
   Scenario: The arrows walk through the menu, then the global actions, then the tiles
     When I press the arrow key "Down"
@@ -103,15 +102,14 @@ Feature: The app's areas as a clickable preview
     When I press the arrow key "Down"
     Then the focus is on "Training"
     When I press the arrow key "Down"
-    Then the focus is on "Search"
+    Then the focus is on "Devices"
     When I press the arrow key "Down"
-    And I press the arrow key "Down"
     And I press the arrow key "Down"
     Then the focus is on "Garage"
     When I press the arrow key "Down"
     Then the focus is on "Profile"
     When I press the arrow key "Down"
-    Then the focus is on "Flat"
+    Then the focus is on "Search"
 
   Scenario: No area asks to save
     When I press "Ride"
@@ -148,4 +146,4 @@ Feature: The app's areas as a clickable preview
 
   Scenario: The areas do not know each other or the main screen
     Then the manifest and the client of "ui-area-ride" mention none of "ui-main-screen, ui-area-training, ui-area-me, ui-search"
-    And the manifest and the client of "ui-search" mention none of "ui-main-screen, ui-area-ride, ui-area-training, ui-area-me"
+    And the manifest and the client of "ui-area-training" mention none of "ui-main-screen, ui-area-ride, ui-area-me, ui-search"

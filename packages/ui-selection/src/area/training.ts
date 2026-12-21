@@ -1,12 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {
-  type AthleteProfile, type CompletedWorkout, type LibraryWorkout, listedOffers,
-  offlineRoutes, type RideWorld, type RouteOffer, type Workout,
+  type AthleteProfile,
+  type CompletedWorkout,
+  type LibraryWorkout,
+  listedOffers,
+  offlineRoutes,
+  type RideWorld,
+  type RouteOffer,
+  type Workout,
 } from '@ridrs/contracts';
-import { routeEstimator, hillyRoute, type RouteEstimate } from '@ridrs/ride';
+import { hillyRoute, type RouteEstimate, routeEstimator } from '@ridrs/ride';
 import { chartWorkout, workoutMetrics } from '@ridrs/workout';
-import type { ResultKind } from './catalogue.ts';
+import { searchNames } from '../catalogue.ts';
 
 interface Match {
   readonly name: string;
@@ -26,33 +32,41 @@ export interface Course extends Match {
 export interface Session extends Match {
   readonly kind: 'workout';
   readonly provider: string;
-  readonly label: string;
-  readonly id: string;
+  readonly entry: LibraryWorkout;
+  readonly workout: Workout | undefined;
   readonly goal: Workout['focus'];
   readonly load: number | undefined;
   readonly zones: number[];
 }
 
 export type Training = Course | Session;
+export interface Bounds {
+  readonly from?: number;
+  readonly to?: number;
+}
+
 export interface Filters {
-  readonly minutes?: number;
+  readonly minutes?: Bounds;
   readonly terrain?: 'flat' | 'hilly';
   readonly country?: string;
-  readonly distance?: number;
-  readonly ascent?: number;
-  readonly grade?: number;
+  readonly distance?: Bounds;
+  readonly ascent?: Bounds;
+  readonly grade?: Bounds;
   readonly history?: 'ridden' | 'new';
   readonly offline?: boolean;
   readonly goal?: Workout['focus'];
-  readonly load?: 'low' | 'medium' | 'high';
+  readonly load?: Bounds;
   readonly zone?: number;
+  readonly provider?: string;
 }
 
 const courseKey = ({ landscape, route }: RideWorld) => JSON.stringify([landscape, route]);
 
 /** Local history comes oldest first. A ride may visit more than one course. */
 export function courses(
-  offers: readonly RouteOffer[], athlete: AthleteProfile | undefined, rides: readonly CompletedWorkout[] | undefined,
+  offers: readonly RouteOffer[],
+  athlete: AthleteProfile | undefined,
+  rides: readonly CompletedWorkout[] | undefined,
 ): Course[] {
   const local = offlineRoutes(offers);
   const estimateRoute = routeEstimator(athlete);
@@ -64,7 +78,11 @@ export function courses(
   return listedOffers(offers).map((offer) => {
     const estimate = estimateRoute(offer);
     return {
-      kind: 'route', name: offer.title, offer, estimate, seconds: estimate.seconds,
+      kind: 'route',
+      name: offer.title,
+      offer,
+      estimate,
+      seconds: estimate.seconds,
       offline: local.has(offer.id),
       video: offer.kind === 'video' ? 100 : Math.round((offer.videos?.share ?? 0) * 100),
       last: latest.get(courseKey(offer.world)) ?? (complete ? null : undefined),
@@ -73,38 +91,65 @@ export function courses(
 }
 
 /** Use the chart's time in zones, including ramps and repeats. Provider summaries cover unstructured workouts. */
-export function session(provider: string, label: string, entry: LibraryWorkout, athlete?: AthleteProfile): Session {
+export function session(
+  provider: string,
+  entry: LibraryWorkout,
+  athlete?: AthleteProfile,
+): Session {
   const workout = chartWorkout(entry);
   const metrics = workout && workoutMetrics(workout, athlete);
   const load = metrics?.trainingLoad ?? entry.trainingLoad;
   return {
-    kind: 'workout', id: entry.id, provider, label, name: entry.name, goal: workout?.focus,
+    kind: 'workout',
+    workout,
+    provider,
+    entry,
+    name: entry.name,
+    goal: workout?.focus,
     seconds: entry.durationSeconds ?? metrics?.durationSeconds,
     load: load === undefined ? undefined : Math.round(load),
-    zones: metrics?.timeInZones?.flatMap((seconds, index) => seconds > 0 ? [index + 1] : []) ?? [],
+    zones:
+      metrics?.timeInZones?.flatMap((seconds, index) => (seconds > 0 ? [index + 1] : [])) ?? [],
   };
 }
 
-function matches(item: Training, f: Filters): boolean {
-  if (f.minutes !== undefined && (!item.seconds || item.seconds > f.minutes * 60)) return false;
-  if (item.kind === 'workout') {
-    const load = item.load === undefined ? undefined : item.load <= 50 ? 'low' : item.load <= 100 ? 'medium' : 'high';
-    return (!f.goal || f.goal === item.goal) && (!f.load || f.load === load) && (!f.zone || item.zones.includes(f.zone));
-  }
-  const { offer, estimate, last } = item;
-  return (!f.terrain || (f.terrain === 'hilly') === hillyRoute(offer))
-    && (!f.country || f.country === offer.tags.country)
-    && (!f.distance || offer.distance <= f.distance * 1000)
-    && (!f.ascent || offer.ascent <= f.ascent)
-    && (!f.grade || (estimate.uphill !== undefined && estimate.uphill <= f.grade))
-    && (!f.offline || item.offline)
-    && (!f.history || (f.history === 'new' ? last === null : !!last));
+function within(value: number | undefined, bounds: Bounds | undefined, unit = 1): boolean {
+  if (!bounds) return true;
+  return (
+    value !== undefined &&
+    (bounds.from === undefined || value >= bounds.from * unit) &&
+    (bounds.to === undefined || value <= bounds.to * unit)
+  );
 }
 
-export function findTraining(items: readonly Training[], query: string, kind: ResultKind | undefined, filters: Filters) {
-  const needle = query.trim().toLowerCase();
-  const found = items.filter((item) => (!kind || item.kind === kind)
-    && item.name.toLowerCase().includes(needle) && matches(item, filters));
+function matches(item: Training, f: Filters): boolean {
+  if (!within(item.seconds || undefined, f.minutes, 60)) return false;
+  if (item.kind === 'workout') {
+    return (
+      (!f.provider || item.provider === f.provider) &&
+      (!f.goal || f.goal === item.goal) &&
+      within(item.load, f.load) &&
+      (!f.zone || item.zones.includes(f.zone))
+    );
+  }
+  const { offer, estimate, last } = item;
+  return (
+    (!f.terrain || (f.terrain === 'hilly') === hillyRoute(offer)) &&
+    (!f.country || f.country === offer.tags.country) &&
+    within(offer.distance, f.distance, 1000) &&
+    within(offer.ascent, f.ascent) &&
+    within(estimate.uphill, f.grade) &&
+    (!f.offline || item.offline) &&
+    (!f.history || (f.history === 'new' ? last === null : !!last))
+  );
+}
+
+export function findTraining<T extends Training>(
+  items: readonly T[],
+  query: string,
+  filters: Filters,
+): T[] {
+  const found = searchNames(items, query, (item) => matches(item, filters));
   return found.sort((a, b) => {
     if (filters.history === 'ridden' && a.kind === 'route' && b.kind === 'route') {
       const byDate = (b.last?.startedAt ?? 0) - (a.last?.startedAt ?? 0);

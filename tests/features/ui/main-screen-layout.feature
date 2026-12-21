@@ -78,7 +78,7 @@ Feature: The main screen's layout
     When I press the arrow key "Down"
     Then the focus is on "Devices"
     When I press the arrow key "Down"
-    Then the focus is on "Flat"
+    Then the focus is on "Search"
 
   Scenario: A dialog screen the layout names opens over the tiles, and the menu stays
     When I press "Devices"

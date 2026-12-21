@@ -500,3 +500,18 @@ Feature: The briefing before every ride
     And I press "Confirm"
     Then the briefing footer contains only:
       | Back | Start Ride |
+
+  Scenario: Find a route by two parts of its name and clear the search
+    Given the host has started
+    And the main screen is 1400 px wide
+    And the ridrs UI is shown
+    When I press "Short loop"
+    And I press "Go"
+    And I press "No workout"
+    And I press "Confirm"
+    And I press "Change route"
+    And I search the selection for "coast long"
+    Then the selection offers "Long coast"
+    When I press "Clear search"
+    Then the selection marks "Short loop"
+    And the focus is on "Search routes"

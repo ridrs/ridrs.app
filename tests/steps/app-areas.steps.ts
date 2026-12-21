@@ -774,6 +774,7 @@ When(
   'I type {string} into {string}',
   async function (this: RidrsWorld, text: string, name: string) {
     const field = await within(ui(this)).findByRole('searchbox', { name });
+    field.focus();
     fireEvent.change(field, { target: { value: text } });
     await this.settle();
   },
@@ -785,6 +786,7 @@ Then('the search finds {string}', async function (this: RidrsWorld, namesCsv: st
     assert.deepEqual(
       within(results)
         .queryAllByRole('button')
+        .filter((result) => result.matches('.tr-library-open, .pv-teaser-open'))
         .map((result) => result.getAttribute('aria-label')),
       splitCsv(namesCsv),
     ),
@@ -1251,3 +1253,43 @@ When('I open the search result {string}', async function (this: RidrsWorld, name
   fireEvent.click(await within(results).findByRole('button', { name }));
   await this.settle();
 });
+
+When(
+  'I set the search slider {string} to {int}',
+  async function (this: RidrsWorld, name: string, value: number) {
+    const field = await within(ui(this)).findByRole('slider', { name });
+    fireEvent.change(field, { target: { value: String(value) } });
+    await this.settle();
+  },
+);
+
+Then(
+  'the search slider {string} reads {int}',
+  async function (this: RidrsWorld, name: string, value: number) {
+    const field = await within(ui(this)).findByRole('slider', { name });
+    assert.equal((field as HTMLInputElement).value, String(value));
+  },
+);
+
+Then('the search panorama is {string}', async function (this: RidrsWorld, file: string) {
+  await waitFor(() => {
+    const image = within(ui(this)).getByTestId('search-panorama');
+    assert.ok(image.getAttribute('src')?.endsWith(`/${file}`));
+    assert.equal(image.getAttribute('alt'), '');
+  });
+});
+
+Then(
+  'the search result {string} has a compact preview with easy and hard efforts',
+  async function (this: RidrsWorld, name: string) {
+    const results = await within(ui(this)).findByTestId('search-results');
+    const card = await within(results).findByRole('button', { name });
+    const chart = await within(card).findByTestId('workout-chart');
+    assert.equal(chart.getAttribute('data-variant'), 'micro');
+    const fills = Array.from(chart.querySelectorAll('path[data-fill]'), (p) =>
+      p.getAttribute('fill'),
+    );
+    assert.ok(fills.includes('var(--wc-easy)'), String(fills));
+    assert.ok(fills.includes('var(--wc-hard)'), String(fills));
+  },
+);

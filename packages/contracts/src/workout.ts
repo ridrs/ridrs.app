@@ -364,6 +364,8 @@ export const workoutChartCapability = defineUiCapability('ui.workout-chart', {
         .partial()
         .optional(),
       variant: z.enum(WORKOUT_CHART_VARIANTS),
+      /** Compact previews may compare prescribed relative power even without a personal FTP. */
+      intensityColours: z.boolean().optional(),
       progressSeconds: z.number().nonnegative().optional(),
       /** The id of the step shown as selected. */
       selectedStep: z.string().optional(),

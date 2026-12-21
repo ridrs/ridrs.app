@@ -46,6 +46,8 @@ export const en = {
   filter: 'Filter',
   all: 'All',
   onDevice: 'On this device',
+  clearSearch: 'Clear search',
+  matches: (n: number) => n === 1 ? '1 result' : `${n} results`,
   nothingMatches: 'Nothing matches your search.',
   selection: {
     route: { title: 'Choose a route', subtitle: 'Your ride goes on with the route you choose.', search: 'Search routes' },

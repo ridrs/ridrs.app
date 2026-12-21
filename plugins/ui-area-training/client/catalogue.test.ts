@@ -2,7 +2,7 @@
 
 import type { LibraryWorkout } from '@ridrs/contracts';
 import { describe, expect, it } from 'vitest';
-import { durationClassesIn, durationClassOf, focusesIn, passes } from './catalogue.ts';
+import { findTraining, session } from '@ridrs/ui-selection';
 
 const workout = (id: string, minutes?: number, focus?: string): LibraryWorkout =>
   ({
@@ -16,45 +16,28 @@ const workout = (id: string, minutes?: number, focus?: string): LibraryWorkout =
       : { workout: { format: 'ridrs-workout', version: 1, id, name: id, sport: 'ride', focus, source: { kind: 'builtin' }, steps: [] } }),
   }) as LibraryWorkout;
 
-describe('the catalogue filter', () => {
-  it('classes a length by its minutes', () => {
-    expect([20, 30, 31, 60, 75, 90, 91, 240].map((m) => durationClassOf(m * 60))).toEqual([
-      'short',
-      'short',
-      'medium',
-      'medium',
-      'long',
-      'long',
-      'extra-long',
-      'extra-long',
-    ]);
-    expect(durationClassOf(undefined)).toBeUndefined();
+describe('the Training catalogue', () => {
+  it('accepts both limits of a duration range and excludes unknown durations', () => {
+    const items = [20, 30, 31, 60, 75, 90, 91, 240, undefined].map((n) => session('ridrs', workout(String(n), n)));
+    const found = findTraining(items, '', { minutes: { from: 30, to: 60 } });
+    expect(found.map((item) => item.name)).toEqual(['60', '31', '30']);
+    expect(findTraining(items, '', {})).toHaveLength(items.length);
   });
 
-  it('lets everything through while nothing is chosen', () => {
-    expect(passes({ provider: 'ridrs', workout: workout('a') }, {})).toBe(true);
+  it('narrows by provider, focus and duration together, including identical workout ids across providers', () => {
+    const first = session('ridrs', workout('a', 45, 'tempo'));
+    const second = session('intervals.icu', workout('a', 45, 'tempo'));
+    const items = [first, second];
+    expect(findTraining(items, '', { provider: 'ridrs', goal: 'tempo', minutes: { to: 60 } })).toEqual([first]);
+    expect(findTraining(items, '', { provider: 'intervals.icu' })).toEqual([second]);
+    expect(findTraining(items, '', { goal: 'vo2max' })).toEqual([]);
+    expect(findTraining(items, '', { minutes: { from: 60 } })).toEqual([]);
   });
 
-  it('narrows by provider, focus and duration together', () => {
-    const item = { provider: 'ridrs', workout: workout('a', 45, 'tempo') };
-    expect(passes(item, { provider: 'ridrs', focus: 'tempo', duration: 'medium' })).toBe(true);
-    expect(passes(item, { provider: 'intervals.icu' })).toBe(false);
-    expect(passes(item, { focus: 'vo2max' })).toBe(false);
-    expect(passes(item, { duration: 'long' })).toBe(false);
-  });
-
-  it('keeps a workout of unknown focus or length out of a filter on it', () => {
-    const item = { provider: 'intervals.icu', workout: workout('b') };
-    expect(passes(item, { focus: 'tempo' })).toBe(false);
-    expect(passes(item, { duration: 'short' })).toBe(false);
-  });
-
-  it('offers only the choices the catalogue has', () => {
-    const items = [
-      { provider: 'ridrs', workout: workout('a', 45, 'tempo') },
-      { provider: 'ridrs', workout: workout('b', 120, 'endurance') },
-    ];
-    expect(focusesIn(items, ['recovery', 'endurance', 'tempo'])).toEqual(['endurance', 'tempo']);
-    expect(durationClassesIn(items)).toEqual(['medium', 'extra-long']);
+  it('keeps an unknown focus or length only if unconstrained', () => {
+    const items = [session('intervals.icu', workout('b'))];
+    expect(findTraining(items, '', {})).toEqual(items);
+    expect(findTraining(items, '', { goal: 'tempo' })).toEqual([]);
+    expect(findTraining(items, '', { minutes: { to: 30 } })).toEqual([]);
   });
 });

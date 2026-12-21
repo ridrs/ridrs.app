@@ -39,7 +39,7 @@ import {
   withoutBinned,
 } from '@ridrs/contracts';
 import { Button, buttonClass, DialogHeader, DurationStepper } from '@ridrs/ui-preview';
-import { localizeNumber, type UiCapabilityHandle, type UiComponent, type UiContext } from '@ridrs/ui-sdk';
+import { localizeNumber, type UiComponent, type UiContext } from '@ridrs/ui-sdk';
 import { streamNotice, useLanguage, useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
 import { templateLengths, type WorkoutAthlete, type WorkoutMetrics, workoutMetrics } from '@ridrs/workout';
 import { type MouseEvent, useEffect, useMemo, useRef, useState } from 'react';
@@ -65,7 +65,9 @@ import {
 } from './choice.ts';
 import { type Messages, messages } from './i18n/index.ts';
 import { Icon } from './icons.tsx';
-import { type SelectionFilter, type SelectionItem, SelectionView } from '@ridrs/ui-selection';
+import {
+  durationText, TrainingPreview, usefulFilters, workoutDetails, workoutFilters, type SelectionItem, SelectionView,
+} from '@ridrs/ui-selection';
 import { useReadiedVideos } from './ready-videos.ts';
 import { BriefingStyles } from './theme.tsx';
 
@@ -94,16 +96,6 @@ function useWatched<T>(ctx: UiContext, topic: StateDefinition<T>): ReadonlyMap<s
   const [entries, setEntries] = useState<ReadonlyMap<string, T>>();
   useEffect(() => ctx.state.watch(topic, (view) => setEntries(view.entries)), [ctx, topic]);
   return entries;
-}
-
-/** "1 h 3 min", "45 min", "30 s". */
-function durationText(seconds: number): string {
-  const total = Math.round(seconds);
-  const h = Math.floor(total / 3600);
-  const m = Math.floor((total % 3600) / 60);
-  if (h > 0) return m > 0 ? `${h} h ${m} min` : `${h} h`;
-  if (m > 0) return total % 60 > 0 ? `${m} min ${total % 60} s` : `${m} min`;
-  return `${total} s`;
 }
 
 /** A length to choose in steps of minutes: "63 min". */
@@ -150,61 +142,17 @@ function ChartPreview({
   readonly athlete: WorkoutAthlete;
   readonly fallback?: string;
 }) {
-  const place = useRef<HTMLDivElement>(null);
-  const handle = useRef<UiCapabilityHandle<typeof workoutChartCapability>>(undefined);
-  const [available, setAvailable] = useState(false);
   const input = useMemo<ChartInput>(() => ({ workout, athlete, variant: 'micro' }), [workout, athlete]);
-  const drawn = useRef(input);
-  useEffect(() => {
-    const element = place.current;
-    if (!element) return undefined;
-    const chart = ctx.render(workoutChartCapability, element, drawn.current);
-    handle.current = chart;
-    const stop = chart.onAvailability(setAvailable);
-    return () => {
-      stop();
-      chart.release();
-      handle.current = undefined;
-    };
-  }, [ctx]);
-  useEffect(() => {
-    if (drawn.current === input) return;
-    drawn.current = input;
-    handle.current?.update(input);
-  }, [input]);
-  return (
-    <>
-      <div ref={place} className="br-chart" data-testid="briefing-workout-chart" data-available={String(available)} />
-      {available || !fallback ? null : (
-        <p className="br-hint" data-testid="briefing-workout-chart-fallback">
-          {fallback}
-        </p>
-      )}
-    </>
-  );
+  return <TrainingPreview ctx={ctx} capability={workoutChartCapability} input={input}
+    className="br-chart" testId="briefing-workout-chart"
+    fallback={fallback && <p className="br-hint" data-testid="briefing-workout-chart-fallback">{fallback}</p>} />;
 }
 
 /** The route's profile through `ui.route-profile` (ADR 0083), variant `panel`; without a provider, nothing. */
 function RoutePreview({ ctx, offer }: { readonly ctx: UiContext; readonly offer: RouteOffer }) {
-  const place = useRef<HTMLDivElement>(null);
-  const handle = useRef<UiCapabilityHandle<typeof routeProfileCapability>>(undefined);
-  const drawn = useRef({ route: offer.id, variant: 'panel' as const });
-  useEffect(() => {
-    const element = place.current;
-    if (!element) return undefined;
-    const profile = ctx.render(routeProfileCapability, element, drawn.current);
-    handle.current = profile;
-    return () => {
-      profile.release();
-      handle.current = undefined;
-    };
-  }, [ctx]);
-  useEffect(() => {
-    if (drawn.current.route === offer.id) return;
-    drawn.current = { route: offer.id, variant: 'panel' };
-    handle.current?.update(drawn.current);
-  }, [offer.id]);
-  return <div ref={place} className="br-profile" data-testid="briefing-route-profile" />;
+  const input = useMemo(() => ({ route: offer.id, variant: 'panel' as const }), [offer.id]);
+  return <TrainingPreview ctx={ctx} capability={routeProfileCapability} input={input}
+    className="br-profile" testId="briefing-route-profile" />;
 }
 
 const kilometres = (metres: number, language: 'en' | 'de') =>
@@ -488,12 +436,7 @@ function Loaded({
           const { workout } = entry.ride;
           const { durationSeconds, trainingLoad } = workoutMetrics(workout, athlete);
           return {
-            facts: [
-              durationText(durationSeconds),
-              ...(trainingLoad === undefined ? [] : [`${text.trainingLoad} ${Math.round(trainingLoad)}`]),
-              ...(each.date ? [`${text.planned} ${each.date}`] : []),
-              ...(each.folder ? [each.folder] : []),
-            ],
+            ...workoutDetails(each, text, durationSeconds, trainingLoad),
             preview: <ChartPreview ctx={ctx} workout={workout} athlete={athlete} />,
           };
         },
@@ -501,25 +444,11 @@ function Loaded({
     ],
     [ctx, options, libraries, calendars, athlete, text],
   );
-  /** Only the filters that some, but not all, of the items belong to: the others change nothing. */
-  const useful = (items: readonly SelectionItem[], filters: readonly SelectionFilter[]) => {
-    const filtered = items.filter((item) => item.filters);
-    return filters.filter(({ id }) => {
-      const count = filtered.filter((item) => item.filters?.includes(id)).length;
-      return count > 0 && count < filtered.length;
-    });
-  };
-  const routeFilters = useful(routeItems, [
+  const routeFilters = usefulFilters(routeItems, [
     { id: ON_DEVICE, label: text.onDevice },
     ...DIFFICULTIES.map((id) => ({ id, label: text.difficulties[id] })),
   ]);
-  const workoutFilters = useful(workoutItems, [
-    { id: 'planned', label: text.planned },
-    { id: 'library', label: text.library },
-    ...[...new Set(options.library.flatMap(({ folder }) => folder ?? []))]
-      .sort((a, b) => a.localeCompare(b))
-      .map((folder) => ({ id: `folder/${folder}`, label: folder })),
-  ]);
+  const workoutChoices = workoutFilters(workoutItems, options.library, text);
   const routeCredits = useMemo(
     () => [
       ...new Set(
@@ -699,7 +628,7 @@ function Loaded({
             : {
                 hint: workoutMissing ? text.workoutMissing : undefined,
                 items: workoutItems,
-                filters: workoutFilters,
+                filters: workoutChoices,
                 committed: pickKey(answers.workout),
                 credits: [],
                 onConfirm: confirmWorkout,

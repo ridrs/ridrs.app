@@ -7,6 +7,8 @@ import { type SelectionFilter, type SelectionMessages, SelectionView } from './s
 
 const en: SelectionMessages = {
   locale: 'en',
+  clearSearch: 'Clear search',
+  matches: (n) => String(n),
   confirm: 'Confirm',
   selected: 'Selected:',
   filter: 'Filter',

@@ -34,6 +34,7 @@ export const WorkoutChartSlot = memo(function WorkoutChartSlot({
   workout,
   athlete,
   variant,
+  intensityColours = false,
   fallback,
   onAvailability,
 }: {
@@ -41,6 +42,7 @@ export const WorkoutChartSlot = memo(function WorkoutChartSlot({
   readonly workout: Workout;
   readonly athlete: ChartAthlete | undefined;
   readonly variant: 'micro' | 'mini';
+  readonly intensityColours?: boolean;
   readonly fallback?: ReactNode;
   /** Told whether the chart is drawn, so the caller can leave out what the chart says itself. */
   readonly onAvailability?: (available: boolean) => void;
@@ -49,8 +51,8 @@ export const WorkoutChartSlot = memo(function WorkoutChartSlot({
   const [available, setAvailable] = useState(false);
   const handle = useRef<ReturnType<typeof ctx.render<typeof workoutChartCapability>>>(undefined);
   const input = useMemo(
-    () => ({ workout, ...(athlete ? { athlete } : {}), variant }),
-    [workout, athlete, variant],
+    () => ({ workout, ...(athlete ? { athlete } : {}), variant, intensityColours }),
+    [workout, athlete, variant, intensityColours],
   );
   const told = useRef(onAvailability);
   told.current = onAvailability;
@@ -110,9 +112,14 @@ export const CHART_SLOT_CSS = `
 .tr-chart { pointer-events: none; }
 .tr-chart:empty { display: none; }
 .tw-entry .tr-chart { margin: 2px 0; }
-.tr-filters { display: flex; flex-direction: column; gap: 8px; }
-.tr-filter-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.tr-filter-group > span { min-width: 5.5em; color: var(--ridrs-text-muted); font-size: 13px; }
+.se-matches .pv-cards:has(.tr-library-open[data-search="true"]) {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
+.tr-library-card:has(.tr-library-open[data-search="true"]) { flex-direction: row; align-items: center; }
+.tr-library-card:has(.tr-library-open[data-search="true"]) > .pv-row { margin: 0; flex: none; }
+.tr-library-open[data-search="true"] { min-width: 0; display: grid; align-items: center; grid-template-columns: minmax(0, 1fr) 32%;
+  gap: var(--ridrs-space-1) var(--ridrs-space-3); overflow-wrap: anywhere; }
+.tr-library-open[data-search="true"] .pv-muted { text-wrap: balance; }
+.tr-library-open[data-search="true"] .tr-chart { grid-area: 1 / 2 / 3 / 3; min-width: 0; }
 .tr-library-open { width: 100%; }
 .tr-library-open h4 { margin: 0; font-size: 16px; font-weight: 400; }
 `;

@@ -1,16 +1,34 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+export { AreaSearch, areaMessages, useAreaSearch } from './area/area.tsx';
+export {
+  type Course,
+  courses,
+  type Filters as AreaFilters,
+  findTraining,
+  type Session,
+  session,
+} from './area/training.ts';
+export {
+  durationText,
+  searchNames,
+  usefulFilters,
+  workoutDetails,
+  workoutFilters,
+} from './catalogue.ts';
 /**
- * Selecting a route or a workout, as the briefing shows it (ADR 0130): a head with search and
- * filters, a list of rows with picture, facts and preview, and Back and Confirm beneath. Shared by
- * the briefing and the ride menu (ADR 0147), so both draw the same list.
+ * Shared training search (ADR 0238). The briefing and ride menu additionally use the
+ * selection list with a draft and explicit confirmation (ADR 0130, ADR 0147).
  */
 export { SelectionIcon } from './icons.tsx';
+export { TrainingPreview } from './preview.tsx';
+export { SearchField } from './search.tsx';
 export {
   type ItemContent,
   type SelectionFilter,
   type SelectionItem,
   type SelectionMessages,
   SelectionView,
+  useNear,
 } from './selection.tsx';
 export { SELECTION_CSS } from './style.ts';

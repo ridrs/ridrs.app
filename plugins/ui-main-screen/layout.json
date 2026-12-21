@@ -3,7 +3,7 @@
   "menu": "ui-main-menu/menu",
   "topBar": "ui-main-top-bar/top-bar",
   "backdrop": "ui-main-top-bar/hero",
-  "actions": ["ui-search/search", "ui-devices/status", "ui-settings/settings", "ui-garage/garage", "ui-area-me/profile"],
+  "actions": ["ui-devices/status", "ui-settings/settings", "ui-garage/garage", "ui-area-me/profile"],
   "tiles": [
     { "contribution": "ui-ride-recovery/interrupted-ride", "columns": { "wide": 12 } },
     { "contribution": "ui-next-ride/next-ride", "columns": { "wide": 5, "medium": 8 } },
@@ -11,6 +11,6 @@
   ],
   "screens": ["ride", "training", "briefing", "trash", "jobs"],
   "modals": ["briefing"],
-  "dialogs": ["search", "setup", "settings", "settings-connections", "garage", "me", "workout-import"],
+  "dialogs": ["setup", "settings", "settings-connections", "garage", "me", "workout-import"],
   "overlays": ["ui-file-drop/drop-layer"]
 }

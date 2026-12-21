@@ -56,3 +56,14 @@ Feature: A built-in workout is switched to at the length the rider chooses in th
     And I press "Workout"
     And I press "FTP Ramp Test"
     Then the workout choice has no duration to choose
+
+  Scenario: Find a workout by two parts of its name during a ride
+    Given the host has started
+    And the main screen is 1400 px wide
+    And the ridrs UI is shown
+    When I start a free ride
+    And I press "Menu"
+    And I press "Workout"
+    And I type "3x12 sweet" into "Search workouts"
+    And I press "Sweet Spot 3×12"
+    Then the workout choice offers the duration "63 min"

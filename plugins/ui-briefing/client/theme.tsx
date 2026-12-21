@@ -177,6 +177,13 @@ ${POINTER} .br-remove:hover {
   .br-download { grid-column: 1 / -1; }
   .br-trainer { order: -1; flex: 1 0 100%; }
 }
+@media (max-height: 520px) {
+  .br-dialog:has(> .br-select) { --br-head: 62px; }
+  .br-dialog:has(> .br-select) .pv-dialog-head { padding-bottom: 0; }
+  .br-dialog:has(> .br-select) .pv-dialog-head h1 { font-size: var(--ridrs-size-value); }
+  .br-dialog:has(> .br-select) :is(.pv-dialog-over, .pv-dialog-intro),
+  .br-dialog:has(> .br-select) .pv-dialog-head::after { display: none; }
+}
 @media (prefers-reduced-motion: reduce) { .br-section, .br-change, .br-remove, .br-load { transition: none; } }
 `;
 

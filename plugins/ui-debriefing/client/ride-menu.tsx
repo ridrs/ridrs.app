@@ -27,9 +27,11 @@ import {
   withoutBinned,
 } from '@ridrs/contracts';
 import { buttonClass, DurationStepper } from '@ridrs/ui-preview';
-import type { UiCapabilityHandle, UiContext } from '@ridrs/ui-sdk';
+import type { UiContext } from '@ridrs/ui-sdk';
 import { useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
-import { type SelectionFilter, type SelectionItem, SELECTION_CSS, SelectionView } from '@ridrs/ui-selection';
+import {
+  durationText, TrainingPreview, usefulFilters, workoutDetails, workoutFilters, type SelectionItem, SELECTION_CSS, SelectionView,
+} from '@ridrs/ui-selection';
 import { type TrainingZones, templateLengths, type WorkoutAthlete, workoutMetrics } from '@ridrs/workout';
 import {
   type CSSProperties,
@@ -226,25 +228,8 @@ function WorkoutProfile({
   readonly input: ChartInput;
   readonly className?: string;
 }) {
-  const place = useRef<HTMLDivElement>(null);
-  const handle = useRef<UiCapabilityHandle<typeof workoutChartCapability>>(undefined);
-  const drawn = useRef(input);
-  useEffect(() => {
-    const element = place.current;
-    if (!element) return undefined;
-    const chart = ctx.render(workoutChartCapability, element, drawn.current);
-    handle.current = chart;
-    return () => {
-      chart.release();
-      handle.current = undefined;
-    };
-  }, [ctx]);
-  useEffect(() => {
-    if (drawn.current === input) return;
-    drawn.current = input;
-    handle.current?.update(input);
-  }, [input]);
-  return <div ref={place} className={className} data-testid="ride-menu-workout-chart" />;
+  return <TrainingPreview ctx={ctx} capability={workoutChartCapability} input={input}
+    className={className} testId="ride-menu-workout-chart" />;
 }
 
 /** The route's elevation through `ui.route-profile` (ADR 0083): variant `card` on the dashboard, `panel` in the list. */
@@ -259,25 +244,9 @@ function RouteProfile({
   readonly variant?: 'card' | 'panel';
   readonly className?: string;
 }) {
-  const place = useRef<HTMLDivElement>(null);
-  const handle = useRef<UiCapabilityHandle<typeof routeProfileCapability>>(undefined);
-  const drawn = useRef<{ route: string; variant: 'card' | 'panel' }>({ route, variant });
-  useEffect(() => {
-    const element = place.current;
-    if (!element) return undefined;
-    const profile = ctx.render(routeProfileCapability, element, drawn.current);
-    handle.current = profile;
-    return () => {
-      profile.release();
-      handle.current = undefined;
-    };
-  }, [ctx]);
-  useEffect(() => {
-    if (drawn.current.route === route && drawn.current.variant === variant) return;
-    drawn.current = { route, variant };
-    handle.current?.update(drawn.current);
-  }, [route, variant]);
-  return <div ref={place} className={className} data-testid="ride-menu-route-profile" />;
+  const input = useMemo(() => ({ route, variant }), [route, variant]);
+  return <TrainingPreview ctx={ctx} capability={routeProfileCapability} input={input}
+    className={className} testId="ride-menu-route-profile" />;
 }
 
 /** One card that shows what the ride has and opens the choice of another. */
@@ -843,25 +812,6 @@ const NONE = 'none';
 const FREE_RIDE = 'free-ride';
 const ON_DEVICE = 'on-device';
 
-/** "1 h 3 min", "45 min", "30 s". */
-function durationText(seconds: number): string {
-  const total = Math.round(seconds);
-  const h = Math.floor(total / 3600);
-  const m = Math.floor((total % 3600) / 60);
-  if (h > 0) return m > 0 ? `${h} h ${m} min` : `${h} h`;
-  if (m > 0) return total % 60 > 0 ? `${m} min ${total % 60} s` : `${m} min`;
-  return `${total} s`;
-}
-
-/** Only the filters that some, but not all, of the items belong to: the others change nothing. */
-function useful(items: readonly SelectionItem[], filters: readonly SelectionFilter[]): readonly SelectionFilter[] {
-  const filtered = items.filter((item) => item.filters);
-  return filters.filter(({ id }) => {
-    const count = filtered.filter((item) => item.filters?.includes(id)).length;
-    return count > 0 && count < filtered.length;
-  });
-}
-
 /** The workouts on offer, in the briefing's list (ADR 0130); Confirm asks the ride for the change. */
 function WorkoutChoice({
   ctx,
@@ -897,12 +847,7 @@ function WorkoutChoice({
         content: () => {
           const { durationSeconds, trainingLoad } = workoutMetrics(each.ride.workout, athlete);
           return {
-            facts: [
-              durationText(durationSeconds),
-              ...(trainingLoad === undefined ? [] : [`${text.trainingLoad} ${Math.round(trainingLoad)}`]),
-              ...(each.date ? [`${text.planned} ${each.date}`] : []),
-              ...(each.folder ? [each.folder] : []),
-            ],
+            ...workoutDetails(each, text, durationSeconds, trainingLoad),
             preview: (
               <WorkoutProfile
                 ctx={ctx}
@@ -916,13 +861,7 @@ function WorkoutChoice({
     ],
     [ctx, all, athlete, text],
   );
-  const filters = useful(items, [
-    { id: 'planned', label: text.planned },
-    { id: 'library', label: text.library },
-    ...[...new Set(choices.library.flatMap(({ folder }) => folder ?? []))]
-      .sort((a, b) => a.localeCompare(b))
-      .map((folder) => ({ id: `folder/${folder}`, label: folder })),
-  ]);
+  const filters = workoutFilters(items, choices.library, text);
   const committed =
     workout === undefined ? NONE : all.find((each) => sameRideWorkout(workout, each.ride))?.key;
   // The length chosen for each template (ADR 0174); the ridden one's to begin with, else its usual length.
@@ -1011,7 +950,7 @@ function RouteChoice({
     ],
     [ctx, offers, numbers, text],
   );
-  const filters = useful(items, [{ id: ON_DEVICE, label: text.onDevice }]);
+  const filters = usefulFilters(items, [{ id: ON_DEVICE, label: text.onDevice }]);
   const credits = useMemo(
     () => [
       ...new Set(offers.flatMap(({ credits }) => (credits ? [`${credits.author} · ${credits.source} · ${credits.license}`] : []))),
