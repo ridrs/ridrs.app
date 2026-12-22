@@ -187,6 +187,8 @@ export const hostContracts = {
     contracts.recordingFinishService,
     contracts.recordingDeleteService,
     contracts.recordingRenameService,
+    contracts.recordingResultService,
+    contracts.exportFitEnsureService,
     contracts.rideScreenshotService,
     contracts.rideScreenshotsService,
     contracts.rideScreenshotReadService,

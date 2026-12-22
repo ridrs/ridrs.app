@@ -243,5 +243,7 @@ How the decisions fit together, phase by phase and workstream by workstream: [ho
 | 0265 | [Keep video junctions independent of the renderer](0265-route-identity-and-renderers.md) | proposed |
 | 0267 | [Own route rendering by session and native layers by window](0267-route-sessions-and-native-layers.md) | proposed |
 | 0268 | [Notifications at the bottom of the main screen](0268-notifications-at-the-bottom.md) | proposed |
+| 0269 | [Ask the FIT exporter for the file before upload](0269-fit-export-before-upload.md) | proposed |
+| 0270 | [Save one ride at a time and bind provider work to the account](0270-ride-save-and-account-lifetimes.md) | proposed |
 
 ★ The number is used twice; see above.

@@ -20,7 +20,7 @@ The event bus is the ride's complete, ordered history, and the raw device bytes 
 
 | Part | License | Role |
 |---|---|---|
-| `@ridrs/contracts` | Apache-2.0 | manifest `permissions`, `ctx.host`, events `device.raw-notification`, app state `recording.ride`, `recording.recoverable`, `export.fit` and services `recording.continue`, `.finish`, `.delete` (ADR 0069), capabilities `storage.app-files`, `config.snapshot`, record schemas, hex codec |
+| `@ridrs/contracts` | Apache-2.0 | manifest `permissions`, `ctx.host`, events `device.raw-notification`, app state `recording.ride`, `recording.recoverable`, `export.fit` and services `recording.result` ([ADR 0270](../decisions/0270-ride-save-and-account-lifetimes.md)), `export.fit.ensure` ([ADR 0269](../decisions/0269-fit-export-before-upload.md)), `recording.continue`, `.finish`, `.delete` (ADR 0069), capabilities `storage.app-files`, `config.snapshot`, record schemas, hex codec |
 | `@ridrs/recording` | AGPL-3.0-or-later (until the legal review) | file names, `RecordingWriter`, reader, recovery, snapshot builder, gzip (Web streams); imports contracts only |
 | `@ridrs/fit` | AGPL-3.0-or-later (until the legal review) | `buildActivity`, `encodeActivity` ([fit-export.md](fit-export.md)) |
 | `@ridrs/replay` | AGPL-3.0-or-later | headless replay and comparison on the host's `ReplayClock`; core, recording, microdiff |

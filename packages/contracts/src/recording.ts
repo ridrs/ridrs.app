@@ -165,6 +165,18 @@ export type ExportFit = z.infer<typeof exportFitSchema>;
 
 export const exportFitState = defineState('export.fit', exportFitSchema);
 
+/** Joins or retries the current recording's export. Rejects if no saved ride can be exported. */
+export const exportFitEnsureService = defineService('export.fit.ensure', {
+  request: z.object({ sessionId: z.string().min(1) }).strict(),
+  response: exportFitSchema,
+});
+
+// The recorder joins a seal in progress, or reports why this session has no recording.
+export const recordingResultService = defineService('recording.result', {
+  request: z.object({ sessionId: z.string().min(1) }).strict(),
+  response: recordingRideSchema,
+});
+
 const rideRequest = z.object({ key: z.string().min(1) }).strict();
 const done = z.object({}).strict();
 

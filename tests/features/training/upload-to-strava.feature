@@ -51,3 +51,35 @@ Feature: Finished rides go to Strava
     And I press "Save & upload"
     Then the debriefing shows "Strava did not accept the ride. The ride is kept on this device."
     And the debriefing offers "Try again", "Save without upload" and "Delete"
+
+  @ride-save
+  Scenario: Retry resumes polling after a lost processing reply
+    Given Strava processes an upload after 2 questions
+    And the first Strava upload status reply is lost
+    And the host has started
+    And the main screen is 1400 px wide
+    And the ridrs UI is shown
+    When I start a free ride
+    And I press "Menu"
+    And I press "Finish ride"
+    And I press "Save & upload"
+    Then the debriefing shows "Strava could not be reached."
+    When I press "Try again"
+    Then the "main" screen is shown
+    And Strava received 1 upload
+    And Strava was asked 2 times how the upload goes
+
+  @ride-save
+  Scenario: Retry checks Strava activities if even the upload id was lost
+    Given Strava stores the ride but loses the initial upload reply
+    And the host has started
+    And the main screen is 1400 px wide
+    And the ridrs UI is shown
+    When I start a free ride
+    And I press "Menu"
+    And I press "Finish ride"
+    And I press "Save & upload"
+    Then the debriefing shows "Strava could not be reached."
+    When I press "Try again"
+    Then the "main" screen is shown
+    And Strava received 1 upload

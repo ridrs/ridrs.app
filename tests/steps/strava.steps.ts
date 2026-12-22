@@ -219,7 +219,8 @@ Then('the secret store holds the Strava tokens', async function (this: RidrsWorl
 
 Then('the secret store holds no Strava tokens', async function (this: RidrsWorld) {
   const sim = simulatedStrava(this);
-  await waitFor(() => assert.equal(sim.secrets.has(STRAVA_TOKENS_KEY), false));
+  await this.waitForIo(() => !sim.secrets.has(STRAVA_TOKENS_KEY), 'Strava tokens to be removed');
+  assert.equal(sim.secrets.has(STRAVA_TOKENS_KEY), false);
 });
 
 Then(

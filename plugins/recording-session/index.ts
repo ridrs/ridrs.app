@@ -24,6 +24,7 @@ import {
   recordingFinishService,
   recordingRecoverableState,
   recordingRenameService,
+  recordingResultService,
   recordingRideState,
   rideDataScreenshotService,
   rideScreenshotDeleteService,
@@ -100,6 +101,8 @@ interface Ride {
 }
 
 interface Recorder {
+  readonly sealing: Map<string, Promise<void>>;
+  attaching?: Promise<void>;
   readonly storage: AppFiles;
   observed: number;
   /** The rolling pre-roll: every event of the last 60 s. */
@@ -625,7 +628,11 @@ function record(ctx: PluginContext, recorder: Recorder, ride: Ride, envelope: Ev
     ride.endedAt = state.endedAt;
     // Events published while the bus delivers `finished` (the final physics state) still belong
     // to the ride: close once that run-to-completion cascade is over.
-    queueMicrotask(() => void closeRide(ctx, recorder, ride));
+    const seal = Promise.resolve()
+      .then(() => closeRide(ctx, recorder, ride))
+      .catch((error: unknown) => fail(ctx, ride, error))
+      .finally(() => recorder.sealing.delete(ride.sessionId));
+    recorder.sealing.set(ride.sessionId, seal);
   }
 }
 
@@ -637,7 +644,7 @@ function onEvent(ctx: PluginContext, recorder: Recorder, envelope: EventEnvelope
     } else if (envelope.type === activityInterruptedEvent.id && envelope.input) {
       // What the continuing host published before was the rebuilt past: it is in the file.
       continuing.waiting = [envelope];
-      void attach(ctx, recorder, continuing.file);
+      recorder.attaching = attach(ctx, recorder, continuing.file);
     }
     return;
   }
@@ -680,6 +687,7 @@ function observeHost(ctx: PluginContext): void {
   const continuing = ctx.host.describe().continuing;
   const recorder: Recorder = {
     storage: ctx.capabilities.get(storageAppFilesCapability),
+    sealing: new Map(),
     observed: 0,
     buffer: [],
     connections: new Map(),
@@ -702,6 +710,17 @@ export default definePlugin({
     const recorder = recorders.get(ctx);
     if (!recorder) throw new Error('Recording observation was not prepared');
     // App commands are services (ADR 0069): never in a journal, never done again.
+    ctx.services.provide(recordingResultService, async ({ sessionId }) => {
+      await recorder.attaching;
+      await recorder.sealing.get(sessionId);
+      return (
+        ctx.state.get(recordingRideState, sessionId) ?? {
+          sessionId,
+          state: 'failed' as const,
+          reason: 'No recording for this ride',
+        }
+      );
+    });
     ctx.services.provide(recordingFinishService, async ({ key }) => {
       await finishOffered(ctx, recorder, key);
       return {};

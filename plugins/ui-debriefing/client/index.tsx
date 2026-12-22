@@ -10,17 +10,13 @@ import {
   DEFAULT_PROVIDER,
   dataSourceState,
   dataUploadTargetsState,
-  exportFitState,
   type RecordingRide,
   type RideSummary,
   type RideWorkout,
   type RideWorld,
-  recordingDeleteService,
-  recordingRenameService,
+  recordingResultService,
   recordingRideState,
-  rideDataScreenshotService,
   rideFtpTestState,
-  rideScreenshotDeleteService,
   rideScreenshotReadService,
   rideScreenshotsService,
   rideSummaryState,
@@ -29,7 +25,6 @@ import {
   type TrainingUpload,
   trainingAccountState,
   trainingConnectService,
-  trainingUploadService,
   trainingUploadState,
   UPLOAD_TARGETS_KEY,
   uploadKey,
@@ -37,12 +32,26 @@ import {
 import { Button, DialogFooter, KIT_CSS } from '@ridrs/ui-preview';
 import type { UiComponent, UiContext } from '@ridrs/ui-sdk';
 import { useLanguage, useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
-import { type CSSProperties, type KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  type KeyboardEvent,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { createRoot } from 'react-dom/client';
-import { buildDataScreenshotModel, DataScreenshotGraphic, renderDataScreenshotJpeg } from './data-screenshot.tsx';
+import {
+  buildDataScreenshotModel,
+  DataScreenshotGraphic,
+  renderDataScreenshotJpeg,
+} from './data-screenshot.tsx';
 import { messages } from './i18n/index.ts';
 import { NewFtpView } from './new-ftp.tsx';
 import { RideMenu } from './ride-menu.tsx';
+import { uploadTargets } from './ride-save.ts';
+import { useRideSave } from './use-ride-save.ts';
 
 /** The screens this plugin moves between. */
 const MAIN = 'main';
@@ -192,6 +201,7 @@ const CSS = `
 /** What became of the ride's recording: still being written, written, or lost. */
 type Recording =
   | { readonly state: 'pending' }
+  | { readonly state: 'missing' }
   | {
       readonly state: 'saved';
       readonly file: string;
@@ -240,7 +250,6 @@ function useDebriefing(ctx: UiContext) {
   const [rideBike, setRideBike] = useState<{ readonly sessionId: string; readonly name: string }>();
   const finished = useRef<string>(undefined);
   const [recordings, setRecordings] = useState<Readonly<Record<string, Recording>>>({});
-  const [fits, setFits] = useState<Readonly<Record<string, string>>>({});
   const [uploads, setUploads] = useState<Readonly<Record<string, TrainingUpload>>>({});
   const [accounts, setAccounts] = useState<ReadonlyMap<string, TrainingAccount>>(new Map());
   const [disabledUploads, setDisabledUploads] = useState<ReadonlySet<string>>(new Set());
@@ -282,9 +291,6 @@ function useDebriefing(ctx: UiContext) {
       ctx.state.watch(recordingRideState, ({ entries }) =>
         setRecordings(Object.fromEntries([...entries].flatMap(([key, ride]) => recordingOf(key, ride)))),
       ),
-      ctx.state.watch(exportFitState, ({ entries }) =>
-        setFits(Object.fromEntries([...entries].map(([key, fit]) => [key, fit.file]))),
-      ),
       // A link to a ride of this device chooses its session (ADR 0079).
       ctx.state.watch(appLinkState, ({ entries }) => {
         const link = entries.get('activity');
@@ -301,7 +307,29 @@ function useDebriefing(ctx: UiContext) {
     };
   }, [ctx]);
 
-  const recording = (sessionId && recordings[sessionId]) || ({ state: 'pending' } as const);
+  // A missing recorder cannot publish a terminal state. Resolve the specific
+  // finished session, including a seal already in progress, without a timer.
+  const known = sessionId ? recordings[sessionId] : undefined;
+  useEffect(() => {
+    if (!sessionId || open || known) return;
+    let active = true;
+    const finish = (result: Recording) => {
+      if (active)
+        setRecordings((previous) =>
+          previous[sessionId] ? previous : { ...previous, [sessionId]: result },
+        );
+    };
+    void ctx.call(recordingResultService, { sessionId }).then(
+      (ride) => {
+        finish(recordingOf(sessionId, ride)[0]?.[1] ?? { state: 'failed' });
+      },
+      () => finish({ state: 'missing' }),
+    );
+    return () => {
+      active = false;
+    };
+  }, [ctx, sessionId, open, known]);
+  const recording = known || ({ state: 'pending' } as const);
   return {
     sessionId,
     open,
@@ -311,7 +339,6 @@ function useDebriefing(ctx: UiContext) {
     rideFtp: sessionId && rideFtp?.sessionId === sessionId ? rideFtp.ftp : undefined,
     bicycleName: sessionId && rideBike?.sessionId === sessionId ? rideBike.name : undefined,
     recording,
-    fit: sessionId ? fits[sessionId] : undefined,
     uploads,
     accounts,
     disabledUploads,
@@ -335,7 +362,6 @@ function DebriefingView({ ctx }: { readonly ctx: UiContext }) {
     rideFtp,
     bicycleName,
     recording,
-    fit,
     uploads,
     accounts,
     disabledUploads,
@@ -345,7 +371,8 @@ function DebriefingView({ ctx }: { readonly ctx: UiContext }) {
   const summary: RideSummary | undefined = sessionId ? summaries.get(sessionId) : undefined;
   const offers = useStateEntries(ctx, routeOfferState);
   const profiles = useStateEntries(ctx, athleteProfileState);
-  const profileProvider = useStateEntries(ctx, dataSourceState).get('athlete.profile')?.provider ?? DEFAULT_PROVIDER;
+  const profileProvider =
+    useStateEntries(ctx, dataSourceState).get('athlete.profile')?.provider ?? DEFAULT_PROVIDER;
   const athleteWeight = profiles.get(profileProvider)?.data?.weight;
 
   // A new FTP of this ride (ADR 0172): its screen comes first, once, when the ride is ended.
@@ -406,8 +433,10 @@ function DebriefingView({ ctx }: { readonly ctx: UiContext }) {
 
   // Discover screenshots of this ride once it is ended.
   useEffect(() => {
-    if (going || startedAt === undefined) return undefined;
+    if (going || !sessionId || startedAt === undefined) return undefined;
     let cancelled = false;
+    setScreenshots([]);
+    setPreviews({});
     ctx
       .call(rideScreenshotsService, { startedAt })
       .then(({ files }) => {
@@ -418,10 +447,14 @@ function DebriefingView({ ctx }: { readonly ctx: UiContext }) {
             .call(rideScreenshotReadService, { file })
             .then(({ data }) => {
               if (!cancelled) {
-                setPreviews((prev) => (prev[file] ? prev : { ...prev, [file]: `data:image/jpeg;base64,${data}` }));
+                setPreviews((prev) =>
+                  prev[file] ? prev : { ...prev, [file]: `data:image/jpeg;base64,${data}` },
+                );
               }
             })
-            .catch((error: unknown) => ctx.logger.warn('A ride screenshot could not be read', file, error));
+            .catch((error: unknown) =>
+              ctx.logger.warn('A ride screenshot could not be read', file, error),
+            );
         }
       })
       .catch((error: unknown) => {
@@ -431,7 +464,7 @@ function DebriefingView({ ctx }: { readonly ctx: UiContext }) {
     return () => {
       cancelled = true;
     };
-  }, [ctx, going, startedAt]);
+  }, [ctx, going, startedAt, sessionId]);
 
   const isMediaIncluded = (id: string): boolean => !excludedMedia.has(`${sessionId ?? ''}:${id}`);
   const toggleMedia = (id: string) => {
@@ -444,24 +477,11 @@ function DebriefingView({ ctx }: { readonly ctx: UiContext }) {
     });
   };
 
-  // How often Save (or Try again) was pressed: each attempt uploads to every un-uploaded enabled target.
-  const [attempt, setAttempt] = useState(0);
-  const [savingLocalRename, setSavingLocalRename] = useState(false);
-  const requested = useRef(new Map<string, number>());
-  const preparedAttempt = useRef(0);
-  const [preparedState, setPreparedState] = useState<{
-    readonly attempt: number;
-    readonly expectedFit?: string;
-  }>({ attempt: 0 });
-  const saving = attempt > 0;
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [refused, setRefused] = useState<string>();
-
   const allAccounts = useMemo(
     () => [...accounts.values()].sort((a, b) => a.service.localeCompare(b.service)),
     [accounts],
   );
-  const enabledAccounts = allAccounts.filter((account) => isServiceEnabled(account.service));
 
   const uploadFor = (service: string): TrainingUpload | undefined =>
     sessionId
@@ -469,10 +489,7 @@ function DebriefingView({ ctx }: { readonly ctx: UiContext }) {
         (uploads[sessionId]?.service === service ? uploads[sessionId] : undefined))
       : undefined;
 
-  const targets = enabledAccounts.filter(
-    (account) =>
-      account.state === 'connected' || account.state === 'connecting' || uploadFor(account.service) !== undefined,
-  );
+  const targets = uploadTargets(allAccounts, isServiceEnabled, uploadFor);
   const labelOf = (account: TrainingAccount): string => account.label ?? account.service;
 
   const subtitleParts = useMemo(() => {
@@ -526,174 +543,74 @@ function DebriefingView({ ctx }: { readonly ctx: UiContext }) {
 
   const needsRename =
     editedTitle !== undefined &&
-    effectiveTitle !== (recording.state === 'saved' && recording.name ? recording.name : DEFAULT_RIDE_NAME);
+    effectiveTitle !==
+      (recording.state === 'saved' && recording.name ? recording.name : DEFAULT_RIDE_NAME);
 
-  const persistSelectedImages = async (): Promise<void> => {
-    if (startedAt !== undefined && isMediaIncluded(DATA_MEDIA_ID)) {
-      await ctx
-        .call(rideDataScreenshotService, { startedAt, data: renderDataScreenshotJpeg(dataCardModel) })
-        .catch(() => undefined);
-    }
-    const discarded = screenshots.filter((file) => !isMediaIncluded(file));
-    await Promise.all(
-      discarded.map((file) => ctx.call(rideScreenshotDeleteService, { file }).catch(() => undefined)),
-    );
-  };
-
-  // Local-only save when the rider edited the title (waits for the recording to seal, then renames).
-  useEffect(() => {
-    if (!savingLocalRename || recording.state === 'pending') return;
-    let active = true;
-    (async () => {
-      if (sessionId && recording.state === 'saved') {
-        await ctx
-          .call(recordingRenameService, { key: sessionId, name: effectiveTitle })
-          .catch((error: unknown) => ctx.logger.warn('The ride could not be renamed', error));
-      }
-      await persistSelectedImages();
-      if (active) ctx.navigate(MAIN);
-    })();
-    return () => {
-      active = false;
-    };
+  const customName =
+    editedTitle !== undefined || workout !== undefined || routeTitle !== undefined
+      ? effectiveTitle
+      : undefined;
+  const { operation, outcome, request } = useRideSave(ctx, sessionId, recording.state, {
+    rename: needsRename ? effectiveTitle : undefined,
+    title: customName,
+    dataImage:
+      startedAt !== undefined && isMediaIncluded(DATA_MEDIA_ID)
+        ? { startedAt, render: () => renderDataScreenshotJpeg(dataCardModel) }
+        : undefined,
+    discard: screenshots.filter((file) => !isMediaIncluded(file)),
+    targets: targets.map((target) => target.service),
   });
-
-  // Prepare rename + saved images once per upload attempt once the FIT file is ready.
-  useEffect(() => {
-    if (attempt <= 0 || !fit || !sessionId || preparedAttempt.current >= attempt) return;
-    if (needsRename && recording.state === 'pending') return;
-    preparedAttempt.current = attempt;
-    void (async () => {
-      let expectedFit: string | undefined;
-      if (needsRename && recording.state === 'saved') {
-        try {
-          const { file: renamed } = await ctx.call(recordingRenameService, {
-            key: sessionId,
-            name: effectiveTitle,
-          });
-          expectedFit = renamed.replace(/\.ridrs$/, '.fit');
-        } catch (error) {
-          ctx.logger.warn('The ride could not be renamed', error);
-        }
-      }
-      await persistSelectedImages();
-      setPreparedState({
-        attempt,
-        ...(expectedFit ? { expectedFit } : {}),
-      });
-    })();
+  const unavailable = recording.state === 'failed' || recording.state === 'missing';
+  const deleting = operation === 'delete';
+  const uploading = operation === 'save' && !unavailable;
+  const tryAgain = !!outcome && outcome.problem !== 'delete' && !unavailable;
+  const failedTargets = (outcome?.failed ?? []).flatMap((status) => {
+    const target = accounts.get(status.service);
+    return target && isServiceEnabled(status.service) ? [{ target, status }] : [];
   });
-
-  // Dispatch uploads once preparation (and any FIT rename) has settled for this attempt.
-  useEffect(() => {
-    if (attempt <= 0 || !fit || !sessionId || preparedState.attempt < attempt) return;
-    if (preparedState.expectedFit && fit !== preparedState.expectedFit) return;
-    const customName =
-      editedTitle !== undefined || workout !== undefined || routeTitle !== undefined
-        ? effectiveTitle
-        : undefined;
-    for (const target of targets) {
-      const status = uploadFor(target.service);
-      if (status?.state === 'uploaded') continue;
-      if (target.state === 'connected' && (requested.current.get(target.service) ?? 0) < attempt) {
-        requested.current.set(target.service, attempt);
-        ctx
-          .call(trainingUploadService, {
-            key: target.service,
-            sessionId,
-            file: fit,
-            ...(customName ? { name: customName } : {}),
-          })
-          .catch((error: unknown) => setRefused(error instanceof Error ? error.message : String(error)));
-      }
-    }
-  });
-
-  const allUploaded =
-    saving && targets.length > 0 && targets.every((target) => uploadFor(target.service)?.state === 'uploaded');
-
-  useEffect(() => {
-    if (allUploaded) {
-      ctx.navigate(MAIN);
-    }
-  }, [ctx, allUploaded]);
-
-  const decided = recording.state !== 'pending';
-  const pendingTargets = saving
-    ? targets.filter((target) => {
-        const status = uploadFor(target.service);
-        if (status?.state === 'uploaded' || status?.state === 'failed') return false;
-        return target.state === 'connected' || target.state === 'connecting';
-      })
-    : [];
-  const failedTargets = saving
-    ? targets.flatMap((target) => {
-        const status = uploadFor(target.service);
-        return status?.state === 'failed' && target.state !== 'connecting' ? [{ target, status }] : [];
-      })
-    : [];
-  const uploading = (saving && refused === undefined && pendingTargets.length > 0) || savingLocalRename;
-  const tryAgain = !uploading && (failedTargets.length > 0 || refused !== undefined);
-  const reconnectTargets = failedTargets.filter(
-    ({ target }) => target.state !== 'connected' && target.state !== 'connecting',
-  );
-  const saveDisabled = uploading || reconnectTargets.length > 0;
+  const reconnectTargets = failedTargets.filter(({ target }) => target.state !== 'connected');
+  const saveDisabled = uploading || deleting || (!unavailable && reconnectTargets.length > 0);
 
   // Focus in Ride finished: No when confirming Delete, else Save once it can be pressed.
   useEffect(() => {
     if (going || showNewFtp) return;
-    if (confirmDelete) {
+    if (unavailable && confirmDelete) {
+      setConfirmDelete(false);
+    } else if (confirmDelete) {
       noButton.current?.focus();
     } else if (!saveDisabled) {
       save.current?.focus();
     }
-  }, [going, showNewFtp, saveDisabled, confirmDelete]);
+  }, [going, showNewFtp, saveDisabled, confirmDelete, unavailable]);
 
   const onSave = () => {
-    endRide();
-    if (recording.state === 'failed') {
-      ctx.navigate(MAIN);
-      return;
-    }
-    if (targets.length === 0) {
-      if (needsRename) {
-        setSavingLocalRename(true);
-        return;
-      }
-      void persistSelectedImages();
-      ctx.navigate(MAIN);
-      return;
-    }
-    setRefused(undefined);
-    setAttempt((count) => count + 1);
+    if (unavailable) ctx.navigate(MAIN);
+    else request('save');
   };
-
-  const [deleting, setDeleting] = useState(false);
-  useEffect(() => {
-    if (!deleting || !decided) {
-      return;
-    }
-    if (sessionId && recording.state === 'saved') {
-      ctx
-        .call(recordingDeleteService, { key: sessionId })
-        .catch((error: unknown) => ctx.logger.warn('The ride could not be deleted', error));
-    }
-    ctx.navigate(MAIN);
-  }, [ctx, deleting, decided, sessionId, recording.state]);
   const onDelete = () => {
-    endRide();
-    setDeleting(true);
+    setConfirmDelete(false);
+    request('delete');
   };
 
   const numbers = useMemo(() => {
     const whole = new Intl.NumberFormat(text.locale, { maximumFractionDigits: 0 });
-    const one = new Intl.NumberFormat(text.locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    const one = new Intl.NumberFormat(text.locale, {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    });
     return { whole, one };
   }, [text.locale]);
 
   if (going) {
     return (
-      <RideMenu ctx={ctx} sessionId={sessionId} world={world} workout={workout} rideFtp={rideFtp} onFinish={endRide} />
+      <RideMenu
+        ctx={ctx}
+        sessionId={sessionId}
+        world={world}
+        workout={workout}
+        rideFtp={rideFtp}
+        onFinish={endRide}
+      />
     );
   }
 
@@ -713,7 +630,11 @@ function DebriefingView({ ctx }: { readonly ctx: UiContext }) {
 
   const mediaItems = [
     { id: DATA_MEDIA_ID, isData: true, title: text.dataScreenshot },
-    ...screenshots.map((file, idx) => ({ id: file, isData: false, title: text.screenshotNumber(idx + 1) })),
+    ...screenshots.map((file, idx) => ({
+      id: file,
+      isData: false,
+      title: text.screenshotNumber(idx + 1),
+    })),
   ];
   const selectedMediaCount = mediaItems.filter((item) => isMediaIncluded(item.id)).length;
 
@@ -724,24 +645,32 @@ function DebriefingView({ ctx }: { readonly ctx: UiContext }) {
     { key: '20m', watts: summary?.peakPower?.m20 },
   ];
 
-  const errorNode =
-    recording.state === 'failed' ? (
-      <p className="db-note db-warn">{text.notRecorded}</p>
-    ) : !uploading && refused !== undefined ? (
-      <p className="db-note db-warn">
-        {refused} {text.kept}
-      </p>
-    ) : !uploading && failedTargets.length > 0 ? (
-      <p className="db-note db-warn">
-        {failedTargets
-          .map(({ target, status }) => (status.reason ? text.failure(labelOf(target), status.reason) : text.uploadFailed))
-          .join(' ')}{' '}
-        {text.kept}
-      </p>
-    ) : null;
+  const issues = [
+    ...(outcome?.problem
+      ? [outcome.problem === 'delete' ? text.deleteFailed : text.preparationFailed[outcome.problem]]
+      : []),
+    ...(outcome?.images ?? []).map((id) =>
+      id === DATA_MEDIA_ID
+        ? text.dataFailed
+        : text.discardFailed(mediaItems.find((item) => item.id === id)?.title ?? id),
+    ),
+    ...failedTargets.map(({ target, status }) =>
+      status.reason ? text.failure(labelOf(target), status.reason) : text.uploadFailed,
+    ),
+  ];
+  const errorNode = unavailable ? (
+    <p className="db-note db-warn">
+      {recording.state === 'missing' ? text.noRecorder : text.notRecorded}
+    </p>
+  ) : issues.length > 0 ? (
+    <p className="db-note db-warn">
+      {issues.join(' ')} {text.kept}
+    </p>
+  ) : null;
 
-  const saveLabel =
-    uploading && pendingTargets.length > 0
+  const saveLabel = unavailable
+    ? text.close
+    : uploading && targets.length > 0
       ? text.uploadingShort
       : tryAgain
         ? text.tryAgain
@@ -768,10 +697,16 @@ function DebriefingView({ ctx }: { readonly ctx: UiContext }) {
         <header className="db-head">
           <div className="db-crumbs">
             <span className="db-crumb">
-              <span className="db-flag" aria-hidden="true" style={{ '--icon': `url("${FLAG}")` } as CSSProperties} />
+              <span
+                className="db-flag"
+                aria-hidden="true"
+                style={{ '--icon': `url("${FLAG}")` } as CSSProperties}
+              />
               <span>{text.finished}</span>
             </span>
-            {subtitleParts.length > 0 ? <span className="db-crumb-meta">{subtitleParts.join(' · ')}</span> : null}
+            {subtitleParts.length > 0 ? (
+              <span className="db-crumb-meta">{subtitleParts.join(' · ')}</span>
+            ) : null}
           </div>
           <input
             type="text"
@@ -780,7 +715,7 @@ function DebriefingView({ ctx }: { readonly ctx: UiContext }) {
             placeholder={text.rideTitle}
             aria-label={text.rideTitle}
             aria-invalid={currentTitle.trim() === '' ? 'true' : undefined}
-            disabled={uploading}
+            disabled={uploading || deleting || unavailable}
             onKeyDown={onTitleKeyDown}
             onChange={(event) => {
               if (sessionId) {
@@ -792,7 +727,11 @@ function DebriefingView({ ctx }: { readonly ctx: UiContext }) {
         </header>
 
         {/* 2. Media Strip: Data Screenshot + Ride Screenshots */}
-        <section className="db-media-section" data-testid="debriefing-media" aria-label={text.mediaSection}>
+        <section
+          className="db-media-section"
+          data-testid="debriefing-media"
+          aria-label={text.mediaSection}
+        >
           <div className="db-panel-head">
             <h2 className="db-kicker">{text.mediaSection}</h2>
             <span className="db-sub">{text.mediaSelected(selectedMediaCount, mediaItems.length)}</span>
@@ -827,7 +766,7 @@ function DebriefingView({ ctx }: { readonly ctx: UiContext }) {
                     aria-checked={included}
                     aria-label={`${item.title}: ${included ? text.saveImage : text.discardImage}`}
                     data-media-title={item.title}
-                    disabled={uploading}
+                    disabled={uploading || deleting || unavailable}
                     onClick={() => toggleMedia(item.id)}
                   >
                     <span>{included ? text.saveImage : text.discardImage}</span>
@@ -852,7 +791,13 @@ function DebriefingView({ ctx }: { readonly ctx: UiContext }) {
               <div className="db-dest-row">
                 <div className="db-dest-info">
                   <span className="db-dest-name">{text.thisDevice}</span>
-                  <span className="db-dest-state">{text.alwaysSaved}</span>
+                  <span className="db-dest-state">
+                    {unavailable
+                      ? text.notRecorded
+                      : recording.state === 'pending'
+                        ? text.saving
+                        : text.saved}
+                  </span>
                 </div>
                 <button
                   type="button"
@@ -900,7 +845,7 @@ function DebriefingView({ ctx }: { readonly ctx: UiContext }) {
                       className="db-switch"
                       aria-checked={enabled}
                       aria-label={text.uploadSwitch(label)}
-                      disabled={uploading}
+                      disabled={uploading || deleting || unavailable}
                       onClick={() => toggleService(account.service)}
                     >
                       <span aria-hidden="true">{enabled ? text.switchOn : text.switchOff}</span>
@@ -928,7 +873,9 @@ function DebriefingView({ ctx }: { readonly ctx: UiContext }) {
                   <dt>{key}</dt>
                   <dd data-value="">{watts === undefined ? '–' : `${numbers.whole.format(watts)} W`}</dd>
                   {watts !== undefined && athleteWeight !== undefined && athleteWeight > 0 ? (
-                    <span className="db-peak-wkg">{text.wattsPerKg(numbers.one.format(watts / athleteWeight))}</span>
+                    <span className="db-peak-wkg">
+                      {text.wattsPerKg(numbers.one.format(watts / athleteWeight))}
+                    </span>
                   ) : null}
                 </div>
               ))}
@@ -965,7 +912,7 @@ function DebriefingView({ ctx }: { readonly ctx: UiContext }) {
             <Button
               variant="danger"
               className="db-delete-small"
-              disabled={uploading || deleting}
+              disabled={uploading || deleting || unavailable}
               onClick={() => setConfirmDelete(true)}
             >
               {text.delete}
@@ -984,13 +931,21 @@ function DebriefingView({ ctx }: { readonly ctx: UiContext }) {
               onClick={() =>
                 ctx
                   .call(trainingConnectService, { key: target.service })
-                  .catch((error: unknown) => ctx.logger.warn(`${target.service}: connecting was refused`, error))
+                  .catch((error: unknown) =>
+                    ctx.logger.warn(`${target.service}: connecting was refused`, error),
+                  )
               }
             >
-              {status.reason === 'token-rejected' ? text.reconnect(labelOf(target)) : text.connect(labelOf(target))}
+              {status.reason === 'token-rejected'
+                ? text.reconnect(labelOf(target))
+                : text.connect(labelOf(target))}
             </Button>
           ))}
-          {tryAgain ? <Button onClick={() => ctx.navigate(MAIN)}>{text.withoutUpload}</Button> : null}
+          {tryAgain ? (
+            <Button onClick={() => ctx.navigate(MAIN)}>
+              {outcome?.failed.length || outcome?.problem === 'fit' ? text.withoutUpload : text.close}
+            </Button>
+          ) : null}
           <Button
             ref={save}
             variant="primary"

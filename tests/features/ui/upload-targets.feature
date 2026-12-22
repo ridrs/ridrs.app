@@ -78,3 +78,39 @@ Feature: The rider chooses which connected services receive finished rides
     Then the second upload target received 1 upload
     And intervals.icu received 1 upload
     And the "main" screen is shown
+
+  @fit-save
+  Scenario: A failed FIT export keeps the ride and Try again prepares it before uploading
+    Given the disk refuses FIT files
+    And the host has started
+    And the main screen is 1400 px wide
+    And the ridrs UI is shown
+    When I start a free ride
+    And I press "Menu"
+    And I press "Finish ride"
+    And I press "Save & upload"
+    Then the debriefing shows "The FIT file could not be created. The ride is kept on this device."
+    And the debriefing offers "Try again", "Save without upload" and "Delete"
+    And intervals.icu received 0 uploads
+    And the second upload target received 0 uploads
+    When the disk accepts FIT files again
+    And I press "Try again"
+    Then intervals.icu received the ride's FIT file as an activity with the session as its external id
+    And the second upload target received 1 upload
+    And the "main" screen is shown
+
+  @ride-save
+  Scenario: A lost upload response is resolved against the provider before retry
+    Given intervals.icu stores the ride but loses the reply
+    And the host has started
+    And the main screen is 1400 px wide
+    And the ridrs UI is shown
+    When I start a free ride
+    And I press "Menu"
+    And I press "Finish ride"
+    And I press "Save & upload"
+    Then the debriefing shows "intervals.icu could not be reached."
+    When I press "Try again"
+    Then the "main" screen is shown
+    And intervals.icu received 1 upload
+    And the second upload target received 1 upload

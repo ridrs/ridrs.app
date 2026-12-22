@@ -9,6 +9,7 @@ Feature: Ride onto a climb
     And the plugin "transport-ble-noble" is disabled
     And the plugin "ui-hud-gauges" is disabled
     And the plugin "ui-landscape-demo" is disabled
+    And the app stores its files in a fresh temporary data directory
     When I start the ridrs app with these options
     And I start a free ride
     Then the gradient widget shows "0.0" "%"
@@ -20,5 +21,6 @@ Feature: Ride onto a climb
     And the debriefing offers "Save"
     When I press "Save"
     Then the "main" screen is shown
+    And eventually a recording file and a FIT file are saved
     When I close the ridrs app
     Then the app reported no lifecycle problems

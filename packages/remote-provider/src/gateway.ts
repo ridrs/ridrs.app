@@ -58,7 +58,7 @@ export interface GatewayOptions {
 }
 
 export interface Gateway {
-  request(purpose: Purpose, request: HttpRequest): Promise<HttpResponse>;
+  request(purpose: Purpose, request: HttpRequest, signal?: AbortSignal): Promise<HttpResponse>;
   /** What was sent today (the local day of the last request). */
   counts(): RequestCounts;
 }
@@ -111,17 +111,22 @@ export function createGateway(options: GatewayOptions): Gateway {
     logger.info({ purpose, window, count: windows.get(key), dayTotal }, `${service}: request`);
   };
 
-  const send = async (purpose: Purpose, request: HttpRequest): Promise<HttpResponse> => {
+  const send = async (
+    purpose: Purpose,
+    request: HttpRequest,
+    signal?: AbortSignal,
+  ): Promise<HttpResponse> => {
     if (now() < blockedUntil) {
       throw new RateLimited(blockedUntil - now(), service);
     }
     for (let wait = nextAt - now(); wait > 0; wait = nextAt - now()) {
       await sleep(wait);
     }
+    signal?.throwIfAborted();
     count(purpose, now());
     const write = request.method !== 'GET';
     nextAt = now() + (write ? pace.writeSpacingMs : pace.minIntervalMs);
-    const response = await http.request(request);
+    const response = await requestUntilCancelled(http, request, signal);
     nextAt = now() + (write ? pace.writeSpacingMs : pace.minIntervalMs);
     if (response.status === 429) {
       const rest = retryAfter(response.headers, now());
@@ -132,11 +137,31 @@ export function createGateway(options: GatewayOptions): Gateway {
   };
 
   return {
-    request(purpose, request) {
-      const result = tail.then(() => send(purpose, request));
+    request(purpose, request, signal) {
+      const result = tail.then(() => send(purpose, request, signal));
       tail = result.catch(() => undefined);
       return result;
     },
     counts: () => ({ total: dayTotal, byPurpose: Object.fromEntries(byPurpose) }),
   };
+}
+
+/** The transport may finish after disconnect. Always consume its eventual result. */
+async function requestUntilCancelled(
+  http: HttpClient,
+  request: HttpRequest,
+  signal?: AbortSignal,
+): Promise<HttpResponse> {
+  if (!signal) return http.request(request);
+  signal.throwIfAborted();
+  let cancel!: () => void;
+  const cancelled = new Promise<never>((_, reject) => {
+    cancel = () => reject(signal.reason);
+    signal.addEventListener('abort', cancel, { once: true });
+  });
+  try {
+    return await Promise.race([http.request(request), cancelled]);
+  } finally {
+    signal.removeEventListener('abort', cancel);
+  }
 }

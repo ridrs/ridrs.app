@@ -7,6 +7,7 @@
 Riding through an unfilmed stretch of a Scenic road preserves GPS and height. Confirming a skip shortens the ride and removes GPS and absolute height from the whole virtual cycling file. This keeps mapping services from drawing a line across the skipped road. The file retains your recorded distance, speed, power, heart rate, cadence and timer.
 
 - **Every saved ride is a FIT file,** next to its recording, ready for intervals.icu, Strava, Garmin Connect or any other training platform. After the ride, the debriefing uploads it to the connected platforms the rider chose.
+- **If the FIT export fails**, the ride stays on the device. In the debriefing, choose **Try again** to create the file and upload it, or **Save without upload** to keep the ride locally ([ADR 0269](../decisions/0269-fit-export-before-upload.md)).
 - **Honest files.** A value that was not measured is left out, never written as 0, so a dropped heart-rate strap does not pull the average down. Pauses stop the timer, and no records are written while the ride stands.
 - **FIT workouts both ways.** Workouts from a Garmin, Wahoo or any other FIT source import without loss, and every workout exports to FIT ([structured workouts](structured-workouts.md)).
 
@@ -34,7 +35,7 @@ Riding through an unfilmed stretch of a Scenic road preserves GPS and height. Co
 - `export-fit` follows the saved rides as app state: a saved ride without its FIT file is exported, a deleted ride's FIT file is removed, and a restart writes nothing twice ([ADR 0069](../decisions/0069-recording-devices-and-bridge-beside-the-bus.md)).
 - The command line exports a recording with the same code, so the file is byte-identical.
 
-**Uploads use the file as it is.** intervals.icu recognises a file it already has, and Strava reports a duplicate, so trying again never creates a second activity ([ADR 0064](../decisions/0064-ride-debriefing-and-activity-upload.md), [ADR 0116](../decisions/0116-strava-integration-and-upload-targets.md)).
+**Uploads use the file as it is.** intervals.icu recognises a file it already has, and Strava reports a duplicate, which helps detect a repeated upload after a connection loss ([ADR 0064](../decisions/0064-ride-debriefing-and-activity-upload.md), [ADR 0116](../decisions/0116-strava-integration-and-upload-targets.md)).
 
 ## Measured
 

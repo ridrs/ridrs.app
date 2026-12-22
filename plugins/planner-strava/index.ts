@@ -4,40 +4,35 @@ import {
   type AppFiles,
   type AthleteProfile,
   athleteProfileSchema,
-  type CompletedWorkout,
-  completedWorkoutSchema,
   athleteProfileState,
   athleteProfileUpdateService,
   authBrowserSignInCapability,
   type BrowserSignIn,
+  type CompletedWorkout,
+  completedWorkoutSchema,
   type DataSourceStatus,
   type DataWriteResult,
   definePlugin,
   type HttpRequest,
   type HttpResponse,
   linkIdOf,
-  netHttpCapability,
-  type PluginContext,
   RidrsError,
-  type Secrets,
-  storageAppFilesCapability,
-  storageSecretsCapability,
   TRAINING_RANGE_MAX_DAYS,
   type TrainingAccount,
+  type TrainingUpload,
   trainingAccountState,
   trainingConnectService,
   trainingDisconnectService,
   trainingHistoryState,
   trainingRangeLoadService,
-  type TrainingUpload,
   trainingUploadService,
   trainingUploadState,
   uploadKey,
 } from '@ridrs/contracts';
 import {
-  createGateway,
+  type AccountSession,
+  accountSessions,
   createMailbox,
-  type Gateway,
   holds,
   isSpanFresh,
   localDate,
@@ -49,6 +44,7 @@ import {
   type ReadSpan,
   randomUnreserved,
   spanDays,
+  startUpload,
   withSpan,
 } from '@ridrs/remote-provider';
 import {
@@ -59,6 +55,7 @@ import {
   toActivities,
   toAthlete,
   tokensOf,
+  type UploadProgress,
   uploadProgressOf,
 } from './strava.ts';
 
@@ -89,7 +86,10 @@ const HISTORY_DAYS = 14;
 const PER_PAGE = 100;
 const MAX_PAGES = 10;
 /** The rides a start reads. */
-const historyWindow = (now: number) => ({ oldest: localDate(now, -(HISTORY_DAYS - 1)), newest: localDate(now) });
+const historyWindow = (now: number) => ({
+  oldest: localDate(now, -(HISTORY_DAYS - 1)),
+  newest: localDate(now),
+});
 /** Strava's own name for the one field of the profile it lets an app write. */
 const WRITABLE_FIELDS = ['weight'] as const;
 
@@ -123,11 +123,9 @@ interface Span {
   readonly newest: string;
 }
 
-interface Env {
-  readonly ctx: PluginContext;
-  readonly gateway: Gateway;
-  readonly secrets: Secrets;
-  readonly files: AppFiles;
+interface Env extends AccountSession {
+  readonly pendingUploads: Map<string, string>;
+  readonly uncertain: Set<string>;
   /** What is shown, and kept: none before the first load. */
   cache?: Cache;
   /** The tokens as read from the secret store; read once, then kept beside it. */
@@ -150,98 +148,105 @@ const wallSeconds = () => Math.floor(Date.now() / 1000);
  */
 export default definePlugin({
   start(ctx) {
-    const http = ctx.capabilities.get(netHttpCapability);
-    const secrets = ctx.capabilities.get(storageSecretsCapability);
-    const files = ctx.capabilities.get(storageAppFilesCapability);
+    const begin = accountSessions(ctx, SERVICE);
     const signIn = ctx.capabilities.get(authBrowserSignInCapability);
-    // Pacing, token expiry and the rest `Retry-After` asks for are wall-clock time of I/O, not
-    // simulation time; no ride depends on them.
-    const gateway = createGateway({ http, now: () => Date.now(), logger: ctx.logger });
-    const env: Env = { ctx, gateway, secrets, files };
-    // The report of a sign-in through the relay's page, and Strava's webhook events (ADR 0079).
-    const mailbox = createMailbox({
-      http,
-      secrets,
-      files,
-      logger: ctx.logger,
-      nowSeconds: wallSeconds,
-      provider: 'strava',
-      secretPrefix: 'strava-mailbox',
-      stateFile: 'training/strava-mailbox-state.json',
-    });
-    let busy = false;
-    /** The spans being read or waiting to be: asked for again meanwhile, they are not read twice. */
-    const readingSpans = new Set<string>();
-
-    setSource(env, 'loading');
-
-    /** The work of the plugin, one piece after the other: a span asked for waits for the start. */
-    let tail: Promise<void> = Promise.resolve();
-    const serial = (work: () => Promise<void>): Promise<void> => {
-      tail = tail
-        .then(work)
-        .catch((error: unknown) => ctx.logger.error({ error }, 'Strava: unexpected failure'));
-      return tail;
-    };
-    /** Runs a start or a connect; one asked for while another runs is dropped, like a second press. */
-    const run = (work: () => Promise<void>) => {
-      if (busy) {
-        return;
-      }
-      busy = true;
-      void serial(work).finally(() => {
-        busy = false;
+    function open() {
+      const env: Env = { ...begin(), pendingUploads: new Map(), uncertain: new Set() };
+      const { http, files, secrets } = env;
+      const mailbox = createMailbox({
+        http,
+        secrets,
+        files,
+        logger: ctx.logger,
+        nowSeconds: wallSeconds,
+        provider: 'strava',
+        secretPrefix: 'strava-mailbox',
+        stateFile: 'training/strava-mailbox-state.json',
       });
-    };
-    const pickUp = () => pickUpMailbox(env, mailbox);
 
+      const readingSpans = new Set<string>();
+      let tail = Promise.resolve();
+      const serial = (work: () => Promise<void>) => {
+        tail = tail
+          .then(() => (env.ctx.signal.aborted ? undefined : work()))
+          .catch((error: unknown) => {
+            if (!env.ctx.signal.aborted) ctx.logger.error({ error }, 'Strava: unexpected failure');
+          });
+        return tail;
+      };
+      const pickUp = () =>
+        pickUpMailbox(env, mailbox, () => {
+          if (env.ctx.signal.aborted) return Promise.resolve();
+          // Remote deauthorization retires in-flight uploads just like local disconnect.
+          current = open();
+          return forgetAccount(current.env, current.mailbox);
+        });
+      return { env, mailbox, pickUp, readingSpans, serial };
+    }
+    let current = open();
+    let disconnecting: Promise<void> | undefined;
     ctx.services.provide(trainingConnectService, () => {
-      if (busy) {
-        return {};
-      }
-      account(env, 'connecting');
-      run(() => connect(env, signIn, mailbox, pickUp));
+      const login = () => {
+        if (ctx.signal.aborted || ctx.state.get(trainingAccountState, SERVICE)?.state === 'connecting')
+          return;
+        current = open();
+        const { env, mailbox, pickUp, serial } = current;
+        setSource(env, 'loading');
+        account(env, 'connecting');
+        void serial(() => connect(env, signIn, mailbox, pickUp));
+      };
+      if (disconnecting) void disconnecting.then(login);
+      else login();
       return {};
     });
-
     ctx.services.provide(trainingDisconnectService, () => {
-      // Not queued behind a running sign-in or load: the rider wants out now.
-      void disconnect(env, mailbox).catch((error: unknown) =>
-        ctx.logger.error({ error }, 'Strava: disconnecting failed'),
-      );
+      if (disconnecting) return {};
+      current = open();
+      disconnecting = disconnect(current.env, current.mailbox)
+        .catch((error: unknown) => ctx.logger.error({ error }, 'Strava: disconnecting failed'))
+        .finally(() => {
+          disconnecting = undefined;
+        });
       return {};
     });
-
     ctx.services.provide(trainingUploadService, ({ sessionId, file, name }) => {
-      ctx.state.set(trainingUploadState, uploadKey(SERVICE, sessionId), {
-        service: SERVICE,
-        sessionId,
-        state: 'uploading',
-      });
-      void uploadActivity(env, sessionId, file, name).catch((error: unknown) =>
-        ctx.logger.error({ error }, 'Strava: unexpected failure of an upload'),
-      );
+      const { env } = current;
+      startUpload(env.ctx, SERVICE, sessionId, () => uploadActivity(env, sessionId, file, name));
       return {};
     });
-
-    ctx.services.provide(athleteProfileUpdateService, ({ key: _key, ...change }) => writeProfile(env, change));
+    ctx.services.provide(athleteProfileUpdateService, ({ key: _key, ...change }) =>
+      writeProfile(current.env, change),
+    );
 
     // The large calendar asks for the weeks of the month it shows (ADR 0088): read unless a span
     // read in the last 15 minutes holds them, or the same span is already on its way.
     ctx.services.provide(trainingRangeLoadService, ({ oldest, newest }) => {
       if (spanDays(oldest, newest) > TRAINING_RANGE_MAX_DAYS) {
-        throw new Error(`At most ${TRAINING_RANGE_MAX_DAYS} days are read at once, not ${oldest} to ${newest}`);
+        throw new Error(
+          `At most ${TRAINING_RANGE_MAX_DAYS} days are read at once, not ${oldest} to ${newest}`,
+        );
       }
+      const { env, serial, readingSpans } = current;
       const key = `${oldest}|${newest}`;
-      const fresh = isSpanFresh(env.cache?.spans ?? [], oldest, newest, ctx.clock.now(), HISTORY_VALIDITY_MS);
+      const fresh = isSpanFresh(
+        env.cache?.spans ?? [],
+        oldest,
+        newest,
+        ctx.clock.now(),
+        HISTORY_VALIDITY_MS,
+      );
       if (!fresh && !readingSpans.has(key)) {
         readingSpans.add(key);
-        void serial(() => loadHistory(env, { oldest, newest }, true)).finally(() => readingSpans.delete(key));
+        void serial(() => loadHistory(env, { oldest, newest }, true)).finally(() =>
+          readingSpans.delete(key),
+        );
       }
       return {};
     });
 
-    run(() => startUp(env, pickUp));
+    const { env, serial, pickUp } = current;
+    setSource(env, 'loading');
+    void serial(() => startUp(env, pickUp));
   },
 });
 
@@ -272,7 +277,8 @@ async function forgetTokens(env: Env): Promise<void> {
   await env.secrets.remove(TOKENS_KEY);
 }
 
-const hasScope = (tokens: StravaTokens | undefined, scope: string) => tokens?.scopes.includes(scope) ?? false;
+const hasScope = (tokens: StravaTokens | undefined, scope: string) =>
+  tokens?.scopes.includes(scope) ?? false;
 
 /**
  * Refreshes the access token through the relay, once however many requests wait for it. A refused
@@ -305,7 +311,11 @@ function refresh(env: Env, tokens: StravaTokens): Promise<StravaTokens> {
  * A request to Strava with a valid access token: refreshed first when it ends within five minutes,
  * and once more when Strava answers 401 all the same.
  */
-async function api(env: Env, purpose: Purpose, request: Omit<HttpRequest, 'headers'> & { readonly headers?: Record<string, string> }): Promise<HttpResponse> {
+async function api(
+  env: Env,
+  purpose: Purpose,
+  request: Omit<HttpRequest, 'headers'> & { readonly headers?: Record<string, string> },
+): Promise<HttpResponse> {
   let tokens = await storedTokens(env);
   if (!tokens) {
     throw new NotConnected();
@@ -359,7 +369,7 @@ async function startUp(env: Env, pickUp: () => Promise<void>): Promise<void> {
   }
   // A deauthorization in the mailbox forgets the tokens: nothing is read then.
   await pickUp();
-  if (!(await storedTokens(env))) {
+  if (env.ctx.signal.aborted || !(await storedTokens(env))) {
     return;
   }
   const now = env.ctx.clock.now();
@@ -376,7 +386,7 @@ async function startUp(env: Env, pickUp: () => Promise<void>): Promise<void> {
  * 0116). A changed activity makes the rides stale; a deauthorization forgets the account. Silent
  * when the device is not registered or the relay cannot be reached.
  */
-async function pickUpMailbox(env: Env, mailbox: Mailbox): Promise<void> {
+async function pickUpMailbox(env: Env, mailbox: Mailbox, revoked: () => Promise<void>): Promise<void> {
   try {
     const picked = await mailbox.pickup();
     if (!picked) {
@@ -391,7 +401,7 @@ async function pickUpMailbox(env: Env, mailbox: Mailbox): Promise<void> {
     }
     if (effects.deauthorized) {
       env.ctx.logger.warn('Strava: the athlete took the access back, the account is forgotten');
-      await forgetAccount(env, mailbox);
+      await revoked();
     }
   } catch (error) {
     env.ctx.logger.warn({ error }, 'Strava: the mailbox pickup failed');
@@ -405,7 +415,10 @@ async function staleHistory(env: Env): Promise<void> {
     return;
   }
   const { historyAt: _read, ...rest } = cache;
-  await keep(env, { ...rest, ...(cache.spans ? { spans: cache.spans.map((span) => ({ ...span, at: 0 })) } : {}) });
+  await keep(env, {
+    ...rest,
+    ...(cache.spans ? { spans: cache.spans.map((span) => ({ ...span, at: 0 })) } : {}),
+  });
 }
 
 /**
@@ -480,13 +493,17 @@ async function connect(
     account(env, 'failed', { reason: error instanceof RateLimited ? 'rate-limited' : 'unreachable' });
     return;
   }
-  const tokens = response.status === 200 ? tokensOf(response.body, scopesOf(callback.searchParams.get('scope'))) : undefined;
+  const tokens =
+    response.status === 200
+      ? tokensOf(response.body, scopesOf(callback.searchParams.get('scope')))
+      : undefined;
   if (!tokens) {
     report(false);
     ctx.logger.warn({ status: response.status }, 'Strava: the code exchange failed');
     account(env, 'failed', { reason: 'sign-in-rejected' });
     return;
   }
+  await env.files.remove(CACHE_FILE).catch(() => undefined);
   await keepTokens(env, tokens);
   // The relay learns the athlete from the access token, once, over TLS, and keeps the public keys;
   // whether the registration worked does not decide the connect.
@@ -533,7 +550,10 @@ async function loadAthlete(env: Env): Promise<void> {
     }
     let zones: unknown;
     if (hasScope(await storedTokens(env), 'profile:read_all')) {
-      const zonesResponse = await api(env, 'athlete', { method: 'GET', url: `${SITE}/api/v3/athlete/zones` });
+      const zonesResponse = await api(env, 'athlete', {
+        method: 'GET',
+        url: `${SITE}/api/v3/athlete/zones`,
+      });
       if (zonesResponse.status === 200) {
         zones = JSON.parse(zonesResponse.body);
       } else if (zonesResponse.status !== 403) {
@@ -553,8 +573,14 @@ async function loadAthlete(env: Env): Promise<void> {
     }
     const cached = env.cache ?? (await readCache(env.files));
     if (error instanceof RateLimited) {
-      ctx.logger.warn({ retryAfterMs: error.retryAfterMs }, 'Strava: rate limited, nothing more is sent for now');
-      account(env, 'failed', { reason: 'rate-limited', ...(cached?.athlete.name ? { athleteName: cached.athlete.name } : {}) });
+      ctx.logger.warn(
+        { retryAfterMs: error.retryAfterMs },
+        'Strava: rate limited, nothing more is sent for now',
+      );
+      account(env, 'failed', {
+        reason: 'rate-limited',
+        ...(cached?.athlete.name ? { athleteName: cached.athlete.name } : {}),
+      });
     } else {
       ctx.logger.warn({ error }, 'Strava: the athlete could not be loaded');
       if (cached) {
@@ -573,7 +599,11 @@ const hasActivityScope = (tokens: StravaTokens | undefined) =>
 
 /** Local midnight of `date` plus `addDays`, epoch ms. */
 function midnight(date: string, addDays = 0): number {
-  return new Date(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10)) + addDays).getTime();
+  return new Date(
+    Number(date.slice(0, 4)),
+    Number(date.slice(5, 7)) - 1,
+    Number(date.slice(8, 10)) + addDays,
+  ).getTime();
 }
 
 /**
@@ -591,7 +621,10 @@ async function activitiesOf(env: Env, span: Span): Promise<CompletedWorkout[] | 
       page: String(page),
       per_page: String(PER_PAGE),
     });
-    const response = await api(env, 'history', { method: 'GET', url: `${SITE}/api/v3/athlete/activities?${query}` });
+    const response = await api(env, 'history', {
+      method: 'GET',
+      url: `${SITE}/api/v3/athlete/activities?${query}`,
+    });
     if (response.status === 403) {
       return undefined;
     }
@@ -600,7 +633,8 @@ async function activitiesOf(env: Env, span: Span): Promise<CompletedWorkout[] | 
     }
     const body: unknown = JSON.parse(response.body);
     rides.push(...toActivities(body));
-    if (!Array.isArray(body) || body.length < PER_PAGE) {
+    if (!Array.isArray(body)) throw new Error('Strava returned an invalid activity list');
+    if (body.length < PER_PAGE) {
       break;
     }
   }
@@ -669,9 +703,15 @@ async function keep(env: Env, cache: Cache): Promise<void> {
  * weight: Strava has no endpoint for the FTP, the maximum heart rate or the zones.
  */
 function setSource(env: Env, status: DataSourceStatus, loaded?: Cache): void {
-  setHistory(env, status === 'loading' || status === 'unavailable' ? status : loaded?.history ? status : 'loading', loaded);
+  setHistory(
+    env,
+    status === 'loading' || status === 'unavailable' ? status : loaded?.history ? status : 'loading',
+    loaded,
+  );
   const writable =
-    (status === 'ready' || status === 'offline') && env.tokens ? hasScope(env.tokens, 'profile:write') : false;
+    (status === 'ready' || status === 'offline') && env.tokens
+      ? hasScope(env.tokens, 'profile:write')
+      : false;
   env.ctx.state.set(athleteProfileState, SERVICE, {
     provider: SERVICE,
     label: LABEL,
@@ -690,7 +730,8 @@ function setSource(env: Env, status: DataSourceStatus, loaded?: Cache): void {
  * are none.
  */
 function setHistory(env: Env, status: DataSourceStatus, loaded: Cache | undefined = env.cache): void {
-  const shown = status !== 'unavailable' && env.tokens && !hasActivityScope(env.tokens) ? 'unavailable' : status;
+  const shown =
+    status !== 'unavailable' && env.tokens && !hasActivityScope(env.tokens) ? 'unavailable' : status;
   const rides = shown === 'unavailable' ? undefined : loaded?.history;
   env.ctx.state.set(trainingHistoryState, SERVICE, {
     provider: SERVICE,
@@ -777,27 +818,6 @@ async function uploadActivity(env: Env, sessionId: string, file: string, name?: 
     upload('failed', 'token-rejected');
     return;
   }
-  let bytes: Uint8Array<ArrayBuffer>;
-  try {
-    bytes = new Uint8Array(await files.read(file));
-  } catch (error) {
-    ctx.logger.warn({ error, file }, 'Strava: the FIT file could not be read');
-    upload('failed', 'rejected');
-    return;
-  }
-  const form = new FormData();
-  form.append('file', new File([bytes], file.slice(file.lastIndexOf('/') + 1), { type: 'application/octet-stream' }));
-  form.append('data_type', 'fit');
-  // The relay's links name a ride by this form of the session id (ADR 0079).
-  form.append('external_id', linkIdOf(sessionId));
-  // No `trainer` flag: Strava would take the ride for one without GPS and hide its route and
-  // elevation; `sport_type` alone marks it as virtual (ADR 0116, amendment of 2026-12-04).
-  form.append('sport_type', 'VirtualRide');
-  if (name?.trim()) form.append('name', name.trim());
-  // The platform encodes the multipart body and its boundary.
-  const encoded = new Request(SITE, { method: 'POST', body: form });
-  const body = new Uint8Array(await encoded.arrayBuffer());
-
   const failed = async (error: unknown) => {
     if (error instanceof TokenRejected) {
       await rejectTokens(env);
@@ -811,46 +831,114 @@ async function uploadActivity(env: Env, sessionId: string, file: string, name?: 
     upload('failed', 'unreachable');
   };
 
-  let response: HttpResponse;
-  try {
-    response = await api(env, 'upload', {
-      method: 'POST',
-      url: `${SITE}/api/v3/uploads`,
-      headers: { 'content-type': encoded.headers.get('content-type') ?? 'multipart/form-data' },
-      body,
-    });
-  } catch (error) {
-    await failed(error);
-    return;
-  }
-  if (response.status === 403) {
-    upload('failed', 'token-rejected');
-    return;
-  }
-  let progress = response.status === 200 || response.status === 201 ? uploadProgressOf(response.body) : undefined;
-  for (let attempt = 0; progress?.state === 'processing' && attempt < uploadPolling.attempts; attempt += 1) {
-    await pause(uploadPolling.intervalMs);
+  const known = env.pendingUploads.get(sessionId);
+  let progress: UploadProgress | undefined;
+  if (known) {
+    progress = { state: 'processing', id: known };
+  } else {
+    if (env.uncertain.has(sessionId) && hasActivityScope(tokens)) {
+      try {
+        const rides = await activitiesOf(env, historyWindow(ctx.clock.now()));
+        if (rides?.some((ride) => ride.externalId === linkIdOf(sessionId))) {
+          env.uncertain.delete(sessionId);
+          upload('uploaded');
+          return;
+        }
+      } catch (error) {
+        await failed(error);
+        return;
+      }
+    }
+    let bytes: Uint8Array<ArrayBuffer>;
     try {
-      const polled = await api(env, 'upload', { method: 'GET', url: `${SITE}/api/v3/uploads/${progress.id}` });
-      progress = polled.status === 200 ? uploadProgressOf(polled.body) : progress;
+      bytes = new Uint8Array(await files.read(file));
+    } catch (error) {
+      ctx.logger.warn({ error, file }, 'Strava: the FIT file could not be read');
+      upload('failed', 'rejected');
+      return;
+    }
+    const form = new FormData();
+    form.append(
+      'file',
+      new File([bytes], file.slice(file.lastIndexOf('/') + 1), { type: 'application/octet-stream' }),
+    );
+    form.append('data_type', 'fit');
+    // The relay's links name a ride by this form of the session id (ADR 0079).
+    form.append('external_id', linkIdOf(sessionId));
+    // No `trainer` flag: Strava would take the ride for one without GPS and hide its route and
+    // elevation; `sport_type` alone marks it as virtual (ADR 0116, amendment of 2026-12-04).
+    form.append('sport_type', 'VirtualRide');
+    if (name?.trim()) form.append('name', name.trim());
+    // The platform encodes the multipart body and its boundary.
+    const encoded = new Request(SITE, { method: 'POST', body: form });
+    const body = new Uint8Array(await encoded.arrayBuffer());
+
+    let response: HttpResponse;
+    try {
+      response = await api(env, 'upload', {
+        method: 'POST',
+        url: `${SITE}/api/v3/uploads`,
+        headers: { 'content-type': encoded.headers.get('content-type') ?? 'multipart/form-data' },
+        body,
+      });
+    } catch (error) {
+      if (
+        !(error instanceof TokenRejected || error instanceof NotConnected || error instanceof RateLimited)
+      ) {
+        env.uncertain.add(sessionId);
+      }
+      await failed(error);
+      return;
+    }
+    if (response.status === 403) {
+      upload('failed', 'token-rejected');
+      return;
+    }
+    progress =
+      response.status === 200 || response.status === 201 ? uploadProgressOf(response.body) : undefined;
+
+    if (!progress && (response.status >= 500 || response.status === 408 || response.status < 300)) {
+      env.uncertain.add(sessionId);
+      upload('failed', 'unreachable');
+      return;
+    }
+    env.uncertain.delete(sessionId);
+  }
+  for (
+    let attempt = 0;
+    progress?.state === 'processing' && attempt < uploadPolling.attempts;
+    attempt += 1
+  ) {
+    env.pendingUploads.set(sessionId, progress.id);
+    await pause(uploadPolling.intervalMs);
+    if (ctx.signal.aborted) return;
+    try {
+      const polled = await api(env, 'upload', {
+        method: 'GET',
+        url: `${SITE}/api/v3/uploads/${progress.id}`,
+      });
+      if (polled.status !== 200) {
+        upload('failed', polled.status === 403 ? 'token-rejected' : 'unreachable');
+        return;
+      }
+      progress = uploadProgressOf(polled.body) ?? progress;
     } catch (error) {
       await failed(error);
       return;
     }
   }
+
+  if (progress?.state === 'processing') {
+    env.pendingUploads.set(sessionId, progress.id);
+    upload('failed', 'unreachable');
+    return;
+  }
+  env.pendingUploads.delete(sessionId);
   if (progress?.state === 'done') {
     upload('uploaded');
     return;
   }
-  if (progress?.state === 'processing') {
-    // Still processing: Try again uploads once more, which Strava answers as a duplicate.
-    upload('failed', 'unreachable');
-    return;
-  }
-  ctx.logger.warn(
-    { status: response.status, error: progress?.state === 'failed' ? progress.error : undefined },
-    'Strava: the upload was rejected',
-  );
+  ctx.logger.warn({ error: progress?.error }, 'Strava: the upload was rejected');
   upload('failed', 'rejected');
 }
 
@@ -860,8 +948,15 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const spansOf = (value: unknown): ReadSpan[] =>
   Array.isArray(value)
     ? value.flatMap((span: unknown) => {
-        const { oldest, newest, at } = (typeof span === 'object' && span !== null ? span : {}) as Record<string, unknown>;
-        return typeof oldest === 'string' && DATE.test(oldest) && typeof newest === 'string' && DATE.test(newest) && typeof at === 'number'
+        const { oldest, newest, at } = (typeof span === 'object' && span !== null ? span : {}) as Record<
+          string,
+          unknown
+        >;
+        return typeof oldest === 'string' &&
+          DATE.test(oldest) &&
+          typeof newest === 'string' &&
+          DATE.test(newest) &&
+          typeof at === 'number'
           ? [{ oldest, newest, at }]
           : [];
       })

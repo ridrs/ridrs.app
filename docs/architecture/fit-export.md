@@ -6,6 +6,12 @@ How it grew: [phase 9](../history.md#phase-9-recording-replay-and-fit-export). W
 
 Every saved ride is exported as a FIT activity file next to its recording, by `export-fit`, which reconciles the app state `recording.ride` ([ADR 0069](../decisions/0069-recording-devices-and-bridge-beside-the-bus.md): a saved ride whose FIT file is not there yet is exported, a deleted ride's FIT file removed; a restart writes nothing again; the export is the app state `export.fit`) (and by `ridrs-headless recording export-fit`, byte-identical). ridrs writes FIT with its own encoder; the official Garmin FIT SDK only validates it in tests ([ADR 0034](../decisions/0034-fit-own-encoder-sdk-validation-only.md)).
 
+## Preparing an upload
+
+Once the recording is saved, the debriefing applies the title and selected images. It calls `export.fit.ensure` with the session id and passes the returned file to the selected providers. A failed request leaves the recording in place and exposes a retry. The exporter alone chooses the path ([ADR 0269](../decisions/0269-fit-export-before-upload.md)).
+
+Automatic export and upload preparation share one job per session. A rename withdraws the previous result. After a write finishes, the job checks the current recording, moves the FIT bytes if needed and publishes only the matching result. A delete also removes a copy that finished late. The [slow disk scenarios](../../tests/features/export/fit-save.feature) hold a write open across both operations.
+
 ## The activity model (`buildActivity`, pure)
 
 For a [continuous road](../decisions/0226-video2gpx-continuous-road.md), ordinary gaps keep the latest recorded world position, including elevation. Any accepted `activity.state-changed.world.road.jump` in the ride suppresses latitude, longitude and altitude across all records. The file remains a virtual cycling activity. Recorded timer transitions, sensor data, speed and odometer follow the usual rules. No export step reads the current catalog or movie. The [scenarios](../../tests/features/export/continuous.feature) compare the file with the recording and CLI using the official SDK.

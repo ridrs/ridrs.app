@@ -533,6 +533,7 @@ export {
 } from './plugins.ts';
 export {
   type ExportFit,
+  exportFitEnsureService,
   exportFitSchema,
   exportFitState,
   RECORDING_FORMAT,
@@ -559,6 +560,7 @@ export {
   recordingRecordSchema,
   recordingRecoverableState,
   recordingRenameService,
+  recordingResultService,
   recordingRideSchema,
   recordingRideState,
   recordingSnapshotSchema,

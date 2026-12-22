@@ -1,5 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+export {
+  type AccountContext,
+  type AccountSession,
+  accountSessions,
+  startUpload,
+} from './account-session.ts';
 export { localDate } from './dates.ts';
 export {
   createGateway,

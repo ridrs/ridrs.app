@@ -105,3 +105,100 @@ Feature: The compact debriefing dialog after a finished ride
     Then the debriefing peak effort "5s" shows "240 W"
     And the debriefing peak effort "1m" shows "240 W"
     And the debriefing shows neither "Power distribution" nor "Ride performance"
+
+  @ride-save
+  Scenario: Immediate Save waits for the title and retries only a failed image and destination
+    Given the second upload target cannot be reached
+    And the next recording rename is delayed
+    And the data screenshot cannot be written
+    And the host has started
+    And the main screen is 1400 px wide
+    And the ridrs UI is shown
+    When I start a free ride
+    And I press "Menu"
+    And I press "Finish ride"
+    And I change the debriefing ride title to "Morning Spin"
+    And I press "Save & upload"
+    Then the debriefing shows "Uploading…"
+    And intervals.icu received no upload
+    When the recording rename finishes
+    Then the debriefing shows "Data screenshot could not be saved."
+    And the debriefing shows "Fixture log could not be reached."
+    And intervals.icu received the ride named "Morning Spin"
+    And the memory storage keeps the ride's recording and FIT file
+    And the local recording opens with a complete footer for this session
+    And the FIT file is valid according to the official FIT SDK
+    And the focus is on "Try again"
+    When the second upload target can be reached again
+    And I press Enter
+    Then the "main" screen is shown
+    And intervals.icu received 1 upload
+    And the second upload target received 1 upload
+    And the memory storage keeps the ride's data screenshot
+
+  @ride-save
+  Scenario: A local save reports exactly which discarded screenshot could not be removed
+    Given the host has started
+    And the main screen is 1400 px wide
+    And the ridrs UI is shown
+    And the first ride screenshot cannot be removed once
+    When I start a free ride
+    And 2 screenshots exist for the current ride
+    And I press "Menu"
+    And I press "Finish ride"
+    And I toggle the debriefing upload switch for "Fixture log"
+    And I toggle the debriefing upload switch for "intervals.icu"
+    And I toggle saving "Screenshot 1" in the debriefing
+    And I toggle saving "Screenshot 2" in the debriefing
+    And I press "Save"
+    Then the debriefing shows "Screenshot 1 could not be removed."
+    And the memory storage keeps 1 ride screenshot
+    And the memory storage keeps the ride's recording and FIT file
+    When I press "Try again"
+    Then the "main" screen is shown
+    And the memory storage keeps 0 ride screenshot
+    And the data screenshot was written only once
+    And intervals.icu received no upload
+    And the second upload target received 0 uploads
+
+  @ride-save
+  Scenario: A refused rename keeps the original title until retry and sends no file
+    Given the host has started
+    And the main screen is 1400 px wide
+    And the ridrs UI is shown
+    When I start a free ride
+    And I press "Menu"
+    And I press "Finish ride"
+    And the ride's FIT file is written
+    And the disk refuses the next recording write
+    And I change the debriefing ride title to "Morning Spin"
+    And I press "Save & upload"
+    Then the debriefing shows "The ride could not be renamed."
+    And intervals.icu received no upload
+    And the second upload target received 0 uploads
+    And the memory storage keeps the ride's recording and FIT file
+    When I press "Try again"
+    Then intervals.icu received the ride named "Morning Spin"
+    And the second upload target received 1 upload
+    And the "main" screen is shown
+
+  @ride-save
+  Scenario: Confirmed deletion during the first FIT write cannot resurrect the ride
+    Given the next FIT write waits for the rider
+    And the host has started
+    And the main screen is 1400 px wide
+    And the ridrs UI is shown
+    When I start a free ride
+    And I press "Menu"
+    And I press "Finish ride"
+    And the FIT write is waiting
+    And I move the focus to "Delete"
+    And I press Enter
+    Then the focus is on "No"
+    When I move the focus to "Yes"
+    And I press Enter
+    Then the "main" screen is shown
+    When I release the FIT write
+    Then the memory storage holds no recording and no FIT file
+    And intervals.icu received no upload
+    And the second upload target received 0 uploads

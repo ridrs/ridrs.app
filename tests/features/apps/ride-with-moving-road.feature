@@ -10,6 +10,7 @@ Feature: The road moves smoothly while I ride
     And the plugin "transport-ble-noble" is disabled
     And the plugin "ui-hud-gauges" is disabled
     And the app renders with a 60 FPS frame source
+    And the app stores its files in a fresh temporary data directory
     When I start the ridrs app with these options
     And I start a free ride
     Then eventually the landscape presents a distance of more than 1.00 m
@@ -23,5 +24,6 @@ Feature: The road moves smoothly while I ride
     When I press "Save"
     Then the "main" screen is shown
     And no frames are rendered
+    And eventually a recording file and a FIT file are saved
     When I close the ridrs app
     Then the app reported no lifecycle problems

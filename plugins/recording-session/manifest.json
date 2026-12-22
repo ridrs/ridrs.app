@@ -25,6 +25,7 @@
       "recording.finish",
       "recording.delete",
       "recording.rename",
+      "recording.result",
       "ride.screenshots",
       "ride.screenshot.read",
       "ride.screenshot.delete",

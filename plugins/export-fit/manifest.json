@@ -10,6 +10,11 @@
     "storage.app-files"
   ],
   "entry": "index.ts",
+  "services": {
+    "provides": [
+      "export.fit.ensure"
+    ]
+  },
   "state": {
     "owns": [
       "export.fit"

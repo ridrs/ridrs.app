@@ -136,3 +136,35 @@ describe('the intervals.icu gateway', () => {
     expect(logs.at(-1)).toMatchObject({ count: 1, dayTotal: 4 });
   });
 });
+
+describe('retiring an account', () => {
+  it('lets the next account through while an old reply is outstanding and skips its queued requests', async () => {
+    const controller = new AbortController();
+    const calls: string[] = [];
+    let finish!: (response: HttpResponse) => void;
+    const slow = new Promise<HttpResponse>((resolve) => {
+      finish = resolve;
+    });
+    const gateway = createGateway({
+      http: {
+        request: async (request) => {
+          calls.push(request.url);
+          return calls.length === 1 ? slow : ok();
+        },
+      },
+      logger: { info: () => {} },
+      pacing: { minIntervalMs: 0, writeSpacingMs: 0 },
+      now: () => 0,
+    });
+    const first = gateway.request('events', get('/old'), controller.signal);
+    const queued = gateway.request('athlete', get('/queued'), controller.signal);
+    await Promise.resolve();
+    controller.abort(new Error('disconnected'));
+    await expect(first).rejects.toThrow('disconnected');
+    await expect(queued).rejects.toThrow('disconnected');
+    await expect(gateway.request('events', get('/new'))).resolves.toEqual(ok());
+    finish({ status: 429, headers: {}, body: '' });
+    await expect(gateway.request('events', get('/again'))).resolves.toEqual(ok());
+    expect(calls.map((url) => new URL(url).pathname)).toEqual(['/old', '/new', '/again']);
+  });
+});
