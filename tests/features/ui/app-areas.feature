@@ -19,6 +19,13 @@ Feature: The app's areas as a clickable preview
     Then the menu offers "Ride, Training" in this order
     And the menu entry "Ride" is the current page
 
+  Scenario: The desktop menu marks the current area with light along the divider
+    Then the menu entry "Ride" is the current page
+    And the current area has a soft glow along the divider without a frame
+    When I press "Training"
+    Then the menu entry "Training" is the current page
+    And the current area has a soft glow along the divider without a frame
+
   Scenario: An area opens under the menu
     When I press "Training"
     Then the "training" screen is shown

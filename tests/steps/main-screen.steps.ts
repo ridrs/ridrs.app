@@ -171,6 +171,17 @@ const rulesOf = (selector: RegExp): string[] =>
       ),
     );
 
+Then('the current area has a soft glow along the divider without a frame', () => {
+  // The headless DOM cannot paint pseudo-elements. Check the rules that draw the selection.
+  const active = rulesOf(/\.mm-list \[data-menu-item\]\[aria-current="page"\]/).join(' ');
+  assert.doesNotMatch(active, /--ridrs-card|--ridrs-edge/);
+  assert.match(active, /color:\s*var\(--ridrs-text\)/);
+  const indicator = rulesOf(/\.mm-list \[data-menu-item\]\[aria-current="page"\]::after/).join(' ');
+  assert.match(indicator, /bottom:[^;]*--ridrs-menu-inset/);
+  assert.match(indicator, /linear-gradient\(/);
+  assert.match(indicator, /radial-gradient\(/);
+});
+
 Then(
   'the menu and the global actions are in one bar across the top of the main screen',
   async function (this: RidrsWorld) {

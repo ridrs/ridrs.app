@@ -37,14 +37,15 @@ const CSS = `
 /* One bar across the top (ADR 0120): the menu, then the global actions at its right. On the Mac the
    window's own buttons sit over its top left (\`--ridrs-title-bar\`), so the bar starts after them. */
 .ms-header { grid-area: header; position: relative; z-index: 3; display: flex; align-items: center; gap: 16px;
-  min-height: 72px; padding: 12px 40px 12px max(40px, calc(var(--ridrs-title-bar, 0px) * 3));
+  --ridrs-menu-inset: var(--ridrs-space-3); min-height: 72px;
+  padding: var(--ridrs-menu-inset) 40px var(--ridrs-menu-inset) max(40px, calc(var(--ridrs-title-bar, 0px) * 3));
   border-bottom: 1px solid var(--ridrs-line);
   background: linear-gradient(90deg, rgb(14 21 35 / .7), rgb(7 9 14 / .2) 60%, rgb(0 240 255 / .04)); }
 .ms-menu { flex: 1 1 auto; min-width: 0; align-self: stretch; display: flex; }
 .ms-menu > [data-contribution] { flex: 1; min-width: 0; display: flex; }
 .ms-root[data-breakpoint="compact"] .ms-header { flex-wrap: wrap; gap: 8px; min-height: 0;
   padding: 8px 12px 8px max(12px, calc(var(--ridrs-title-bar, 0px) * 3)); }
-.ms-root[data-breakpoint="compact"] .ms-menu { flex-basis: 100%; }
+.ms-root[data-breakpoint="compact"] .ms-menu { flex-basis: 100%; --ridrs-menu-inset: 0px; }
 .ms-root[data-breakpoint="compact"] .ms-actions { margin-left: auto; }
 .ms-column { grid-area: main; position: relative; display: flex; flex-direction: column; min-width: 0;
   min-height: 0; overflow: auto; padding-bottom: var(--ms-notifications, 0px);

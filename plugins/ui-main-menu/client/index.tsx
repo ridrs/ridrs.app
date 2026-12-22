@@ -26,7 +26,7 @@ const CSS = `
   display: flex; flex-direction: row; align-items: center; gap: 28px; flex: 1; min-width: 0; }
 .mm-brand { flex: none; display: block; width: 104px; height: auto; }
 .mm-brand-mark { display: none; }
-.mm-list { display: flex; flex-direction: row; align-items: center; gap: 4px; min-width: 0; }
+.mm-list { display: flex; flex-direction: row; align-self: stretch; gap: 4px; min-width: 0; }
 .mm-list .mm-list, .mm-list [data-contribution] { display: contents; }
 /* At the end, next to the global actions: the footer. */
 .mm-end { margin-left: auto; display: flex; flex-direction: row; align-items: center; gap: 10px; min-width: 0; }
@@ -34,18 +34,20 @@ const CSS = `
 .mm-footer { display: flex; flex-direction: row; gap: 10px; }
 .mm-footer [data-contribution] { display: contents; }
 
-/* An entry: a tab with its icon and label; the page's own has its label in volt and a volt line
-   under it. Nothing is clipped, so the focus ring is always whole. */
+/* Stretch the tabs to the menu row so the light reaches its divider regardless of font height.
+   The compact bar wraps its actions below this row. Keep the focus ring independent. */
 .mm-list [data-menu-item] { position: relative; display: flex; align-items: center; gap: 10px;
   padding: 10px 16px; border: 0; border-radius: var(--ridrs-radius); background: transparent;
   color: var(--ridrs-text-muted); font: 500 var(--ridrs-size-body) var(--ridrs-font-text); cursor: pointer;
   white-space: nowrap; transition: background var(--ridrs-ease), color var(--ridrs-ease); }
 .mm-list [data-menu-label] { font-family: var(--ridrs-font-display) !important; font-style: italic;
   text-transform: uppercase; letter-spacing: .08em; }
-.mm-list [data-menu-item][aria-current="page"] { background: var(--ridrs-card-quiet); box-shadow: var(--ridrs-edge);
-  color: var(--mm-volt); }
-.mm-list [data-menu-item][aria-current="page"]::after { content: ""; position: absolute; left: 16px; right: 16px;
-  bottom: 4px; height: 2px; border-radius: 1px; background: currentColor; }
+.mm-list [data-menu-item][aria-current="page"] { color: var(--ridrs-text); }
+.mm-list [data-menu-item][aria-current="page"]::after { content: ""; position: absolute; pointer-events: none;
+  inset-inline: -12%; bottom: calc(-1px - var(--ridrs-menu-inset, 0px)); height: 24px;
+  background:
+    linear-gradient(90deg, transparent, var(--mm-volt) 40% 60%, transparent) bottom / 100% 2px no-repeat,
+    radial-gradient(ellipse 50% 100% at bottom, color-mix(in srgb, var(--mm-volt) 30%, transparent), transparent); }
 .mm-nav [data-menu-icon] { flex: none; width: 20px; height: 20px; background: currentColor;
   mask: var(--icon) center / contain no-repeat; -webkit-mask: var(--icon) center / contain no-repeat; }
 
@@ -61,6 +63,7 @@ ${topBarActionCss('.mm-footer [data-menu-item]')}
   width: 28px; height: auto; }
 [data-breakpoint="compact"] .mm-nav { gap: 10px; container-type: inline-size; }
 [data-breakpoint="compact"] .mm-list [data-menu-item] { padding: 8px 12px; }
+[data-breakpoint="compact"] .mm-list [data-menu-item][aria-current="page"]::after { inset-inline: 0; height: 16px; }
 [data-breakpoint="compact"] .mm-list [data-menu-icon] { display: none; }
 /* Leave room for both catalogue tabs beside the bin, even with the Mac title bar inset. */
 @container (max-width: 274px) {
@@ -77,6 +80,7 @@ ${topBarActionCss('.mm-footer [data-menu-item]')}
 [data-mobile] .mm-nav .mm-list [data-menu-item] { flex: 1; flex-direction: column; justify-content: center;
   gap: var(--ridrs-space-1); min-height: 64px; padding: 6px; font-size: var(--ridrs-size-small);
   background: transparent; box-shadow: none; }
+[data-mobile] .mm-list [data-menu-item][aria-current="page"] { color: var(--mm-volt); }
 [data-mobile] .mm-list [data-menu-item][aria-current="page"]::after { display: none; }
 [data-mobile] .mm-list [data-menu-icon] { display: block; width: 22px; height: 22px; position: relative; }
 [data-mobile] .mm-list [data-menu-item][aria-current="page"]::before { content: ""; position: absolute;
