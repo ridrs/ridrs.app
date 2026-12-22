@@ -20,14 +20,19 @@ async function waitForJob(
   holds: (job: Job) => boolean,
   what: string,
 ): Promise<void> {
-  try {
-    await world.waitForIo(() => {
-      const job = jobOf(world, key);
-      return job !== undefined && holds(job);
-    }, what);
-  } catch {
-    assert.fail(`The job "${key}" is ${JSON.stringify(jobOf(world, key))}, not ${what}`);
-  }
+  // The download and refinement use real disk I/O. Wait for the host's snapshot and
+  // subsequent updates under the Cucumber step deadline, independent of CPU speed.
+  await new Promise<void>((resolve) => {
+    const watch = world
+      .ensureHost()
+      .watchState(`test: ${key} ${what}`, 'job.entry', ({ entries }) => {
+        const job = entries.get(key) as Job | undefined;
+        if (job && holds(job)) {
+          watch.unsubscribe();
+          resolve();
+        }
+      });
+  });
 }
 
 Then('the job {string} is {string}', async function (this: RidrsWorld, key: string, json: string) {
