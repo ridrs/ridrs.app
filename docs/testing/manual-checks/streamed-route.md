@@ -20,3 +20,9 @@ Check on the Mac (run the app with `tauri dev`, see [getting started](../../guid
 - Save a streamed GPX route from the briefing with arrows and Enter. Cancel one save, then retry. Record traffic and check that already cached bytes stay local. Once **Available offline** appears, clear the cache, restart offline with local media and ride through each video transition. Repeat with a fully cached standalone video and check for zero video traffic.
 
 Record the route, the network, how long the first picture and each jump took, and any stall with its length. Without hardware, `tests/features/ui/stream-route-videos.feature`, `tests/features/ui/stream-cache.feature`, `tests/features/world/media-streams.feature`, `tests/features/world/video-route-files.feature` and `cargo test` in `crates/ridrs-media` run the same parts.
+
+## Range recovery and previous caches
+
+- Using a disposable test route and an older complete stream cache, disconnect and try to open it. Verify the app leaves the cache in place and the separately saved offline route plays. Reconnect, open the stream and confirm it refetches only the requested video. Complete the cache, then reopen it offline.
+- Repeat the opening probe while its entire interval is still cached. Check that the selected video can start, with no transfer measurement attributed to the cached bytes. Record the downloader version, cache index version and requests.
+- With a test origin, interrupt a download after its last byte before rename. Record the 416 and single full retry. Compare the saved bytes with the original. Repeat with a mismatched 206 and verify the previous target remains intact.

@@ -40,7 +40,7 @@ This project incorporates third-party open-source dependencies under the followi
 | `@tauri-apps/plugin-deep-link` | 2.6.3 | MIT OR Apache-2.0 | `ridrs://` links: the relay's sign-in redirect and links to rides (`auth-sign-in-tauri`, ADR 0079) |
 | `@tauri-apps/plugin-websocket` | 2.5.0 | MIT OR Apache-2.0 | The mailbox's socket, run in Rust (`net-websocket-tauri`, ADR 0079) |
 | `@tauri-apps/plugin-dialog` | 2.8.4 | MIT OR Apache-2.0 | The system save dialog for exported workouts (`files-save-tauri`, ADR 0085) |
-| `@zip.js/zip.js` | 2.24.0 | BSD-3-Clause | ZIP entries by HTTP range for the video catalog tool (`scripts/fetch-video-catalog.ts`); unpacking downloaded video packages (`data-archive-node`) (ADR 0065) |
+| `@zip.js/zip.js` | 2.24.0 | BSD-3-Clause | ZIP entries by HTTP range for the video catalog tool (`scripts/fetch-video-catalog.ts`) and unpacking downloaded video packages in the headless host and tests (ADR 0065) |
 | `mp4box` | 2.4.1 | BSD-3-Clause | The sample table of MP4, M4V and QuickTime videos in the video world (`ui-world-video`, ADR 0061) |
 | `mediabunny` | 1.65.0 | MPL-2.0 | Matroska and WebM videos in the video world, read by their cues (`ui-world-video`, ADR 0101); unmodified, its source is available from npm under MPL-2.0, which §3.3 permits to combine with AGPL-3.0-or-later |
 | `fast-xml-parser` | 5.11.2 | MIT | Reading and writing Incyclist control files (`@ridrs/ride`, ADR 0066, ADR 0094) and reading GPX tracks (`video-source-local`); its dependencies `strnum`, `@nodable/entities`, `path-expression-matcher`, `fast-xml-builder`, `is-unsafe`, `xml-naming` are MIT |

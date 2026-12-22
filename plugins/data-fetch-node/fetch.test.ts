@@ -74,6 +74,21 @@ describe('createNodeFetch', () => {
     expect(readFileSync(media.location('a/resumed.zip'))).toEqual(Buffer.from(source.bytes));
   });
 
+  it('rejects a tail that changes the known size even with a matching ETag', async () => {
+    const target = 'a/different-size.zip';
+    source.cutAfter = 30_000;
+    await expect(fetcher.fetch({ url, target })).rejects.toThrow();
+    source.cutAfter = Number.POSITIVE_INFINITY;
+    const original = source.bytes;
+    source.bytes = original.subarray(0, 90_000);
+    try {
+      await expect(fetcher.fetch({ url, target })).rejects.toThrow(/Content-Range/);
+      expect(existsSync(media.location(target))).toBe(false);
+    } finally {
+      source.bytes = original;
+    }
+  });
+
   it('starts over when the source changed meanwhile', async () => {
     source.cutAfter = 30_000;
     await expect(fetcher.fetch({ url, target: 'a/changed.zip' })).rejects.toThrow();

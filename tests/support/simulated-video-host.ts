@@ -23,12 +23,14 @@ export interface SimulatedVideoHost {
   url(token: string): string;
   /** From now on only `token` is taken. */
   take(token: string): void;
+  answerFromStart(): void;
   close(): Promise<void>;
 }
 
 export async function simulatedVideoHost(file: string, token: string): Promise<SimulatedVideoHost> {
   const bytes = new Uint8Array(readFileSync(file));
   let taken = token;
+  let wrongInterval = false;
   const requests: { range?: string; readAhead?: number }[] = [];
   const server: Server = createServer((request, response) => {
     const ahead = request.headers['ridrs-read-ahead'];
@@ -55,18 +57,20 @@ export async function simulatedVideoHost(file: string, token: string): Promise<S
       response.writeHead(200, { 'Content-Length': bytes.length }).end(bytes);
       return;
     }
-    const from = Number(range[1]);
+    const requested = Number(range[1]);
     const to = Math.min(bytes.length - 1, range[2] ? Number(range[2]) : bytes.length - 1);
-    if (from >= bytes.length) {
+    const from = wrongInterval ? 0 : requested;
+    const end = to - requested + from;
+    if (requested >= bytes.length) {
       response.writeHead(416, { 'Content-Range': `bytes */${bytes.length}` }).end();
       return;
     }
     response
       .writeHead(206, {
-        'Content-Range': `bytes ${from}-${to}/${bytes.length}`,
-        'Content-Length': to - from + 1,
+        'Content-Range': `bytes ${from}-${end}/${bytes.length}`,
+        'Content-Length': end - from + 1,
       })
-      .end(bytes.subarray(from, to + 1));
+      .end(bytes.subarray(from, end + 1));
   });
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
   const { port } = server.address() as AddressInfo;
@@ -74,6 +78,9 @@ export async function simulatedVideoHost(file: string, token: string): Promise<S
     bytes,
     requests,
     url: (given) => `http://127.0.0.1:${port}/video?t=${encodeURIComponent(given)}`,
+    answerFromStart() {
+      wrongInterval = true;
+    },
     take(next) {
       taken = next;
     },

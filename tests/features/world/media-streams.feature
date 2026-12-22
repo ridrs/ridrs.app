@@ -12,6 +12,23 @@ Feature: A video is streamed from a URL instead of downloaded
   Background:
     Given a simulated video host serving the fragmented test pattern with the token "a"
 
+  Scenario: A wrong interval must not be passed to the video player
+    Given the simulated video host answers with the first interval instead
+    When the media storage streams "videos/y/Col.mp4" from the simulated video host with the token "a"
+    Then a read of bytes 1000 to 1999 at the media URL of "videos/y/Col.mp4" is answered with HTTP 502
+
+  Scenario: A resumed download cannot overwrite a good video with the wrong interval
+    Given the media storage holds a file "videos/y/Col.mp4" saying "previous video"
+    And the simulated video host answers with the first interval instead
+    When the media storage resumes "videos/y/Col.mp4" after 1000 bytes
+    Then the download failed with a range error
+    And the media URL of "videos/y/Col.mp4" serves "previous video"
+
+  Scenario: A download interrupted after the last byte recovers from HTTP 416
+    When the media storage resumes "videos/y/Col.mp4" after the last byte
+    Then the downloaded "videos/y/Col.mp4" matches the fragmented test pattern
+    And the last request to the simulated video host was for the whole file
+
   Scenario: A streamed video is read by range at its media URL
     When the media storage streams "videos/y/Col.mp4" from the simulated video host with the token "a"
     Then bytes 1000 to 1999 at the media URL of "videos/y/Col.mp4" are those of the fragmented test pattern

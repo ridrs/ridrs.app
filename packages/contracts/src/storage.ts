@@ -92,6 +92,36 @@ export interface MediaFiles {
   ): Promise<MediaStream>;
 }
 
+/**
+ * A single media response must describe the entire requested interval. For a resume the end
+ * is the file's last byte. The caller must also check the number of bytes actually delivered.
+ */
+export function mediaRangeSize(
+  contentRange: string | null,
+  contentLength: string | null,
+  start: number,
+  expected?: { endInclusive: number; size: number },
+): number | undefined {
+  const match = /^bytes (\d+)-(\d+)\/(\d+)$/i.exec(contentRange ?? '');
+  if (!match) return undefined;
+  const from = Number(match[1]);
+  const end = Number(match[2]);
+  const size = Number(match[3]);
+  if (
+    !Number.isSafeInteger(size) ||
+    from !== start ||
+    end < from ||
+    end >= size ||
+    end !== (expected?.endInclusive ?? size - 1) ||
+    (expected && size !== expected.size) ||
+    (contentLength !== null &&
+      (!/^\d+$/.test(contentLength) || Number(contentLength) !== end - from + 1))
+  ) {
+    return undefined;
+  }
+  return size;
+}
+
 /** Where the bytes of a stream come from: a URL of a file of `size` bytes that answers ranges. */
 export interface MediaStreamSource {
   readonly url: string;
@@ -127,7 +157,11 @@ export interface MediaStreamState {
 
 /** A stream at a media path. */
 export interface MediaStream {
-  /** Warm the opening bytes in native storage and return the measured bytes per second. */
+  /**
+   * Warm the opening bytes. A finite result measures network bytes per second excluding hits.
+   * Positive infinity means the whole sample was local and imposes no network limit on startup.
+   * Do not use the sentinel as a bandwidth measurement.
+   */
   probe?(bytes: number): Promise<number>;
   /** Gives the stream a new URL of the same size; one of another size fails the stream. */
   renew(source: MediaStreamSource): Promise<void>;

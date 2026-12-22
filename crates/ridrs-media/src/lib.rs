@@ -10,6 +10,7 @@ pub mod commands;
 pub mod fetch;
 pub mod files;
 pub mod flush;
+mod partial;
 pub mod paths;
 pub mod peek;
 pub mod place;

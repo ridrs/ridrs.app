@@ -624,8 +624,25 @@ mod platform {
     unsafe impl Send for Shared {}
     unsafe impl Sync for Shared {}
 
+    pub(super) fn require_video_methods(renderer: bool, frame_access: bool) -> Result<(), String> {
+        if !renderer {
+            return Err("The native video layer needs sampleBufferRenderer (macOS 14 or later)".into());
+        }
+        if !frame_access {
+            return Err("The native video layer needs copyDisplayedPixelBuffer (macOS 14.4 or later)".into());
+        }
+        Ok(())
+    }
+
     pub fn available() -> Result<(), String> {
-        AnyClass::get(c"AVSampleBufferDisplayLayer").map(|_| ()).ok_or_else(|| "This macOS has no AVSampleBufferDisplayLayer".into())
+        // The layer itself predates both the renderer and the frame counter. The latter runs
+        // during playback even if the rider never takes a screenshot.
+        let layer = AnyClass::get(c"AVSampleBufferDisplayLayer");
+        let renderer = AnyClass::get(c"AVSampleBufferVideoRenderer");
+        require_video_methods(
+            layer.is_some_and(|c| c.instance_method(objc2::sel!(sampleBufferRenderer)).is_some()),
+            renderer.is_some_and(|c| c.instance_method(objc2::sel!(copyDisplayedPixelBuffer)).is_some()),
+        )
     }
 
     /// What the timetable thread reads.
@@ -762,8 +779,10 @@ mod platform {
             let renderer: Retained<AnyObject> = unsafe {
                 let _: () = msg_send![&*layer, setVideoGravity: AVLayerVideoGravityResizeAspectFill];
                 let _: () = msg_send![&*layer, setControlTimebase: timebase.0.cast::<Timebase>()];
-                let edr = NSNumber::new_bool(true);
-                let _: () = msg_send![&*layer, setValue: &*edr, forKey: &*NSString::from_str("wantsExtendedDynamicRangeContent")];
+                let edr: Bool = msg_send![&*layer, respondsToSelector: objc2::sel!(setWantsExtendedDynamicRangeContent:)];
+                if edr.as_bool() {
+                    let _: () = msg_send![&*layer, setWantsExtendedDynamicRangeContent: Bool::YES];
+                }
                 msg_send![&*layer, sampleBufferRenderer]
             };
             let layer = Shared(layer);
@@ -1062,6 +1081,25 @@ mod platform {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn mac_video_requires_both_renderer_and_frame_access() {
+        // A layer alone (11–13), a renderer without frame access (14.0–14.3), then both (14.4+).
+        assert!(platform::require_video_methods(false, false).is_err());
+        assert!(platform::require_video_methods(true, false).is_err());
+        assert!(platform::require_video_methods(true, true).is_ok());
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn checks_the_running_macs_avfoundation_without_opening_a_window() {
+        if objc2::available!(macos = 14.4) {
+            video_view_available().unwrap();
+        } else {
+            assert!(video_view_available().is_err());
+        }
+    }
 
     #[test]
     fn a_raw_body_gives_its_samples() {

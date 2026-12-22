@@ -4,6 +4,8 @@
 
 ## What Riders Get
 
+On the first ride after the [range validation update](../decisions/0256-verified-video-ranges-and-native-playback.md), connect to the internet to refresh older streamed videos. Videos already saved for offline use stay available. A download interrupted at its last byte may restart from the beginning. On Macs without native frame access the route world uses the canvas.
+
 Some Scenic videos include a [continuous road](../decisions/0226-video2gpx-continuous-road.md). Across a camera cut the trainer follows the road. A message in the middle of the screen counts down the remaining metres, for example “Video resumes in 33 m”. Pausing hides the message until you resume. It disappears when the picture returns.
 
 Keep riding to cover the full distance. For a gap of at least 300 m, **Skip gap** appears at the lower left once the next clip is ready, in the same place as **Skip intro**. Selecting it opens a warning with **Keep riding** selected. If you confirm the skip, the summary separates the skipped metres and the [FIT file](fit-files.md) leaves out positions and elevations for the entire activity.

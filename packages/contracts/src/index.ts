@@ -667,6 +667,7 @@ export {
   type MediaStreamNeed,
   type MediaStreamSource,
   type MediaStreamState,
+  mediaRangeSize,
   type Secrets,
   storageAppFilesCapability,
   storageMediaCapability,

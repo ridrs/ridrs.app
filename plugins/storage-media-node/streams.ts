@@ -2,7 +2,7 @@
 
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { MediaStream, MediaStreamNeed, MediaStreamSource, MediaStreamState } from '@ridrs/contracts';
+import { mediaRangeSize, type MediaStream, type MediaStreamNeed, type MediaStreamSource, type MediaStreamState } from '@ridrs/contracts';
 
 /** How long before its end a URL is said to expire (ADR 0178). */
 export const RENEW_BEFORE = 30 * 60_000;
@@ -190,11 +190,18 @@ export class NodeStreams {
         entry.onChange(stateOf(entry));
         continue;
       }
-      if (answer.status !== 206) {
+      if (
+        answer.status !== 206 ||
+        mediaRangeSize(answer.headers.get('content-range'), answer.headers.get('content-length'), from, {
+          endInclusive: to,
+          size: entry.source.size,
+        }) === undefined
+      ) {
         await answer.body?.cancel();
         return 502;
       }
-      return new Uint8Array(await answer.arrayBuffer());
+      const bytes = new Uint8Array(await answer.arrayBuffer());
+      return bytes.length === to - from + 1 ? bytes : 502;
     }
   }
 

@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncSeekExt, AsyncWriteExt};
 
 use crate::flush::flush;
+use crate::partial::{checked_size, Request};
 
 /// What a finished fetch got.
 #[derive(Debug, Serialize, PartialEq)]
@@ -27,17 +28,14 @@ pub struct Fetched {
 struct PartInfo {
     url: String,
     etag: Option<String>,
+    #[serde(default)]
+    size: Option<u64>,
 }
 
 fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
     let mut name = path.as_os_str().to_owned();
     name.push(suffix);
     PathBuf::from(name)
-}
-
-/// The total of a `206` from its `Content-Range: bytes a-b/total`.
-fn total_of(range: Option<&str>) -> Option<u64> {
-    range?.rsplit('/').next()?.parse().ok()
 }
 
 /// Fetches `url` into `target`; `progress` gets the bytes so far and, once known, all of them.
@@ -60,6 +58,7 @@ pub async fn fetch(
         .await
         .ok()
         .and_then(|bytes| serde_json::from_slice(&bytes).ok());
+    let previous_size = before.as_ref().and_then(|b| b.size);
     let resume_etag = before
         .filter(|b| b.url == url && b.etag.is_some() && expected_etag.is_none_or(|e| Some(e) == b.etag.as_deref()))
         .and_then(|b| b.etag);
@@ -74,26 +73,31 @@ pub async fn fetch(
             .header(reqwest::header::RANGE, format!("bytes={offset}-"))
             .header(reqwest::header::IF_RANGE, etag);
     }
-    let response = request.send().await.map_err(|e| format!("{url}: {e}"))?;
-    let status = response.status().as_u16();
-    if status != 200 && status != 206 {
-        return Err(format!("{url}: HTTP {status}"));
-    }
-    if status == 200 {
+    let mut response = request.send().await.map_err(|e| format!("{url}: {e}"))?;
+    if response.status() == 416 && offset > 0 {
+        // Even a part of exactly the remote length may belong to another version. Retry once.
+        drop(response);
+        response = client.get(url).send().await.map_err(|e| format!("{url}: {e}"))?;
         offset = 0;
     }
-    let header = |name: reqwest::header::HeaderName| {
-        response.headers().get(name).and_then(|v| v.to_str().ok()).map(str::to_owned)
+    let mut etag = response.headers().get(reqwest::header::ETAG)
+        .and_then(|v| v.to_str().ok()).map(str::to_owned);
+    let size = match response.status().as_u16() {
+        200 => {
+            offset = 0;
+            response.content_length()
+        }
+        206 if offset > 0 => {
+            let tail = Request::Tail { start: offset, size: previous_size };
+            let total = checked_size(response.headers(), tail).ok_or_else(|| format!("{url}: invalid Content-Range"))?;
+            if etag.is_some() && etag != resume_etag {
+                return Err(format!("{url}: ETag changed during resume"));
+            }
+            etag = etag.or(resume_etag);
+            Some(total)
+        }
+        status => return Err(format!("{url}: HTTP {status}")),
     };
-    let etag = header(reqwest::header::ETAG);
-    let size = if status == 206 {
-        total_of(header(reqwest::header::CONTENT_RANGE).as_deref())
-    } else {
-        response.content_length()
-    };
-    let noted = serde_json::to_vec(&PartInfo { url: url.to_owned(), etag: etag.clone() }).map_err(|e| e.to_string())?;
-    tokio::fs::write(&info, noted).await.map_err(|e| e.to_string())?;
-
     let mut file = tokio::fs::OpenOptions::new()
         .write(true)
         .create(true)
@@ -103,6 +107,9 @@ pub async fn fetch(
         .map_err(|e| e.to_string())?;
     file.set_len(offset).await.map_err(|e| e.to_string())?;
     file.seek(std::io::SeekFrom::Start(offset)).await.map_err(|e| e.to_string())?;
+    // Truncate before changing the validator: a crash must not give old bytes a new ETag.
+    let noted = serde_json::to_vec(&PartInfo { url: url.to_owned(), etag: etag.clone(), size }).map_err(|e| e.to_string())?;
+    tokio::fs::write(&info, noted).await.map_err(|e| e.to_string())?;
     let mut received = offset;
     let mut body = response.bytes_stream();
     while let Some(chunk) = body.next().await {
@@ -111,6 +118,9 @@ pub async fn fetch(
             return Err(format!("{url}: cancelled"));
         }
         let chunk = chunk.map_err(|e| format!("{url}: {e}"))?;
+        if size.is_some_and(|total| chunk.len() as u64 > total - received) {
+            return Err(format!("{url}: body exceeds the declared size"));
+        }
         file.write_all(&chunk).await.map_err(|e| e.to_string())?;
         received += chunk.len() as u64;
         progress(received, size);
@@ -144,6 +154,7 @@ mod tests {
         bytes: Vec<u8>,
         etag: String,
         cut_after: usize,
+        wrong_interval: bool,
         requests: Vec<(Option<String>, Option<String>)>,
     }
 
@@ -173,11 +184,16 @@ mod tests {
                     }
                     _ => 0,
                 };
-                let body = &source.bytes[from..];
+                if from >= source.bytes.len() && from > 0 {
+                    let _ = write!(stream, "HTTP/1.1 416 Range Not Satisfiable\r\nContent-Range: bytes */{}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n", source.bytes.len());
+                    continue;
+                }
+                let body = if source.wrong_interval { &source.bytes[..source.bytes.len() - from] } else { &source.bytes[from..] };
+                let start = if source.wrong_interval { 0 } else { from };
                 let head = if from > 0 {
                     format!(
                         "HTTP/1.1 206 Partial Content\r\nETag: {}\r\nContent-Length: {}\r\nContent-Range: bytes {}-{}/{}\r\nConnection: close\r\n\r\n",
-                        source.etag, body.len(), from, source.bytes.len() - 1, source.bytes.len()
+                        source.etag, body.len(), start, start + body.len() - 1, source.bytes.len()
                     )
                 } else {
                     format!(
@@ -194,11 +210,39 @@ mod tests {
     }
 
     fn source(bytes: Vec<u8>) -> Arc<Mutex<Source>> {
-        Arc::new(Mutex::new(Source { bytes, etag: "\"v1\"".into(), cut_after: usize::MAX, requests: vec![] }))
+        Arc::new(Mutex::new(Source { bytes, etag: "\"v1\"".into(), cut_after: usize::MAX, wrong_interval: false, requests: vec![] }))
     }
 
     fn bytes(seed: u8) -> Vec<u8> {
         (0..200_000u32).map(|i| (i % 251) as u8 ^ seed).collect()
+    }
+
+    #[tokio::test]
+    async fn resume_protects_the_old_target_and_recovers_after_the_last_byte() {
+        let dir = tempfile::tempdir().unwrap();
+        let target = dir.path().join("video");
+        let src = source(b"ABCDEFGH".to_vec());
+        let url = serve(src.clone());
+        let part = with_suffix(&target, ".part");
+        let info = serde_json::json!({"url":url, "etag":"\"v1\""});
+        std::fs::write(with_suffix(&target, ".part.json"), info.to_string()).unwrap();
+        std::fs::write(&target, b"previous").unwrap();
+        std::fs::write(&part, b"ABCD").unwrap();
+        src.lock().unwrap().wrong_interval = true;
+        let client = reqwest::Client::new();
+        let cancel = AtomicBool::new(false);
+        let run = || fetch(&client, &target, &url, None, &cancel, |_, _| {});
+        assert!(run().await.unwrap_err().contains("Content-Range"));
+        assert_eq!(std::fs::read(&target).unwrap(), b"previous");
+        assert_eq!(std::fs::read(&part).unwrap(), b"ABCD");
+        src.lock().unwrap().wrong_interval = false;
+        std::fs::write(&part, b"ABCDEFGH").unwrap();
+        run().await.unwrap();
+        assert_eq!(std::fs::read(&target).unwrap(), b"ABCDEFGH");
+        let src = src.lock().unwrap();
+        assert_eq!(src.requests.len(), 3);
+        assert_eq!(src.requests[1].0.as_deref(), Some("bytes=8-"));
+        assert_eq!(src.requests[2], (None, None));
     }
 
     #[tokio::test]

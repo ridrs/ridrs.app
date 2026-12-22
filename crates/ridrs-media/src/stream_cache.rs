@@ -96,9 +96,10 @@ pub fn make_room(dir: &Path, limit: u64, open: &[PathBuf]) -> u64 {
         if open.contains(&entry.cache) {
             continue;
         }
-        remove(dir, &entry.cache);
-        held -= entry.bytes;
-        freed += entry.bytes;
+        if remove(dir, &entry.cache) {
+            held -= entry.bytes;
+            freed += entry.bytes;
+        }
     }
     freed
 }
@@ -113,11 +114,16 @@ pub fn clear(dir: &Path, open: &[PathBuf]) {
 }
 
 /// Removes a cache and its list, then the folders it leaves empty up to `dir`.
-fn remove(dir: &Path, cache: &Path) {
+fn remove(dir: &Path, cache: &Path) -> bool {
+    // Keep the index for a later retry if the data file could not be removed.
+    let removed = match std::fs::remove_file(cache) {
+        Ok(()) => true,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => false,
+        Err(_) => return false,
+    };
     let mut list = cache.as_os_str().to_owned();
     list.push(LIST_SUFFIX);
     let _ = std::fs::remove_file(PathBuf::from(list));
-    let _ = std::fs::remove_file(cache);
     let mut folder = cache.parent();
     while let Some(current) = folder {
         if current == dir || !current.starts_with(dir) || std::fs::remove_dir(current).is_err() {
@@ -125,6 +131,7 @@ fn remove(dir: &Path, cache: &Path) {
         }
         folder = current.parent();
     }
+    removed
 }
 
 #[cfg(test)]
@@ -145,6 +152,16 @@ mod tests {
         file.set_modified(when).unwrap();
         File::options().write(true).open(&list).unwrap().set_modified(when).unwrap();
         cache
+    }
+
+    #[test]
+    fn failed_removal_does_not_count_as_free_space() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = cache(dir.path(), "a.mp4", 100, 100, 0);
+        std::fs::remove_file(&path).unwrap();
+        std::fs::create_dir(&path).unwrap(); // remove_file now fails even for privileged test users.
+        assert_eq!(make_room(dir.path(), 0, &[]), 0);
+        assert_eq!(usage(dir.path()), 100);
     }
 
     #[test]

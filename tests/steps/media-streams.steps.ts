@@ -10,6 +10,7 @@ import { segmentIndexOf } from '../../packages/video-playback/src/fragment-index
 import { openReadAhead } from '../../packages/video-playback/src/open-read-ahead.ts';
 import { prepareVideo } from '../../packages/video-playback/src/open-video.ts';
 import * as channel from '../../packages/video-playback/src/video-channel.ts';
+import { createNodeFetch } from '../../plugins/data-fetch-node/fetch.ts';
 import { createNodeMediaFiles } from '../../plugins/storage-media-node/media.ts';
 import {
   FRAGMENTED_TEST_PATTERN,
@@ -28,6 +29,7 @@ interface Streaming {
   media?: MediaFiles;
   readonly streams: Map<string, MediaStream>;
   read?: Promise<Response>;
+  downloadError?: unknown;
   /** The bytes per second of video the simulated host serves. */
   bitrate?: number;
 }
@@ -155,6 +157,52 @@ Given(
     const file = join(root, ...path.split('/'));
     await mkdir(dirname(file), { recursive: true });
     await writeFile(file, text);
+  },
+);
+
+Given(
+  'the simulated video host answers with the first interval instead',
+  function (this: RidrsWorld) {
+    host(this).answerFromStart();
+  },
+);
+
+When(
+  /^the media storage resumes "([^"]+)" after (1000 bytes|the last byte)$/,
+  async function (this: RidrsWorld, target: string, part: string) {
+    const { media: files } = await media(this);
+    const { bytes } = host(this);
+    const url = host(this).url('a');
+    const file = files.location(target);
+    await mkdir(dirname(file), { recursive: true });
+    await writeFile(`${file}.part`, part === 'the last byte' ? bytes : bytes.subarray(0, 1000));
+    await writeFile(`${file}.part.json`, JSON.stringify({ url, etag: '"v1"' }));
+    try {
+      await createNodeFetch(files).fetch({ url, target });
+    } catch (error) {
+      streaming(this).downloadError = error;
+    }
+  },
+);
+
+Then('the download failed with a range error', function (this: RidrsWorld) {
+  assert.match(String(streaming(this).downloadError), /Content-Range/);
+});
+
+Then(
+  'the downloaded {string} matches the fragmented test pattern',
+  async function (this: RidrsWorld, target: string) {
+    assert.equal(streaming(this).downloadError, undefined);
+    const { media: files } = await media(this);
+    assert.deepEqual(new Uint8Array(await files.read(target)), host(this).bytes);
+  },
+);
+
+Then(
+  'the last request to the simulated video host was for the whole file',
+  function (this: RidrsWorld) {
+    assert.equal(host(this).requests.length, 2);
+    assert.equal(host(this).requests.at(-1)?.range, undefined);
   },
 );
 

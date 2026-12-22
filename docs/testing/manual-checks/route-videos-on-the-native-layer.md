@@ -15,3 +15,7 @@ Check on the Mac (run the app with `tauri dev`, see [getting started](../../guid
 - The HUD and the controls stay above the video.
 
 Record the route, the stretches ridden, `data-output` at each, and any black frame, flash of road or stutter. Without a display, the choices run in `tests/features/world/route-video-layer.feature`.
+
+## Availability and fallback
+
+Record macOS version, display, reported video availability and the route world's output. On 11–13 the layer lacks the renderer and on 14.0–14.3 the renderer lacks frame access. Check that a supported video plays on the canvas in both cases. On 14.4 or newer with both methods, verify the layer displays advancing frames and a screenshot includes the video. Lack of the optional extended dynamic range setter must still allow SDR playback.

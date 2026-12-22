@@ -21,6 +21,11 @@ use tokio::runtime::Handle;
 use tokio::task::AbortHandle;
 use tokio::time::timeout;
 
+use crate::partial::{checked_size, Request};
+
+// Earlier indices knew offsets but did not check which interval the server actually returned.
+const CACHE_VERSION: u64 = 2;
+
 /// Where a stream's bytes come from.
 #[derive(Clone, Debug)]
 pub struct Source {
@@ -137,16 +142,13 @@ impl Streams {
     pub fn open_cached(&self, path: &str, cache: &Path) -> Result<Option<u64>, String> {
         let Ok(file) = File::open(cache) else { return Ok(None) };
         let size = file.metadata().map_err(|e| e.to_string())?.len();
-        let list = std::fs::read(ranges_file(cache)).ok()
-            .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok());
-        if size == 0 || list != Some(serde_json::json!({ "size": size, "ranges": [[0, size]] })) {
+        let Some(have) = checked_intervals(cache, size) else { return Ok(None) };
+        if size == 0 || have.gaps(&(0..size)).next().is_some() {
             return Ok(None);
         }
         self.close(path);
         // No holes, expiry or read-ahead left to fetch. This source is never requested.
         let source = Source { url: String::new(), size, headers: vec![], expires: None, min_rate: None };
-        let mut have = RangeSet::new();
-        have.insert(0..size);
         self.attach(path, cache, source, file, have, |_| {});
         Ok(Some(size))
     }
@@ -253,7 +255,10 @@ impl Streams {
     /// Like read(), this waits for the network and runs on a blocking worker.
     pub fn probe(&self, path: &str, bytes: u64) -> Result<u64, ReadError> {
         let stream = self.get(path).ok_or(ReadError::Closed)?;
-        let limit = bytes.min(stream.inner.lock().unwrap().source.size);
+        let (limit, before) = {
+            let inner = stream.inner.lock().unwrap();
+            (bytes.min(inner.source.size), inner.have.clone())
+        };
         let began = Instant::now();
         let mut received = 0;
         while received < limit {
@@ -264,7 +269,12 @@ impl Streams {
                 break;
             }
         }
-        Ok((received as f64 / began.elapsed().as_secs_f64().max(0.001)) as u64)
+        // Only gaps that were filled during this call are a network sample. Zero means no sample.
+        let fetched: u64 = before.gaps(&(0..received)).map(|r| r.end - r.start).sum();
+        if fetched == 0 {
+            return Ok(0);
+        }
+        Ok(((fetched as f64 / began.elapsed().as_secs_f64().max(0.001)) as u64).max(1))
     }
 
     /// Copy in bounded blocks beside the destination (which can be on a share). A sparse
@@ -418,6 +428,31 @@ impl Inner {
     }
 }
 
+/// Only trust checked ranges of this representation. A malformed index is rebuilt on demand.
+fn checked_intervals(cache: &Path, size: u64) -> Option<RangeSet<u64>> {
+    #[derive(serde::Deserialize)]
+    struct Index {
+        version: u64,
+        size: u64,
+        ranges: Vec<[u64; 2]>,
+    }
+    let bytes = std::fs::read(ranges_file(cache)).ok()?;
+    let index: Index = serde_json::from_slice(&bytes).ok()?;
+    if index.version != CACHE_VERSION || index.size != size {
+        return None;
+    }
+    let mut have = RangeSet::new();
+    let mut last = 0;
+    for [start, end] in index.ranges {
+        if start < last || start >= end || end > size {
+            return None;
+        }
+        have.insert(start..end);
+        last = end;
+    }
+    Some(have)
+}
+
 /// The cache file of `size` bytes and the ranges it holds: none, unless its list is of that size.
 fn open_cache(cache: &Path, size: u64) -> Result<(File, RangeSet<u64>), String> {
     if let Some(directory) = cache.parent() {
@@ -433,27 +468,20 @@ fn open_cache(cache: &Path, size: u64) -> Result<(File, RangeSet<u64>), String> 
     // Opened counts as used: the cache read longest ago leaves first (`stream_cache`).
     let _ = file.set_modified(std::time::SystemTime::now());
     let length = file.metadata().map_err(|e| e.to_string())?.len();
-    let listed = std::fs::read(ranges_file(cache))
-        .ok()
-        .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok())
-        .filter(|list| list["size"].as_u64() == Some(size) && length == size);
-    let mut have = RangeSet::new();
-    match listed {
-        Some(list) => {
-            for range in list["ranges"].as_array().into_iter().flatten() {
-                if let (Some(start), Some(end)) = (range[0].as_u64(), range[1].as_u64()) {
-                    if start < end && end <= size {
-                        have.insert(start..end);
-                    }
-                }
-            }
-        }
-        None => {
-            file.set_len(0).map_err(|e| e.to_string())?;
-            file.set_len(size).map_err(|e| e.to_string())?;
+    if length == size {
+        if let Some(have) = checked_intervals(cache, size) {
+            return Ok((file, have));
         }
     }
-    Ok((file, have))
+    // Discard the old index first. A crash during resize cannot make stale ranges valid again.
+    match std::fs::remove_file(ranges_file(cache)) {
+        Ok(()) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => return Err(e.to_string()),
+    }
+    file.set_len(0).map_err(|e| e.to_string())?;
+    file.set_len(size).map_err(|e| e.to_string())?;
+    Ok((file, RangeSet::new()))
 }
 
 fn ranges_file(cache: &Path) -> PathBuf {
@@ -617,12 +645,29 @@ impl Stream {
                 error = Some(format!("HTTP {status}"));
                 continue;
             }
+            let request = Request::Block { start: at, end: range.end, size: source.size };
+            if checked_size(response.headers(), request).is_none() {
+                error = Some("invalid Content-Range or Content-Length".into());
+                break;
+            }
+            let check_eof = response.content_length().is_none();
             let mut body = response.bytes_stream();
             loop {
                 match timeout(self.settings.stall, body.next()).await {
                     Ok(Some(Ok(bytes))) => {
-                        let n = (bytes.len() as u64).min(range.end - at);
-                        if let Err(e) = self.write(at, &bytes[..n as usize]) {
+                        let n = bytes.len() as u64;
+                        if n == 0 {
+                            continue;
+                        }
+                        // A chunked response has no framing length. Do not publish the final
+                        // bytes until its end is confirmed, even if the caller is already waiting.
+                        if n > range.end - at || (check_eof && n == range.end - at
+                            && !matches!(timeout(self.settings.stall, body.next()).await, Ok(None))) {
+                            error = Some("body does not match Content-Range".into());
+                            attempts = self.settings.retries + 1;
+                            break;
+                        }
+                        if let Err(e) = self.write(at, &bytes) {
                             error = Some(e);
                             attempts = self.settings.retries + 1;
                             break;
@@ -753,7 +798,7 @@ impl Stream {
             let inner = self.inner.lock().unwrap();
             (inner.source.size, inner.have.iter().map(|r| [r.start, r.end]).collect::<Vec<_>>())
         };
-        let list = serde_json::json!({ "size": size, "ranges": ranges });
+        let list = serde_json::json!({ "version": CACHE_VERSION, "size": size, "ranges": ranges });
         let target = ranges_file(&self.cache);
         let mut part = target.as_os_str().to_owned();
         part.push(".part");
@@ -777,6 +822,7 @@ pub(crate) mod tests {
     pub(crate) struct Server {
         pub bytes: Vec<u8>,
         pub token: String,
+        wrong_interval: bool,
         pub hang_once_after: Option<usize>,
         pub rate: Option<u64>,
         pub requests: Vec<(String, u64, u64)>,
@@ -794,6 +840,7 @@ pub(crate) mod tests {
         Arc::new(Mutex::new(Server {
             bytes: data(),
             token: "a".into(),
+            wrong_interval: false,
             hang_once_after: None,
             rate: None,
             requests: vec![],
@@ -841,6 +888,7 @@ pub(crate) mod tests {
                 let _ = stream.write_all(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
                 return;
             }
+            let (from, to) = if s.wrong_interval { (0, to - from) } else { (from, to) };
             s.in_flight += 1;
             s.max_in_flight = s.max_in_flight.max(s.in_flight);
             let head = format!(
@@ -919,6 +967,34 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn rejects_the_wrong_bytes_before_they_reach_the_cache() {
+        let (dir, server) = (tempfile::tempdir().unwrap(), server());
+        let url = serve(server.clone());
+        let streams = streams();
+        streams.open(PATH, &dir.path().join("cache"), source(&url, "a"), |_| {}).unwrap();
+        server.lock().unwrap().wrong_interval = true;
+        assert!(matches!(streams.read(PATH, 4, 4, 0), Err(ReadError::Failed(_))));
+        assert_eq!(streams.state(PATH).unwrap().cached, 0);
+        server.lock().unwrap().wrong_interval = false;
+        assert_eq!(streams.read(PATH, 4, 4, 0).unwrap(), data()[4..8]);
+    }
+
+    #[test]
+    fn legacy_intervals_are_rebuilt_only_for_the_cache_opened_online() {
+        let (dir, server) = (tempfile::tempdir().unwrap(), server());
+        let cache = dir.path().join("cache");
+        std::fs::write(&cache, vec![0; SIZE]).unwrap();
+        let old = serde_json::json!({ "size": SIZE, "ranges": [[0, SIZE]] });
+        std::fs::write(ranges_file(&cache), old.to_string()).unwrap();
+        let streams = streams();
+        assert_eq!(streams.open_cached(PATH, &cache).unwrap(), None);
+        assert!(cache.exists());
+        streams.open(PATH, &cache, source(&serve(server), "a"), |_| {}).unwrap();
+        assert_eq!(streams.state(PATH).unwrap().cached, 0);
+        assert_eq!(streams.read(PATH, 0, 10, 0).unwrap(), data()[..10]);
+    }
+
+    #[test]
     fn the_opening_probe_returns_a_rate_and_leaves_the_bytes_for_playback() {
         let (dir, server) = (tempfile::tempdir().unwrap(), server());
         let url = serve(server.clone());
@@ -927,10 +1003,43 @@ pub(crate) mod tests {
         assert!(streams.probe(PATH, 64_000).unwrap() > 0);
         assert_eq!(streams.state(PATH).unwrap().cached, 64_000);
         let before = requests(&server).len();
+        assert_eq!(streams.probe(PATH, 64_000).unwrap(), 0, "no network sample");
         assert_eq!(streams.read(PATH, 0, 1000, 0).unwrap(), data()[..1000]);
         assert_eq!(requests(&server).len(), before);
         streams.close(PATH);
         assert_eq!(streams.probe(PATH, 64_000), Err(ReadError::Closed));
+    }
+
+    #[test]
+    fn probe_counts_only_gaps_in_the_sample_even_when_the_minimum_fetch_is_larger() {
+        let (dir, server) = (tempfile::tempdir().unwrap(), server());
+        let streams = streams();
+        streams.open(PATH, &dir.path().join("cache"), source(&serve(server.clone()), "a"), |_| {}).unwrap();
+        streams.read(PATH, 0, 64_000, 0).unwrap();
+        // One new byte in the sample and a timing floor of 1 ms. The fetch itself is 16 KiB.
+        let rate = streams.probe(PATH, 64_001).unwrap();
+        assert!((1..=1000).contains(&rate), "rate: {rate}");
+        assert_eq!(requests(&server)[1].1, 64_000);
+    }
+
+    #[test]
+    fn an_overlong_unframed_body_cannot_finish_a_cache() {
+        let dir = tempfile::tempdir().unwrap();
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/video", listener.local_addr().unwrap());
+        let sender = std::thread::spawn(move || {
+            let (mut socket, _) = listener.accept().unwrap();
+            let mut request = [0; 1024];
+            assert!(socket.read(&mut request).unwrap() > 0);
+            socket.write_all(b"HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 0-3/4\r\nConnection: close\r\n\r\nABCDE").unwrap();
+        });
+        let streams = streams();
+        let cache = dir.path().join("cache");
+        streams.open(PATH, &cache, Source { size: 4, ..source(&url, "") }, |_| {}).unwrap();
+        assert!(matches!(streams.read(PATH, 0, 4, 0), Err(ReadError::Failed(_))));
+        sender.join().unwrap();
+        streams.close(PATH);
+        assert_eq!(streams.open_cached(PATH, &cache).unwrap(), None);
     }
 
     #[test]

@@ -336,7 +336,7 @@ export const licenseData: LicenseData = {
       "name": "@zip.js/zip.js",
       "version": "2.24.0",
       "license": "BSD-3-Clause",
-      "purpose": "ZIP entries by HTTP range for the video catalog tool (scripts/fetch-video-catalog.ts); unpacking downloaded video packages (data-archive-node) (ADR 0065)",
+      "purpose": "ZIP entries by HTTP range for the video catalog tool (scripts/fetch-video-catalog.ts) and unpacking downloaded video packages in the headless host and tests (ADR 0065)",
       "texts": [
         "8050f399f690"
       ]
