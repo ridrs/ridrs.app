@@ -28,10 +28,17 @@ Discovery goes through the `PluginSource` port, so the core stays runtime-neutra
 1. **Resolution**: `resolveCapabilities` validates that every capability referenced in `provides`/`requires` has a registered `CapabilityContract` (`unknown-capability`), checks `single` cardinality conflicts (`ambiguous-provider`), verifies providers exist (`missing-capability`), and uses `dependency-graph` (`DepGraph`) to detect cycles (`dependency-cycle`) and compute a deterministic topological `startOrder` (ties broken alphabetically by plugin `id`).
 2. **Lifecycle**:
    - `initialize(ctx)`: Providers register implementations via `ctx.capabilities.provide(contract, impl)`. Providing an undeclared capability fails with `undeclared-capability`; omitting a declared capability fails with `capability-not-provided`.
+   - `beforeStart(ctx)` is optional. Every plugin in the batch completes preparation before any start hook runs. The recorder attaches its pre-roll observation here.
    - `start(ctx)`: Started plugins may publish and subscribe to events. After all startable plugins start, the host emits `core.host.started`.
    - `stop(ctx)`: Called in reverse dependency order (`stopPlugin(id)` stops transitive dependents first). All event subscriptions of a stopped plugin are automatically unsubscribed.
    - `dispose(ctx)`: Stops running plugins if needed, then disposes all initialized plugins in reverse initialization order.
 3. **Failure Isolation**: A plugin failing to load (`entry-load-failure`) or throwing in `initialize`/`start` (`lifecycle-failure`) transitions to `failed`, and its transitive dependents transition to `blocked`, while unrelated plugins continue running.
+
+### Restarting in the same host
+
+A plugin has one identity, `ctx.instance`, across `stopPlugin` and `startPlugin`, also when the entire host stops and starts again. The first context covers initialization and the first start. Later starts receive fresh contexts and signals. Providers initialize once. A consumer can restart only when its providers have started. Restart stopped providers first, then their consumers.
+
+[PluginRun](../../packages/core/src/plugin-run.ts) owns the timers, observations and validity checks for one start. Stop immediately aborts the signal and prevents scheduling or registering more work. The stop hook can send a final device disconnect before the host removes its keys and subscriptions. The same release path runs after a failed hook. [ADR 0259](../decisions/0259-plugin-lifetime-and-restarts.md) lists the lifetime of each resource.
 
 ## Typed In-Memory Event Bus
 

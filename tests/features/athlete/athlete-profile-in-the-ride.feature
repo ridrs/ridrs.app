@@ -147,3 +147,18 @@ Feature: The athlete profile is frozen for a ride
     And "test-ui" publishes "activity.finish-requested" through the UI bridge
     And "test-ui" publishes "activity.start-requested" through the UI bridge
     Then the ride froze an athlete of 90 kg from "ridrs"
+
+  @same-host
+  Scenario: A ride after two restarts in the same host replays with its new weight
+    Given the athlete profile on this device holds a weight of 72 kg
+    And the host has started
+    And the same host stops and starts all plugins twice
+    When the rider changes the weight in the athlete profile on this device to 83 kg
+    And "test-ui" published "activity.start-requested" through the UI bridge
+    And "test-device" delivered only power 200 W every 0.25 s for 10 seconds
+    Then the ride froze an athlete of 83 kg from "ridrs"
+    And the latest physics state carries a total mass of 93 kg
+    When "test-ui" publishes "activity.finish-requested" through the UI bridge
+    And the recording is replayed
+    Then the replay is identical
+    And the replay compared all of the "activity.athlete" and "physics.state" events of the ride

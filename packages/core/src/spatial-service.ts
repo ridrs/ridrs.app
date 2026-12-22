@@ -45,7 +45,8 @@ export class SpatialService {
 
   createPluginSpatialContext(
     manifest: Readonly<PluginManifest>,
-    isInitializing: () => boolean,
+    canAcquireWriter: () => boolean,
+    assertOpen: () => void,
   ): PluginSpatialContext {
     const pluginId = manifest.id;
     return Object.freeze({
@@ -53,10 +54,11 @@ export class SpatialService {
         capability: CapabilityContract<SpatialSeriesCapability<TPoint>, CapabilityCardinality>,
         options: { readonly channels: SpatialChannels<TPoint> },
       ): SpatialSeriesWriter<TPoint> => {
-        if (!manifest.provides.includes(capability.id) || !isInitializing()) {
+        assertOpen();
+        if (!manifest.provides.includes(capability.id) || !canAcquireWriter()) {
           throw new RidrsError(
             'undeclared-capability',
-            `Plugin "${pluginId}" may write the spatial series "${capability.id}" only for a capability it provides, during initialize`,
+            `Plugin "${pluginId}" may write the spatial series "${capability.id}" only for a capability it provides, during initialize or start`,
             { pluginId },
           );
         }
@@ -75,7 +77,7 @@ export class SpatialService {
           ),
         };
         this.series.set(capability.id, managed);
-        return this.createWriter(managed) as SpatialSeriesWriter<TPoint>;
+        return this.createWriter(managed, assertOpen) as SpatialSeriesWriter<TPoint>;
       },
 
       reader: <TPoint extends SpatialPoint>(
@@ -109,15 +111,19 @@ export class SpatialService {
   releasePlugin(pluginId: string): void {
     for (const managed of this.series.values()) {
       if (managed.owner === pluginId) {
-        managed.series.reset();
+        this.series.delete(managed.id);
       }
     }
   }
 
-  private createWriter(managed: ManagedSeries): SpatialSeriesWriter<SpatialPoint> {
+  private createWriter(
+    managed: ManagedSeries,
+    assertOpen: () => void,
+  ): SpatialSeriesWriter<SpatialPoint> {
     return Object.freeze({
       series: managed.id,
       write: (window: SpatialWindow<SpatialPoint>) => {
+        assertOpen();
         if (!this.mayWrite()) {
           throw new RidrsError(
             'outside-turn',

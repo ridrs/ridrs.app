@@ -2,7 +2,6 @@
 
 import {
   definePlugin,
-  type PluginContext,
   type SpatialChannels,
   type SpatialSeriesWriter,
   spatialTerrainCapability,
@@ -16,8 +15,6 @@ const TERRAIN_CHANNELS: SpatialChannels<TerrainPoint> = Object.freeze({
   surface: 'step',
 });
 
-const writers = new WeakMap<PluginContext, SpatialSeriesWriter<TerrainPoint>>();
-
 /**
  * The one writer of the terrain series: every `world.terrain-preview` a driver accepted goes into
  * the spatial layer, however many worlds feed it. A sample without a surface is asphalt.
@@ -25,17 +22,15 @@ const writers = new WeakMap<PluginContext, SpatialSeriesWriter<TerrainPoint>>();
 export default definePlugin({
   initialize(ctx) {
     ctx.capabilities.provide(spatialTerrainCapability, { channels: TERRAIN_CHANNELS });
+  },
+
+  start(ctx) {
     const writer: SpatialSeriesWriter<TerrainPoint> = ctx.spatial.writer(
       spatialTerrainCapability,
       { channels: TERRAIN_CHANNELS },
     );
-    writers.set(ctx, writer);
-  },
-
-  start(ctx) {
-    const writer = writers.get(ctx);
     ctx.events.subscribe(worldTerrainPreviewEvent, ({ payload, source }) => {
-      writer?.write({
+      writer.write({
         sourceId: source,
         revision: payload.revision,
         originDistance: payload.originDistance,

@@ -16,7 +16,7 @@ export const BICYCLE_DEFAULTS: BicycleParameters = Object.freeze({
 });
 
 /** The parameters in force: the defaults, or those of the bicycle frozen for the ride. */
-const parametersOf = new WeakMap<PluginContext, { current: BicycleParameters }>();
+const parametersOf = new WeakMap<PluginContext['instance'], { current: BicycleParameters }>();
 
 /**
  * Bicycle parameters only; computes no forces. The mass is the bicycle's that the activity session
@@ -26,7 +26,7 @@ const parametersOf = new WeakMap<PluginContext, { current: BicycleParameters }>(
 export default definePlugin({
   initialize(ctx) {
     const parameters = { current: BICYCLE_DEFAULTS };
-    parametersOf.set(ctx, parameters);
+    parametersOf.set(ctx.instance, parameters);
     ctx.capabilities.provide(physicsBicycleCapability, { parameters: () => parameters.current });
     ctx.capabilities.provide(configSnapshotCapability, {
       section: ctx.manifest.id,
@@ -38,10 +38,8 @@ export default definePlugin({
   },
 
   start(ctx) {
-    const parameters = parametersOf.get(ctx);
-    if (!parameters) {
-      return;
-    }
+    const parameters = parametersOf.get(ctx.instance);
+    if (!parameters) throw new Error('Physics parameters were not initialized');
     ctx.events.subscribe(activityEquipmentEvent, ({ payload }) => {
       parameters.current = Object.freeze({
         mass: Object.freeze({ value: payload.bicycle.mass, origin: 'equipment' as const }),

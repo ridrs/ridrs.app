@@ -31,7 +31,10 @@ export class CapabilityRegistry {
     return this.contracts;
   }
 
-  createPluginCapabilitiesContext(manifest: Readonly<PluginManifest>): PluginCapabilitiesContext {
+  createPluginCapabilitiesContext(
+    manifest: Readonly<PluginManifest>,
+    assertInitializing?: () => void,
+  ): PluginCapabilitiesContext {
     const pluginId = manifest.id;
     const declaredProvides = new Set(manifest.provides);
     const declaredRequires = new Set([...manifest.requires, ...(manifest.optionalRequires ?? [])]);
@@ -41,6 +44,7 @@ export class CapabilityRegistry {
         contract: CapabilityContract<TImpl, CapabilityCardinality>,
         implementation: TImpl,
       ): void => {
+        assertInitializing?.();
         if (!declaredProvides.has(contract.id)) {
           throw new RidrsError(
             'undeclared-capability',

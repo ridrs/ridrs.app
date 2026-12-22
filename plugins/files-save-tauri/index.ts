@@ -25,7 +25,7 @@ const extensionOf = (fileName: string): string | undefined => {
  * allows no folder. Answers once the dialog closed; `saved: false` when the rider cancelled.
  */
 export default definePlugin({
-  initialize(ctx) {
+  start(ctx) {
     ctx.services.provide(filesSaveService, async ({ fileName, data }) => {
       const extension = extensionOf(fileName);
       const path = await save({

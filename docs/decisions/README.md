@@ -234,5 +234,6 @@ How the decisions fit together, phase by phase and workstream by workstream: [ho
 | 0256 | [Check video ranges before reuse and select the Mac renderer by capability](0256-verified-video-ranges-and-native-playback.md) | proposed |
 | 0257 | [Cancel pending requests and isolate native jobs across restarts](0257-cancellation-and-late-replies.md) | proposed |
 | 0258 | [Share contract registration and test each host profile](0258-host-contracts-and-plugin-profiles.md) | proposed |
+| 0259 | [Separate plugin identity from the rights of one start](0259-plugin-lifetime-and-restarts.md) | proposed |
 
 ★ The number is used twice; see above.

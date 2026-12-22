@@ -44,8 +44,10 @@ export function packSamples(times: Float64Array, keys: Uint8Array, sizes: Uint32
  * below the web view. The app state says whether the layer is there and whether it shows the video.
  */
 export default definePlugin({
-  initialize(ctx) {
-    const report = (view: VideoView) => ctx.state.set(videoViewState, KEY, view);
+  async start(ctx) {
+    const report = (view: VideoView) => {
+      if (!ctx.signal.aborted) ctx.state.set(videoViewState, KEY, view);
+    };
     ctx.services.provide(videoViewOpenService, async (request) => {
       // While it is open, the layer reports its status: idle, shown with its frames, or failed.
       const status = new Channel<VideoView>();
@@ -73,8 +75,6 @@ export default definePlugin({
       report({ status: 'idle' });
       return {};
     });
-  },
-  async start(ctx) {
     try {
       await invoke('video_view_available');
       ctx.state.set(videoViewState, KEY, { status: 'idle' });

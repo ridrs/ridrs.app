@@ -41,10 +41,9 @@ export function createPluginSettings(
   manifest: Readonly<PluginManifest>,
   filesOf: () => AppFiles | undefined,
   report: (diagnostic: Diagnostic) => void,
+  chains = new Map<string, Promise<void>>(),
+  assertOpen?: () => void,
 ): PluginSettingsContext {
-  /** Writes of one document run one after another. */
-  const chains = new Map<string, Promise<void>>();
-
   const scoped = <T>(scope: PersistenceScope, document: SettingsDocument<T>): ScopedSettings<T> => {
     if (!manifest.persistence?.includes(scope)) {
       throw new RidrsError(
@@ -106,7 +105,8 @@ export function createPluginSettings(
         return parsed.success ? parsed.data : invalid(parsed.error.message);
       },
 
-      write(value: T): Promise<void> {
+      async write(value: T): Promise<void> {
+        assertOpen?.();
         const result = document.schema.safeParse(value);
         if (!result.success) {
           return Promise.reject(
@@ -123,7 +123,10 @@ export function createPluginSettings(
         );
         const next = (chains.get(path) ?? Promise.resolve())
           .catch(() => undefined)
-          .then(() => filesOf()?.replace(path, bytes));
+          .then(() => {
+            assertOpen?.();
+            return filesOf()?.replace(path, bytes);
+          });
         chains.set(path, next);
         return next;
       },

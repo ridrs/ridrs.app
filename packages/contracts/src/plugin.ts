@@ -40,6 +40,8 @@ export interface PluginLogger {
 }
 
 export interface PluginContext {
+  /** Opaque identity of this plugin in this host. Stable across starts, unlike the context. */
+  readonly instance: { readonly pluginId: string };
   readonly manifest: Readonly<PluginManifest>;
   readonly logger: PluginLogger;
   readonly clock: Clock;
@@ -72,6 +74,8 @@ export interface PluginContext {
 
 export interface PluginDefinition {
   initialize?(ctx: PluginContext): void | Promise<void>;
+  /** Once per start, after initialization and before any start hook in this batch (e.g. pre-roll). */
+  beforeStart?(ctx: PluginContext): void | Promise<void>;
   start?(ctx: PluginContext): void | Promise<void>;
   stop?(ctx: PluginContext): void | Promise<void>;
   dispose?(ctx: PluginContext): void | Promise<void>;

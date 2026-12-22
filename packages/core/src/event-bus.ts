@@ -24,7 +24,7 @@ export class EventBus {
   private readonly inTurn: () => boolean;
   /** A publish outside a turn: the host queues it as an input or refuses it. */
   private readonly outsideTurn: (source: string, event: EventDefinition, payload: unknown) => void;
-  private readonly runId: string;
+  private runId: string;
   private seq = 0;
   /** Per source: the logical time of its last envelope and how many it published then. */
   private readonly idCounters = new Map<string, { at: number; count: number }>();
@@ -54,12 +54,22 @@ export class EventBus {
     this.runId = options.runId ?? 'run';
   }
 
-  createPluginEventsContext(pluginId: string): PluginEventsContext {
+  /** A full host restart begins a new recording run, even at the same logical time. */
+  beginRun(runId: string): void {
+    this.runId = runId;
+    this.idCounters.clear();
+  }
+
+  createPluginEventsContext(
+    pluginId: string,
+    run?: { assertAttached(): void; assertOpen(): void },
+  ): PluginEventsContext {
     return {
       publish: <TPayload, TType extends string>(
         event: EventDefinition<TPayload, TType>,
         payload: TPayload,
       ): void => {
+        run?.assertAttached();
         if (!this.canPluginPublish(pluginId)) {
           throw new RidrsError(
             'plugin-not-active',
@@ -78,6 +88,7 @@ export class EventBus {
         event: EventDefinition<TPayload, TType>,
         handler: EventHandler<TPayload, TType>,
       ): EventSubscription => {
+        run?.assertOpen();
         return this.subscribeForPlugin(pluginId, event, handler);
       },
     };

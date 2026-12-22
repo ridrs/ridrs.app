@@ -34,7 +34,7 @@ interface Gears {
   position: GearPosition;
 }
 
-const states = new WeakMap<PluginContext, Gears>();
+const states = new WeakMap<PluginContext['instance'], { current?: Gears }>();
 
 /** Writes the gear's ratio to the series and tells the HUD, in the turn of the shift. */
 function writeRatio(ctx: PluginContext, gears: Gears, ratio: number): void {
@@ -87,6 +87,31 @@ function setPosition(
  */
 export default definePlugin({
   initialize(ctx) {
+    const state: { current?: Gears } = {};
+    states.set(ctx.instance, state);
+    ctx.capabilities.provide(drivetrainVirtualGearCapability, {
+      realRatio: GEAR_DEFAULTS.chainring / GEAR_DEFAULTS.cog,
+      get ratios() {
+        return state.current?.ratios ?? DEFAULT_RATIOS;
+      },
+    });
+    ctx.capabilities.provide(configSnapshotCapability, {
+      section: ctx.manifest.id,
+      snapshot: (): JsonValue =>
+        state.current?.drivetrain
+          ? {
+              chainring: GEAR_DEFAULTS.chainring,
+              cog: GEAR_DEFAULTS.cog,
+              drivetrain: JSON.parse(JSON.stringify(state.current.drivetrain)) as JsonValue,
+              ratios: [...state.current.ratios],
+            }
+          : { ...GEAR_DEFAULTS, ratios: [...DEFAULT_RATIOS] },
+    });
+  },
+
+  start(ctx) {
+    const state = states.get(ctx.instance);
+    if (!state) throw new Error('Virtual gears were not initialized');
     const gears: Gears = {
       writer: ctx.temporal.writer(drivetrainVirtualGearCapability, {
         strategy: 'hold',
@@ -96,32 +121,7 @@ export default definePlugin({
       gear: GEAR_DEFAULTS.startGear,
       position: { front: 1, rear: 1 },
     };
-    states.set(ctx, gears);
-    ctx.capabilities.provide(drivetrainVirtualGearCapability, {
-      realRatio: GEAR_DEFAULTS.chainring / GEAR_DEFAULTS.cog,
-      get ratios() {
-        return gears.ratios;
-      },
-    });
-    ctx.capabilities.provide(configSnapshotCapability, {
-      section: ctx.manifest.id,
-      snapshot: (): JsonValue =>
-        gears.drivetrain
-          ? {
-              chainring: GEAR_DEFAULTS.chainring,
-              cog: GEAR_DEFAULTS.cog,
-              drivetrain: JSON.parse(JSON.stringify(gears.drivetrain)) as JsonValue,
-              ratios: [...gears.ratios],
-            }
-          : { ...GEAR_DEFAULTS, ratios: [...gears.ratios] },
-    });
-  },
-
-  start(ctx) {
-    const gears = states.get(ctx);
-    if (!gears) {
-      return;
-    }
+    state.current = gears;
     // An ERG target or a halted workout: the gear is hidden and stays.
     let target: number | null = null;
     let halted = false;

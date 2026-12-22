@@ -676,11 +676,7 @@ function onDiagnostic(ctx: PluginContext, recorder: Recorder, diagnostic: Diagno
  * file. Knows no device, metric or physics plugin: only events, `config.snapshot` and storage.
  */
 /** The rolling pre-roll and the tap on the host; one per plugin context. */
-function observeHost(ctx: PluginContext): Recorder {
-  const existing = recorders.get(ctx);
-  if (existing) {
-    return existing;
-  }
+function observeHost(ctx: PluginContext): void {
   const continuing = ctx.host.describe().continuing;
   const recorder: Recorder = {
     storage: ctx.capabilities.get(storageAppFilesCapability),
@@ -694,18 +690,17 @@ function observeHost(ctx: PluginContext): Recorder {
     onEvent: (envelope) => onEvent(ctx, recorder, envelope),
     onDiagnostic: (diagnostic) => onDiagnostic(ctx, recorder, diagnostic),
   });
-  return recorder;
 }
 
 export default definePlugin({
-  // Observes from initialize: events published while other plugins start belong to the pre-roll.
-  initialize(ctx) {
+  // The pre-roll includes earlier plugins' start events on every run of the same host.
+  beforeStart(ctx) {
     observeHost(ctx);
   },
 
   start(ctx) {
-    // A restarted plugin has a fresh context (and no initialize): it observes from here.
-    const recorder = observeHost(ctx);
+    const recorder = recorders.get(ctx);
+    if (!recorder) throw new Error('Recording observation was not prepared');
     // App commands are services (ADR 0069): never in a journal, never done again.
     ctx.services.provide(recordingFinishService, async ({ key }) => {
       await finishOffered(ctx, recorder, key);

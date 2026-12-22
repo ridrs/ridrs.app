@@ -69,6 +69,7 @@ function recordingContext(id: string) {
   const capabilities: string[] = [];
   const provided: unknown[] = [];
   const ctx = {
+    instance: { pluginId: id },
     manifest: JSON.parse(readFileSync(resolve(PLUGINS_DIR, id, 'manifest.json'), 'utf8')),
     logger: createSilentLogger(),
     timeSource: { now: () => T0 },

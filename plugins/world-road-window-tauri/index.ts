@@ -40,9 +40,11 @@ const heldBy = (ctx: object): Held => {
  * without taking the focus, so G in the main window closes it again; G in it asks for the same.
  */
 export default definePlugin({
-  initialize(ctx) {
+  start(ctx) {
     const state = heldBy(ctx);
-    const report = (status: RoadWindowStatus) => ctx.state.set(roadWindowState, KEY, status);
+    const report = (status: RoadWindowStatus) => {
+      if (!ctx.signal.aborted) ctx.state.set(roadWindowState, KEY, status);
+    };
 
     ctx.services.provide(roadWindowOpenService, async (request) => {
       state.route = request;
@@ -107,8 +109,6 @@ export default definePlugin({
       report({ status: 'closed' });
       return {};
     });
-  },
-  start(ctx) {
     ctx.state.set(roadWindowState, KEY, { status: 'closed' });
   },
   async stop(ctx) {

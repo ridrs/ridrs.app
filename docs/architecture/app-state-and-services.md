@@ -31,6 +31,7 @@ App state never reaches the simulation by any other path; a service that changes
 
 - **Definitions** are `defineService(id, { request, response, keyedBy? })` (`services.ts`), registered by composition roots (`PluginHostOptions.services`). `keyedBy` names a topic; the request must then have `key: z.string()` (checked when the service is defined).
 - **Routing** (`ServiceRegistry`, `packages/core/src/service-registry.ts`): a service without a key has one provider (two: `ambiguous-service` at start, both blocked); a keyed call goes to the owner of `request.key` in the topic (`unknown-key` if none). No provider, or one that stopped: `service-unavailable`. A service in `calls` without a provider blocks nobody.
+- **Restarts.** Register handlers in `start`. A call checks the issuing start and provider registration before dispatch and after the handler resolves. Queued work from a stopped context fails with `plugin-not-active`. [ADR 0259](../decisions/0259-plugin-lifetime-and-restarts.md) also covers pending settings writes.
 - **Validation** of the request before the handler (`invalid-request`) and of the answer after it (`invalid-response`). A handler's `RidrsError` reaches the caller as it is; any other error becomes `service-failed` with its message.
 - **Answers are quick**: a handler answers when the work is accepted. Long work is a call that starts it, state that reports it, and a call that cancels it. The handler runs after a microtask: never inside its caller or a turn.
 

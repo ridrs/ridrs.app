@@ -39,7 +39,7 @@ Plugins never import `@ridrs/temporal` (enforced by `dependency-cruiser`): there
 
 A series is identified by a capability (series id = capability id), and ownership mirrors capabilities:
 
-- `ctx.temporal.writer(capability, { strategy, min? })`: only for a capability the plugin `provides`, only during `initialize`, exactly one writer per series. Otherwise `undeclared-capability`.
+- `ctx.temporal.writer(capability, { strategy, min? })`: only for a capability the plugin `provides`, during `initialize` or `start`, exactly one writer per series. Otherwise `undeclared-capability`. Acquire it in `start` on each [restart](core.md#restarting-in-the-same-host). The previous writer permanently loses write access.
 - `ctx.temporal.reader(capability)`: for a capability in `requires`, or for the plugin's own series. Otherwise `undeclared-capability`.
 - Writers record only while their plugin is started (`plugin-not-active`). Everything a plugin obtained (freshness handlers, combinations) is released when it stops; a stopped writer's series is cleared and answers `no-source`.
 - Queries never change a series. `valueAt(t)` with `t` later than `clock.now()` is `out-of-range`.

@@ -16,7 +16,7 @@ export const RIDER_DEFAULTS: RiderParameters = Object.freeze({
 });
 
 /** The parameters in force: the defaults, or those of the athlete frozen for the ride. */
-const parametersOf = new WeakMap<PluginContext, { current: RiderParameters }>();
+const parametersOf = new WeakMap<PluginContext['instance'], { current: RiderParameters }>();
 
 /**
  * Rider parameters only; computes no forces. The mass is the weight of the athlete that the
@@ -26,7 +26,7 @@ const parametersOf = new WeakMap<PluginContext, { current: RiderParameters }>();
 export default definePlugin({
   initialize(ctx) {
     const parameters = { current: RIDER_DEFAULTS };
-    parametersOf.set(ctx, parameters);
+    parametersOf.set(ctx.instance, parameters);
     ctx.capabilities.provide(physicsRiderCapability, { parameters: () => parameters.current });
     ctx.capabilities.provide(configSnapshotCapability, {
       section: ctx.manifest.id,
@@ -38,10 +38,8 @@ export default definePlugin({
   },
 
   start(ctx) {
-    const parameters = parametersOf.get(ctx);
-    if (!parameters) {
-      return;
-    }
+    const parameters = parametersOf.get(ctx.instance);
+    if (!parameters) throw new Error('Physics parameters were not initialized');
     ctx.events.subscribe(activityAthleteEvent, ({ payload }) => {
       const weight = payload.athlete.weight;
       parameters.current = Object.freeze({

@@ -2,7 +2,7 @@
 
 # ADR 0258: Share contract registration and test each host profile
 
-Status: proposed on 2026-12-22. Builds on [optional capabilities](0053-secrets-in-an-encrypted-app-file.md) and [app state and services](0068-app-state-and-services-beside-the-bus.md).
+Status: proposed on 2026-12-22. Builds on [optional capabilities](0053-optional-capabilities.md) and [app state and services](0068-app-state-and-services-beside-the-bus.md).
 
 ## Context
 

@@ -65,7 +65,7 @@ interface Terrain {
   inGap: boolean;
 }
 
-const terrains = new WeakMap<PluginContext, Terrain>();
+const terrains = new WeakMap<PluginContext['instance'], Terrain>();
 
 interface Start {
   /** Cadence, when a plugin provides it; without one, power alone starts the ride. */
@@ -82,10 +82,10 @@ interface Start {
   awaitsWorld: boolean;
 }
 
-const starts = new WeakMap<PluginContext, Start>();
+const starts = new WeakMap<PluginContext['instance'], Start>();
 
 function startOf(ctx: PluginContext): Start {
-  const start = starts.get(ctx);
+  const start = starts.get(ctx.instance);
   if (!start) {
     throw new Error('virtual speed is not initialized');
   }
@@ -97,7 +97,7 @@ function valueOf(value: TemporalValue): number | undefined {
 }
 
 function terrainOf(ctx: PluginContext): Terrain {
-  const terrain = terrains.get(ctx);
+  const terrain = terrains.get(ctx.instance);
   if (!terrain) {
     throw new Error('virtual speed is not initialized');
   }
@@ -262,13 +262,13 @@ function freewheelStep(input: FreewheelStepInput & { readonly trainerShifts: boo
  */
 export default definePlugin({
   initialize(ctx) {
-    terrains.set(ctx, {
+    terrains.set(ctx.instance, {
       reader: ctx.spatial.reader(spatialTerrainCapability),
       last: FLAT_ASPHALT,
       started: false,
       inGap: false,
     });
-    starts.set(ctx, {
+    starts.set(ctx.instance, {
       cadence: ctx.temporal.reader(metricCadenceCapability),
       freewheelOption: ctx.temporal.reader(drivetrainFreewheelCapability),
       gears: ctx.temporal.reader(drivetrainVirtualGearCapability),

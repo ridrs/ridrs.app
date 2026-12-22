@@ -520,7 +520,7 @@ export class BridgeLink {
     }
     clearInterval(this.offer.timer);
     this.offer = undefined;
-    if (!this.stopped) {
+    if (!this.stopped && !this.ctx.signal.aborted) {
       this.ctx.state.remove(bridgePairingState, this.ctx.manifest.id);
     }
   }

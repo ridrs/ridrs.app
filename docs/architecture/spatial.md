@@ -30,7 +30,7 @@ Plugins never import `@ridrs/spatial` (dependency-cruiser `plugins-never-import-
 
 ## API
 
-- `ctx.spatial.writer(capability, { channels })`: only for a capability the plugin `provides`, only during `initialize`, one writer per series. `channels` says per channel how it interpolates: `linear` (numbers) or `step` (categories). The plugin also provides the capability, with the same channels.
+- `ctx.spatial.writer(capability, { channels })`: only for a capability the plugin `provides`, during `initialize` or `start`, one writer per series. `channels` says per channel how it interpolates: `linear` (numbers) or `step` (categories). The plugin also provides the capability, with the same channels. Acquire it in `start` on each [restart](core.md#restarting-in-the-same-host). The previous writer permanently loses write access.
 - `ctx.spatial.reader(capability)`: for a capability in `requires`, or the plugin's own series.
 - `writer.write({ sourceId, revision, originDistance, spacing, samples })` → `accepted` | `outdated`. Sample `i` lies at `originDistance + i · spacing`.
 - `reader.valueAt(distance)` → `{ status: 'available', distance, value, quality: 'sampled' | 'interpolated' | 'held', sourceId, revision }` or `{ status: 'unavailable', distance, reason: 'no-source' | 'outside-window' }`.

@@ -12,6 +12,10 @@ Steps that are easy to get half right. Each recipe assumes the rules of [`AGENTS
 4. Decide which hosts should start the plugin. Update the independent [expected plugin sets](../../tests/support/expected-profiles.ts) by manifest ID. Document deliberate exclusions in [the host profiles](../../packages/host-profiles/src/index.ts). A Node-only plugin must also be excluded from both literal globs in [the native bundle](../../apps/native/src/bundled-plugins.ts). Run `pnpm check:native-bundle` after changing those globs.
 5. Check both discovery and startup with `pnpm exec vitest run tests/unit/host-profiles.test.ts apps/native/src/host-start.test.ts` and the [CLI scenarios](../../tests/features/apps/host-profiles.feature). The expected sets express intent. Never regenerate them from the resolver.
 
+### Making a plugin restartable
+
+Register capabilities once in `initialize`. Use `ctx.instance` as a weak key for values shared with later starts. Acquire series writers, subscribe and register services in `start`. Keep per-start work local to that context. Release external handles on abort even if startup fails. Exercise two stop and start cycles on the same host in the [lifecycle scenarios](../../tests/features/core/plugin-lifecycle.feature). See [ADR 0259](../decisions/0259-plugin-lifetime-and-restarts.md).
+
 ## A New Capability, Event, State Topic or Service
 
 1. Define and export the contract in `@ridrs/contracts`. Register it once in the matching array of [hostContracts](../../packages/host-profiles/src/contracts.ts). The native app, CLI, recording commands and Cucumber world use that catalogue. Keep scenario-only contracts in [the test world](../../tests/support/world.ts).

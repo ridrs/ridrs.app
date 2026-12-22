@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { videoViewFlushService } from '@ridrs/contracts';
 import { createBundledPluginSource, createSilentLogger, PluginHost } from '@ridrs/core';
 import { nativeProfile } from '@ridrs/host-profiles';
 import { clearMocks, mockIPC, mockWindows } from '@tauri-apps/api/mocks';
@@ -7,7 +8,7 @@ import { expect, it, vi } from 'vitest';
 import { expectedNative } from '../../../tests/support/expected-profiles.ts';
 import { bundledPlugins } from './bundled-plugins.ts';
 
-it('starts the native bundle with real plugin entries and simulated device IPC', async () => {
+it('starts and restarts the native bundle with real plugin entries and simulated device IPC', async () => {
   vi.stubGlobal('localStorage', undefined);
   vi.stubGlobal('window', Object.assign(new EventTarget(), { crypto: globalThis.crypto }));
   mockWindows('main');
@@ -26,15 +27,23 @@ it('starts the native bundle with real plugin entries and simulated device IPC',
     sources: [createBundledPluginSource(bundledPlugins)],
     logger: createSilentLogger(),
   });
-  try {
-    await host.start();
+  const expectProfile = () => {
     const started = host
       .getKnownPlugins()
-      .map((p) => p.id)
-      .filter((id) => host.getPluginState(id) === 'started');
+      .filter((plugin) => host.getPluginState(plugin.id) === 'started')
+      .map((plugin) => plugin.id);
     expect(started.sort(), JSON.stringify(host.getDiagnostics())).toEqual(
       [...expectedNative].sort(),
     );
+  };
+  try {
+    await host.start();
+    expectProfile();
+    await host.stop();
+    await host.start();
+    expectProfile();
+    await expect(host.callService(videoViewFlushService.id, {})).resolves.toEqual({});
+    expect(host.getDiagnostics().filter((d) => d.code === 'lifecycle-failure')).toEqual([]);
   } finally {
     await host.dispose();
     clearMocks();

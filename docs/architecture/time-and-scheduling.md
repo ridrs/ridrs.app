@@ -59,7 +59,7 @@ Every envelope has a global `seq` (publish order, from 1). Ids derive from the h
 - derived events: `<runId>:<source>:<logical time>:<k>`, `k` counting that source's envelopes in that millisecond;
 - `ctx.ids.next()` (e.g. session ids): `<runId>:<plugin>:<logical time>:<k>`.
 
-They are unique within a run and reproduce on replay whenever the stream itself does.
+They are unique within a run and reproduce on replay whenever the stream itself does. A full host restart appends the run number to the original run ID and resets the per-source counters. A plugin restart keeps the run ID. Inputs accepted before a plugin stops stay in the host queue. See [ADR 0259](../decisions/0259-plugin-lifetime-and-restarts.md).
 
 ## Enforcement
 

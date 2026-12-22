@@ -3,14 +3,10 @@
 import {
   definePlugin,
   drivetrainFreewheelCapability,
-  type PluginContext,
-  type TemporalSeriesWriter,
   trainerControlChangedEvent,
   trainerFreewheelChosenEvent,
   trainerTargetPowerEvent,
 } from '@ridrs/contracts';
-
-const writers = new WeakMap<PluginContext, TemporalSeriesWriter>();
 
 /**
  * The virtual freewheel's switch (ADR 0135). The rider's choice arrives as the input
@@ -23,18 +19,11 @@ const writers = new WeakMap<PluginContext, TemporalSeriesWriter>();
  */
 export default definePlugin({
   initialize(ctx) {
-    writers.set(
-      ctx,
-      ctx.temporal.writer(drivetrainFreewheelCapability, { strategy: 'hold', stale: 'never' }),
-    );
     ctx.capabilities.provide(drivetrainFreewheelCapability, { defaultEnabled: false });
   },
 
   start(ctx) {
-    const writer = writers.get(ctx);
-    if (!writer) {
-      return;
-    }
+    const writer = ctx.temporal.writer(drivetrainFreewheelCapability, { strategy: 'hold', stale: 'never' });
     let enabled = false;
     let erg = false;
     let trainerShifts = false;

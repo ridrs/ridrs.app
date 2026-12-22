@@ -99,7 +99,7 @@ export interface TemporalWriterOptions {
 
 /**
  * The temporal data layer as seen by one plugin. A series is identified by a capability: only
- * the plugin providing it may write (during `initialize`), readers need it in `requires`.
+ * the plugin providing it may write (during `initialize` or `start`), readers need it in `requires`.
  * Everything obtained here belongs to the plugin and is released when it stops.
  */
 export interface PluginTemporalContext {

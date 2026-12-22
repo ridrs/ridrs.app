@@ -86,7 +86,7 @@ export interface SpatialSeriesCapability<TPoint extends SpatialPoint> {
 
 /**
  * The spatial data layer as seen by one plugin. A series is identified by a capability: only the
- * plugin providing it may write (writers are created during `initialize`), readers need it in
+ * plugin providing it may write (writers are created during `initialize` or `start`), readers need it in
  * `requires`. Everything obtained here is released when the plugin stops.
  */
 export interface PluginSpatialContext {

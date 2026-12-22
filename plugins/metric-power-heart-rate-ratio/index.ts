@@ -22,7 +22,11 @@ const MIN_COVERAGE = 0.8;
 
 type Reading = MetricReading<typeof UNIT>;
 
-const readings = new WeakMap<PluginContext, { current: Reading }>();
+const readings = new WeakMap<PluginContext['instance'], { current: Reading }>();
+
+function empty(ctx: PluginContext): Reading {
+  return { status: 'unavailable', unit: UNIT, reason: 'no-source', since: ctx.clock.now() };
+}
 
 /** Why an input has no value at a time, as a metric reason. */
 function reasonOf(value: TemporalValue | undefined): MetricUnavailableReason {
@@ -39,25 +43,19 @@ function reasonOf(value: TemporalValue | undefined): MetricUnavailableReason {
  */
 export default definePlugin({
   initialize(ctx) {
-    const reading = {
-      current: {
-        status: 'unavailable',
-        unit: UNIT,
-        reason: 'no-source',
-        since: ctx.clock.now(),
-      } as Reading,
-    };
-    readings.set(ctx, reading);
+    const reading = {current: empty(ctx)};
+    readings.set(ctx.instance, reading);
     ctx.capabilities.provide(metricPowerHeartRateRatioCapability, {
       latest: () => reading.current,
     });
   },
 
   start(ctx) {
-    const reading = readings.get(ctx);
+    const reading = readings.get(ctx.instance);
     if (!reading) {
       throw new Error('ratio state is not initialized');
     }
+    reading.current = empty(ctx);
     const power = ctx.temporal.reader(metricPowerCapability);
     const heartRate = ctx.temporal.reader(metricHeartRateCapability);
     let published: Reading | undefined;

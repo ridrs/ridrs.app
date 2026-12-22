@@ -4,7 +4,6 @@ import {
   APP_CHANNEL_TYPES,
   type AppFiles,
   type CapabilityContract,
-  type Clock,
   type Diagnostic,
   type DiagnosticCode,
   type EventDefinition,
@@ -30,7 +29,6 @@ import {
   type StateDefinition,
   type StateView,
   storageAppFilesCapability,
-  type TaskId,
   type TimeSource,
   type UiRegistry,
   uiRegistryChangedEvent,
@@ -43,6 +41,7 @@ import { DiagnosticCollector } from './diagnostics.ts';
 import { type DiscoveredPlugin, discoverPlugins, type PluginSource } from './discovery.ts';
 import { EventBus } from './event-bus.ts';
 import { createSilentLogger } from './logger.ts';
+import { PluginRun } from './plugin-run.ts';
 import { resolveCapabilities } from './resolution.ts';
 import { type ServiceCallObserver, ServiceRegistry } from './service-registry.ts';
 import { createPluginSettings } from './settings-service.ts';
@@ -100,8 +99,9 @@ interface ManagedPlugin {
   state: PluginState;
   context?: PluginContext;
   definition?: PluginDefinition;
-  abortController?: AbortController;
-  publishingAllowed: boolean;
+  readonly instance: PluginContext['instance'];
+  run?: PluginRun;
+  starting?: boolean;
   /** Whether the plugin source can deliver `ui.client`; checked whenever the plugin starts. */
   clientAvailable: boolean;
 }
@@ -132,7 +132,9 @@ export class PluginHost {
   private readonly sources: readonly PluginSource[];
   private readonly disabledPlugins: Set<string>;
   private readonly clock: TurnClock;
-  private readonly runId: string;
+  private readonly firstRunId: string;
+  private runId: string;
+  private runs = 0;
   private readonly replayMode: boolean;
   private readonly continuing: { readonly file: string } | undefined;
   /** While a continuing host is held: the plugins' inputs, in order of arrival. */
@@ -140,8 +142,6 @@ export class PluginHost {
   /** Lifecycle hooks run outside the turn queue; publishing is allowed while one runs. */
   private lifecycleDepth = 0;
   private inputSeq = 0;
-  /** Tasks each plugin scheduled, cancelled when it stops. */
-  private readonly pluginTasks = new Map<string, Set<TaskId>>();
   /** Per plugin: the logical time of its last id and how many it took then. */
   private readonly idCounters = new Map<string, { at: number; count: number }>();
   private readonly logger: PluginLogger;
@@ -153,18 +153,20 @@ export class PluginHost {
   private readonly stateStore: StateStore;
   private readonly serviceRegistry: ServiceRegistry;
   private readonly plugins = new Map<string, ManagedPlugin>();
-  private readonly pluginSettings = new Map<string, PluginSettingsContext>();
+  /** Document paths include the plugin id. Order survives a restart and covers client writes. */
+  private readonly settingsWrites = new Map<string, Promise<void>>();
   private dependencyGraph?: DepGraph<string>;
   private startOrder: string[] = [];
-  private initializedOrder: string[] = [];
+  private readonly initializedOrder: string[] = [];
   private discoveredOnce = false;
   private running = false;
+  private startingHost?: Promise<void>;
   private readonly eventDefinitions = new Map<string, EventDefinition>();
   private uiRegistry: UiRegistry = EMPTY_UI_REGISTRY;
   private readonly reportedUiProblems = new Set<string>();
   private readonly platform: HostPlatform;
   private readonly settingsFiles: AppFiles | undefined;
-  private readonly hostObservations = new Map<string, Set<EventSubscription>>();
+  private disposed = false;
 
   constructor(options: PluginHostOptions) {
     this.sources = options.sources;
@@ -181,7 +183,8 @@ export class PluginHost {
           timers: options.timers,
           heldAt: options.continueFrom?.start,
         });
-    this.runId = options.replay?.runId ?? options.continueFrom?.runId ?? randomRunId();
+    this.firstRunId = options.replay?.runId ?? options.continueFrom?.runId ?? randomRunId();
+    this.runId = this.firstRunId;
     this.clock.onError = (error, turn) => {
       const reason = error instanceof Error ? error.message : String(error);
       this.diagnostics.report({
@@ -202,7 +205,7 @@ export class PluginHost {
       diagnostics: this.diagnostics,
       canPluginPublish: (pluginId) => {
         const managed = this.plugins.get(pluginId);
-        return Boolean(managed?.publishingAllowed && managed.state === 'started');
+        return managed?.state === 'started';
       },
       inTurn: () => this.inTurn(),
       outsideTurn: (source, event, payload) => {
@@ -367,45 +370,6 @@ export class PluginHost {
     }
   }
 
-  /** `ctx.clock`: the host clock, with the plugin's tasks owned by its context. */
-  private createPluginClock(pluginId: string): Clock {
-    const owned = (): Set<TaskId> => {
-      let tasks = this.pluginTasks.get(pluginId);
-      if (!tasks) {
-        tasks = new Set();
-        this.pluginTasks.set(pluginId, tasks);
-      }
-      return tasks;
-    };
-    return Object.freeze({
-      now: () => this.clock.now(),
-      scheduleAt: (timestamp: number, callback: () => void): TaskId => {
-        const id: TaskId = this.clock.scheduleAt(timestamp, () => {
-          owned().delete(id);
-          callback();
-        });
-        owned().add(id);
-        return id;
-      },
-      scheduleEvery: (interval: number, callback: () => void): TaskId => {
-        const id = this.clock.scheduleEvery(interval, callback);
-        owned().add(id);
-        return id;
-      },
-      cancel: (taskId: TaskId): void => {
-        owned().delete(taskId);
-        this.clock.cancel(taskId);
-      },
-    });
-  }
-
-  private releasePluginTasks(pluginId: string): void {
-    for (const id of this.pluginTasks.get(pluginId) ?? []) {
-      this.clock.cancel(id);
-    }
-    this.pluginTasks.delete(pluginId);
-  }
-
   /** Bus subscription owned by the composition root; it outlives plugin stops. */
   subscribeEvent<TPayload, TType extends string>(
     owner: string,
@@ -488,28 +452,28 @@ export class PluginHost {
    */
   getClientSettings(pluginId: string): PluginSettingsContext {
     const managed = this.plugins.get(pluginId);
-    if (managed?.state !== 'started' || managed.discovered.manifest.ui?.client === undefined) {
+    if (
+      managed?.state !== 'started' ||
+      !managed.context ||
+      managed.discovered.manifest.ui?.client === undefined
+    ) {
       throw new Error(`Plugin "${pluginId}" has no client module in the UI registry`);
     }
-    return this.settingsOf(managed.discovered.manifest);
+    return managed.context.settings;
   }
 
-  /** One settings access per plugin, so its writes keep one order from wherever they come. */
-  private settingsOf(manifest: Readonly<PluginManifest>): PluginSettingsContext {
-    let settings = this.pluginSettings.get(manifest.id);
-    if (!settings) {
-      settings = createPluginSettings(
-        manifest,
-        () =>
-          this.settingsFiles ??
-          (this.capabilityRegistry.providersOf(storageAppFilesCapability.id)[0]?.implementation as
-            | AppFiles
-            | undefined),
-        (diagnostic) => this.diagnostics.report(diagnostic),
-      );
-      this.pluginSettings.set(manifest.id, settings);
-    }
-    return settings;
+  private settingsOf(manifest: Readonly<PluginManifest>, run: PluginRun): PluginSettingsContext {
+    return createPluginSettings(
+      manifest,
+      () =>
+        this.settingsFiles ??
+        (this.capabilityRegistry.providersOf(storageAppFilesCapability.id)[0]?.implementation as
+          | AppFiles
+          | undefined),
+      (diagnostic) => this.diagnostics.report(diagnostic),
+      this.settingsWrites,
+      run.assertOpen,
+    );
   }
 
   /** Loads the client module of a plugin that is currently in the UI registry. */
@@ -523,14 +487,16 @@ export class PluginHost {
   }
 
   async discover(): Promise<readonly PluginManifest[]> {
+    // Once resolved, replacing the managed instances would orphan their contexts and providers.
+    if (this.dependencyGraph) return this.getKnownPlugins();
     const discoveredList = await discoverPlugins(this.sources, this.diagnostics);
     this.plugins.clear();
-    this.pluginSettings.clear();
+    this.settingsWrites.clear();
     for (const item of discoveredList) {
       this.plugins.set(item.manifest.id, {
         discovered: item,
         state: 'discovered',
-        publishingAllowed: false,
+        instance: Object.freeze({ pluginId: item.manifest.id }),
         clientAvailable: false,
       });
     }
@@ -539,10 +505,22 @@ export class PluginHost {
   }
 
   start(): Promise<void> {
-    return this.lifecycle(() => this.startHosted());
+    this.startingHost ??= this.lifecycle(() => this.startHosted()).finally(() => {
+      this.startingHost = undefined;
+    });
+    return this.startingHost;
   }
 
   private async startHosted(): Promise<void> {
+    if (this.disposed || this.running) return;
+    this.runs += 1;
+    // A recorder sees only this run. Replaying a same-millisecond restart must count
+    // from its first envelope, without recycling any earlier id.
+    if (this.runs > 1) {
+      this.runId = `${this.firstRunId}-${this.runs}`;
+      this.eventBus.beginRun(this.runId);
+      this.idCounters.clear();
+    }
     if (!this.discoveredOnce) {
       await this.discover();
     }
@@ -563,7 +541,6 @@ export class PluginHost {
 
     this.dependencyGraph = resolution.dependencyGraph;
     this.startOrder = [...resolution.startOrder];
-    this.initializedOrder = [];
 
     for (const blockedId of resolution.blockedPlugins) {
       const managed = this.plugins.get(blockedId);
@@ -589,15 +566,12 @@ export class PluginHost {
         continue;
       }
 
-      const abortController = new AbortController();
-      managed.abortController = abortController;
       managed.definition = definition;
-      managed.context = this.createPluginContext(managed, abortController.signal);
+      const context = this.openRun(managed);
 
       try {
-        await definition.initialize?.(managed.context);
+        await definition.initialize?.(context);
       } catch (error) {
-        abortController.abort();
         if (error instanceof RidrsError && error.code === 'undeclared-capability') {
           this.diagnostics.report({
             code: 'undeclared-capability',
@@ -605,21 +579,8 @@ export class PluginHost {
             message: error.message,
           });
         } else {
-          const reason = error instanceof Error ? error.message : String(error);
-          this.diagnostics.report({
-            code: 'lifecycle-failure',
-            pluginId,
-            message: `Plugin "${pluginId}" failed in "initialize" hook: ${reason}`,
-            details: { hook: 'initialize' },
-          });
+          this.reportFailure(pluginId, 'initialize', error);
         }
-        this.capabilityRegistry.removeProvidersForPlugin(pluginId);
-        this.eventBus.removeSubscriptionsForPlugin(pluginId);
-        this.releaseHostObservations(pluginId);
-        this.releasePluginTasks(pluginId);
-        this.temporal.releasePlugin(pluginId);
-        this.spatial.releasePlugin(pluginId);
-        this.releaseAppChannels(pluginId);
         this.failPluginAndBlockDependents(pluginId);
         continue;
       }
@@ -629,20 +590,12 @@ export class PluginHost {
         (capId) => !this.capabilityRegistry.hasProvided(pluginId, capId),
       );
       if (missingProvided) {
-        abortController.abort();
         this.diagnostics.report({
           code: 'capability-not-provided',
           pluginId,
           message: `Plugin "${pluginId}" did not provide declared capability "${missingProvided}" during initialize`,
           details: { capability: missingProvided },
         });
-        this.capabilityRegistry.removeProvidersForPlugin(pluginId);
-        this.eventBus.removeSubscriptionsForPlugin(pluginId);
-        this.releaseHostObservations(pluginId);
-        this.releasePluginTasks(pluginId);
-        this.temporal.releasePlugin(pluginId);
-        this.spatial.releasePlugin(pluginId);
-        this.releaseAppChannels(pluginId);
         this.failPluginAndBlockDependents(pluginId);
         continue;
       }
@@ -651,39 +604,16 @@ export class PluginHost {
       this.initializedOrder.push(pluginId);
     }
 
-    // Start all initialized plugins in dependency order.
+    // Observers need their fresh subscriptions before the first plugin publishes.
+    for (const id of this.startOrder) {
+      const managed = this.plugins.get(id);
+      if (managed) await this.prepareRun(managed);
+    }
+
     const startedPlugins: string[] = [];
-    for (const pluginId of this.startOrder) {
-      const managed = this.plugins.get(pluginId);
-      if (managed?.state !== 'initialized' || !managed.context) {
-        continue;
-      }
-
-      managed.state = 'started';
-      managed.publishingAllowed = true;
-      managed.clientAvailable = await this.checkClient(managed);
-
-      try {
-        await managed.definition?.start?.(managed.context);
-        startedPlugins.push(pluginId);
-      } catch (error) {
-        managed.abortController?.abort();
-        managed.publishingAllowed = false;
-        const reason = error instanceof Error ? error.message : String(error);
-        this.diagnostics.report({
-          code: 'lifecycle-failure',
-          pluginId,
-          message: `Plugin "${pluginId}" failed in "start" hook: ${reason}`,
-          details: { hook: 'start' },
-        });
-        this.eventBus.removeSubscriptionsForPlugin(pluginId);
-        this.releaseHostObservations(pluginId);
-        this.releasePluginTasks(pluginId);
-        this.temporal.releasePlugin(pluginId);
-        this.spatial.releasePlugin(pluginId);
-        this.releaseAppChannels(pluginId);
-        this.failPluginAndBlockDependents(pluginId);
-      }
+    for (const id of this.startOrder) {
+      const managed = this.plugins.get(id);
+      if (managed && (await this.startSinglePlugin(managed))) startedPlugins.push(id);
     }
 
     this.running = true;
@@ -722,36 +652,69 @@ export class PluginHost {
 
   private async startPluginHosted(pluginId: string): Promise<void> {
     const managed = this.plugins.get(pluginId);
-    if (managed?.state !== 'stopped' || !managed.definition) {
-      return;
-    }
-    const abortController = new AbortController();
-    managed.abortController = abortController;
-    managed.context = this.createPluginContext(managed, abortController.signal);
-    managed.state = 'started';
-    managed.publishingAllowed = true;
-    managed.clientAvailable = await this.checkClient(managed);
-    try {
-      await managed.definition.start?.(managed.context);
-    } catch (error) {
-      abortController.abort();
-      managed.publishingAllowed = false;
-      const reason = error instanceof Error ? error.message : String(error);
-      this.diagnostics.report({
-        code: 'lifecycle-failure',
-        pluginId,
-        message: `Plugin "${pluginId}" failed in "start" hook: ${reason}`,
-        details: { hook: 'start' },
-      });
-      this.eventBus.removeSubscriptionsForPlugin(pluginId);
-      this.releaseHostObservations(pluginId);
-      this.releasePluginTasks(pluginId);
-      this.temporal.releasePlugin(pluginId);
-      this.spatial.releasePlugin(pluginId);
-      this.releaseAppChannels(pluginId);
-      this.failPluginAndBlockDependents(pluginId);
-    }
+    if (managed?.state !== 'stopped' || !this.running || this.disposed) return;
+    const unavailable = this.dependencyGraph?.dependenciesOf(pluginId).some((id) => {
+      const provider = this.plugins.get(id);
+      return provider?.state !== 'started' || provider.starting || provider.run?.signal.aborted;
+    });
+    if (unavailable) return;
+    await this.prepareRun(managed);
+    await this.startSinglePlugin(managed);
     this.refreshUiRegistry();
+  }
+
+  private openRun(managed: ManagedPlugin): PluginContext {
+    const run = new PluginRun(managed.discovered.manifest.id, this.clock);
+    managed.run = run;
+    managed.context = this.createPluginContext(managed, run);
+    return managed.context;
+  }
+
+  private async prepareRun(managed: ManagedPlugin): Promise<void> {
+    if (managed.state === 'stopped') {
+      this.openRun(managed);
+      managed.state = 'initialized';
+    }
+    if (managed.state !== 'initialized' || !managed.context || !managed.definition?.beforeStart)
+      return;
+    try {
+      await managed.definition.beforeStart(managed.context);
+    } catch (error) {
+      const id = managed.discovered.manifest.id;
+      this.reportFailure(id, 'beforeStart', error);
+      this.failPluginAndBlockDependents(id);
+    }
+  }
+
+  private async startSinglePlugin(managed: ManagedPlugin): Promise<boolean> {
+    if (managed.state !== 'initialized' || !managed.context) return false;
+    const pluginId = managed.discovered.manifest.id;
+    const context = managed.context;
+    managed.state = 'started';
+    managed.starting = true;
+    try {
+      managed.clientAvailable = await this.checkClient(managed);
+      if (context.signal.aborted) return false;
+      await managed.definition?.start?.(context);
+      return !context.signal.aborted;
+    } catch (error) {
+      if (context.signal.aborted) return false;
+      this.reportFailure(pluginId, 'start', error);
+      this.failPluginAndBlockDependents(pluginId);
+      return false;
+    } finally {
+      if (managed.context === context) managed.starting = false;
+    }
+  }
+
+  private reportFailure(pluginId: string, hook: string, error: unknown): void {
+    const reason = error instanceof Error ? error.message : String(error);
+    this.diagnostics.report({
+      code: 'lifecycle-failure',
+      pluginId,
+      message: `Plugin "${pluginId}" failed in "${hook}" hook: ${reason}`,
+      details: { hook },
+    });
   }
 
   stop(): Promise<void> {
@@ -773,6 +736,8 @@ export class PluginHost {
   }
 
   private async disposeHosted(): Promise<void> {
+    if (this.disposed) return;
+    this.disposed = true;
     if (this.running || [...this.plugins.values()].some((p) => p.state === 'started')) {
       await this.stop();
     }
@@ -790,22 +755,11 @@ export class PluginHost {
           managed.state = 'disposed';
         }
       } catch (error) {
-        const reason = error instanceof Error ? error.message : String(error);
-        this.diagnostics.report({
-          code: 'lifecycle-failure',
-          pluginId,
-          message: `Plugin "${pluginId}" failed in "dispose" hook: ${reason}`,
-          details: { hook: 'dispose' },
-        });
+        this.reportFailure(pluginId, 'dispose', error);
         managed.state = 'failed';
       } finally {
+        this.releaseRun(managed);
         this.capabilityRegistry.removeProvidersForPlugin(pluginId);
-        this.eventBus.removeSubscriptionsForPlugin(pluginId);
-        this.releaseHostObservations(pluginId);
-        this.releasePluginTasks(pluginId);
-        this.temporal.releasePlugin(pluginId);
-        this.spatial.releasePlugin(pluginId);
-        this.releaseAppChannels(pluginId);
       }
     }
     if (this.clock instanceof LiveClock) {
@@ -857,38 +811,32 @@ export class PluginHost {
 
   private async stopSinglePlugin(pluginId: string): Promise<void> {
     const managed = this.plugins.get(pluginId);
-    if (managed?.state !== 'started' || !managed.context) {
-      return;
-    }
-
-    managed.abortController?.abort();
-    try {
-      await managed.definition?.stop?.(managed.context);
-      managed.state = 'stopped';
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-      this.diagnostics.report({
-        code: 'lifecycle-failure',
-        pluginId,
-        message: `Plugin "${pluginId}" failed in "stop" hook: ${reason}`,
-        details: { hook: 'stop' },
-      });
-      managed.state = 'failed';
-    } finally {
-      managed.publishingAllowed = false;
-      this.eventBus.removeSubscriptionsForPlugin(pluginId);
-      this.releaseHostObservations(pluginId);
-      this.releasePluginTasks(pluginId);
-      this.temporal.releasePlugin(pluginId);
-      this.spatial.releasePlugin(pluginId);
-      this.releaseAppChannels(pluginId);
-    }
+    if (managed?.state !== 'started' || !managed.context || !managed.run) return;
+    const context = managed.context;
+    return managed.run.stop(async () => {
+      try {
+        await managed.definition?.stop?.(context);
+        managed.state = 'stopped';
+      } catch (error) {
+        this.reportFailure(pluginId, 'stop', error);
+        managed.state = 'failed';
+        this.capabilityRegistry.removeProvidersForPlugin(pluginId);
+      } finally {
+        this.releaseRun(managed);
+      }
+    });
   }
 
-  /** A stopped plugin's app state keys go, and so do its watches and services (ADR 0068). */
-  private releaseAppChannels(pluginId: string): void {
-    this.stateStore.releasePlugin(pluginId);
+  private releaseRun(managed: ManagedPlugin): void {
+    if (!managed.run) return;
+    const pluginId = managed.discovered.manifest.id;
+    managed.run.release();
+    managed.run = undefined;
+    this.eventBus.removeSubscriptionsForPlugin(pluginId);
+    this.temporal.releasePlugin(pluginId);
+    this.spatial.releasePlugin(pluginId);
     this.serviceRegistry.releasePlugin(pluginId);
+    this.stateStore.releasePlugin(pluginId);
   }
 
   /** The current entries of an app state topic (composition roots, tests). */
@@ -938,7 +886,10 @@ export class PluginHost {
   }
 
   /** `ctx.state` and `ctx.services`: input-side types only, as the manifest declares. */
-  private createAppChannels(managed: ManagedPlugin): Pick<PluginContext, 'state' | 'services'> {
+  private createAppChannels(
+    managed: ManagedPlugin,
+    run: PluginRun,
+  ): Pick<PluginContext, 'state' | 'services'> {
     const manifest = managed.discovered.manifest;
     const pluginId = manifest.id;
     const denied = (call: string): RidrsError | undefined =>
@@ -964,6 +915,7 @@ export class PluginHost {
     };
     // A stopped plugin's keys are gone; late work of it (a download) cannot bring them back.
     const assertStarted = (call: string, topicId: string): void => {
+      run.assertAttached();
       if (managed.state !== 'started') {
         throw new RidrsError(
           'plugin-not-active',
@@ -997,6 +949,7 @@ export class PluginHost {
         topic: StateDefinition<T>,
         listener: (view: StateView<T>) => void,
       ): EventSubscription => {
+        run.assertOpen();
         assertState('watch', topic.id, manifest.state?.watches ?? []);
         return this.stateStore.watch(
           pluginId,
@@ -1024,7 +977,8 @@ export class PluginHost {
         if (error) {
           throw error;
         }
-        this.serviceRegistry.provide(pluginId, service, handler);
+        run.assertOpen();
+        this.serviceRegistry.provide(pluginId, service, handler, run.assertOpen);
       },
       call: async <Req, Res>(service: ServiceDefinition<Req, Res>, request: Req): Promise<Res> => {
         const error =
@@ -1035,25 +989,34 @@ export class PluginHost {
         if (error) {
           throw error;
         }
-        return (await this.serviceRegistry.call(service.id, request, { pluginId })) as Res;
+        run.assertOpen();
+        return (await this.serviceRegistry.call(
+          service.id,
+          request,
+          { pluginId },
+          run.assertOpen,
+        )) as Res;
       },
     });
     return { state, services };
   }
 
-  private createPluginContext(managed: ManagedPlugin, signal: AbortSignal): PluginContext {
+  private createPluginContext(managed: ManagedPlugin, run: PluginRun): PluginContext {
     const manifest = managed.discovered.manifest;
+    const canAcquireWriter = () => managed.state === 'discovered' || managed.starting === true;
     return Object.freeze({
       manifest,
       logger: this.logger.child({ pluginId: manifest.id }),
-      clock: this.createPluginClock(manifest.id),
-      events: this.eventBus.createPluginEventsContext(manifest.id),
+      instance: managed.instance,
+      clock: run.clock,
+      events: this.eventBus.createPluginEventsContext(manifest.id, run),
       inputs: Object.freeze({
         accept: <TPayload, TType extends string>(
           event: EventDefinition<TPayload, TType>,
           payload: TPayload,
         ): void => {
-          if (!(managed.publishingAllowed && managed.state === 'started')) {
+          run.assertAttached();
+          if (managed.state !== 'started') {
             throw new RidrsError(
               'plugin-not-active',
               `Plugin "${manifest.id}" cannot accept input "${event.id}" because it is not started`,
@@ -1063,22 +1026,32 @@ export class PluginHost {
           this.acceptInput(manifest.id, event, payload, true);
         },
       }),
-      ids: Object.freeze({ next: () => this.nextId(manifest.id) }),
-      capabilities: this.capabilityRegistry.createPluginCapabilitiesContext(manifest),
-      // Writers are handed out while the plugin initializes; its state is still 'discovered'.
+      ids: Object.freeze({
+        next: () => {
+          run.assertOpen();
+          return this.nextId(manifest.id);
+        },
+      }),
+      capabilities: this.capabilityRegistry.createPluginCapabilitiesContext(manifest, () => {
+        run.assertOpen();
+        if (managed.state !== 'discovered')
+          throw new RidrsError(
+            'undeclared-capability',
+            'Capabilities must be provided during initialize',
+            { pluginId: manifest.id },
+          );
+      }),
       temporal: this.temporal.createPluginTemporalContext(
         manifest,
-        () => managed.state === 'discovered',
+        canAcquireWriter,
+        run.assertOpen,
       ),
-      spatial: this.spatial.createPluginSpatialContext(
-        manifest,
-        () => managed.state === 'discovered',
-      ),
-      signal,
+      spatial: this.spatial.createPluginSpatialContext(manifest, canAcquireWriter, run.assertOpen),
+      signal: run.signal,
       ui: Object.freeze({ registry: () => this.uiRegistry }),
-      host: this.createHostAccess(managed),
-      settings: this.settingsOf(manifest),
-      ...this.createAppChannels(managed),
+      host: this.createHostAccess(managed, run),
+      settings: this.settingsOf(manifest, run),
+      ...this.createAppChannels(managed, run),
       reportDiagnostic: (
         code: DiagnosticCode,
         message: string,
@@ -1095,7 +1068,7 @@ export class PluginHost {
   }
 
   /** `ctx.host`, enforcing the manifest permission `observe-host` on every call. */
-  private createHostAccess(managed: ManagedPlugin): PluginContext['host'] {
+  private createHostAccess(managed: ManagedPlugin, run: PluginRun): PluginContext['host'] {
     const manifest = managed.discovered.manifest;
     const assertPermitted = (call: string): void => {
       if (!manifest.permissions?.includes('observe-host')) {
@@ -1109,30 +1082,14 @@ export class PluginHost {
     return Object.freeze({
       observe: (observer: HostObserver): EventSubscription => {
         assertPermitted('observe');
-        const subscription = this.observe(manifest.id, observer);
-        const owned = this.hostObservations.get(manifest.id) ?? new Set<EventSubscription>();
-        owned.add(subscription);
-        this.hostObservations.set(manifest.id, owned);
-        return {
-          unsubscribe: () => {
-            owned.delete(subscription);
-            subscription.unsubscribe();
-          },
-        };
+        run.assertOpen();
+        return run.observe(this.observe(manifest.id, observer));
       },
       describe: (): HostDescription => {
         assertPermitted('describe');
         return this.describe();
       },
     });
-  }
-
-  /** Observations end with the plugin, like its subscriptions. */
-  private releaseHostObservations(pluginId: string): void {
-    for (const subscription of this.hostObservations.get(pluginId) ?? []) {
-      subscription.unsubscribe();
-    }
-    this.hostObservations.delete(pluginId);
   }
 
   private async loadPluginEntry(managed: ManagedPlugin): Promise<PluginDefinition | undefined> {
@@ -1204,26 +1161,18 @@ export class PluginHost {
   }
 
   private failPluginAndBlockDependents(pluginId: string): void {
-    const managed = this.plugins.get(pluginId);
-    if (managed) {
-      managed.state = 'failed';
-      managed.publishingAllowed = false;
-    }
-
+    // Dependents may already own resources from initialize. A failed provider never
+    // starts again, so remove its capabilities and those of blocked consumers too.
     const dependents = this.getTransitiveDependents(pluginId);
-    for (const depId of dependents) {
-      const depManaged = this.plugins.get(depId);
-      if (depManaged && depManaged.state !== 'failed') {
-        depManaged.state = 'blocked';
-        depManaged.publishingAllowed = false;
-        this.eventBus.removeSubscriptionsForPlugin(depId);
-        this.releaseHostObservations(depId);
-        this.releasePluginTasks(depId);
-        this.temporal.releasePlugin(depId);
-        this.spatial.releasePlugin(depId);
-        this.releaseAppChannels(depId);
-        this.logger.warn({ pluginId: depId, state: 'blocked' }, `Plugin "${depId}" is blocked`);
-      }
+    for (const id of [...this.startOrder].reverse()) {
+      if (id !== pluginId && !dependents.has(id)) continue;
+      const managed = this.plugins.get(id);
+      if (!managed || managed.state === 'failed') continue;
+      managed.state = id === pluginId ? 'failed' : 'blocked';
+      this.releaseRun(managed);
+      this.capabilityRegistry.removeProvidersForPlugin(id);
+      if (managed.state === 'blocked')
+        this.logger.warn({ pluginId: id, state: 'blocked' }, `Plugin "${id}" is blocked`);
     }
   }
 

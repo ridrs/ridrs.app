@@ -20,6 +20,11 @@ export interface ServiceCallRecord {
 
 export type ServiceCallObserver = (call: ServiceCallRecord) => void;
 
+interface Provider {
+  readonly handler: ServiceHandler<unknown, unknown>;
+  readonly check?: () => void;
+}
+
 export interface ServiceRegistryOptions {
   /** Where keyed services find the owner of `request.key`. */
   readonly store: StateStore;
@@ -39,7 +44,7 @@ function issuesOf(error: { issues: readonly { path: PropertyKey[]; message: stri
 export class ServiceRegistry {
   private readonly definitions = new Map<string, ServiceDefinition>();
   /** Service id -> plugin id -> handler. */
-  private readonly providers = new Map<string, Map<string, ServiceHandler<unknown, unknown>>>();
+  private readonly providers = new Map<string, Map<string, Provider>>();
   private readonly observers = new Set<ServiceCallObserver>();
 
   constructor(private readonly options: ServiceRegistryOptions) {}
@@ -58,6 +63,7 @@ export class ServiceRegistry {
     pluginId: string,
     service: ServiceDefinition<Req, Res>,
     handler: ServiceHandler<Req, Res>,
+    check?: () => void,
   ): void {
     const definition = this.definitions.get(service.id);
     if (!definition) {
@@ -65,7 +71,7 @@ export class ServiceRegistry {
         pluginId,
       });
     }
-    const providers = this.providers.get(service.id) ?? new Map();
+    const providers = this.providers.get(service.id) ?? new Map<string, Provider>();
     const other = [...providers.keys()].find((id) => id !== pluginId);
     if (!definition.keyedBy && other !== undefined) {
       throw new RidrsError(
@@ -74,7 +80,7 @@ export class ServiceRegistry {
         { pluginId },
       );
     }
-    providers.set(pluginId, handler as ServiceHandler<unknown, unknown>);
+    providers.set(pluginId, { handler: handler as ServiceHandler<unknown, unknown>, check });
     this.providers.set(service.id, providers);
   }
 
@@ -84,9 +90,14 @@ export class ServiceRegistry {
     return { unsubscribe: () => this.observers.delete(observer) };
   }
 
-  async call(serviceId: string, request: unknown, caller: ServiceCaller): Promise<unknown> {
+  async call(
+    serviceId: string,
+    request: unknown,
+    caller: ServiceCaller,
+    checkCaller?: () => void,
+  ): Promise<unknown> {
     try {
-      const response = await this.answer(serviceId, request, caller);
+      const response = await this.answer(serviceId, request, caller, checkCaller);
       this.tell({ service: serviceId, caller: caller.pluginId, request, response });
       return response;
     } catch (error) {
@@ -106,6 +117,7 @@ export class ServiceRegistry {
     serviceId: string,
     request: unknown,
     caller: ServiceCaller,
+    checkCaller?: () => void,
   ): Promise<unknown> {
     const definition = this.definitions.get(serviceId);
     if (!definition) {
@@ -118,7 +130,7 @@ export class ServiceRegistry {
         `Invalid request for "${serviceId}": ${issuesOf(parsed.error)}`,
       );
     }
-    const providers = this.providers.get(serviceId) ?? new Map();
+    const providers = this.providers.get(serviceId) ?? new Map<string, Provider>();
     let providerId: string | undefined;
     if (definition.keyedBy) {
       const key = (parsed.data as { key: string }).key;
@@ -132,8 +144,8 @@ export class ServiceRegistry {
     } else {
       providerId = [...providers.keys()][0];
     }
-    const handler = providerId === undefined ? undefined : providers.get(providerId);
-    if (!handler || providerId === undefined) {
+    const provider = providerId === undefined ? undefined : providers.get(providerId);
+    if (!provider || providerId === undefined) {
       throw new RidrsError(
         'service-unavailable',
         providerId === undefined
@@ -141,11 +153,21 @@ export class ServiceRegistry {
           : `Plugin "${providerId}" does not provide "${serviceId}"`,
       );
     }
+    const check = () => {
+      checkCaller?.();
+      provider.check?.();
+      if (providers.get(providerId) !== provider) {
+        throw new RidrsError('service-unavailable', `The provider of "${serviceId}" changed`);
+      }
+    };
+    check();
     // Never inside the caller, so never inside a turn.
     await Promise.resolve();
+    check();
     let response: unknown;
     try {
-      response = await handler(parsed.data, caller);
+      response = await provider.handler(parsed.data, caller);
+      check();
     } catch (error) {
       if (error instanceof RidrsError) {
         throw error;

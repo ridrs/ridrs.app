@@ -80,3 +80,78 @@ Feature: Plugin lifecycle
     Then the plugin "ghost" is in the state "failed"
     And the host reported an "entry-load-failure" problem for plugin "ghost"
     And the plugin "bystander" is in the state "started"
+
+  @same-host
+  Scenario: Two restarts keep both physics providers and a single listener each
+    Given the rider and bicycle physics have received masses of 72 and 10 kg
+    When both physics providers restart twice in the same host
+    And the next ride uses masses of 83 and 8 kg
+    Then the original physics providers report 83 and 8 kg with one listener each
+
+  @same-host
+  Scenario: A stopped plugin cannot register a service
+    Given a language plugin keeps its first context
+    When the plugin "language" is stopped
+    Then the old language context cannot register a service
+
+  @same-host
+  Scenario: A restart does not restore the rights of the old context
+    Given a language plugin keeps its first context
+    When the language plugin restarts in the same host
+    Then the old language context cannot change the new start
+    And the old language context cannot register a service
+
+  @same-host
+  Scenario: Stopping before the service microtask cancels the queued call
+    Given a language plugin keeps its first context
+    When a language change is requested just before the provider stops
+    Then the stopped handler never runs
+
+  @same-host
+  Scenario Outline: A failed <hook> releases every registration
+    Given a language plugin fails during "<hook>" after acquiring resources
+    When the host starts
+    Then the failed language plugin has no active resources
+
+    Examples:
+      | hook        |
+      | initialize  |
+      | beforeStart |
+      | start       |
+
+  @same-host
+  Scenario: A queued settings write belongs to one start
+    Given a language plugin keeps its first context
+    When the language plugin stops before its settings write runs
+    Then only the restarted language plugin can save its settings
+
+  @same-host
+  Scenario: A restarted metric and terrain source write fresh series
+    Given the power metric and terrain source are running
+    When both data sources restart in the same host
+    Then a different trainer supplies 230 watts and the terrain rises by 5 percent
+
+  @same-host
+  Scenario: Overlapping stops share one cleanup and leave unrelated plugins running
+    Given the plugins:
+      | id        | provides   | requires   |
+      | clock     | demo.clock |            |
+      | watch     |            | demo.clock |
+      | bystander |            |            |
+    And the "stop" hook of "watch" completes asynchronously
+    When the host starts
+    And two stops of "clock" overlap
+    Then the "stop" hooks were called in the order "watch, clock"
+    And the plugin "bystander" is in the state "started"
+
+  @same-host
+  Scenario: Concurrent starts of the host initialize providers only once
+    Given the plugins:
+      | id    | provides   | requires |
+      | clock | demo.clock |          |
+    And the "initialize" hook of "clock" completes asynchronously
+    When two starts of the same host overlap
+    Then the lifecycle hooks were called in this order:
+      | plugin | hook       |
+      | clock  | initialize |
+      | clock  | start      |

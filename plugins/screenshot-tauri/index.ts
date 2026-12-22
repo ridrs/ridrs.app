@@ -38,7 +38,7 @@ function nextFrame(): Promise<void> {
  * snapshot would fill with black.
  */
 export default definePlugin({
-  initialize(ctx) {
+  start(ctx) {
     const files = ctx.capabilities.get(storageAppFilesCapability);
     const take = createRideScreenshot({
       list: async () => (await files.list(RECORDINGS_DIRECTORY)).map((entry) => entry.path),

@@ -77,7 +77,8 @@ export class TemporalService {
 
   createPluginTemporalContext(
     manifest: Readonly<PluginManifest>,
-    isInitializing: () => boolean,
+    canAcquireWriter: () => boolean,
+    assertOpen: () => void,
   ): PluginTemporalContext {
     const pluginId = manifest.id;
     const issuedReaders = new WeakSet<TemporalSeriesReader>();
@@ -98,10 +99,11 @@ export class TemporalService {
         capability: CapabilityContract<unknown, CapabilityCardinality>,
         options: TemporalWriterOptions,
       ): TemporalSeriesWriter => {
-        if (!manifest.provides.includes(capability.id) || !isInitializing()) {
+        assertOpen();
+        if (!manifest.provides.includes(capability.id) || !canAcquireWriter()) {
           throw new RidrsError(
             'undeclared-capability',
-            `Plugin "${pluginId}" may write the series "${capability.id}" only for a capability it provides, during initialize`,
+            `Plugin "${pluginId}" may write the series "${capability.id}" only for a capability it provides, during initialize or start`,
             { pluginId },
           );
         }
@@ -120,7 +122,7 @@ export class TemporalService {
           handlers: new Set(),
         };
         this.series.set(capability.id, managed);
-        return this.createWriter(managed);
+        return this.createWriter(managed, assertOpen);
       },
 
       reader: (capability: CapabilityContract<unknown, CapabilityCardinality>) => {
@@ -135,7 +137,7 @@ export class TemporalService {
             { pluginId },
           );
         }
-        const reader = this.createReader(capability.id, pluginId);
+        const reader = this.createReader(capability.id, pluginId, assertOpen);
         issuedReaders.add(reader);
         return reader;
       },
@@ -144,6 +146,7 @@ export class TemporalService {
         readers: readonly TemporalSeriesReader[],
         handle: (snapshot: TemporalSnapshot) => void,
       ): (() => void) => {
+        assertOpen();
         const combination: Combination = {
           pluginId,
           seriesIds: seriesIdsOf(readers),
@@ -174,15 +177,14 @@ export class TemporalService {
       }
       if (managed.owner === pluginId) {
         this.cancelDeadline(managed);
-        managed.series.reset();
-        managed.freshness = 'none';
-        managed.lastLateReportAt = undefined;
+        this.series.delete(managed.id);
       }
     }
   }
 
-  private createWriter(managed: ManagedSeries): TemporalSeriesWriter {
+  private createWriter(managed: ManagedSeries, assertOpen: () => void): TemporalSeriesWriter {
     const ensureActive = (action: string): void => {
+      assertOpen();
       if (!this.mayWrite()) {
         throw new RidrsError(
           'outside-turn',
@@ -226,7 +228,11 @@ export class TemporalService {
     });
   }
 
-  private createReader(seriesId: string, pluginId: string): TemporalSeriesReader {
+  private createReader(
+    seriesId: string,
+    pluginId: string,
+    assertOpen: () => void,
+  ): TemporalSeriesReader {
     const series = () => this.series.get(seriesId)?.series;
     return Object.freeze({
       series: seriesId,
@@ -243,6 +249,7 @@ export class TemporalService {
       nextExpectedAt: () => series()?.nextExpectedAt,
       historySize: () => series()?.historySize ?? 0,
       onFreshnessChange: (handle: (freshness: Freshness, at: number) => void) => {
+        assertOpen();
         const managed = this.series.get(seriesId);
         if (!managed) {
           return () => undefined;
