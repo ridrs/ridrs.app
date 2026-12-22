@@ -19,6 +19,7 @@
           "main/top-bar",
           "main/backdrop",
           "main/action",
+          "main/notification",
           "main/overlay",
           "main/tile"
         ]

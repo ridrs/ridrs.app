@@ -186,6 +186,40 @@ export function DialogFooter({ start, children, className, ...rest }: DialogFoot
   );
 }
 
+export interface NoticeProps {
+  /** What happened, in one sentence. */
+  readonly title: string;
+  /** The facts that help to decide. */
+  readonly detail?: ReactNode;
+  /** The name of the ✕, which puts the notice off. */
+  readonly dismiss: string;
+  readonly onDismiss: () => void;
+  /** The actions, the main one first. */
+  readonly children: ReactNode;
+}
+
+/**
+ * A notification at the bottom of the page (ADR 0268): what happened, what to do about it, and the
+ * ✕ last, so the arrows reach the actions first. It has no timer: it asks for a decision.
+ */
+export function Notice({ title, detail, dismiss, onDismiss, children }: NoticeProps) {
+  return (
+    <section className="pv-notice" aria-label={title} data-testid="notice">
+      <div className="pv-notice-text" role="status">
+        <strong>{title}</strong>
+        {detail ? <span> {detail}</span> : null}
+      </div>
+      <div className="pv-notice-actions">{children}</div>
+      <button
+        type="button"
+        className="pv-notice-dismiss"
+        aria-label={dismiss}
+        onClick={onDismiss}
+      />
+    </section>
+  );
+}
+
 export interface DurationStepperProps {
   /** Its name, e.g. "Duration". */
   readonly label: string;

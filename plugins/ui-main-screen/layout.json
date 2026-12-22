@@ -6,12 +6,12 @@
   "actions": ["ui-devices/status", "ui-settings/settings", "ui-garage/garage", "ui-area-me/profile"],
   "mobileActions": ["ui-devices/status", "ui-garage/garage", "ui-area-me/profile", "ui-settings/settings"],
   "tiles": [
-    { "contribution": "ui-ride-recovery/interrupted-ride", "columns": { "wide": 12 } },
     { "contribution": "ui-next-ride/next-ride", "columns": { "wide": 5, "medium": 8 } },
     { "contribution": "ui-area-ride/routes", "columns": { "wide": 12 } }
   ],
   "screens": ["ride", "training", "briefing", "trash", "jobs"],
   "modals": ["briefing"],
   "dialogs": ["setup", "settings", "settings-connections", "garage", "me", "workout-import"],
+  "notifications": ["ui-ride-recovery/interrupted-ride"],
   "overlays": ["ui-file-drop/drop-layer"]
 }

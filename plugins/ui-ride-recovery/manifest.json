@@ -14,7 +14,7 @@
     "contributions": [
       {
         "id": "interrupted-ride",
-        "extensionPoint": "main/tile",
+        "extensionPoint": "main/notification",
         "export": "InterruptedRide"
       }
     ],

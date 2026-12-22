@@ -21,8 +21,8 @@ apps/native  (one process: the Tauri WebView)
    │     ├─ main/backdrop ◄─ ui-main-top-bar      route picture or daily landscape (ADR 0199)
    │     ├─ main/top-bar  ◄─ ui-main-top-bar      "Good evening"
    │     ├─ main/action   ◄─ ui-devices (status), ui-settings, ui-garage, ui-area-me (profile)
-   │     ├─ main/tile     ◄─ ui-ride-recovery     [Continue ride] [Finish ride] for an interrupted ride (ADR 0057)
-   │                      ◄─ ui-devices           one row per kind, [All devices]
+   │     ├─ main/notification ◄─ ui-ride-recovery  bottom, over the page: an interrupted ride (ADR 0057, ADR 0268)
+   │     ├─ main/tile     ◄─ ui-devices           one row per kind, [All devices]
    │                      ◄─ ui-area-ride         the routes; a route's [Go] starts a free ride (ADR 0125)
    │                      ◄─ ui-next-ride         the next ride: the plan's workout of now, a route (ADR 0123)
    │     └─ content area  screens ride, training, me, settings, setup (layout.json)

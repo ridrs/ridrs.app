@@ -72,6 +72,18 @@ Then(
   },
 );
 
+/** Every export of the client becomes a component that is mounted and shows nothing. */
+Given('the client of {string} draws nothing', function (this: RidrsWorld, id: string) {
+  const bridge = this.uiBridge;
+  assert.ok(bridge, 'Expected the UI bridge');
+  const load = bridge.loadModule.bind(bridge);
+  bridge.loadModule = async (pluginId) => {
+    const module = await load(pluginId);
+    if (pluginId !== id) return module;
+    return Object.fromEntries(Object.keys(module).map((name) => [name, () => () => {}]));
+  };
+});
+
 Then(
   'no contribution {string} is mounted',
   async function (this: RidrsWorld, contribution: string) {

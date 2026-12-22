@@ -68,10 +68,29 @@ export const KIT_CSS = `
 .pv-dialog-close { position: absolute; top: 16px; right: 16px; z-index: 1; width: var(--ridrs-control);
   height: var(--ridrs-control); padding: 0; border: 0; border-radius: 50%; box-shadow: var(--ridrs-edge);
   background: var(--ridrs-card-quiet); color: var(--ridrs-text); cursor: pointer; }
-.pv-dialog-close::before, .pv-dialog-close::after { content: ""; position: absolute; top: 50%; left: 50%;
-  width: 16px; height: 2px; border-radius: 1px; background: currentColor; }
-.pv-dialog-close::before { transform: translate(-50%, -50%) rotate(45deg); }
-.pv-dialog-close::after { transform: translate(-50%, -50%) rotate(-45deg); }
+:is(.pv-dialog-close, .pv-notice-dismiss)::before, :is(.pv-dialog-close, .pv-notice-dismiss)::after { content: "";
+  position: absolute; top: 50%; left: 50%; width: 16px; height: 2px; border-radius: 1px; background: currentColor; }
+:is(.pv-dialog-close, .pv-notice-dismiss)::before { transform: translate(-50%, -50%) rotate(45deg); }
+:is(.pv-dialog-close, .pv-notice-dismiss)::after { transform: translate(-50%, -50%) rotate(-45deg); }
+
+/* A notification over the page (ADR 0268): text, actions and the cross in one row; in a narrow window
+   the actions go under the text. */
+.pv-notice { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center;
+  gap: var(--ridrs-space-3) var(--ridrs-space-4); padding: var(--ridrs-space-4);
+  border-radius: var(--ridrs-radius-lg); background: var(--ridrs-card-quiet); color: var(--ridrs-text);
+  box-shadow: inset 0 0 0 1px var(--ridrs-warn), var(--ridrs-shadow);
+  font: var(--ridrs-size-body)/1.4 var(--ridrs-font-text); }
+.pv-notice-text > * { display: block; }
+.pv-notice-text strong { font-weight: 500; }
+.pv-notice-text span { color: var(--ridrs-text-muted); font-size: var(--ridrs-size-small);
+  font-variant-numeric: tabular-nums; }
+.pv-notice-actions { display: flex; flex-wrap: wrap; gap: var(--ridrs-space-2); }
+.pv-notice-dismiss { position: relative; width: var(--ridrs-control); height: var(--ridrs-control); padding: 0;
+  border: 0; border-radius: 50%; background: transparent; color: var(--ridrs-text-muted); cursor: pointer; }
+[data-breakpoint="compact"] .pv-notice { grid-template-columns: minmax(0, 1fr) auto; }
+[data-breakpoint="compact"] .pv-notice-dismiss { grid-area: 1 / 2; }
+[data-breakpoint="compact"] .pv-notice-actions { grid-column: 1 / -1; }
+[data-breakpoint="compact"] .pv-notice-actions > * { flex: 1; }
 
 .pv-dialog-content { --pv-inset-x: var(--ridrs-space-6); --pv-inset-top: 32px; --pv-inset-bottom: var(--ridrs-space-5);
   display: flex; flex-direction: column; gap: var(--ridrs-space-5); min-height: 100%;

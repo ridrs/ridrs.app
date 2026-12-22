@@ -121,7 +121,7 @@
   },
   "ui-ride-recovery": {
     "hex": 0,
-    "fontSize": 1,
+    "fontSize": 0,
     "radius": 0,
     "role": 0
   },

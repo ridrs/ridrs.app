@@ -242,5 +242,6 @@ How the decisions fit together, phase by phase and workstream by workstream: [ho
 | 0264 | [Avoid curved left accents on rounded boxes](0264-no-side-accents.md) | proposed |
 | 0265 | [Keep video junctions independent of the renderer](0265-route-identity-and-renderers.md) | proposed |
 | 0267 | [Own route rendering by session and native layers by window](0267-route-sessions-and-native-layers.md) | proposed |
+| 0268 | [Notifications at the bottom of the main screen](0268-notifications-at-the-bottom.md) | proposed |
 
 ★ The number is used twice; see above.

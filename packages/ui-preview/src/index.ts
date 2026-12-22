@@ -19,6 +19,8 @@ export {
   type DurationStepperProps,
   IconButton,
   type IconButtonProps,
+  Notice,
+  type NoticeProps,
 } from './kit.tsx';
 export { HUD_INSETS, KIT_CSS, topBarActionCss } from './kit-style.ts';
 export { canDrawMap, loadMapLibre, MAP_ATTRIBUTION, MAP_STYLE, type MapInstance } from './map.ts';

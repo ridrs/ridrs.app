@@ -32,8 +32,14 @@ Feature: The main screen's layout
       | ui-next-ride/next-ride | 5       |
       | ui-area-ride/routes    | 12      |
 
+  @notifications
   Scenario: A tile with nothing to show takes no space
-    Then the tile "ui-ride-recovery/interrupted-ride" is mounted but hidden
+    Given the client of "ui-next-ride" draws nothing
+    When I reload the UI
+    Then the tile "ui-next-ride/next-ride" is mounted but hidden
+    And the main screen shows the tiles:
+      | tile                | columns |
+      | ui-area-ride/routes | 12      |
 
   Scenario: A tile that the layout does not name is not shown
     Given the plugin directory "tests/fixtures/plugins/extra-tile" is added and its plugin "fixture-ui-extra-tile" is started

@@ -7,22 +7,18 @@ import {
   recordingFinishService,
   recordingRecoverableState,
 } from '@ridrs/contracts';
-import { buttonClass } from '@ridrs/ui-preview';
+import { Button, KIT_CSS, Notice } from '@ridrs/ui-preview';
 import { localizeNumber, type UiComponent, type UiContext } from '@ridrs/ui-sdk';
 import { useLanguage, useMessages } from '@ridrs/ui-sdk/react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { type Messages, messages } from './i18n/index.ts';
 
-const CSS = `
-.rr-card { display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
-  padding: 18px 24px; border: 0; border-radius: var(--ridrs-radius-lg); box-shadow: inset 0 0 0 1px var(--ridrs-warn);
-  background: var(--ridrs-card-quiet);
-  color: var(--ridrs-text); font: 500 14px var(--ridrs-font-text); }
-.rr-title { font-size: 18px; font-weight: 500; }
-.rr-facts { color: var(--ridrs-text-muted); }
-.rr-actions { display: flex; gap: 12px; }
-`;
+/**
+ * The rides put off with "Later", by session. It lives as long as the page, so it outlasts a change of
+ * screen and a ride; the next start of the app offers the ride again (ADR 0268).
+ */
+const putOff = new Set<string>();
 
 function facts(ride: RecoverableRide, text: Messages, language: Language): string {
   const minutes = Math.max(0, Math.round((ride.lastRecordAt - ride.startedAt) / 60_000));
@@ -31,8 +27,10 @@ function facts(ride: RecoverableRide, text: Messages, language: Language): strin
 }
 
 /**
- * The interrupted ride on offer (ADR 0057): Continue ride or Finish ride, Continue focused first,
- * so Enter continues. The composition root continues it; the recorder finishes it.
+ * The interrupted ride on offer (ADR 0057), as a notification (ADR 0268): Continue ride, Finish
+ * ride or Later. Continue has the focus after the start, so Enter continues; a rider who is already
+ * moving through the page keeps theirs. The composition root continues the ride; the recorder
+ * finishes it. Later leaves it as it is.
  */
 function InterruptedRideView({ ctx }: { readonly ctx: UiContext }) {
   const text = useMessages(ctx, messages);
@@ -45,7 +43,7 @@ function InterruptedRideView({ ctx }: { readonly ctx: UiContext }) {
   useLayoutEffect(
     () =>
       ctx.state.watch(recordingRecoverableState, ({ entries }) => {
-        setRide([...entries.values()][0]);
+        setRide([...entries.values()].find(({ sessionId }) => !putOff.has(sessionId)));
         setAsked(false);
       }),
     [ctx],
@@ -58,39 +56,41 @@ function InterruptedRideView({ ctx }: { readonly ctx: UiContext }) {
     });
   };
   useLayoutEffect(() => {
-    if (ride) {
-      continueButton.current?.focus();
-    }
+    const button = continueButton.current;
+    if (!ride || !button || button.closest('[inert]')) return;
+    const { activeElement, body } = button.ownerDocument;
+    if (!activeElement || activeElement === body) button.focus();
   }, [ride]);
 
   if (!ride) {
     return null;
   }
   return (
-    <section className="rr-card" aria-label={text.title}>
-      <style>{CSS}</style>
-      <div className="rr-title">{text.interrupted}</div>
-      <div className="rr-facts">{facts(ride, text, language)}</div>
-      <div className="rr-actions">
-        <button
-          ref={continueButton}
-          type="button"
-          className={buttonClass('primary')}
-          disabled={asked}
-          onClick={() => ask(() => ctx.call(recordingContinueService, { sessionId: ride.sessionId }))}
-        >
-          {text.continue}
-        </button>
-        <button
-          type="button"
-          className={buttonClass()}
-          disabled={asked}
-          onClick={() => ask(() => ctx.call(recordingFinishService, { key: ride.sessionId }))}
-        >
-          {text.finish}
-        </button>
-      </div>
-    </section>
+    <Notice
+      title={text.interrupted}
+      detail={facts(ride, text, language)}
+      dismiss={text.later}
+      onDismiss={() => {
+        putOff.add(ride.sessionId);
+        setRide(undefined);
+      }}
+    >
+      <style>{KIT_CSS}</style>
+      <Button
+        ref={continueButton}
+        variant="primary"
+        disabled={asked}
+        onClick={() => ask(() => ctx.call(recordingContinueService, { sessionId: ride.sessionId }))}
+      >
+        {text.continue}
+      </Button>
+      <Button
+        disabled={asked}
+        onClick={() => ask(() => ctx.call(recordingFinishService, { key: ride.sessionId }))}
+      >
+        {text.finish}
+      </Button>
+    </Notice>
   );
 }
 

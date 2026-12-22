@@ -37,6 +37,12 @@ describe('layoutSchema', () => {
     expect(twice.error?.issues[0]?.message).toBe('"a/b" is placed twice');
   });
 
+  it('places notifications in order, each once', () => {
+    expect(layoutSchema.parse({ version: 1, tiles: [] }).notifications).toEqual([]);
+    const twice = layoutSchema.safeParse({ version: 1, tiles: [], notifications: ['a/b', 'a/b'] });
+    expect(twice.error?.issues[0]?.message).toBe('"a/b" is placed twice');
+  });
+
   it('places global actions in order, each once', () => {
     expect(layoutSchema.parse({ version: 1, tiles: [] }).actions).toEqual([]);
     const twice = layoutSchema.safeParse({ version: 1, tiles: [], actions: ['a/b', 'a/b'] });

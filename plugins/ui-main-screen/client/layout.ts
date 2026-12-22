@@ -34,13 +34,16 @@ export const layoutSchema = z
     /** Those of `screens` that draw themselves as a dialog: the bar is out of reach behind them (ADR 0130). */
     modals: z.array(uiPathSchema).default([]),
     dialogs: z.array(uiPathSchema).default([]),
+    /** Cards at the bottom, over the page, that ask for the rider's decision, top one first (ADR 0268). */
+    notifications: z.array(contributionKey).default([]),
     /** Layers over everything the main screen shows, such as the one of dragged files (ADR 0093). */
     overlays: z.array(contributionKey).default([]),
   })
-  .superRefine(({ tiles, actions, mobileActions, screens, modals, dialogs, overlays }, issues) => {
+  .superRefine(({ tiles, actions, mobileActions, screens, modals, dialogs, notifications, overlays }, issues) => {
     for (const [field, keys] of [
       ['actions', actions],
       ['mobileActions', mobileActions ?? []],
+      ['notifications', notifications],
       ['overlays', overlays],
     ] as const) {
       keys.forEach((key, index) => {

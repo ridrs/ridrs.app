@@ -47,7 +47,15 @@ const CSS = `
 .ms-root[data-breakpoint="compact"] .ms-menu { flex-basis: 100%; }
 .ms-root[data-breakpoint="compact"] .ms-actions { margin-left: auto; }
 .ms-column { grid-area: main; position: relative; display: flex; flex-direction: column; min-width: 0;
-  min-height: 0; overflow: auto; }
+  min-height: 0; overflow: auto; padding-bottom: var(--ms-notifications, 0px);
+  scroll-padding-bottom: var(--ms-notifications, 0px); }
+/* The notifications (ADR 0268) lie over the page at its bottom: above the tiles, under the bar, the
+   briefing and the dialogs. In the page's row, so on the phone they end above the bottom bar. */
+.ms-notifications { grid-area: main; align-self: end; justify-self: center; z-index: 2; display: flex;
+  flex-direction: column; gap: var(--ridrs-space-2); width: min(720px, 100%); padding: 0 16px 16px;
+  pointer-events: none; }
+.ms-notifications:not(:has([data-contribution] > *)) { display: none; }
+.ms-notifications [data-contribution] > * { pointer-events: auto; }
 .ms-actions { flex: none; display: flex; gap: 10px; }
 .ms-head { position: relative; z-index: 1; padding: var(--ridrs-page-top) 40px 0; }
 /* The backdrop is the stage of the page: it lies behind the top bar and the first row of tiles, ends
@@ -180,6 +188,54 @@ function Action({ ctx, contribution }: { readonly ctx: UiContext; readonly contr
 function Overlay({ ctx, contribution }: { readonly ctx: UiContext; readonly contribution: string }) {
   const overlay = useSlot(ctx, 'main/overlay', contribution);
   return <div ref={overlay} data-overlay-slot={contribution} style={{ display: 'contents' }} />;
+}
+
+/** One notification of the layout: it shows nothing while it has nothing to say. */
+function Notification({ ctx, contribution }: { readonly ctx: UiContext; readonly contribution: string }) {
+  const notification = useSlot(ctx, 'main/notification', contribution);
+  return <div ref={notification} data-notification-slot={contribution} style={{ display: 'contents' }} />;
+}
+
+/**
+ * The notifications at the bottom of the page (ADR 0268). They lie over it, so the page gets as much
+ * room at its end as they are tall (`--ms-notifications`): its last tile can always be scrolled free.
+ */
+function Notifications({
+  ctx,
+  contributions,
+  inert,
+}: {
+  readonly ctx: UiContext;
+  readonly contributions: readonly string[];
+  readonly inert: boolean;
+}) {
+  const place = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const element = place.current;
+    const root = element?.parentElement;
+    if (!element || !root) return undefined;
+    const observer = new ResizeObserver(() =>
+      root.style.setProperty('--ms-notifications', `${element.offsetHeight}px`),
+    );
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty('--ms-notifications');
+    };
+  }, []);
+  return (
+    <div
+      ref={place}
+      className="ms-notifications"
+      data-testid="slot-main-notification"
+      inert={inert}
+      aria-hidden={inert || undefined}
+    >
+      {contributions.map((contribution) => (
+        <Notification key={contribution} ctx={ctx} contribution={contribution} />
+      ))}
+    </div>
+  );
 }
 
 /** The hero's height: a share of the window, within bounds, by the breakpoint. */
@@ -379,7 +435,7 @@ function MainScreenView({ ctx, layout, view, mobile }: { readonly mobile: boolea
   // Reading order is the keyboard's order (ADR 0045): the bar across the top with the menu and
   // the global actions (ADR 0120; the top bar holds nothing to focus), the backdrop (a picture and
   // its credits, nothing to focus), the top bar, then the tiles
-  // or the screen in the content area, then the dialog. The top bar and the tiles are unmounted
+  // or the screen in the content area, then the notifications over it, then the dialog. The top bar and the tiles are unmounted
   // while another screen is there; the bar stays.
   // Beneath a dialog the page is inert and hidden from assistive technology.
   return (
@@ -413,6 +469,7 @@ function MainScreenView({ ctx, layout, view, mobile }: { readonly mobile: boolea
         {framing ? null : <Home ctx={ctx} layout={layout} breakpoint={breakpoint} />}
         <div className="ms-outlet" data-testid="main-outlet" ref={outlet} hidden={!framing} />
       </div>
+      <Notifications ctx={ctx} contributions={layout.notifications} inert={open || modal || expanded} />
       <Dialog ctx={ctx} open={open} container={dialog} />
       {layout.overlays.map((overlay) => (
         <Overlay key={overlay} ctx={ctx} contribution={overlay} />
