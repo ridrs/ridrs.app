@@ -34,7 +34,7 @@ The pipeline (`rsm.pipeline`, Python, bundled into the app) works in steps ([HIS
 4. **A dense hidden Markov model over the road network.** Each step of the track is matched to OSM road edges. Heading, curvature and distance drive the costs, with priors for road class, hints and U-turns. This was the breakthrough of the research: fed with the video's own motion, it found the correct edges for 99.9 % of one route and 99.5 % of another.
 5. **Refinement.** Anchors at curves set per-segment scale factors, and an RTS smoother aligns the timing. A local pass adds the residential streets that the coarse search map lacks.
 6. **Decoys.** The same track is matched against deliberately wrong regions. A route that wins against its decoys is reported as *confident*; otherwise as *uncertain* or *no route*.
-7. **Elevation.** The heights come from regional elevation models (for example IGN RGE ALTI in France) with a robust road-height estimator, not from the noisy track.
+7. **Elevation.** The heights come from regional elevation models (for example IGN RGE ALTI in France) with a robust road-height estimator, and from the laser scanned road terrace where one is available. They do not come from the noisy track.
 
 The user can help where a video is hard:
 - a search frame;
@@ -78,7 +78,9 @@ See the [camera setup](../../apps/video2gpx/research/route-shape-matching/PIPELI
 
 ## Checking elevation
 
-Where [local Campania road axes](../../apps/video2gpx/docs/ELEVATION_STRATEGY.md#local-road-axes-in-campania) are installed, the elevation view shows where the calculation used them and marks short interpolations. The calculated grades and exported heights include this source. The 3D road axis is the preferred elevation reference where it is reliable. Video2GPX ignores road elevations on segments steeper than 20% in either direction and checks grades above 10% against the surrounding road. Where LiDAR supports a continuous correction, the tooltip shows “LiDAR · unplausible Achsensteigung”. GPX heights are for comparison only.
+Where laser terrain is available, the profile follows the [terrace the road lies on](../decisions/0279-video2gpx-terrace-profile.md). Bridges, tunnels and gaps in the laser data take their grade from the 3D road axis or the regular terrain model and join the measured heights without a step. The elevation view names the method at each position and shows the share of the terrace. Spanish routes keep the earlier method.
+
+Where [local Campania road axes](../../apps/video2gpx/docs/ELEVATION_STRATEGY.md#local-road-axes-in-campania) are installed, the elevation view shows where the calculation used them and marks short interpolations. The calculated grades and exported heights include this source. The 3D road axis supplies the grade where the laser terrain has a gap, and the heights where there is no laser terrain. Video2GPX ignores road elevations on segments steeper than 20% in either direction and checks grades above 10% against the surrounding road. Where LiDAR supports a continuous correction, the tooltip shows “LiDAR · unplausible Achsensteigung”. GPX heights are for comparison only.
 
 When [local terrain and structure data](../../apps/video2gpx/docs/ELEVATION_STRATEGY.md#checking-the-road-level) are available, Video2GPX checks the height of a connected road against nearby LiDAR samples. Toggle the road, terrain and anchor curves to compare them. Use “Jetzt prüfen” for the most consequential outstanding uncertainty. The tool highlights the conflict, zooms the charts and seeks the video. The confidence strip shows low, medium and high support. Where rotation data are available, “Videorotation” compares the expected grade change with two camera estimates. A disagreement can be flagged even when the original height is retained.
 

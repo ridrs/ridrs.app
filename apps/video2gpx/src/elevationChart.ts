@@ -286,7 +286,7 @@ export class ElevationChart {
       const p13 = d.z_p13[i];
       if (p13 !== null && Math.abs(p13 - p.z[i]) >= 0.5) out.push(`P13: ${de(p13, 0)} m (${p.z[i] - p13 >= 0 ? "+" : ""}${de(p.z[i] - p13, 1)} m)`);
       if (!used && e?.method[i] !== "underpass" && d.gap[i]) out.push("Tunnel oder Brücke (interpoliert)");
-      if (!used && d.filled[i]) out.push("Copernicus-Modell hier aufgefüllt");
+      if (!used && e?.method[i] !== "terrace" && d.filled[i]) out.push("Copernicus-Modell hier aufgefüllt");
     }
     return out;
   }

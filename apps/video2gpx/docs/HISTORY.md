@@ -78,6 +78,7 @@ The method has to be classical (no AI) and run locally.
 - [ ] Re-run Grimone, Rousset and Pontaix with the current pipeline (b5a5c92f5e2eeca7) to confirm there is no regression.
 - [ ] Roanne elevation is offset −8 m against Van Gestel; it is unclear which side is wrong (DEM or barometer). (Offsets do not affect the per-segment metrics of P17; IGN RGE ALTI now gives the absolute height in France.)
 - [x] Old profiles were not recomputed when the pipeline version changed: closed by P18 (`stale`, compared by code hash and source blocks).
+- [x] Heights from the LiDAR terrace (ADR 0279, 22 Dec 2026): in the pipeline, measured on 15 rides and Amalfi. Not yet run in the packaged app.
 - [ ] Elevation (P17, docs/ELEVATION_STRATEGY.md §7):
   - reference routes are missing for swissALTI3D, BEV Austria, South Tyrol, NRW and Bavaria (only download and plausibility were checked), and for a second Italian route;
   - fetchers for Slovenia, Trentino and the other open German Länder;

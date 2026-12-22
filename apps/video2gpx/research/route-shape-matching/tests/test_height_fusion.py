@@ -97,8 +97,8 @@ def test_lidar_without_axis_and_structure_guard(tmp_path, monkeypatch):
     assert lidar.NAME in st["sources_used"]
     np.testing.assert_allclose(z,72.)
     d = export.elevation_diag(diag,z,st)
-    assert d['strategy_share']['lidar'] == 1
-    assert d['evidence']['method'][40] == 'lidar'
+    assert d['strategy_share']['terrace'] == 1
+    assert d['evidence']['method'][40] == 'terrace'
     np.testing.assert_allclose(export.corrected_elevation(tmp_path,lat,lon,x,no,no)[0],z)
     np.testing.assert_allclose(export.corrected_elevation(tmp_path,lat,lon,x,no,~no)[0],80.)
 

@@ -303,6 +303,37 @@ Run the [adaptive scenarios](../tests/elevation/adaptive.feature) from `apps/vid
   - the Kartendaten page lists every source and its licence; Settings › About has a short line.
 - **Settings › Kartendaten › Höhendaten:** one row per source directory, with its size and a "Löschen" button.
 
+### LiDAR terrace
+
+Since 22 December 2026 the heights come from the terrace the road lies on wherever usable laser terrain covers it ([ADR 0279](../../../docs/decisions/0279-video2gpx-terrace-profile.md)). Everything above and the road axis below then supply only the shape inside gaps. The code is `rsm/pipeline/terrace.py`, called from `export.corrected_elevation`.
+
+1. Scan 5 m to either side of the road axis, one sample per metre every 5 m. Take the finest laser model first. Do not cross the middle between two arms of a hairpin.
+2. Trace one level strip through the scans with the method of the side roads (`world_streets.terrace_path`).
+3. Drop mapped bridges and tunnels with 15 m on both sides, pieces shorter than 25 m, and stations more than 4 m off a stiff fit through their surroundings.
+4. Fill the gaps with the shape of the regular profile, shifted to meet the terrace at both ends.
+5. Fit a robust spline with a stiffness of 35 m, then apply the 18 % limit.
+
+Mean absolute grade difference in percentage points. The 15 rides are barometric recordings in the Drôme and around Marburg. Amalfi is compared with Strava.
+
+| | Grade over | Before | Terrace |
+|---|---:|---:|---:|
+| 15 rides | 50 m | 0.62 | 0.52 |
+| 15 rides | 200 m | 0.39 | 0.31 |
+| Amalfi | 50 m | 0.93 | 0.68 |
+| Amalfi | 200 m | 0.35 | 0.25 |
+| Amalfi without the 3D road axis | 50 m | 1.54 | 0.77 |
+| Amalfi without the 3D road axis | 200 m | 1.17 | 0.34 |
+
+The 50 m grade improves on 14 of the 15 rides. Col de Pennes is slightly worse (0.77 against 0.75), with a terrace on 57 % of the road. The error of the total ascent stays about the same (2.7 against 2.3 %). Between 30 and 45 m the stiffness hardly changes these figures. It was chosen on the same rides. At 35 m a ramp of 4 m height and σ 60 m keeps 85 % of its height.
+
+Repeat the comparison with recorded rides whose laser blocks are cached:
+
+```sh
+PYTHONPATH=. python tools/compare_terrace_profile.py --dem-dir "$DEM_DIR" ride.gpx
+```
+
+From `apps/video2gpx`, run the [terrace scenarios](../tests/elevation/terrace.feature) with `../../node_modules/.bin/cucumber-js --import tests/elevation/terrace.steps.mjs tests/elevation/terrace.feature` and `PYTHON` set as above.
+
 ### Local road axes in Campania
 
 [Regione Campania DBGT](https://sit.regione.campania.it/carta-tecnica-regionale), survey 2020, edition 2024, CC BY 4.0. Use the municipal DBT_5K ZIPs. The converter reads the EL_STR_EL_STR_TRA_SG layer in ETRS89 / UTM 33N. It preserves Z, part boundaries and EL_STR_SED codes for ordinary roads, bridges and tunnels. Conversion uses pyogrio from requirements-osm.txt. The packaged sidecar needs no additional library.

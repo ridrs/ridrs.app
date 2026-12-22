@@ -321,7 +321,7 @@ def route_elevation(gpx: Path, dest: Path, dem_dir: Path, pbf: Path | None = Non
     z, z_raw, st = corrected_elevation(Path(dem_dir), glat, glon, grid, tunnel, bridge)
     rep["elevation"] = dict(final=figures(grid, z), copernicus_axis_raw=figures(grid, z_raw),
                             source=st.get("source"), attribution=st.get("attribution"), sources=st.get("sources"),
-                            **{k: st[k] for k in ("strategy_share", "source_share") if k in st})
+                            **{k: st[k] for k in ("strategy_share", "source_share", "terrace_share") if k in st})
     if np.isfinite(R["ele"]).all():
         s_in = arc(xy_in)
         if pbf is not None:

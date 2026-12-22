@@ -76,12 +76,16 @@ export function diag(): ElevationDiag | null {
   const robust = state.extras;
   const copW = ARCS.map((s, i) => round(robust ? (inRange(s, 285, 395) ? 0.04 : inRange(s, 600, 700) ? 0.12 + 0.1 * Math.abs(noise(i, 8)) : inRange(s, 1000, 1150) ? 0.15 : noise(i, 5) > 0.55 ? 0.1 : 0.75 + 0.2 * Math.abs(noise(i, 10))) : 0, 2));
   const dtmW = ARCS.map((s, i) => round(inRange(s, 285, 395) ? 0.9 : 0.93 + 0.07 * Math.abs(noise(i, 11)), 2));
+  // the laser terrace: everywhere but in the tunnel, where the regular profile gives the shape
+  const terrace = gap.map((v) => robust && !v);
   const wDtm = ARCS.map((s) => (robust ? round(Math.max(0, Math.min(1, inRange(s, 0, 40) ? s / 40 : 1)), 2) : 0));
-  const shDtm = ARCS.map((_, i) => (robust ? round(wDtm[i] * (0.78 + 0.1 * noise(i, 12)), 2) : 0));
+  const shDtm = ARCS.map((_, i) => (terrace[i] ? 1 : robust ? round(wDtm[i] * (0.78 + 0.1 * noise(i, 12)), 2) : 0));
   const src = [{ name: "copernicus", title: "Copernicus DEM GLO-30", colour: 0, z: cop.map((v) => round(v, 1)), w: robust ? copW : null, sh: shDtm.map((v) => round(1 - v, 2)) },
     ...(robust ? [{ name: "fr_rgealti", title: "IGN RGE ALTI (Frankreich)", colour: 1, z: dtm.map((v) => round(v, 1)), w: dtmW, sh: shDtm }] : [])];
-  return { version: 2, ds: DS, s0: 0, n: N, pipeline_hash: "0123456789abcdef", z_p13: p.map((v) => round(v, 1)), rug, filled, gap, w_dtm: wDtm, sources: src,
-    strategy_share: { robust: robust ? 0.97 : 0, p13: robust ? 0.03 : 1 }, source_share: robust ? { copernicus: 0.22, fr_rgealti: 0.78 } : { copernicus: 1 },
+  const evidence = robust ? { terrain: p.map((v) => round(v, 2)), method: terrace.map((v) => (v ? "terrace" : "terrain")), confidence: terrace.map(Number),
+    conflict: terrace.map(() => 0), lidar: dtm.map((v, i) => (terrace[i] ? round(v, 2) : null)), support: terrace.map(Number) } : undefined;
+  return { evidence, version: 2, ds: DS, s0: 0, n: N, pipeline_hash: "0123456789abcdef", z_p13: p.map((v) => round(v, 1)), rug, filled, gap, w_dtm: wDtm, sources: src,
+    strategy_share: robust ? { robust: 0.07, p13: 0, terrace: 0.93 } : { robust: 0, p13: 1 }, source_share: robust ? { copernicus: 0.02, fr_rgealti: 0.98 } : { copernicus: 1 },
     max_grade_pct: round(Math.max(...z.slice(10).map((v, i) => Math.abs(v - z[i]) / 50 * 100)), 1), ascent_p13_m: round(up13, 0), descent_p13_m: round(down13, 0), ascent_m: round(up, 0), descent_m: round(down, 0) };
 }
 

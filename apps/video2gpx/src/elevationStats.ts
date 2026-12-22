@@ -112,6 +112,8 @@ export function shareText(parts: { title: string; sh: number }[]): string {
 
 /** The mixture already includes the transition at the edge of local terrain coverage. */
 export function strategyText(weight: number, axis = 0, method = ""): string {
+  if (method === "terrace") return "LiDAR-Terrasse";
+  if (method === "axis_grade") return "Steigung der 3D-Straßenachse";
   if (method === "path") return "Verbundene 3D-Straßenachse";
   if (method === "underpass") return "Unterführung · LiDAR und Video";
   if (method === "lidar_grade") return "LiDAR · unplausible Achsensteigung";

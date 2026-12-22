@@ -456,7 +456,7 @@ function renderLegend() {
     for (const key of ["axis", "lidar", "terrain"] as const) {
       const target = key === "terrain" ? legendEl : comparisons;
       if (e[key]?.some(Number.isFinite)) target.append(item(key,
-        {axis:"3D-Achse vor Korrektur", lidar:"LiDAR-Ankerlinie", terrain:"Geländemodell"}[key],
+        {axis:"3D-Achse vor Korrektur", lidar:d.strategy_share.terrace ? "LiDAR-Terrasse" : "LiDAR-Ankerlinie", terrain:"Geländemodell"}[key],
         sw("line dash", "border-color:var(--c-src-" + evidenceColours[key] + ")")));
     }
     if (e.samples) legendEl.append(item("accepted", "LiDAR passend (±0,8 m)", sw("dot", colour(2))),
@@ -488,13 +488,18 @@ function renderFigures() {
   const dl = el("dl", { class: "elev-dl small" });
   const add = (k: string, v: string) => dl.append(el("dt", {}, k), el("dd", {}, v));
   const axis = d.strategy_share.axis ?? 0;
-  if (axis) add("Referenz · 3D-Straßenachse", `${de(axis * 100, 1)} % der Strecke einschließlich kurzer Interpolationen`);
+  const terrace = d.strategy_share.terrace ?? 0;
+  if (terrace) add("LiDAR-Terrasse", `Höhe und Steigung auf ${de(terrace * 100, 1)} % der Strecke`);
+  if (axis) {
+    if (terrace) add("3D-Straßenachse", `Steigung in LiDAR-Lücken auf ${de(axis * 100, 1)} % der Strecke`);
+    else add("Referenz · 3D-Straßenachse", `${de(axis * 100, 1)} % der Strecke einschließlich kurzer Interpolationen`);
+  }
   if (d.strategy_share.lidar) add("LiDAR-Ankerlinie", de(d.strategy_share.lidar * 100, 1) + " % der Strecke");
   add("Verfahren", `Mehrquellenmodell überwiegt auf ${de(d.strategy_share.robust * 100, 0)} %, P13 auf ${de(d.strategy_share.p13 * 100, 0)} %`);
   const src = d.sources.map((s) => `${s.title.replace(/ \(.*\)$/, "")} ${de((d.source_share[s.name] ?? 0) * 100, 0)} %`).join(", ");
   add("Anteil der Quellen", src);
   const diff = p.ascent_m - d.ascent_p13_m;
-  add("Vergleich mit P13", !axis && !d.strategy_share.lidar && d.strategy_share.robust < 0.005 ? "gleich (keine weiteren Quellen)" : `Anstieg ${diff >= 0 ? "+" : "−"}${de(Math.abs(diff), 0)} m gegenüber P13 (${de(d.ascent_p13_m, 0)} m)`);
+  add("Vergleich mit P13", !axis && !terrace && !d.strategy_share.lidar && d.strategy_share.robust < 0.005 ? "gleich (keine weiteren Quellen)" : `Anstieg ${diff >= 0 ? "+" : "−"}${de(Math.abs(diff), 0)} m gegenüber P13 (${de(d.ascent_p13_m, 0)} m)`);
   figBox.append(dl);
 }
 

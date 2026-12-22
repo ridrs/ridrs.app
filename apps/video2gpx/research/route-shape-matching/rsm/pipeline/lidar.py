@@ -12,7 +12,7 @@ from scipy.linalg import solveh_banded
 from scipy.ndimage import gaussian_filter1d
 
 NAME = "it_mase_dtm"
-SOURCE = dict(name=NAME, title="LiDAR-Ankerlinie (MASE PST DTM 2×2)", licence="MASE PST",
+SOURCE = dict(name=NAME, title="LiDAR-Geländemodell (MASE PST DTM 2×2)", licence="MASE PST",
               attribution="MASE, Portale del Servizio per il Territorio, DTM 2×2 derived from LiDAR, https://sim.mase.gov.it/pst/")
 BAD_CACHE = (OSError, EOFError, KeyError, TypeError, IndexError, ValueError, zipfile.BadZipFile)
 

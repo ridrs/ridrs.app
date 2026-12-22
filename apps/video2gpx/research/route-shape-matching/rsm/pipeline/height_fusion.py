@@ -102,6 +102,31 @@ def _repair_grades(out, suspect, direct, anchor, support, samples, blocked):
     return used
 
 
+def on_terrace(z, base, used, evidence, supported, direct):
+    """Hand the evidence over to a profile that takes its heights from the laser terrace.
+
+    A conflict between the axis and the laser is settled where the terrace is measured. In the gaps the earlier
+    checks stay, moved to the new level. Only the video can still contradict a measured station.
+    """
+    gap = ~used
+    evidence["method"] = np.where(used, "terrace", np.where(np.isin(evidence["method"], ["axis", "interpolated"]),
+                                                            "axis_grade", evidence["method"]))
+    warning = np.zeros(len(z), bool)
+    if "pitch" in evidence:
+        pitch = evidence["pitch"]
+        pitch["expected"] = video.change(z)
+        warning = pitch["sign"]*pitch["expected"] < -5
+    i = np.arange(len(z))
+    a, b = np.maximum(0, i-5), np.minimum(len(z)-1, i+5)
+    same_grade = abs((z[b]-z[a]) - (base[b]-base[a])) <= .02*(b-a)*dem.SAMPLE_M
+    agrees = supported & supported[a] & supported[b] & same_grade
+    evidence["confidence"] = np.where(used, np.where(warning, 0, np.where(agrees, 2, 1)), evidence["confidence"])
+    evidence["conflict"] = np.where(used, np.where(warning, VIDEO, 0), evidence["conflict"])
+    if "before_underpass" in evidence:
+        evidence["before_underpass"] = evidence["before_underpass"] + z - base
+    return supported & gap, direct & gap
+
+
 def combine(terrain, axes, tiles, route, crs, tunnel, bridge, pitch):
     n = len(terrain)
     direct, supported, ambiguous, structure = np.zeros((4,n), bool)
@@ -125,7 +150,8 @@ def combine(terrain, axes, tiles, route, crs, tunnel, bridge, pitch):
     anchor = np.full(n, np.nan)
     support = np.zeros(n)
     rail = np.full(n, np.nan)
-    protected = maximum_filter1d(tunnel | bridge | structure, 17)
+    on_structure = tunnel | bridge | structure
+    protected = maximum_filter1d(on_structure, 17)
     surface = np.zeros(n, bool)
     marks = np.full(n, np.nan)
     if tiles is not None and route is not None:
@@ -134,7 +160,9 @@ def combine(terrain, axes, tiles, route, crs, tunnel, bridge, pitch):
         # A bridge footprint alone does not say whether we travel on it. Protect both
         # levels until a railway crossing provides independent evidence of an underpass.
         overhead = maximum_filter1d(np.isfinite(rail), 17)
-        protected |= context["tube"] | (context["deck"] & ~overhead)
+        mapped = context["tube"] | (context["deck"] & ~overhead)
+        protected |= mapped
+        on_structure |= mapped
         # A nearby parallel candidate is tentative. Follow the connected road through
         # the disputed run only if the independent DTM supports its vertical profile.
         positions, paths = _paths(route, out, edges, kind, supported & ~ambiguous, protected) if axes else (route, [])
@@ -190,7 +218,7 @@ def combine(terrain, axes, tiles, route, crs, tunnel, bridge, pitch):
     method[under] = "underpass"
     if under.any():
         evidence["before_underpass"] = before
-    evidence["protected"] = protected
+    evidence.update(protected=protected, structure=on_structure)
     supported[under] = False
     flags[ambiguous] |= AMBIGUOUS
     # Spot heights can be off the carriageway. Only treat a mismatch on a mapped road surface as a warning.

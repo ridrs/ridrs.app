@@ -12,7 +12,7 @@ from xml.sax.saxutils import escape, quoteattr
 
 import numpy as np
 
-from . import VERSION, camera_path, dem as D, offset as O, road_axis as A, grade_evidence, height_fusion, lidar, height_decisions as H
+from . import VERSION, camera_path, dem as D, offset as O, road_axis as A, grade_evidence, height_fusion, lidar, height_decisions as H, terrace
 from .common import emit, frozen_info, jdump, jload, sha
 from .steps_d import ATTRIB, cut_plan, fmt, out_grid, parse_time
 
@@ -63,12 +63,13 @@ def corrected_elevation(dem_dir: Path, glat: np.ndarray, glon: np.ndarray, grid:
     tiles = lidar.cache(dem_dir, glat, glon)
     if decisions is None:
         decisions = H.read(out) if out is not None else {}
+    route = evidence = protected = cross = None
+    raw, direct, supported = np.full(len(z), np.nan), np.zeros(len(z), bool), np.zeros(len(z), bool)
     if axes is not None or tiles is not None or out is not None:
         pitch = grade_evidence.measure(out, grid)
         if axes is not None or tiles is not None or pitch is not None or decisions:
             from pyproj import Transformer
             crs = 25833
-            route = None
             if center is not None and (tiles is not None or axes is not None):
                 route = np.column_stack(Transformer.from_crs(center[0], crs, always_xy=True).transform(*center[1].T))
             elif tiles is not None:
@@ -76,29 +77,57 @@ def corrected_elevation(dem_dir: Path, glat: np.ndarray, glon: np.ndarray, grid:
             z, raw, direct, supported, evidence = height_fusion.combine(z, axes, tiles, route, crs, tunnel, bridge, pitch)
             protected = evidence.pop("protected")
             cross = evidence.pop("cross_checks", None)
-            sections = []
-            if evidence["conflict"].any() or decisions:
-                z, sections, skipped = H.resolve(z, evidence, np.column_stack((glat, glon)), protected,
-                                                 records=decisions, axes=axes, route=route, cross=cross)
-                if diag is not None:
-                    diag.update(sections=sections, skipped=skipped)
-                st.update(review_auto=sum(r["status"]=="auto" for r in sections),
-                          review_saved=sum(r["status"] in ("kept","manual") for r in sections), review_skipped=skipped)
-            evidence.pop("before_underpass", None)
-            take = np.isin(evidence["method"], ["lidar", "lidar_grade", "underpass"])
-            uses_cross = any(s["selected"] == "cross" for s in sections)
-            for source, active in ((A.SOURCE, supported.any() or (evidence["method"] == "underpass").any()),
-                                   (lidar.SOURCE, uses_cross or take.any() or (evidence["method"] == "path").any())):
-                if active:
-                    st["sources_used"].append(source["name"])
-                    st["sources"].append(source)
-                    st["source"] += " + " + source["title"]
-                    st["attribution"] += "; " + source["attribution"]
-            st.update(axis_points=int((evidence["method"] == "axis").sum()), axis_interpolated=int((evidence["method"] == "interpolated").sum()),
-                      axis_path=int((evidence["method"] == "path").sum()), lidar_points=int(take.sum()),
-                      underpass_points=int((evidence["method"] == "underpass").sum()))
+    on_terrace = np.full(len(z), "", dtype="<U16")
+    structure = D.widen(tunnel | bridge, int(round(D.PORTAL_PAD_M / D.SAMPLE_M)))
+    if evidence is not None:
+        structure |= evidence.pop("structure")
+    alat, alon = glat, glon
+    if center is not None:
+        from pyproj import Transformer
+        alon, alat = Transformer.from_crs(center[0], 4326, always_xy=True).transform(*center[1].T)
+    trace = terrace.measure(dem_dir, alat, alon, structure)
+    if trace is not None:
+        base = z
+        z, used = terrace.profile(trace[0], base)
+        if used.any():
+            z = D.clamp_grade(z, D.SAMPLE_M)[0]
+            on_terrace = np.where(used, trace[1], "")
+            if evidence is None:
+                evidence = dict(terrain=base, method=np.full(len(z), "terrain", dtype="<U14"),
+                                confidence=np.zeros(len(z), int), conflict=np.zeros(len(z), int))
+                protected = structure
+            supported, direct = height_fusion.on_terrace(z, base, used, evidence, supported, direct)
+            st["terrace_share"] = round(float(used.mean()), 3)
+    if evidence is not None:
+        sections = []
+        if evidence["conflict"].any() or decisions:
+            z, sections, skipped = H.resolve(z, evidence, np.column_stack((glat, glon)), protected,
+                                             records=decisions, axes=axes, route=route, cross=cross)
             if diag is not None:
-                diag.update(axis=raw, direct=direct, supported=supported, evidence=evidence, take=take)
+                diag.update(sections=sections, skipped=skipped)
+            st.update(review_auto=sum(r["status"]=="auto" for r in sections),
+                      review_saved=sum(r["status"] in ("kept","manual") for r in sections), review_skipped=skipped)
+        evidence.pop("before_underpass", None)
+        method = evidence["method"]
+        take = np.isin(method, ["lidar", "lidar_grade", "underpass"]) | (on_terrace == lidar.NAME)
+        uses_cross = any(s["selected"] == "cross" for s in sections)
+        for source, active in ((A.SOURCE, supported.any() or (method == "underpass").any()),
+                               (lidar.SOURCE, uses_cross or take.any() or (method == "path").any())):
+            if active:
+                st["sources_used"].append(source["name"])
+                st["sources"].append(source)
+                st["source"] += " + " + source["title"]
+                st["attribution"] += "; " + source["attribution"]
+        st.update(axis_points=int(np.isin(method, ["axis", "axis_grade"]).sum()), axis_interpolated=int((method == "interpolated").sum()),
+                  axis_path=int((method == "path").sum()), lidar_points=int(take.sum()),
+                  underpass_points=int((method == "underpass").sum()))
+        if trace is not None and (on_terrace != "").any():
+            # The chart shows the terrace itself where it was measured, not the anchors of the earlier checks.
+            seen = on_terrace != ""
+            evidence["lidar"] = np.where(seen, trace[0], evidence.get("lidar", np.nan))
+            evidence["support"] = np.where(seen, 1., evidence.get("support", 0.))
+        if diag is not None:
+            diag.update(axis=raw, direct=direct, supported=supported, evidence=evidence, take=take, terrace=on_terrace)
     return z, z_raw, st
 
 
@@ -136,6 +165,8 @@ def elevation_diag(d: dict, z: np.ndarray, st: dict, ds: float = D.SAMPLE_M, s0:
     axis = d.get("supported", np.zeros(n, bool))
     take = d.get("take", np.zeros(n, bool))
     evidence = d.get("evidence")
+    on_terrace = d.get("terrace", np.full(n, ""))
+    measured = on_terrace != ""
     for name, nc in D.stack_columns(Sm):
         o = np.asarray(Sm[name]["o"], float)
         j = int(np.argmin(np.abs(o)))
@@ -143,8 +174,8 @@ def elevation_diag(d: dict, z: np.ndarray, st: dict, ds: float = D.SAMPLE_M, s0:
         sh_est = (est["w"][:, off:off + nc].sum(1) / np.where(tot > 0, tot, 1.0)) if est else np.zeros(n)
         sh_p13 = d.get("p13_shares", {}).get(name, 1.0 if name == "cop" else 0.0)
         sh = w_dtm * sh_est + (1.0 - w_dtm) * sh_p13
-        sh = np.where(d["gap"] | axis | take, 0.0, sh)
         out_name = "copernicus" if name == "cop" else name
+        sh = np.where(measured, on_terrace == out_name, np.where(d["gap"] | axis | take, 0.0, sh))
         info = S.SOURCES.get(out_name)
         srcs.append(dict(name=out_name, title=info.title if info else "Copernicus DEM GLO-30", colour=len(srcs), z=_arr(zz, 1),
                          w=_arr(est["cau"][:, off + j], 2) if est else None, sh=_arr(sh, 2)))
@@ -162,13 +193,15 @@ def elevation_diag(d: dict, z: np.ndarray, st: dict, ds: float = D.SAMPLE_M, s0:
     g = np.abs(z[k:] - z[:-k]) / (k * ds) * 100.0 if n > k else np.zeros(0)
     up, down = D.ascent_descent(z)
     up13, down13 = D.ascent_descent(np.asarray(d["z_p13"], float))
-    robust = float(((w_dtm >= 0.5) & ~axis & ~take).mean()) if n else 0.0
+    robust = float(((w_dtm >= 0.5) & ~axis & ~take & ~measured).mean()) if n else 0.0
     strategy = dict(robust=round(robust, 3), p13=round(1.0 - robust, 3))
     if axis.any():
         strategy.update(axis=share[A.NAME], p13=round(float(((w_dtm < .5) & ~axis).mean()), 3))
     optional = {}
-    if take.any():
-        strategy.update(lidar=share[lidar.NAME], p13=round(float(((w_dtm < .5) & ~axis & ~take).mean()), 3))
+    if (take & ~measured).any():
+        strategy.update(lidar=round(float((take & ~measured).mean()), 3), p13=round(float(((w_dtm < .5) & ~axis & ~take).mean()), 3))
+    if measured.any():
+        strategy.update(terrace=round(float(measured.mean()), 3), p13=round(float(((w_dtm < .5) & ~axis & ~take & ~measured).mean()), 3))
     if evidence is not None:
         fields = {}
         for key, series in evidence.items():

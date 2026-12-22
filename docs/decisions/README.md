@@ -270,5 +270,6 @@ How the decisions fit together, phase by phase and workstream by workstream: [ho
 | 0276 | [Verify a common Rust minimum for both shells and the shared crates](0276-shared-rust-minimum.md) | proposed |
 | 0277 | [Keep the Video2GPX sample rate in Scenic](0277-video2gpx-scenic-sampling.md) | proposed |
 | 0278 | [Fit the optional camera path before writing the result](0278-video2gpx-camera-step.md) | proposed |
+| 0279 | [Take the ride's heights from the LiDAR terrace](0279-video2gpx-terrace-profile.md) | proposed |
 
 ★ The number is used twice; see above.
