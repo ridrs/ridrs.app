@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { type AthleteProfile, offlineRoutes, type RouteOffer } from '@ridrs/contracts';
-import { routeEstimator, hillyRoute } from '@ridrs/ride';
+import type { AthleteProfile, RouteOffer } from '@ridrs/contracts';
+import { hillyRoute, offlineRoutes, routeEstimator } from '@ridrs/ride';
 import type { Messages } from './i18n/index.ts';
 
 export type Filter = 'flat' | 'hilly' | 'short' | 'favourites' | 'downloaded';
@@ -41,7 +41,10 @@ export interface RouteVideos {
 }
 
 /** The videos of a route ridden by its GPX (ADR 0155); none for any other route. */
-export function routeVideos(offer: RouteOffer, offers: readonly RouteOffer[]): RouteVideos | undefined {
+export function routeVideos(
+  offer: RouteOffer,
+  offers: readonly RouteOffer[],
+): RouteVideos | undefined {
   const keys = offer.videos?.offers ?? [];
   if (keys.length === 0) return undefined;
   const availabilities = keys.map((key) => offers.find(({ id }) => id === key)?.availability);
@@ -49,8 +52,12 @@ export function routeVideos(offer: RouteOffer, offers: readonly RouteOffer[]): R
   return {
     loaded: states.filter((state) => state === 'ready').length,
     total: keys.length,
-    loadable: states.some((state) => state === 'fetchable' || state === 'failed') && !states.includes('fetching'),
-    streamed: availabilities.filter((availability) => availability?.state === 'ready' && availability.streamed).length,
+    loadable:
+      states.some((state) => state === 'fetchable' || state === 'failed') &&
+      !states.includes('fetching'),
+    streamed: availabilities.filter(
+      (availability) => availability?.state === 'ready' && availability.streamed,
+    ).length,
   };
 }
 
@@ -82,19 +89,23 @@ export function filterRoutes(
         case 'downloaded':
           return isDownloaded(offer) && offline.has(offer.id);
       }
+      return false;
     });
   });
 }
 
 /** A route's length as the rider reads it: `46.1 km`. */
-export const formatDistance = (offer: RouteOffer, text: Messages): string => `${text.km(offer.distance)} km`;
+export const formatDistance = (offer: RouteOffer, text: Messages): string =>
+  `${text.km(offer.distance)} km`;
 
 /** A route's climb as the rider reads it: `1216 m`. */
-export const formatAscent = (offer: RouteOffer, text: Messages): string => text.metres(offer.ascent);
+export const formatAscent = (offer: RouteOffer, text: Messages): string =>
+  text.metres(offer.ascent);
 
 /** A categorised climb's name: `HC` or `Cat 1` to `Cat 4` (ADR 0070). */
 export type Climb = NonNullable<RouteOffer['climbs']>[number];
-export const climbCategory = (climb: Climb, text: Messages): string => text.category(climb.category);
+export const climbCategory = (climb: Climb, text: Messages): string =>
+  text.category(climb.category);
 
 /** A categorised climb in the route details, e.g. `Cat 1: summit 1244 m at km 14.3 · 702 m of climbing over 14.3 km at 4.9 %`. */
 export function describeClimb(climb: Climb, text: Messages): string {

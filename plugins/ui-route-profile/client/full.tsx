@@ -47,7 +47,8 @@ function useWidth() {
 }
 
 /** The m between two altitude lines: at most about 4 of them. */
-const altitudeStep = (span: number) => [50, 100, 200, 250, 500, 1000].find((step) => span / step <= 4) ?? 1000;
+const altitudeStep = (span: number) =>
+  [50, 100, 200, 250, 500, 1000].find((step) => span / step <= 4) ?? 1000;
 
 /** The km between two labelled km ticks, for about one label per 90 px. */
 const kmStep = (length: number, width: number) =>
@@ -92,7 +93,15 @@ function Summit({
   const anchor = flip ? 'end' : 'start';
   return (
     <g className="summit">
-      <line x1={x} x2={x} y1={y - 4} y2={labelY + 14} stroke={INK} strokeOpacity={0.55} strokeDasharray="2 3" />
+      <line
+        x1={x}
+        x2={x}
+        y1={y - 4}
+        y2={labelY + 14}
+        stroke={INK}
+        strokeOpacity={0.55}
+        strokeDasharray="2 3"
+      />
       <circle cx={x} cy={y} r={3.5} fill={INK} />
       <circle cx={x} cy={labelY} r={13} fill={RED} stroke="#fff" strokeWidth={2} />
       <text
@@ -110,7 +119,9 @@ function Summit({
         {climb.name ?? altitude}
       </text>
       <text x={textX} y={labelY + 14} textAnchor={anchor} fontSize={12} fill={MUTED}>
-        {climb.name ? `${altitude} · ${text.kmAt(text.km(climb.end))}` : text.kmAt(text.km(climb.end))}
+        {climb.name
+          ? `${altitude} · ${text.kmAt(text.km(climb.end))}`
+          : text.kmAt(text.km(climb.end))}
       </text>
     </g>
   );
@@ -121,7 +132,13 @@ function Summit({
  * summit marked with its category and its name or altitude, an altitude and a km scale, and a
  * legend of the colours below. Drawn in px at the width it gets, so its words keep their size.
  */
-export function FullProfile({ offer, text }: { readonly offer: RouteOffer; readonly text: Messages }) {
+export function FullProfile({
+  offer,
+  text,
+}: {
+  readonly offer: RouteOffer;
+  readonly text: Messages;
+}) {
   const { box, width } = useWidth();
   const stretches = stretchesOf(offer);
   if (stretches.length === 0) return null;
@@ -159,14 +176,22 @@ export function FullProfile({ offer, text }: { readonly offer: RouteOffer; reado
   return (
     // The box takes the page's width and the drawing follows it, never the other way round: an SVG
     // of a fixed height would otherwise widen the box to its viewBox.
-    <div ref={box} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 10, minWidth: 0 }}>
+    <div
+      ref={box}
+      style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 10, minWidth: 0 }}
+    >
       <svg
         role="img"
         aria-label={text.profileOf(offer.title)}
         width="100%"
         height={height}
         viewBox={`0 0 ${width} ${height}`}
-        style={{ display: 'block', maxWidth: '100%', overflow: 'visible', font: '12px var(--ridrs-font-text)' }}
+        style={{
+          display: 'block',
+          maxWidth: '100%',
+          overflow: 'visible',
+          font: '12px var(--ridrs-font-text)',
+        }}
       >
         <defs>
           <linearGradient id={shade} x1="0" y1="0" x2="0" y2="1">
@@ -176,7 +201,14 @@ export function FullProfile({ offer, text }: { readonly offer: RouteOffer; reado
         </defs>
         {altitudes.map((altitude) => (
           <g key={altitude}>
-            <line x1={LEFT} x2={right} y1={y(altitude)} y2={y(altitude)} stroke={GRID} strokeDasharray="3 5" />
+            <line
+              x1={LEFT}
+              x2={right}
+              y1={y(altitude)}
+              y2={y(altitude)}
+              stroke={GRID}
+              strokeDasharray="3 5"
+            />
             <text x={LEFT - 8} y={y(altitude) + 4} textAnchor="end" fill={MUTED}>
               {altitude} m
             </text>
@@ -197,7 +229,14 @@ export function FullProfile({ offer, text }: { readonly offer: RouteOffer; reado
           );
         })}
         <polygon points={`${x(0)},${base} ${line} ${right},${base}`} fill={`url(#${shade})`} />
-        <polyline points={line} fill="none" stroke="#fff" strokeOpacity={0.9} strokeWidth={2} strokeLinejoin="round" />
+        <polyline
+          points={line}
+          fill="none"
+          stroke="#fff"
+          strokeOpacity={0.9}
+          strokeWidth={2}
+          strokeLinejoin="round"
+        />
         <line x1={LEFT} x2={right} y1={base} y2={base} stroke={MUTED} />
         {kms.map((mark) => (
           <g key={mark}>
@@ -227,7 +266,12 @@ export function FullProfile({ offer, text }: { readonly offer: RouteOffer; reado
       </svg>
       <ul className="legend" aria-label={text.gradients} style={LEGEND}>
         {GRADES.map((grade, index) => (
-          <li key={grade.label} data-grade={grade.label} data-colour={grade.colour} style={LEGEND_ENTRY}>
+          <li
+            key={grade.label}
+            data-grade={grade.label}
+            data-colour={grade.colour}
+            style={LEGEND_ENTRY}
+          >
             <span aria-hidden="true" style={{ ...SWATCH, background: grade.colour }} />
             {text.grades[index]}
           </li>

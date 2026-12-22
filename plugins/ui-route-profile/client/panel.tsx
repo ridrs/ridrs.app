@@ -14,22 +14,34 @@ const FOOT = 4;
 const FULL_RISE = 300;
 
 /** The elevations from start to end, filling the container, with a pin on each categorised summit. */
-export function PanelProfile({ offer, text }: { readonly offer: RouteOffer; readonly text: Messages }) {
+export function PanelProfile({
+  offer,
+  text,
+}: {
+  readonly offer: RouteOffer;
+  readonly text: Messages;
+}) {
   const fill = useId();
   const stretches = stretchesOf(offer);
   const first = stretches[0];
   const end = stretches.at(-1)?.to;
   if (!first || !end) return null;
-  const points = [{ at: 0, elevation: first.low }, ...stretches.map(({ to, high }) => ({ at: to, elevation: high }))];
+  const points = [
+    { at: 0, elevation: first.low },
+    ...stretches.map(({ to, high }) => ({ at: to, elevation: high })),
+  ];
   const elevations = points.map(({ elevation }) => elevation);
   const low = Math.min(...elevations);
   const span = Math.max(Math.max(...elevations) - low, FULL_RISE);
   const x = (at: number) => (at / end) * WIDTH;
-  const y = (elevation: number) => HEIGHT - FOOT - ((elevation - low) / span) * (HEIGHT - FOOT - TOP);
+  const y = (elevation: number) =>
+    HEIGHT - FOOT - ((elevation - low) / span) * (HEIGHT - FOOT - TOP);
   const line = points.map(({ at, elevation }) => `${x(at)},${y(elevation)}`).join(' ');
   const summits = (offer.climbs ?? []).filter((climb) => climb.end <= end);
   return (
-    <div style={{ position: 'relative', width: '100%', height: '100%', color: 'var(--ridrs-accent)' }}>
+    <div
+      style={{ position: 'relative', width: '100%', height: '100%', color: 'var(--ridrs-accent)' }}
+    >
       <svg
         role="img"
         aria-label={text.profileOf(offer.title)}

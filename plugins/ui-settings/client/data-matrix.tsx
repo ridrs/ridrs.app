@@ -111,7 +111,15 @@ export const MATRIX_CSS = `
 function DeviceMark() {
   return (
     <span className="st-col-mark" aria-hidden="true">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" focusable="false">
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        focusable="false"
+      >
         <rect x="5" y="2" width="14" height="20" rx="2" />
         <path d="M12 18h.01" />
       </svg>
@@ -186,7 +194,9 @@ function ServiceHead({
             {column.label.charAt(0).toUpperCase()}
           </span>
           <span className="st-col-service">{column.label}</span>
-          <span className="st-col-state">{account ? accountState(account, text) : text.matrix.noAccount}</span>
+          <span className="st-col-state">
+            {account ? accountState(account, text) : text.matrix.noAccount}
+          </span>
         </div>
       )}
     </div>
@@ -257,7 +267,10 @@ function SourceRow<D>({
         const loadedAt =
           source.fetchedAt === undefined
             ? undefined
-            : new Date(source.fetchedAt).toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit' });
+            : new Date(source.fetchedAt).toLocaleTimeString(language, {
+                hour: '2-digit',
+                minute: '2-digit',
+              });
         return (
           <div key={provider} className="st-cell">
             <button
@@ -272,7 +285,13 @@ function SourceRow<D>({
               <span
                 className="st-status"
                 role="status"
-                data-tone={source.status === 'ready' ? 'ok' : source.status === 'loading' ? undefined : 'warn'}
+                data-tone={
+                  source.status === 'ready'
+                    ? 'ok'
+                    : source.status === 'loading'
+                      ? undefined
+                      : 'warn'
+                }
               >
                 {text.status(source.status, loadedAt)}
               </span>
@@ -327,8 +346,12 @@ export function DataMatrix({ ctx }: { readonly ctx: UiContext }) {
   const profiles = useStateEntries(ctx, athleteProfileState);
   const calendars = useStateEntries(ctx, trainingCalendarState);
   const libraries = useStateEntries(ctx, trainingLibraryState);
-  const excluded = new Set(useStateEntries(ctx, dataLibrarySourcesState).get(LIBRARY_SOURCES_KEY)?.excluded ?? []);
-  const disabledUploads = new Set(useStateEntries(ctx, dataUploadTargetsState).get(UPLOAD_TARGETS_KEY)?.disabled ?? []);
+  const excluded = new Set(
+    useStateEntries(ctx, dataLibrarySourcesState).get(LIBRARY_SOURCES_KEY)?.excluded ?? [],
+  );
+  const disabledUploads = new Set(
+    useStateEntries(ctx, dataUploadTargetsState).get(UPLOAD_TARGETS_KEY)?.disabled ?? [],
+  );
 
   // Every provider of a data type, and every service with an account, by the name it gives itself.
   const labels = new Map<string, string>();
@@ -347,7 +370,9 @@ export function DataMatrix({ ctx }: { readonly ctx: UiContext }) {
   const toggleUpload = (provider: string, enabled: boolean) =>
     ctx
       .call(dataToggleUploadService, { provider, enabled })
-      .catch((error: unknown) => ctx.logger.warn(`Could not toggle upload target: ${String(error)}`));
+      .catch((error: unknown) =>
+        ctx.logger.warn(`Could not toggle upload target: ${String(error)}`),
+      );
 
   return (
     <section className="pv-section" data-testid="slot-settings-connection">
@@ -363,7 +388,12 @@ export function DataMatrix({ ctx }: { readonly ctx: UiContext }) {
           </div>
           {columns.map((column) =>
             column.provider === DEFAULT_PROVIDER ? (
-              <div key={column.provider} className="st-col" data-column={column.provider} data-column-name={column.label}>
+              <div
+                key={column.provider}
+                className="st-col"
+                data-column={column.provider}
+                data-column-name={column.label}
+              >
                 <div className="st-col-head">
                   <DeviceMark />
                   <span className="st-col-service">{column.label}</span>
@@ -371,7 +401,12 @@ export function DataMatrix({ ctx }: { readonly ctx: UiContext }) {
                 </div>
               </div>
             ) : (
-              <ServiceHead key={column.provider} ctx={ctx} column={column} account={accounts.get(column.provider)} />
+              <ServiceHead
+                key={column.provider}
+                ctx={ctx}
+                column={column}
+                account={accounts.get(column.provider)}
+              />
             ),
           )}
 
@@ -424,7 +459,9 @@ export function DataMatrix({ ctx }: { readonly ctx: UiContext }) {
                         text={text}
                         onChange={(on) => includeLibrary(provider, on)}
                       />
-                      <span className="st-status">{excluded.has(provider) ? text.matrix.leftOut : ''}</span>
+                      <span className="st-status">
+                        {excluded.has(provider) ? text.matrix.leftOut : ''}
+                      </span>
                     </>
                   ) : (
                     <Dash />
@@ -462,7 +499,9 @@ export function DataMatrix({ ctx }: { readonly ctx: UiContext }) {
                         text={text}
                         onChange={(on) => toggleUpload(provider, on)}
                       />
-                      <span className="st-status">{disabledUploads.has(provider) ? text.matrix.notSent : ''}</span>
+                      <span className="st-status">
+                        {disabledUploads.has(provider) ? text.matrix.notSent : ''}
+                      </span>
                     </>
                   ) : (
                     <Dash />

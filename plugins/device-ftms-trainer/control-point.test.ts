@@ -36,17 +36,24 @@ describe('control point commands (FTMS 1.0, 4.16.2)', () => {
   });
 
   it('encodes a downhill grade as a signed value', () => {
-    const bytes = encodeCommand({ kind: 'simulation', windSpeed: -1.5, gradient: -0.1, crr: 0, cw: 0 });
+    const bytes = encodeCommand({
+      kind: 'simulation',
+      windSpeed: -1.5,
+      gradient: -0.1,
+      crr: 0,
+      cw: 0,
+    });
     // −1500 = 0xfa24, −1000 = 0xfc18.
     expect(hex(bytes)).toBe('1124fa18fc0000');
   });
 
   it('rounds to the resolution and clamps to the field ranges', () => {
-    expect(quantized({ kind: 'simulation', windSpeed: 0, gradient: 0.012345, crr: 0.00444, cw: 3.7 }))
-      .toEqual({ kind: 'simulation', windSpeed: 0, gradient: 0.0123, crr: 0.0044, cw: 2.55 });
-    expect(hex(encodeCommand({ kind: 'simulation', windSpeed: 0, gradient: 9, crr: 1, cw: -1 }))).toBe(
-      '110000ff7fff00',
-    );
+    expect(
+      quantized({ kind: 'simulation', windSpeed: 0, gradient: 0.012345, crr: 0.00444, cw: 3.7 }),
+    ).toEqual({ kind: 'simulation', windSpeed: 0, gradient: 0.0123, crr: 0.0044, cw: 2.55 });
+    expect(
+      hex(encodeCommand({ kind: 'simulation', windSpeed: 0, gradient: 9, crr: 1, cw: -1 })),
+    ).toBe('110000ff7fff00');
   });
 });
 

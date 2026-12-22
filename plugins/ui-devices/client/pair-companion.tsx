@@ -3,10 +3,10 @@
 import { bridgeConnectService, bridgeForgetService } from '@ridrs/contracts';
 import type { UiContext } from '@ridrs/ui-sdk';
 import { useEffect, useRef, useState } from 'react';
-import { type CompanionRow } from './devices.ts';
+import { ACTIONS, BUTTON, DetailsCard, type Fact, REMOVE } from './device-card.tsx';
+import type { CompanionRow } from './devices.ts';
 import { useText } from './i18n/index.ts';
 import { PhoneIcon, TrashIcon } from './theme.tsx';
-import { BUTTON, ACTIONS, REMOVE, DetailsCard, type Fact } from './device-card.tsx';
 
 /** Where the companion is paired (QR code, code fields): another plugin contributes it. */
 const PAIRING_SLOT = 'setup/companion';

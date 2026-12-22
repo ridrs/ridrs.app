@@ -21,7 +21,10 @@ export function isPqBt2020(colour: VideoColour | undefined): colour is VideoColo
  * Whether a decoded frame is in full range: as the frame says where it names its range, else as the
  * container says. WebKit decodes AV1 and HEVC to full range and says so, VP9 to limited range.
  */
-export function frameFullRange(frame: { readonly fullRange?: boolean | null } | undefined, container: VideoColour): boolean {
+export function frameFullRange(
+  frame: { readonly fullRange?: boolean | null } | undefined,
+  container: VideoColour,
+): boolean {
   return frame?.fullRange ?? container.fullRange;
 }
 
@@ -57,7 +60,7 @@ export function yuvToRgb(fullRange: boolean): readonly number[] {
  * Display P3 is the colour space of the HDR canvas (ADR 0091).
  */
 export const BT2020_TO_DISPLAY_P3: readonly number[] = [
-  1.343578, -0.065297, 0.002822, -0.282180, 1.075788, -0.019598, -0.061399, -0.010490, 1.016777,
+  1.343578, -0.065297, 0.002822, -0.28218, 1.075788, -0.019598, -0.061399, -0.01049, 1.016777,
 ];
 
 /** PQ (SMPTE ST 2084) signal 0 to 1 to cd/m². */

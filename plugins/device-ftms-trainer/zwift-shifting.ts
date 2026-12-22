@@ -3,9 +3,9 @@
 import {
   bytesToHex,
   normalizeBleUuid,
+  type TrainerShiftingMode,
   type TrainerZwiftDataPayload,
   type TrainerZwiftState,
-  type TrainerShiftingMode,
   ZWIFT_RIDE_NOTIFY_CHARACTERISTIC_UUID,
 } from '@ridrs/contracts';
 import { parseZwiftPacket, type ZwiftCommand } from './zwift.ts';
@@ -135,8 +135,13 @@ export class ZwiftShifting {
 
   constructor(private readonly outputs: ZwiftShiftingOutputs) {}
 
-  get status(): { readonly chosen: TrainerShiftingMode; readonly active: TrainerShiftingMode; readonly zwift: TrainerZwiftState } {
-    const zwift = this.state === 'ready' && this.gearsOutOfRange ? 'gears-out-of-range' : this.state;
+  get status(): {
+    readonly chosen: TrainerShiftingMode;
+    readonly active: TrainerShiftingMode;
+    readonly zwift: TrainerZwiftState;
+  } {
+    const zwift =
+      this.state === 'ready' && this.gearsOutOfRange ? 'gears-out-of-range' : this.state;
     return { chosen: this.chosen, active: this.active ? 'trainer' : 'app', zwift };
   }
 
@@ -262,7 +267,11 @@ export class ZwiftShifting {
         return;
       }
       case 'unknown':
-        this.outputs.data({ kind: 'unknown', opCode: parsed.opCode, data: bytesToHex(bytes.subarray(0, 32)) });
+        this.outputs.data({
+          kind: 'unknown',
+          opCode: parsed.opCode,
+          data: bytesToHex(bytes.subarray(0, 32)),
+        });
         return;
       case 'malformed':
         this.outputs.data({

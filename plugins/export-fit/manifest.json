@@ -2,25 +2,15 @@
   "id": "export-fit",
   "name": "FIT Export",
   "version": "0.1.0",
-  "types": [
-    "export"
-  ],
+  "types": ["export"],
   "provides": [],
-  "requires": [
-    "storage.app-files"
-  ],
+  "requires": ["storage.app-files"],
   "entry": "index.ts",
   "services": {
-    "provides": [
-      "export.fit.ensure"
-    ]
+    "provides": ["export.fit.ensure"]
   },
   "state": {
-    "owns": [
-      "export.fit"
-    ],
-    "watches": [
-      "recording.ride"
-    ]
+    "owns": ["export.fit"],
+    "watches": ["recording.ride"]
   }
 }

@@ -6,23 +6,25 @@ import {
   activityWorldRequestedEvent,
   routeOfferState,
 } from '@ridrs/contracts';
-import { buildTrack, parseRouteLine, videoShare, readPlayback } from '@ridrs/ride';
+import { buildTrack, parseRouteLine, readPlayback, videoShare } from '@ridrs/ride';
 import { Terrain } from '@ridrs/road-view';
 import type { UiComponent, UiContext } from '@ridrs/ui-sdk';
 import { streamNotice, useLanguage, useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
 import {
-  VideoTurnControls,
   type JunctionCard,
   JunctionChoice,
   type RoundOption,
   useTurns,
+  VideoTurnControls,
 } from '@ridrs/ui-selection/turns';
-import { type RefObject, useEffect, useRef, useState, useCallback } from 'react';
+import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { type GodotShown } from './godot-view.ts';
 import { GapHud, type VideoGap } from './gap-hud.tsx';
 import { GapTrack } from './gap-track.tsx';
+import type { GodotShown } from './godot-view.ts';
 import { messages } from './i18n/index.ts';
+import { FADE, type Hint, type RiddenRoute } from './route-frame.ts';
+import { startRouteSession } from './route-session.ts';
 import {
   alignStretches,
   type PlacedVideo,
@@ -34,8 +36,6 @@ import {
   windowsOf,
 } from './route-videos.ts';
 
-import { FADE, type Hint, type RiddenRoute } from './route-frame.ts';
-import { startRouteSession } from './route-session.ts';
 export type { RiddenRoute } from './route-frame.ts';
 
 /** The contribution id of the landscape in the manifest: a ride's world names it. */
@@ -108,7 +108,9 @@ export async function loadRoute(
       routeUrl: url,
       track,
       clock,
-      stretches: [{ offer: id, from: 0, to: clock.length_m, videoFrom: 0, videoTo: Number.MAX_SAFE_INTEGER }],
+      stretches: [
+        { offer: id, from: 0, to: clock.length_m, videoFrom: 0, videoTo: Number.MAX_SAFE_INTEGER },
+      ],
     };
   }
   const [stretches, terrain] = await Promise.all([loadStretches(id, files), loadTerrain(files)]);
@@ -132,7 +134,9 @@ async function loadTerrain(
   const gpx = files[ROUTE_FILE];
   // The GPX's URL with the other file name: the native app's media URLs encode the whole path,
   // its slashes too, so the name is replaced at the URL's end rather than resolved against it.
-  const beside = gpx?.endsWith(ROUTE_FILE) ? `${gpx.slice(0, -ROUTE_FILE.length)}${TERRAIN_FILE}` : undefined;
+  const beside = gpx?.endsWith(ROUTE_FILE)
+    ? `${gpx.slice(0, -ROUTE_FILE.length)}${TERRAIN_FILE}`
+    : undefined;
   const url = files[TERRAIN_FILE] ?? beside;
   if (!url) return undefined;
   try {
@@ -144,7 +148,10 @@ async function loadTerrain(
 }
 
 /** The stretches of the route its videos cover; none for a route without them, such as an own GPX. */
-async function loadStretches(id: string, files: Readonly<Record<string, string>>): Promise<RouteStretch[]> {
+async function loadStretches(
+  id: string,
+  files: Readonly<Record<string, string>>,
+): Promise<RouteStretch[]> {
   const url = files[SEGMENTS_FILE];
   if (!url) return [];
   try {
@@ -167,7 +174,10 @@ function usePlacedVideos(ctx: UiContext, route: RiddenRoute): RefObject<readonly
     const offers = [...new Set(route.stretches.map((stretch) => stretch.offer))];
     if (offers.length === 0) return undefined;
     /** The placed videos by their offer, and the files they were placed from. */
-    const byOffer = new Map<string, { readonly files: string; readonly videos: readonly PlacedVideo[] }>();
+    const byOffer = new Map<
+      string,
+      { readonly files: string; readonly videos: readonly PlacedVideo[] }
+    >();
     const loading = new Map<string, string>();
     let current = true;
     const publish = () => {
@@ -186,7 +196,9 @@ function usePlacedVideos(ctx: UiContext, route: RiddenRoute): RefObject<readonly
         }
         loading.set(offer, signature);
         const stretches = route.stretches.filter((stretch) => stretch.offer === offer);
-        Promise.all(stretches.map((stretch) => placeVideo(route.track, stretch, files, route.clock))).then(
+        Promise.all(
+          stretches.map((stretch) => placeVideo(route.track, stretch, files, route.clock)),
+        ).then(
           (videos) => {
             if (!current || loading.get(offer) !== signature) return;
             loading.delete(offer);
@@ -262,7 +274,10 @@ function useRouteFiles(ctx: UiContext, id: string | undefined): RouteFiles | und
       // Another change of the offer (its last ride, a favourite) keeps the route as it is ridden:
       // loaded anew, the world would take the ride's distance for the start of a switch.
       setFiles((last) =>
-        last && last.route === next.route && last.title === next.title && same(last.files, next.files)
+        last &&
+        last.route === next.route &&
+        last.title === next.title &&
+        same(last.files, next.files)
           ? last
           : next,
       );
@@ -301,7 +316,10 @@ function useRoute(ctx: UiContext) {
       (error: unknown) => {
         ctx.logger.error(`Route "${id}" could not be loaded`, error);
         if (current)
-          setLoaded({ status: 'failed', message: error instanceof Error ? error.message : String(error) });
+          setLoaded({
+            status: 'failed',
+            message: error instanceof Error ? error.message : String(error),
+          });
       },
     );
     return () => {
@@ -317,7 +335,9 @@ function useRoute(ctx: UiContext) {
  * and where the rider is, all from the route's GPX. It never steers the ride (rule 10).
  */
 function useRouteWorld(ctx: UiContext, route: RiddenRoute) {
-  const turns = useRef<((distance: number, speed: number, jump: number) => void) | undefined>(undefined);
+  const turns = useRef<((distance: number, speed: number, jump: number) => void) | undefined>(
+    undefined,
+  );
   const area = useRef<HTMLDivElement>(null);
   /** The videos' canvas over the road's: shown where a video plays, faded where the road comes. */
   const videoCanvas = useRef<HTMLCanvasElement>(null);
@@ -359,7 +379,18 @@ function useRouteWorld(ctx: UiContext, route: RiddenRoute) {
   const clear = native || godot.kind === 'shown';
   useEffect(() => (clear && area.current ? seeThrough(area.current) : undefined), [clear]);
 
-  return { area, videoCanvas, finished, hint: hintShown, clear, godot, videoKey, gap, riding, turns };
+  return {
+    area,
+    videoCanvas,
+    finished,
+    hint: hintShown,
+    clear,
+    godot,
+    videoKey,
+    gap,
+    riding,
+    turns,
+  };
 }
 
 /** The hint that a video comes: small, at the top, out of the way of the HUD. */
@@ -438,7 +469,9 @@ function RoadTurns({
     if (!target) return;
     round.current = undefined;
     setTitle(undefined);
-    ctx.events.publish(activityWorldRequestedEvent, { world: { ...target.world, entry: target.entry } });
+    ctx.events.publish(activityWorldRequestedEvent, {
+      world: { ...target.world, entry: target.entry },
+    });
   }, [ctx]);
   useEffect(() => {
     const refresh = () => choice.current.set(junctions, (key) => usable.get(key), reversals);
@@ -453,7 +486,10 @@ function RoadTurns({
       setCard(card);
       round.current = turn ? undefined : choice.current.round(distance);
       setTitle(round.current?.title);
-      if (turn) ctx.events.publish(activityWorldRequestedEvent, { world: { ...turn.world, entry: turn.entry } });
+      if (turn)
+        ctx.events.publish(activityWorldRequestedEvent, {
+          world: { ...turn.world, entry: turn.entry },
+        });
     };
     return () => {
       turns.current = undefined;
@@ -474,10 +510,8 @@ function RoadTurns({
 
 function RouteWorld({ ctx, route }: { readonly ctx: UiContext; readonly route: RiddenRoute }) {
   const text = useMessages(ctx, messages);
-  const { area, videoCanvas, finished, hint, clear, godot, videoKey, gap, riding, turns } = useRouteWorld(
-    ctx,
-    route,
-  );
+  const { area, videoCanvas, finished, hint, clear, godot, videoKey, gap, riding, turns } =
+    useRouteWorld(ctx, route);
   const offer = useStateEntries(ctx, routeOfferState).get(videoKey ?? '');
   const language = useLanguage(ctx);
   const notice = streamNotice(
@@ -493,7 +527,11 @@ function RouteWorld({ ctx, route }: { readonly ctx: UiContext; readonly route: R
       data-route-length={route.track.length.toFixed(1)}
       role={route.clock ? 'group' : 'img'}
       aria-label={text.road(route.title)}
-      style={{ position: 'absolute', inset: 0, background: clear ? 'transparent' : 'rgb(11 18 32)' }}
+      style={{
+        position: 'absolute',
+        inset: 0,
+        background: clear ? 'transparent' : 'rgb(11 18 32)',
+      }}
     >
       {/* Under the videos' canvas: a video that shows covers it. */}
       {godot.kind !== 'shown' && gap ? (
@@ -536,7 +574,10 @@ function RouteWorld({ ctx, route }: { readonly ctx: UiContext; readonly route: R
         <div data-testid="route-next-video" style={HINT}>
           {hint.kind === 'next'
             ? text.videoIn(
-                hint.km.toLocaleString(language, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+                hint.km.toLocaleString(language, {
+                  minimumFractionDigits: 1,
+                  maximumFractionDigits: 1,
+                }),
               )
             : text.videoEnds}
         </div>

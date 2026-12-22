@@ -6,7 +6,14 @@ import {
   type Workout,
   workoutChartCapability,
 } from '@ridrs/contracts';
-import { Button, buttonClass, DialogFooter, DialogHeader, reactComponent, useBack } from '@ridrs/ui-preview';
+import {
+  Button,
+  buttonClass,
+  DialogFooter,
+  DialogHeader,
+  reactComponent,
+  useBack,
+} from '@ridrs/ui-preview';
 import type { UiContext } from '@ridrs/ui-sdk';
 import { useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
 import {
@@ -63,7 +70,15 @@ function reasonTexts(analysis: WorkoutAnalysis & { kind: 'error' }, text: Messag
 }
 
 /** The small chart of `ui.workout-chart`; its container belongs to the shell while a provider draws. */
-function MiniChart({ ctx, workout, label }: { readonly ctx: UiContext; readonly workout: Workout; readonly label: string }) {
+function MiniChart({
+  ctx,
+  workout,
+  label,
+}: {
+  readonly ctx: UiContext;
+  readonly workout: Workout;
+  readonly label: string;
+}) {
   const place = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const element = place.current;
@@ -71,7 +86,15 @@ function MiniChart({ ctx, workout, label }: { readonly ctx: UiContext; readonly 
     const chart = ctx.render(workoutChartCapability, element, { workout, variant: 'mini' });
     return () => chart.release();
   }, [ctx, workout]);
-  return <div ref={place} className="wi-chart" role="img" aria-label={label} data-testid="workout-import-chart" />;
+  return (
+    <div
+      ref={place}
+      className="wi-chart"
+      role="img"
+      aria-label={label}
+      data-testid="workout-import-chart"
+    />
+  );
 }
 
 function PreviewRow(props: {
@@ -100,10 +123,21 @@ function ErrorRow({
       <div className="wi-chart" />
       <div className="wi-main">
         <div className="wi-head">
-          <span className="wi-name-text" data-field="name">{analysis.fileName}</span>
-          <span className="wi-state" data-field="state" data-state="error" title={text.stateName.error}>{text.state.error}</span>
+          <span className="wi-name-text" data-field="name">
+            {analysis.fileName}
+          </span>
+          <span
+            className="wi-state"
+            data-field="state"
+            data-state="error"
+            title={text.stateName.error}
+          >
+            {text.state.error}
+          </span>
         </div>
-        <span className="wi-label" data-field="file">{analysis.fileName}</span>
+        <span className="wi-label" data-field="file">
+          {analysis.fileName}
+        </span>
         <ul className="wi-notes" data-field="notes">
           {reasonTexts(analysis, text).map((reason) => (
             <li key={reason}>{reason}</li>
@@ -135,22 +169,44 @@ function WorkoutRow({
     ...analysis.notes.map((note) => noteText(note, text)),
   ];
   return (
-    <li className="wi-row" data-testid="import-row" data-state={state} data-will-import={String(row.id !== undefined)}>
+    <li
+      className="wi-row"
+      data-testid="import-row"
+      data-state={state}
+      data-will-import={String(row.id !== undefined)}
+    >
       <MiniChart ctx={ctx} workout={workout} label={text.chartLabel(workout.name)} />
       <div className="wi-main">
         <div className="wi-head">
-          <span className="wi-name-text" data-field="name">{workout.name}</span>
-          <span data-field="duration">{durationText(metrics.durationSeconds, metrics.durationEstimated, text)}</span>
-          <span className="wi-state" data-field="state" data-state={state} title={text.stateName[state]}>{text.state[state]}</span>
+          <span className="wi-name-text" data-field="name">
+            {workout.name}
+          </span>
+          <span data-field="duration">
+            {durationText(metrics.durationSeconds, metrics.durationEstimated, text)}
+          </span>
+          <span
+            className="wi-state"
+            data-field="state"
+            data-state={state}
+            title={text.stateName[state]}
+          >
+            {text.state[state]}
+          </span>
         </div>
-        <span className="wi-label" data-field="file">{analysis.fileName}</span>
+        <span className="wi-label" data-field="file">
+          {analysis.fileName}
+        </span>
         <ul className="wi-notes" data-field="notes">
           {[...new Set(notes)].map((note) => (
             <li key={note}>{note}</li>
           ))}
         </ul>
         {row.duplicateOf !== undefined ? (
-          <div className="wi-choice" role="radiogroup" aria-label={text.duplicateChoice(analysis.fileName)}>
+          <div
+            className="wi-choice"
+            role="radiogroup"
+            aria-label={text.duplicateChoice(analysis.fileName)}
+          >
             {(['skip', 'copy'] as const).map((choice) => (
               <label key={choice}>
                 <input
@@ -188,7 +244,9 @@ function ImportView({ ctx }: { readonly ctx: UiContext }) {
       (libraries.get('ridrs')?.data?.workouts ?? []).map((entry) => ({
         id: entry.id,
         name: entry.name,
-        ...(entry.workout?.source.originalHash ? { originalHash: entry.workout.source.originalHash } : {}),
+        ...(entry.workout?.source.originalHash
+          ? { originalHash: entry.workout.source.originalHash }
+          : {}),
       })),
     [libraries],
   );
@@ -196,10 +254,11 @@ function ImportView({ ctx }: { readonly ctx: UiContext }) {
   const accepted = plan.filter((row) => row.id !== undefined);
 
   const add = (analyses: readonly WorkoutAnalysis[]) => {
-    setRows((current) => [
-      ...current,
-      ...analyses.map((analysis) => ({ key: `row-${(counter.current += 1)}`, analysis })),
-    ]);
+    const added = analyses.map((analysis) => {
+      counter.current += 1;
+      return { key: `row-${counter.current}`, analysis };
+    });
+    setRows((current) => [...current, ...added]);
     setStatus(undefined);
   };
 
@@ -216,7 +275,11 @@ function ImportView({ ctx }: { readonly ctx: UiContext }) {
   };
 
   const addText = async () => {
-    const analyses = await analyseWorkoutText(pasted, pastedName ?? text.pasteDefaultName, new Date().toISOString());
+    const analyses = await analyseWorkoutText(
+      pasted,
+      pastedName ?? text.pasteDefaultName,
+      new Date().toISOString(),
+    );
     add(analyses);
     if (analyses.some((analysis) => analysis.kind === 'workout')) setPasted('');
   };
@@ -244,7 +307,9 @@ function ImportView({ ctx }: { readonly ctx: UiContext }) {
     setSaving(false);
     setRows([]);
     setChoices(new Map());
-    setStatus([text.imported(saved), failed > 0 ? text.importFailed(failed) : ''].filter(Boolean).join(' '));
+    setStatus(
+      [text.imported(saved), failed > 0 ? text.importFailed(failed) : ''].filter(Boolean).join(' '),
+    );
   };
 
   return (
@@ -304,7 +369,12 @@ function ImportView({ ctx }: { readonly ctx: UiContext }) {
           onChange={(event) => setPastedName(event.target.value)}
         />
         <div className="wi-actions">
-          <button type="button" className={buttonClass()} disabled={pasted.trim() === ''} onClick={() => void addText()}>
+          <button
+            type="button"
+            className={buttonClass()}
+            disabled={pasted.trim() === ''}
+            onClick={() => void addText()}
+          >
             {text.readText}
           </button>
         </div>
@@ -330,7 +400,9 @@ function ImportView({ ctx }: { readonly ctx: UiContext }) {
       <DialogFooter
         start={
           <span className="wi-muted" role="status" data-testid="workout-import-status">
-            {saving ? text.saving : (status ?? (accepted.length > 0 ? text.willImport(accepted.length) : ''))}
+            {saving
+              ? text.saving
+              : (status ?? (accepted.length > 0 ? text.willImport(accepted.length) : ''))}
           </span>
         }
       >
@@ -343,7 +415,11 @@ function ImportView({ ctx }: { readonly ctx: UiContext }) {
         >
           {text.clear}
         </Button>
-        <Button variant="primary" disabled={accepted.length === 0 || saving} onClick={() => void importAll()}>
+        <Button
+          variant="primary"
+          disabled={accepted.length === 0 || saving}
+          onClick={() => void importAll()}
+        >
           {text.import}
         </Button>
       </DialogFooter>

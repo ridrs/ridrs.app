@@ -4,15 +4,15 @@ import {
   type AthleteProfile,
   activityAthleteEvent,
   activityStateChangedEvent,
+  athleteProfileState,
+  type DataSource,
   DEFAULT_FTP_WINDOW_MINUTES,
   DEFAULT_PROVIDER,
-  type DataSource,
   dataSourceState,
   definePlugin,
   FTP_DETECTION_KEY,
   type FtpDetection,
   type FtpWindowMinutes,
-  athleteProfileState,
   ftpDetectionSetService,
   ftpDetectionState,
   metricPowerEvent,
@@ -36,7 +36,10 @@ const windowDocument = {
 };
 
 /** The window the next ride uses (F6): the provider's within 10–60 min, else ridrs' own. */
-export function windowOf(windowMinutes: FtpWindowMinutes, providerSeconds: number | undefined): FtpDetection['applies'] {
+export function windowOf(
+  windowMinutes: FtpWindowMinutes,
+  providerSeconds: number | undefined,
+): FtpDetection['applies'] {
   return providerSeconds !== undefined &&
     providerSeconds >= PROVIDER_FTP_WINDOW.minSeconds &&
     providerSeconds <= PROVIDER_FTP_WINDOW.maxSeconds
@@ -53,10 +56,12 @@ export function windowOf(windowMinutes: FtpWindowMinutes, providerSeconds: numbe
 export default definePlugin({
   async start(ctx) {
     const kept = ctx.settings.user(windowDocument);
-    let windowMinutes: FtpWindowMinutes = (await kept.read())?.windowMinutes ?? DEFAULT_FTP_WINDOW_MINUTES;
+    let windowMinutes: FtpWindowMinutes =
+      (await kept.read())?.windowMinutes ?? DEFAULT_FTP_WINDOW_MINUTES;
     let provider = DEFAULT_PROVIDER;
     let profiles: ReadonlyMap<string, DataSource<AthleteProfile>> = new Map();
-    const providerSeconds = (): number | undefined => profiles.get(provider)?.data?.ftpEstimateSeconds;
+    const providerSeconds = (): number | undefined =>
+      profiles.get(provider)?.data?.ftpEstimateSeconds;
 
     const publishSettings = (): void => {
       const seconds = providerSeconds();
@@ -81,7 +86,9 @@ export default definePlugin({
       publishSettings();
       await kept
         .write({ windowMinutes })
-        .catch((error: unknown) => ctx.logger.warn(`Could not keep the FTP window: ${String(error)}`));
+        .catch((error: unknown) =>
+          ctx.logger.warn(`Could not keep the FTP window: ${String(error)}`),
+        );
       return {};
     });
 
@@ -134,10 +141,17 @@ export default definePlugin({
     ctx.events.subscribe(workoutStepChangedEvent, ({ payload }) =>
       detector?.stepChanged(payload.index, payload.startedAt),
     );
-    ctx.events.subscribe(workoutHaltChangedEvent, ({ payload }) => detector?.halted(payload.state, ctx.clock.now()));
-    ctx.events.subscribe(workoutIntensityChangedEvent, ({ payload }) => detector?.setIntensity(payload.percent));
+    ctx.events.subscribe(workoutHaltChangedEvent, ({ payload }) =>
+      detector?.halted(payload.state, ctx.clock.now()),
+    );
+    ctx.events.subscribe(workoutIntensityChangedEvent, ({ payload }) =>
+      detector?.setIntensity(payload.percent),
+    );
     ctx.events.subscribe(metricPowerEvent, ({ payload }) =>
-      detector?.setPower(payload.status === 'available' ? payload.value : undefined, ctx.clock.now()),
+      detector?.setPower(
+        payload.status === 'available' ? payload.value : undefined,
+        ctx.clock.now(),
+      ),
     );
   },
 });

@@ -15,7 +15,9 @@ function useRideSession(ctx: UiContext): string | undefined {
   useEffect(
     () =>
       ctx.events.subscribe(activityStateChangedEvent, ({ payload }) =>
-        setSession(payload.state === 'running' || payload.state === 'paused' ? payload.sessionId : undefined),
+        setSession(
+          payload.state === 'running' || payload.state === 'paused' ? payload.sessionId : undefined,
+        ),
       ),
     [ctx],
   );
@@ -43,7 +45,13 @@ function FtpEstimateView({ ctx }: { readonly ctx: UiContext }) {
   return test ? <Estimate ctx={ctx} test={test} /> : null;
 }
 
-function Estimate({ ctx, test }: { readonly ctx: UiContext; readonly test: Pick<RideFtpTest, 'ramp' | 'rideFtp'> }) {
+function Estimate({
+  ctx,
+  test,
+}: {
+  readonly ctx: UiContext;
+  readonly test: Pick<RideFtpTest, 'ramp' | 'rideFtp'>;
+}) {
   const text = useMessages(ctx, messages);
   const ramp = test.ramp;
   if (!ramp || ramp.state === 'before') return null;
@@ -84,11 +92,20 @@ function Estimate({ ctx, test }: { readonly ctx: UiContext; readonly test: Pick<
         {ended ? text.result : shown ? text.title : text.running}
       </div>
       {ramp.step !== undefined && (
-        <span data-testid="step" style={{ fontSize: 'var(--ridrs-size-small)', justifySelf: 'end', color: 'var(--ridrs-text-muted)' }}>
+        <span
+          data-testid="step"
+          style={{
+            fontSize: 'var(--ridrs-size-small)',
+            justifySelf: 'end',
+            color: 'var(--ridrs-text-muted)',
+          }}
+        >
           {text.step(ramp.step, ramp.steps)}
         </span>
       )}
-      <div style={{ gridColumn: 1, display: 'flex', alignItems: 'baseline', gap: 4, lineHeight: 1.08 }}>
+      <div
+        style={{ gridColumn: 1, display: 'flex', alignItems: 'baseline', gap: 4, lineHeight: 1.08 }}
+      >
         {shown ? (
           <>
             <span
@@ -163,7 +180,10 @@ function FtpResultView({ ctx }: { readonly ctx: UiContext }) {
   const ramp = test?.ramp;
   if (test && ramp && ramp.state !== 'ended') closed.delete(test.sessionId);
   const open =
-    test !== undefined && ramp?.state === 'ended' && ramp.estimate !== undefined && !closed.has(test.sessionId);
+    test !== undefined &&
+    ramp?.state === 'ended' &&
+    ramp.estimate !== undefined &&
+    !closed.has(test.sessionId);
 
   const close = useRef(() => {});
   close.current = () => {
@@ -202,7 +222,9 @@ function FtpResultView({ ctx }: { readonly ctx: UiContext }) {
             )}
           </div>
         )}
-        <p className="fr-line">{change === undefined || change > 0 ? text.adoptLater : text.spinDown}</p>
+        <p className="fr-line">
+          {change === undefined || change > 0 ? text.adoptLater : text.spinDown}
+        </p>
         <Button ref={button} variant="primary" size="lg" onClick={() => close.current()}>
           {text.continue}
         </Button>
@@ -214,7 +236,10 @@ function FtpResultView({ ctx }: { readonly ctx: UiContext }) {
 export const FtpEstimatePreview: UiComponent = (container, ctx) => {
   const root = createRoot(container);
   root.render(
-    <Estimate ctx={ctx} test={{ rideFtp: 250, ramp: { state: 'running', estimate: 254, step: 12, steps: 20 } }} />,
+    <Estimate
+      ctx={ctx}
+      test={{ rideFtp: 250, ramp: { state: 'running', estimate: 254, step: 12, steps: 20 } }}
+    />,
   );
   return () => root.unmount();
 };

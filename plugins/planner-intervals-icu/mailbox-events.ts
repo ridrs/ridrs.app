@@ -41,7 +41,10 @@ const wellnessPayload = z.object({ oauth_client_id: id.optional() }).passthrough
 /** What to do after a set of events. */
 export interface Effects {
   /** Planned events to take over (full calendar events) and ids to remove. */
-  readonly calendar: { readonly events: Array<Record<string, unknown>>; readonly deleted: string[] };
+  readonly calendar: {
+    readonly events: Array<Record<string, unknown>>;
+    readonly deleted: string[];
+  };
   /**
    * The Ride settings the payload carried (with an FTP): they replace the FTP, the zones, the LTHR
    * and the maximum heart rate of the profile, and say which FTP field to write to.
@@ -56,7 +59,14 @@ export interface Effects {
 }
 
 /** The fields of the profile that come from the Ride settings. */
-export const RIDE_FIELDS = ['ftp', 'powerZones', 'heartRateZones', 'lthr', 'maxHeartRate', 'ftpEstimateSeconds'] as const;
+export const RIDE_FIELDS = [
+  'ftp',
+  'powerZones',
+  'heartRateZones',
+  'lthr',
+  'maxHeartRate',
+  'ftpEstimateSeconds',
+] as const;
 
 export interface RideSettings {
   readonly athlete: Pick<AthleteProfile, (typeof RIDE_FIELDS)[number]>;
@@ -87,7 +97,10 @@ const MAX_REMEMBERED = 500;
 
 /** Interprets events in cursor order; duplicates and older news about the same event change nothing. */
 export function interpret(events: readonly MailboxEvent[], own: Own, applied: Applied): Effects {
-  const calendar = { events: new Map<string, Record<string, unknown>>(), deleted: new Set<string>() };
+  const calendar = {
+    events: new Map<string, Record<string, unknown>>(),
+    deleted: new Set<string>(),
+  };
   let settings: RideSettings | undefined;
   let refreshSettings = false;
   let refreshAthlete = false;
@@ -143,7 +156,11 @@ export function interpret(events: readonly MailboxEvent[], own: Own, applied: Ap
         const body = { sportSettings: [ride] };
         const { name: _name, weight: _weight, ...athlete } = toAthlete(body);
         const top = heartRateTop(body);
-        settings = { athlete, ftpField: ftpField(body), ...(top !== undefined ? { heartRateTop: top } : {}) };
+        settings = {
+          athlete,
+          ftpField: ftpField(body),
+          ...(top !== undefined ? { heartRateTop: top } : {}),
+        };
         refreshSettings = false;
       } else {
         refreshSettings = true;

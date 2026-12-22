@@ -12,7 +12,8 @@
 
 ## Prerequisites
 
-- Rust through `rustup`. The shell may have no `cargo` on the `PATH` (Homebrew `rustup` without proxies): `export PATH="$HOME/.rustup/toolchains/stable-aarch64-apple-darwin/bin:$PATH"`.
+- Use Node with built-in TypeScript stripping for the dependency and bundle checks. The host selection contains only erasable TypeScript.
+- Rust 1.90 or later through `rustup`. The shell may have no `cargo` on the `PATH` (Homebrew `rustup` without proxies): `export PATH="$HOME/.rustup/toolchains/stable-aarch64-apple-darwin/bin:$PATH"`.
 - Android: the Android SDK and NDK (`ANDROID_HOME`, `NDK_HOME`, `JAVA_HOME`) and the Rust target `aarch64-linux-android`. Use Android Studio's JDK: the lint step of release builds crashes on an OpenJ9 JDK.
 - iOS: Xcode, `xcodegen` and CocoaPods.
 - `pnpm typecheck`, `pnpm lint` and `pnpm test` need none of these.
@@ -45,4 +46,20 @@ Check the output for stripping warnings and remove the temporary build directory
 - `pnpm test` runs Vitest, then Cucumber twice: the Node scenarios, then the `@ui` scenarios (`--profile ui`). The `ui` profile takes about six minutes, longer than a shell's default timeout: run `pnpm test` in the background.
 - **Tests need no Bluetooth.** No scenario loads `transport-ble-noble` without disabling it, and `RIDRS_BLE_NOBLE_FAIL_LOAD=1` keeps noble from starting at all (ADR 0009). A test run that an agent's shell sees end with exit code 137 and no output was killed (`SIGKILL`), most often for memory, not for Bluetooth. To find the scenario, run the profile with `--format message:<file>.ndjson` and read the last `testCaseStarted`; then run that scenario alone with `--name` and watch its memory (`ps -o rss= -p <pid>`). An `<img>` in a `@ui` scenario's DOM (happy-dom) once ran to 4.5 GB this way: a purely decorative picture is a CSS background. `assert.equal(domNode, null)` inside `waitFor` does the same when `domNode` is still mounted on the first check, because `node:assert` formats the whole happy-dom tree for its diff: write `assert.ok(domNode === null)`.
 - **Never stop processes by name** (`pkill -f cucumber-js`, `pkill -f vitest`): other agents run tests in their own worktrees on the same machine. Stop your own background task by its id.
-- `cargo test` in `crates/ridrs-ble`, `crates/ridrs-bridge` and `crates/ridrs-media` runs the Rust tests.
+- Test both shells with their lockfiles and each library from its own directory so Cargo reads the [resolver policy](../../crates/.cargo/config.toml). Use the exact minimum when checking compiler compatibility ([ADR 0276](../decisions/0276-shared-rust-minimum.md)). For a Mac release, use the same toolchain for the [release check](#checking-a-mac-release-without-starting-it).
+
+```sh
+(
+  set -e
+  export RUSTUP_TOOLCHAIN=1.90.0
+  rustc --version
+  for shell in apps/native/src-tauri apps/companion/src-tauri
+  do
+    (cd "$shell" && cargo test --locked)
+  done
+  for crate in crates/ridrs-ble crates/ridrs-bridge crates/ridrs-media crates/ridrs-secrets
+  do
+    (cd "$crate" && cargo test)
+  done
+)
+```

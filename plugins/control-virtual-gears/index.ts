@@ -18,7 +18,14 @@ import {
   workoutHaltChangedEvent,
 } from '@ridrs/contracts';
 import { Controls } from './controls.ts';
-import { drivetrainRatios, type GearPosition, ratioAt, type Shift, shiftDrivetrain, teethAt } from './drivetrain.ts';
+import {
+  drivetrainRatios,
+  type GearPosition,
+  ratioAt,
+  type Shift,
+  shiftDrivetrain,
+  teethAt,
+} from './drivetrain.ts';
 import { GEAR_DEFAULTS, gearRatios, shifted, shiftOf } from './gears.ts';
 
 const DEFAULT_RATIOS = gearRatios();
@@ -51,7 +58,11 @@ function setGear(ctx: PluginContext, gears: Gears, gear: number): void {
   gears.gear = gear;
   const ratio = gears.ratios[gear - 1] ?? 1;
   writeRatio(ctx, gears, ratio);
-  ctx.events.publish(drivetrainGearChangedEvent, { index: gear, ratio, count: gears.ratios.length });
+  ctx.events.publish(drivetrainGearChangedEvent, {
+    index: gear,
+    ratio,
+    count: gears.ratios.length,
+  });
 }
 
 function setPosition(

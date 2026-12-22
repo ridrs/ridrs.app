@@ -5,8 +5,8 @@ import { describe, expect, it } from 'vitest';
 import {
   DEMO_LANDSCAPE,
   landscapeFor,
-  TRAINER_TEST_LANDSCAPE,
   type TerrainWindow,
+  TRAINER_TEST_LANDSCAPE,
 } from './landscape-model.ts';
 import { TerrainPublisher } from './terrain-publisher.ts';
 
@@ -95,7 +95,9 @@ describe('TerrainPublisher', () => {
     expect(published[1]?.revision).toBe(2);
     // The demo course climbs at 2000 m, the trainer test course is still flat there.
     subject.frame(shown(1995));
-    expect(published.at(-1)?.samples.map((sample) => sample.gradient)).toEqual(new Array(21).fill(0));
+    expect(published.at(-1)?.samples.map((sample) => sample.gradient)).toEqual(
+      new Array(21).fill(0),
+    );
   });
 });
 

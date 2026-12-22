@@ -23,7 +23,8 @@ export const GRADES = [
 export type Grade = (typeof GRADES)[number];
 
 /** The band of a gradient in %. */
-export const gradeOf = (grade: number): Grade => GRADES.find(({ below }) => grade < below) ?? GRADES[5];
+export const gradeOf = (grade: number): Grade =>
+  GRADES.find(({ below }) => grade < below) ?? GRADES[5];
 
 /**
  * A stretch of the profile between two of its points: from and to in m along the route, the
@@ -51,14 +52,19 @@ export function stretchesOf(offer: RouteOffer): Stretch[] {
   const step = offer.distance / Math.max(elevations.length - 1, 1);
   const points = [
     ...elevations.map((elevation, i) => ({ at: i * step, elevation })),
-    ...(elevations.length > 1 ? (offer.climbs ?? []) : []).map((climb) => ({ at: climb.end, elevation: climb.summit })),
+    ...(elevations.length > 1 ? (offer.climbs ?? []) : []).map((climb) => ({
+      at: climb.end,
+      elevation: climb.summit,
+    })),
   ].sort((a, b) => a.at - b.at);
   const end = points.at(-1)?.at ?? 0;
   const elevationAt = (at: number) => {
     const next = points.findIndex((point) => point.at >= at);
     const b = points[Math.max(next, 0)] ?? { at, elevation: 0 };
     const a = points[next - 1];
-    return a && b.at > a.at ? a.elevation + ((b.elevation - a.elevation) * (at - a.at)) / (b.at - a.at) : b.elevation;
+    return a && b.at > a.at
+      ? a.elevation + ((b.elevation - a.elevation) * (at - a.at)) / (b.at - a.at)
+      : b.elevation;
   };
   return points.slice(1).flatMap((to, i) => {
     const from = points[i] ?? to;
@@ -67,7 +73,8 @@ export function stretchesOf(offer: RouteOffer): Stretch[] {
     const middle = (from.at + to.at) / 2;
     const start = Math.max(0, Math.min(middle - TREND / 2, end - TREND));
     const stop = Math.min(end, start + TREND);
-    const trend = stop > start ? ((elevationAt(stop) - elevationAt(start)) / (stop - start)) * 100 : 0;
+    const trend =
+      stop > start ? ((elevationAt(stop) - elevationAt(start)) / (stop - start)) * 100 : 0;
     const grade = ((to.elevation - from.elevation) / length) * 100;
     return [{ from: from.at, to: to.at, low: from.elevation, high: to.elevation, grade, trend }];
   });

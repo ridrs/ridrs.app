@@ -101,7 +101,7 @@ export function availableWorkouts(
             ride: {
               workout: {
                 ...fromEntry(entry),
-                ...(entry.description ?? origin?.description
+                ...((entry.description ?? origin?.description)
                   ? { description: (entry.description ?? origin?.description) as string }
                   : {}),
                 ...(origin?.author ? { author: origin.author } : {}),
@@ -159,7 +159,9 @@ export function resolveAthlete(
 export function resolveWorkoutForRide(
   ride: RideWorkout,
   athlete: WorkoutAthlete,
-): { readonly ok: true; readonly ride: RideWorkout } | { readonly ok: false; readonly refusal: Refusal } {
+):
+  | { readonly ok: true; readonly ride: RideWorkout }
+  | { readonly ok: false; readonly refusal: Refusal } {
   const { workout, issues } = resolveWorkout(ride.workout, athlete);
   for (const code of ['no-ftp', 'no-power-zones'] as const) {
     if (issues.some((issue) => issue.code === code)) return { ok: false, refusal: code };

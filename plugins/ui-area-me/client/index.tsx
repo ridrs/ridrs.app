@@ -8,14 +8,20 @@ import {
   type TrainingAccount,
   trainingAccountState,
 } from '@ridrs/contracts';
-import { ActionButton, buttonClass, PreviewLabel, reactComponent, useBack } from '@ridrs/ui-preview';
+import {
+  ActionButton,
+  buttonClass,
+  PreviewLabel,
+  reactComponent,
+  useBack,
+} from '@ridrs/ui-preview';
 import { localizeNumber, type UiContext } from '@ridrs/ui-sdk';
 import { useLanguage, useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
 import { type CSSProperties, useId, useRef } from 'react';
+import { ProfileEditor } from './editor.tsx';
 import { messages } from './i18n/index.ts';
 import { MeIcon } from './icons.tsx';
 import { MePage, NOT_SET, Section } from './parts.tsx';
-import { ProfileEditor } from './editor.tsx';
 import { type AthleteProfileAccess, useAthleteProfile } from './profile.ts';
 import { ZonesOverview } from './zones.tsx';
 
@@ -43,7 +49,9 @@ function sourceState(
   if (local) return { state: 'local', tone: 'local' };
   if (account) {
     if (account.state === 'connected') {
-      return status === 'offline' ? { state: 'offline', tone: 'warn' } : { state: 'ready', tone: 'ok' };
+      return status === 'offline'
+        ? { state: 'offline', tone: 'warn' }
+        : { state: 'ready', tone: 'ok' };
     }
     if (account.state === 'connecting') return { state: 'loading', tone: 'off' };
     return { state: 'unavailable', tone: account.state === 'failed' ? 'warn' : 'off' };
@@ -126,11 +134,18 @@ function PerformanceOverview({
   const text = useMessages(ctx, messages);
   const language = useLanguage(ctx);
   const { ftp, weight, lthr, maxHeartRate } = profile ?? {};
-  const wattsPerKg = ftp !== undefined && weight !== undefined ? localizeNumber((ftp / weight).toFixed(2), language) : undefined;
+  const wattsPerKg =
+    ftp !== undefined && weight !== undefined
+      ? localizeNumber((ftp / weight).toFixed(2), language)
+      : undefined;
   const item = (key: string, value: string | undefined, testId: string) => (
     <div className="me-perf-item">
       <span className="me-perf-key">{key}</span>
-      <output className="me-perf-val" data-testid={testId} data-missing={value === undefined ? '' : undefined}>
+      <output
+        className="me-perf-val"
+        data-testid={testId}
+        data-missing={value === undefined ? '' : undefined}
+      >
         {value ?? NOT_SET}
       </output>
     </div>
@@ -153,7 +168,11 @@ function PerformanceOverview({
         </div>
         <div className="me-perf-wkg">
           <span className="me-perf-key">{text.wkg}</span>
-          <output className="me-wkg" data-missing={wattsPerKg ? undefined : ''} data-testid="watts-per-kg">
+          <output
+            className="me-wkg"
+            data-missing={wattsPerKg ? undefined : ''}
+            data-testid="watts-per-kg"
+          >
             {wattsPerKg ? (
               <>
                 <span>{wattsPerKg}</span>
@@ -164,9 +183,17 @@ function PerformanceOverview({
             )}
           </output>
         </div>
-        {item(text.weight, weight === undefined ? undefined : `${localizeNumber(weight.toFixed(1), language)} kg`, 'weight')}
+        {item(
+          text.weight,
+          weight === undefined ? undefined : `${localizeNumber(weight.toFixed(1), language)} kg`,
+          'weight',
+        )}
         {item(text.lthr, lthr === undefined ? undefined : `${lthr} bpm`, 'lthr')}
-        {item(text.maxHeartRate, maxHeartRate === undefined ? undefined : `${maxHeartRate} bpm`, 'max-heart-rate')}
+        {item(
+          text.maxHeartRate,
+          maxHeartRate === undefined ? undefined : `${maxHeartRate} bpm`,
+          'max-heart-rate',
+        )}
       </div>
       {note ? <p className="me-note">{note}</p> : null}
     </Section>
@@ -174,16 +201,27 @@ function PerformanceOverview({
 }
 
 /** Why a save was refused, and the way to Data & connections where the rider connects again. */
-function RefusalNote({ ctx, access }: { readonly ctx: UiContext; readonly access: AthleteProfileAccess }) {
+function RefusalNote({
+  ctx,
+  access,
+}: {
+  readonly ctx: UiContext;
+  readonly access: AthleteProfileAccess;
+}) {
   const text = useMessages(ctx, messages);
   if (!access.refusal) return null;
-  const name = access.provider === DEFAULT_PROVIDER ? text.thisDevice : (access.source?.label ?? '');
+  const name =
+    access.provider === DEFAULT_PROVIDER ? text.thisDevice : (access.source?.label ?? '');
   const target = CONNECTIONS_SCREENS.find((screen) => ctx.hasScreen(screen));
   return (
     <>
       {text.refused(name, access.refusal.reason)}{' '}
       {target ? (
-        <button type="button" className={buttonClass('secondary', 'sm')} onClick={() => ctx.navigate(target)}>
+        <button
+          type="button"
+          className={buttonClass('secondary', 'sm')}
+          onClick={() => ctx.navigate(target)}
+        >
           {text.dataConnections}
         </button>
       ) : null}
@@ -210,7 +248,14 @@ function MeAreaView({ ctx }: { readonly ctx: UiContext }) {
   const refusal = <RefusalNote ctx={ctx} access={access} />;
 
   if (editor.view === 'edit') {
-    return <ProfileEditor ctx={ctx} access={access} saveRef={save} refusalNote={access.refusal ? refusal : undefined} />;
+    return (
+      <ProfileEditor
+        ctx={ctx}
+        access={access}
+        saveRef={save}
+        refusalNote={access.refusal ? refusal : undefined}
+      />
+    );
   }
 
   const note =
@@ -256,15 +301,27 @@ function MeAreaView({ ctx }: { readonly ctx: UiContext }) {
         <PerformanceOverview ctx={ctx} profile={profile} note={note} />
       </div>
       <h2 className="me-visually-hidden">{text.zones}</h2>
-      <ZonesOverview ctx={ctx} kind="power" profile={profile} onEnterReference={() => access.open('edit')} />
-      <ZonesOverview ctx={ctx} kind="heartRate" profile={profile} onEnterReference={() => access.open('edit')} />
+      <ZonesOverview
+        ctx={ctx}
+        kind="power"
+        profile={profile}
+        onEnterReference={() => access.open('edit')}
+      />
+      <ZonesOverview
+        ctx={ctx}
+        kind="heartRate"
+        profile={profile}
+        onEnterReference={() => access.open('edit')}
+      />
     </MePage>
   );
 }
 
 export const MeArea = reactComponent((ctx) => <MeAreaView ctx={ctx} />);
 function ProfileActionView({ ctx }: { readonly ctx: UiContext }) {
-  return <ActionButton ctx={ctx} screen="me" label={useMessages(ctx, messages).profile} icon={USER} />;
+  return (
+    <ActionButton ctx={ctx} screen="me" label={useMessages(ctx, messages).profile} icon={USER} />
+  );
 }
 
 export const ProfileAction = reactComponent((ctx) => <ProfileActionView ctx={ctx} />);

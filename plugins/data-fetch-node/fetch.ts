@@ -2,7 +2,7 @@
 
 import { mkdir, open, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { type DataFetch, mediaRangeSize, type MediaFiles } from '@ridrs/contracts';
+import { type DataFetch, type MediaFiles, mediaRangeSize } from '@ridrs/contracts';
 
 /** What the part file was fetched against: a resume asks for the same version of the source. */
 interface PartInfo {
@@ -18,10 +18,11 @@ async function partInfo(file: string): Promise<PartInfo | undefined> {
   );
 }
 
-const sizeOf = (file: string) => stat(file).then(
-  (info) => info.size,
-  () => 0,
-);
+const sizeOf = (file: string) =>
+  stat(file).then(
+    (info) => info.size,
+    () => 0,
+  );
 
 /**
  * `data.fetch` with Node's `fetch`. The data goes to `<target>.part`, what it was fetched against
@@ -89,7 +90,11 @@ export function createNodeFetch(media: MediaFiles): DataFetch {
             received = 0;
           }
         }
-        const partInfoToSave: PartInfo = { url: job.url, etag, size: Number.isFinite(size) ? size : undefined };
+        const partInfoToSave: PartInfo = {
+          url: job.url,
+          etag,
+          size: Number.isFinite(size) ? size : undefined,
+        };
         noted = writeFile(info, JSON.stringify(partInfoToSave));
         const chunks = response.body?.[Symbol.asyncIterator]();
         if (!chunks) {

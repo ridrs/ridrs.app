@@ -109,7 +109,12 @@ export interface CatalogRoute {
   readonly tile?: string;
   /** The route's pictures made by AI (ADR 0133), never repeated in `tile`. */
   readonly generated?: { readonly hero?: string; readonly tile?: string };
-  readonly overlay: readonly { readonly path: string; readonly size: number; readonly sha256: string; readonly url: string }[];
+  readonly overlay: readonly {
+    readonly path: string;
+    readonly size: number;
+    readonly sha256: string;
+    readonly url: string;
+  }[];
   /**
    * The route's download; `kind` picks its downloader (ADR 0105), a package where it names none.
    * The other fields are the downloader's: a package's `etag`, a YouTube video's `video` and `fps`.
@@ -141,17 +146,30 @@ export const CACHE_PATH = 'training/scenic-ride-catalog.json';
 export function parseCatalog(value: unknown): RideCatalog | undefined {
   const catalog = value as Partial<RideCatalog> | null;
   if (catalog?.format !== 'ridrs-scenic-ride-catalog' || catalog.version !== 1) return undefined;
-  if (!Array.isArray(catalog.routes) || typeof catalog.sources !== 'object' || catalog.sources === null) return undefined;
+  if (
+    !Array.isArray(catalog.routes) ||
+    typeof catalog.sources !== 'object' ||
+    catalog.sources === null
+  )
+    return undefined;
   if (catalog.tracks !== undefined && !Array.isArray(catalog.tracks)) return undefined;
   if (catalog.track_videos !== undefined && !Array.isArray(catalog.track_videos)) return undefined;
   const { track_videos: onlyInRoutes = [], ...rest } = catalog as RideCatalog;
   if (onlyInRoutes.length === 0) return rest;
-  return { ...rest, routes: [...rest.routes, ...onlyInRoutes.map((route) => ({ ...route, onlyInRoutes: true as const }))] };
+  return {
+    ...rest,
+    routes: [
+      ...rest.routes,
+      ...onlyInRoutes.map((route) => ({ ...route, onlyInRoutes: true as const })),
+    ],
+  };
 }
 
 export async function readCache(files: AppFiles): Promise<CachedCatalog | undefined> {
   try {
-    const cached = JSON.parse(new TextDecoder().decode(await files.read(CACHE_PATH))) as Partial<CachedCatalog>;
+    const cached = JSON.parse(
+      new TextDecoder().decode(await files.read(CACHE_PATH)),
+    ) as Partial<CachedCatalog>;
     const catalog = parseCatalog(cached.catalog);
     return catalog ? { etag: cached.etag, catalog } : undefined;
   } catch {
@@ -179,12 +197,17 @@ export async function fetchCatalog(
 > {
   let response: Awaited<ReturnType<HttpClient['request']>>;
   try {
-    response = await http.request({ method: 'GET', url, headers: etag ? { 'If-None-Match': etag } : {} });
+    response = await http.request({
+      method: 'GET',
+      url,
+      headers: etag ? { 'If-None-Match': etag } : {},
+    });
   } catch (error) {
     return { status: 'failed', reason: error instanceof Error ? error.message : String(error) };
   }
   if (response.status === 304) return { status: 'unchanged' };
-  if (response.status !== 200) return { status: 'failed', reason: `${url}: HTTP ${response.status}` };
+  if (response.status !== 200)
+    return { status: 'failed', reason: `${url}: HTTP ${response.status}` };
   let catalog: RideCatalog | undefined;
   try {
     catalog = parseCatalog(JSON.parse(response.body));
@@ -192,7 +215,9 @@ export async function fetchCatalog(
     catalog = undefined;
   }
   if (!catalog) return { status: 'failed', reason: `${url}: not a ride catalog of version 1` };
-  const header = Object.entries(response.headers).find(([name]) => name.toLowerCase() === 'etag')?.[1];
+  const header = Object.entries(response.headers).find(
+    ([name]) => name.toLowerCase() === 'etag',
+  )?.[1];
   return { status: 'fresh', catalog, ...(header ? { etag: header } : {}) };
 }
 
@@ -206,10 +231,14 @@ export function keepOnDevice(
   onDevice: (id: string) => boolean,
 ): RideCatalog {
   const listedTracks = new Set((next.tracks ?? []).map((track) => track.id));
-  const keptTracks = (previous?.tracks ?? []).filter((track) => !listedTracks.has(track.id) && onDevice(track.id));
+  const keptTracks = (previous?.tracks ?? []).filter(
+    (track) => !listedTracks.has(track.id) && onDevice(track.id),
+  );
   if (keptTracks.length > 0) next = { ...next, tracks: [...(next.tracks ?? []), ...keptTracks] };
   const listed = new Set(next.routes.map((route) => route.id));
-  const kept = (previous?.routes ?? []).filter((route) => !listed.has(route.id) && onDevice(route.id));
+  const kept = (previous?.routes ?? []).filter(
+    (route) => !listed.has(route.id) && onDevice(route.id),
+  );
   if (kept.length === 0) return next;
   const sources = { ...next.sources };
   for (const route of kept) {

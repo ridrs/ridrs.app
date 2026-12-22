@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { assertAppFilePath, type DataFetchProgress, dataArchiveCapability, definePlugin } from '@ridrs/contracts';
+import {
+  assertAppFilePath,
+  type DataFetchProgress,
+  dataArchiveCapability,
+  definePlugin,
+} from '@ridrs/contracts';
 import { Channel, invoke } from '@tauri-apps/api/core';
 
 /** A channel for the unpacking's progress from Rust. */

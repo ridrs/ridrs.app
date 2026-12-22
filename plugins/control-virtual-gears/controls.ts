@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type { ControllerButton, Drivetrain, TaskId } from '@ridrs/contracts';
-import { controlsOf, type Direction, type Shift, type Side, shiftOfPaddles, shiftOfPress } from './drivetrain.ts';
+import {
+  controlsOf,
+  type Direction,
+  type Shift,
+  type Side,
+  shiftOfPaddles,
+  shiftOfPress,
+} from './drivetrain.ts';
 
 /** What the controls need of `ctx.clock`: the logical time and tasks at planned times (rule 7). */
 export interface Scheduler {
@@ -10,7 +17,9 @@ export interface Scheduler {
   cancel(taskId: TaskId): void;
 }
 
-const SHIFT_BUTTONS: Readonly<Record<string, { readonly side: Side; readonly direction: Direction }>> = {
+const SHIFT_BUTTONS: Readonly<
+  Record<string, { readonly side: Side; readonly direction: Direction }>
+> = {
   'shift-up-left': { side: 'left', direction: 'harder' },
   'shift-down-left': { side: 'left', direction: 'easier' },
   'shift-up-right': { side: 'right', direction: 'harder' },
@@ -79,7 +88,9 @@ export class Controls {
     for (const button of pressed) {
       const { side, direction } = SHIFT_BUTTONS[button] as { side: Side; direction: Direction };
       const asked =
-        controls === 'paddles' ? shiftOfPaddles(drivetrain, new Set([side])) : shiftOfPress(drivetrain, side, direction);
+        controls === 'paddles'
+          ? shiftOfPaddles(drivetrain, new Set([side]))
+          : shiftOfPress(drivetrain, side, direction);
       if (asked) {
         this.shift(asked);
         this.startHold(drivetrain, deviceId, button, asked, this.clock.now());
@@ -100,7 +111,9 @@ export class Controls {
       const at = this.clock.now();
       const waiting: PaddlePress = { button: first, side, at, decided: false };
       this.paddles.set(deviceId, waiting);
-      waiting.task = this.clock.scheduleAt(at + windowOf(drivetrain), () => this.decide(drivetrain, deviceId));
+      waiting.task = this.clock.scheduleAt(at + windowOf(drivetrain), () =>
+        this.decide(drivetrain, deviceId),
+      );
       return;
     }
     if (press && !press.decided && pressed.some((b) => SHIFT_BUTTONS[b]?.side !== press.side)) {
@@ -132,7 +145,13 @@ export class Controls {
     }
   }
 
-  private startHold(drivetrain: Drivetrain, deviceId: string, button: ControllerButton, asked: Shift, pressedAt: number): void {
+  private startHold(
+    drivetrain: Drivetrain,
+    deviceId: string,
+    button: ControllerButton,
+    asked: Shift,
+    pressedAt: number,
+  ): void {
     const multiShift = drivetrain.multiShift;
     if (!multiShift || asked.derailleur !== 'rear' || asked.direction === 'toggle') {
       return;
@@ -162,7 +181,10 @@ export class Controls {
           this.holds.delete(deviceId);
         }
       });
-    this.holds.set(deviceId, { button, task: at(Math.max(pressedAt + multiShift.startDelay, this.clock.now())) });
+    this.holds.set(deviceId, {
+      button,
+      task: at(Math.max(pressedAt + multiShift.startDelay, this.clock.now())),
+    });
   }
 }
 

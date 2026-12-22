@@ -84,9 +84,9 @@ describe('watchDrags', () => {
     await settle();
     expect(events.map((event) => event.kind)).toEqual(['enter']);
     const [entered] = events;
-    expect(entered?.kind === 'enter' && entered.files.map(({ id, name, size }) => ({ id, name, size }))).toEqual([
-      { id: 'drop-1', name: 'Col_de_Test.ride', size: 15_000_000_000 },
-    ]);
+    expect(
+      entered?.kind === 'enter' && entered.files.map(({ id, name, size }) => ({ id, name, size })),
+    ).toEqual([{ id: 'drop-1', name: 'Col_de_Test.ride', size: 15_000_000_000 }]);
 
     inner.dispatchEvent(drag('drop'));
     await settle();
@@ -119,7 +119,10 @@ describe('watchDrags', () => {
     rust.dragged = [{ token: '2', name: 'b.zwo', size: 9 }];
     inner.dispatchEvent(drag('dragenter'));
     await settle();
-    expect(events.map((event) => event.kind === 'enter' && event.files[0]?.id)).toEqual(['drop-1', 'drop-2']);
+    expect(events.map((event) => event.kind === 'enter' && event.files[0]?.id)).toEqual([
+      'drop-1',
+      'drop-2',
+    ]);
   });
 
   it('leaves the app’s own drags alone', async () => {
@@ -147,7 +150,12 @@ describe('watchDrags', () => {
     const file = drop.file('drop-1');
     expect(await file?.peek()).toEqual({
       entries: [
-        { name: 'Col.xml', size: 3, stored: false, bytes: new TextEncoder().encode('bytes of Col.xml') },
+        {
+          name: 'Col.xml',
+          size: 3,
+          stored: false,
+          bytes: new TextEncoder().encode('bytes of Col.xml'),
+        },
         { name: 'Col.mp4', size: 15_000_000_000, stored: true },
       ],
     });
@@ -155,10 +163,19 @@ describe('watchDrags', () => {
     await file?.copyTo('videos/video-source-local/col.zip', (progress) => heard.push(progress));
     expect(rust.calls.at(-1)).toEqual({
       command: 'media_pick_copy',
-      args: { token: '1', target: 'videos/video-source-local/col.zip', onProgress: expect.any(Function) },
+      args: {
+        token: '1',
+        target: 'videos/video-source-local/col.zip',
+        onProgress: expect.any(Function),
+      },
     });
     // What Rust sends over the channel reaches the copy's listener.
-    (rust.calls.at(-1)?.args as { onProgress: (progress: unknown) => void }).onProgress({ received: 5, size: 10 });
+    const last = rust.calls.at(-1);
+    if (!last) throw new Error('Missing progress callback');
+    (last.args as { onProgress: (progress: unknown) => void }).onProgress({
+      received: 5,
+      size: 10,
+    });
     expect(heard).toEqual([{ received: 5, size: 10 }]);
   });
 
@@ -169,7 +186,11 @@ describe('watchDrags', () => {
     await drop.file('drop-1')?.extractTo('videos/video-source-local/col');
     expect(rust.calls.at(-1)).toEqual({
       command: 'media_pick_extract',
-      args: { token: '1', directory: 'videos/video-source-local/col', onProgress: expect.any(Function) },
+      args: {
+        token: '1',
+        directory: 'videos/video-source-local/col',
+        onProgress: expect.any(Function),
+      },
     });
   });
 

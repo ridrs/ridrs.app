@@ -6,7 +6,8 @@ import type { TrainingUpload } from '@ridrs/contracts';
 export const en = {
   skippedDistance: 'Skipped distance',
   menuTitle: 'Ride menu',
-  menuSubtitle: 'Your ride is running. Change workout or route, check your stats, or adjust settings.',
+  menuSubtitle:
+    'Your ride is running. Change workout or route, check your stats, or adjust settings.',
   newFtpKicker: 'Ride finished',
   newFtpTitle: 'New FTP',
   newFtpFirst: 'Your first FTP measured on the bike. From now on your zones fit you.',
@@ -47,10 +48,14 @@ export const en = {
   all: 'All',
   onDevice: 'On this device',
   clearSearch: 'Clear search',
-  matches: (n: number) => n === 1 ? '1 result' : `${n} results`,
+  matches: (n: number) => (n === 1 ? '1 result' : `${n} results`),
   nothingMatches: 'Nothing matches your search.',
   selection: {
-    route: { title: 'Choose a route', subtitle: 'Your ride goes on with the route you choose.', search: 'Search routes' },
+    route: {
+      title: 'Choose a route',
+      subtitle: 'Your ride goes on with the route you choose.',
+      search: 'Search routes',
+    },
     workout: {
       title: 'Choose a workout',
       subtitle: 'Your ride goes on with the workout you choose.',
@@ -80,7 +85,8 @@ export const en = {
   percent: (percent: string) => `${percent} %`,
   noPowerZones: 'Set your FTP in your profile to see your power zones.',
   noPowerData: 'No power data yet.',
-  noHeartRateZones: 'Set your LTHR or heart rate zones in your profile to see your heart rate zones.',
+  noHeartRateZones:
+    'Set your LTHR or heart rate zones in your profile to see your heart rate zones.',
   noHeartRateData: 'No heart rate data yet. Connect a heart rate sensor to see your zones.',
   performance: 'Ride performance',
   noRideData: 'No ride data yet.',

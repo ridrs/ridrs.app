@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { type PluginEntry, pluginsRemoveService, pluginsSetEnabledService, pluginsState } from '@ridrs/contracts';
+import {
+  type PluginEntry,
+  pluginsRemoveService,
+  pluginsSetEnabledService,
+  pluginsState,
+} from '@ridrs/contracts';
 import type { UiContext } from '@ridrs/ui-sdk';
 import { useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
 import { useState } from 'react';
@@ -31,7 +36,9 @@ export function PluginsTab({ ctx }: { readonly ctx: UiContext }) {
         className="pv-chip"
         aria-pressed={entry.enabled}
         disabled={entry.locked}
-        onClick={() => call(() => ctx.call(pluginsSetEnabledService, { key: entry.id, enabled: !entry.enabled }))}
+        onClick={() =>
+          call(() => ctx.call(pluginsSetEnabledService, { key: entry.id, enabled: !entry.enabled }))
+        }
       >
         {entry.name}
       </button>
@@ -72,7 +79,16 @@ export function PluginsTab({ ctx }: { readonly ctx: UiContext }) {
         </div>
       ) : null}
       {refusal ? <p role="alert">{refusal}</p> : null}
-      <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <ul
+        style={{
+          listStyle: 'none',
+          margin: 0,
+          padding: 0,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 8,
+        }}
+      >
         {entries.map(row)}
       </ul>
     </section>

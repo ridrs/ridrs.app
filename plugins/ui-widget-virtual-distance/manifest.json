@@ -2,10 +2,7 @@
   "id": "ui-widget-virtual-distance",
   "name": "Virtual Distance Widget",
   "version": "0.1.0",
-  "types": [
-    "ui",
-    "physics-widget"
-  ],
+  "types": ["ui", "physics-widget"],
   "provides": [],
   "requires": [],
   "entry": "index.ts",
@@ -20,13 +17,9 @@
       }
     ],
     "events": {
-      "subscribe": [
-        "physics.state"
-      ],
+      "subscribe": ["physics.state"],
       "publish": []
     },
-    "state": [
-      "app.language"
-    ]
+    "state": ["app.language"]
   }
 }

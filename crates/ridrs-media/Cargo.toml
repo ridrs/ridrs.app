@@ -6,7 +6,7 @@ version = "0.1.0"
 description = "ridrs: large media on the device (storage.media), resumable downloads (data.fetch) and ZIP extraction (data.archive) for the native app"
 license = "AGPL-3.0-or-later"
 edition = "2021"
-rust-version = "1.88"
+rust-version = "1.90"
 publish = false
 
 [dependencies]

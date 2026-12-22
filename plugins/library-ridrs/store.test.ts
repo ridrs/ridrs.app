@@ -64,7 +64,9 @@ describe('WorkoutStore', () => {
 
   it('refuses an original that does not match the named hash', async () => {
     const store = new WorkoutStore(new MemoryAppFiles(), () => {});
-    await expect(store.save(workout('a', { originalHash: 'f'.repeat(64) }), original)).rejects.toMatchObject({
+    await expect(
+      store.save(workout('a', { originalHash: 'f'.repeat(64) }), original),
+    ).rejects.toMatchObject({
       code: 'invalid-request',
     });
     expect(store.workouts.size).toBe(0);

@@ -2,16 +2,12 @@
   "id": "ui-landscape-demo",
   "name": "Demo Landscape",
   "version": "0.1.0",
-  "types": [
-    "ui"
-  ],
+  "types": ["ui"],
   "provides": [],
   "requires": [],
   "entry": "index.ts",
   "state": {
-    "owns": [
-      "route.offer"
-    ]
+    "owns": ["route.offer"]
   },
   "ui": {
     "client": "client/index.tsx",
@@ -23,16 +19,9 @@
       }
     ],
     "events": {
-      "subscribe": [
-        "activity.state-changed",
-        "physics.state-batch"
-      ],
-      "publish": [
-        "ui.terrain-observed"
-      ]
+      "subscribe": ["activity.state-changed", "physics.state-batch"],
+      "publish": ["ui.terrain-observed"]
     },
-    "state": [
-      "app.language"
-    ]
+    "state": ["app.language"]
   }
 }

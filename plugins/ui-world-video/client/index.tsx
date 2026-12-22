@@ -20,7 +20,17 @@ import {
 import { createPhysicsPresentation, PRESENTATION_DEFAULTS } from '@ridrs/presentation';
 import type { UiComponent, UiContext } from '@ridrs/ui-sdk';
 import { streamNotice, useLanguage, useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type JunctionCard,
+  JunctionChoice,
+  Preloads,
+  RIDE_SKIP_STYLE,
+  type RoundOption,
+  STAY,
+  type TurnTarget,
+  useTurns,
+  VideoTurnControls,
+} from '@ridrs/ui-selection/turns';
 import {
   canDecode,
   FramePlayer,
@@ -31,19 +41,18 @@ import {
   type VideoRoute,
   webCodecsDecoder,
 } from '@ridrs/video-playback';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { isPqBt2020 } from './hdr.ts';
-import { RIDE_SKIP_STYLE, VideoTurnControls, type JunctionCard, JunctionChoice, type RoundOption, STAY,
-  Preloads, type TurnTarget, useTurns } from '@ridrs/ui-selection/turns';
 import { createHdrRenderer, type HdrRenderer } from './hdr-renderer.ts';
 import type { Messages } from './i18n/en.ts';
 import { messages } from './i18n/index.ts';
-import { routeFilesOf } from './route-files.ts';
 import { NativeVideoFeed } from './native-feed.ts';
-import { buildVideoTime, VideoClock, type VideoTime } from './playback.ts';
-import { plausibleTrack, type Repair } from './plausible-track.ts';
 import { describePacing, FramePacing } from './pacing.ts';
+import { plausibleTrack, type Repair } from './plausible-track.ts';
+import { buildVideoTime, VideoClock, type VideoTime } from './playback.ts';
 import { RefinedFramePlayer, stretchSource } from './refined-player.ts';
+import { routeFilesOf } from './route-files.ts';
 import { buildTimetable } from './timetable.ts';
 import type { Track } from './track.ts';
 import { VideoOutput } from './video-output.ts';
@@ -109,7 +118,10 @@ type LoadedRoute = {
 /** The route a rider is about to turn onto, opened ahead (ADR 0169). */
 const preloads = new Preloads<LoadedRoute>();
 
-async function loadRoute(id: string, files: Readonly<Record<string, string>>): Promise<LoadedRoute> {
+async function loadRoute(
+  id: string,
+  files: Readonly<Record<string, string>>,
+): Promise<LoadedRoute> {
   const route = await loadDownloadedRoute(id, files);
   // Read far ahead and demuxed in a worker: the render thread never waits for the file.
   const [{ track, repairs }, video] = await Promise.all([
@@ -151,8 +163,13 @@ function useRouteFiles(ctx: UiContext, id: string | undefined): RouteFiles | und
       const availability = offer?.availability;
       // A stream health update must not tear down the decoder.
       setFiles((before) => {
-        if (before?.route === id && before.availability?.state === 'ready' && availability?.state === 'ready'
-          && JSON.stringify(before.availability.files) === JSON.stringify(availability.files)) return before;
+        if (
+          before?.route === id &&
+          before.availability?.state === 'ready' &&
+          availability?.state === 'ready' &&
+          JSON.stringify(before.availability.files) === JSON.stringify(availability.files)
+        )
+          return before;
         return { route: id, availability };
       });
     });
@@ -194,7 +211,9 @@ function useRoute(
       return undefined;
     }
     // Keep the landscape mounted across a representation change on the same route.
-    setLoaded((last) => last.status === 'ready' && last.route.id === id ? last : { status: 'loading' });
+    setLoaded((last) =>
+      last.status === 'ready' && last.route.id === id ? last : { status: 'loading' },
+    );
     // A route the rider turns onto was opened ahead; any other opened ahead is not needed.
     (preloads.take(id) ?? loadRoute(id, found.files)).then(
       ({ repairs, ...route }) => {
@@ -204,10 +223,15 @@ function useRoute(
           return;
         }
         if (repairs.length > 0) {
-          ctx.logger.info(`Video route "${id}": ${repairs.length} implausible GPS points repaired`, repairs);
+          ctx.logger.info(
+            `Video route "${id}": ${repairs.length} implausible GPS points repaired`,
+            repairs,
+          );
         }
         if (route.route.refinementProblem) {
-          ctx.logger.warn(`Video route "${id}" plays without its refined stretches: ${route.route.refinementProblem}`);
+          ctx.logger.warn(
+            `Video route "${id}" plays without its refined stretches: ${route.route.refinementProblem}`,
+          );
         }
         if (current) {
           setLoaded({ status: 'ready', ...route });
@@ -216,7 +240,10 @@ function useRoute(
       (error: unknown) => {
         ctx.logger.error(`Video route "${id}" could not be loaded`, error);
         if (current) {
-          setLoaded({ status: 'failed', message: error instanceof Error ? error.message : String(error) });
+          setLoaded({
+            status: 'failed',
+            message: error instanceof Error ? error.message : String(error),
+          });
         }
       },
     );
@@ -304,7 +331,9 @@ function useVideoWorld(
     let restartsLogged = 0;
     const logPacing = () => {
       if (output.output === 'layer') {
-        ctx.logger.info(`Video "${route.id}": the native layer showed ${layerFrames - layerFramesLogged} frames`);
+        ctx.logger.info(
+          `Video "${route.id}": the native layer showed ${layerFrames - layerFramesLogged} frames`,
+        );
         layerFramesLogged = layerFrames;
         return;
       }
@@ -363,15 +392,20 @@ function useVideoWorld(
       session = 'sessionId' in payload ? payload.sessionId : undefined;
     });
     const initial = presentation.at(Number.MAX_SAFE_INTEGER);
-    const odometer = initial.status === 'available' && initial.sessionId === session ? initial.distance : 0;
+    const odometer =
+      initial.status === 'available' && initial.sessionId === session ? initial.distance : 0;
     // The odometer at the route's 0 m: a route joined at a junction lies `entry` m behind it.
     if (origin.current?.choice !== choice) origin.current = { choice, distance: odometer - entry };
     const startDistance = origin.current.distance;
     publisher.mount(startDistance, odometer);
 
     /** The distance from the route's start a presented state gives, as the canvas follows it: else `held` holds. */
-    const routeDistanceOf = (shown: ReturnType<typeof presentation.at>, held: number | undefined) => {
-      const at = shown.status === 'available' && shown.sessionId === session ? shown.distance : held;
+    const routeDistanceOf = (
+      shown: ReturnType<typeof presentation.at>,
+      held: number | undefined,
+    ) => {
+      const at =
+        shown.status === 'available' && shown.sessionId === session ? shown.distance : held;
       return at === undefined ? undefined : Math.max(0, at - startDistance);
     };
 
@@ -382,14 +416,18 @@ function useVideoWorld(
     let layerFrames = 0;
     let layerFramesLogged = 0;
     const output = new VideoOutput((reason) => {
-      ctx.logger.warn(`The native video layer of "${route.id}" failed; the canvas shows the video`, reason);
+      ctx.logger.warn(
+        `The native video layer of "${route.id}" failed; the canvas shows the video`,
+        reason,
+      );
       feed?.close();
       feed = undefined;
       void ctx.call(videoViewCloseService, {}).catch(() => undefined);
       drawn = undefined;
       setNative(false);
     });
-    const layerFailed = (error: unknown) => output.view({ status: 'failed', reason: String(error) });
+    const layerFailed = (error: unknown) =>
+      output.view({ status: 'failed', reason: String(error) });
     const stopView = ctx.state.watch(videoViewState, ({ entries }) => {
       const view = entries.get('view');
       if (view?.status === 'idle' && !opened && refined.length === 0) {
@@ -407,7 +445,8 @@ function useVideoWorld(
           .then(() => {
             if (!disposed) {
               feed = new NativeVideoFeed(video, {
-                samples: (batch) => void ctx.call(videoViewSamplesService, batch).catch(layerFailed),
+                samples: (batch) =>
+                  void ctx.call(videoViewSamplesService, batch).catch(layerFailed),
                 flush: () => void ctx.call(videoViewFlushService, {}).catch(layerFailed),
               });
             }
@@ -465,7 +504,15 @@ function useVideoWorld(
       // A drawn frame may be closed by now: its time is kept apart.
       const shownTime = picture?.timestamp ?? drawnTime;
       if (!onLayer) {
-        pacing.frame(frame.time, time, shownTime === undefined ? undefined : shownTime / 1e6, !clock.intro && (routeDistance ?? 0) > 0 && shown.status === 'available' && shown.speed > 0);
+        pacing.frame(
+          frame.time,
+          time,
+          shownTime === undefined ? undefined : shownTime / 1e6,
+          !clock.intro &&
+            (routeDistance ?? 0) > 0 &&
+            shown.status === 'available' &&
+            shown.speed > 0,
+        );
       }
       pacingFrom ??= frame.time;
       if (frame.time - pacingFrom >= 60_000) {
@@ -514,7 +561,11 @@ function useVideoWorld(
       }
       setFinished((routeDistance ?? 0) >= track.length);
       // The junction ahead, and the turn when the rider passed one with another way chosen.
-      if (routeDistance !== undefined && shown.status === 'available' && shown.sessionId === session) {
+      if (
+        routeDistance !== undefined &&
+        shown.status === 'available' &&
+        shown.sessionId === session
+      ) {
         const hadCard = choice.card.phase !== 'none';
         const { card: next, turn } = choice.update(routeDistance, shown.speed);
         setCard(next);
@@ -522,8 +573,12 @@ function useVideoWorld(
         setRoundTitle(round.current?.title);
         if (hadCard && !turn && next.phase === 'none') preloads.drop();
         if (turn) {
-          ctx.logger.info(`The ride turns onto "${turn.title}" at ${routeDistance.toFixed(0)} m, joining it at ${turn.entry.toFixed(0)} m`);
-          ctx.events.publish(activityWorldRequestedEvent, { world: { ...turn.world, entry: turn.entry } });
+          ctx.logger.info(
+            `The ride turns onto "${turn.title}" at ${routeDistance.toFixed(0)} m, joining it at ${turn.entry.toFixed(0)} m`,
+          );
+          ctx.events.publish(activityWorldRequestedEvent, {
+            world: { ...turn.world, entry: turn.entry },
+          });
         }
       }
     });
@@ -554,8 +609,12 @@ function useVideoWorld(
     if (!onto) return;
     round.current = undefined;
     setRoundTitle(undefined);
-    ctx.logger.info(`The ride turns round onto "${onto.title}", joining it at ${onto.entry.toFixed(0)} m`);
-    ctx.events.publish(activityWorldRequestedEvent, { world: { ...onto.world, entry: onto.entry } });
+    ctx.logger.info(
+      `The ride turns round onto "${onto.title}", joining it at ${onto.entry.toFixed(0)} m`,
+    );
+    ctx.events.publish(activityWorldRequestedEvent, {
+      world: { ...onto.world, entry: onto.entry },
+    });
   }, [ctx]);
 
   return {
@@ -585,7 +644,6 @@ const OVERLAY = {
   pointerEvents: 'none',
 } as const;
 
-
 function VideoWorld({
   ctx,
   route,
@@ -606,16 +664,23 @@ function VideoWorld({
   readonly targets: ReadonlyMap<string, TurnTarget>;
 }) {
   const text = useMessages(ctx, messages);
-  const notice = streamNotice(useStateEntries(ctx, routeOfferState).get(route.id)?.stream?.status, useLanguage(ctx));
-  const { area, canvas, hdrCanvas, hdr, native, finished, intro, card, roundTitle, turnRound, skipIntro } = useVideoWorld(
-    ctx,
-    route,
-    track,
-    videoTime,
-    video,
-    entry,
-    choice,
+  const notice = streamNotice(
+    useStateEntries(ctx, routeOfferState).get(route.id)?.stream?.status,
+    useLanguage(ctx),
   );
+  const {
+    area,
+    canvas,
+    hdrCanvas,
+    hdr,
+    native,
+    finished,
+    intro,
+    card,
+    roundTitle,
+    turnRound,
+    skipIntro,
+  } = useVideoWorld(ctx, route, track, videoTime, video, entry, choice);
   // Keep the selected video open until the route change takes it. A pass, dismissal
   // or backward jump without a turn closes it in the frame that clears the choice.
   const chosen = card.phase === 'none' ? undefined : card.chosen;
@@ -627,7 +692,13 @@ function VideoWorld({
     else preloads.open(id, () => loadRoute(id, target.files));
   }, [chosen, targets]);
 
-  const shown = { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' } as const;
+  const shown = {
+    position: 'absolute',
+    inset: 0,
+    width: '100%',
+    height: '100%',
+    objectFit: 'cover',
+  } as const;
   return (
     <div
       ref={area}
@@ -651,11 +722,20 @@ function VideoWorld({
         height={video.height}
         style={{ ...shown, display: hdr && !native ? 'block' : 'none' }}
       />
-      {notice && !finished ? <div role="status" style={{ ...OVERLAY, top: 16 }}>{notice}</div> : null}
+      {notice && !finished ? (
+        <div role="status" style={{ ...OVERLAY, top: 16 }}>
+          {notice}
+        </div>
+      ) : null}
       {intro ? (
-        <button type="button" data-ride-controls="bottom-left" className="vw-skip-intro"
-          data-testid="skip-intro" style={{ ...RIDE_SKIP_STYLE, position: 'absolute', left: 16, bottom: 16 }}
-          onClick={skipIntro}>
+        <button
+          type="button"
+          data-ride-controls="bottom-left"
+          className="vw-skip-intro"
+          data-testid="skip-intro"
+          style={{ ...RIDE_SKIP_STYLE, position: 'absolute', left: 16, bottom: 16 }}
+          onClick={skipIntro}
+        >
           {text.skipIntro}
         </button>
       ) : null}
@@ -665,8 +745,15 @@ function VideoWorld({
         </div>
       ) : null}
       {!intro && (
-        <VideoTurnControls card={card} choice={choice} title={route.title} text={text} onBack={ctx.onBack}
-          roundTitle={roundTitle} onTurn={turnRound} />
+        <VideoTurnControls
+          card={card}
+          choice={choice}
+          title={route.title}
+          text={text}
+          onBack={ctx.onBack}
+          roundTitle={roundTitle}
+          onTurn={turnRound}
+        />
       )}
     </div>
   );
@@ -693,7 +780,14 @@ function VideoLandscapeView({ ctx }: { readonly ctx: UiContext }) {
       <div
         data-testid="video-world"
         data-status={loaded.status === 'failed' ? 'failed' : 'loading'}
-        style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', background: 'var(--ridrs-bg)', color: 'var(--ridrs-text-muted)' }}
+        style={{
+          position: 'absolute',
+          inset: 0,
+          display: 'grid',
+          placeItems: 'center',
+          background: 'var(--ridrs-bg)',
+          color: 'var(--ridrs-text-muted)',
+        }}
       >
         {loaded.status === 'failed' ? text.cannotShow(loaded.message) : text.loading}
       </div>

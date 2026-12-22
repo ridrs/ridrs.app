@@ -6,6 +6,12 @@ How it grew: [phase 7](../history.md#phase-7-smooth-rendering). What it gives ri
 
 The GUI renders at the display's frame rate while the physics runs at 100 Hz. Rendering reads interpolated physics states and never drives or writes the simulation. Decisions: ADR 0028.
 
+## Route cards and training zones
+
+[Card selection](../../packages/presentation/src/card-picture.ts) prefers the tile to the thumbnail and marks a generated image only when that image is displayed. The chart, workout widget, HUD and debriefing use the [zone palette](../../packages/presentation/src/zone-palette.ts). A one-based zone maps to the same slot in both themes. Instruments can adjust brightness and layout. The [workout chart](../../plugins/ui-workout-chart/client/palette.ts) also has a fixed intensity scale for comparing prescriptions across profiles.
+
+[Route offers](../../packages/ride/src/route-offers.ts) own offline availability, stream readiness and progress. [Workout planning](../../packages/workout/src/plan/rode.ts) decides whether a completed ride fulfils the next selection. See [ADR 0272](../decisions/0272-route-rules-and-presentation.md) for the import changes.
+
 ## Three time worlds
 
 ```text

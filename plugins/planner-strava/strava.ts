@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { AthleteProfile, CompletedWorkout, HeartRateZones, PowerZones } from '@ridrs/contracts';
+import type {
+  AthleteProfile,
+  CompletedWorkout,
+  HeartRateZones,
+  PowerZones,
+} from '@ridrs/contracts';
 
 /**
  * What Strava's answers mean for ridrs (ADR 0116): pure functions, no requests. Every answer is
@@ -55,7 +60,11 @@ export function tokensOf(body: string, scopes: readonly string[]): StravaTokens 
     if (!isRecord(parsed)) {
       return undefined;
     }
-    const { access_token: accessToken, refresh_token: refreshToken, expires_at: expiresAt } = parsed;
+    const {
+      access_token: accessToken,
+      refresh_token: refreshToken,
+      expires_at: expiresAt,
+    } = parsed;
     return typeof accessToken === 'string' &&
       accessToken !== '' &&
       typeof refreshToken === 'string' &&
@@ -204,7 +213,9 @@ export function toActivities(body: unknown): CompletedWorkout[] {
     .flatMap((activity): CompletedWorkout[] => {
       const kind = text(activity.sport_type) ?? text(activity.type);
       const sport = kind === undefined ? undefined : RIDE_SPORTS[kind];
-      const date = (typeof activity.start_date_local === 'string' ? activity.start_date_local : '').slice(0, 10);
+      const date = (
+        typeof activity.start_date_local === 'string' ? activity.start_date_local : ''
+      ).slice(0, 10);
       const id =
         typeof activity.id === 'number' && Number.isSafeInteger(activity.id) && activity.id > 0
           ? String(activity.id)
@@ -212,7 +223,8 @@ export function toActivities(body: unknown): CompletedWorkout[] {
       if (!sport || !/^\d{4}-\d{2}-\d{2}$/.test(date) || id === undefined) {
         return [];
       }
-      const startedAt = typeof activity.start_date === 'string' ? Date.parse(activity.start_date) : Number.NaN;
+      const startedAt =
+        typeof activity.start_date === 'string' ? Date.parse(activity.start_date) : Number.NaN;
       const durationSeconds = nonNegative(activity.moving_time);
       const externalId = text(activity.external_id);
       return [
@@ -238,7 +250,11 @@ export interface MailboxEffects {
   readonly deauthorized: boolean;
 }
 
-const ACTIVITY_EVENTS = new Set(['STRAVA_ACTIVITY_CREATED', 'STRAVA_ACTIVITY_UPDATED', 'STRAVA_ACTIVITY_DELETED']);
+const ACTIVITY_EVENTS = new Set([
+  'STRAVA_ACTIVITY_CREATED',
+  'STRAVA_ACTIVITY_UPDATED',
+  'STRAVA_ACTIVITY_DELETED',
+]);
 
 /** Interprets the events of a pickup; a type this client has no use for is dropped. */
 export function interpretEvents(events: readonly { readonly type: string }[]): MailboxEffects {

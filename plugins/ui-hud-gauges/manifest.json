@@ -2,9 +2,7 @@
   "id": "ui-hud-gauges",
   "name": "Gauge HUD",
   "version": "0.1.0",
-  "types": [
-    "ui"
-  ],
+  "types": ["ui"],
   "provides": [],
   "requires": [],
   "entry": "index.ts",
@@ -15,18 +13,14 @@
         "id": "preview",
         "extensionPoint": "settings/hud-preview",
         "export": "HudPreview",
-        "extensionPoints": [
-          "hud/ftp-test"
-        ]
+        "extensionPoints": ["hud/ftp-test"]
       },
       {
         "id": "hud",
         "extensionPoint": "activity/hud",
         "export": "GaugeHud",
         "order": 0,
-        "extensionPoints": [
-          "hud/widget"
-        ]
+        "extensionPoints": ["hud/widget"]
       },
       {
         "id": "telemetry",
@@ -38,9 +32,7 @@
         "id": "ride",
         "extensionPoint": "activity/hud",
         "export": "RideFacts",
-        "extensionPoints": [
-          "hud/ftp-test"
-        ],
+        "extensionPoints": ["hud/ftp-test"],
         "order": 2
       },
       {

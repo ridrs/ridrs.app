@@ -53,10 +53,15 @@ function Chevron() {
 }
 
 /** Calls a service of the account; the planner answers once the work started, its state follows. */
-function callAccount(ctx: UiContext, service: ServiceDefinition<{ readonly key: string }, unknown>): void {
-  ctx.call(service, { key: SERVICE }).catch((error: unknown) =>
-    ctx.logger.warn(`intervals.icu: "${service.id}" was refused`, error),
-  );
+function callAccount(
+  ctx: UiContext,
+  service: ServiceDefinition<{ readonly key: string }, unknown>,
+): void {
+  ctx
+    .call(service, { key: SERVICE })
+    .catch((error: unknown) =>
+      ctx.logger.warn(`intervals.icu: "${service.id}" was refused`, error),
+    );
 }
 
 /** After a rejected token the rider connects again; else for the first time. */
@@ -130,7 +135,9 @@ function IntervalsConnectionView({ ctx }: { readonly ctx: UiContext }) {
             <span className="rt-sep"> · </span>
             <span className="rt-state" data-tone={message ? 'warn' : undefined}>
               <span className="rt-dot" aria-hidden="true" />
-              {account.reason === 'rate-limited' ? text.connectedAs(account.athleteName) : text.notConnected}
+              {account.reason === 'rate-limited'
+                ? text.connectedAs(account.athleteName)
+                : text.notConnected}
             </span>
           </span>
           {message ? <span className="rt-hint rt-warn">{message}</span> : null}

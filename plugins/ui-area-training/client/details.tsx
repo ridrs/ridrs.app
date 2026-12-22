@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { type CompletedWorkout, type WorkoutDetailsSubject, workoutDetailsCapability } from '@ridrs/contracts';
+import {
+  type CompletedWorkout,
+  type WorkoutDetailsSubject,
+  workoutDetailsCapability,
+} from '@ridrs/contracts';
 import type { UiContext } from '@ridrs/ui-sdk';
 import { createContext, useEffect, useRef } from 'react';
 

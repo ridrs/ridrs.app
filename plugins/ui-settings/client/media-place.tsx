@@ -45,7 +45,12 @@ export function MediaPlaceSection({ ctx }: { readonly ctx: UiContext }) {
           </button>
         ) : null}
         {place.rest && !place.moving ? (
-          <button type="button" className="pv-button" disabled={busy} onClick={() => set('move-on')}>
+          <button
+            type="button"
+            className="pv-button"
+            disabled={busy}
+            onClick={() => set('move-on')}
+          >
             {text.moveOn}
           </button>
         ) : null}

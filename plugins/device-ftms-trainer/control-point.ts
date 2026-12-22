@@ -19,11 +19,11 @@ export const OP_CODES = Object.freeze({
 export const RESULT_SUCCESS = 0x01;
 
 const RESULT_NAMES: Readonly<Record<number, string>> = {
-  0x01: 'Success',
-  0x02: 'Op Code not supported',
-  0x03: 'Invalid Parameter',
-  0x04: 'Operation Failed',
-  0x05: 'Control Not Permitted',
+  1: 'Success',
+  2: 'Op Code not supported',
+  3: 'Invalid Parameter',
+  4: 'Operation Failed',
+  5: 'Control Not Permitted',
 };
 
 /** FTMS 1.0, 4.3.1.2: Target Setting Features. */
@@ -36,7 +36,10 @@ export interface TrainerFeatures {
   readonly targetPower: boolean;
 }
 
-export const NO_FEATURES: TrainerFeatures = Object.freeze({ simulation: false, targetPower: false });
+export const NO_FEATURES: TrainerFeatures = Object.freeze({
+  simulation: false,
+  targetPower: false,
+});
 
 /** Fitness Machine Feature (0x2ACC): uint32 machine features, uint32 target setting features. */
 export function parseFeatures(bytes: Uint8Array): TrainerFeatures {

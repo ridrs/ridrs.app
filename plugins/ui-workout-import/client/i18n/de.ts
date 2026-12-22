@@ -13,7 +13,8 @@ const noErg: Record<NoErgReason, (n: number) => string> = {
 
 export const de: Messages = {
   title: 'Workouts importieren',
-  intro: 'Wähle Workout-Dateien oder ziehe sie hierher: ZWO, FIT, ERG, MRC, TCX oder ein ZIP davon. Es wird nichts umgerechnet: Watt bleiben Watt, % FTP bleibt % FTP.',
+  intro:
+    'Wähle Workout-Dateien oder ziehe sie hierher: ZWO, FIT, ERG, MRC, TCX oder ein ZIP davon. Es wird nichts umgerechnet: Watt bleiben Watt, % FTP bleibt % FTP.',
   chooseFiles: 'Dateien wählen',
   filesLabel: 'Workout-Dateien',
   dropHint: 'Dateien oder ein ZIP hierher ziehen',
@@ -56,7 +57,8 @@ export const de: Messages = {
   noErg: (reason, count) => `${noErg[reason](count)}.`,
   reasons: {
     'empty-file': 'Die Datei ist leer.',
-    'unknown-format': 'ridrs erkennt das Workout-Format der Datei nicht. Gelesen werden ZWO, FIT, ERG, MRC, TCX und intervals.icu-Text.',
+    'unknown-format':
+      'ridrs erkennt das Workout-Format der Datei nicht. Gelesen werden ZWO, FIT, ERG, MRC, TCX und intervals.icu-Text.',
     'bad-zip': 'Die ZIP-Datei lässt sich nicht lesen.',
     'empty-zip': 'Die ZIP-Datei enthält keine Dateien.',
     'import-failed': 'Die Datei konnte nicht gelesen werden.',
@@ -78,14 +80,17 @@ export const de: Messages = {
     'points-out-of-order': 'Die Minuten des Verlaufs laufen rückwärts.',
     'no-course-data': 'Die Datei hat keine Verlaufsdaten: Sie ist keine ERG- oder MRC-Datei.',
     'too-few-points': 'Der Verlauf braucht mindestens zwei Punkte.',
-    'no-steps': 'Der Text enthält keine Workout-Schritte. Ein Schritt ist eine Zeile wie „- 10m 75%“.',
+    'no-steps':
+      'Der Text enthält keine Workout-Schritte. Ein Schritt ist eine Zeile wie „- 10m 75%“.',
     'bad-repetitions': 'Eine Wiederholung hat keine gültige Anzahl.',
     'invalid-workout': 'Das Workout entspricht nicht dem Workout-Format.',
     'name-missing': 'Das Workout hat keinen Namen.',
-    'unsupported-target': 'Eine Vorgabe hat im Workout-Format keinen Platz; sie wird aufbewahrt, aber nicht gefahren.',
+    'unsupported-target':
+      'Eine Vorgabe hat im Workout-Format keinen Platz; sie wird aufbewahrt, aber nicht gefahren.',
     'unmapped-target': 'Eine Vorgabe unbekannter Art wurde aufbewahrt, aber nicht gefahren.',
     'unknown-element': 'Die Datei hat Teile, die ridrs nicht kennt; sie werden aufbewahrt.',
-    'unknown-intensity': 'Ein Schritt hat eine Intensität, die ridrs nicht kennt; sie wird aufbewahrt.',
+    'unknown-intensity':
+      'Ein Schritt hat eine Intensität, die ridrs nicht kennt; sie wird aufbewahrt.',
     'cue-before-start': 'Ein Text steht vor dem Start des Workouts; er wird aufbewahrt.',
     'cue-after-end': 'Ein Text steht nach dem Ende des Workouts.',
     'unit-mismatch': 'Die Datei mischt Einheiten; sie bleiben, wie geschrieben.',

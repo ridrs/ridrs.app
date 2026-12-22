@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { listedOffers, type MediaFiles, type RouteJunction, type RouteOffer, type RouteReversal } from '@ridrs/contracts';
+import type { MediaFiles, RouteJunction, RouteOffer, RouteReversal } from '@ridrs/contracts';
 import {
   besideControl,
   buildTrack,
@@ -10,6 +10,7 @@ import {
   findJunctions,
   findReversals,
   type Junction,
+  listedOffers,
   mergeJunctions,
   parseRouteLine,
   parseTimedTrack,
@@ -30,7 +31,14 @@ const junctionSchema = z
     at: z.number(),
     staySide: z.enum(['left', 'right', 'straight']),
     options: z.array(
-      z.object({ route: z.string(), entry: z.number(), side: z.enum(['left', 'right', 'straight']), remaining: z.number() }).strict(),
+      z
+        .object({
+          route: z.string(),
+          entry: z.number(),
+          side: z.enum(['left', 'right', 'straight']),
+          remaining: z.number(),
+        })
+        .strict(),
     ),
   })
   .strict();
@@ -81,11 +89,19 @@ const toContract = (junctions: readonly Junction[]): RouteJunction[] =>
   junctions.map(({ at, staySide, options }) => ({
     at,
     staySide,
-    options: options.map(({ route, entry, side, remaining }) => ({ offer: route, entry, side, remaining })),
+    options: options.map(({ route, entry, side, remaining }) => ({
+      offer: route,
+      entry,
+      side,
+      remaining,
+    })),
   }));
 
 const reversalsToContract = (reversals: readonly Reversal[]): RouteReversal[] =>
-  reversals.map(({ route, knots }) => ({ offer: route, knots: knots.map(([at, entry]) => [at, entry] as [number, number]) }));
+  reversals.map(({ route, knots }) => ({
+    offer: route,
+    knots: knots.map(([at, entry]) => [at, entry] as [number, number]),
+  }));
 
 export interface JunctionIndexPorts {
   /** Sets the junctions and reversals of a route, or removes its key. */
@@ -164,7 +180,10 @@ export class JunctionIndex {
     }
   }
 
-  private async loadTrack(media: MediaFiles, { id: offer, revision }: TrackSource): Promise<{ hash: string; track: Track } | undefined> {
+  private async loadTrack(
+    media: MediaFiles,
+    { id: offer, revision }: TrackSource,
+  ): Promise<{ hash: string; track: Track } | undefined> {
     const folder = folderOf(offer);
     const read = (path: string) => media.read(`${folder}/${path}`);
     let gpx: string | undefined;
@@ -180,7 +199,9 @@ export class JunctionIndex {
     const hash = await sha256(bytes);
     const known = this.tracks.get(offer);
     if (known?.hash === hash) return known;
-    const points = revision ? parseRouteLine(decodeText(bytes)).points : parseTimedTrack(decodeText(bytes));
+    const points = revision
+      ? parseRouteLine(decodeText(bytes)).points
+      : parseTimedTrack(decodeText(bytes));
     if (points.length < 2) return undefined;
     const loaded = { hash, track: revision ? buildTrack(points) : plausibleTrack(points).track };
     this.tracks.set(offer, loaded);
@@ -207,9 +228,13 @@ export class JunctionIndex {
     }
     const hashes = Object.fromEntries([...loaded].map(([offer, { hash }]) => [offer, hash]));
     /** Routes whose track is new or changed since the stored index. */
-    const fresh = new Set([...loaded.keys()].filter((offer) => before?.tracks[offer] !== hashes[offer]));
+    const fresh = new Set(
+      [...loaded.keys()].filter((offer) => before?.tracks[offer] !== hashes[offer]),
+    );
     const others = (offer: string, among: Iterable<string>) =>
-      [...among].filter((id) => id !== offer).map((id) => ({ id, track: (loaded.get(id) as { track: Track }).track }));
+      [...among]
+        .filter((id) => id !== offer)
+        .map((id) => ({ id, track: (loaded.get(id) as { track: Track }).track }));
     const junctions: Record<string, Junction[]> = {};
     const reversals: Record<string, Reversal[]> = {};
     const searched: string[] = [];
@@ -223,14 +248,21 @@ export class JunctionIndex {
       } else {
         // Options onto routes that are gone or changed leave; changed and new routes are looked for.
         const still = kept
-          .map(({ at, staySide, options }) => ({ at, staySide, options: options.filter((o) => loaded.has(o.route) && !fresh.has(o.route)) }))
+          .map(({ at, staySide, options }) => ({
+            at,
+            staySide,
+            options: options.filter((o) => loaded.has(o.route) && !fresh.has(o.route)),
+          }))
           .filter(({ options }) => options.length > 0);
         const added = fresh.size > 0 ? findJunctions(track, others(offer, fresh)) : [];
         junctions[offer] = added.length > 0 ? mergeJunctions([...still, ...added]) : still;
-        const stillReversals = keptReversals.filter((r) => loaded.has(r.route) && !fresh.has(r.route));
+        const stillReversals = keptReversals.filter(
+          (r) => loaded.has(r.route) && !fresh.has(r.route),
+        );
         const addedReversals = fresh.size > 0 ? findReversals(track, others(offer, fresh)) : [];
         reversals[offer] = [...stillReversals, ...addedReversals].sort(
-          (p, q) => (p.knots[0]?.[0] ?? 0) - (q.knots[0]?.[0] ?? 0) || p.route.localeCompare(q.route),
+          (p, q) =>
+            (p.knots[0]?.[0] ?? 0) - (q.knots[0]?.[0] ?? 0) || p.route.localeCompare(q.route),
         );
         if (fresh.size > 0) searched.push(offer);
       }
@@ -245,7 +277,10 @@ export class JunctionIndex {
       if (!loaded.has(offer)) this.ports.publish(offer, undefined);
     }
     for (const [offer, list] of Object.entries(junctions)) {
-      this.ports.publish(offer, { junctions: toContract(list), reversals: reversalsToContract(reversals[offer] ?? []) });
+      this.ports.publish(offer, {
+        junctions: toContract(list),
+        reversals: reversalsToContract(reversals[offer] ?? []),
+      });
     }
     this.published = new Set(loaded.keys());
   }

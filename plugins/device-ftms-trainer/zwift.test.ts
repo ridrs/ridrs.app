@@ -87,7 +87,7 @@ describe('the packets of a Zwift trainer', () => {
 
   // The start of virtual-cog's golden packet 0308be01105018bd06…: 190 W, 80 rpm, field 3 = 829.
   // Its unit is open: 8.29 km/h would be implausible at 80 rpm, 8.29 m/s (29.8 km/h) is not.
-  it('reads the start of virtual-cog\'s golden packet', () => {
+  it("reads the start of virtual-cog's golden packet", () => {
     expect(parseZwiftPacket(bytes('03 08 be 01 10 50 18 bd 06'))).toEqual({
       kind: 'riding-data',
       power: 190,

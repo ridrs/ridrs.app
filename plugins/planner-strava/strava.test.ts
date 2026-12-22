@@ -35,7 +35,9 @@ describe('the athlete of Strava', () => {
   };
 
   it('has the name, FTP and weight, the power zones in % FTP and the heart rate zones in bpm', () => {
-    expect(toAthlete({ firstname: 'Alex', lastname: 'Rider', ftp: 250, weight: 72 }, zones)).toEqual({
+    expect(
+      toAthlete({ firstname: 'Alex', lastname: 'Rider', ftp: 250, weight: 72 }, zones),
+    ).toEqual({
       name: 'Alex Rider',
       ftp: 250,
       weight: 72,
@@ -49,7 +51,9 @@ describe('the athlete of Strava', () => {
       name: 'Alex',
       heartRateZones: [{ upTo: 120 }, { upTo: 145 }, { upTo: 162 }, { upTo: 178 }, {}],
     });
-    expect(toAthlete('nonsense', { power: { zones: [{ max: 200 }, { max: 100 }, { max: -1 }] } })).toEqual({});
+    expect(
+      toAthlete('nonsense', { power: { zones: [{ max: 200 }, { max: 100 }, { max: -1 }] } }),
+    ).toEqual({});
   });
 
   it('drops zones that do not rise or whose last zone is closed', () => {
@@ -62,7 +66,11 @@ describe('the athlete of Strava', () => {
 
 describe('the tokens', () => {
   it('come from the relay with the scopes the athlete granted', () => {
-    const body = JSON.stringify({ access_token: 'a', refresh_token: 'r', expires_at: 1_793_800_000 });
+    const body = JSON.stringify({
+      access_token: 'a',
+      refresh_token: 'r',
+      expires_at: 1_793_800_000,
+    });
     expect(tokensOf(body, scopesOf('read, profile:write,'))).toEqual({
       accessToken: 'a',
       refreshToken: 'r',
@@ -84,15 +92,21 @@ describe('the tokens', () => {
 
 describe('an upload', () => {
   it('is processing until Strava names the activity', () => {
-    expect(uploadProgressOf(JSON.stringify({ id: 501, id_str: '501', activity_id: null, error: null }))).toEqual({
+    expect(
+      uploadProgressOf(JSON.stringify({ id: 501, id_str: '501', activity_id: null, error: null })),
+    ).toEqual({
       state: 'processing',
       id: '501',
     });
-    expect(uploadProgressOf(JSON.stringify({ id_str: '501', activity_id: 5010 }))).toEqual({ state: 'done' });
+    expect(uploadProgressOf(JSON.stringify({ id_str: '501', activity_id: 5010 }))).toEqual({
+      state: 'done',
+    });
   });
 
   it('is done when Strava already has the file, and failed for any other error', () => {
-    expect(uploadProgressOf(JSON.stringify({ error: 'ride.fit duplicate of activity 4242' }))).toEqual({
+    expect(
+      uploadProgressOf(JSON.stringify({ error: 'ride.fit duplicate of activity 4242' })),
+    ).toEqual({
       state: 'done',
     });
     expect(uploadProgressOf(JSON.stringify({ error: 'Improperly formatted data.' }))).toEqual({
@@ -162,13 +176,23 @@ describe('the activities of Strava', () => {
 
 describe('the events of the mailbox', () => {
   it('make the rides stale when an activity changed', () => {
-    for (const type of ['STRAVA_ACTIVITY_CREATED', 'STRAVA_ACTIVITY_UPDATED', 'STRAVA_ACTIVITY_DELETED']) {
+    for (const type of [
+      'STRAVA_ACTIVITY_CREATED',
+      'STRAVA_ACTIVITY_UPDATED',
+      'STRAVA_ACTIVITY_DELETED',
+    ]) {
       expect(interpretEvents([{ type }])).toEqual({ historyStale: true, deauthorized: false });
     }
   });
 
   it('forget the account on a deauthorization, and ignore what they do not know', () => {
-    expect(interpretEvents([{ type: 'STRAVA_DEAUTHORIZED' }])).toEqual({ historyStale: false, deauthorized: true });
-    expect(interpretEvents([{ type: 'CALENDAR_UPDATED' }])).toEqual({ historyStale: false, deauthorized: false });
+    expect(interpretEvents([{ type: 'STRAVA_DEAUTHORIZED' }])).toEqual({
+      historyStale: false,
+      deauthorized: true,
+    });
+    expect(interpretEvents([{ type: 'CALENDAR_UPDATED' }])).toEqual({
+      historyStale: false,
+      deauthorized: false,
+    });
   });
 });

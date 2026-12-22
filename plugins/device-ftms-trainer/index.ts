@@ -6,9 +6,9 @@ import {
   startBlePeripheralLink,
 } from '@ridrs/ble-peripheral';
 import {
-  activityStateChangedEvent,
   type ActivityEquipmentPayload,
   activityEquipmentEvent,
+  activityStateChangedEvent,
   type BleCharacteristicTarget,
   type BleDiscoveredPeripheral,
   bleCentralCapability,
@@ -31,18 +31,18 @@ import {
   physicsStateEvent,
   SUPPORTED_POWER_RANGE_CHARACTERISTIC_UUID,
   type TrainerCommand,
-  trainerCommandEvent,
   trainerCatchUpChosenEvent,
+  trainerCommandEvent,
   trainerCompensationChosenEvent,
   trainerControlChangedEvent,
   trainerShiftingChosenEvent,
   trainerTargetPowerEvent,
   trainerZwiftDataEvent,
+  workoutHaltChangedEvent,
   ZWIFT_RIDE_CONTROL_POINT_CHARACTERISTIC_UUID,
   ZWIFT_RIDE_NOTIFY_CHARACTERISTIC_UUID,
   ZWIFT_TRAINER_RESPONSE_CHARACTERISTIC_UUID,
   ZWIFT_TRAINER_SERVICE_UUID,
-  workoutHaltChangedEvent,
 } from '@ridrs/contracts';
 import { CONTROL_DEFAULTS, FtmsTrainerControl } from './control.ts';
 import { encodeCommand } from './control-point.ts';
@@ -186,7 +186,8 @@ export default definePlugin({
         });
       },
       controlChanged: (payload) => ctx.events.publish(trainerControlChangedEvent, payload),
-      failed: (message, details) => ctx.reportDiagnostic('trainer-command-failed', message, details),
+      failed: (message, details) =>
+        ctx.reportDiagnostic('trainer-command-failed', message, details),
       lost: (message, details) => ctx.reportDiagnostic('trainer-control-lost', message, details),
     });
 

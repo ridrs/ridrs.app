@@ -51,50 +51,54 @@ export function createRideSave(sessionId: string, actions: Actions, signal: Abor
   async function save(draft: SaveDraft): Promise<SaveOutcome> {
     const images: string[] = [];
     const pending = draft.targets.filter((service) => !uploaded.has(service));
-    const prepared = await prepareUpload(sessionId, draft.rename === renamed ? undefined : draft.rename, {
-      rename: async (key, name) => {
-        await actions.rename(key, name);
-        renamed = name;
+    const prepared = await prepareUpload(
+      sessionId,
+      draft.rename === renamed ? undefined : draft.rename,
+      {
+        rename: async (key, name) => {
+          await actions.rename(key, name);
+          renamed = name;
+        },
+        persistImages: async () => {
+          signal.throwIfAborted();
+          const data = draft.dataImage;
+          if (data && (!dataFile || dataTitle !== draft.title)) {
+            try {
+              const saved = await actions.saveData(data.startedAt, data.render());
+              dataFile = saved.file;
+              dataTitle = draft.title;
+            } catch {
+              images.push('data');
+            }
+          } else if (!data && dataFile) {
+            try {
+              await actions.discard(dataFile);
+              dataFile = undefined;
+            } catch {
+              images.push('data');
+            }
+          }
+          await Promise.all(
+            draft.discard
+              .filter((file) => !discarded.has(file))
+              .map(async (file) => {
+                try {
+                  await actions.discard(file);
+                  discarded.add(file);
+                } catch {
+                  images.push(file);
+                }
+              }),
+          );
+        },
+        ensureFit: pending.length
+          ? (key) => {
+              signal.throwIfAborted();
+              return actions.ensureFit(key);
+            }
+          : undefined,
       },
-      persistImages: async () => {
-        signal.throwIfAborted();
-        const data = draft.dataImage;
-        if (data && (!dataFile || dataTitle !== draft.title)) {
-          try {
-            const saved = await actions.saveData(data.startedAt, data.render());
-            dataFile = saved.file;
-            dataTitle = draft.title;
-          } catch {
-            images.push('data');
-          }
-        } else if (!data && dataFile) {
-          try {
-            await actions.discard(dataFile);
-            dataFile = undefined;
-          } catch {
-            images.push('data');
-          }
-        }
-        await Promise.all(
-          draft.discard
-            .filter((file) => !discarded.has(file))
-            .map(async (file) => {
-              try {
-                await actions.discard(file);
-                discarded.add(file);
-              } catch {
-                images.push(file);
-              }
-            }),
-        );
-      },
-      ensureFit: pending.length
-        ? (key) => {
-            signal.throwIfAborted();
-            return actions.ensureFit(key);
-          }
-        : undefined,
-    });
+    );
     signal.throwIfAborted();
     if (prepared.state === 'failed') return { problem: prepared.step, images, failed: [] };
     if (prepared.state === 'local') return { images, failed: [] };

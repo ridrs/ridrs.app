@@ -10,7 +10,7 @@ import {
 } from '@ridrs/contracts';
 import { distinctUntilChanged, map, Subject } from 'rxjs';
 
-function valueOf(reading: MetricReading): number | null {
+function measuredValue(reading: MetricReading): number | null {
   return reading.status === 'available' ? reading.value : null;
 }
 
@@ -30,9 +30,9 @@ export default definePlugin({
           const p = power.latest();
           const c = cadence.latest();
           return {
-            power: valueOf(p),
+            power: measuredValue(p),
             powerStatus: statusOf(p),
-            cadence: valueOf(c),
+            cadence: measuredValue(c),
             cadenceStatus: statusOf(c),
           };
         }),

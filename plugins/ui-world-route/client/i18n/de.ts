@@ -4,7 +4,7 @@ import { localizeNumber } from '@ridrs/ui-sdk';
 import type { Messages } from './en.ts';
 
 export const de: Messages = {
-  km: (km: string) => `${localizeNumber(km,'de')} km`,
+  km: (km: string) => `${localizeNumber(km, 'de')} km`,
   junction: 'Abzweig',
   straight: 'Geradeaus',
   left: 'Links',

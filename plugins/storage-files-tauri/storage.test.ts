@@ -13,7 +13,8 @@ vi.mock('@tauri-apps/plugin-fs', () => ({
   exists: vi.fn(async (path: string) => path === 'recordings' || fs.present.has(path)),
   readDir: vi.fn(async () => fs.names.map((name) => ({ name, isFile: true }))),
   stat: vi.fn(async (path: string) => {
-    if (!fs.present.has(path)) throw 'failed to get metadata of path: No such file or directory (os error 2)';
+    if (!fs.present.has(path))
+      throw 'failed to get metadata of path: No such file or directory (os error 2)';
     return { size: 7 };
   }),
   mkdir: vi.fn(),

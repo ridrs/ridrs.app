@@ -46,7 +46,13 @@ const GAP_CSS = `
 `;
 
 /** The countdown never takes focus. Only a deliberate press opens the FIT warning. */
-export function GapHud({ gap, running, onBack, text, children }: Controls & {
+export function GapHud({
+  gap,
+  running,
+  onBack,
+  text,
+  children,
+}: Controls & {
   gap?: VideoGap;
   running: boolean;
   children?: ReactNode;
@@ -62,12 +68,24 @@ export function GapHud({ gap, running, onBack, text, children }: Controls & {
           data-testid="gap-countdown"
           style={{
             ...GLASS,
-            position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)',
-            pointerEvents: 'none', padding: '12px 28px', textAlign: 'center',
-            width: 'max-content', maxWidth: '85%', boxSizing: 'border-box',
-            fontFamily: 'var(--ridrs-font-display)', fontStyle: 'italic', fontWeight: 600,
-            fontSize: 'clamp(18px, min(2.4vw, 4vh), var(--ridrs-size-hero))', lineHeight: 1.25,
-            letterSpacing: '.04em', textTransform: 'uppercase', fontVariantNumeric: 'tabular-nums',
+            position: 'absolute',
+            top: '50%',
+            left: '50%',
+            transform: 'translate(-50%, -50%)',
+            pointerEvents: 'none',
+            padding: '12px 28px',
+            textAlign: 'center',
+            width: 'max-content',
+            maxWidth: '85%',
+            boxSizing: 'border-box',
+            fontFamily: 'var(--ridrs-font-display)',
+            fontStyle: 'italic',
+            fontWeight: 600,
+            fontSize: 'clamp(18px, min(2.4vw, 4vh), var(--ridrs-size-hero))',
+            lineHeight: 1.25,
+            letterSpacing: '.04em',
+            textTransform: 'uppercase',
+            fontVariantNumeric: 'tabular-nums',
           }}
         >
           {active.following ? text.unfilmed(active.metres) : text.noFilm}
@@ -107,25 +125,60 @@ function SkipChoice({ skip, text, onBack }: Controls & { skip: () => void }) {
   if (!confirm) {
     return (
       <div data-ride-controls="bottom-left" data-gap-skip="">
-        <button type="button" ref={trigger} style={COMPACT_SKIP}
-          data-testid="skip-gap" onClick={() => setConfirm(true)}>
+        <button
+          type="button"
+          ref={trigger}
+          style={COMPACT_SKIP}
+          data-testid="skip-gap"
+          onClick={() => setConfirm(true)}
+        >
           {text.skip}
         </button>
       </div>
     );
   }
   return (
-    <div role="group" aria-label={text.skip} aria-describedby={warning}
-      data-gap-skip="" data-ride-controls="bottom-left" data-expanded="true" data-testid="confirm-gap-skip"
-      style={{ ...GLASS, padding: 12, width: 320, boxSizing: 'border-box', font: '500 14px/1.35 var(--ridrs-font-text)' }}>
-      <p id={warning} style={{ margin: '0 0 12px' }}>{text.skipWarning}</p>
+    <div
+      role="group"
+      aria-label={text.skip}
+      aria-describedby={warning}
+      data-gap-skip=""
+      data-ride-controls="bottom-left"
+      data-expanded="true"
+      data-testid="confirm-gap-skip"
+      style={{
+        ...GLASS,
+        padding: 12,
+        width: 320,
+        boxSizing: 'border-box',
+        font: '500 14px/1.35 var(--ridrs-font-text)',
+      }}
+    >
+      <p id={warning} style={{ margin: '0 0 12px' }}>
+        {text.skipWarning}
+      </p>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-        <button ref={stay} type="button" onClick={cancel} aria-describedby={warning}
-          style={{ ...COMPACT_SKIP, color: 'var(--ridrs-on-accent)', background: 'var(--ridrs-accent)' }}>
+        <button
+          ref={stay}
+          type="button"
+          onClick={cancel}
+          aria-describedby={warning}
+          style={{
+            ...COMPACT_SKIP,
+            color: 'var(--ridrs-on-accent)',
+            background: 'var(--ridrs-accent)',
+          }}
+        >
           {text.keepRiding}
         </button>
-        <button type="button" style={COMPACT_SKIP}
-          onClick={() => { setConfirm(false); skip(); }}>
+        <button
+          type="button"
+          style={COMPACT_SKIP}
+          onClick={() => {
+            setConfirm(false);
+            skip();
+          }}
+        >
           {text.confirmSkip}
         </button>
       </div>

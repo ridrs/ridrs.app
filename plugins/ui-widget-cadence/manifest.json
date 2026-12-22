@@ -2,10 +2,7 @@
   "id": "ui-widget-cadence",
   "name": "Cadence Widget",
   "version": "0.1.0",
-  "types": [
-    "ui",
-    "metric-widget"
-  ],
+  "types": ["ui", "metric-widget"],
   "provides": [],
   "requires": [],
   "entry": "index.ts",
@@ -20,13 +17,9 @@
       }
     ],
     "events": {
-      "subscribe": [
-        "metric.cadence"
-      ],
+      "subscribe": ["metric.cadence"],
       "publish": []
     },
-    "state": [
-      "app.language"
-    ]
+    "state": ["app.language"]
   }
 }

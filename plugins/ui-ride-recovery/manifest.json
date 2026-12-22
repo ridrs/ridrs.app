@@ -2,9 +2,7 @@
   "id": "ui-ride-recovery",
   "name": "Ride Recovery",
   "version": "0.1.0",
-  "types": [
-    "ui"
-  ],
+  "types": ["ui"],
   "provides": [],
   "requires": [],
   "entry": "index.ts",
@@ -22,13 +20,7 @@
       "subscribe": [],
       "publish": []
     },
-    "state": [
-      "app.language",
-      "recording.recoverable"
-    ],
-    "calls": [
-      "recording.continue",
-      "recording.finish"
-    ]
+    "state": ["app.language", "recording.recoverable"],
+    "calls": ["recording.continue", "recording.finish"]
   }
 }

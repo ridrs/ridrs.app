@@ -2,22 +2,14 @@
   "id": "ui-area-training",
   "name": "Training Area",
   "version": "0.1.0",
-  "types": [
-    "ui"
-  ],
+  "types": ["ui"],
   "provides": [],
   "requires": [],
   "entry": "index.ts",
-  "persistence": [
-    "user"
-  ],
+  "persistence": ["user"],
   "state": {
-    "owns": [
-      "training.calendar"
-    ],
-    "watches": [
-      "training.library"
-    ]
+    "owns": ["training.calendar"],
+    "watches": ["training.library"]
   },
   "services": {
     "provides": [
@@ -71,10 +63,6 @@
       "files.save",
       "ride.briefing-set"
     ],
-    "uses": [
-      "ui.workout-chart",
-      "ui.workout-details",
-      "ui.workout-editor"
-    ]
+    "uses": ["ui.workout-chart", "ui.workout-details", "ui.workout-editor"]
   }
 }

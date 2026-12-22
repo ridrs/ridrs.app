@@ -217,7 +217,9 @@ export class WorkoutRun {
         return progress.ridden >= end ? end : undefined;
       }
       case 'distance':
-        return progress.distance - current.distance >= duration.meters ? progress.ridden : undefined;
+        return progress.distance - current.distance >= duration.meters
+          ? progress.ridden
+          : undefined;
       case 'energy':
         return (progress.work - current.work) / 1000 >= duration.kilocalories
           ? progress.ridden
@@ -229,7 +231,8 @@ export class WorkoutRun {
         if (value === undefined) {
           return undefined;
         }
-        const passed = duration.comparison === 'above' ? value > duration.value : value < duration.value;
+        const passed =
+          duration.comparison === 'above' ? value > duration.value : value < duration.value;
         return passed ? progress.ridden : undefined;
       }
     }

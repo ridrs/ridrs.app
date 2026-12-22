@@ -5,10 +5,12 @@ import {
   DEFAULT_HUD,
   hudSettingsSetService,
   type Language,
-  type TrainerShiftingMode,
+  pluginsState,
   TRAINER_CATCH_UP_KEY,
   TRAINER_COMPENSATION_KEY,
   TRAINER_FREEWHEEL_KEY,
+  TRAINER_SHIFTING_KEY,
+  type TrainerShiftingMode,
   trainerCatchUpSetService,
   trainerCatchUpState,
   trainerCompensationSetService,
@@ -17,8 +19,6 @@ import {
   trainerFreewheelState,
   trainerShiftingSetService,
   trainerShiftingState,
-  TRAINER_SHIFTING_KEY,
-  pluginsState,
 } from '@ridrs/contracts';
 import {
   ActionButton,
@@ -36,15 +36,15 @@ import { useLanguage, useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
 import { type ReactNode, useId, useRef, useState } from 'react';
 import { z } from 'zod';
 import { appVersion } from './about.generated.ts';
-import { SETTINGS_CSS } from './style.ts';
-import { HudTab } from './hud-tab.tsx';
 import { ControllerTab } from './controller-tab.tsx';
 import { DataMatrix, MATRIX_CSS } from './data-matrix.tsx';
-import { PluginsTab } from './plugins-tab.tsx';
+import { HudTab } from './hud-tab.tsx';
 import { messages } from './i18n/index.ts';
-import { MediaPlaceSection } from './media-place.tsx';
-import { StreamCacheSection } from './stream-cache.tsx';
 import { type Chosen, LicensesPage } from './licenses-page.tsx';
+import { MediaPlaceSection } from './media-place.tsx';
+import { PluginsTab } from './plugins-tab.tsx';
+import { StreamCacheSection } from './stream-cache.tsx';
+import { SETTINGS_CSS } from './style.ts';
 
 /** Where the source code of ridrs is offered (AGPL-3.0 section 13). */
 const SOURCE_CODE_URL = 'https://github.com/ridrs/ridrs.app';
@@ -75,7 +75,12 @@ const DEFAULT_LANGUAGE: Language = 'en';
 const useSettings = userDocument({ name: 'preview', version: 1, schema: settingsSchema }, DEFAULTS);
 
 /** Keep the explanation with the choice even when the controls wrap below it. */
-function SettingRow({ name, children, status, testId }: {
+function SettingRow({
+  name,
+  children,
+  status,
+  testId,
+}: {
   readonly name: string;
   readonly children: ReactNode;
   readonly status?: string;
@@ -83,10 +88,19 @@ function SettingRow({ name, children, status, testId }: {
 }) {
   const id = useId();
   return (
-    <div className="st-setting" role="group" aria-label={name} aria-describedby={status ? id : undefined}>
+    <div
+      className="st-setting"
+      role="group"
+      aria-label={name}
+      aria-describedby={status ? id : undefined}
+    >
       <div>
         <span>{name}</span>
-        {status ? <p className="pv-muted" role="status" id={id} data-testid={testId}>{status}</p> : null}
+        {status ? (
+          <p className="pv-muted" role="status" id={id} data-testid={testId}>
+            {status}
+          </p>
+        ) : null}
       </div>
       <div className="st-options">{children}</div>
     </div>
@@ -129,7 +143,9 @@ function LanguageChoice({ ctx, name }: { readonly ctx: UiContext; readonly name:
   const choose = (next: Language) =>
     ctx
       .call(appLanguageSetService, { language: next })
-      .catch((error: unknown) => ctx.logger.warn(`Could not change the language: ${String(error)}`));
+      .catch((error: unknown) =>
+        ctx.logger.warn(`Could not change the language: ${String(error)}`),
+      );
   return (
     <SettingRow name={name}>
       {LANGUAGE_NAMES.map((option) => (
@@ -160,7 +176,9 @@ function ShiftingChoice({ ctx }: { readonly ctx: UiContext }) {
   const choose = (mode: TrainerShiftingMode) =>
     ctx
       .call(trainerShiftingSetService, { mode })
-      .catch((error: unknown) => ctx.logger.warn(`Could not change the shifting: ${String(error)}`));
+      .catch((error: unknown) =>
+        ctx.logger.warn(`Could not change the shifting: ${String(error)}`),
+      );
   const options: readonly { readonly value: TrainerShiftingMode; readonly label: string }[] = [
     { value: 'app', label: text.shiftingApp },
     { value: 'trainer', label: text.shiftingTrainer },
@@ -169,7 +187,12 @@ function ShiftingChoice({ ctx }: { readonly ctx: UiContext }) {
     <SettingRow
       name={text.shifting}
       testId="shifting-status"
-      status={text.shiftingStatus(chosen, shifting?.active ?? 'app', shifting?.zwift ?? 'idle', shifting?.connected ?? false)}
+      status={text.shiftingStatus(
+        chosen,
+        shifting?.active ?? 'app',
+        shifting?.zwift ?? 'idle',
+        shifting?.connected ?? false,
+      )}
     >
       {options.map((option) => (
         <button
@@ -186,7 +209,13 @@ function ShiftingChoice({ ctx }: { readonly ctx: UiContext }) {
   );
 }
 
-function OnOff({ name, on, choose, offLabel, onLabel }: {
+function OnOff({
+  name,
+  on,
+  choose,
+  offLabel,
+  onLabel,
+}: {
   readonly name: string;
   readonly on: boolean;
   readonly choose: (enabled: boolean) => void;
@@ -231,7 +260,9 @@ function FreewheelChoice({ ctx }: { readonly ctx: UiContext }) {
   const choose = (enabled: boolean) =>
     ctx
       .call(trainerFreewheelSetService, { enabled })
-      .catch((error: unknown) => ctx.logger.warn(`Could not change the freewheel: ${String(error)}`));
+      .catch((error: unknown) =>
+        ctx.logger.warn(`Could not change the freewheel: ${String(error)}`),
+      );
   // Not offered with ridrs shifting: the study finds no robust gain there once the one scenario
   // that decides it is scored fairly (ADR 0135).
   if (chosen !== 'trainer') {
@@ -276,20 +307,30 @@ function CompensationChoice({ ctx }: { readonly ctx: UiContext }) {
   const choose = (enabled: boolean) =>
     ctx
       .call(trainerCompensationSetService, { enabled })
-      .catch((error: unknown) => ctx.logger.warn(`Could not change the compensation: ${String(error)}`));
+      .catch((error: unknown) =>
+        ctx.logger.warn(`Could not change the compensation: ${String(error)}`),
+      );
   return (
     <SettingRow
       name={text.compensation}
       testId="compensation-status"
-      status={!on
-        ? text.compensationOff
-        : !freewheel
-          ? text.compensationWaitingForFreewheel
-          : active
-            ? text.compensationOn
-            : text.waitingForTrainerShifting}
+      status={
+        !on
+          ? text.compensationOff
+          : !freewheel
+            ? text.compensationWaitingForFreewheel
+            : active
+              ? text.compensationOn
+              : text.waitingForTrainerShifting
+      }
     >
-      <OnOff name={text.compensation} on={on} choose={choose} offLabel={text.off} onLabel={text.on} />
+      <OnOff
+        name={text.compensation}
+        on={on}
+        choose={choose}
+        offLabel={text.off}
+        onLabel={text.on}
+      />
     </SettingRow>
   );
 }
@@ -318,18 +359,22 @@ function CatchUpChoice({ ctx }: { readonly ctx: UiContext }) {
   const choose = (enabled: boolean) =>
     ctx
       .call(trainerCatchUpSetService, { enabled })
-      .catch((error: unknown) => ctx.logger.warn(`Could not change the catch-up assist: ${String(error)}`));
+      .catch((error: unknown) =>
+        ctx.logger.warn(`Could not change the catch-up assist: ${String(error)}`),
+      );
   return (
     <SettingRow
       name={text.catchUp}
       testId="catch-up-status"
-      status={!on
-        ? text.catchUpOff
-        : freewheel
-          ? text.catchUpWaitingForFreewheel
-          : active
-            ? text.catchUpOn
-            : text.waitingForTrainerShifting}
+      status={
+        !on
+          ? text.catchUpOff
+          : freewheel
+            ? text.catchUpWaitingForFreewheel
+            : active
+              ? text.catchUpOn
+              : text.waitingForTrainerShifting
+      }
     >
       <OnOff name={text.catchUp} on={on} choose={choose} offLabel={text.off} onLabel={text.on} />
     </SettingRow>
@@ -350,7 +395,8 @@ type Tab = (typeof TABS)[number];
 // Simple line icons for the destinations. The labels stay visible at every width.
 const TAB_PATHS: Record<Tab, string> = {
   hud: 'M3 19a10 10 0 1 1 18 0H3ZM12 15l5-6M6 13h1m5-7v1m5 6h1',
-  general: 'M3 7h3m4 0h11M3 17h11m4 0h3M10 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M18 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+  general:
+    'M3 7h3m4 0h11M3 17h11m4 0h3M10 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M18 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
   connections: 'M9 15l6-6M7 10l-3 3a5 5 0 0 0 7 7l3-3M10 7l3-3a5 5 0 0 1 7 7l-3 3',
   controller: 'M8 5h8q4 0 5 6l1 6q0 5-6-1H8q-6 6-6 1l1-6q1-6 5-6ZM6 11h4m-2-2v4m7-1h.2M18 10h.2',
   plugins: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 17.5h7m-3.5-3.5v7',
@@ -383,7 +429,15 @@ function Tabs({
           aria-controls={`settings-panel-${each}`}
           onClick={() => onChoose(each)}
         >
-          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
             <path d={TAB_PATHS[each]} />
           </svg>
           {names[each]}
@@ -393,7 +447,13 @@ function Tabs({
   );
 }
 
-function SettingsView({ ctx, initialTab = 'general' }: { readonly ctx: UiContext; readonly initialTab?: Tab }) {
+function SettingsView({
+  ctx,
+  initialTab = 'general',
+}: {
+  readonly ctx: UiContext;
+  readonly initialTab?: Tab;
+}) {
   const text = useMessages(ctx, messages);
   const [state, change] = useSettings(ctx);
   const [advanced, setAdvanced] = useState(false);
@@ -424,7 +484,8 @@ function SettingsView({ ctx, initialTab = 'general' }: { readonly ctx: UiContext
     setAdvanced(false);
     return true;
   });
-  const warn = (what: string) => (error: unknown) => ctx.logger.warn(`Could not change ${what}: ${String(error)}`);
+  const warn = (what: string) => (error: unknown) =>
+    ctx.logger.warn(`Could not change ${what}: ${String(error)}`);
   const reset = () => {
     change(() => DEFAULTS);
     ctx.call(hudSettingsSetService, DEFAULT_HUD).catch(warn('the HUD'));
@@ -462,7 +523,12 @@ function SettingsView({ ctx, initialTab = 'general' }: { readonly ctx: UiContext
             <strong>{text.appName}</strong> · {text.version(appVersion)}
           </p>
           <p>{text.licensedUnder}</p>
-          <a className={buttonClass('link')} href={SOURCE_CODE_URL} target="_blank" rel="noopener noreferrer">
+          <a
+            className={buttonClass('link')}
+            href={SOURCE_CODE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
             {text.sourceCode}
           </a>
           <button type="button" className={buttonClass('link')} onClick={() => setLicenses(true)}>
@@ -470,7 +536,13 @@ function SettingsView({ ctx, initialTab = 'general' }: { readonly ctx: UiContext
           </button>
         </section>
       </nav>
-      <div key={tab} role="tabpanel" id={`settings-panel-${tab}`} aria-labelledby={`settings-tab-${tab}`} className="st-panel">
+      <div
+        key={tab}
+        role="tabpanel"
+        id={`settings-panel-${tab}`}
+        aria-labelledby={`settings-tab-${tab}`}
+        className="st-panel"
+      >
         {tab === 'general' ? (
           <>
             <section className="pv-section st-card" aria-labelledby="st-basics">
@@ -486,11 +558,18 @@ function SettingsView({ ctx, initialTab = 'general' }: { readonly ctx: UiContext
               />
               <LanguageChoice ctx={ctx} name={text.language} />
               <SettingRow name={text.sounds}>
-                <Toggle label={text.sounds} on={state.sounds} onChange={(on) => change((s) => ({ ...s, sounds: on }))}>
+                <Toggle
+                  label={text.sounds}
+                  on={state.sounds}
+                  onChange={(on) => change((s) => ({ ...s, sounds: on }))}
+                >
                   {state.sounds ? text.on : text.off}
                 </Toggle>
               </SettingRow>
-              <div className="st-preview"><PreviewLabel /><span>{text.placeholder}</span></div>
+              <div className="st-preview">
+                <PreviewLabel />
+                <span>{text.placeholder}</span>
+              </div>
             </section>
             <section className="pv-section st-card" aria-labelledby="st-trainer">
               <h2 id="st-trainer">{text.trainer}</h2>
@@ -553,7 +632,9 @@ function SettingsView({ ctx, initialTab = 'general' }: { readonly ctx: UiContext
 
 export const SettingsScreen = reactComponent((ctx) => <SettingsView ctx={ctx} />);
 /** The settings opened on Data & connections, as other screens link there (ADR 0140). */
-export const SettingsConnectionsScreen = reactComponent((ctx) => <SettingsView ctx={ctx} initialTab="connections" />);
+export const SettingsConnectionsScreen = reactComponent((ctx) => (
+  <SettingsView ctx={ctx} initialTab="connections" />
+));
 function SettingsActionView({ ctx }: { readonly ctx: UiContext }) {
   const text = useMessages(ctx, messages);
   return <ActionButton ctx={ctx} screen="settings" label={text.title} icon={SETTINGS} />;

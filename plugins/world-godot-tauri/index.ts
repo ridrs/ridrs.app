@@ -8,8 +8,8 @@ import {
   godotViewStopService,
   godotViewTimetableService,
 } from '@ridrs/contracts';
-import { invoke } from '@tauri-apps/api/core';
 import { GodotViewProvider } from '@ridrs/godot-view';
+import { invoke } from '@tauri-apps/api/core';
 
 const providers = new WeakMap<object, GodotViewProvider>();
 

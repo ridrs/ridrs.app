@@ -6,7 +6,12 @@ import { interpret, newApplied, type Own } from './mailbox-events.ts';
 
 const own: Own = { clientId: '1697', externalIds: new Set(['session-1']) };
 let cursor = 0;
-const event = (type: string, payload: unknown, timestamp = '2026-11-04T10:00:00', id?: string): MailboxEvent => {
+const event = (
+  type: string,
+  payload: unknown,
+  timestamp = '2026-11-04T10:00:00',
+  id?: string,
+): MailboxEvent => {
   cursor += 1;
   return { cursor, id: id ?? `e${cursor}`, type, timestamp, payload };
 };
@@ -14,7 +19,12 @@ const event = (type: string, payload: unknown, timestamp = '2026-11-04T10:00:00'
 describe('what a mailbox event means', () => {
   it('takes over the events and deletions of a calendar change', () => {
     const effects = interpret(
-      [event('CALENDAR_UPDATED', { events: [{ id: 1, name: 'A' }], deleted_events: [2, { id: 3 }] })],
+      [
+        event('CALENDAR_UPDATED', {
+          events: [{ id: 1, name: 'A' }],
+          deleted_events: [2, { id: 3 }],
+        }),
+      ],
       own,
       newApplied(),
     );
@@ -37,8 +47,16 @@ describe('what a mailbox event means', () => {
 
   it('applies an event once, and the newest timestamp wins for a calendar event', () => {
     const applied = newApplied();
-    const newer = event('CALENDAR_UPDATED', { events: [], deleted_events: [9] }, '2026-11-04T10:05:00');
-    const older = event('CALENDAR_UPDATED', { events: [{ id: 9, name: 'Old' }] }, '2026-11-04T10:00:00');
+    const newer = event(
+      'CALENDAR_UPDATED',
+      { events: [], deleted_events: [9] },
+      '2026-11-04T10:05:00',
+    );
+    const older = event(
+      'CALENDAR_UPDATED',
+      { events: [{ id: 9, name: 'Old' }] },
+      '2026-11-04T10:00:00',
+    );
     const first = interpret([newer, older], own, applied);
     expect(first.calendar).toEqual({ events: [], deleted: ['9'] });
     expect(interpret([newer], own, applied).calendar.deleted).toEqual([]);
@@ -46,7 +64,11 @@ describe('what a mailbox event means', () => {
 
   it('applies the FTP of the settings, or reads them again when the payload has none', () => {
     const withFtp = interpret(
-      [event('SPORT_SETTINGS_UPDATED', { sportSettings: [{ types: ['Ride'], indoor_ftp: 241.6, ftp: 250 }] })],
+      [
+        event('SPORT_SETTINGS_UPDATED', {
+          sportSettings: [{ types: ['Ride'], indoor_ftp: 241.6, ftp: 250 }],
+        }),
+      ],
       own,
       newApplied(),
     );
@@ -100,7 +122,12 @@ describe('what a mailbox event means', () => {
 
   it('marks what to read again for wellness and activities, and drops what it does not know', () => {
     const effects = interpret(
-      [event('WELLNESS_UPDATED', {}), event('ACTIVITY_ANALYZED', {}), event('APP_SCOPE_CHANGED', {}), event('SOMETHING_NEW', {})],
+      [
+        event('WELLNESS_UPDATED', {}),
+        event('ACTIVITY_ANALYZED', {}),
+        event('APP_SCOPE_CHANGED', {}),
+        event('SOMETHING_NEW', {}),
+      ],
       own,
       newApplied(),
     );
@@ -109,7 +136,11 @@ describe('what a mailbox event means', () => {
   });
 
   it('drops a payload that does not have the shape', () => {
-    const effects = interpret([event('CALENDAR_UPDATED', { events: 'nope' }), event('WELLNESS_UPDATED', 7)], own, newApplied());
+    const effects = interpret(
+      [event('CALENDAR_UPDATED', { events: 'nope' }), event('WELLNESS_UPDATED', 7)],
+      own,
+      newApplied(),
+    );
     expect(effects.calendar.events).toEqual([]);
     expect(effects.refreshAthlete).toBe(false);
   });

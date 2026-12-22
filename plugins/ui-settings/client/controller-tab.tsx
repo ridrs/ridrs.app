@@ -14,7 +14,11 @@ import {
   controllerButtonsChangedEvent,
   DEFAULT_CONTROLLER_BINDINGS,
 } from '@ridrs/contracts';
-import { CONTROLLER_BUTTON_EVENT, type ControllerButtonEventDetail, type UiContext } from '@ridrs/ui-sdk';
+import {
+  CONTROLLER_BUTTON_EVENT,
+  type ControllerButtonEventDetail,
+  type UiContext,
+} from '@ridrs/ui-sdk';
 import { useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
 import { type CSSProperties, type MutableRefObject, useEffect, useState } from 'react';
 import { messages } from './i18n/index.ts';
@@ -64,12 +68,31 @@ const CAP: CSSProperties = {
   font: '600 15px var(--ridrs-font-text)',
 };
 
-const CAP_HELD: CSSProperties = { ...CAP, background: 'var(--ridrs-accent)', color: 'var(--ridrs-accent-text)', boxShadow: 'none' };
+const CAP_HELD: CSSProperties = {
+  ...CAP,
+  background: 'var(--ridrs-accent)',
+  color: 'var(--ridrs-accent-text)',
+  boxShadow: 'none',
+};
 
 /** A button of the controller as a round key cap, lit while it is held. */
-function Cap({ button, held, label }: { readonly button: ControllerButton; readonly held?: boolean; readonly label: string }) {
+function Cap({
+  button,
+  held,
+  label,
+}: {
+  readonly button: ControllerButton;
+  readonly held?: boolean;
+  readonly label: string;
+}) {
   return (
-    <span role="img" aria-label={label} data-button={button} data-held={held || undefined} style={held ? CAP_HELD : CAP}>
+    <span
+      role="img"
+      aria-label={label}
+      data-button={button}
+      data-held={held || undefined}
+      style={held ? CAP_HELD : CAP}
+    >
       {FACES[button]}
     </span>
   );
@@ -116,7 +139,9 @@ export function ControllerTab({
   const save = (next: ControllerBindings) =>
     ctx
       .call(controllerBindingsSetService, { bindings: next })
-      .catch((error: unknown) => ctx.logger.warn(`Could not change the controller bindings: ${String(error)}`));
+      .catch((error: unknown) =>
+        ctx.logger.warn(`Could not change the controller bindings: ${String(error)}`),
+      );
 
   // While a command waits, the next button pressed is its button, not a key.
   useEffect(() => {
@@ -135,7 +160,12 @@ export function ControllerTab({
       const swapped = CONTROLLER_COMMANDS.find((c) => c !== waiting && next[c] !== bindings[c]);
       setNotice(
         swapped
-          ? text.controller.swapped(text.controller.commands[waiting], FACES[button], text.controller.commands[swapped], FACES[next[swapped]])
+          ? text.controller.swapped(
+              text.controller.commands[waiting],
+              FACES[button],
+              text.controller.commands[swapped],
+              FACES[next[swapped]],
+            )
           : text.controller.bound(text.controller.commands[waiting], FACES[button]),
       );
       setWaiting(undefined);
@@ -181,7 +211,11 @@ export function ControllerTab({
                     type="button"
                     className="pv-button"
                     style={SLOT}
-                    aria-label={isWaiting ? text.controller.waitingFor(name) : text.controller.slot(name, text.controller.buttonNames[button])}
+                    aria-label={
+                      isWaiting
+                        ? text.controller.waitingFor(name)
+                        : text.controller.slot(name, text.controller.buttonNames[button])
+                    }
                     aria-pressed={isWaiting}
                     onClick={() => {
                       setNotice(undefined);
@@ -191,7 +225,11 @@ export function ControllerTab({
                     {isWaiting ? (
                       <span className="pv-muted">{text.controller.pressButton}</span>
                     ) : (
-                      <Cap button={button} held={held.has(button)} label={text.controller.buttonNames[button]} />
+                      <Cap
+                        button={button}
+                        held={held.has(button)}
+                        label={text.controller.buttonNames[button]}
+                      />
                     )}
                     <span aria-hidden className="pv-muted" style={{ fontSize: 12 }}>
                       {isWaiting ? text.controller.cancelHint : text.controller.change}
@@ -229,7 +267,12 @@ export function ControllerTab({
               <span role="rowheader">{text.controller.fixed[row.function]}</span>
               <span role="cell" className="pv-row" style={{ gap: 6 }}>
                 {row.buttons.map((button) => (
-                  <Cap key={button} button={button} held={held.has(button)} label={text.controller.buttonNames[button]} />
+                  <Cap
+                    key={button}
+                    button={button}
+                    held={held.has(button)}
+                    label={text.controller.buttonNames[button]}
+                  />
                 ))}
                 <span className="pv-muted" style={{ fontSize: 12 }}>
                   {text.controller.fixedHint}

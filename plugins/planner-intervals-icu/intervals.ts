@@ -1,11 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import {
-  type AthleteProfile,
-  type HeartRateZones,
-  type PowerZones,
-  powerZonesSchema,
-} from '@ridrs/contracts';
 import type {
   CompletedWorkout,
   LibraryWorkout,
@@ -18,6 +12,12 @@ import type {
   WorkoutStep,
   WorkoutTarget,
   WorkoutTargetUnit,
+} from '@ridrs/contracts';
+import {
+  type AthleteProfile,
+  type HeartRateZones,
+  type PowerZones,
+  powerZonesSchema,
 } from '@ridrs/contracts';
 
 /**
@@ -87,7 +87,9 @@ export function toAthlete(body: unknown, wellnessWeight?: number): AthleteProfil
     ...(weight !== undefined ? { weight } : {}),
     ...(lthr !== undefined ? { lthr } : {}),
     ...(maxHeartRate !== undefined ? { maxHeartRate } : {}),
-    ...(ftpEstimateSeconds !== undefined ? { ftpEstimateSeconds: Math.round(ftpEstimateSeconds) } : {}),
+    ...(ftpEstimateSeconds !== undefined
+      ? { ftpEstimateSeconds: Math.round(ftpEstimateSeconds) }
+      : {}),
   };
 }
 
@@ -190,7 +192,8 @@ export function toActivities(body: unknown): CompletedWorkout[] {
       if (!sport || !/^\d{4}-\d{2}-\d{2}$/.test(date) || activity.id === undefined) {
         return [];
       }
-      const utc = typeof activity.start_date === 'string' ? Date.parse(activity.start_date) : Number.NaN;
+      const utc =
+        typeof activity.start_date === 'string' ? Date.parse(activity.start_date) : Number.NaN;
       const durationSeconds = nonNegative(activity.moving_time);
       const trainingLoad = nonNegative(activity.icu_training_load);
       const externalId = text(activity.external_id);
@@ -218,7 +221,9 @@ export function toLibrary(body: unknown, folders: unknown): LibraryWorkout[] {
   const names = new Map(
     (Array.isArray(folders) ? folders.filter(isObject) : []).flatMap((folder) => {
       const name = text(folder.name);
-      return folder.id !== undefined && name !== undefined ? [[String(folder.id), name] as const] : [];
+      return folder.id !== undefined && name !== undefined
+        ? [[String(folder.id), name] as const]
+        : [];
     }),
   );
   return (Array.isArray(body) ? body.filter(isObject) : [])
@@ -353,7 +358,11 @@ function toInterval(step: Json, id: string): WorkoutInterval[] {
   const ramp = step.ramp === true;
   let ramped = false;
   /** A value in its unit, its other fields left in the document. */
-  const target = (key: 'power' | 'hr' | 'cadence', units: Readonly<Record<string, WorkoutTargetUnit>>, fallback?: WorkoutTargetUnit) => {
+  const target = (
+    key: 'power' | 'hr' | 'cadence',
+    units: Readonly<Record<string, WorkoutTargetUnit>>,
+    fallback?: WorkoutTargetUnit,
+  ) => {
     const found = toTarget(step[key], units, ramp, fallback);
     if (found === undefined) {
       return undefined;

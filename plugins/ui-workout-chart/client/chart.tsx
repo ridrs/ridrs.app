@@ -10,8 +10,8 @@ import {
 } from '@ridrs/workout';
 import {
   type KeyboardEvent,
-  type PointerEvent as ReactPointerEvent,
   type ReactNode,
+  type PointerEvent as ReactPointerEvent,
   useCallback,
   useEffect,
   useId,
@@ -20,8 +20,15 @@ import {
   useState,
 } from 'react';
 import { describeSummary, durationText } from './describe.ts';
+import {
+  draggedPower,
+  draggedSeconds,
+  findInterval,
+  type HandleKind,
+  handlesOf,
+  powerOf,
+} from './handles.ts';
 import type { Messages } from './i18n/index.ts';
-import { draggedPower, draggedSeconds, findInterval, type HandleKind, handlesOf, powerOf } from './handles.ts';
 import { intensityColour, PALETTE_CSS, zoneColour } from './palette.ts';
 import { type StepInfo, stepInfos } from './steps.ts';
 
@@ -83,24 +90,32 @@ const MIN_DRAW_WIDTH = 320;
  * keeps its height and its text size instead of growing with the window. Unmeasured (no layout,
  * as in tests) it is the variant's fixed width.
  */
-function useDrawWidth(enabled: boolean): [(element: HTMLElement | null) => void, number | undefined] {
+function useDrawWidth(
+  enabled: boolean,
+): [(element: HTMLElement | null) => void, number | undefined] {
   const [width, setWidth] = useState<number>();
   const observer = useRef<ResizeObserver>(undefined);
-  const measure = useCallback((element: HTMLElement | null) => {
-    observer.current?.disconnect();
-    observer.current = undefined;
-    if (!enabled || !element || typeof ResizeObserver === 'undefined') return;
-    const update = () => {
-      const box = element.getBoundingClientRect().width;
-      if (box <= 0) return;
-      // In steps of 8 px, so a resize lays the workout out again only now and then.
-      const next = Math.max(MIN_DRAW_WIDTH, Math.round((box - MARGIN.left - MARGIN.right) / 8) * 8);
-      setWidth((known) => (known === next ? known : next));
-    };
-    observer.current = new ResizeObserver(update);
-    observer.current.observe(element);
-    update();
-  }, [enabled]);
+  const measure = useCallback(
+    (element: HTMLElement | null) => {
+      observer.current?.disconnect();
+      observer.current = undefined;
+      if (!enabled || !element || typeof ResizeObserver === 'undefined') return;
+      const update = () => {
+        const box = element.getBoundingClientRect().width;
+        if (box <= 0) return;
+        // In steps of 8 px, so a resize lays the workout out again only now and then.
+        const next = Math.max(
+          MIN_DRAW_WIDTH,
+          Math.round((box - MARGIN.left - MARGIN.right) / 8) * 8,
+        );
+        setWidth((known) => (known === next ? known : next));
+      };
+      observer.current = new ResizeObserver(update);
+      observer.current.observe(element);
+      update();
+    },
+    [enabled],
+  );
   useEffect(() => () => observer.current?.disconnect(), []);
   return [measure, width];
 }
@@ -109,7 +124,9 @@ const path = (points: readonly ChartPoint[]) =>
   `${points.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(2)},${y.toFixed(2)}`).join(' ')} Z`;
 
 /** The variant drawn. */
-export const variantOf = (variant: ChartInput['variant']): 'micro' | 'mini' | 'full' | 'edit' | 'hud' => variant;
+export const variantOf = (
+  variant: ChartInput['variant'],
+): 'micro' | 'mini' | 'full' | 'edit' | 'hud' => variant;
 
 export const CHART_CSS = `${PALETTE_CSS}
 .wc { position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; color: var(--wc-text);
@@ -204,7 +221,12 @@ export function Chart({ input, text, onStepFocused, onStepChanged }: Props): Rea
   const { width, height } = SIZES[variant];
   const load = layout.summary.trainingLoad;
   return (
-    <div className="wc" data-testid="workout-chart" data-variant={variant} data-zoned={layout.zoned}>
+    <div
+      className="wc"
+      data-testid="workout-chart"
+      data-variant={variant}
+      data-zoned={layout.zoned}
+    >
       <svg
         role="img"
         aria-label={description}
@@ -215,12 +237,23 @@ export function Chart({ input, text, onStepFocused, onStepChanged }: Props): Rea
         <Hatch id={patternId} />
         {layout.shapes.map((shape) => (
           <g key={shape.segmentIndex} data-shape data-step-id={shape.stepId}>
-            <ShapeFill shape={shape} patternId={patternId} zoneCount={zoneCount}
-              intensity={variant === 'micro' && input.intensityColours === true} />
+            <ShapeFill
+              shape={shape}
+              patternId={patternId}
+              zoneCount={zoneCount}
+              intensity={variant === 'micro' && input.intensityColours === true}
+            />
           </g>
         ))}
         {layout.ftpLine ? (
-          <line className="wc-ftp" data-testid="workout-chart-ftp-line" x1={0} x2={width} y1={layout.ftpLine.y} y2={layout.ftpLine.y} />
+          <line
+            className="wc-ftp"
+            data-testid="workout-chart-ftp-line"
+            x1={0}
+            x2={width}
+            y1={layout.ftpLine.y}
+            y2={layout.ftpLine.y}
+          />
         ) : null}
       </svg>
       {variant === 'mini' ? (
@@ -261,10 +294,18 @@ function HudChart({
   const seconds = Math.min(Math.max(progressSeconds, 0), total);
   const x = total > 0 ? (seconds / total) * width : 0;
   const last = layout.shapes.length - 1;
-  const at = layout.shapes.findIndex((shape, index) => x >= shape.x0 && (x < shape.x1 || index === last));
+  const at = layout.shapes.findIndex(
+    (shape, index) => x >= shape.x0 && (x < shape.x1 || index === last),
+  );
   return (
     <div className="wc" data-testid="workout-chart" data-variant="hud" data-zoned={layout.zoned}>
-      <svg role="img" aria-label={description} viewBox={`0 0 ${width} ${height + 6}`} preserveAspectRatio="none" focusable="false">
+      <svg
+        role="img"
+        aria-label={description}
+        viewBox={`0 0 ${width} ${height + 6}`}
+        preserveAspectRatio="none"
+        focusable="false"
+      >
         <Hatch id={patternId} />
         {layout.shapes.map((shape, index) => (
           <g
@@ -280,11 +321,21 @@ function HudChart({
           </g>
         ))}
         {layout.ftpLine ? (
-          <line className="wc-ftp" data-testid="workout-chart-ftp-line" x1={0} x2={width} y1={layout.ftpLine.y} y2={layout.ftpLine.y} />
+          <line
+            className="wc-ftp"
+            data-testid="workout-chart-ftp-line"
+            x1={0}
+            x2={width}
+            y1={layout.ftpLine.y}
+            y2={layout.ftpLine.y}
+          />
         ) : null}
         <g data-testid="workout-chart-progress" data-seconds={Math.round(seconds)}>
           <line className="wc-progress" x1={x} x2={x} y1={0} y2={height} />
-          <path className="wc-progress-head" d={`M${x - 5},${height + 6} L${x + 5},${height + 6} L${x},${height} Z`} />
+          <path
+            className="wc-progress-head"
+            d={`M${x - 5},${height + 6} L${x + 5},${height + 6} L${x},${height} Z`}
+          />
         </g>
       </svg>
     </div>
@@ -294,8 +345,22 @@ function HudChart({
 function Hatch({ id }: { readonly id: string }) {
   return (
     <defs>
-      <pattern id={id} patternUnits="userSpaceOnUse" width={6} height={6} patternTransform="rotate(45)">
-        <line x1={0} y1={0} x2={0} y2={6} stroke="var(--wc-surface)" strokeWidth={2.5} opacity={0.6} />
+      <pattern
+        id={id}
+        patternUnits="userSpaceOnUse"
+        width={6}
+        height={6}
+        patternTransform="rotate(45)"
+      >
+        <line
+          x1={0}
+          y1={0}
+          x2={0}
+          y2={6}
+          stroke="var(--wc-surface)"
+          strokeWidth={2.5}
+          opacity={0.6}
+        />
       </pattern>
     </defs>
   );
@@ -313,13 +378,26 @@ function ShapeFill({
   readonly patternId: string;
   readonly zoneCount: number;
 }) {
-  const colour = intensity ? intensityColour(shape.meanPercentFtp) : zoneColour(shape.zone, zoneCount);
+  const colour = intensity
+    ? intensityColour(shape.meanPercentFtp)
+    : zoneColour(shape.zone, zoneCount);
   return (
     <>
       <path data-fill d={path(shape.polygon)} fill={colour} opacity={shape.band ? 0.5 : 1} />
       {shape.band ? <path d={path(shape.band)} fill={colour} /> : null}
-      {shape.marker ? <path data-marker={shape.marker} d={path(shape.polygon)} fill={`url(#${patternId})`} /> : null}
-      {shape.clipped ? <rect data-clipped x={shape.x0} y={0} width={Math.max(shape.x1 - shape.x0, 0.5)} height={2} fill="var(--wc-text)" /> : null}
+      {shape.marker ? (
+        <path data-marker={shape.marker} d={path(shape.polygon)} fill={`url(#${patternId})`} />
+      ) : null}
+      {shape.clipped ? (
+        <rect
+          data-clipped
+          x={shape.x0}
+          y={0}
+          width={Math.max(shape.x1 - shape.x0, 0.5)}
+          height={2}
+          fill="var(--wc-text)"
+        />
+      ) : null}
     </>
   );
 }
@@ -358,7 +436,14 @@ function FullChart({
   // A drag in progress ends with the chart.
   useEffect(() => () => dragging.current?.(), []);
   const infos = useMemo<StepInfo[]>(
-    () => stepInfos(input.workout, athlete ?? {}, layout.shapes, zones.map((zone) => zone.name), text),
+    () =>
+      stepInfos(
+        input.workout,
+        athlete ?? {},
+        layout.shapes,
+        zones.map((zone) => zone.name),
+        text,
+      ),
     [input.workout, athlete, layout.shapes, zones, text],
   );
   const depth = layout.brackets.reduce((most, bracket) => Math.max(most, bracket.depth + 1), 0);
@@ -370,7 +455,9 @@ function FullChart({
   const info = active === undefined ? undefined : infos[active];
   const activeShape = active === undefined ? undefined : layout.shapes[active];
   const step = (event: KeyboardEvent<SVGGElement>, direction: -1 | 1) => {
-    const steps = [...(event.currentTarget.parentElement?.querySelectorAll<SVGGElement>('[data-step]') ?? [])];
+    const steps = [
+      ...(event.currentTarget.parentElement?.querySelectorAll<SVGGElement>('[data-step]') ?? []),
+    ];
     const at = steps.indexOf(event.currentTarget);
     // The ends hold the focus: Left and Right never leave the chart, Up, Down, Enter and Back do their usual.
     steps[Math.min(Math.max(at + direction, 0), steps.length - 1)]?.focus();
@@ -411,9 +498,14 @@ function FullChart({
           target,
           ...(athlete?.ftp ? { ftp: athlete.ftp } : {}),
         });
-        change = { stepId: shape.stepId, power: { [handle === 'power-end' ? 'end' : 'start']: value }, done };
+        change = {
+          stepId: shape.stepId,
+          power: { [handle === 'power-end' ? 'end' : 'start']: value },
+          done,
+        };
       }
-      const same = last && JSON.stringify({ ...last, done: 0 }) === JSON.stringify({ ...change, done: 0 });
+      const same =
+        last && JSON.stringify({ ...last, done: 0 }) === JSON.stringify({ ...change, done: 0 });
       if (!done && same) return;
       if (done && !last && !hasChanged(change, seconds, power)) return;
       last = change;
@@ -439,12 +531,19 @@ function FullChart({
 
   const zoneTime = new Map<number, number>();
   for (const shape of layout.shapes) {
-    if (shape.zone !== undefined) zoneTime.set(shape.zone, (zoneTime.get(shape.zone) ?? 0) + shape.x1 - shape.x0);
+    if (shape.zone !== undefined)
+      zoneTime.set(shape.zone, (zoneTime.get(shape.zone) ?? 0) + shape.x1 - shape.x0);
   }
   let barX = 0;
 
   return (
-    <div ref={measure} className="wc" data-testid="workout-chart" data-variant={variant} data-zoned={layout.zoned}>
+    <div
+      ref={measure}
+      className="wc"
+      data-testid="workout-chart"
+      data-variant={variant}
+      data-zoned={layout.zoned}
+    >
       <svg
         ref={svg}
         role="group"
@@ -469,7 +568,13 @@ function FullChart({
             </g>
           ))}
           {layout.timeTicks.map((tick) => (
-            <text key={tick.value} className="wc-axis" x={tick.at} y={height + 16} textAnchor="middle">
+            <text
+              key={tick.value}
+              className="wc-axis"
+              x={tick.at}
+              y={height + 16}
+              textAnchor="middle"
+            >
               {durationText(tick.value)}
             </text>
           ))}
@@ -485,7 +590,11 @@ function FullChart({
               data-focused={focused === index || undefined}
               data-selected={input.selectedStep === shape.stepId || undefined}
               role="img"
-              aria-label={infos[index] ? `${infos[index].title}, ${infos[index].duration}, ${infos[index].target}` : undefined}
+              aria-label={
+                infos[index]
+                  ? `${infos[index].title}, ${infos[index].duration}, ${infos[index].target}`
+                  : undefined
+              }
               tabIndex={focused === index || (focused === undefined && index === 0) ? 0 : -1}
               onClick={editing ? () => onStepFocused(shape.stepId) : undefined}
               onFocus={() => {
@@ -505,7 +614,13 @@ function FullChart({
             >
               <ShapeFill shape={shape} patternId={patternId} zoneCount={zoneCount} />
               {shape.marker && shape.x1 - shape.x0 > 18 ? (
-                <text className="wc-axis" x={(shape.x0 + shape.x1) / 2} y={height - 6} textAnchor="middle" fill="var(--wc-text)">
+                <text
+                  className="wc-axis"
+                  x={(shape.x0 + shape.x1) / 2}
+                  y={height - 6}
+                  textAnchor="middle"
+                  fill="var(--wc-text)"
+                >
                   {SYMBOLS[shape.marker]}
                 </text>
               ) : null}
@@ -529,7 +644,14 @@ function FullChart({
             : null}
           {layout.ftpLine ? (
             <>
-              <line className="wc-ftp" data-testid="workout-chart-ftp-line" x1={0} x2={width} y1={layout.ftpLine.y} y2={layout.ftpLine.y} />
+              <line
+                className="wc-ftp"
+                data-testid="workout-chart-ftp-line"
+                x1={0}
+                x2={width}
+                y1={layout.ftpLine.y}
+                y2={layout.ftpLine.y}
+              />
               {athlete?.ftp ? (
                 <text className="wc-axis" x={width} y={layout.ftpLine.y - 4} textAnchor="end">
                   {`${text.ftp} ${Math.round(athlete.ftp)} W`}
@@ -540,10 +662,21 @@ function FullChart({
           {layout.brackets.map((bracket) => {
             const y = -(depth - bracket.depth) * MARGIN.bracketRow + MARGIN.bracketRow - 8;
             return (
-              <g key={`${bracket.repeatId}-${bracket.depth}-${bracket.x0}`} data-testid="workout-chart-bracket">
-                <path className="wc-bracket-line" d={`M${bracket.x0 + 1},${y + 5} V${y} H${bracket.x1 - 1} V${y + 5}`} />
+              <g
+                key={`${bracket.repeatId}-${bracket.depth}-${bracket.x0}`}
+                data-testid="workout-chart-bracket"
+              >
+                <path
+                  className="wc-bracket-line"
+                  d={`M${bracket.x0 + 1},${y + 5} V${y} H${bracket.x1 - 1} V${y + 5}`}
+                />
                 {bracket.count === undefined ? null : (
-                  <text className="wc-bracket" x={(bracket.x0 + bracket.x1) / 2} y={y - 3} textAnchor="middle">
+                  <text
+                    className="wc-bracket"
+                    x={(bracket.x0 + bracket.x1) / 2}
+                    y={y - 3}
+                    textAnchor="middle"
+                  >
                     {text.repeat(bracket.count)}
                   </text>
                 )}
@@ -551,7 +684,12 @@ function FullChart({
             );
           })}
           {zoneBar ? (
-            <g data-testid="workout-chart-zone-bar" role="img" aria-label={text.zoneBar} transform={`translate(0 ${height + MARGIN.bottom - 4})`}>
+            <g
+              data-testid="workout-chart-zone-bar"
+              role="img"
+              aria-label={text.zoneBar}
+              transform={`translate(0 ${height + MARGIN.bottom - 4})`}
+            >
               {[...zoneTime.entries()]
                 .sort(([a], [b]) => a - b)
                 .map(([zone, span]) => {
@@ -563,7 +701,12 @@ function FullChart({
                         <title>{`${text.zone(zone, zones[zone - 1]?.name)} · ${durationText((span / width) * layout.durationSeconds)}`}</title>
                       </rect>
                       {span > 30 ? (
-                        <text className="wc-axis" x={x + span / 2} y={19} textAnchor="middle">{`Z${zone}`}</text>
+                        <text
+                          className="wc-axis"
+                          x={x + span / 2}
+                          y={19}
+                          textAnchor="middle"
+                        >{`Z${zone}`}</text>
                       ) : null}
                     </g>
                   );
@@ -577,7 +720,10 @@ function FullChart({
           className="wc-tooltip"
           role="status"
           data-testid="workout-chart-tooltip"
-          style={{ left: `${((MARGIN.left + (activeShape.x0 + activeShape.x1) / 2) / total) * 100}%`, top: `${((top + height * 0.1) / totalHeight) * 100}%` }}
+          style={{
+            left: `${((MARGIN.left + (activeShape.x0 + activeShape.x1) / 2) / total) * 100}%`,
+            top: `${((top + height * 0.1) / totalHeight) * 100}%`,
+          }}
         >
           <b>{info.title}</b>
           <span data-field="duration">{info.duration}</span>
@@ -624,12 +770,30 @@ function Handle({
   if (handle === 'duration') {
     return (
       <g {...common}>
-        <rect className="wc-handle-hit" x={shape.x1 - 9} y={height * 0.15} width={18} height={height * 0.7} />
-        <rect className="wc-handle" x={shape.x1 - 3} y={height * 0.3} width={6} height={height * 0.4} rx={3} />
+        <rect
+          className="wc-handle-hit"
+          x={shape.x1 - 9}
+          y={height * 0.15}
+          width={18}
+          height={height * 0.7}
+        />
+        <rect
+          className="wc-handle"
+          x={shape.x1 - 3}
+          y={height * 0.3}
+          width={6}
+          height={height * 0.4}
+          rx={3}
+        />
       </g>
     );
   }
-  const at = handle === 'power-start' ? left : handle === 'power-end' ? right : [(shape.x0 + shape.x1) / 2, left[1]];
+  const at =
+    handle === 'power-start'
+      ? left
+      : handle === 'power-end'
+        ? right
+        : [(shape.x0 + shape.x1) / 2, left[1]];
   const [x, y] = at as [number, number];
   return (
     <g {...common}>

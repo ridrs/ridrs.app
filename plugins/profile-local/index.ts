@@ -15,7 +15,8 @@ import { ATHLETE_DOCUMENT, type AthleteDocument } from './athlete.ts';
  * a change of the LTHR moves the heart rate zones the rider did not set (ADR 0082).
  */
 function profileOf({ changedAt: _changedAt, ...values }: AthleteDocument): AthleteProfile {
-  const heartRateZones = values.heartRateZones ?? (values.lthr ? defaultHeartRateZones(values.lthr) : undefined);
+  const heartRateZones =
+    values.heartRateZones ?? (values.lthr ? defaultHeartRateZones(values.lthr) : undefined);
   return {
     ...values,
     powerZones: values.powerZones ?? defaultPowerZones(),
@@ -64,7 +65,9 @@ export default definePlugin({
       const changed = document;
       await kept
         .write(changed)
-        .catch((error: unknown) => ctx.logger.warn(`Could not keep the athlete profile: ${String(error)}`));
+        .catch((error: unknown) =>
+          ctx.logger.warn(`Could not keep the athlete profile: ${String(error)}`),
+        );
       return { ok: true };
     });
   },

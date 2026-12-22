@@ -54,7 +54,9 @@ export default definePlugin({
       await kept.write(ride);
     };
     const keep = (ride: NextRide, what: string) => {
-      replace(ride).catch((error: unknown) => ctx.logger.warn(`Could not ${what} the next ride: ${String(error)}`));
+      replace(ride).catch((error: unknown) =>
+        ctx.logger.warn(`Could not ${what} the next ride: ${String(error)}`),
+      );
     };
     // Before the kept document is read, the plan would fill a place the rider may have filled.
     const settle = () => {
@@ -62,12 +64,14 @@ export default definePlugin({
     };
 
     ctx.services.provide(nextRideSetService, async ({ key, change }) => {
-      if (key !== NEXT_RIDE_KEY) throw new Error(`There is one next ride, "${NEXT_RIDE_KEY}", not "${key}"`);
+      if (key !== NEXT_RIDE_KEY)
+        throw new Error(`There is one next ride, "${NEXT_RIDE_KEY}", not "${key}"`);
       await replace(changeNextRide(current(), change, view()));
       return {};
     });
     ctx.events.subscribe(activityStateChangedEvent, ({ payload }) => {
-      if (payload.state === 'finished') keep(nextRideAfterFinish(current(), payload, view()), 'clear');
+      if (payload.state === 'finished')
+        keep(nextRideAfterFinish(current(), payload, view()), 'clear');
     });
     ctx.state.watch(dataSourceState, settle);
     ctx.state.watch(trainingCalendarState, settle);

@@ -23,7 +23,8 @@ export const en = {
   importingRoutes: (n: number) => `Importing ${anyRoutes(n)}: see Ride › Scenic`,
   failed: (n: number) => `${n} could not be added`,
   letGoInstall: (names: readonly string[]) => `Let go to install the plugin ${names.join(' and ')}`,
-  installed: (n: number) => `Installed ${n === 1 ? 'a plugin' : `${n} plugins`}: it starts at the next start (Settings › Plugins)`,
+  installed: (n: number) =>
+    `Installed ${n === 1 ? 'a plugin' : `${n} plugins`}: it starts at the next start (Settings › Plugins)`,
   plugin: 'Plugin',
   uses: (capabilities: string) => `Uses ${capabilities}`,
   starts: (programs: string) => `Starts the programs ${programs}`,

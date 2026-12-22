@@ -25,10 +25,9 @@ export default definePlugin({
   },
 
   start(ctx) {
-    const writer: SpatialSeriesWriter<TerrainPoint> = ctx.spatial.writer(
-      spatialTerrainCapability,
-      { channels: TERRAIN_CHANNELS },
-    );
+    const writer: SpatialSeriesWriter<TerrainPoint> = ctx.spatial.writer(spatialTerrainCapability, {
+      channels: TERRAIN_CHANNELS,
+    });
     ctx.events.subscribe(worldTerrainPreviewEvent, ({ payload, source }) => {
       writer.write({
         sourceId: source,

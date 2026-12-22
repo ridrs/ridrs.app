@@ -10,6 +10,13 @@ import type {
   TrainerZwiftDataPayload,
 } from '@ridrs/contracts';
 import {
+  CATCH_UP_DEFAULTS,
+  type CatchUpInput,
+  catchUpGap,
+  catchUpGradient,
+  pedalling,
+} from './catch-up.ts';
+import {
   NO_FEATURES,
   OP_CODES,
   type PowerRange,
@@ -20,7 +27,6 @@ import {
   RESULT_SUCCESS,
   type TrainerFeatures,
 } from './control-point.ts';
-import { CATCH_UP_DEFAULTS, type CatchUpInput, catchUpGap, catchUpGradient, pedalling } from './catch-up.ts';
 import { blendedGradient, commandDue, freewheelUrgent } from './freewheel-command.ts';
 import {
   COMPENSATION_DEFAULTS,
@@ -501,8 +507,7 @@ export class FtmsTrainerControl {
       }
       // Only while the rider pedals engaged: coasting, a stopped crank and the freewheel are not
       // his acceleration (and the virtual speed is taken over from the trainer on resuming).
-      const pedalling =
-        !step.freewheeling && this.wheelPower >= COMPENSATION_DEFAULTS.minimumPower;
+      const pedalling = !step.freewheeling && this.wheelPower >= COMPENSATION_DEFAULTS.minimumPower;
       if (!pedalling) {
         this.pedallingFor = 0;
         this.acceleration = 0;
@@ -558,7 +563,10 @@ export class FtmsTrainerControl {
     if (load) {
       // The freewheel appears or disappears (switched, or the trainer's own shifting gained or
       // lost mid-ride): the compensation starts clean.
-      if (this.load !== undefined && (load.freewheel === undefined) !== (this.load.freewheel === undefined)) {
+      if (
+        this.load !== undefined &&
+        (load.freewheel === undefined) !== (this.load.freewheel === undefined)
+      ) {
         this.resetCompensation();
       }
       this.load = load;
@@ -648,13 +656,7 @@ export class FtmsTrainerControl {
     const command = quantized({
       kind: 'simulation',
       windSpeed: load.windSpeed,
-      gradient: clamp(
-        blendedGradient(
-          load.gradient,
-          freewheel,
-        ),
-        CONTROL_DEFAULTS.gradientRange,
-      ),
+      gradient: clamp(blendedGradient(load.gradient, freewheel), CONTROL_DEFAULTS.gradientRange),
       crr: load.rollingResistanceCoefficient,
       cw: load.windResistanceCoefficient,
     });
@@ -664,7 +666,12 @@ export class FtmsTrainerControl {
     const urgent = shifted || fromErg || fromHalt || freewheelUrgent(this.lastFreewheel, freewheel);
     if (
       !force &&
-      !commandDue(!sameCommand(this.lastSent, command), urgent, now - this.lastSimulationAt, INTERVALS)
+      !commandDue(
+        !sameCommand(this.lastSent, command),
+        urgent,
+        now - this.lastSimulationAt,
+        INTERVALS,
+      )
     ) {
       return;
     }
@@ -748,7 +755,7 @@ export class FtmsTrainerControl {
           sameCommand(this.lastZwiftSimulation, ZERO_BRAKE_ZWIFT_SIMULATION) ||
           // The assist starts, ends or moves by half a per cent: at once, like a shift.
           Math.abs(this.catchUpAdded - this.catchUpSent) >= 0.005 ||
-          (this.catchUpAdded > 0) !== (this.catchUpSent > 0),
+          this.catchUpAdded > 0 !== this.catchUpSent > 0,
         now - this.lastZwiftSimulationAt,
         INTERVALS,
       )
@@ -819,7 +826,9 @@ export class FtmsTrainerControl {
       features: { ...this.features },
       // Only once the rider chose the trainer's shifting: with ridrs shifting, the events are those of mode 1.
       ...(this.zwift.status.chosen === 'trainer' ? { shifting: this.zwift.status } : {}),
-      ...(this.compensating ? { compensation: this.compensationStatus(mode === 'zwift-simulation') } : {}),
+      ...(this.compensating
+        ? { compensation: this.compensationStatus(mode === 'zwift-simulation') }
+        : {}),
       ...(mode === 'erg' && this.target !== null ? { targetPower: this.target } : {}),
     };
     const key = JSON.stringify(payload);
@@ -843,4 +852,3 @@ export class FtmsTrainerControl {
     );
   }
 }
-

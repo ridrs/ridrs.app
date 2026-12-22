@@ -289,14 +289,18 @@ function useDebriefing(ctx: UiContext) {
         setRideBike({ sessionId: payload.sessionId, name: payload.bicycle.name });
       }),
       ctx.state.watch(recordingRideState, ({ entries }) =>
-        setRecordings(Object.fromEntries([...entries].flatMap(([key, ride]) => recordingOf(key, ride)))),
+        setRecordings(
+          Object.fromEntries([...entries].flatMap(([key, ride]) => recordingOf(key, ride))),
+        ),
       ),
       // A link to a ride of this device chooses its session (ADR 0079).
       ctx.state.watch(appLinkState, ({ entries }) => {
         const link = entries.get('activity');
         if (link) setSessionId(link.sessionId);
       }),
-      ctx.state.watch(trainingUploadState, ({ entries }) => setUploads(Object.fromEntries(entries))),
+      ctx.state.watch(trainingUploadState, ({ entries }) =>
+        setUploads(Object.fromEntries(entries)),
+      ),
       ctx.state.watch(trainingAccountState, ({ entries }) => setAccounts(new Map(entries))),
       ctx.state.watch(dataUploadTargetsState, ({ entries }) =>
         setDisabledUploads(new Set(entries.get(UPLOAD_TARGETS_KEY)?.disabled ?? [])),
@@ -523,7 +527,10 @@ function DebriefingView({ ctx }: { readonly ctx: UiContext }) {
   );
 
   const showNewFtp =
-    !going && sessionId !== undefined && ftpTest?.candidate !== undefined && !answeredFtp.has(sessionId);
+    !going &&
+    sessionId !== undefined &&
+    ftpTest?.candidate !== undefined &&
+    !answeredFtp.has(sessionId);
 
   // Once the ride is ended, Back leaves the new FTP as it was, closes zoom, cancels the delete
   // question, or focuses Save.
@@ -734,14 +741,20 @@ function DebriefingView({ ctx }: { readonly ctx: UiContext }) {
         >
           <div className="db-panel-head">
             <h2 className="db-kicker">{text.mediaSection}</h2>
-            <span className="db-sub">{text.mediaSelected(selectedMediaCount, mediaItems.length)}</span>
+            <span className="db-sub">
+              {text.mediaSelected(selectedMediaCount, mediaItems.length)}
+            </span>
           </div>
           <div className="db-media-grid">
             {mediaItems.map((item) => {
               const included = isMediaIncluded(item.id);
               const previewSrc = item.isData ? undefined : previews[item.id];
               return (
-                <div key={item.id} className="db-media-card" data-included={included ? 'true' : 'false'}>
+                <div
+                  key={item.id}
+                  className="db-media-card"
+                  data-included={included ? 'true' : 'false'}
+                >
                   <div className="db-media-thumb">
                     {item.isData ? (
                       <DataScreenshotGraphic model={dataCardModel} compact />
@@ -871,7 +884,9 @@ function DebriefingView({ ctx }: { readonly ctx: UiContext }) {
               {peakTiles.map(({ key, watts }) => (
                 <div key={key} className="db-peak-tile" data-peak={key}>
                   <dt>{key}</dt>
-                  <dd data-value="">{watts === undefined ? '–' : `${numbers.whole.format(watts)} W`}</dd>
+                  <dd data-value="">
+                    {watts === undefined ? '–' : `${numbers.whole.format(watts)} W`}
+                  </dd>
                   {watts !== undefined && athleteWeight !== undefined && athleteWeight > 0 ? (
                     <span className="db-peak-wkg">
                       {text.wattsPerKg(numbers.one.format(watts / athleteWeight))}
@@ -943,7 +958,9 @@ function DebriefingView({ ctx }: { readonly ctx: UiContext }) {
           ))}
           {tryAgain ? (
             <Button onClick={() => ctx.navigate(MAIN)}>
-              {outcome?.failed.length || outcome?.problem === 'fit' ? text.withoutUpload : text.close}
+              {outcome?.failed.length || outcome?.problem === 'fit'
+                ? text.withoutUpload
+                : text.close}
             </Button>
           ) : null}
           <Button

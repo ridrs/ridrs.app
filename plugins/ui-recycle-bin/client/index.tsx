@@ -104,7 +104,9 @@ function BinEntryView({ ctx }: { readonly ctx: UiContext }) {
         if (item.kind === 'dismissed') return;
         ctx
           .call(trashPutService, { item })
-          .catch((error: unknown) => ctx.logger.warn(`Could not put into the bin: ${String(error)}`));
+          .catch((error: unknown) =>
+            ctx.logger.warn(`Could not put into the bin: ${String(error)}`),
+          );
       }}
     >
       <style>{ENTRY_CSS}</style>
@@ -171,7 +173,11 @@ function BinPageView({ ctx }: { readonly ctx: UiContext }) {
   const providersOf = (item: BinnedItem) =>
     item.kind === 'calendar-entry' ? [item.provider] : item.removals.map((each) => each.provider);
   const titleOf = (item: BinnedItem) => item.title || item.date;
-  const day = new Intl.DateTimeFormat(text.dateLocale, { weekday: 'short', day: 'numeric', month: 'short' });
+  const day = new Intl.DateTimeFormat(text.dateLocale, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  });
   const dateOf = (date: string) => {
     const [year, month, dayOfMonth] = date.split('-').map(Number);
     return day.format(new Date(year ?? 1970, (month ?? 1) - 1, dayOfMonth ?? 1));
@@ -183,7 +189,8 @@ function BinPageView({ ctx }: { readonly ctx: UiContext }) {
       ({ failed }) => {
         const next = new Map<string, string>();
         for (const failure of failed) {
-          if (!next.has(failure.key)) next.set(failure.key, text.refused(labelOf(failure.provider), failure.reason));
+          if (!next.has(failure.key))
+            next.set(failure.key, text.refused(labelOf(failure.provider), failure.reason));
         }
         setRefusals(next);
       },
@@ -193,7 +200,9 @@ function BinPageView({ ctx }: { readonly ctx: UiContext }) {
   const restore = (key: string) => {
     ctx
       .call(trashRestoreService, { key })
-      .catch((error: unknown) => ctx.logger.warn(`Could not restore from the bin: ${String(error)}`));
+      .catch((error: unknown) =>
+        ctx.logger.warn(`Could not restore from the bin: ${String(error)}`),
+      );
   };
 
   const asked = ask && 'key' in ask ? bin.get(ask.key) : undefined;

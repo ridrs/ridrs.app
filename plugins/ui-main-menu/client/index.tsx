@@ -106,10 +106,16 @@ function MainMenuView({ ctx, mobile }: { readonly ctx: UiContext; readonly mobil
       <style>{CSS}</style>
       <img className="mm-brand" src={LOGO} alt="" aria-hidden="true" />
       <img className="mm-brand-mark" src={LOGO_MARK} alt="" aria-hidden="true" />
-      <div ref={items} className="mm-list" data-testid={mobile ? "mobile-tabs" : "slot-menu-item"} />
-      {!mobile && <div className="mm-end">
-        <div ref={footer} className="mm-footer" data-testid="slot-menu-footer" />
-      </div>}
+      <div
+        ref={items}
+        className="mm-list"
+        data-testid={mobile ? 'mobile-tabs' : 'slot-menu-item'}
+      />
+      {!mobile && (
+        <div className="mm-end">
+          <div ref={footer} className="mm-footer" data-testid="slot-menu-footer" />
+        </div>
+      )}
     </nav>
   );
 }

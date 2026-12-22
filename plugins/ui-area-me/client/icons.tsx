@@ -5,8 +5,7 @@ const PATHS = {
   minus: 'M6 12h12',
   plus: 'M12 6v12M6 12h12',
   zap: 'M13.5 2 5 13.5h6L10 22l9-12h-6.5z',
-  heart:
-    'M19.5 12.6 12 20l-7.5-7.4A5 5 0 0 1 12 6a5 5 0 0 1 7.5 6.6z',
+  heart: 'M19.5 12.6 12 20l-7.5-7.4A5 5 0 0 1 12 6a5 5 0 0 1 7.5 6.6z',
   link: 'M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71',
   /** Lucide's pencil (ISC, see the folder's LICENSE). */
   pencil:

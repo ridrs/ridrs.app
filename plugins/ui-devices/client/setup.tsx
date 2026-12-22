@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { type DeviceStatus } from '@ridrs/contracts';
+import type { DeviceStatus } from '@ridrs/contracts';
 import { buttonClass } from '@ridrs/ui-preview';
 import type { UiContext } from '@ridrs/ui-sdk';
 import { useMessages } from '@ridrs/ui-sdk/react';
 import { useEffect, useRef, useState } from 'react';
-import { useDiscovery } from './links.ts';
+import { StatusPill } from './device-card.tsx';
+import { Row } from './device-rows.tsx';
 import {
   type BridgeStatus,
   describeCompanion,
@@ -16,11 +17,10 @@ import {
   summarize,
 } from './devices.ts';
 import { messages, TextContext } from './i18n/index.ts';
-import { BikeIcon, COLORS, DeviceStyles, KindIcon, PhoneIcon } from './theme.tsx';
-import { StatusPill } from './device-card.tsx';
-import { Row } from './device-rows.tsx';
-import { DeviceDetails } from './reconnect-device.tsx';
+import { useDiscovery } from './links.ts';
 import { CompanionDetails } from './pair-companion.tsx';
+import { DeviceDetails } from './reconnect-device.tsx';
+import { BikeIcon, COLORS, DeviceStyles, KindIcon, PhoneIcon } from './theme.tsx';
 
 /** A dialog's title: the shared 40 px display size (docs/design/unification). */
 const TITLE = {

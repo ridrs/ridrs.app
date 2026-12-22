@@ -32,12 +32,12 @@ describe('laneDashes', () => {
     const once = laneDashes(3);
     const later = laneDashes(3 + 10 * period);
     expect(later.length).toBe(once.length);
-    later.forEach((dash, i) =>
+    later.forEach((dash, i) => {
       dash.forEach(([x, y], j) => {
         expect(x).toBeCloseTo(once[i]?.[j]?.[0] ?? Number.NaN, 9);
         expect(y).toBeCloseTo(once[i]?.[j]?.[1] ?? Number.NaN, 9);
-      }),
-    );
+      });
+    });
   });
 
   it('gets narrower and shorter towards the horizon', () => {

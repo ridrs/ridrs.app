@@ -4,13 +4,16 @@ import type { MusicCue, MusicSong } from '@ridrs/contracts';
 
 /** ridrs Workouts (web/workouts): its catalog and one file per video with the measured timeline. */
 /** A dev server may point the app at a local build of ridrs Workouts (`VITE_RIDRS_WORKOUTS`). */
-const override = (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_RIDRS_WORKOUTS;
+const override = (import.meta as { env?: Record<string, string | undefined> }).env
+  ?.VITE_RIDRS_WORKOUTS;
 export const WORKOUTS = override ?? 'https://ridrs.app/workouts/';
 export const CATALOG_URL = new URL('catalog.json', WORKOUTS).href;
-export const timelineUrl = (videoId: string) => new URL(`v/${encodeURIComponent(videoId)}.json`, WORKOUTS).href;
+export const timelineUrl = (videoId: string) =>
+  new URL(`v/${encodeURIComponent(videoId)}.json`, WORKOUTS).href;
 
 const ID = /^[\w-]{11}$/;
-const positive = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0;
+const positive = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value) && value > 0;
 
 /** The songs of a catalog, without its audio; entries that are not a complete tabata are left out. */
 export function catalogSongs(body: unknown): Omit<MusicSong, 'audio'>[] {
@@ -19,8 +22,10 @@ export function catalogSongs(body: unknown): Omit<MusicSong, 'audio'>[] {
   return videos.flatMap((video: Record<string, unknown>) => {
     const { id, song, title, channel, durationSec, bpm, rounds, workSec, restSec } = video;
     if (typeof id !== 'string' || !ID.test(id)) return [];
-    if (!positive(durationSec) || !positive(rounds) || !positive(workSec) || !positive(restSec)) return [];
-    const name = typeof song === 'string' && song ? song : typeof title === 'string' && title ? title : id;
+    if (!positive(durationSec) || !positive(rounds) || !positive(workSec) || !positive(restSec))
+      return [];
+    const name =
+      typeof song === 'string' && song ? song : typeof title === 'string' && title ? title : id;
     return [
       {
         videoId: id,
@@ -60,7 +65,8 @@ export function songTiming(body: unknown): SongTiming | undefined {
   if (!file || !Array.isArray(file.intervals)) return undefined;
   const span = (type: string) =>
     (file.intervals ?? []).filter(
-      (each) => each.type === type && typeof each.startSec === 'number' && typeof each.endSec === 'number',
+      (each) =>
+        each.type === type && typeof each.startSec === 'number' && typeof each.endSec === 'number',
     ) as { startSec: number; endSec: number }[];
   const works = span('work');
   const rests = span('recovery');
@@ -91,7 +97,8 @@ const INTERVAL_CUES: Record<string, { text: string; kind: MusicCue['kind'] }> = 
 const COUNT_HOLD = 0.55;
 const CUE_HOLD = 1.2;
 
-const num = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+const num = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value);
 
 /**
  * The texts a song says, as ridrs Workouts shows them (web/workouts, `overlayEvents`): each spoken
@@ -101,7 +108,10 @@ const num = (value: unknown): value is number => typeof value === 'number' && Nu
 export function songCues(body: unknown): MusicCue[] {
   const file = (body ?? {}) as {
     intervals?: { type?: unknown; startSec?: unknown }[];
-    countdowns?: { targetSec?: unknown; points?: { timeSec?: unknown; label?: unknown; count?: unknown }[] }[];
+    countdowns?: {
+      targetSec?: unknown;
+      points?: { timeSec?: unknown; label?: unknown; count?: unknown }[];
+    }[];
     textEvents?: { timeSec?: unknown; endSec?: unknown; text?: unknown; kind?: unknown }[];
   };
   const hard: MusicCue[] = [];
@@ -109,19 +119,34 @@ export function songCues(body: unknown): MusicCue[] {
     if (!num(countdown.targetSec)) continue;
     const target = countdown.targetSec;
     const points = (countdown.points ?? [])
-      .filter((p) => num(p.timeSec) && p.timeSec < target - 1e-6 && (p.count === undefined || (num(p.count) && p.count > 0)))
+      .filter(
+        (p) =>
+          num(p.timeSec) &&
+          p.timeSec < target - 1e-6 &&
+          (p.count === undefined || (num(p.count) && p.count > 0)),
+      )
       .sort((a, b) => (a.timeSec as number) - (b.timeSec as number));
     points.forEach((point, i) => {
       const start = point.timeSec as number;
       const next = (points[i + 1]?.timeSec as number | undefined) ?? target;
       const text = String(point.label ?? point.count ?? '');
-      if (text) hard.push({ startSeconds: start, endSeconds: Math.min(start + COUNT_HOLD, next), text, kind: 'count' });
+      if (text)
+        hard.push({
+          startSeconds: start,
+          endSeconds: Math.min(start + COUNT_HOLD, next),
+          text,
+          kind: 'count',
+        });
     });
   }
   for (const interval of file.intervals ?? []) {
     const cue = typeof interval.type === 'string' ? INTERVAL_CUES[interval.type] : undefined;
     if (cue && num(interval.startSec) && interval.startSec > 0)
-      hard.push({ startSeconds: interval.startSec, endSeconds: interval.startSec + CUE_HOLD, ...cue });
+      hard.push({
+        startSeconds: interval.startSec,
+        endSeconds: interval.startSec + CUE_HOLD,
+        ...cue,
+      });
   }
   hard.sort((a, b) => a.startSeconds - b.startSeconds);
 
@@ -131,15 +156,20 @@ export function songCues(body: unknown): MusicCue[] {
   const shouts: MusicCue[] = [];
   texts.forEach((said, i) => {
     let start = said.timeSec as number;
-    const on = hard.find((h) => h.kind !== 'count' && start >= h.startSeconds - 0.05 && start < h.startSeconds + 0.75);
+    const on = hard.find(
+      (h) => h.kind !== 'count' && start >= h.startSeconds - 0.05 && start < h.startSeconds + 0.75,
+    );
     if (on) start = on.startSeconds + 0.75;
     let end = Math.max(start + 1.1, num(said.endSec) ? said.endSec : start + 1.5);
     const next = texts[i + 1]?.timeSec as number | undefined;
     if (next !== undefined && next < end) end = next;
     const cut = hard.find((h) => h.startSeconds > start + 0.15 && h.startSeconds < end);
     if (cut) end = cut.startSeconds;
-    const kind = CUE_KINDS.has(said.kind as MusicCue['kind']) ? (said.kind as MusicCue['kind']) : 'callout';
-    if (end - start >= 0.35) shouts.push({ startSeconds: start, endSeconds: end, text: said.text as string, kind });
+    const kind = CUE_KINDS.has(said.kind as MusicCue['kind'])
+      ? (said.kind as MusicCue['kind'])
+      : 'callout';
+    if (end - start >= 0.35)
+      shouts.push({ startSeconds: start, endSeconds: end, text: said.text as string, kind });
   });
   return [...hard, ...shouts].sort((a, b) => a.startSeconds - b.startSeconds);
 }

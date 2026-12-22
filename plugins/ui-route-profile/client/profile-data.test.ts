@@ -33,7 +33,9 @@ describe('the profile', () => {
       sparkline: [500, 500, 560, 650, 600],
       climbs: [{ category: '4', start: 1000, end: 2800, gain: 160, grade: 8.9, summit: 660 }],
     };
-    expect(stretchesOf(pass).map((stretch) => [stretch.from, stretch.to, stretch.high, stretch.grade])).toEqual([
+    expect(
+      stretchesOf(pass).map((stretch) => [stretch.from, stretch.to, stretch.high, stretch.grade]),
+    ).toEqual([
       [0, 1000, 500, 0],
       [1000, 2000, 560, 6],
       [2000, 2800, 660, 12.5],
@@ -47,7 +49,10 @@ describe('the profile', () => {
     const sparkline = Array.from({ length: 21 }, (_, i) => 500 + i * 3 + (i === 10 ? 4 : 0));
     const ramp = { ...offer('ramp', 2_000, 60), sparkline };
     const [before, after] = stretchesOf(ramp).slice(9, 11);
-    expect([before?.grade, after?.grade].map((grade) => grade?.toFixed(1))).toEqual(['7.0', '-1.0']);
+    expect([before?.grade, after?.grade].map((grade) => grade?.toFixed(1))).toEqual([
+      '7.0',
+      '-1.0',
+    ]);
     expect([before?.trend, after?.trend].map((trend) => trend?.toFixed(1))).toEqual(['3.0', '3.0']);
   });
 

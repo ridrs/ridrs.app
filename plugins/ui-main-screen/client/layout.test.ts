@@ -24,7 +24,9 @@ describe('layoutSchema', () => {
   });
 
   it.each([0, 13, 2.5])('rejects a span of %s', (columns) => {
-    expect(layoutSchema.safeParse({ version: 1, tiles: [tile('a/b', columns)] }).success).toBe(false);
+    expect(layoutSchema.safeParse({ version: 1, tiles: [tile('a/b', columns)] }).success).toBe(
+      false,
+    );
   });
 
   it('rejects a key without its contribution id', () => {
@@ -75,7 +77,12 @@ describe('layoutSchema', () => {
 
   it('shows no screen in a dialog unless it names it, once and not as a framed screen', () => {
     expect(layoutSchema.parse({ version: 1, tiles: [] }).dialogs).toEqual([]);
-    const both = layoutSchema.safeParse({ version: 1, tiles: [], screens: ['me'], dialogs: ['me'] });
+    const both = layoutSchema.safeParse({
+      version: 1,
+      tiles: [],
+      screens: ['me'],
+      dialogs: ['me'],
+    });
     expect(both.error?.issues[0]?.message).toBe('"me" is named twice');
     const twice = layoutSchema.safeParse({ version: 1, tiles: [], dialogs: ['me', 'me'] });
     expect(twice.error?.issues[0]?.message).toBe('"me" is named twice');

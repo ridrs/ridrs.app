@@ -112,7 +112,10 @@ describe('trainer control', () => {
       ...real,
       freewheel: { state: 'engaged', load, pedalSpeed: 9, gradient: -0.1 },
     });
-    control.loaded({ ...real, freewheel: { state: 'freewheel', load: 0, pedalSpeed: 0, gradient: -0.1 } });
+    control.loaded({
+      ...real,
+      freewheel: { state: 'freewheel', load: 0, pedalSpeed: 0, gradient: -0.1 },
+    });
     for (let i = 1; i <= 4; i += 1) {
       now = i * 250;
       control.loaded(withLoad(i / 4));
@@ -121,7 +124,9 @@ describe('trainer control', () => {
     // The real load: gear 12 adds 0.12 to the 0.05 of the road (`loadAt`).
     const expected = [-0.1, -0.1 + 0.25 * 0.27, -0.1 + 0.5 * 0.27, -0.1 + 0.75 * 0.27, 0.17];
     expect(gradients).toHaveLength(expected.length);
-    gradients.forEach((g, i) => expect(g).toBeCloseTo(expected[i] as number, 3));
+    gradients.forEach((g, i) => {
+      expect(g).toBeCloseTo(expected[i] as number, 3);
+    });
   });
 
   it('does not touch the commands while the option is off', () => {
@@ -137,7 +142,8 @@ describe('trainer control', () => {
       virtualGear: { index: 22, ratio: 4.545 },
     });
     const accelerate = (seconds: number, a: number) => {
-      for (let i = 0; i < seconds * 100; i += 1) control.accelerated([{ acceleration: a, ratio: 4.545 }]);
+      for (let i = 0; i < seconds * 100; i += 1)
+        control.accelerated([{ acceleration: a, ratio: 4.545 }]);
     };
 
     it('adds nothing while it is off, however the bike accelerates', () => {

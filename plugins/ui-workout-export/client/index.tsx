@@ -6,7 +6,7 @@ import {
   filesSaveService,
   trainingLibraryState,
   type WorkoutSourceFormat,
-  workoutExportCapability,
+  type workoutExportCapability,
 } from '@ridrs/contracts';
 import { BackPill, buttonClass } from '@ridrs/ui-preview';
 import type { UiCapabilityComponent, UiContext } from '@ridrs/ui-sdk';

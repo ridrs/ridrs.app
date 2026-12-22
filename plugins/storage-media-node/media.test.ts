@@ -16,8 +16,12 @@ describe('createNodeMediaFiles', () => {
     await media.move('videos/a/package.zip', 'videos/a/route/video.mp4');
     expect(await media.exists('videos/a/package.zip')).toBe(false);
     expect([...(await media.read('videos/a/route/video.mp4'))]).toEqual([1, 2, 3]);
-    expect(media.location('videos/a/route/video.mp4')).toBe(join(root, 'videos', 'a', 'route', 'video.mp4'));
-    expect(media.url('videos/a/route/video.mp4')).toMatch(/^file:\/\/.*\/videos\/a\/route\/video\.mp4$/);
+    expect(media.location('videos/a/route/video.mp4')).toBe(
+      join(root, 'videos', 'a', 'route', 'video.mp4'),
+    );
+    expect(media.url('videos/a/route/video.mp4')).toMatch(
+      /^file:\/\/.*\/videos\/a\/route\/video\.mp4$/,
+    );
     await media.remove('videos/a');
     expect(await media.exists('videos/a/route/video.mp4')).toBe(false);
     await media.remove('videos/missing');
@@ -39,7 +43,9 @@ describe('createNodeMediaFiles', () => {
     expect(await media.entries('videos/b/missing')).toEqual([]);
     // Read like files: an entry of the package, and a file beside it before its entry.
     expect(await media.read('videos/b/route/Col.mp4')).toEqual(new Uint8Array(5));
-    expect(new TextDecoder().decode(await media.read('videos/b/route/Col.xml'))).toBe('a new control file');
+    expect(new TextDecoder().decode(await media.read('videos/b/route/Col.xml'))).toBe(
+      'a new control file',
+    );
     await expect(media.read('videos/b/route/Col.gpx')).rejects.toThrow();
   });
 

@@ -35,9 +35,14 @@ function localDateOf(startedAt: number, offsetMinutes: number): string {
   const era = Math.floor(days / 146_097);
   const dayOfEra = days - era * 146_097;
   const yearOfEra = Math.floor(
-    (dayOfEra - Math.floor(dayOfEra / 1460) + Math.floor(dayOfEra / 36_524) - Math.floor(dayOfEra / 146_096)) / 365,
+    (dayOfEra -
+      Math.floor(dayOfEra / 1460) +
+      Math.floor(dayOfEra / 36_524) -
+      Math.floor(dayOfEra / 146_096)) /
+      365,
   );
-  const dayOfYear = dayOfEra - (365 * yearOfEra + Math.floor(yearOfEra / 4) - Math.floor(yearOfEra / 100));
+  const dayOfYear =
+    dayOfEra - (365 * yearOfEra + Math.floor(yearOfEra / 4) - Math.floor(yearOfEra / 100));
   const shifted = Math.floor((5 * dayOfYear + 2) / 153);
   const day = dayOfYear - Math.floor((153 * shifted + 2) / 5) + 1;
   const month = shifted < 10 ? shifted + 3 : shifted - 9;
@@ -63,7 +68,11 @@ export function rideOf(summary: RideSummary): CompletedWorkout {
  * Renames a recording named before ADR 0111 after its summary, with its FIT file: written whole
  * under the new name, then the old one removed. Reads the recording's header, footer and workout.
  */
-async function rename(storage: AppFiles, file: string, present: ReadonlySet<string>): Promise<string> {
+async function rename(
+  storage: AppFiles,
+  file: string,
+  present: ReadonlySet<string>,
+): Promise<string> {
   const bytes = await storage.read(file);
   const text = new TextDecoder().decode(isGzip(bytes) ? await gunzip(bytes) : bytes);
   const path = ridePath(summaryOfText(text));
@@ -103,7 +112,9 @@ export default definePlugin({
         status: renaming ? 'loading' : 'ready',
         writable: true,
         fetchedAt: ctx.clock.now(),
-        data: { workouts: [...rides.values()].sort((a, b) => (a.startedAt ?? 0) - (b.startedAt ?? 0)) },
+        data: {
+          workouts: [...rides.values()].sort((a, b) => (a.startedAt ?? 0) - (b.startedAt ?? 0)),
+        },
       });
 
     /** Adds the ride a sealed recording's name sums up; false for a name of no summary. */
@@ -182,7 +193,10 @@ function watchRides(
         if (add(ride.file)) {
           publish();
         } else {
-          ctx.logger.warn({ file: ride.file }, 'history-ridrs: a saved ride has no summary in its name');
+          ctx.logger.warn(
+            { file: ride.file },
+            'history-ridrs: a saved ride has no summary in its name',
+          );
         }
       }
     }

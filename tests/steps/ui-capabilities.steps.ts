@@ -104,3 +104,39 @@ for (const [wording, field] of [
     },
   );
 }
+
+const imports = new WeakMap<RidrsWorld, { pending: boolean; finish(): void }>();
+Given('the badge provider import waits', function (this: RidrsWorld) {
+  const bridge = this.uiBridge;
+  assert.ok(bridge);
+  const load = bridge.loadModule.bind(bridge);
+  let finish = () => {};
+  const wait = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const held = { pending: false, finish };
+  imports.set(this, held);
+  bridge.loadModule = async (id) => {
+    const module = await load(id);
+    if (id === 'fixture-ui-badge') {
+      held.pending = true;
+      await wait;
+    }
+    return module;
+  };
+});
+
+When('the badge import is pending', async function (this: RidrsWorld) {
+  await waitFor(() => assert.equal(imports.get(this)?.pending, true));
+});
+
+When('the badge provider import finishes', async function (this: RidrsWorld) {
+  imports.get(this)?.finish();
+  await this.settle();
+});
+
+When('the old screen finishes preparing another badge', async function (this: RidrsWorld) {
+  const render = (globalThis as Record<symbol, unknown>)[BADGE_LOG] as { later(): void };
+  render.later();
+  await this.settle();
+});

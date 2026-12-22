@@ -30,6 +30,9 @@ export function BadgeHost(container, ctx) {
     return element;
   };
 
+  const log = Symbol.for('ridrs.fixture.ui-badge');
+  globalThis[log] ??= { mounts: 0, updates: 0, releases: 0 };
+  globalThis[log].later = () => ctx.render(badgeCapability, place, { label: 'Late', tone: 'calm' });
   const badge = ctx.render(badgeCapability, place, { label: 'Hello', tone: 'calm' });
   badge.onAvailability((available) => {
     place.dataset.available = String(available);

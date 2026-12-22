@@ -30,7 +30,9 @@ export function thin<T>(items: readonly T[], max: number): T[] {
  * Each place of `track` paired with its cumulative distance (m) from the start along the full
  * track. Measure before thinning so shortcuts across hairpins do not shrink distances.
  */
-export function measureTrack<T extends Place>(track: readonly T[]): (T & { readonly distance: number })[] {
+export function measureTrack<T extends Place>(
+  track: readonly T[],
+): (T & { readonly distance: number })[] {
   let distance = 0;
   return track.map((point, index) => {
     if (index > 0) distance += metresBetween(track[index - 1] as Place, point);
@@ -114,8 +116,12 @@ export function locateOnTrack(
       break;
     }
     const found = onStretch(i);
-    if (!near || found.off < near.off - 1e-6 ||
-        (Math.abs(found.off - near.off) <= 1e-6 && Math.abs(found.along - expected) < Math.abs(near.along - expected))) {
+    if (
+      !near ||
+      found.off < near.off - 1e-6 ||
+      (Math.abs(found.off - near.off) <= 1e-6 &&
+        Math.abs(found.along - expected) < Math.abs(near.along - expected))
+    ) {
       near = found;
     }
   }
@@ -136,7 +142,10 @@ export function locateOnTrack(
 }
 
 /** The rider on the original GPX, including the fraction of the current segment already ridden. */
-export function riderAt(track: readonly MeasuredPlace[], distance: number): MeasuredPlace | undefined {
+export function riderAt(
+  track: readonly MeasuredPlace[],
+  distance: number,
+): MeasuredPlace | undefined {
   const index = indexAtDistance(track, distance);
   const a = track[index];
   const b = track[index + 1];
@@ -169,7 +178,7 @@ export function cameraBearing(track: readonly MeasuredPlace[], distance: number)
     bearing += turn * t * t * (3 - 2 * t);
     previous = next;
   }
-  return (bearing % 360 + 360) % 360;
+  return ((bearing % 360) + 360) % 360;
 }
 
 /**
@@ -290,7 +299,8 @@ export function distanceCorner(
       const y = profileYAt(line, x) ?? height;
       if (y >= top && y <= bottom) sum += 1;
       const from = Math.max(y, top);
-      if (from < bottom) sum += ((bottom - from) / label.height) * ((shows(from) + shows(bottom)) / 2);
+      if (from < bottom)
+        sum += ((bottom - from) / label.height) * ((shows(from) + shows(bottom)) / 2);
     }
     return sum;
   };
@@ -381,7 +391,9 @@ function metresBetween(a: Place, b: Place): number {
 /** Degrees clockwise from north, from `from` toward `to`. */
 function bearingBetween(from: Place, to: Place): number {
   const east = Math.cos((from.latitude * Math.PI) / 180);
-  const degrees = (Math.atan2((to.longitude - from.longitude) * east, to.latitude - from.latitude) * 180) / Math.PI;
+  const degrees =
+    (Math.atan2((to.longitude - from.longitude) * east, to.latitude - from.latitude) * 180) /
+    Math.PI;
   return (degrees + 360) % 360;
 }
 
@@ -417,7 +429,9 @@ export function headingAt(track: readonly Place[], index: number, ahead = 50): n
 }
 
 /** `[west, south], [east, north]` bounds of `places` for fitting a map view; none when empty. */
-export function boundsOf(places: readonly Place[]): [[number, number], [number, number]] | undefined {
+export function boundsOf(
+  places: readonly Place[],
+): [[number, number], [number, number]] | undefined {
   if (places.length === 0) return undefined;
   let minLon = Number.POSITIVE_INFINITY;
   let maxLon = Number.NEGATIVE_INFINITY;
@@ -466,7 +480,9 @@ export function nearestOnPolyline(
     const dy = pb.y - pa.y;
     const squared = dx * dx + dy * dy;
     const t =
-      squared > 0 ? Math.min(1, Math.max(0, ((click.x - pa.x) * dx + (click.y - pa.y) * dy) / squared)) : 0;
+      squared > 0
+        ? Math.min(1, Math.max(0, ((click.x - pa.x) * dx + (click.y - pa.y) * dy) / squared))
+        : 0;
     const px = Math.hypot(click.x - (pa.x + t * dx), click.y - (pa.y + t * dy));
     if (!best || px < best.px) {
       best = {
@@ -543,5 +559,8 @@ export function pickMapTarget<W>(
   ) {
     return { kind: 'active', distance: activeHit.distance, px: activeHit.px };
   }
-  return otherHit ?? (activeHit ? { kind: 'active', distance: activeHit.distance, px: activeHit.px } : undefined);
+  return (
+    otherHit ??
+    (activeHit ? { kind: 'active', distance: activeHit.distance, px: activeHit.px } : undefined)
+  );
 }

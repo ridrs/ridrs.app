@@ -11,7 +11,15 @@ import {
   processRunCapability,
   storageMediaCapability,
 } from '@ridrs/contracts';
-import { audioArgs, CATALOG_URL, catalogSongs, downloadProgress, type SongTiming, songTiming, timelineUrl } from './catalog.ts';
+import {
+  audioArgs,
+  CATALOG_URL,
+  catalogSongs,
+  downloadProgress,
+  type SongTiming,
+  songTiming,
+  timelineUrl,
+} from './catalog.ts';
 
 const folder = 'music/tabata';
 const mediaPath = (videoId: string) => `${folder}/${videoId}.mp3`;
@@ -32,9 +40,14 @@ export default definePlugin({
 
     const show = (videoId: string) => {
       const song = songs.get(videoId);
-      if (song) ctx.state.set(musicSongState, videoId, { ...song, audio: audio.get(videoId) ?? { state: 'none', downloadable } });
+      if (song)
+        ctx.state.set(musicSongState, videoId, {
+          ...song,
+          audio: audio.get(videoId) ?? { state: 'none', downloadable },
+        });
     };
-    const failed = (error: unknown) => ctx.logger.error({ error }, 'music-tabata-songs: unexpected failure');
+    const failed = (error: unknown) =>
+      ctx.logger.error({ error }, 'music-tabata-songs: unexpected failure');
     const json = async (url: string): Promise<unknown> => {
       if (!http) throw new Error('There is no network');
       const answer = await http.request({ method: 'GET', url });
@@ -59,27 +72,37 @@ export default definePlugin({
       songOf(key);
       const now = audio.get(key);
       if (now?.state === 'ready' || now?.state === 'fetching') return {};
-      if (!programs || !media || !downloadable) throw new Error('This device cannot download songs: it needs the YouTube downloader');
+      if (!programs || !media || !downloadable)
+        throw new Error('This device cannot download songs: it needs the YouTube downloader');
       audio.set(key, { state: 'fetching' });
       show(key);
       const output = media.location(`${folder}/${key}`);
       programs
-        .run({ program: 'yt-dlp', args: audioArgs(key, output), key: `music-tabata-songs:${key}` }, (line) => {
-          const progress = downloadProgress(line);
-          if (progress === undefined) return;
-          audio.set(key, { state: 'fetching', progress });
-          show(key);
-        })
+        .run(
+          { program: 'yt-dlp', args: audioArgs(key, output), key: `music-tabata-songs:${key}` },
+          (line) => {
+            const progress = downloadProgress(line);
+            if (progress === undefined) return;
+            audio.set(key, { state: 'fetching', progress });
+            show(key);
+          },
+        )
         .then(async ({ code }) => {
           const there = code === 0 && (await media.exists(mediaPath(key)));
           audio.set(
             key,
-            there ? { state: 'ready', url: media.url(mediaPath(key)) } : { state: 'failed', reason: `yt-dlp ended with ${code}`, downloadable },
+            there
+              ? { state: 'ready', url: media.url(mediaPath(key)) }
+              : { state: 'failed', reason: `yt-dlp ended with ${code}`, downloadable },
           );
           show(key);
         })
         .catch((error: unknown) => {
-          audio.set(key, { state: 'failed', reason: error instanceof Error ? error.message : String(error), downloadable });
+          audio.set(key, {
+            state: 'failed',
+            reason: error instanceof Error ? error.message : String(error),
+            downloadable,
+          });
           show(key);
         });
       return {};

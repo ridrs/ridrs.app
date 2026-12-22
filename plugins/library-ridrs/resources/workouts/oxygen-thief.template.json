@@ -115,9 +115,7 @@
       "restRange": "2m30s..4m",
       "stretch": "2m15s..4m15s",
       "stretchStep": "15s",
-      "stretchSteps": [
-        1
-      ],
+      "stretchSteps": [1],
       "adjust": {
         "up": "6%"
       }

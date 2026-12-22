@@ -2,9 +2,7 @@
   "id": "shimano-grx-di2-1x12",
   "make": "Shimano",
   "name": "Shimano GRX Di2 1 × 12",
-  "examples": [
-    "GRX RX825 Di2 with FC-RX820-1 and a CS-M8100-12 cassette"
-  ],
+  "examples": ["GRX RX825 Di2 with FC-RX820-1 and a CS-M8100-12 cassette"],
   "speeds": {
     "front": 1,
     "rear": 12
@@ -15,15 +13,11 @@
     "options": [
       {
         "id": "40",
-        "teeth": [
-          40
-        ]
+        "teeth": [40]
       },
       {
         "id": "42",
-        "teeth": [
-          42
-        ]
+        "teeth": [42]
       }
     ]
   },
@@ -33,37 +27,11 @@
     "options": [
       {
         "id": "10-45",
-        "teeth": [
-          45,
-          40,
-          36,
-          32,
-          28,
-          24,
-          21,
-          18,
-          16,
-          14,
-          12,
-          10
-        ]
+        "teeth": [45, 40, 36, 32, 28, 24, 21, 18, 16, 14, 12, 10]
       },
       {
         "id": "10-51",
-        "teeth": [
-          51,
-          45,
-          39,
-          33,
-          28,
-          24,
-          21,
-          18,
-          16,
-          14,
-          12,
-          10
-        ]
+        "teeth": [51, 45, 39, 33, 28, 24, 21, 18, 16, 14, 12, 10]
       }
     ]
   },

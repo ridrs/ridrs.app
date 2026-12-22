@@ -23,7 +23,9 @@ export function StreamCacheSection({ ctx }: { readonly ctx: UiContext }) {
     setRefusal(undefined);
     return ctx
       .call(streamCacheSetService, request)
-      .catch((error: unknown) => setRefusal(error instanceof Error ? error.message : String(error)));
+      .catch((error: unknown) =>
+        setRefusal(error instanceof Error ? error.message : String(error)),
+      );
   };
   // biome-ignore lint/correctness/useExhaustiveDependencies: read once when the section shows.
   useEffect(() => {

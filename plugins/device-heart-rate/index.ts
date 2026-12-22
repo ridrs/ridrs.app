@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {
+  type BlePeripheralLink,
+  loadDeviceMemory,
+  startBlePeripheralLink,
+} from '@ridrs/ble-peripheral';
+import {
   type BleDiscoveredPeripheral,
   bleCentralCapability,
   definePlugin,
@@ -9,11 +14,6 @@ import {
   measurementHeartRateEvent,
   type PluginContext,
 } from '@ridrs/contracts';
-import {
-  type BlePeripheralLink,
-  loadDeviceMemory,
-  startBlePeripheralLink,
-} from '@ridrs/ble-peripheral';
 import { parseHeartRateMeasurement } from './parser.ts';
 
 const links = new WeakMap<PluginContext, BlePeripheralLink>();
@@ -63,8 +63,7 @@ export default definePlugin({
         label: 'heart-rate sensor',
         kind: 'heart-rate',
         memory,
-        onNotification: (peripheral, packet) =>
-          handleHeartRateMeasurement(ctx, peripheral, packet),
+        onNotification: (peripheral, packet) => handleHeartRateMeasurement(ctx, peripheral, packet),
       }),
     );
   },

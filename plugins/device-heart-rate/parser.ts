@@ -42,7 +42,8 @@ export function parseHeartRateMeasurement(packet: Uint8Array): HeartRateParseRes
     return { ok: false, reason: 'RR-interval field with an odd number of bytes' };
   }
 
-  const contactLost = (flags & FLAG_CONTACT_SUPPORTED) !== 0 && (flags & FLAG_CONTACT_DETECTED) === 0;
+  const contactLost =
+    (flags & FLAG_CONTACT_SUPPORTED) !== 0 && (flags & FLAG_CONTACT_DETECTED) === 0;
   if (contactLost || value === 0) {
     return { ok: true };
   }

@@ -111,7 +111,10 @@ describe('WorkoutRun', () => {
 
   it('waits for "Next step" in an open step', () => {
     const run = new WorkoutRun(
-      workoutOf([step('a', { kind: 'open' }, watts(180)), step('b', { kind: 'time', seconds: 60 }, watts(220))]),
+      workoutOf([
+        step('a', { kind: 'open' }, watts(180)),
+        step('b', { kind: 'time', seconds: 60 }, watts(220)),
+      ]),
     );
     run.begin(at(0));
     expect(run.advance(at(3_600_000))).toEqual([]);
@@ -130,16 +133,28 @@ describe('WorkoutRun', () => {
     run.begin(at(0, { distance: 5 }));
     expect(run.target(at(10_000, { distance: 55 }))).toBe(150);
     expect(run.advance(at(10_000, { distance: 104 }))).toEqual([]);
-    expect(run.advance(at(11_000, { distance: 105, work: 1000 }))).toEqual([{ index: 1, stepId: 'b' }]);
+    expect(run.advance(at(11_000, { distance: 105, work: 1000 }))).toEqual([
+      { index: 1, stepId: 'b' },
+    ]);
     expect(run.advance(at(50_000, { distance: 400, work: 10_999 }))).toEqual([]);
-    expect(run.advance(at(51_000, { distance: 410, work: 11_000 }))).toEqual([{ index: 2, stepId: 'c' }]);
+    expect(run.advance(at(51_000, { distance: 410, work: 11_000 }))).toEqual([
+      { index: 2, stepId: 'c' },
+    ]);
   });
 
   it('ends an `until` step once its value passes the bound, never without a value', () => {
     const run = new WorkoutRun(
       workoutOf([
-        step('a', { kind: 'until', unit: 'bpm', comparison: 'below', value: 120 }, { kind: 'free' }),
-        step('b', { kind: 'until', unit: 'percent-lthr', comparison: 'above', value: 90 }, { kind: 'free' }),
+        step(
+          'a',
+          { kind: 'until', unit: 'bpm', comparison: 'below', value: 120 },
+          { kind: 'free' },
+        ),
+        step(
+          'b',
+          { kind: 'until', unit: 'percent-lthr', comparison: 'above', value: 90 },
+          { kind: 'free' },
+        ),
       ]),
     );
     run.begin(at(0));
@@ -184,7 +199,13 @@ describe('a tabata with a song', () => {
     new WorkoutRun(
       workoutOf([
         step('warm', { kind: 'time', seconds: 300 }, watts(150)),
-        tabataStep('t', { videoId: 'aaaaaaaaaaa', leadInSeconds: 10, rounds: 8, workSeconds: 20, restSeconds: 10 }),
+        tabataStep('t', {
+          videoId: 'aaaaaaaaaaa',
+          leadInSeconds: 10,
+          rounds: 8,
+          workSeconds: 20,
+          restSeconds: 10,
+        }),
         step('cool', { kind: 'time', seconds: 300 }, watts(150)),
       ]),
     );

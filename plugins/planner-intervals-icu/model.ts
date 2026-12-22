@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { AthleteProfile, CompletedWorkout, LibraryWorkout, PlannedWorkout } from '@ridrs/contracts';
+import type {
+  AthleteProfile,
+  CompletedWorkout,
+  LibraryWorkout,
+  PlannedWorkout,
+} from '@ridrs/contracts';
 import { type AccountSession, localDate, type ReadSpan } from '@ridrs/remote-provider';
 import type { Link } from './sync.ts';
 

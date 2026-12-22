@@ -8,7 +8,11 @@ export default definePlugin({
   initialize(ctx) {
     ctx.capabilities.provide(dataArchiveCapability, {
       extract: (archive, directory, onProgress) =>
-        createNodeArchive(ctx.capabilities.get(storageMediaCapability)).extract(archive, directory, onProgress),
+        createNodeArchive(ctx.capabilities.get(storageMediaCapability)).extract(
+          archive,
+          directory,
+          onProgress,
+        ),
     });
   },
 });

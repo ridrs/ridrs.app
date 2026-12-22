@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import fixture from '../../tests/fixtures/contracts/native-ipc.json' with { type: 'json' };
 import type { Secrets, StoredBridgePairing } from '@ridrs/contracts';
 import { describe, expect, it } from 'vitest';
 import { FakeIpc } from '../../packages/ble-tauri/src/testing/fake-ipc.ts';
+import fixture from '../../tests/fixtures/contracts/native-ipc.json' with { type: 'json' };
 import {
   PAIRING_SECRET,
   type PairingStore,
@@ -125,7 +125,10 @@ function memorySecrets(failing = false): Secrets & { readonly values: Map<string
   };
   return {
     values,
-    get: async (key) => (await check(), values.get(key)),
+    get: async (key) => {
+      await check();
+      return values.get(key);
+    },
     set: async (key, value) => {
       await check();
       values.set(key, value);

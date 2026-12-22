@@ -23,7 +23,10 @@ export function Buffered<T>({
   readonly onCommit: (value: T) => void;
   readonly label: string;
   readonly invalid?: boolean;
-} & Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'aria-label' | 'aria-invalid'>) {
+} & Omit<
+  InputHTMLAttributes<HTMLInputElement>,
+  'value' | 'onChange' | 'aria-label' | 'aria-invalid'
+>) {
   const [raw, setRaw] = useState(() => show(value));
   const known = useRef(show(value));
   const now = show(value);

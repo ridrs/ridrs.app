@@ -40,7 +40,10 @@ const states = new WeakMap<PluginContext, ZwiftRideState>();
  * its device type (ADR 0089). A device that does not say is either.
  */
 function sideOf(peripheral: BleDiscoveredPeripheral): DevicePart | undefined {
-  const type = Number.parseInt(peripheral.manufacturerData?.[ZWIFT_MANUFACTURER_ID]?.slice(0, 2) ?? '', 16);
+  const type = Number.parseInt(
+    peripheral.manufacturerData?.[ZWIFT_MANUFACTURER_ID]?.slice(0, 2) ?? '',
+    16,
+  );
   return type === ZWIFT_RIDE_LEFT ? 'left' : type === ZWIFT_RIDE_RIGHT ? 'right' : undefined;
 }
 
@@ -49,8 +52,26 @@ function sideOf(peripheral: BleDiscoveredPeripheral): DevicePart | undefined {
  * and Z; each has its shift, power-up and on/off buttons.
  */
 const BUTTONS_ON: Record<DevicePart, ReadonlySet<ControllerButton>> = {
-  left: new Set(['left', 'up', 'right', 'down', 'shift-up-left', 'shift-down-left', 'power-up-left', 'on-off-left']),
-  right: new Set(['a', 'b', 'y', 'z', 'shift-up-right', 'shift-down-right', 'power-up-right', 'on-off-right']),
+  left: new Set([
+    'left',
+    'up',
+    'right',
+    'down',
+    'shift-up-left',
+    'shift-down-left',
+    'power-up-left',
+    'on-off-left',
+  ]),
+  right: new Set([
+    'a',
+    'b',
+    'y',
+    'z',
+    'shift-up-right',
+    'shift-down-right',
+    'power-up-right',
+    'on-off-right',
+  ]),
 };
 
 /**

@@ -10,11 +10,16 @@ export const en = {
   heartRate: (bpm: string) => `${bpm} bpm`,
   /** "4 min", "1 min 30 s", "1 h 5 min": the length of a timed segment. */
   span: ({ hours, minutes, seconds }: Span) =>
-    [hours ? `${hours} h` : '', minutes ? `${minutes} min` : '', seconds || !(hours || minutes) ? `${seconds} s` : '']
+    [
+      hours ? `${hours} h` : '',
+      minutes ? `${minutes} min` : '',
+      seconds || !(hours || minutes) ? `${seconds} s` : '',
+    ]
       .filter(Boolean)
       .join(' '),
   untilNext: 'until the next step',
-  distance: (meters: number) => (meters >= 1000 ? `${Math.round(meters / 100) / 10} km` : `${Math.round(meters)} m`),
+  distance: (meters: number) =>
+    meters >= 1000 ? `${Math.round(meters / 100) / 10} km` : `${Math.round(meters)} m`,
   energy: (kilocalories: number) => `${Math.round(kilocalories)} kcal`,
   left: (time: string) => `${time} left`,
   countdown: (seconds: number) => `Next step in ${seconds}`,

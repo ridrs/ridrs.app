@@ -97,7 +97,11 @@ export class Refiner {
   /** The routes on offer: those downloaded and new to the refiner join the queue; those gone leave it. */
   offers(entries: ReadonlyMap<string, RouteOffer>): void {
     for (const [key, offer] of entries) {
-      const ready = offer.kind === 'video' && offer.availability.state === 'ready' && !offer.availability.streamed && offer.availability.files !== undefined;
+      const ready =
+        offer.kind === 'video' &&
+        offer.availability.state === 'ready' &&
+        !offer.availability.streamed &&
+        offer.availability.files !== undefined;
       if (ready && !this.states.has(key)) this.enqueue(key);
       if (!ready && this.states.has(key)) this.forget(key);
     }
@@ -221,11 +225,17 @@ export class Refiner {
 
   /** Says why a route is not refined: skipped where it cannot be, failed otherwise. */
   private fail(key: string, error: unknown): void {
-    if (error instanceof Skip || (error instanceof Error && error.message.startsWith(NO_INTERPOLATOR))) {
+    if (
+      error instanceof Skip ||
+      (error instanceof Error && error.message.startsWith(NO_INTERPOLATOR))
+    ) {
       this.set(key, { status: 'skipped', reason: error.message });
     } else {
       this.deps.warn(`video-refine: "${key}" could not be refined`, error);
-      this.set(key, { status: 'failed', reason: error instanceof Error ? error.message : String(error) });
+      this.set(key, {
+        status: 'failed',
+        reason: error instanceof Error ? error.message : String(error),
+      });
     }
   }
 
@@ -287,7 +297,9 @@ export class Refiner {
     const { track, repairs } = plausibleTrack(parseTimedTrack(decode(await read(gpxPath))));
     const offset = (control.startFrame - 1) / control.framerate;
     // A jump of the track is a cut of the video or of the GPS: no stretch crosses it.
-    const cuts = repairs.filter((repair) => repair.kind === 'jump').map((repair) => offset + repair.time);
+    const cuts = repairs
+      .filter((repair) => repair.kind === 'jump')
+      .map((repair) => offset + repair.time);
     const plan = planRefinement({ track, frameRate: control.framerate, offset, cuts });
 
     // The stretches done before, by their file: kept where the plan still has them.
@@ -305,7 +317,11 @@ export class Refiner {
     const current = interpolator.revision;
     const unchanged = new Map<number, boolean>();
     for (const revision of new Set(before.map((segment) => segment.revision ?? 1))) {
-      if (revision < current) unchanged.set(revision, await interpolator.unchangedSince(`${folder}/${videoPath}`, revision));
+      if (revision < current)
+        unchanged.set(
+          revision,
+          await interpolator.unchangedSince(`${folder}/${videoPath}`, revision),
+        );
     }
     const upToDate = (segment: RefinedSegment | undefined): RefinedSegment | undefined => {
       const revision = segment?.revision ?? 1;
@@ -315,7 +331,11 @@ export class Refiner {
     const stretches = plan.stretches.map((stretch) => {
       const file = stretchFile(stretch);
       const inFolder = paths.includes(`${REFINE_FOLDER}/${file}`);
-      return { stretch, file, kept: inFolder ? upToDate(before.find((segment) => segment.file === file)) : undefined };
+      return {
+        stretch,
+        file,
+        kept: inFolder ? upToDate(before.find((segment) => segment.file === file)) : undefined,
+      };
     });
     const settled =
       before.length === stretches.length &&
@@ -356,13 +376,25 @@ export class Refiner {
         let made: { from: number; to: number } | undefined;
         try {
           made = await interpolator.interpolate(
-            { video: `${folder}/${videoPath}`, from: stretch.from, to: stretch.to, factor: stretch.factor, target: part },
+            {
+              video: `${folder}/${videoPath}`,
+              from: stretch.from,
+              to: stretch.to,
+              factor: stretch.factor,
+              target: part,
+            },
             (share) => progress(share * (stretch.to - stretch.from)),
             signal,
           );
           signal.throwIfAborted();
           await media.move(part, target);
-          done.push({ from: made.from, to: made.to, factor: stretch.factor, file, revision: interpolator.revision });
+          done.push({
+            from: made.from,
+            to: made.to,
+            factor: stretch.factor,
+            file,
+            revision: interpolator.revision,
+          });
         } catch (error) {
           // Cancelled or a ride began: the whole refinement stops. Any other failure leaves this
           // stretch out, and the next one is computed.
@@ -379,7 +411,11 @@ export class Refiner {
           continue;
         }
         await this.write(folder, video, done);
-        await this.deps.refresh(key).catch((error: unknown) => this.deps.warn(`video-refine: "${key}" not offered anew`, error));
+        await this.deps
+          .refresh(key)
+          .catch((error: unknown) =>
+            this.deps.warn(`video-refine: "${key}" not offered anew`, error),
+          );
       }
       finished += stretch.to - stretch.from;
       progress(0);
@@ -388,18 +424,27 @@ export class Refiner {
     if (done.length === 0 && failures.length > 0) throw failures[0];
     // The stretches the plan no longer has go.
     for (const segment of before) {
-      if (!done.some((kept) => kept.file === segment.file)) await media.remove(`${folder}/${REFINE_FOLDER}/${segment.file}`);
+      if (!done.some((kept) => kept.file === segment.file))
+        await media.remove(`${folder}/${REFINE_FOLDER}/${segment.file}`);
     }
     const changed = (segment: RefinedSegment, i: number) =>
       segment.file !== before[i]?.file || segment.revision !== before[i]?.revision;
     if (done.length !== before.length || done.some(changed)) {
       await this.write(folder, video, done);
-      await this.deps.refresh(key).catch((error: unknown) => this.deps.warn(`video-refine: "${key}" not offered anew`, error));
+      await this.deps
+        .refresh(key)
+        .catch((error: unknown) =>
+          this.deps.warn(`video-refine: "${key}" not offered anew`, error),
+        );
     }
     return done.length;
   }
 
-  private async write(folder: string, video: string, segments: readonly RefinedSegment[]): Promise<void> {
+  private async write(
+    folder: string,
+    video: string,
+    segments: readonly RefinedSegment[],
+  ): Promise<void> {
     const sorted = [...segments].sort((a, b) => a.from - b.from);
     const text = `${JSON.stringify({ version: 1, video, segments: sorted }, null, 2)}\n`;
     const media = this.deps.media as MediaFiles;

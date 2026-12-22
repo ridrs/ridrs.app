@@ -16,17 +16,11 @@
     "options": [
       {
         "id": "50-34",
-        "teeth": [
-          34,
-          50
-        ]
+        "teeth": [34, 50]
       },
       {
         "id": "52-36",
-        "teeth": [
-          36,
-          52
-        ]
+        "teeth": [36, 52]
       }
     ]
   },
@@ -36,38 +30,12 @@
     "options": [
       {
         "id": "11-30",
-        "teeth": [
-          30,
-          27,
-          24,
-          21,
-          19,
-          17,
-          16,
-          15,
-          14,
-          13,
-          12,
-          11
-        ],
+        "teeth": [30, 27, 24, 21, 19, 17, 16, 15, 14, 13, 12, 11],
         "groupsets": "Ultegra CS-R8100-12 only; 105's CS-R7101 has no 11-30 (it fits a 105 Di2 drivetrain)"
       },
       {
         "id": "11-34",
-        "teeth": [
-          34,
-          30,
-          27,
-          24,
-          21,
-          19,
-          17,
-          15,
-          14,
-          13,
-          12,
-          11
-        ]
+        "teeth": [34, 30, 27, 24, 21, 19, 17, 15, 14, 13, 12, 11]
       }
     ]
   },
@@ -88,10 +56,7 @@
         "sprockets": 2,
         "whenFrontShiftsToLarge": "rear shifts 2 sprockets easier (larger)",
         "whenFrontShiftsToSmall": "rear shifts 2 sprockets harder (smaller)",
-        "range": [
-          1,
-          3
-        ],
+        "range": [1, 3],
         "evidence": "default 2: rund-ums-rad.info (50-34 test bike), a Weight Weenies post ('default is 2'), bettershifting; range 1-3 per rund-ums-rad.info, up to 4 per bettershifting"
       }
     },

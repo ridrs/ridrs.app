@@ -43,7 +43,7 @@ function reasonOf(value: TemporalValue | undefined): MetricUnavailableReason {
  */
 export default definePlugin({
   initialize(ctx) {
-    const reading = {current: empty(ctx)};
+    const reading = { current: empty(ctx) };
     readings.set(ctx.instance, reading);
     ctx.capabilities.provide(metricPowerHeartRateRatioCapability, {
       latest: () => reading.current,

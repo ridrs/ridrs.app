@@ -95,7 +95,10 @@ function handleLinks(ctx: PluginContext, urls: readonly string[] | null | undefi
     if (link?.kind === 'oauth') {
       pendingLink?.resolve(link.url);
     } else if (link?.kind === 'activity') {
-      const sessionId = sessionForLink(ctx.state.entries(recordingRideState).keys(), link.sessionId);
+      const sessionId = sessionForLink(
+        ctx.state.entries(recordingRideState).keys(),
+        link.sessionId,
+      );
       if (sessionId !== undefined) {
         ctx.state.set(appLinkState, 'activity', { sessionId, at: ctx.clock.now() });
       }

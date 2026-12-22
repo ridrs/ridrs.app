@@ -8,7 +8,13 @@ export const de: Messages = {
   title: 'Fahren',
   intro: 'Frei fahren: Welten, Routen und Scenic-Videos. Route wählen, dann Los.',
   filters: 'Filter',
-  filter: { flat: 'Flach', hilly: 'Hügelig', short: 'Unter 45 min', favourites: 'Favoriten', downloaded: 'Heruntergeladen' },
+  filter: {
+    flat: 'Flach',
+    hilly: 'Hügelig',
+    short: 'Unter 45 min',
+    favourites: 'Favoriten',
+    downloaded: 'Heruntergeladen',
+  },
   worlds: 'Welten und Routen',
   noWorld: 'Keine Welt bietet eine Route an.',
   videos: 'Scenic',
@@ -18,7 +24,9 @@ export const de: Messages = {
   route: 'Route',
   gpxRoute: 'GPX-Route',
   videosAlong: (count: number, share: number) =>
-    count === 0 ? 'Noch kein Video' : `${count} ${count === 1 ? 'Video' : 'Videos'} · ${share} % mit Video`,
+    count === 0
+      ? 'Noch kein Video'
+      : `${count} ${count === 1 ? 'Video' : 'Videos'} · ${share} % mit Video`,
   videosLoaded: (loaded: number, total: number) => `${loaded} von ${total} Videos geladen`,
   online: 'Online',
   cached: 'Vollständig gepuffert',
@@ -63,7 +71,8 @@ export const de: Messages = {
   importingPercent: (percent: number) => `Wird importiert: ${percent} %`,
   onDevice: 'Auf diesem Gerät',
   refinementWaiting: 'Zwischenbilder für langsames Fahren: warten, bis sie dran sind',
-  refinementRefining: (percent: number) => `Zwischenbilder für langsames Fahren werden berechnet: ${percent} %`,
+  refinementRefining: (percent: number) =>
+    `Zwischenbilder für langsames Fahren werden berechnet: ${percent} %`,
   refinementDone: 'Mit Zwischenbildern für langsames Fahren',
   refinementCancelled: 'Zwischenbilder für langsames Fahren: abgebrochen',
   refinementFailed: (reason: string) => `Zwischenbilder konnten nicht berechnet werden: ${reason}`,
@@ -91,7 +100,14 @@ export const de: Messages = {
   kmAt: (km: string) => `km ${km}`,
   metres: (metres: number) => `${Math.round(metres)} m`,
   category: (category: string) => (category === 'HC' ? 'HC' : `Kat. ${category}`),
-  describeClimb: (category: string, summit: number, at: string, gain: number, length: string, grade: number) =>
+  describeClimb: (
+    category: string,
+    summit: number,
+    at: string,
+    gain: number,
+    length: string,
+    grade: number,
+  ) =>
     `${category}: Gipfel ${Math.round(summit)} m bei km ${at} · ${Math.round(gain)} Höhenmeter auf ${length} km mit ${localizeNumber(grade.toFixed(1), 'de')} %`,
   about: (minutes: number) =>
     minutes < 60 ? `etwa ${minutes} min` : `etwa ${Math.floor(minutes / 60)} h ${minutes % 60} min`,

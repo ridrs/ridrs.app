@@ -40,7 +40,10 @@ export async function uploadActivity(
   }
   if (env.uncertain.has(sessionId)) {
     const started = ctx.state.get(recordingRideState, sessionId)?.startedAt ?? ctx.clock.now();
-    const query = new URLSearchParams({ oldest: localDate(started, -1), newest: localDate(started, 1) });
+    const query = new URLSearchParams({
+      oldest: localDate(started, -1),
+      newest: localDate(started, 1),
+    });
     try {
       const result = await gateway.request('history', {
         method: 'GET',

@@ -9,6 +9,7 @@
   - choosing the bicycle, the route and the workout;
   - starting, riding, pausing, continuing an interrupted ride;
   - finishing, the debriefing, saving and uploading.
+- **Retry a failed briefing with Enter.** If the app cannot open your selection from a route, Next Ride or workout details, it shows an error beside the action. Press Enter again to retry with your selection. Back leaves the view even while the app is waiting.
 - **Connect a trainer before starting.** If the trainer is disconnected, choose **Connect** in the briefing. Back returns from Devices with the route and workout intact. Once connected, the space between Back and Start Ride stays clear.
 - **An interrupted ride waits at the bottom of the main screen.** After the start, Enter continues it. Finish ride and Later are one and two steps to the right. Later offers it again at the next start ([ADR 0268](../decisions/0268-notifications-at-the-bottom.md)).
 - **Or with the controller on the handlebar.** The d-pad moves, A confirms, B goes back, Z skips the step of a workout. The buttons can be rebound in the settings, as in a game.

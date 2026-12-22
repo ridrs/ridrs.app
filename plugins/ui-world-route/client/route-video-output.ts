@@ -9,7 +9,6 @@ import {
   videoViewTimetableService,
 } from '@ridrs/contracts';
 import type { UiContext } from '@ridrs/ui-sdk';
-import type { RefObject } from 'react';
 import {
   canDecode,
   FramePlayer,
@@ -18,9 +17,11 @@ import {
   type VideoSource,
   webCodecsDecoder,
 } from '@ridrs/video-playback';
-import { RouteVideoLayer } from './route-layer.ts';
-import { type VideoWindow, describeMeasures, VideoMeasure } from './route-videos.ts';
+import type { RefObject } from 'react';
 import { canvasCut, FADE, type RiddenRoute, type RouteFrame } from './route-frame.ts';
+import { RouteVideoLayer } from './route-layer.ts';
+import { describeMeasures, VideoMeasure, type VideoWindow } from './route-videos.ts';
+
 /** What the native layer is opened with for a video (ADR 0144): its format, colour and light. */
 function openRequest(video: VideoSource) {
   return {
@@ -63,7 +64,8 @@ export function createVideoOutput(
       .then(async (remote) => {
         entry.remote = remote;
         if (entry.closed) return remote.close();
-        if (!(await canDecode(remote))) throw new Error(`This system cannot decode ${remote.codec} video`);
+        if (!(await canDecode(remote)))
+          throw new Error(`This system cannot decode ${remote.codec} video`);
         if (!entry.closed) entry.player = new FramePlayer(remote, webCodecsDecoder(remote));
       })
       .catch((error: unknown) => {
@@ -102,15 +104,25 @@ export function createVideoOutput(
           sent: performance.timeOrigin + performance.now(),
           segments: [...table.segments],
           to: table.to,
-          frame: { x: box?.left ?? 0, y: box?.top ?? 0, width: box?.width ?? 0, height: box?.height ?? 0 },
+          frame: {
+            x: box?.left ?? 0,
+            y: box?.top ?? 0,
+            width: box?.width ?? 0,
+            height: box?.height ?? 0,
+          },
         });
       },
       close: () => ctx.call(videoViewCloseService, {}),
     },
     (reason) =>
-      ctx.logger.warn(`The native video layer of "${route.id}" failed: the canvas shows its videos`, reason),
+      ctx.logger.warn(
+        `The native video layer of "${route.id}" failed: the canvas shows its videos`,
+        reason,
+      ),
   );
-  const stopView = ctx.state.watch(videoViewState, ({ entries }) => routeLayer.view(entries.get('view')));
+  const stopView = ctx.state.watch(videoViewState, ({ entries }) =>
+    routeLayer.view(entries.get('view')),
+  );
   let nativeSaid = false;
   let outputSaid = '';
   /** Whether the layer showed the video in the last frame: the canvas then takes over at once. */
@@ -128,7 +140,8 @@ export function createVideoOutput(
     if (decodes) {
       const keys = new Set(wanted.map(({ key }) => key));
       // The reader of the piece the layer is fed stays open while it is.
-      for (const key of [...opened.keys()]) if (!keys.has(key) && key !== routeLayer.piece) close(key);
+      for (const key of [...opened.keys()])
+        if (!keys.has(key) && key !== routeLayer.piece) close(key);
       for (const window of wanted) if (!opened.has(window.key)) open(window);
       // Opening the reader alone does not decode a frame. Prime only the next piece.
       const upcoming = wanted.find((w) => w.piece.from > distance);

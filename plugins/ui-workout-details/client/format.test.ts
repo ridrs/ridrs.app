@@ -21,7 +21,12 @@ import { messages } from './i18n/index.ts';
 
 const { en, de } = messages;
 
-const target = (unit: WorkoutTarget['unit'], low: number, high = low, end?: [number, number]): WorkoutTarget => ({
+const target = (
+  unit: WorkoutTarget['unit'],
+  low: number,
+  high = low,
+  end?: [number, number],
+): WorkoutTarget => ({
   unit,
   start: { low, high },
   ...(end ? { end: { low: end[0], high: end[1] } } : {}),
@@ -136,10 +141,12 @@ describe('stepDurationText', () => {
 
 describe('stepMarks', () => {
   it('marks heart rate targets and lengths other than time (F5)', () => {
-    expect(stepMarks(interval({ effort: { kind: 'target', primary: target('bpm', 130) } }))).toEqual([
-      'heart-rate',
+    expect(
+      stepMarks(interval({ effort: { kind: 'target', primary: target('bpm', 130) } })),
+    ).toEqual(['heart-rate']);
+    expect(stepMarks(interval({ duration: { kind: 'distance', meters: 5000 } }))).toEqual([
+      'distance',
     ]);
-    expect(stepMarks(interval({ duration: { kind: 'distance', meters: 5000 } }))).toEqual(['distance']);
     expect(stepMarks(interval({ duration: { kind: 'open' } }))).toEqual(['open']);
     expect(
       stepMarks(
@@ -149,19 +156,28 @@ describe('stepMarks', () => {
         }),
       ),
     ).toEqual(['heart-rate', 'until']);
-    expect(stepMarks(interval({ effort: { kind: 'target', primary: target('watts', 200) } }))).toEqual([]);
+    expect(
+      stepMarks(interval({ effort: { kind: 'target', primary: target('watts', 200) } })),
+    ).toEqual([]);
   });
 });
 
 describe('stepName and repeatText', () => {
   it('prefers the name, else the intensity', () => {
-    expect(stepName(interval({ name: 'Sweet spot', intensity: 'interval' }), en)).toBe('Sweet spot');
+    expect(stepName(interval({ name: 'Sweet spot', intensity: 'interval' }), en)).toBe(
+      'Sweet spot',
+    );
     expect(stepName(interval({ intensity: 'warm-up' }), de)).toBe('Aufwärmen');
     expect(stepName(interval({}), en)).toBe('Step');
   });
 
   it('writes how a repeat ends', () => {
-    const repeat = (until: WorkoutRepeat['until']): WorkoutRepeat => ({ kind: 'repeat', id: '2', until, steps: [] });
+    const repeat = (until: WorkoutRepeat['until']): WorkoutRepeat => ({
+      kind: 'repeat',
+      id: '2',
+      until,
+      steps: [],
+    });
     expect(repeatText(repeat({ kind: 'count', reps: 3 }), en)).toBe('3×');
     expect(repeatText(repeat({ kind: 'time', seconds: 1200 }), en)).toBe('Repeat for 20 min');
     expect(
@@ -185,7 +201,12 @@ describe('numbersOf', () => {
   it('marks estimated numbers and shows a dash where the profile lacks a value', () => {
     expect(
       numbersOf(
-        metrics({ durationSeconds: 3000, durationEstimated: true, intensityEstimated: true, intensityFactor: 0.6436 }),
+        metrics({
+          durationSeconds: 3000,
+          durationEstimated: true,
+          intensityEstimated: true,
+          intensityFactor: 0.6436,
+        }),
         de,
       ),
     ).toEqual([
@@ -197,7 +218,9 @@ describe('numbersOf', () => {
   });
 
   it('marks only the numbers, not the duration, when only the intensity is assumed', () => {
-    expect(numbersOf(metrics({ intensityEstimated: true, trainingLoad: 40 }), en).slice(0, 2)).toEqual([
+    expect(
+      numbersOf(metrics({ intensityEstimated: true, trainingLoad: 40 }), en).slice(0, 2),
+    ).toEqual([
       ['Duration', '1 h 3 min'],
       ['TSS', '≈ 40'],
     ]);

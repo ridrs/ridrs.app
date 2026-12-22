@@ -3,7 +3,11 @@
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { type DataTable, Given, Then, When } from '@cucumber/cucumber';
-import { activityStartRequestedEvent, routeOfferState } from '@ridrs/contracts';
+import {
+  activityStartRequestedEvent,
+  rideBriefingSetService,
+  routeOfferState,
+} from '@ridrs/contracts';
 import { fireEvent, waitFor, within } from '@testing-library/dom';
 import type { RidrsWorld } from '../support/world.ts';
 
@@ -400,3 +404,43 @@ Given(
     await this.flushState();
   },
 );
+
+const handoffs = new WeakMap<RidrsWorld, { count: number; release(): void }>();
+
+Given(/^the next briefing handoff (fails|waits)$/, function (this: RidrsWorld, mode: string) {
+  const host = this.ensureHost();
+  const call = host.callService.bind(host);
+  let release = () => {};
+  const wait = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const held = { count: 0, release };
+  handoffs.set(this, held);
+  host.callService = async (id, request, caller) => {
+    if (id !== rideBriefingSetService.id || (request as { key: string }).key !== 'fixed') {
+      return call(id, request, caller);
+    }
+    held.count += 1;
+    if (mode === 'fails') {
+      host.callService = call;
+      throw new Error('Rejected briefing');
+    }
+    const result = await call(id, request, caller);
+    await wait;
+    return result;
+  };
+});
+
+When('the briefing handoff completes', async function (this: RidrsWorld) {
+  const held = handoffs.get(this);
+  assert.ok(held);
+  held.release();
+  await this.settle();
+  assert.equal(held.count, 1, 'Only one request should have been sent');
+});
+
+Then('the briefing handoff error is announced', async function (this: RidrsWorld) {
+  const alert = await within(ui(this)).findByText('Could not open the briefing. Try again.');
+  assert.equal(alert.getAttribute('role'), 'alert');
+  assert.equal(ui(this).querySelector('[data-screen="briefing"]'), null);
+});

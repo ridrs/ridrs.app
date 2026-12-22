@@ -2,21 +2,13 @@
   "id": "route-junctions",
   "name": "Route Junctions",
   "version": "0.1.0",
-  "types": [
-    "transport"
-  ],
+  "types": ["transport"],
   "provides": [],
   "requires": [],
-  "optionalRequires": [
-    "storage.media"
-  ],
+  "optionalRequires": ["storage.media"],
   "entry": "index.ts",
   "state": {
-    "owns": [
-      "route.junctions"
-    ],
-    "watches": [
-      "route.offer"
-    ]
+    "owns": ["route.junctions"],
+    "watches": ["route.offer"]
   }
 }

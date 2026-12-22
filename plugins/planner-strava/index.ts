@@ -187,7 +187,10 @@ export default definePlugin({
     let disconnecting: Promise<void> | undefined;
     ctx.services.provide(trainingConnectService, () => {
       const login = () => {
-        if (ctx.signal.aborted || ctx.state.get(trainingAccountState, SERVICE)?.state === 'connecting')
+        if (
+          ctx.signal.aborted ||
+          ctx.state.get(trainingAccountState, SERVICE)?.state === 'connecting'
+        )
           return;
         current = open();
         const { env, mailbox, pickUp, serial } = current;
@@ -250,8 +253,17 @@ export default definePlugin({
   },
 });
 
-function account(env: Env, state: TrainingAccount['state'], extra: Partial<TrainingAccount> = {}): void {
-  env.ctx.state.set(trainingAccountState, SERVICE, { service: SERVICE, label: LABEL, state, ...extra });
+function account(
+  env: Env,
+  state: TrainingAccount['state'],
+  extra: Partial<TrainingAccount> = {},
+): void {
+  env.ctx.state.set(trainingAccountState, SERVICE, {
+    service: SERVICE,
+    label: LABEL,
+    state,
+    ...extra,
+  });
 }
 
 /** The tokens kept, read from the secret store the first time. */
@@ -326,7 +338,11 @@ async function api(
   const send = (accessToken: string) =>
     env.gateway.request(purpose, {
       ...request,
-      headers: { accept: 'application/json', ...request.headers, authorization: `Bearer ${accessToken}` },
+      headers: {
+        accept: 'application/json',
+        ...request.headers,
+        authorization: `Bearer ${accessToken}`,
+      },
     });
   const response = await send(tokens.accessToken);
   if (response.status !== 401) {
@@ -386,7 +402,11 @@ async function startUp(env: Env, pickUp: () => Promise<void>): Promise<void> {
  * 0116). A changed activity makes the rides stale; a deauthorization forgets the account. Silent
  * when the device is not registered or the relay cannot be reached.
  */
-async function pickUpMailbox(env: Env, mailbox: Mailbox, revoked: () => Promise<void>): Promise<void> {
+async function pickUpMailbox(
+  env: Env,
+  mailbox: Mailbox,
+  revoked: () => Promise<void>,
+): Promise<void> {
   try {
     const picked = await mailbox.pickup();
     if (!picked) {
@@ -490,7 +510,9 @@ async function connect(
     });
   } catch (error) {
     report(false);
-    account(env, 'failed', { reason: error instanceof RateLimited ? 'rate-limited' : 'unreachable' });
+    account(env, 'failed', {
+      reason: error instanceof RateLimited ? 'rate-limited' : 'unreachable',
+    });
     return;
   }
   const tokens =
@@ -519,7 +541,9 @@ async function connect(
 /** Revokes the token at Strava (best effort) and forgets the account. */
 async function disconnect(env: Env, mailbox: Mailbox): Promise<void> {
   if (await storedTokens(env)) {
-    await api(env, 'auth', { method: 'POST', url: `${SITE}/oauth/deauthorize` }).catch(() => undefined);
+    await api(env, 'auth', { method: 'POST', url: `${SITE}/oauth/deauthorize` }).catch(
+      () => undefined,
+    );
   }
   await forgetAccount(env, mailbox);
 }
@@ -544,7 +568,10 @@ async function forgetAccount(env: Env, mailbox: Mailbox): Promise<void> {
 async function loadAthlete(env: Env): Promise<void> {
   const { ctx } = env;
   try {
-    const athleteResponse = await api(env, 'athlete', { method: 'GET', url: `${SITE}/api/v3/athlete` });
+    const athleteResponse = await api(env, 'athlete', {
+      method: 'GET',
+      url: `${SITE}/api/v3/athlete`,
+    });
     if (athleteResponse.status !== 200) {
       throw new Error(`Strava answered ${athleteResponse.status} for the athlete`);
     }
@@ -705,7 +732,11 @@ async function keep(env: Env, cache: Cache): Promise<void> {
 function setSource(env: Env, status: DataSourceStatus, loaded?: Cache): void {
   setHistory(
     env,
-    status === 'loading' || status === 'unavailable' ? status : loaded?.history ? status : 'loading',
+    status === 'loading' || status === 'unavailable'
+      ? status
+      : loaded?.history
+        ? status
+        : 'loading',
     loaded,
   );
   const writable =
@@ -729,9 +760,15 @@ function setSource(env: Env, status: DataSourceStatus, loaded?: Cache): void {
  * to delete an activity, and without a training load. Without the scope of the activities there
  * are none.
  */
-function setHistory(env: Env, status: DataSourceStatus, loaded: Cache | undefined = env.cache): void {
+function setHistory(
+  env: Env,
+  status: DataSourceStatus,
+  loaded: Cache | undefined = env.cache,
+): void {
   const shown =
-    status !== 'unavailable' && env.tokens && !hasActivityScope(env.tokens) ? 'unavailable' : status;
+    status !== 'unavailable' && env.tokens && !hasActivityScope(env.tokens)
+      ? 'unavailable'
+      : status;
   const rides = shown === 'unavailable' ? undefined : loaded?.history;
   env.ctx.state.set(trainingHistoryState, SERVICE, {
     provider: SERVICE,
@@ -749,9 +786,13 @@ function setHistory(env: Env, status: DataSourceStatus, loaded: Cache | undefine
  * field is refused as read only, and nothing is sent; a weight the profile already has is not sent
  * either (ADR 0078).
  */
-async function writeProfile(env: Env, asked: Omit<AthleteProfile, 'name'>): Promise<DataWriteResult> {
+async function writeProfile(
+  env: Env,
+  asked: Omit<AthleteProfile, 'name'>,
+): Promise<DataWriteResult> {
   const current = env.cache?.athlete;
-  const differs = (a: unknown, b: unknown) => JSON.stringify(a ?? null) !== JSON.stringify(b ?? null);
+  const differs = (a: unknown, b: unknown) =>
+    JSON.stringify(a ?? null) !== JSON.stringify(b ?? null);
   const changed = (Object.keys(asked) as (keyof typeof asked)[]).filter(
     (field) => asked[field] !== undefined && differs(asked[field], current?.[field]),
   );
@@ -798,7 +839,12 @@ const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
  * activity is there. The session id goes along as `external_id`; a file Strava already has is a
  * duplicate, which counts as uploaded, so Try again never makes a second activity.
  */
-async function uploadActivity(env: Env, sessionId: string, file: string, name?: string): Promise<void> {
+async function uploadActivity(
+  env: Env,
+  sessionId: string,
+  file: string,
+  name?: string,
+): Promise<void> {
   const { ctx, files } = env;
   const upload = (state: TrainingUpload['state'], reason?: TrainingUpload['reason']) =>
     ctx.state.set(trainingUploadState, uploadKey(SERVICE, sessionId), {
@@ -860,7 +906,9 @@ async function uploadActivity(env: Env, sessionId: string, file: string, name?: 
     const form = new FormData();
     form.append(
       'file',
-      new File([bytes], file.slice(file.lastIndexOf('/') + 1), { type: 'application/octet-stream' }),
+      new File([bytes], file.slice(file.lastIndexOf('/') + 1), {
+        type: 'application/octet-stream',
+      }),
     );
     form.append('data_type', 'fit');
     // The relay's links name a ride by this form of the session id (ADR 0079).
@@ -883,7 +931,11 @@ async function uploadActivity(env: Env, sessionId: string, file: string, name?: 
       });
     } catch (error) {
       if (
-        !(error instanceof TokenRejected || error instanceof NotConnected || error instanceof RateLimited)
+        !(
+          error instanceof TokenRejected ||
+          error instanceof NotConnected ||
+          error instanceof RateLimited
+        )
       ) {
         env.uncertain.add(sessionId);
       }
@@ -895,7 +947,9 @@ async function uploadActivity(env: Env, sessionId: string, file: string, name?: 
       return;
     }
     progress =
-      response.status === 200 || response.status === 201 ? uploadProgressOf(response.body) : undefined;
+      response.status === 200 || response.status === 201
+        ? uploadProgressOf(response.body)
+        : undefined;
 
     if (!progress && (response.status >= 500 || response.status === 408 || response.status < 300)) {
       env.uncertain.add(sessionId);
@@ -948,10 +1002,9 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const spansOf = (value: unknown): ReadSpan[] =>
   Array.isArray(value)
     ? value.flatMap((span: unknown) => {
-        const { oldest, newest, at } = (typeof span === 'object' && span !== null ? span : {}) as Record<
-          string,
-          unknown
-        >;
+        const { oldest, newest, at } = (
+          typeof span === 'object' && span !== null ? span : {}
+        ) as Record<string, unknown>;
         return typeof oldest === 'string' &&
           DATE.test(oldest) &&
           typeof newest === 'string' &&
@@ -982,7 +1035,9 @@ async function readCache(files: AppFiles): Promise<Cache | undefined> {
       fetchedAt: parsed.fetchedAt,
       athlete: athlete.data,
       ...(history.success ? { history: history.data } : {}),
-      ...(history.success && typeof parsed.historyAt === 'number' ? { historyAt: parsed.historyAt } : {}),
+      ...(history.success && typeof parsed.historyAt === 'number'
+        ? { historyAt: parsed.historyAt }
+        : {}),
       ...(spans.length > 0 ? { spans } : {}),
     };
   } catch {

@@ -35,7 +35,12 @@ export async function connect(env: Env, updates: ReturnType<typeof accountMailbo
   const { mailbox, socket, pickUp, syncSocket } = updates;
   const signIn = ctx.capabilities.get(authBrowserSignInCapability);
   const account = (state: TrainingAccount['state'], extra: Partial<TrainingAccount> = {}) =>
-    ctx.state.set(trainingAccountState, SERVICE, { service: SERVICE, label: LABEL, state, ...extra });
+    ctx.state.set(trainingAccountState, SERVICE, {
+      service: SERVICE,
+      label: LABEL,
+      state,
+      ...extra,
+    });
   const now = ctx.clock.now();
   account('connecting');
   const verifier = randomUnreserved(64);
@@ -132,7 +137,12 @@ export async function connect(env: Env, updates: ReturnType<typeof accountMailbo
 export async function disconnect(env: Env, mailbox: Mailbox) {
   const { ctx, gateway, secrets, files } = env;
   const account = (state: TrainingAccount['state'], extra: Partial<TrainingAccount> = {}) =>
-    ctx.state.set(trainingAccountState, SERVICE, { service: SERVICE, label: LABEL, state, ...extra });
+    ctx.state.set(trainingAccountState, SERVICE, {
+      service: SERVICE,
+      label: LABEL,
+      state,
+      ...extra,
+    });
   const token = await secrets.get(TOKEN_KEY).catch(() => undefined);
   if (token) {
     // Best effort: offline, or while rate limited, the token is still forgotten here.

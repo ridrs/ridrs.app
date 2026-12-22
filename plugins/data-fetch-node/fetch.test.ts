@@ -21,12 +21,15 @@ function serve(request: IncomingMessage, response: import('node:http').ServerRes
   const range = request.headers.range;
   const ifRange = request.headers['if-range'] as string | undefined;
   source.requests.push({ range, ifRange });
-  const from = range && (ifRange === undefined || ifRange === source.etag) ? Number(range.slice(6, -1)) : 0;
+  const from =
+    range && (ifRange === undefined || ifRange === source.etag) ? Number(range.slice(6, -1)) : 0;
   const body = source.bytes.subarray(from);
   response.writeHead(from > 0 ? 206 : 200, {
     ETag: source.etag,
     'Content-Length': body.length,
-    ...(from > 0 ? { 'Content-Range': `bytes ${from}-${source.bytes.length - 1}/${source.bytes.length}` } : {}),
+    ...(from > 0
+      ? { 'Content-Range': `bytes ${from}-${source.bytes.length - 1}/${source.bytes.length}` }
+      : {}),
   });
   if (body.length > source.cutAfter) {
     // Closed, not reset: a reset would discard what the client has not read yet.
@@ -58,16 +61,24 @@ describe('createNodeFetch', () => {
   it('does not publish a download cancelled at the last progress report', async () => {
     const controller = new AbortController();
     const target = 'a/cancelled.zip';
-    await expect(fetcher.fetch({ url, target }, ({ received, size }) => {
-      if (received === size) controller.abort();
-    }, controller.signal)).rejects.toMatchObject({ name: 'AbortError' });
+    await expect(
+      fetcher.fetch(
+        { url, target },
+        ({ received, size }) => {
+          if (received === size) controller.abort();
+        },
+        controller.signal,
+      ),
+    ).rejects.toMatchObject({ name: 'AbortError' });
     expect(existsSync(media.location(target))).toBe(false);
     expect(existsSync(media.location(target + '.part'))).toBe(true);
   });
 
   it('fetches a file and reports its progress', async () => {
     const progress: number[] = [];
-    const result = await fetcher.fetch({ url, target: 'a/whole.zip' }, (p) => progress.push(p.received));
+    const result = await fetcher.fetch({ url, target: 'a/whole.zip' }, (p) =>
+      progress.push(p.received),
+    );
     expect(result).toEqual({ size: 100_000, etag: '"v1"' });
     expect(readFileSync(media.location('a/whole.zip'))).toEqual(Buffer.from(source.bytes));
     expect(progress.at(-1)).toBe(100_000);

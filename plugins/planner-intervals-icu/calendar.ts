@@ -62,7 +62,9 @@ export async function writeCalendar(env: Env, change: CalendarChange): Promise<D
             type: workout.sport === 'virtual-ride' ? 'VirtualRide' : 'Ride',
             name: workout.name,
             ...(workout.description !== undefined ? { description: workout.description } : {}),
-            ...(workout.durationSeconds !== undefined ? { moving_time: workout.durationSeconds } : {}),
+            ...(workout.durationSeconds !== undefined
+              ? { moving_time: workout.durationSeconds }
+              : {}),
             workout_doc: doc,
           }
         : eventContent(workout, mode, (diagnostics) => logExport(env, workoutId, diagnostics));
@@ -145,7 +147,12 @@ export async function writeCalendar(env: Env, change: CalendarChange): Promise<D
  * deletion at once; a refused one leaves them as they are.
  */
 export async function removeActivity(env: Env, id: string): Promise<DataWriteResult> {
-  const sent = await send(env, 'history-write', 'DELETE', `/api/v1/activity/${encodeURIComponent(id)}`);
+  const sent = await send(
+    env,
+    'history-write',
+    'DELETE',
+    `/api/v1/activity/${encodeURIComponent(id)}`,
+  );
   if (!sent.ok) {
     return sent;
   }
@@ -157,7 +164,10 @@ export async function removeActivity(env: Env, id: string): Promise<DataWriteRes
 }
 /** The library workout of a link, a template at the length it was planned at (ADR 0174). */
 function linkedEntry(
-  libraries: ReadonlyMap<string, { readonly data?: { readonly workouts: readonly LibraryWorkout[] } }>,
+  libraries: ReadonlyMap<
+    string,
+    { readonly data?: { readonly workouts: readonly LibraryWorkout[] } }
+  >,
   link: Link,
 ): LibraryWorkout | undefined {
   const entry = libraries
@@ -190,7 +200,9 @@ function logExport(
 export function linkedWorkouts(env: Env, body: unknown, full: boolean): PlannedWorkout[] {
   const { ctx, held } = env;
   const events = new Map(
-    (Array.isArray(body) ? body.filter(isRecord) : []).map((event) => [String(event.id), event] as const),
+    (Array.isArray(body) ? body.filter(isRecord) : []).map(
+      (event) => [String(event.id), event] as const,
+    ),
   );
   const libraries = ctx.state.entries(trainingLibraryState);
   const links = { ...held.links };
@@ -210,7 +222,8 @@ export function linkedWorkouts(env: Env, body: unknown, full: boolean): PlannedW
     links[workout.id] = { ...link, date: workout.date };
     const entry = linkedEntry(libraries, link);
     // The library's own steps, as long as they are what was sent; intervals.icu's reading of them otherwise.
-    const steps = entry && sourceHash(entry) === link.source ? workoutOf(entry).steps : workout.steps;
+    const steps =
+      entry && sourceHash(entry) === link.source ? workoutOf(entry).steps : workout.steps;
     return {
       ...workout,
       steps: [...steps],

@@ -22,7 +22,12 @@ function ChartView({
   return (
     <>
       <style>{CHART_CSS}</style>
-      <Chart input={input} text={text} onStepFocused={onStepFocused} onStepChanged={onStepChanged} />
+      <Chart
+        input={input}
+        text={text}
+        onStepFocused={onStepFocused}
+        onStepChanged={onStepChanged}
+      />
     </>
   );
 }

@@ -7,7 +7,12 @@ import {
   equipmentBicycleChangedEvent,
   type PluginContext,
 } from '@ridrs/contracts';
-import { BICYCLE_DOCUMENT, type BicycleDocument, DEFAULT_BICYCLE, resolveBicycle } from './bicycle.ts';
+import {
+  BICYCLE_DOCUMENT,
+  type BicycleDocument,
+  DEFAULT_BICYCLE,
+  resolveBicycle,
+} from './bicycle.ts';
 
 type Gear = BicycleDocument['startGear'];
 

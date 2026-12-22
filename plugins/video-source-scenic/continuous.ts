@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+
 import type { HttpClient, MediaFiles, RouteOffer } from '@ridrs/contracts';
+import { ROUTE_LANDSCAPE } from '@ridrs/contracts';
 import { readPlayback, skippableGaps } from '@ridrs/ride';
 
 export interface Edition {
@@ -18,7 +20,9 @@ async function digest(bytes: Uint8Array) {
   return [...new Uint8Array(d)].map((n) => n.toString(16).padStart(2, '0')).join('');
 }
 
-type Active = Pick<RouteOffer, 'distance' | 'ascent' | 'videos' | 'world'> & { files: Record<string, string> };
+type Active = Pick<RouteOffer, 'distance' | 'ascent' | 'videos' | 'world'> & {
+  files: Record<string, string>;
+};
 
 // New files live beside the old revision. Only the small marker is replaced, and only after
 // both files match their hashes. Reopen the last complete pair if refresh fails.
@@ -34,7 +38,10 @@ export async function downloadRoad(
   const root = 'videos/' + id + '/scenic-road/';
   const active = root + 'active.json';
   const open = async (meta: Edition, network: boolean): Promise<Active> => {
-    if (!/^[a-f0-9]{64}$/.test(meta.revision) || !meta.url.endsWith('/' + vid + '/road/' + meta.revision + '/'))
+    if (
+      !/^[a-f0-9]{64}$/.test(meta.revision) ||
+      !meta.url.endsWith('/' + vid + '/road/' + meta.revision + '/')
+    )
       throw new Error('Invalid road revision');
     const dir = root + meta.revision + '/';
     const read = async (name: string, hash: string) => {
@@ -43,7 +50,8 @@ export async function downloadRoad(
       if (!network || !http || cancelled()) throw new Error('Scenic road unavailable');
       const res = await http.request({ method: 'GET', url: meta.url + name });
       const body = encode(res.body);
-      if (res.status !== 200 || (await digest(body)) !== hash) throw new Error('Scenic road checksum failed');
+      if (res.status !== 200 || (await digest(body)) !== hash)
+        throw new Error('Scenic road checksum failed');
       if (cancelled()) throw new Error('Cancelled');
       await media.write(dir + name, body);
       return body;
@@ -51,13 +59,20 @@ export async function downloadRoad(
     await read('road.gpx', meta.road);
     const p = readPlayback(decode(await read('playback.json', meta.playback)), vid, meta.distance);
     const gaps = skippableGaps(p);
-    const missing = p.segments.reduce((sum, s) => (s.kind === 'road' ? sum + s.to_m - s.from_m : sum), 0);
+    const missing = p.segments.reduce(
+      (sum, s) => (s.kind === 'road' ? sum + s.to_m - s.from_m : sum),
+      0,
+    );
     if (Math.abs(missing - meta.missing) > 0.001) throw new Error('Scenic video coverage mismatch');
     return {
       distance: p.length_m,
       ascent: meta.ascent,
       videos: { count: 1, share: 1 - missing / p.length_m, offers: [id] },
-      world: { landscape: 'ui-world-route/landscape', route: id, road: { revision: meta.revision, gaps } },
+      world: {
+        landscape: ROUTE_LANDSCAPE,
+        route: id,
+        road: { revision: meta.revision, gaps },
+      },
       files: {
         'route.gpx': media.url(dir + 'road.gpx'),
         'playback.json': media.url(dir + 'playback.json'),

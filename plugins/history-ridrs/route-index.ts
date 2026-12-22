@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { type AppFiles, type CompletedWorkout, type PluginContext, type RideWorld, rideWorldSchema, trainingHistoryRoutesService } from '@ridrs/contracts';
+import {
+  type AppFiles,
+  type CompletedWorkout,
+  type PluginContext,
+  type RideWorld,
+  rideWorldSchema,
+  trainingHistoryRoutesService,
+} from '@ridrs/contracts';
 import { gunzip, isGzip, worldsOfText } from '@ridrs/recording';
 
 const PATH = 'training/route-history-v1.json';
@@ -39,7 +46,9 @@ export function provideRouteIndex(
       if (!worlds) {
         try {
           const bytes = await storage.read(file);
-          worlds = worldsOfText(new TextDecoder().decode(isGzip(bytes) ? await gunzip(bytes) : bytes));
+          worlds = worldsOfText(
+            new TextDecoder().decode(isGzip(bytes) ? await gunzip(bytes) : bytes),
+          );
         } catch (error) {
           ctx.logger.warn({ error, file }, 'Cannot index the routes of this ride');
           continue;
@@ -53,14 +62,20 @@ export function provideRouteIndex(
     if (ctx.signal.aborted) return;
     publish();
     if (cache.size !== current.size || [...current.keys()].some((file) => !cache.has(file))) {
-      await storage.replace(PATH, new TextEncoder().encode(JSON.stringify(Object.fromEntries(current))));
+      await storage.replace(
+        PATH,
+        new TextEncoder().encode(JSON.stringify(Object.fromEntries(current))),
+      );
     }
   };
   ctx.services.provide(trainingHistoryRoutesService, () => {
     if (!indexing) {
       indexing = true;
-      void index().catch((error: unknown) => ctx.logger.warn({ error }, 'Cannot cache route history'))
-        .finally(() => { indexing = false; });
+      void index()
+        .catch((error: unknown) => ctx.logger.warn({ error }, 'Cannot cache route history'))
+        .finally(() => {
+          indexing = false;
+        });
     }
     return {};
   });

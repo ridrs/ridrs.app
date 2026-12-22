@@ -1,19 +1,56 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { AreaPage, iconStyle, PREVIEW_CSS, MenuEntry, reactComponent, Toggle, useBack } from '@ridrs/ui-preview';
 import { DEFAULT_PROVIDER, type LibraryWorkout } from '@ridrs/contracts';
+import {
+  AreaPage,
+  iconStyle,
+  MenuEntry,
+  PREVIEW_CSS,
+  reactComponent,
+  Toggle,
+  useBack,
+} from '@ridrs/ui-preview';
 import type { UiContext } from '@ridrs/ui-sdk';
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useAthleteProfile, useMessages, useWorkoutLibraries } from '@ridrs/ui-sdk/react';
+import {
+  AreaSearch,
+  areaMessages,
+  findTraining,
+  type Session,
+  session,
+  useAreaSearch,
+} from '@ridrs/ui-selection';
 import { defaultPowerZones, libraryEntryAtLength } from '@ridrs/workout';
-import { AreaSearch, areaMessages, findTraining, session, useAreaSearch, type Session } from '@ridrs/ui-selection';
-import { type DetailsRequest, focusBack, focusKeyProps, OpenDetails, WorkoutDetailsView } from './details.tsx';
-import { RideDetails } from './ride-details.tsx';
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import {
+  type DetailsRequest,
+  focusBack,
+  focusKeyProps,
+  OpenDetails,
+  WorkoutDetailsView,
+} from './details.tsx';
 import { WorkoutEditorView } from './editor.tsx';
-import { messages } from './i18n/index.ts';
 import { catalogueMessages } from './i18n/catalogue.ts';
-import { MonthCalendar, startDrag, WEEK_CSS, type Week, WeekCalendar, useWeek } from './week.tsx';
-import { CHART_SLOT_CSS, type ChartAthlete, chartWorkout, chartAthlete, WorkoutChartSlot } from './workout-chart.tsx';
+import { messages } from './i18n/index.ts';
+import { RideDetails } from './ride-details.tsx';
+import { MonthCalendar, startDrag, useWeek, WEEK_CSS, type Week, WeekCalendar } from './week.tsx';
+import {
+  CHART_SLOT_CSS,
+  type ChartAthlete,
+  chartAthlete,
+  chartWorkout,
+  WorkoutChartSlot,
+} from './workout-chart.tsx';
 
 /** From Lucide (ISC, see the folder's LICENSE), painted as masks in the text colour. */
 const DUMBBELL = new URL('./assets/icons/dumbbell.svg', import.meta.url).href;
@@ -72,9 +109,13 @@ function LibraryCard({
       className="pv-card tr-draggable tr-library-card"
       draggable
       data-library-workout={workout.id}
-      onDragStart={startDrag({ kind: 'library', provider, workoutId: workout.id, name: workout.name }, setDrag, {
-        workout: { kind: 'library', from: provider, workoutId: workout.id, name: workout.name },
-      })}
+      onDragStart={startDrag(
+        { kind: 'library', provider, workoutId: workout.id, name: workout.name },
+        setDrag,
+        {
+          workout: { kind: 'library', from: provider, workoutId: workout.id, name: workout.name },
+        },
+      )}
       onDragEnd={() => setDrag(undefined)}
     >
       {/* The card is one focus target: Enter opens the details (nothing opens without their plugin). */}
@@ -113,7 +154,9 @@ function LibraryCard({
             onChange={(on) =>
               week.change((s) => ({
                 ...s,
-                favourites: on ? [...s.favourites, workout.id] : s.favourites.filter((id) => id !== workout.id),
+                favourites: on
+                  ? [...s.favourites, workout.id]
+                  : s.favourites.filter((id) => id !== workout.id),
               }))
             }
           >
@@ -146,28 +189,43 @@ function Library({
     <section className="pv-section" data-testid="library">
       <h2>{text.library}</h2>
       <div className="pv-row">
-      <button
-        type="button"
-        className="pv-button"
-        data-testid="new-workout"
-        {...focusKeyProps(NEW_WORKOUT)}
-        onClick={create}
-      >
-        {browse.newWorkout}
-      </button>
-      {ctx.hasScreen(WORKOUT_IMPORT) ? (
-        <button type="button" className="pv-button" data-testid="import-workouts" onClick={() => ctx.navigate(WORKOUT_IMPORT)}>
-          {browse.importWorkouts}
+        <button
+          type="button"
+          className="pv-button"
+          data-testid="new-workout"
+          {...focusKeyProps(NEW_WORKOUT)}
+          onClick={create}
+        >
+          {browse.newWorkout}
         </button>
-      ) : null}
+        {ctx.hasScreen(WORKOUT_IMPORT) ? (
+          <button
+            type="button"
+            className="pv-button"
+            data-testid="import-workouts"
+            onClick={() => ctx.navigate(WORKOUT_IMPORT)}
+          >
+            {browse.importWorkouts}
+          </button>
+        ) : null}
       </div>
-      {!searching && providers.length === 0 ? <p className="pv-muted">{text.libraryEmpty}</p> : null}
+      {!searching && providers.length === 0 ? (
+        <p className="pv-muted">{text.libraryEmpty}</p>
+      ) : null}
       {providers.map((source) => (
         <div key={source.provider} data-provider={source.provider}>
           <h3>{source.label}</h3>
           <div className="pv-cards">
             {source.workouts.map((workout) => (
-              <LibraryCard key={workout.id} ctx={ctx} week={week} provider={source.provider} workout={workout} match={source.matches?.get(workout)} athlete={athlete} />
+              <LibraryCard
+                key={workout.id}
+                ctx={ctx}
+                week={week}
+                provider={source.provider}
+                workout={workout}
+                match={source.matches?.get(workout)}
+                athlete={athlete}
+              />
             ))}
           </div>
         </div>
@@ -182,7 +240,15 @@ function Library({
  * says over its tiles whether it takes it, and why not; a drop it does not take is refused
  * outright, as is every workout of a library, which is in a library already.
  */
-function WorkoutsDrop({ ctx, week, children }: { readonly ctx: UiContext; readonly week: Week; readonly children: ReactNode }) {
+function WorkoutsDrop({
+  ctx,
+  week,
+  children,
+}: {
+  readonly ctx: UiContext;
+  readonly week: Week;
+  readonly children: ReactNode;
+}) {
   const text = useMessages(ctx, messages);
   const [over, setOver] = useState(false);
   const { drag, setDrag } = week;
@@ -218,7 +284,12 @@ function WorkoutsDrop({ ctx, week, children }: { readonly ctx: UiContext; readon
     >
       {children}
       {keeping ? (
-        <p className="tr-workouts-drop-hint" data-workouts-drop-hint data-refused={!takes || undefined} role="status">
+        <p
+          className="tr-workouts-drop-hint"
+          data-workouts-drop-hint
+          data-refused={!takes || undefined}
+          role="status"
+        >
           {'workout' in keeping ? text.dropToKeep(keeping.name) : keeping.why}
         </p>
       ) : null}
@@ -239,7 +310,6 @@ function TrainingAreaView({ ctx }: { readonly ctx: UiContext }) {
   const searchText = useMessages(ctx, areaMessages);
   const text = useMessages(ctx, messages);
   const week = useWeek(ctx);
-  const { setDrag } = week;
   const profile = useAthleteProfile(ctx);
   const athlete = useMemo(() => chartAthlete(profile), [profile]);
   const libraries = useWorkoutLibraries(ctx);
@@ -247,11 +317,13 @@ function TrainingAreaView({ ctx }: { readonly ctx: UiContext }) {
   const sources = useMemo(
     () =>
       [...libraries.values()]
-        .map((source): Provider => ({
-          provider: source.provider,
-          label: source.provider === DEFAULT_PROVIDER ? text.thisDevice : source.label,
-          workouts: source.data?.workouts ?? [],
-        }))
+        .map(
+          (source): Provider => ({
+            provider: source.provider,
+            label: source.provider === DEFAULT_PROVIDER ? text.thisDevice : source.label,
+            workouts: source.data?.workouts ?? [],
+          }),
+        )
         .filter((source) => source.workouts.length > 0)
         .sort((a, b) => a.provider.localeCompare(b.provider)),
     [libraries, text],
@@ -259,13 +331,30 @@ function TrainingAreaView({ ctx }: { readonly ctx: UiContext }) {
   // Calculate zone times only when searching. Keep the provider and original entry
   // together so a match still opens, drags and plans the same workout.
   const searching = search.active || search.expanded;
-  const indexed = useMemo(() => searching ? sources.map((source) => ({
-    source, items: source.workouts.map((workout) => session(source.provider, workout, profile)),
-  })) : undefined, [sources, profile, searching]);
-  const shown: Provider[] = indexed ? indexed.map(({ source, items }) => {
-    const found = search.active ? findTraining(items, search.query, search.filters, searchText) : items;
-    return { ...source, workouts: found.map((item) => item.entry), matches: new Map(found.map((item) => [item.entry, item])) };
-  }).filter((source) => source.workouts.length > 0) : sources;
+  const indexed = useMemo(
+    () =>
+      searching
+        ? sources.map((source) => ({
+            source,
+            items: source.workouts.map((workout) => session(source.provider, workout, profile)),
+          }))
+        : undefined,
+    [sources, profile, searching],
+  );
+  const shown: Provider[] = indexed
+    ? indexed
+        .map(({ source, items }) => {
+          const found = search.active
+            ? findTraining(items, search.query, search.filters, searchText)
+            : items;
+          return {
+            ...source,
+            workouts: found.map((item) => item.entry),
+            matches: new Map(found.map((item) => [item.entry, item])),
+          };
+        })
+        .filter((source) => source.workouts.length > 0)
+    : sources;
   const own = shown.find((source) => source.provider === DEFAULT_PROVIDER);
   const hasOwn = libraries.has(DEFAULT_PROVIDER);
   const others = shown.filter((source) => source.provider !== DEFAULT_PROVIDER);
@@ -277,12 +366,19 @@ function TrainingAreaView({ ctx }: { readonly ctx: UiContext }) {
   const createWorkout = useCallback(() => setCreating(true), []);
   const returnTo = useRef<string | undefined>(undefined);
   const open = useCallback((request: DetailsRequest) => setOpened(request), []);
-  useEffect(() => ctx.onNavigated((screen, _, params) => {
-    if (screen !== 'training' || !params?.provider || !params.workoutId) return;
-    const { provider, workoutId } = params;
-    setCreating(false);
-    open({ subject: { kind: 'library', from: provider, workoutId }, focusKey: `library:${provider}:${workoutId}` });
-  }), [ctx, open]);
+  useEffect(
+    () =>
+      ctx.onNavigated((screen, _, params) => {
+        if (screen !== 'training' || !params?.provider || !params.workoutId) return;
+        const { provider, workoutId } = params;
+        setCreating(false);
+        open({
+          subject: { kind: 'library', from: provider, workoutId },
+          focusKey: `library:${provider}:${workoutId}`,
+        });
+      }),
+    [ctx, open],
+  );
   const current = useRef<DetailsRequest | undefined>(undefined);
   current.current = opened;
   const close = useCallback(() => {
@@ -364,18 +460,25 @@ function TrainingAreaView({ ctx }: { readonly ctx: UiContext }) {
         }}
         onSaved={(workoutId) => {
           setCreating(false);
-          setOpened({ subject: { kind: 'library', from: DEFAULT_PROVIDER, workoutId }, focusKey: NEW_WORKOUT });
+          setOpened({
+            subject: { kind: 'library', from: DEFAULT_PROVIDER, workoutId },
+            focusKey: NEW_WORKOUT,
+          });
         }}
       />
     );
   }
 
   if (opened?.subject.kind === 'ride') {
-    return <RideDetails ctx={ctx} ride={opened.subject.ride} id={opened.subject.id} close={close} />;
+    return (
+      <RideDetails ctx={ctx} ride={opened.subject.ride} id={opened.subject.id} close={close} />
+    );
   }
 
   if (opened) {
-    return <WorkoutDetailsView ctx={ctx} subject={opened.subject} onClose={close} onPlan={planOpened} />;
+    return (
+      <WorkoutDetailsView ctx={ctx} subject={opened.subject} onClose={close} onPlan={planOpened} />
+    );
   }
 
   if (large) {
@@ -392,10 +495,10 @@ function TrainingAreaView({ ctx }: { readonly ctx: UiContext }) {
           <h1>{text.calendar}</h1>
         </header>
         <CreateWorkout.Provider value={createWorkout}>
-<OpenDetails.Provider value={open}>
-          <MonthCalendar ctx={ctx} week={week} />
-        </OpenDetails.Provider>
-</CreateWorkout.Provider>
+          <OpenDetails.Provider value={open}>
+            <MonthCalendar ctx={ctx} week={week} />
+          </OpenDetails.Provider>
+        </CreateWorkout.Provider>
       </div>
     );
   }
@@ -403,7 +506,11 @@ function TrainingAreaView({ ctx }: { readonly ctx: UiContext }) {
   return (
     <CreateWorkout.Provider value={createWorkout}>
       <OpenDetails.Provider value={open}>
-        <AreaPage title={text.title} intro={text.intro} picture={{ image: PICTURE, credits: text.pictureCredits }}>
+        <AreaPage
+          title={text.title}
+          intro={text.intro}
+          picture={{ image: PICTURE, credits: text.pictureCredits }}
+        >
           <style>{WEEK_CSS}</style>
           <style>{CHART_SLOT_CSS}</style>
           <section className="pv-section">
@@ -411,9 +518,15 @@ function TrainingAreaView({ ctx }: { readonly ctx: UiContext }) {
             <p className="pv-muted">{text.exportLater}</p>
           </section>
 
-          <AreaSearch ctx={ctx} kind="workout" resultSelector=".tr-library-open" search={search} sources={sources}
+          <AreaSearch
+            ctx={ctx}
+            kind="workout"
+            resultSelector=".tr-library-open"
+            search={search}
+            sources={sources}
             zones={profile?.ftp ? (profile.powerZones ?? defaultPowerZones()).length : 0}
-            count={shown.reduce((count, source) => count + source.workouts.length, 0)}>
+            count={shown.reduce((count, source) => count + source.workouts.length, 0)}
+          >
             {hasOwn && (!search.active || own || week.drag) ? (
               <section className="pv-section">
                 <h2>{text.workouts}</h2>
@@ -439,7 +552,13 @@ function TrainingAreaView({ ctx }: { readonly ctx: UiContext }) {
               </section>
             ) : null}
 
-            <Library ctx={ctx} week={week} providers={others} searching={search.active} athlete={athlete} />
+            <Library
+              ctx={ctx}
+              week={week}
+              providers={others}
+              searching={search.active}
+              athlete={athlete}
+            />
           </AreaSearch>
         </AreaPage>
       </OpenDetails.Provider>
@@ -450,7 +569,14 @@ function TrainingAreaView({ ctx }: { readonly ctx: UiContext }) {
 export const TrainingArea = reactComponent((ctx) => <TrainingAreaView ctx={ctx} />);
 
 function TrainingMenuEntryView({ ctx }: { readonly ctx: UiContext }) {
-  return <MenuEntry ctx={ctx} screen="training" label={useMessages(ctx, messages).title} icon={DUMBBELL} />;
+  return (
+    <MenuEntry
+      ctx={ctx}
+      screen="training"
+      label={useMessages(ctx, messages).title}
+      icon={DUMBBELL}
+    />
+  );
 }
 
 export const TrainingMenuEntry = reactComponent((ctx) => <TrainingMenuEntryView ctx={ctx} />);

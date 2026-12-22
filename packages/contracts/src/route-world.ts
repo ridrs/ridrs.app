@@ -4,6 +4,7 @@ import type { RideWorld } from './activity.ts';
 import type { RouteOffer } from './route.ts';
 
 // The landscape in existing offers, briefings and recordings (ADR 0265).
+export const ROUTE_LANDSCAPE = 'ui-world-route/landscape';
 const VIDEO_LANDSCAPE = 'ui-world-video/landscape';
 
 export function videoWorld(route: string): RideWorld {

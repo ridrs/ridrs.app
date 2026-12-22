@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {
+  type ActivityState,
   activityAthleteEvent,
   activityEquipmentEvent,
-  type ActivityState,
   activityFinishRequestedEvent,
   activityInterruptedEvent,
   activityPauseRequestedEvent,
@@ -16,10 +16,10 @@ import {
   type Bicycle,
   definePlugin,
   equipmentBicycleChangedEvent,
-  physicsStateEvent,
-  type RideWorld,
   type PluginContext,
+  physicsStateEvent,
   type RideAthlete,
+  type RideWorld,
 } from '@ridrs/contracts';
 
 const states = new WeakMap<PluginContext, ActivityState>();
@@ -93,7 +93,8 @@ export default definePlugin({
     let odometer = 0;
     ctx.events.subscribe(physicsStateEvent, ({ payload }) => {
       const state = current();
-      if (state.state === 'running' && state.sessionId === payload.sessionId) odometer = payload.distance;
+      if (state.state === 'running' && state.sessionId === payload.sessionId)
+        odometer = payload.distance;
     });
     let bicycle: Bicycle | undefined;
     ctx.events.subscribe(equipmentBicycleChangedEvent, ({ payload }) => {

@@ -14,7 +14,8 @@ export const en = {
   skip: 'Skip gap',
   keepRiding: 'Keep riding',
   confirmSkip: 'Skip now',
-  skipWarning: 'Skip this road? Your ride will be shorter. The whole FIT file will omit GPS and altitude.',
+  skipWarning:
+    'Skip this road? Your ride will be shorter. The whole FIT file will omit GPS and altitude.',
   loading: 'Loading the route…',
   cannotRide: (reason: string) => `The route cannot be ridden: ${reason}`,
   complete: 'Route complete',

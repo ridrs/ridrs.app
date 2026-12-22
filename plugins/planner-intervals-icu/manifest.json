@@ -2,19 +2,10 @@
   "id": "planner-intervals-icu",
   "name": "intervals.icu Training Plan",
   "version": "0.1.0",
-  "types": [
-    "transport"
-  ],
+  "types": ["transport"],
   "provides": [],
-  "requires": [
-    "net.http",
-    "auth.browser-sign-in",
-    "storage.secrets",
-    "storage.app-files"
-  ],
-  "optionalRequires": [
-    "net.websocket"
-  ],
+  "requires": ["net.http", "auth.browser-sign-in", "storage.secrets", "storage.app-files"],
+  "optionalRequires": ["net.websocket"],
   "entry": "index.ts",
   "state": {
     "owns": [
@@ -25,11 +16,7 @@
       "training.history",
       "training.upload"
     ],
-    "watches": [
-      "recording.ride",
-      "training.library",
-      "data.library-sources"
-    ]
+    "watches": ["recording.ride", "training.library", "data.library-sources"]
   },
   "services": {
     "provides": [

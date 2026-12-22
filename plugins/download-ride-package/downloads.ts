@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { DataArchive, DataFetch, DataPicture, MediaFiles, RouteOffer, RoutePictures } from '@ridrs/contracts';
+import type {
+  DataArchive,
+  DataFetch,
+  DataPicture,
+  MediaFiles,
+  RouteOffer,
+  RoutePictures,
+} from '@ridrs/contracts';
 import {
   besideControl,
   entryNamed,
@@ -26,7 +33,12 @@ export interface Downloadable {
    * The catalog's files that improve the route's package (ADR 0094), by their paths in its folder:
    * their sizes and hashes, and the URLs ridrs Scenic serves them at.
    */
-  readonly overlay?: readonly { readonly path: string; readonly size: number; readonly sha256: string; readonly url: string }[];
+  readonly overlay?: readonly {
+    readonly path: string;
+    readonly size: number;
+    readonly sha256: string;
+    readonly url: string;
+  }[];
   /**
    * The media folder where a former source kept this route's download: moved to the route's own
    * folder when that has none, so that the rider need not download it again.
@@ -115,7 +127,11 @@ export class VideoDownloads {
     const { media } = this.services;
     if (!media) return;
     const folder = folderOf(route.id);
-    if (route.former && !(await media.exists(folder).catch(() => true)) && (await media.exists(route.former).catch(() => false))) {
+    if (
+      route.former &&
+      !(await media.exists(folder).catch(() => true)) &&
+      (await media.exists(route.former).catch(() => false))
+    ) {
       await media.move(route.former, folder).catch(() => undefined);
     }
     // A route downloaded before ADR 0094 gets its control file; one without is a broken route
@@ -172,14 +188,18 @@ export class VideoDownloads {
       const pack = `${folderOf(route.id)}.zip`;
       let percent = 0;
       const transfer = attach ?? fetch.fetch.bind(fetch);
-      await transfer({ url: route.url, target: pack, expected: { size: route.size, etag: route.etag } }, (progress) => {
-        const size = progress.size ?? route.size;
-        const now = Math.floor((progress.received / size) * 100);
-        if (now !== percent && !controller.signal.aborted) {
-          percent = now;
-          this.set(id, { state: 'fetching', received: Math.min(progress.received, size), size });
-        }
-      }, controller.signal);
+      await transfer(
+        { url: route.url, target: pack, expected: { size: route.size, etag: route.etag } },
+        (progress) => {
+          const size = progress.size ?? route.size;
+          const now = Math.floor((progress.received / size) * 100);
+          if (now !== percent && !controller.signal.aborted) {
+            percent = now;
+            this.set(id, { state: 'fetching', received: Math.min(progress.received, size), size });
+          }
+        },
+        controller.signal,
+      );
       if (controller.signal.aborted) {
         // Cancelled as the last bytes arrived: the package goes, the route was not imported.
         await media.remove(pack);
@@ -194,7 +214,9 @@ export class VideoDownloads {
         await this.improve(media, route).catch(() => undefined);
         ready = await this.ready(media, id);
         if (!ready) {
-          throw new Error('The downloaded package has no control file that names its video and track');
+          throw new Error(
+            'The downloaded package has no control file that names its video and track',
+          );
         }
       } catch (error) {
         await media.remove(folder);
@@ -301,16 +323,23 @@ export class VideoDownloads {
     }
     if (changed || Object.keys(copied).length !== overlay.length) {
       const hashes = Object.fromEntries(
-        overlay.filter((file) => copied[file.path] === file.sha256).map((file) => [file.path, file.sha256]),
+        overlay
+          .filter((file) => copied[file.path] === file.sha256)
+          .map((file) => [file.path, file.sha256]),
       );
-      await media.write(`${folder}/${OVERLAY_FILE}`, new TextEncoder().encode(`${JSON.stringify(hashes)}\n`));
+      await media.write(
+        `${folder}/${OVERLAY_FILE}`,
+        new TextEncoder().encode(`${JSON.stringify(hashes)}\n`),
+      );
     }
     const picture = await routePicture(media, folder);
     if (!picture) {
       this.pictures.delete(route.id);
       return;
     }
-    const tile = await makeTile(media, this.services.picture, folder, picture, changed).catch(() => false);
+    const tile = await makeTile(media, this.services.picture, folder, picture, changed).catch(
+      () => false,
+    );
     this.pictures.set(route.id, {
       thumbnail: media.url(`${folder}/${picture}`),
       ...(tile ? { tile: media.url(`${folder}/${TILE_FILE}`) } : {}),

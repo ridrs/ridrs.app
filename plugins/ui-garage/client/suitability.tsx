@@ -7,6 +7,7 @@ import {
   bandOf,
   CLIMBING_CADENCE,
   CLIMBING_SCALE,
+  distinctGears,
   type GearStep,
   gearSuitability,
   RANGE_SCALE,
@@ -14,7 +15,6 @@ import {
   STEPS_SCALE,
   type SuitabilityAthlete,
   scalePosition,
-  distinctGears,
   TOP_SPEED_CADENCE,
   TOP_SPEED_SCALE,
 } from '../suitability.ts';
@@ -69,7 +69,11 @@ function IndicatorBody({ heading, value, position, ends }: IndicatorProps) {
       </span>
       <span className="ga-scale" aria-hidden="true">
         <span>{ends[0]}</span>
-        <span className="ga-meter">{position === undefined ? null : <i style={{ left: `${(position * 100).toFixed(1)}%` }} />}</span>
+        <span className="ga-meter">
+          {position === undefined ? null : (
+            <i style={{ left: `${(position * 100).toFixed(1)}%` }} />
+          )}
+        </span>
         <span>{ends[1]}</span>
       </span>
     </>
@@ -79,7 +83,12 @@ function IndicatorBody({ heading, value, position, ends }: IndicatorProps) {
 /** A scale: title, value, the two ends and a marker; its assessment on hover. */
 function Indicator(props: IndicatorProps) {
   return (
-    <div className="ga-ind" data-indicator data-unrated={props.position === undefined ? '' : undefined} title={props.tip}>
+    <div
+      className="ga-ind"
+      data-indicator
+      data-unrated={props.position === undefined ? '' : undefined}
+      title={props.tip}
+    >
       <IndicatorBody {...props} />
     </div>
   );
@@ -127,38 +136,38 @@ export function GearSuitabilityPanel({
 
   return (
     <section className="ga-suit" data-suitability aria-label={t.heading}>
-        <div className="ga-suit-grid">
-          <Indicator
-            heading={t.climbing.heading}
-            value={gradient === undefined ? '–' : percent(gradient, language)}
-            position={gradient === undefined ? undefined : scalePosition(gradient, CLIMBING_SCALE)}
-            ends={t.climbing.ends}
-            tip={
-              gradient === undefined || s.climbing.wattsPerKilogram === undefined
-                ? t.missing(s.climbing.missing)
-                : `${t.climbing.bands[band(gradient, CLIMBING_SCALE)]} ${t.climbing.detail(String(CLIMBING_CADENCE), num(s.climbing.wattsPerKilogram, 1))}`
-            }
-          />
-          <Indicator
-            heading={t.topSpeed.heading}
-            value={`${num(kmh, 1)} km/h`}
-            position={scalePosition(kmh, TOP_SPEED_SCALE)}
-            ends={t.topSpeed.ends}
-            tip={`${t.topSpeed.bands[band(kmh, TOP_SPEED_SCALE)]} ${hardest ? t.topSpeed.detail(String(TOP_SPEED_CADENCE), gearName(hardest)) : ''}`}
-          />
-          <Indicator
-            heading={t.range.heading}
-            value={`${num(s.range.percent, 0)} %`}
-            position={scalePosition(s.range.percent, RANGE_SCALE)}
-            ends={t.range.ends}
-            tip={
-              single
-                ? t.range.single
-                : `${t.range.bands[band(s.range.percent, RANGE_SCALE)]} ${easiest && hardest ? t.range.detail(gearName(easiest), gearName(hardest)) : ''}`
-            }
-          />
-          <Indicator {...stepsProps} />
-        </div>
+      <div className="ga-suit-grid">
+        <Indicator
+          heading={t.climbing.heading}
+          value={gradient === undefined ? '–' : percent(gradient, language)}
+          position={gradient === undefined ? undefined : scalePosition(gradient, CLIMBING_SCALE)}
+          ends={t.climbing.ends}
+          tip={
+            gradient === undefined || s.climbing.wattsPerKilogram === undefined
+              ? t.missing(s.climbing.missing)
+              : `${t.climbing.bands[band(gradient, CLIMBING_SCALE)]} ${t.climbing.detail(String(CLIMBING_CADENCE), num(s.climbing.wattsPerKilogram, 1))}`
+          }
+        />
+        <Indicator
+          heading={t.topSpeed.heading}
+          value={`${num(kmh, 1)} km/h`}
+          position={scalePosition(kmh, TOP_SPEED_SCALE)}
+          ends={t.topSpeed.ends}
+          tip={`${t.topSpeed.bands[band(kmh, TOP_SPEED_SCALE)]} ${hardest ? t.topSpeed.detail(String(TOP_SPEED_CADENCE), gearName(hardest)) : ''}`}
+        />
+        <Indicator
+          heading={t.range.heading}
+          value={`${num(s.range.percent, 0)} %`}
+          position={scalePosition(s.range.percent, RANGE_SCALE)}
+          ends={t.range.ends}
+          tip={
+            single
+              ? t.range.single
+              : `${t.range.bands[band(s.range.percent, RANGE_SCALE)]} ${easiest && hardest ? t.range.detail(gearName(easiest), gearName(hardest)) : ''}`
+          }
+        />
+        <Indicator {...stepsProps} />
+      </div>
     </section>
   );
 }

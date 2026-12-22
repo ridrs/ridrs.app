@@ -41,8 +41,14 @@ export function planImport(
     const signature = `${analysis.hash}|${analysis.workout.name}`;
     const duplicateOf = seen.get(signature);
     seen.set(signature, analysis.workout.name);
-    if (duplicateOf !== undefined && choice === 'skip') return { key, analysis, duplicateOf, choice };
-    const id = chooseWorkoutId(analysis.workout.id, analysis.hash, taken, duplicateOf !== undefined);
+    if (duplicateOf !== undefined && choice === 'skip')
+      return { key, analysis, duplicateOf, choice };
+    const id = chooseWorkoutId(
+      analysis.workout.id,
+      analysis.hash,
+      taken,
+      duplicateOf !== undefined,
+    );
     taken.add(id);
     return { key, analysis, ...(duplicateOf === undefined ? {} : { duplicateOf }), choice, id };
   });

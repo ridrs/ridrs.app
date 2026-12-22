@@ -2,8 +2,8 @@
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
 import { analyseWorkoutEntry, chooseWorkoutId } from '@ridrs/workout';
+import { describe, expect, it } from 'vitest';
 import { planImport } from './plan.ts';
 
 const FILES = resolve(import.meta.dirname, '../../../tests/fixtures/workout-import/files');
@@ -12,7 +12,10 @@ const NOW = '2026-11-11T12:00:00.000Z';
 
 describe('planImport', () => {
   it('derives ids that never collide and treats the same content as a duplicate', async () => {
-    const [one] = await analyseWorkoutEntry({ fileName: 'over-unders.mrc', bytes: bytes('over-unders.mrc') }, NOW);
+    const [one] = await analyseWorkoutEntry(
+      { fileName: 'over-unders.mrc', bytes: bytes('over-unders.mrc') },
+      NOW,
+    );
     expect(one?.kind).toBe('workout');
     if (one?.kind !== 'workout') return;
     const rows = [

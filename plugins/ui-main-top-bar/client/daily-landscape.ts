@@ -3,7 +3,10 @@
 /** The vertical crop keeps the road above the fade and the skyline below the menu. */
 const landscapes = [
   { image: new URL('./assets/pictures/alpensee.webp', import.meta.url).href, position: '50% 75%' },
-  { image: new URL('./assets/pictures/mittelmeer.webp', import.meta.url).href, position: '50% 45%' },
+  {
+    image: new URL('./assets/pictures/mittelmeer.webp', import.meta.url).href,
+    position: '50% 45%',
+  },
   { image: new URL('./assets/pictures/toskana.webp', import.meta.url).href, position: '50% 24%' },
   { image: new URL('./assets/pictures/dolomiten.webp', import.meta.url).href, position: '50% 78%' },
   { image: new URL('./assets/pictures/atlantik.webp', import.meta.url).href, position: '50% 45%' },

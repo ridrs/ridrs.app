@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { RefObject, Dispatch, SetStateAction } from 'react';
-import type { GodotShown } from './godot-view.ts';
+import type { Dispatch, RefObject, SetStateAction } from 'react';
 import type { VideoGap } from './gap-hud.tsx';
-import type { VideoWindow } from './route-videos.ts';
+import type { GodotShown } from './godot-view.ts';
 import type { Hint, RouteFrame } from './route-frame.ts';
+import type { VideoWindow } from './route-videos.ts';
 
 export interface RouteSurface {
   area: RefObject<HTMLDivElement | null>;
@@ -38,7 +38,9 @@ export function createRouteOverlay(surface: RouteSurface, length: number) {
       setVideoKey(key);
     }
     const said =
-      now.showing === 'video' ? `video ${now.window.placed.stretch.offer} ${now.time.toFixed(1)}` : 'road';
+      now.showing === 'video'
+        ? `video ${now.window.placed.stretch.offer} ${now.time.toFixed(1)}`
+        : 'road';
     if (element && said !== shownVideo) {
       shownVideo = said;
       element.setAttribute('data-showing', now.showing);

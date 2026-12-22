@@ -41,6 +41,8 @@ describe('createNodeArchive', () => {
     const bytes = await zipOf({ 'zz/escape.txt': 'no' });
     const evil = Buffer.from(bytes).toString('latin1').replaceAll('zz/escape', '../escape');
     writeFileSync(join(root, 'evil.zip'), Buffer.from(evil, 'latin1'));
-    await expect(createNodeArchive(media).extract('evil.zip', 'out')).rejects.toThrow(/Unsafe filename|Invalid app file path/);
+    await expect(createNodeArchive(media).extract('evil.zip', 'out')).rejects.toThrow(
+      /Unsafe filename|Invalid app file path/,
+    );
   });
 });

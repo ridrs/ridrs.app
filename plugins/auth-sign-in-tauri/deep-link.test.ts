@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { describe, expect, it } from 'vitest';
 import { linkIdOf } from '@ridrs/contracts';
+import { describe, expect, it } from 'vitest';
 import { parseDeepLink, sessionForLink } from './deep-link.ts';
 
 describe('parseDeepLink', () => {
@@ -14,7 +14,10 @@ describe('parseDeepLink', () => {
       kind: 'oauth',
       url: 'ridrs://oauth/strava?code=c&state=s&scope=read',
     });
-    expect(parseDeepLink('ridrs://activity/session-1.a_b')).toEqual({ kind: 'activity', sessionId: 'session-1.a_b' });
+    expect(parseDeepLink('ridrs://activity/session-1.a_b')).toEqual({
+      kind: 'activity',
+      sessionId: 'session-1.a_b',
+    });
   });
 
   it('ignores everything else', () => {

@@ -16,7 +16,9 @@ export function clock(totalSeconds: number): string {
   const hours = Math.floor(total / 3600);
   const minutes = Math.floor((total % 3600) / 60);
   const seconds = String(total % 60).padStart(2, '0');
-  return hours > 0 ? `${hours}:${String(minutes).padStart(2, '0')}:${seconds}` : `${minutes}:${seconds}`;
+  return hours > 0
+    ? `${hours}:${String(minutes).padStart(2, '0')}:${seconds}`
+    : `${minutes}:${seconds}`;
 }
 
 /** A length in whole hours, minutes and seconds, for "4 min", "1 min 30 s", "1 h 5 min". */
@@ -28,12 +30,18 @@ export interface Span {
 
 export function spanOf(totalSeconds: number): Span {
   const total = Math.max(0, Math.round(totalSeconds));
-  return { hours: Math.floor(total / 3600), minutes: Math.floor((total % 3600) / 60), seconds: total % 60 };
+  return {
+    hours: Math.floor(total / 3600),
+    minutes: Math.floor((total % 3600) / 60),
+    seconds: total % 60,
+  };
 }
 
 /** "288", "95–105": a range as the rider reads it; one number for an exact value. */
 export function rangeText(range: WorkoutRange): string {
-  return round(range.low) === round(range.high) ? `${round(range.low)}` : `${round(range.low)}–${round(range.high)}`;
+  return round(range.low) === round(range.high)
+    ? `${round(range.low)}`
+    : `${round(range.low)}–${round(range.high)}`;
 }
 
 /** What a step asks, in the units the HUD shows. `percent` only with an FTP. */
@@ -52,8 +60,15 @@ export type EffortView =
 const middle = (range: WorkoutRange) => (range.low + range.high) / 2;
 
 /** The span of a ramp or a range: from where it starts to where it ends. */
-function spanText(start: WorkoutRange, end: WorkoutRange | undefined, convert: (value: number) => number) {
-  const scaled = (range: WorkoutRange): WorkoutRange => ({ low: convert(range.low), high: convert(range.high) });
+function spanText(
+  start: WorkoutRange,
+  end: WorkoutRange | undefined,
+  convert: (value: number) => number,
+) {
+  const scaled = (range: WorkoutRange): WorkoutRange => ({
+    low: convert(range.low),
+    high: convert(range.high),
+  });
   if (!end || (end.low === start.low && end.high === start.high)) return rangeText(scaled(start));
   const from = convert(middle(start));
   const to = convert(middle(end));
@@ -131,15 +146,21 @@ export function stepView(segment: TimelineSegment, ftp: number | undefined): Ste
 /** The cue that is up at `seconds` into the step, if any: the first of those that overlap. */
 export function cueAt(cues: readonly WorkoutCue[], seconds: number): WorkoutCue | undefined {
   return cues.find((cue) => {
-    const length = cue.durationSeconds && cue.durationSeconds > 0 ? cue.durationSeconds : CUE_SECONDS;
+    const length =
+      cue.durationSeconds && cue.durationSeconds > 0 ? cue.durationSeconds : CUE_SECONDS;
     return seconds >= cue.offsetSeconds && seconds < cue.offsetSeconds + length;
   });
 }
 
 /** 3, 2, 1 in the last seconds of a timed step that another step follows; else nothing. */
-export function countdownAt(remainingSeconds: number | undefined, hasNext: boolean): number | undefined {
+export function countdownAt(
+  remainingSeconds: number | undefined,
+  hasNext: boolean,
+): number | undefined {
   if (remainingSeconds === undefined || !hasNext) return undefined;
-  return remainingSeconds >= 1 && remainingSeconds <= COUNTDOWN_SECONDS ? Math.ceil(remainingSeconds) : undefined;
+  return remainingSeconds >= 1 && remainingSeconds <= COUNTDOWN_SECONDS
+    ? Math.ceil(remainingSeconds)
+    : undefined;
 }
 
 /**
@@ -170,7 +191,11 @@ export function scaledEffort(effort: WorkoutEffort, percent: number): WorkoutEff
   });
   return {
     ...effort,
-    primary: { ...primary, start: scale(primary.start), ...(primary.end ? { end: scale(primary.end) } : {}) },
+    primary: {
+      ...primary,
+      start: scale(primary.start),
+      ...(primary.end ? { end: scale(primary.end) } : {}),
+    },
   };
 }
 
@@ -195,37 +220,6 @@ export function effortLevel(effort: WorkoutEffort, ftp: number | undefined): Eff
   }
   if (unit === 'percent-ftp') return { value: at, percentFtp: at, max: false };
   return { value: undefined, percentFtp: undefined, max: false };
-}
-
-/**
- * The zone ramp of the workout chart (`ui-workout-chart/client/palette.ts`, dark theme), cool to
- * hot, as the gauges keep it too. Plugins share no code, so the widget keeps its own copy; the
- * HUD lies over a video and is always dark.
- */
-const ZONE_COLOURS = [
-  '#0a3aff',
-  '#59a6cf',
-  '#0ffae3',
-  '#99db94',
-  '#f5ff3d',
-  '#d0a771',
-  '#f68c14',
-  '#fe2966',
-  '#ff70e0',
-  '#8b49fa',
-] as const;
-
-/** The colour of a 1-based zone, spreading `count` zones over the ramp as the chart does. */
-export function zoneColour(zone: number, count: number): string {
-  const slots = ZONE_COLOURS.length;
-  const index = Math.min(Math.max(Math.round(zone), 1), Math.max(count, 1)) - 1;
-  const slot =
-    count > slots
-      ? Math.min(index, slots - 1)
-      : count <= 1
-        ? 0
-        : Math.round((index * (slots - 1)) / (Math.min(count, slots) - 1));
-  return ZONE_COLOURS[slot] ?? ZONE_COLOURS[0];
 }
 
 /**
@@ -303,8 +297,10 @@ function groupBlocks(segments: readonly TimelineSegment[], depth: number, start 
       blocks.push({ rounds: [[segment]] });
       continue;
     }
-    const prefix = segment.repeats.slice(0, index)
-      .map((position) => `${position.repeatId}:${position.iteration}`).join('/');
+    const prefix = segment.repeats
+      .slice(0, index)
+      .map((position) => `${position.repeatId}:${position.iteration}`)
+      .join('/');
     const key = `${prefix}#${repeat.repeatId}`;
     const last = blocks.at(-1);
     if (last?.key === key) {
@@ -312,7 +308,8 @@ function groupBlocks(segments: readonly TimelineSegment[], depth: number, start 
       last.rounds.at(-1)?.push(segment);
     } else {
       blocks.push({
-        key, index,
+        key,
+        index,
         ...(repeat.count === undefined ? {} : { count: repeat.count }),
         rounds: [[segment]],
       });
@@ -321,7 +318,10 @@ function groupBlocks(segments: readonly TimelineSegment[], depth: number, start 
   return blocks;
 }
 
-function blockTiming(block: RawBlock): { readonly durationSeconds: number; readonly endSeconds: number } {
+function blockTiming(block: RawBlock): {
+  readonly durationSeconds: number;
+  readonly endSeconds: number;
+} {
   const first = block.rounds[0]?.[0];
   const last = block.rounds.at(-1)?.at(-1);
   if (!first || !last) return { durationSeconds: 0, endSeconds: 0 };
@@ -331,13 +331,21 @@ function blockTiming(block: RawBlock): { readonly durationSeconds: number; reado
 
 /** The active entry, its predecessor and a window of upcoming entries. Backfill at the end. */
 export function workoutEntries(
-  segments: readonly TimelineSegment[], current: number | undefined, windowLines: number,
+  segments: readonly TimelineSegment[],
+  current: number | undefined,
+  windowLines: number,
 ): readonly (StepEntryRow | RepeatRow<StepEntryRow>)[];
 export function workoutEntries(
-  segments: readonly TimelineSegment[], current: number | undefined, windowLines: number, depth: 0 | 1 | 2,
+  segments: readonly TimelineSegment[],
+  current: number | undefined,
+  windowLines: number,
+  depth: 0 | 1 | 2,
 ): readonly WorkoutEntry[];
 export function workoutEntries(
-  segments: readonly TimelineSegment[], current: number | undefined, windowLines: number, depth = 1,
+  segments: readonly TimelineSegment[],
+  current: number | undefined,
+  windowLines: number,
+  depth = 1,
 ): readonly WorkoutEntry[] {
   const blocks = groupBlocks(segments, depth);
   const stateOf = (block: RawBlock) => {
@@ -352,20 +360,24 @@ export function workoutEntries(
       const segment = block.rounds[0]?.[0] as TimelineSegment;
       return { kind: 'step', segment, state: state === 'active' ? 'current' : state };
     }
-    const riding = state === 'active'
-      ? block.rounds.findIndex((round) => round.some((segment) => segment.index === current))
-      : undefined;
-    const chosen = block.rounds.at(state === 'done' ? -1 : riding ?? 0) ?? [];
+    const riding =
+      state === 'active'
+        ? block.rounds.findIndex((round) => round.some((segment) => segment.index === current))
+        : undefined;
+    const chosen = block.rounds.at(state === 'done' ? -1 : (riding ?? 0)) ?? [];
     return {
-      kind: 'repeat', id: block.key, state, count: block.count,
+      kind: 'repeat',
+      id: block.key,
+      state,
+      count: block.count,
       round: riding === undefined ? undefined : riding + 1,
       ...blockTiming(block),
       steps: groupBlocks(chosen, 1, block.index + 1).map(toEntry),
     };
   };
 
-  const linesOf = (entry: WorkoutEntry): number => entry.kind === 'step' ? 1 :
-    1 + entry.steps.reduce((sum, child) => sum + linesOf(child), 0);
+  const linesOf = (entry: WorkoutEntry): number =>
+    entry.kind === 'step' ? 1 : 1 + entry.steps.reduce((sum, child) => sum + linesOf(child), 0);
 
   const entries: WorkoutEntry[] = [];
   let totalLines = 0;

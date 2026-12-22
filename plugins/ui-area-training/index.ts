@@ -58,7 +58,10 @@ export default definePlugin({
     ctx.services.provide(trainingCalendarRemoveService, async ({ id }) => {
       const document = ctx.settings.user(TRAINING_DOCUMENT);
       const kept = (await document.read()) ?? INITIAL_TRAINING;
-      await document.write({ ...kept, calendar: removeEntry(kept.calendar, id) as typeof kept.calendar });
+      await document.write({
+        ...kept,
+        calendar: removeEntry(kept.calendar, id) as typeof kept.calendar,
+      });
       await publishDocument();
       return { ok: true as const };
     });

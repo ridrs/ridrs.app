@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { type MusicCue, musicSongState, musicSongTimingService, uiMusicObservedEvent } from '@ridrs/contracts';
+import {
+  type MusicCue,
+  musicSongState,
+  musicSongTimingService,
+  uiMusicObservedEvent,
+} from '@ridrs/contracts';
 import type { UiContext } from '@ridrs/ui-sdk';
 import { useStateEntries } from '@ridrs/ui-sdk/react';
 import type { TimelineMusic, TimelineSegment } from '@ridrs/workout';
@@ -86,10 +91,19 @@ export function SongPlayer({
         const segment = now.stepIndex === undefined ? undefined : now.segments[now.stepIndex];
         const moment =
           segment && stepStartedAt !== undefined
-            ? songAt(now.music, workoutSeconds({ stepStartSeconds: segment.startSeconds, now: time, stepStartedAt, pausedAt, pausedMs }))
+            ? songAt(
+                now.music,
+                workoutSeconds({
+                  stepStartSeconds: segment.startSeconds,
+                  now: time,
+                  stepStartedAt,
+                  pausedAt,
+                  pausedMs,
+                }),
+              )
             : undefined;
         setIndex(moment?.index);
-        const play = moment !== undefined && moment.playing && !now.stopped;
+        const play = moment?.playing === true && !now.stopped;
         const position = Math.max(0, moment?.position ?? 0);
         const element = audio.current;
         if (element) {
@@ -99,7 +113,8 @@ export function SongPlayer({
             // The music leads: the song is never pulled or pushed. Only a song that begins in
             // the middle (a continued ride) is placed once, once its MP3 can be sought.
             if (element.readyState < HTMLMediaElement.HAVE_METADATA) return;
-            if (!placed.current && element.currentTime === 0 && position > DRIFT_SEEK) element.currentTime = position;
+            if (!placed.current && element.currentTime === 0 && position > DRIFT_SEEK)
+              element.currentTime = position;
             placed.current = true;
             if (element.paused) element.play().catch(() => undefined);
           }
@@ -108,11 +123,24 @@ export function SongPlayer({
         const song = moment ? now.music[moment.index] : undefined;
         const said = song ? now.cues.get(song.music.videoId) : undefined;
         // The song's own time: the MP3's, or what YouTube's player reports.
-        const heard = element && play ? element.currentTime : play ? (youtube.current?.time() ?? position) : position;
+        const heard =
+          element && play
+            ? element.currentTime
+            : play
+              ? (youtube.current?.time() ?? position)
+              : position;
         // The forecast: when the song will reach the start of its next interval, on the ride's
         // clock, said again every 500 ms during its last 3 s so the workout begins it then.
-        const next = song && said && play ? said.find((cue) => INTERVALS.has(cue.kind) && cue.startSeconds > heard) : undefined;
-        if (song && next && next.startSeconds - heard <= FORECAST_SECONDS && time - told.current >= 500) {
+        const next =
+          song && said && play
+            ? said.find((cue) => INTERVALS.has(cue.kind) && cue.startSeconds > heard)
+            : undefined;
+        if (
+          song &&
+          next &&
+          next.startSeconds - heard <= FORECAST_SECONDS &&
+          time - told.current >= 500
+        ) {
           told.current = time;
           ctx.events.publish(uiMusicObservedEvent, {
             videoId: song.music.videoId,
@@ -120,7 +148,7 @@ export function SongPlayer({
             at: Math.round(time + (next.startSeconds - heard) * 1000),
           });
         }
-        setCue(said && moment && moment.playing ? cueAt(said, heard) : undefined);
+        setCue(said && moment?.playing ? cueAt(said, heard) : undefined);
       }),
     [ctx, clock],
   );
@@ -132,11 +160,20 @@ export function SongPlayer({
       {url ? (
         <audio ref={audio} src={url} preload="auto" data-testid="workout-music-audio" />
       ) : (
-        <YouTubeMini key={song.music.videoId} videoId={song.music.videoId} title={song.music.title ?? 'YouTube'} control={youtube} />
+        <YouTubeMini
+          key={song.music.videoId}
+          videoId={song.music.videoId}
+          title={song.music.title ?? 'YouTube'}
+          control={youtube}
+        />
       )}
       <div className="ms-cue" data-testid="music-cue" role="status" aria-live="polite">
         {cue ? (
-          <span key={`${cue.startSeconds}:${cue.text}`} className="ms-cue-text" data-kind={cue.kind}>
+          <span
+            key={`${cue.startSeconds}:${cue.text}`}
+            className="ms-cue-text"
+            data-kind={cue.kind}
+          >
             {cue.text}
           </span>
         ) : null}
@@ -198,13 +235,18 @@ function YouTubeMini({
     let placed = false;
     const send = (func: string, args: unknown[] = []) =>
       target.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args }), origin);
-    const listen = () => target.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: videoId }), origin);
+    const listen = () =>
+      target.contentWindow?.postMessage(
+        JSON.stringify({ event: 'listening', id: videoId }),
+        origin,
+      );
     const heard = (event: MessageEvent) => {
       if (event.source !== target.contentWindow || typeof event.data !== 'string') return;
       try {
         const data = JSON.parse(event.data) as { event?: string; info?: { currentTime?: number } };
         if (data.event === 'onReady' || data.event === 'initialDelivery') ready = true;
-        if (typeof data.info?.currentTime === 'number') reported = { time: data.info.currentTime, at: performance.now() };
+        if (typeof data.info?.currentTime === 'number')
+          reported = { time: data.info.currentTime, at: performance.now() };
       } catch {
         // Not a message of the player.
       }
@@ -231,7 +273,9 @@ function YouTubeMini({
         playing = true;
       },
       time() {
-        return reported ? reported.time + (playing ? (performance.now() - reported.at) / 1000 : 0) : undefined;
+        return reported
+          ? reported.time + (playing ? (performance.now() - reported.at) / 1000 : 0)
+          : undefined;
       },
     };
     return () => {

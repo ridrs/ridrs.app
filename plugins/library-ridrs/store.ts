@@ -71,12 +71,18 @@ export class WorkoutStore {
       }
       const hash = await sha256Hex(bytes);
       if (workout.source.originalHash !== undefined && workout.source.originalHash !== hash) {
-        throw new RidrsError('invalid-request', 'The original file does not match source.originalHash');
+        throw new RidrsError(
+          'invalid-request',
+          'The original file does not match source.originalHash',
+        );
       }
       kept = { ...workout, source: { ...workout.source, originalHash: hash } };
       await this.files.write(originalPath(hash), bytes);
     }
-    await this.files.replace(workoutPath(kept.id), encoder.encode(`${JSON.stringify(kept, null, 2)}\n`));
+    await this.files.replace(
+      workoutPath(kept.id),
+      encoder.encode(`${JSON.stringify(kept, null, 2)}\n`),
+    );
     this.workouts.set(kept.id, kept);
     if (previousHash && previousHash !== kept.source.originalHash) {
       await this.dropOriginalIfUnused(previousHash);

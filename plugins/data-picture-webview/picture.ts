@@ -6,9 +6,16 @@ import type { DataPicture } from '@ridrs/contracts';
 const QUALITY = 0.82;
 
 /** The size of a picture `width` × `height` at most `limit` px wide, its proportions kept. */
-export function fitted(width: number, height: number, limit: number): { width: number; height: number } {
+export function fitted(
+  width: number,
+  height: number,
+  limit: number,
+): { width: number; height: number } {
   const scale = Math.min(1, limit / width);
-  return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
+  return {
+    width: Math.max(1, Math.round(width * scale)),
+    height: Math.max(1, Math.round(height * scale)),
+  };
 }
 
 /**

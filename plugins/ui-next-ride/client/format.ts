@@ -19,7 +19,11 @@ export function dayLabel(date: string, now: number, text: Messages): string {
   const days = Math.round((day.getTime() - startOfToday) / DAY_MS);
   if (days === 0) return text.today;
   if (days === 1) return text.tomorrow;
-  return new Intl.DateTimeFormat(text.dateLocale, { weekday: 'short', day: 'numeric', month: 'short' })
+  return new Intl.DateTimeFormat(text.dateLocale, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  })
     .format(day)
     .replace(',', '');
 }

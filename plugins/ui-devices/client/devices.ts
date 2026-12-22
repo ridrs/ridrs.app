@@ -186,8 +186,7 @@ function row(
     // A device seen over both links counts once.
     more:
       own && !searching
-        ? byDevice(candidates).filter((g) => !g.some((c) => c.deviceId === device?.deviceId))
-            .length
+        ? byDevice(candidates).filter((g) => !g.some((c) => c.deviceId === device?.deviceId)).length
         : 0,
     found: own && searching ? byDevice(candidates).length : 0,
     title: text.kinds[kind].title,
@@ -223,7 +222,12 @@ export function describeDevices(
   return [
     row('power', trainer, readings, text),
     row('trainer', trainer, readings, text),
-    row('heart-rate', devices.find((d) => d.kind === 'heart-rate'), readings, text),
+    row(
+      'heart-rate',
+      devices.find((d) => d.kind === 'heart-rate'),
+      readings,
+      text,
+    ),
     ...(controller ? [row('controller', controller, readings, text)] : []),
   ];
 }
@@ -304,7 +308,10 @@ export function signalBars(rssi: number): number {
 }
 
 /** What the setup says under its title. */
-export function summarize(all: readonly DeviceStatus[], text: Messages): {
+export function summarize(
+  all: readonly DeviceStatus[],
+  text: Messages,
+): {
   readonly text: string;
   readonly settled: boolean;
 } {
@@ -364,7 +371,9 @@ export function describeCompanion(bridge: BridgeStatus, text: Messages): Compani
     status: words.status,
     tone: BRIDGE_TONES[bridge.state],
     ...(words.tip ? { tip: words.tip } : {}),
-    ...(bridge.state === 'unreachable' ? { tip: tips[bridge.reason ?? 'error'] ?? tips.error } : {}),
+    ...(bridge.state === 'unreachable'
+      ? { tip: tips[bridge.reason ?? 'error'] ?? tips.error }
+      : {}),
     ...(bridge.reason ? { reason: text.bridgeReasons[bridge.reason] ?? bridge.reason } : {}),
   };
 }

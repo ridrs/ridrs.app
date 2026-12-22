@@ -86,7 +86,9 @@ function ErgToggleView({ ctx }: { readonly ctx: UiContext }) {
       title={text.erg}
       data-testid="widget-erg"
       data-status={erg ? 'available' : 'unavailable'}
-      onClick={() => ctx.events.publish(trainerErgRequestedEvent, { change: erg ? 'leave' : 'enter' })}
+      onClick={() =>
+        ctx.events.publish(trainerErgRequestedEvent, { change: erg ? 'leave' : 'enter' })
+      }
       style={{
         width: 56,
         height: 56,
@@ -169,7 +171,9 @@ function TargetPowerView({ ctx }: { readonly ctx: UiContext }) {
     }
     // The arrows change the target here instead of moving the focus.
     event.preventDefault();
-    ctx.events.publish(trainerErgRequestedEvent, { change: event.key === 'ArrowUp' ? 'up' : 'down' });
+    ctx.events.publish(trainerErgRequestedEvent, {
+      change: event.key === 'ArrowUp' ? 'up' : 'down',
+    });
   };
 
   return (
@@ -195,14 +199,31 @@ function TargetPowerView({ ctx }: { readonly ctx: UiContext }) {
         fontFamily: 'var(--ridrs-font-text)',
       }}
     >
-      <div data-testid="label" style={{ fontFamily: 'var(--ridrs-font-mono)', fontSize: 'var(--ridrs-size-label)', letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--ridrs-info)' }}>
+      <div
+        data-testid="label"
+        style={{
+          fontFamily: 'var(--ridrs-font-mono)',
+          fontSize: 'var(--ridrs-size-label)',
+          letterSpacing: '.12em',
+          textTransform: 'uppercase',
+          color: 'var(--ridrs-info)',
+        }}
+      >
         {halt?.state === 'halted'
           ? text.halted
           : halt?.state === 'countdown'
             ? text.goingOn(halt.secondsLeft ?? 5)
             : text.target}
       </div>
-      <div data-testid="value" style={{ fontSize: 44, fontWeight: 500, lineHeight: 1.1, opacity: halt?.state === 'halted' ? 0.6 : 1 }}>
+      <div
+        data-testid="value"
+        style={{
+          fontSize: 44,
+          fontWeight: 500,
+          lineHeight: 1.1,
+          opacity: halt?.state === 'halted' ? 0.6 : 1,
+        }}
+      >
         {watts === null ? '–' : text.watts(watts)}
       </div>
       {focused && (

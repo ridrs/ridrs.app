@@ -26,9 +26,10 @@ export function transitionCue(step: ActiveWorkoutStepInfo): WorkoutCue | undefin
   if (!end.power && next.power) return { action: 'nextEffort', watts: next.power };
   if (end.power && next.power) {
     // Don't promise an exact change for overlapping ranges.
-    const delta = next.power.low > end.power.high
-      ? Math.round(next.power.low) - Math.round(end.power.high)
-      : Math.round(next.power.high) - Math.round(end.power.low);
+    const delta =
+      next.power.low > end.power.high
+        ? Math.round(next.power.low) - Math.round(end.power.high)
+        : Math.round(next.power.high) - Math.round(end.power.low);
     if (delta && (next.power.low > end.power.high || next.power.high < end.power.low)) {
       return { action: 'nextEffort', delta };
     }
@@ -61,7 +62,8 @@ export function ridingCue(step: ActiveWorkoutStepInfo, feedback: Feedback): Work
     const watts = Math.round(feedback.power);
     const delta = Math.round(Math.max(power.low, Math.min(watts, power.high))) - watts;
     const tolerance = Math.max(5, Math.round(power.low * 0.03));
-    if (Math.abs(delta) > tolerance) return { action: delta > 0 ? 'push' : 'ease', delta: Math.round(delta / 5) * 5 };
+    if (Math.abs(delta) > tolerance)
+      return { action: delta > 0 ? 'push' : 'ease', delta: Math.round(delta / 5) * 5 };
     return { action: 'onTarget' };
   }
   return undefined;

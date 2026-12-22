@@ -102,10 +102,17 @@ export class WorkoutHalt {
           this.clear();
           break;
         }
-        const stopped = this.dwell('stop', watts < HALT_DEFAULTS.stopWatts, at, HALT_DEFAULTS.stopMs);
+        const stopped = this.dwell(
+          'stop',
+          watts < HALT_DEFAULTS.stopWatts,
+          at,
+          HALT_DEFAULTS.stopMs,
+        );
         const low = this.dwell('low', rpm < HALT_DEFAULTS.spiralRpm, at, HALT_DEFAULTS.spiralMs);
         const spiral =
-          low && (watts < HALT_DEFAULTS.deficit * goal || this.slope() <= HALT_DEFAULTS.fallingRpmPerSecond);
+          low &&
+          (watts < HALT_DEFAULTS.deficit * goal ||
+            this.slope() <= HALT_DEFAULTS.fallingRpmPerSecond);
         if (stopped || spiral) {
           this.halt(at);
         }

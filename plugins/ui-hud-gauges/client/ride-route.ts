@@ -2,7 +2,6 @@
 
 import {
   activityStateChangedEvent,
-  listedOffers,
   type RideWorld,
   type RouteOffer,
   routeOfferState,
@@ -12,6 +11,7 @@ import {
   besideControl,
   entryNamed,
   findControl,
+  listedOffers,
   parseTimedTrack,
   parseTrackPositions,
   plausibleTrack,
@@ -34,7 +34,10 @@ export function useRideRoute(ctx: UiContext): RouteOffer | undefined {
   );
   const offers = useStateEntries(ctx, routeOfferState);
   return useMemo(
-    () => route === undefined ? undefined : [...offers.values()].find((offer) => offer.world?.route === route),
+    () =>
+      route === undefined
+        ? undefined
+        : [...offers.values()].find((offer) => offer.world?.route === route),
     [route, offers],
   );
 }
@@ -48,7 +51,11 @@ export function useRideEntry(ctx: UiContext): number {
   useEffect(
     () =>
       ctx.events.subscribe(activityStateChangedEvent, ({ payload }) =>
-        setEntry(payload.state === 'idle' ? 0 : (payload.world?.road?.jump?.to ?? payload.world?.entry ?? 0)),
+        setEntry(
+          payload.state === 'idle'
+            ? 0
+            : (payload.world?.road?.jump?.to ?? payload.world?.entry ?? 0),
+        ),
       ),
     [ctx],
   );
@@ -72,7 +79,8 @@ export function useTrack(offer: RouteOffer | undefined): TrackPosition[] | undef
     if (!files) return undefined;
     let current = true;
     const paths = Object.keys(files);
-    const read = async (path: string) => new Uint8Array(await (await fetch(files[path] ?? '')).arrayBuffer());
+    const read = async (path: string) =>
+      new Uint8Array(await (await fetch(files[path] ?? '')).arrayBuffer());
     (async () => {
       const found = files['playback.json'] ? undefined : await findControl(paths, read);
       const gpx = found
@@ -142,7 +150,8 @@ async function readVideoPlaces(
   files: Readonly<Record<string, string>>,
 ): Promise<readonly MeasuredPlace[] | undefined> {
   const paths = Object.keys(files);
-  const read = async (path: string) => new Uint8Array(await (await fetch(files[path] ?? '')).arrayBuffer());
+  const read = async (path: string) =>
+    new Uint8Array(await (await fetch(files[path] ?? '')).arrayBuffer());
   const found = files['playback.json'] ? undefined : await findControl(paths, read);
   const gpx = found
     ? entryNamed(paths, besideControl(found.path, found.control.gpx))
@@ -166,9 +175,16 @@ async function readVideoPlaces(
 /** Whether at least one downloaded standalone video route is on the device. */
 export function useHasReadyVideos(ctx: UiContext): boolean {
   const offers = useStateEntries(ctx, routeOfferState);
-  return useMemo(() => listedOffers(offers.values()).some((offer) =>
-    offer.kind === 'video' && offer.availability.state === 'ready' && offer.availability.files,
-  ), [offers]);
+  return useMemo(
+    () =>
+      listedOffers(offers.values()).some(
+        (offer) =>
+          offer.kind === 'video' &&
+          offer.availability.state === 'ready' &&
+          offer.availability.files,
+      ),
+    [offers],
+  );
 }
 
 /**
@@ -189,7 +205,10 @@ export function useOtherVideoTracks(
           (
             offer,
           ): offer is RouteOffer & {
-            readonly availability: { readonly state: 'ready'; readonly files: Record<string, string> };
+            readonly availability: {
+              readonly state: 'ready';
+              readonly files: Record<string, string>;
+            };
           } =>
             offer.kind === 'video' &&
             offer.id !== activeOfferId &&
@@ -214,12 +233,7 @@ export function useOtherVideoTracks(
       return undefined;
     }
     let current = true;
-    const entries = JSON.parse(signature) as [
-      string,
-      string,
-      RideWorld,
-      Record<string, string>,
-    ][];
+    const entries = JSON.parse(signature) as [string, string, RideWorld, Record<string, string>][];
     Promise.all(
       entries.map(async ([id, title, world, files]): Promise<OtherVideoTrack | undefined> => {
         const fileSig = JSON.stringify(files);

@@ -8,7 +8,11 @@ export default definePlugin({
   initialize(ctx) {
     ctx.capabilities.provide(dataFetchCapability, {
       fetch: (job, onProgress, signal) =>
-        createNodeFetch(ctx.capabilities.get(storageMediaCapability)).fetch(job, onProgress, signal),
+        createNodeFetch(ctx.capabilities.get(storageMediaCapability)).fetch(
+          job,
+          onProgress,
+          signal,
+        ),
     });
   },
 });

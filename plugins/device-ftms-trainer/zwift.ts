@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { TrainerCommand } from '@ridrs/contracts';
 import { BinaryReader, BinaryWriter, WireType } from '@bufbuild/protobuf/wire';
+import type { TrainerCommand } from '@ridrs/contracts';
 
 /*
  * The Zwift trainer protocol: how a trainer that shifts virtually by itself (Zwift Hub, KICKR CORE 2,

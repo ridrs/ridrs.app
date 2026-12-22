@@ -11,7 +11,9 @@ const ROUTE: RouteDownload = {
   details: {
     url: 'https://example.org/pass.zip',
     etag: '"v1"',
-    overlay: [{ path: 'preview.jpg', size: 3, sha256: 'abc', url: 'https://example.org/preview.jpg' }],
+    overlay: [
+      { path: 'preview.jpg', size: 3, sha256: 'abc', url: 'https://example.org/preview.jpg' },
+    ],
   },
 };
 
@@ -32,7 +34,9 @@ describe('toDownloadable', () => {
       url: 'https://example.org/pass.zip',
       size: 1000,
       etag: '"v1"',
-      overlay: [{ path: 'preview.jpg', size: 3, sha256: 'abc', url: 'https://example.org/preview.jpg' }],
+      overlay: [
+        { path: 'preview.jpg', size: 3, sha256: 'abc', url: 'https://example.org/preview.jpg' },
+      ],
       former: 'videos/old/pass',
     });
   });
@@ -48,12 +52,16 @@ describe('packageDownloader', () => {
     expect(downloader.kinds).toEqual(['ride-package']);
     const downloads = downloader.open(() => undefined);
     await downloads.setRoutes([ROUTE]);
-    expect(await downloads.options(ROUTE.id)).toEqual([{ id: 'package', label: 'Package', size: 1000 }]);
+    expect(await downloads.options(ROUTE.id)).toEqual([
+      { id: 'package', label: 'Package', size: 1000 },
+    ]);
     expect(downloads.availability(ROUTE.id)).toEqual({ state: 'fetchable', size: 1000 });
   });
 
   it('refuses a quality it does not have', async () => {
-    const downloads = packageDownloader({ media: EMPTY, fetch: {} as DataFetch }).open(() => undefined);
+    const downloads = packageDownloader({ media: EMPTY, fetch: {} as DataFetch }).open(
+      () => undefined,
+    );
     await downloads.setRoutes([ROUTE]);
     expect(downloads.refusal(ROUTE.id)).toBeUndefined();
     expect(downloads.refusal(ROUTE.id, 'package')).toBeUndefined();

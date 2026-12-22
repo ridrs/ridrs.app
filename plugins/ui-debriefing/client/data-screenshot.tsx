@@ -48,7 +48,10 @@ export function buildDataScreenshotModel(options: {
   readonly locale: string;
 }): DataScreenshotModel {
   const whole = new Intl.NumberFormat(options.locale, { maximumFractionDigits: 0 });
-  const one = new Intl.NumberFormat(options.locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const one = new Intl.NumberFormat(options.locale, {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
   const { summary } = options;
   const dist = summary?.distance ?? options.distanceMeters;
   const dur = summary && summary.rideTimeMs > 0 ? summary.rideTimeMs : (options.durationMs ?? 0);
@@ -68,7 +71,8 @@ export function buildDataScreenshotModel(options: {
     elevationLabel: summary?.ascent === undefined ? '–' : `${whole.format(summary.ascent)} m`,
     powerLabel: power === undefined ? '–' : `${whole.format(power)} W`,
     heartRateLabel: avgHr === undefined ? '–' : `${whole.format(avgHr)} bpm`,
-    loadLabel: summary?.trainingLoad === undefined ? '–' : `${whole.format(summary.trainingLoad)} TSS`,
+    loadLabel:
+      summary?.trainingLoad === undefined ? '–' : `${whole.format(summary.trainingLoad)} TSS`,
     powerSeries: summary?.series.power ?? [],
     targetSeries: summary?.series.targetPower ?? [],
   };
@@ -115,25 +119,76 @@ export function DataScreenshotGraphic({
         </linearGradient>
       </defs>
       <rect width="320" height="180" fill="url(#db-dc-bg)" />
-      <text x="20" y="24" fill="rgb(0 240 255)" fontSize="8" fontFamily="monospace" fontWeight="700" letterSpacing="1.4">
+      <text
+        x="20"
+        y="24"
+        fill="rgb(0 240 255)"
+        fontSize="8"
+        fontFamily="monospace"
+        fontWeight="700"
+        letterSpacing="1.4"
+      >
         RIDRS · VIRTUAL RIDE
       </text>
-      <text x="20" y="40" fill="rgb(241 245 249)" fontSize={compact ? '12' : '13'} fontWeight="700" fontStyle="italic">
+      <text
+        x="20"
+        y="40"
+        fill="rgb(241 245 249)"
+        fontSize={compact ? '12' : '13'}
+        fontWeight="700"
+        fontStyle="italic"
+      >
         {model.title.slice(0, 32)}
       </text>
       <rect x="258" y="14" width="44" height="18" rx="4" fill="rgb(204 255 0)" />
-      <text x="280" y="26" textAnchor="middle" fill="rgb(7 10 0)" fontSize="9" fontWeight="800" fontStyle="italic">
+      <text
+        x="280"
+        y="26"
+        textAnchor="middle"
+        fill="rgb(7 10 0)"
+        fontSize="9"
+        fontWeight="800"
+        fontStyle="italic"
+      >
         RIDRS
       </text>
 
-      <rect x="18" y="50" width="284" height="68" rx="7" fill="rgb(0 0 0 / 0.28)" stroke="rgb(255 255 255 / 0.1)" />
+      <rect
+        x="18"
+        y="50"
+        width="284"
+        height="68"
+        rx="7"
+        fill="rgb(0 0 0 / 0.28)"
+        stroke="rgb(255 255 255 / 0.1)"
+      />
       <path d={areaPath} fill="url(#db-dc-fill)" />
       {targetPts.length > 1 ? (
-        <path d={toPath(targetPts)} fill="none" stroke="rgb(169 189 219)" strokeWidth="1.3" strokeDasharray="4 3" />
+        <path
+          d={toPath(targetPts)}
+          fill="none"
+          stroke="rgb(169 189 219)"
+          strokeWidth="1.3"
+          strokeDasharray="4 3"
+        />
       ) : null}
-      <path d={powerPath} fill="none" stroke="rgb(204 255 0)" strokeWidth="2" strokeLinejoin="round" />
+      <path
+        d={powerPath}
+        fill="none"
+        stroke="rgb(204 255 0)"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
 
-      <rect x="18" y="126" width="284" height="40" rx="7" fill="rgb(0 0 0 / 0.34)" stroke="rgb(255 255 255 / 0.1)" />
+      <rect
+        x="18"
+        y="126"
+        width="284"
+        height="40"
+        rx="7"
+        fill="rgb(0 0 0 / 0.34)"
+        stroke="rgb(255 255 255 / 0.1)"
+      />
       {(
         [
           ['DIST', model.distanceLabel, 28],
@@ -143,7 +198,14 @@ export function DataScreenshotGraphic({
         ] as const
       ).map(([k, v, x]) => (
         <g key={k}>
-          <text x={x} y="140" fill="rgb(0 240 255)" fontSize="7" fontFamily="monospace" fontWeight="600">
+          <text
+            x={x}
+            y="140"
+            fill="rgb(0 240 255)"
+            fontSize="7"
+            fontFamily="monospace"
+            fontWeight="600"
+          >
             {k}
           </text>
           <text
@@ -254,5 +316,7 @@ export function renderDataScreenshotJpeg(model: DataScreenshotModel): string {
 
   const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
   const comma = dataUrl.indexOf(',');
-  return dataUrl.startsWith('data:image/') && comma > 0 ? dataUrl.slice(comma + 1) : FALLBACK_JPEG_BASE64;
+  return dataUrl.startsWith('data:image/') && comma > 0
+    ? dataUrl.slice(comma + 1)
+    : FALLBACK_JPEG_BASE64;
 }

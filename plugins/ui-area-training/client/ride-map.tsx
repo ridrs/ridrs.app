@@ -2,8 +2,8 @@
 
 import type { RideAnalysis } from '@ridrs/contracts';
 import {
-  iconStyle,
   canDrawMap,
+  iconStyle,
   loadMapLibre,
   MAP_ATTRIBUTION,
   MAP_STYLE,
@@ -94,9 +94,9 @@ function Background({ camera }: { camera: ReturnType<typeof project> }) {
     let disposed = false;
     let instance: MapInstance | undefined;
     loadMapLibre()
-      .then(({ Map }) => {
+      .then(({ Map: MapView }) => {
         if (disposed) return;
-        instance = new Map({
+        instance = new MapView({
           container: element,
           style: MAP_STYLE,
           interactive: false,

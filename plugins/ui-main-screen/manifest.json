@@ -2,9 +2,7 @@
   "id": "ui-main-screen",
   "name": "Main Screen",
   "version": "0.1.0",
-  "types": [
-    "ui"
-  ],
+  "types": ["ui"],
   "provides": [],
   "requires": [],
   "entry": "index.ts",
@@ -26,14 +24,9 @@
       }
     ],
     "events": {
-      "subscribe": [
-        "activity.state-changed"
-      ],
+      "subscribe": ["activity.state-changed"],
       "publish": []
     },
-    "state": [
-      "app.language",
-      "app.link"
-    ]
+    "state": ["app.language", "app.link"]
   }
 }

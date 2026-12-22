@@ -192,24 +192,24 @@ describe('RideSimulation batches', () => {
     expect(stepsOf(onBoundary).at(-1)).toEqual([96, 97, 98, 99, 100]);
   });
 
-  it.each([
-    ENGINE_DEFAULTS.maxStepsPerWake,
-    997,
-  ])('keeps the batch boundaries across catch-up chunks of %i steps', (chunk) => {
-    const batches: PhysicsStateBatch[] = [];
-    const sim = simulation([], [], batches);
-    const now = T0 + 25_030;
-    // A chunk that is no multiple of 5 ends mid-batch; the batch boundaries must not move.
-    let more = true;
-    while (more) {
-      more = sim.advanceUntil(now, chunk);
-    }
-    const steps = stepsOf(batches);
-    expect(steps.flat()).toEqual(Array.from({ length: 2501 }, (_, n) => n));
-    expect(steps.slice(1).every((b) => b.length === 5 && (b[4] ?? 0) % 5 === 0)).toBe(true);
-    // 2501…2503 are computed but not yet due for a batch.
-    expect(steps.at(-1)).toEqual([2496, 2497, 2498, 2499, 2500]);
-  });
+  it.each([ENGINE_DEFAULTS.maxStepsPerWake, 997])(
+    'keeps the batch boundaries across catch-up chunks of %i steps',
+    (chunk) => {
+      const batches: PhysicsStateBatch[] = [];
+      const sim = simulation([], [], batches);
+      const now = T0 + 25_030;
+      // A chunk that is no multiple of 5 ends mid-batch; the batch boundaries must not move.
+      let more = true;
+      while (more) {
+        more = sim.advanceUntil(now, chunk);
+      }
+      const steps = stepsOf(batches);
+      expect(steps.flat()).toEqual(Array.from({ length: 2501 }, (_, n) => n));
+      expect(steps.slice(1).every((b) => b.length === 5 && (b[4] ?? 0) % 5 === 0)).toBe(true);
+      // 2501…2503 are computed but not yet due for a batch.
+      expect(steps.at(-1)).toEqual([2496, 2497, 2498, 2499, 2500]);
+    },
+  );
 
   it('discards unbatched steps when a step fails', () => {
     let calls = 0;

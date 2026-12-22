@@ -43,7 +43,10 @@ describe('compensationGradient', () => {
       9,
     );
     expect(
-      compensationGradient({ ...on, maximumAcceleration: 50, maximum: 0.01 }, { ...input, acceleration: 20 }),
+      compensationGradient(
+        { ...on, maximumAcceleration: 50, maximum: 0.01 },
+        { ...input, acceleration: 20 },
+      ),
     ).toBe(0.01);
     const half = compensationGradient({ ...on, gain: 0.5 }, input);
     expect(half).toBeCloseTo(compensationGradient(on, input) / 2, 9);

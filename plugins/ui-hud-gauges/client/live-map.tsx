@@ -97,10 +97,10 @@ export function LiveMap({
     let cancelled = false;
     let map: MapLibreMap | undefined;
     loadMapLibre()
-      .then(({ Map, MercatorCoordinate }) => {
+      .then(({ Map: MapView, MercatorCoordinate }) => {
         if (cancelled) return;
         const initial = latest.current ?? start;
-        const created = new Map({
+        const created = new MapView({
           container: element,
           style: MAP_STYLE,
           attributionControl: false,
@@ -112,7 +112,12 @@ export function LiveMap({
         });
         map = created;
         const shift = 2 * anchor - height;
-        created.setPadding({ top: Math.max(0, shift), bottom: Math.max(0, -shift), left: 0, right: 0 });
+        created.setPadding({
+          top: Math.max(0, shift),
+          bottom: Math.max(0, -shift),
+          left: 0,
+          right: 0,
+        });
         let styled = false;
         created.on('error', () => {
           if (!styled && !cancelled) fail.current();
@@ -130,14 +135,25 @@ export function LiveMap({
             lengths.push(length);
             previous = next;
           }
-          created.addSource('track', { type: 'geojson', data: line(track), lineMetrics: true, tolerance: 0 });
+          created.addSource('track', {
+            type: 'geojson',
+            data: line(track),
+            lineMetrics: true,
+            tolerance: 0,
+          });
           const layout = { 'line-cap': 'round', 'line-join': 'round' } as const;
           created.addLayer({
-            id: 'track-casing', type: 'line', source: 'track', layout,
+            id: 'track-casing',
+            type: 'line',
+            source: 'track',
+            layout,
             paint: { 'line-color': DARK_CASING, 'line-width': 8, 'line-opacity': 0.9 },
           });
           created.addLayer({
-            id: 'track', type: 'line', source: 'track', layout,
+            id: 'track',
+            type: 'line',
+            source: 'track',
+            layout,
             paint: { 'line-color': TRACK_LIGHT, 'line-width': 4.5 },
           });
           let painted = Number.NEGATIVE_INFINITY;
@@ -155,7 +171,13 @@ export function LiveMap({
             const t = b ? (at.distance - a.distance) / (b.distance - a.distance) : 0;
             const from = lengths[i] ?? 0;
             const fraction = (from + t * ((lengths[i + 1] ?? from) - from)) / length;
-            created.setPaintProperty('track', 'line-gradient', ['step', ['line-progress'], LIME, fraction, TRACK_LIGHT]);
+            created.setPaintProperty('track', 'line-gradient', [
+              'step',
+              ['line-progress'],
+              LIME,
+              fraction,
+              TRACK_LIGHT,
+            ]);
           };
           follow.current(latest.current ?? start);
         });
@@ -175,8 +197,19 @@ export function LiveMap({
       <style>{MAP_CSS}</style>
       <div ref={container} className="rb-live" style={{ position: 'absolute', inset: 0 }} />
       {position ? (
-        <svg data-testid="route-rider" aria-hidden="true" width="32" height="32"
-          style={{ position: 'absolute', left: '50%', top: anchor, transform: 'translate(-50%, -50%)', pointerEvents: 'none' }}>
+        <svg
+          data-testid="route-rider"
+          aria-hidden="true"
+          width="32"
+          height="32"
+          style={{
+            position: 'absolute',
+            left: '50%',
+            top: anchor,
+            transform: 'translate(-50%, -50%)',
+            pointerEvents: 'none',
+          }}
+        >
           <circle cx="16" cy="16" r="15" fill={LIME} opacity=".2" />
           <circle cx="16" cy="16" r="8" fill={LIME} stroke={DARK_CASING} strokeWidth="2.5" />
           <path d="M12 19 16 12 20 19 16 17Z" fill={DARK_CASING} />
@@ -192,9 +225,7 @@ const TRACK_LIGHT = 'rgb(242, 245, 250)';
 
 const linesCollection = (tracks: readonly { readonly places: readonly Place[] }[]) => ({
   type: 'FeatureCollection' as const,
-  features: tracks
-    .filter((t) => t.places.length >= 2)
-    .map((t) => line(t.places)),
+  features: tracks.filter((t) => t.places.length >= 2).map((t) => line(t.places)),
 });
 
 function updateBigProgress(
@@ -211,7 +242,9 @@ function updateBigProgress(
     return;
   }
   const here = indexAtDistance(places, at.distance);
-  (target.getSource('ridden') as GeoJSONSource | undefined)?.setData(line([...places.slice(0, here + 1), at]));
+  (target.getSource('ridden') as GeoJSONSource | undefined)?.setData(
+    line([...places.slice(0, here + 1), at]),
+  );
   (target.getSource('rider') as GeoJSONSource | undefined)?.setData(spot(at));
 }
 
@@ -263,10 +296,10 @@ export function BigLiveMap({
     let cancelled = false;
     shown.current = trackRef.current ? thin(measureTrack(trackRef.current), MAX_POINTS) : [];
     loadMapLibre()
-      .then(({ Map }) => {
+      .then(({ Map: MapView }) => {
         if (cancelled) return;
         const start = shown.current[0] ?? othersRef.current[0]?.places[0];
-        const created = new Map({
+        const created = new MapView({
           container: element,
           style: MAP_STYLE,
           attributionControl: false,
@@ -307,10 +340,16 @@ export function BigLiveMap({
         });
         created.on('load', () => {
           styled = true;
-          created.addSource('others', { type: 'geojson', data: linesCollection(othersRef.current) });
+          created.addSource('others', {
+            type: 'geojson',
+            data: linesCollection(othersRef.current),
+          });
           created.addSource('track', { type: 'geojson', data: line(shown.current) });
           created.addSource('ridden', { type: 'geojson', data: line([]) });
-          created.addSource('rider', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+          created.addSource('rider', {
+            type: 'geojson',
+            data: { type: 'FeatureCollection', features: [] },
+          });
           created.addLayer({
             id: 'others-glow',
             type: 'line',
@@ -371,10 +410,14 @@ export function BigLiveMap({
             },
           });
           ready.current = true;
-          const basis = shown.current.length > 0 ? shown.current : othersRef.current.flatMap((o) => o.places);
+          const basis =
+            shown.current.length > 0 ? shown.current : othersRef.current.flatMap((o) => o.places);
           const bounds = boundsOf(basis);
           if (bounds) {
-            fittedKey.current = shown.current.length > 0 ? `track:${shown.current.length}:${shown.current[0]?.latitude}` : 'others';
+            fittedKey.current =
+              shown.current.length > 0
+                ? `track:${shown.current.length}:${shown.current[0]?.latitude}`
+                : 'others';
             created.fitBounds(bounds, { padding: 56, maxZoom: 15, duration: 0 });
           }
           updateBigProgress(created, shown.current, latestPos.current);
@@ -398,7 +441,8 @@ export function BigLiveMap({
     if (!current || !ready.current) return;
     (current.getSource('track') as GeoJSONSource | undefined)?.setData(line(shown.current));
     updateBigProgress(current, shown.current, latestPos.current);
-    const key = shown.current.length > 0 ? `track:${shown.current.length}:${shown.current[0]?.latitude}` : '';
+    const key =
+      shown.current.length > 0 ? `track:${shown.current.length}:${shown.current[0]?.latitude}` : '';
     if (key && key !== fittedKey.current) {
       const bounds = boundsOf(shown.current);
       if (bounds) {

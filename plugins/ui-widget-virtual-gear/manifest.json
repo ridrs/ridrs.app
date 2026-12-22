@@ -2,9 +2,7 @@
   "id": "ui-widget-virtual-gear",
   "name": "Virtual Gear Widget",
   "version": "0.1.0",
-  "types": [
-    "ui"
-  ],
+  "types": ["ui"],
   "provides": [],
   "requires": [],
   "entry": "index.ts",
@@ -18,17 +16,9 @@
       }
     ],
     "events": {
-      "subscribe": [
-        "activity.equipment",
-        "drivetrain.gear-changed",
-        "trainer.target-power"
-      ],
-      "publish": [
-        "drivetrain.shift-requested"
-      ]
+      "subscribe": ["activity.equipment", "drivetrain.gear-changed", "trainer.target-power"],
+      "publish": ["drivetrain.shift-requested"]
     },
-    "state": [
-      "app.language"
-    ]
+    "state": ["app.language"]
   }
 }

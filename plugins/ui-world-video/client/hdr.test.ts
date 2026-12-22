@@ -28,7 +28,9 @@ describe('the HDR colour maths', () => {
   it('maps full-range grey to equal R′G′B′', () => {
     const m = yuvToRgb(true);
     const sample = [0.5, 128 / 255, 128 / 255, 1];
-    const rgb = [0, 1, 2].map((r) => sample.reduce((sum, v, j) => sum + v * (m[4 * r + j] ?? Number.NaN), 0));
+    const rgb = [0, 1, 2].map((r) =>
+      sample.reduce((sum, v, j) => sum + v * (m[4 * r + j] ?? Number.NaN), 0),
+    );
     for (const v of rgb) {
       expect(v).toBeCloseTo(0.5, 6);
     }

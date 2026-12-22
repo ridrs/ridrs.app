@@ -4,9 +4,9 @@ import type { AthleteProfile } from '@ridrs/contracts';
 import type { UiContext } from '@ridrs/ui-sdk';
 import { useMessages } from '@ridrs/ui-sdk/react';
 import type { ReactNode, RefObject } from 'react';
+import { FtpWindowSection } from './ftp-window.tsx';
 import { messages } from './i18n/index.ts';
 import { EditorFrame } from './parts.tsx';
-import { FtpWindowSection } from './ftp-window.tsx';
 import { lthrFollow, PerformanceFields } from './performance.tsx';
 import type { AthleteProfileAccess, Zones } from './profile.ts';
 import { ZonesEditorSection, zonesProblem } from './zones.tsx';
@@ -32,10 +32,14 @@ export function ProfileEditor({
   const { profile, editor, source, dirty, saving, reset, close, save } = access;
   const { along } = lthrFollow(access);
   // The profile as it will be saved: the draft's values over the saved ones.
-  const effective = profile ? ({ ...profile, ...along, ...editor.draft } as AthleteProfile) : undefined;
+  const effective = profile
+    ? ({ ...profile, ...along, ...editor.draft } as AthleteProfile)
+    : undefined;
   const powerZones = effective?.powerZones as Zones | undefined;
   const heartRateZones = effective?.heartRateZones as Zones | undefined;
-  const invalid = [powerZones, heartRateZones].some((zones) => zones !== undefined && zonesProblem(zones) !== undefined);
+  const invalid = [powerZones, heartRateZones].some(
+    (zones) => zones !== undefined && zonesProblem(zones) !== undefined,
+  );
 
   const readOnly =
     source && !source.writable
@@ -63,22 +67,25 @@ export function ProfileEditor({
     >
       <div className="me-ed-sections">
         <PerformanceFields ctx={ctx} access={access} />
-        <FtpWindowSection ctx={ctx} {...(access.source?.label ? { providerLabel: access.source.label } : {})} />
+        <FtpWindowSection
+          ctx={ctx}
+          {...(access.source?.label ? { providerLabel: access.source.label } : {})}
+        />
         <div className="me-ed-zone-columns">
           <ZonesEditorSection
-          ctx={ctx}
-          kind="power"
-          access={access}
-          profile={effective}
-          zones={powerZones}
-        />
-        <ZonesEditorSection
-          ctx={ctx}
-          kind="heartRate"
-          access={access}
-          profile={effective}
-          zones={heartRateZones}
-        />
+            ctx={ctx}
+            kind="power"
+            access={access}
+            profile={effective}
+            zones={powerZones}
+          />
+          <ZonesEditorSection
+            ctx={ctx}
+            kind="heartRate"
+            access={access}
+            profile={effective}
+            zones={heartRateZones}
+          />
         </div>
       </div>
     </EditorFrame>

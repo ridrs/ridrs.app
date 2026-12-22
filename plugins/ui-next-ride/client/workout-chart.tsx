@@ -22,7 +22,7 @@ export function chartWorkout(item: Chartable): Workout | undefined {
   const known = made.get(item);
   if (known !== undefined) return known ?? undefined;
   const workout =
-    (item.steps.length === 0
+    item.steps.length === 0
       ? null
       : ({
           format: 'ridrs-workout',
@@ -32,7 +32,7 @@ export function chartWorkout(item: Chartable): Workout | undefined {
           sport: item.sport,
           source: { kind: 'provider' },
           steps: item.steps,
-        } satisfies Workout));
+        } satisfies Workout);
   made.set(item, workout);
   return workout ?? undefined;
 }

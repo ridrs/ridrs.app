@@ -2,9 +2,7 @@
   "id": "ui-bridge-pairing",
   "name": "Companion Pairing",
   "version": "0.1.0",
-  "types": [
-    "ui"
-  ],
+  "types": ["ui"],
   "provides": [],
   "requires": [],
   "entry": "index.ts",
@@ -22,13 +20,7 @@
       "subscribe": [],
       "publish": []
     },
-    "state": [
-      "app.language",
-      "bridge.companions",
-      "bridge.pairing"
-    ],
-    "calls": [
-      "bridge.pair"
-    ]
+    "state": ["app.language", "bridge.companions", "bridge.pairing"],
+    "calls": ["bridge.pair"]
   }
 }

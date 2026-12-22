@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { listedOffers, routeOfferSchema } from '@ridrs/contracts';
+import { routeOfferSchema } from '@ridrs/contracts';
+import { listedOffers } from '@ridrs/ride';
 import { describe, expect, it } from 'vitest';
 // The answer of ridrs Scenic for the scenarios, and the test vector of the format, shared with Scenic's own tests.
 import scenic from '../../tests/fixtures/scenic/ride-catalog.json' with { type: 'json' };
-import vector from '../../web/scenic/test/fixtures/ride-catalog/catalog.example.json' with { type: 'json' };
+import vector from '../../web/scenic/test/fixtures/ride-catalog/catalog.example.json' with {
+  type: 'json',
+};
 import { parseCatalog, type RideCatalog } from './catalog.ts';
 import { catalogOffers, routeDownloads, withPictures } from './offers.ts';
 
@@ -27,8 +30,12 @@ describe('catalogOffers', () => {
       distance: 1400,
       ascent: 100,
       duration: 300,
-      thumbnail: expect.stringMatching(/^https:\/\/ridrs\.example\.org\/scenic\/vg\/test-climb\/overlay\/preview\.jpg\?h=[0-9a-f]{12}$/),
-      tile: expect.stringMatching(/^https:\/\/ridrs\.example\.org\/scenic\/vg\/test-climb\/thumbnail\.jpg\?h=[0-9a-f]{12}$/),
+      thumbnail: expect.stringMatching(
+        /^https:\/\/ridrs\.example\.org\/scenic\/vg\/test-climb\/overlay\/preview\.jpg\?h=[0-9a-f]{12}$/,
+      ),
+      tile: expect.stringMatching(
+        /^https:\/\/ridrs\.example\.org\/scenic\/vg\/test-climb\/thumbnail\.jpg\?h=[0-9a-f]{12}$/,
+      ),
       tags: { country: 'France', level: 'Moderate', tour: { name: 'Test Climb', part: 1 } },
       credits: {
         author: 'Test Author',
@@ -42,17 +49,28 @@ describe('catalogOffers', () => {
   });
 
   it("shows the Drôme routes' pictures under the PNG names their packages give them", () => {
-    const offer = catalogOffers(catalogOf(scenic)).find((o) => o.id === 'video-source-scenic/vg-source-1');
-    expect(offer?.thumbnail).toMatch(/\/scenic\/vg\/source-1\/overlay\/FR_Source_Drome_Part_1\.png\?h=/);
+    const offer = catalogOffers(catalogOf(scenic)).find(
+      (o) => o.id === 'video-source-scenic/vg-source-1',
+    );
+    expect(offer?.thumbnail).toMatch(
+      /\/scenic\/vg\/source-1\/overlay\/FR_Source_Drome_Part_1\.png\?h=/,
+    );
   });
 });
 
 describe('pictures made by AI', () => {
   const PICTURES = 'https://ridrs.example.org/scenic/api/images';
-  const generated = { hero: `${PICTURES}/aaaaaaaaaaaaaaaaaaaaaaaa`, tile: `${PICTURES}/cccccccccccccccccccccccc` };
+  const generated = {
+    hero: `${PICTURES}/aaaaaaaaaaaaaaaaaaaaaaaa`,
+    tile: `${PICTURES}/cccccccccccccccccccccccc`,
+  };
   const own = `${PICTURES}/bbbbbbbbbbbbbbbbbbbbbbbb`;
   const offerOf = (route: object) => {
-    const catalog = { ...catalogOf(vector), sources: { youtube: YOUTUBE_SOURCE }, routes: [{ ...YOUTUBE, ...route }] };
+    const catalog = {
+      ...catalogOf(vector),
+      sources: { youtube: YOUTUBE_SOURCE },
+      routes: [{ ...YOUTUBE, ...route }],
+    };
     const [offer] = catalogOffers(catalog as unknown as RideCatalog);
     expect(routeOfferSchema.safeParse(offer).error).toBeUndefined();
     return offer;
@@ -76,7 +94,10 @@ describe('pictures made by AI', () => {
   it('are named only where the offer has them', () => {
     expect(offerOf({ tile: own })).not.toHaveProperty('generated');
     expect(offerOf({ tile: own })).not.toHaveProperty('hero');
-    expect(offerOf({ tile: own, generated: { hero: generated.hero } })).toMatchObject({ tile: own, generated: ['hero'] });
+    expect(offerOf({ tile: own, generated: { hero: generated.hero } })).toMatchObject({
+      tile: own,
+      generated: ['hero'],
+    });
     expect(offerOf({ generated: {} })).not.toHaveProperty('generated');
   });
 
@@ -95,14 +116,21 @@ describe('pictures made by AI', () => {
     expect(without.generated).toEqual(['hero']);
     expect(withPictures(offer, {})).toEqual(offer);
     const plain = offerOf({ tile: own });
-    expect(plain && withPictures(plain, { thumbnail: 'file:a.jpg' })).toMatchObject({ tile: own, thumbnail: 'file:a.jpg' });
+    expect(plain && withPictures(plain, { thumbnail: 'file:a.jpg' })).toMatchObject({
+      tile: own,
+      thumbnail: 'file:a.jpg',
+    });
   });
 });
 
 describe('summit names', () => {
   it('say when they come from OpenStreetMap, which the app then credits', () => {
     const offerOf = (route: object) =>
-      catalogOffers({ ...catalogOf(vector), sources: { youtube: YOUTUBE_SOURCE }, routes: [{ ...YOUTUBE, ...route }] } as unknown as RideCatalog)[0];
+      catalogOffers({
+        ...catalogOf(vector),
+        sources: { youtube: YOUTUBE_SOURCE },
+        routes: [{ ...YOUTUBE, ...route }],
+      } as unknown as RideCatalog)[0];
     expect(offerOf({ climbNames: 'openstreetmap' })).toMatchObject({ climbNames: 'openstreetmap' });
     expect(offerOf({})).not.toHaveProperty('climbNames');
     // A source a newer catalog names and this app does not know must not refuse the route.
@@ -121,16 +149,27 @@ describe('routeDownloads', () => {
       details: {
         url: 'https://cycling.example.org/rlv/XX_Test_Climb.zip',
         etag: '"abc-123"',
-        overlay: [{ path: 'preview.jpg', size: 26, url: expect.stringContaining('/vg/test-climb/overlay/preview.jpg?h=') }],
+        overlay: [
+          {
+            path: 'preview.jpg',
+            size: 26,
+            url: expect.stringContaining('/vg/test-climb/overlay/preview.jpg?h='),
+          },
+        ],
       },
     });
-    expect((route?.details.overlay as { sha256: string }[])[0]?.sha256).toMatch(/^[0-9a-f]{64}$/);
+    expect((route?.details.overlay as { sha256: string }[] | undefined)?.[0]?.sha256).toMatch(
+      /^[0-9a-f]{64}$/,
+    );
   });
 
   it("takes a route's kind from the catalog where it names one", () => {
     const catalog = catalogOf(vector);
     const [first] = catalog.routes;
-    const named = { ...catalog, routes: [{ ...first, download: { ...first?.download, kind: 'other' } }] } as RideCatalog;
+    const named = {
+      ...catalog,
+      routes: [{ ...first, download: { ...first?.download, kind: 'other' } }],
+    } as RideCatalog;
     expect(routeDownloads(named)[0]?.kind).toBe('other');
   });
 
@@ -186,7 +225,11 @@ const YOUTUBE_SOURCE = {
 
 describe('a YouTube video', () => {
   it("is credited to its channel under YouTube's license", () => {
-    const catalog = { ...catalogOf(vector), sources: { youtube: YOUTUBE_SOURCE }, routes: [YOUTUBE] } as unknown as RideCatalog;
+    const catalog = {
+      ...catalogOf(vector),
+      sources: { youtube: YOUTUBE_SOURCE },
+      routes: [YOUTUBE],
+    } as unknown as RideCatalog;
     const [offer] = catalogOffers(catalog);
     expect(routeOfferSchema.safeParse(offer).error).toBeUndefined();
     expect(offer?.credits).toEqual({
@@ -199,7 +242,11 @@ describe('a YouTube video', () => {
 
   it('uses its catalog tile as both card tile and detail thumbnail', () => {
     const tile = 'https://ridrs.example.org/scenic/api/images/bbbbbbbbbbbbbbbbbbbbbbbb';
-    const catalog = { ...catalogOf(vector), sources: { youtube: YOUTUBE_SOURCE }, routes: [{ ...YOUTUBE, tile }] } as unknown as RideCatalog;
+    const catalog = {
+      ...catalogOf(vector),
+      sources: { youtube: YOUTUBE_SOURCE },
+      routes: [{ ...YOUTUBE, tile }],
+    } as unknown as RideCatalog;
     const [offer] = catalogOffers(catalog);
     expect(routeOfferSchema.safeParse(offer).error).toBeUndefined();
     expect(offer?.tile).toBe(tile);
@@ -212,13 +259,17 @@ describe('videos published only for routes (ADR 0176)', () => {
   const routeOnly = catalogOf({ ...vector, routes: [], track_videos: [ride] });
 
   it('joins the routes, marked, and stays so when the cached catalog is read again', () => {
-    expect(routeOnly.routes.map((route) => [route.id, route.onlyInRoutes])).toEqual([['vg-test-climb', true]]);
+    expect(routeOnly.routes.map((route) => [route.id, route.onlyInRoutes])).toEqual([
+      ['vg-test-climb', true],
+    ]);
     expect('track_videos' in routeOnly).toBe(false);
     expect(catalogOf(JSON.parse(JSON.stringify(routeOnly))).routes).toEqual(routeOnly.routes);
   });
 
   it('is downloaded like any video, and its offer says it is offered only for routes', () => {
-    expect(routeDownloads(routeOnly).map((download) => download.id)).toEqual(['video-source-scenic/vg-test-climb']);
+    expect(routeDownloads(routeOnly).map((download) => download.id)).toEqual([
+      'video-source-scenic/vg-test-climb',
+    ]);
     const [offer] = catalogOffers(routeOnly);
     expect(offer?.onlyInRoutes).toBe(true);
     expect(routeOfferSchema.safeParse(offer).error).toBeUndefined();
@@ -226,8 +277,8 @@ describe('videos published only for routes (ADR 0176)', () => {
   });
 
   it('is listed nowhere as a route of its own', () => {
-    expect(listedOffers([...catalogOffers(routeOnly), ...catalogOffers(catalogOf(scenic))])).toHaveLength(
-      catalogOf(scenic).routes.length,
-    );
+    expect(
+      listedOffers([...catalogOffers(routeOnly), ...catalogOffers(catalogOf(scenic))]),
+    ).toHaveLength(catalogOf(scenic).routes.length);
   });
 });

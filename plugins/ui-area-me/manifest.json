@@ -2,24 +2,16 @@
   "id": "ui-area-me",
   "name": "Me Area",
   "version": "0.1.0",
-  "types": [
-    "ui"
-  ],
+  "types": ["ui"],
   "provides": [],
   "requires": [],
   "entry": "index.ts",
-  "persistence": [
-    "user"
-  ],
+  "persistence": ["user"],
   "state": {
-    "watches": [
-      "athlete.profile"
-    ]
+    "watches": ["athlete.profile"]
   },
   "services": {
-    "calls": [
-      "athlete.profile.update"
-    ]
+    "calls": ["athlete.profile.update"]
   },
   "ui": {
     "client": "client/index.tsx",
@@ -47,12 +39,7 @@
       "ftp.detection",
       "training.account"
     ],
-    "calls": [
-      "athlete.profile.update",
-      "ftp.detection-set"
-    ],
-    "uses": [
-      "ui.zone-gauge"
-    ]
+    "calls": ["athlete.profile.update", "ftp.detection-set"],
+    "uses": ["ui.zone-gauge"]
   }
 }

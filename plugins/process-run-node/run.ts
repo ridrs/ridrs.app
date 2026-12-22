@@ -51,7 +51,9 @@ export function nodeProcessRun(files: AppFiles | undefined): ProcessRun {
   const keyed = new Map<string, Running>();
   return {
     async run({ program, args, key }, onLine, signal) {
-      const choices = parsePluginChoices(files ? await files.read(PLUGIN_CHOICES_PATH).catch(() => undefined) : undefined);
+      const choices = parsePluginChoices(
+        files ? await files.read(PLUGIN_CHOICES_PATH).catch(() => undefined) : undefined,
+      );
       if (!grantedPrograms(choices).has(program)) {
         throw new Error(`No installed plugin was granted the program "${program}"`);
       }
@@ -73,7 +75,11 @@ export function nodeProcessRun(files: AppFiles | undefined): ProcessRun {
         };
         child.once('error', (error) => {
           forget();
-          reject((error as NodeJS.ErrnoException).code === 'ENOENT' ? new Error(`The program "${program}" was not found`) : error);
+          reject(
+            (error as NodeJS.ErrnoException).code === 'ENOENT'
+              ? new Error(`The program "${program}" was not found`)
+              : error,
+          );
         });
         child.once('close', (code) => {
           forget();

@@ -11,7 +11,11 @@ function PowerHeartRateRatioWidgetView({ ctx }: { readonly ctx: UiContext }) {
   const text = useMessages(ctx, messages);
   const language = useLanguage(ctx);
   const [reading, setReading] = useState<MetricReading>();
-  useEffect(() => ctx.events.subscribe(metricPowerHeartRateRatioEvent, ({ payload }) => setReading(payload)), [ctx]);
+  useEffect(
+    () =>
+      ctx.events.subscribe(metricPowerHeartRateRatioEvent, ({ payload }) => setReading(payload)),
+    [ctx],
+  );
   const display = describeMetricReading(reading, language);
 
   return (
@@ -29,7 +33,17 @@ function PowerHeartRateRatioWidgetView({ ctx }: { readonly ctx: UiContext }) {
         fontFamily: 'var(--ridrs-font-text)',
       }}
     >
-      <div style={{ fontFamily: 'var(--ridrs-font-mono)', fontSize: 'var(--ridrs-size-label)', letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--ridrs-info)' }}>{text.title}</div>
+      <div
+        style={{
+          fontFamily: 'var(--ridrs-font-mono)',
+          fontSize: 'var(--ridrs-size-label)',
+          letterSpacing: '.12em',
+          textTransform: 'uppercase',
+          color: 'var(--ridrs-info)',
+        }}
+      >
+        {text.title}
+      </div>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
         <span data-testid="value" style={{ fontSize: 44, fontWeight: 500 }}>
           {display.text}

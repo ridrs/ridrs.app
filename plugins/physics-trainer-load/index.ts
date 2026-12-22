@@ -23,7 +23,9 @@ export default definePlugin({
   initialize(ctx) {
     const gears = ctx.temporal.reader(drivetrainVirtualGearCapability);
 
-    const gearAt = (at: number): TrainerLoadSample['virtualGear'] & { factor: number } | undefined => {
+    const gearAt = (
+      at: number,
+    ): (TrainerLoadSample['virtualGear'] & { factor: number }) | undefined => {
       const drivetrain = ctx.capabilities.find(drivetrainVirtualGearCapability);
       const read = gears.valueAt(at);
       if (!drivetrain || read.status !== 'available') {

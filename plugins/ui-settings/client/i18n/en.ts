@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-
 import type { ControllerButton, ControllerCommand, DataSourceStatus } from '@ridrs/contracts';
 
 /** The settings' texts in English (ADR 0072): the shape of every language. */
@@ -61,9 +60,12 @@ export const en = {
       idle: 'Waiting for the trainer.',
       handshaking: 'Connecting to the trainer’s own shifting…',
       ready: 'Waiting for the trainer.',
-      'not-offered': 'This trainer does not offer Zwift shifting: ridrs shifts the gears over FTMS instead.',
-      'no-answer': 'The trainer did not answer the Zwift handshake: ridrs shifts the gears over FTMS instead.',
-      'gears-out-of-range': 'Your bicycle has gears beyond Zwift’s range (0.75 to 5.49): ridrs shifts the gears over FTMS instead.',
+      'not-offered':
+        'This trainer does not offer Zwift shifting: ridrs shifts the gears over FTMS instead.',
+      'no-answer':
+        'The trainer did not answer the Zwift handshake: ridrs shifts the gears over FTMS instead.',
+      'gears-out-of-range':
+        'Your bicycle has gears beyond Zwift’s range (0.75 to 5.49): ridrs shifts the gears over FTMS instead.',
     }[zwift];
   },
   freewheel: 'Virtual freewheel',
@@ -110,7 +112,8 @@ export const en = {
   },
   mediaPlace: {
     title: 'Downloaded media',
-    intro: 'Where ridrs keeps videos and music. All media moves to a new place at once; you can keep using it meanwhile.',
+    intro:
+      'Where ridrs keeps videos and music. All media moves to a new place at once; you can keep using it meanwhile.',
     device: 'On this device',
     folder: 'In your folder',
     choose: 'Choose folder…',
@@ -142,31 +145,71 @@ export const en = {
     notSent: 'Not sent',
   },
   hud: {
-    fields: 'Top centre', positions: ['Left', 'Middle', 'Right'],
-    empty: 'Empty', removeEmpty: 'Remove empty position',
+    fields: 'Top centre',
+    positions: ['Left', 'Middle', 'Right'],
+    empty: 'Empty',
+    removeEmpty: 'Remove empty position',
     swap: 'Select a metric already shown to swap positions.',
-    metrics: { time: 'Time', distance: 'Distance', speed: 'Speed', power: 'Power', heartRate: 'Heart rate',
-      cadence: 'Cadence', gradient: 'Gradient', elevation: 'Elevation', percentFtp: 'Power (% FTP)' },
+    metrics: {
+      time: 'Time',
+      distance: 'Distance',
+      speed: 'Speed',
+      power: 'Power',
+      heartRate: 'Heart rate',
+      cadence: 'Cadence',
+      gradient: 'Gradient',
+      elevation: 'Elevation',
+      percentFtp: 'Power (% FTP)',
+    },
     extended: ['First', 'Second', 'Third', 'Fourth', 'Fifth'],
     preview: 'Select a display here or in the preview. The readings are examples.',
-    edit: (name: string) => `Edit ${name}`, done: 'Done', add: 'Add metric', remove: (name: string) => `Remove ${name}`,
-    route: 'Route', routeDistance: 'Route distance',
-    distances: { 'remaining-total': 'Remaining / total', 'ridden-total': 'Ridden / total',
-      remaining: 'Remaining', ridden: 'Ridden', total: 'Total', hidden: 'Hidden' },
-    auto: 'Auto', min: 'Min', max: 'Max',
-    scale: 'Scale', hint: 'Leave a limit blank for automatic scaling.',
-    invalid: (limit: number, span: number) => `Use whole numbers from 0 to ${limit}, at least ${span} apart.`,
-    ftpMarker: 'Red FTP marker', lthrMarker: 'Red LTHR marker', averageMarker: 'Average marker',
+    edit: (name: string) => `Edit ${name}`,
+    done: 'Done',
+    add: 'Add metric',
+    remove: (name: string) => `Remove ${name}`,
+    route: 'Route',
+    routeDistance: 'Route distance',
+    distances: {
+      'remaining-total': 'Remaining / total',
+      'ridden-total': 'Ridden / total',
+      remaining: 'Remaining',
+      ridden: 'Ridden',
+      total: 'Total',
+      hidden: 'Hidden',
+    },
+    auto: 'Auto',
+    min: 'Min',
+    max: 'Max',
+    scale: 'Scale',
+    hint: 'Leave a limit blank for automatic scaling.',
+    invalid: (limit: number, span: number) =>
+      `Use whole numbers from 0 to ${limit}, at least ${span} apart.`,
+    ftpMarker: 'Red FTP marker',
+    lthrMarker: 'Red LTHR marker',
+    averageMarker: 'Average marker',
     averageHint: 'The average stays visible as a number.',
     ftpDuringIntervals: 'Keep FTP visible during intervals',
-    intervals: 'Workout steps', modes: ['All steps', 'One level', 'Two levels'],
-    details: ['Show each interval separately.', 'Group the innermost repeats and list each outer round separately.',
-      'Group the two innermost levels, each with its own round counter.'],
-    progressRing: 'Step progress ring', countdown: '3-2-1 countdown', reset: 'Reset HUD',
+    intervals: 'Workout steps',
+    modes: ['All steps', 'One level', 'Two levels'],
+    details: [
+      'Show each interval separately.',
+      'Group the innermost repeats and list each outer round separately.',
+      'Group the two innermost levels, each with its own round counter.',
+    ],
+    progressRing: 'Step progress ring',
+    countdown: '3-2-1 countdown',
+    reset: 'Reset HUD',
   },
-  tabs: { hud: 'HUD', general: 'General', connections: 'Data & connections', controller: 'Controller', plugins: 'Plugins' },
+  tabs: {
+    hud: 'HUD',
+    general: 'General',
+    connections: 'Data & connections',
+    controller: 'Controller',
+    plugins: 'Plugins',
+  },
   plugins: {
-    intro: 'The plugins of ridrs and the ones you installed. Drag the ZIP of a plugin onto the window to install it.',
+    intro:
+      'The plugins of ridrs and the ones you installed. Drag the ZIP of a plugin onto the window to install it.',
     bundled: 'part of ridrs',
     installed: 'installed',
     locked: 'stays on',

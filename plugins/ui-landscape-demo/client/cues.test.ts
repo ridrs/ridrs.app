@@ -6,7 +6,10 @@ import { cueAt, TRAINER_TEST_CUES } from './cues.ts';
 describe('cueAt', () => {
   it('tells the instruction of the stretch and the next one within 300 m', () => {
     expect(cueAt(TRAINER_TEST_CUES, 0)).toEqual({ current: 'warmUp', next: undefined });
-    expect(cueAt(TRAINER_TEST_CUES, 400)).toEqual({ current: 'warmUp', next: { cue: 'flat50x17', in: 200 } });
+    expect(cueAt(TRAINER_TEST_CUES, 400)).toEqual({
+      current: 'warmUp',
+      next: { cue: 'flat50x17', in: 200 },
+    });
     expect(cueAt(TRAINER_TEST_CUES, 10_500)).toEqual({ current: 'coast', next: undefined });
   });
 

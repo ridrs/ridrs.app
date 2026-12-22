@@ -33,7 +33,8 @@ function targetText(
   ramp: boolean,
   text: Messages,
 ): string {
-  const form = (from: number, to: number) => (round(from) === round(to) ? `${round(from)}` : `${round(from)}–${round(to)}`);
+  const form = (from: number, to: number) =>
+    round(from) === round(to) ? `${round(from)}` : `${round(from)}–${round(to)}`;
   const mid = (r: { low: number; high: number }) => (r.low + r.high) / 2;
   const [from, to] = ramp ? [mid(start), mid(end)] : [start.low, start.high];
   if (unit === 'watts') return `${form(from, to)} W`;
@@ -53,19 +54,31 @@ export function stepInfos(
   const context = intensityContext(workout, athlete);
   return shapes.map((shape, index) => {
     const segment = timeline.segments[shape.segmentIndex];
-    if (!segment) return { stepId: shape.stepId, title: text.step(index + 1), duration: '', target: '' };
+    if (!segment)
+      return { stepId: shape.stepId, title: text.step(index + 1), duration: '', target: '' };
     const intensity = segmentIntensity(segment, context);
     const title =
-      segment.name ?? (segment.intensity ? text.intensities[segment.intensity] : undefined) ?? text.step(index + 1);
+      segment.name ??
+      (segment.intensity ? text.intensities[segment.intensity] : undefined) ??
+      text.step(index + 1);
     const marker = shape.marker === undefined ? undefined : text.markers[shape.marker];
-    const target = targetText(context.basis, athlete.ftp, intensity.start, intensity.end, intensity.ramp, text);
+    const target = targetText(
+      context.basis,
+      athlete.ftp,
+      intensity.start,
+      intensity.end,
+      intensity.ramp,
+      text,
+    );
     return {
       stepId: shape.stepId,
       title,
       duration: `${durationText(segment.durationSeconds)}${segment.estimated ? ` (${text.durationEstimated})` : ''}`,
       // A power target for an open length keeps its target; the rest has the marker's words only.
       target: marker === undefined ? target : intensity.power ? `${target} · ${marker}` : marker,
-      ...(shape.zone === undefined ? {} : { zone: text.zone(shape.zone, zoneNames[shape.zone - 1]) }),
+      ...(shape.zone === undefined
+        ? {}
+        : { zone: text.zone(shape.zone, zoneNames[shape.zone - 1]) }),
     };
   });
 }

@@ -2,9 +2,7 @@
   "id": "ui-world-video",
   "name": "Video World",
   "version": "0.1.0",
-  "types": [
-    "ui"
-  ],
+  "types": ["ui"],
   "provides": [],
   "requires": [],
   "entry": "index.ts",
@@ -18,22 +16,10 @@
       }
     ],
     "events": {
-      "subscribe": [
-        "activity.state-changed",
-        "physics.state-batch"
-      ],
-      "publish": [
-        "ui.terrain-observed",
-        "ui.position-observed",
-        "activity.world-requested"
-      ]
+      "subscribe": ["activity.state-changed", "physics.state-batch"],
+      "publish": ["ui.terrain-observed", "ui.position-observed", "activity.world-requested"]
     },
-    "state": [
-      "app.language",
-      "route.offer",
-      "world.video-view",
-      "route.junctions"
-    ],
+    "state": ["app.language", "route.offer", "world.video-view", "route.junctions"],
     "calls": [
       "world.video-view.open",
       "world.video-view.samples",

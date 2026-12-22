@@ -39,7 +39,8 @@ interface Peeked {
 /** Dispatched on the window by Rust when a drag session over it ends (ADR 0093). */
 const DRAG_ENDED = 'ridrs:drag-ended';
 
-const carriesFiles = (event: Event) => [...((event as DragEvent).dataTransfer?.types ?? [])].includes('Files');
+const carriesFiles = (event: Event) =>
+  [...((event as DragEvent).dataTransfer?.types ?? [])].includes('Files');
 
 /**
  * Watches the drags of files over `target` (the window) and tells `data.drop` of them. The page
@@ -75,7 +76,11 @@ export function watchDrags(
     if (peeked.entries) {
       const entries: PeekedEntry[] = [];
       for (const { name, size, readable, stored } of peeked.entries) {
-        entries.push(readable ? { name, size, stored, bytes: await read(token, name) } : { name, size, stored });
+        entries.push(
+          readable
+            ? { name, size, stored, bytes: await read(token, name) }
+            : { name, size, stored },
+        );
       }
       return { entries };
     }
@@ -88,7 +93,11 @@ export function watchDrags(
     size,
     peek: () => peek(token),
     copyTo: (path, onProgress) =>
-      invoke<void>('media_pick_copy', { token, target: assertAppFilePath(path), onProgress: channel(onProgress) }),
+      invoke<void>('media_pick_copy', {
+        token,
+        target: assertAppFilePath(path),
+        onProgress: channel(onProgress),
+      }),
     extractTo: (directory, onProgress) =>
       invoke<void>('media_pick_extract', {
         token,
@@ -104,7 +113,12 @@ export function watchDrags(
    */
   const sync = async (dropped = false): Promise<DroppedFile[]> => {
     const dragged = await invoke<Dragged[]>('media_drop_files', { dropped });
-    files = new Map(dragged.map((file) => [`drop-${file.token}`, files.get(`drop-${file.token}`) ?? fileOf(file)]));
+    files = new Map(
+      dragged.map((file) => [
+        `drop-${file.token}`,
+        files.get(`drop-${file.token}`) ?? fileOf(file),
+      ]),
+    );
     return [...files.values()];
   };
 

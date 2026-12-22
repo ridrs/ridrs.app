@@ -34,9 +34,14 @@ export interface DropServices {
   /** With `move`, the provider removes the dragged file once its route is imported. */
   importRoute(provider: string, file: string, move: boolean): Promise<void>;
   /** Saves a workout with its original; `false` when the library refused it. */
-  saveWorkout(workout: Workout, original: { readonly fileName: string; readonly data: string }): Promise<boolean>;
+  saveWorkout(
+    workout: Workout,
+    original: { readonly fileName: string; readonly data: string },
+  ): Promise<boolean>;
   /** What a ZIP with a plugin's manifest would install (ADR 0106); none without a plugin manager. */
-  previewPlugin?(file: string): Promise<{ ok: true; plugin: PluginPreview } | { ok: false; reason: string }>;
+  previewPlugin?(
+    file: string,
+  ): Promise<{ ok: true; plugin: PluginPreview } | { ok: false; reason: string }>;
   /** Installs the plugin of a dragged ZIP; with `move`, the file leaves where it lay. */
   installPlugin?(file: string, move: boolean): Promise<void>;
   /** When the file is read, as an ISO time: the workouts' `importedAt`. */
@@ -163,7 +168,11 @@ export class FileDrops {
     if (drag !== this.drag || !this.files) return;
     const known = this.services.knownWorkouts();
     const taken = new Set(known.map((workout) => workout.id));
-    const seen = new Set(known.flatMap((workout) => (workout.originalHash ? [`${workout.originalHash}|${workout.name}`] : [])));
+    const seen = new Set(
+      known.flatMap((workout) =>
+        workout.originalHash ? [`${workout.originalHash}|${workout.name}`] : [],
+      ),
+    );
     let saved = 0;
     let skipped = 0;
     let routes = 0;
@@ -199,7 +208,11 @@ export class FileDrops {
           seen.add(signature);
           const id = chooseWorkoutId(found.workout.id, found.hash, taken, false);
           taken.add(id);
-          const workout = { ...found.workout, id, source: { ...found.workout.source, originalHash: found.hash } };
+          const workout = {
+            ...found.workout,
+            id,
+            source: { ...found.workout.source, originalHash: found.hash },
+          };
           const ok = await this.services
             .saveWorkout(workout, { fileName: found.fileName, data: toBase64(found.bytes) })
             .catch((error: unknown) => {
@@ -236,7 +249,8 @@ export class FileDrops {
   private snapshot(): FileDrop['files'] {
     const seen = new Set<string>();
     return (this.files ?? []).map(({ file, verdict, found }) => {
-      if (verdict.kind !== 'workouts') return { id: file.id, name: file.name, size: file.size, verdict };
+      if (verdict.kind !== 'workouts')
+        return { id: file.id, name: file.name, size: file.size, verdict };
       const workouts = verdict.workouts.map((shown, index) => {
         const analysis = found[index];
         const signature = analysis ? `${analysis.hash}|${analysis.workout.name}` : undefined;
@@ -255,26 +269,41 @@ export class FileDrops {
   }
 
   /** What a file is: a video route, workouts, or nothing ridrs can import. */
-  private async recognise(file: DroppedFile): Promise<{ verdict: DroppedFileVerdict['verdict']; found: Found[] }> {
+  private async recognise(
+    file: DroppedFile,
+  ): Promise<{ verdict: DroppedFileVerdict['verdict']; found: Found[] }> {
     const peek = await file.peek();
     const cannot = `ridrs cannot import ${file.name}`;
     // A ZIP with a manifest at its top is a plugin (ADR 0106), or nothing ridrs can add.
-    if (peek.entries?.some((entry) => entry.name === 'manifest.json') && this.services.previewPlugin) {
+    if (
+      peek.entries?.some((entry) => entry.name === 'manifest.json') &&
+      this.services.previewPlugin
+    ) {
       const answer = await this.services.previewPlugin(file.id);
-      return { verdict: answer.ok ? { kind: 'plugin', plugin: answer.plugin } : refused(answer.reason), found: [] };
+      return {
+        verdict: answer.ok ? { kind: 'plugin', plugin: answer.plugin } : refused(answer.reason),
+        found: [],
+      };
     }
     if (peek.entries) {
       let reason: string | undefined;
       for (const provider of this.services.routeProviders()) {
         const answer = await this.services.preview(provider, file.id);
-        if (answer.ok) return { verdict: { kind: 'route', provider, preview: answer.preview }, found: [] };
+        if (answer.ok)
+          return { verdict: { kind: 'route', provider, preview: answer.preview }, found: [] };
         reason ??= answer.reason;
       }
-      if (extensionOf(file.name) === 'ride') return { verdict: refused(reason ?? cannot), found: [] };
+      if (extensionOf(file.name) === 'ride')
+        return { verdict: refused(reason ?? cannot), found: [] };
       const analyses: WorkoutAnalysis[] = [];
       for (const entry of peek.entries) {
         if (!entry.bytes || !WORKOUT_ENTRY.test(entry.name)) continue;
-        analyses.push(...(await analyseWorkoutEntry({ fileName: entry.name, bytes: entry.bytes }, this.services.now())));
+        analyses.push(
+          ...(await analyseWorkoutEntry(
+            { fileName: entry.name, bytes: entry.bytes },
+            this.services.now(),
+          )),
+        );
       }
       return this.workoutsOf(analyses, reason ?? cannot);
     }
@@ -283,13 +312,17 @@ export class FileDrops {
       let reason: string | undefined;
       for (const provider of this.services.routeProviders()) {
         const answer = await this.services.preview(provider, file.id);
-        if (answer.ok) return { verdict: { kind: 'route', provider, preview: answer.preview }, found: [] };
+        if (answer.ok)
+          return { verdict: { kind: 'route', provider, preview: answer.preview }, found: [] };
         if (answer.reason !== 'The file is no ZIP package') reason ??= answer.reason;
       }
       return { verdict: refused(reason ?? cannot), found: [] };
     }
     if (!peek.bytes) return { verdict: refused(cannot), found: [] };
-    return this.workoutsOf(await analyseWorkoutFile({ fileName: file.name, bytes: peek.bytes }, this.services.now()), cannot);
+    return this.workoutsOf(
+      await analyseWorkoutFile({ fileName: file.name, bytes: peek.bytes }, this.services.now()),
+      cannot,
+    );
   }
 
   private workoutsOf(
@@ -299,14 +332,20 @@ export class FileDrops {
     const found = analyses.filter((analysis): analysis is Found => analysis.kind === 'workout');
     if (found.length === 0) return { verdict: refused(reason), found };
     const known = new Set(
-      this.services.knownWorkouts().flatMap((workout) => (workout.originalHash ? [`${workout.originalHash}|${workout.name}`] : [])),
+      this.services
+        .knownWorkouts()
+        .flatMap((workout) =>
+          workout.originalHash ? [`${workout.originalHash}|${workout.name}`] : [],
+        ),
     );
     return {
       verdict: {
         kind: 'workouts',
         workouts: found.map((analysis) => ({
           workout: analysis.workout,
-          state: known.has(`${analysis.hash}|${analysis.workout.name}`) ? 'duplicate' : analysis.state,
+          state: known.has(`${analysis.hash}|${analysis.workout.name}`)
+            ? 'duplicate'
+            : analysis.state,
         })),
       },
       found,

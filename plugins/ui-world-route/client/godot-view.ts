@@ -49,7 +49,8 @@ export class GodotLink {
     } else if (view.state === 'idle') {
       if (!this.started && !this.disposed) this.start();
       // Stopped by someone else after it started: the road is not drawn any more.
-      this.shown = this.started && this.shown.kind === 'shown' ? { kind: 'missing' } : { kind: 'starting' };
+      this.shown =
+        this.started && this.shown.kind === 'shown' ? { kind: 'missing' } : { kind: 'starting' };
     } else if (view.state === 'starting') {
       this.shown = { kind: 'starting' };
     } else if (view.state === 'shown') {
@@ -68,10 +69,12 @@ export class GodotLink {
   private start(): void {
     this.started = true;
     const { route, terrain } = this.files;
-    void this.port.start({ scene: 'route', files: { route, ...(terrain ? { terrain } : {}) } }).catch((error: unknown) => {
-      this.shown = { kind: 'failed', reason: String(error) };
-      this.failed(error);
-    });
+    void this.port
+      .start({ scene: 'route', files: { route, ...(terrain ? { terrain } : {}) } })
+      .catch((error: unknown) => {
+        this.shown = { kind: 'failed', reason: String(error) };
+        this.failed(error);
+      });
   }
 
   /**
@@ -87,7 +90,11 @@ export class GodotLink {
     if (!this.drawing || this.disposed || to < from) return undefined;
     const table = buildTimetable(distanceAt, from, to, GODOT_STEP_MS);
     const sent: GodotViewTimetable = {
-      segments: table.segments.map(({ from: at, time, rate }) => ({ from: at, distance: time, rate })),
+      segments: table.segments.map(({ from: at, time, rate }) => ({
+        from: at,
+        distance: time,
+        rate,
+      })),
       to: table.to,
       frame,
     };

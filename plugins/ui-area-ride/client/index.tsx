@@ -3,30 +3,33 @@
 import {
   activityStartRequestedEvent,
   DEFAULT_PROVIDER,
-  trainingHistoryRoutesService,
-  trainingHistoryState,
-  offlineRoutes,
-  routeStreamInfo,
+  DRAG_ROUTE,
   type RouteDownloadOption,
   type RouteImport,
   type RouteOffer,
-  cardPicture,
   routeCancelService,
   routeFetchService,
-  type StreamStart,
-  streamStart,
-  streamStartState,
   routeImportService,
   routeImportState,
   routeOfferState,
   routeProfileCapability,
   routeRemoveService,
-  type VideoRefinement,
-  videoRefineService,
-  videoRefinementState,
-  DRAG_ROUTE,
   setDragged,
+  trainingHistoryRoutesService,
+  trainingHistoryState,
+  type VideoRefinement,
+  videoRefinementState,
+  videoRefineService,
 } from '@ridrs/contracts';
+import { cardPicture } from '@ridrs/presentation';
+import {
+  offlineRoutes,
+  routeEstimator,
+  routeStreamInfo,
+  type StreamStart,
+  streamStart,
+  streamStartState,
+} from '@ridrs/ride';
 import {
   AreaPage,
   Badge,
@@ -39,15 +42,33 @@ import {
   reactComponent,
   Toggle,
   useBack,
+  useBriefing,
   userDocument,
 } from '@ridrs/ui-preview';
 import type { UiCapabilityHandle, UiContext } from '@ridrs/ui-sdk';
-import { type DownloadChoice as Choice, type RouteDownload, routeDownload, AreaSearch, areaMessages, courses, findTraining, useAreaSearch, type AreaFilters, type Course } from '@ridrs/ui-selection';
-import { routeEstimator } from '@ridrs/ride';
-import { useAthleteProfile, useLanguage, useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
-import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useAthleteProfile, useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
+import {
+  type AreaFilters,
+  AreaSearch,
+  areaMessages,
+  type DownloadChoice as Choice,
+  type Course,
+  courses,
+  findTraining,
+  type RouteDownload,
+  routeDownload,
+  useAreaSearch,
+} from '@ridrs/ui-selection';
+import {
+  type CSSProperties,
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { z } from 'zod';
-import { openBriefing } from './briefing.ts';
 import { type Messages, messages } from './i18n/index.ts';
 import {
   climbCategory,
@@ -82,7 +103,8 @@ const DURATION = new URL('./assets/icons/clock.svg', import.meta.url).href;
 const IMPORT = new URL('./assets/icons/upload.svg', import.meta.url).href;
 
 /** The icon of what a route is: a video, a GPX route (its line) or a world's route (a mountain). */
-const kindIcon = (offer: RouteOffer) => (offer.kind === 'video' ? VIDEO : offer.kind === 'route' ? DISTANCE : MOUNTAIN);
+const kindIcon = (offer: RouteOffer) =>
+  offer.kind === 'video' ? VIDEO : offer.kind === 'route' ? DISTANCE : MOUNTAIN;
 
 /**
  * What the rider changed in this area, kept at once (ADR 0059). Not strict: documents kept before
@@ -93,11 +115,10 @@ const useRide = userDocument(
   {
     name: 'preview',
     version: 1,
-    schema: z
-      .object({
-        favourites: z.array(z.string()),
-        filters: z.array(z.enum(FILTERS)),
-      })
+    schema: z.object({
+      favourites: z.array(z.string()),
+      filters: z.array(z.enum(FILTERS)),
+    }),
   },
   { favourites: [], filters: [] },
 );
@@ -106,7 +127,8 @@ const useRide = userDocument(
 function useOffers(ctx: UiContext): readonly RouteOffer[] {
   const [offers, setOffers] = useState<readonly RouteOffer[]>([]);
   useEffect(
-    () => ctx.state.watch(routeOfferState, ({ entries }) => setOffers(orderOffers(entries.values()))),
+    () =>
+      ctx.state.watch(routeOfferState, ({ entries }) => setOffers(orderOffers(entries.values()))),
     [ctx],
   );
   return offers;
@@ -115,7 +137,10 @@ function useOffers(ctx: UiContext): readonly RouteOffer[] {
 /** The providers that import routes of their own (`route.import`), by their key. */
 function useImporters(ctx: UiContext): ReadonlyMap<string, RouteImport> {
   const [importers, setImporters] = useState<ReadonlyMap<string, RouteImport>>(new Map());
-  useEffect(() => ctx.state.watch(routeImportState, ({ entries }) => setImporters(new Map(entries))), [ctx]);
+  useEffect(
+    () => ctx.state.watch(routeImportState, ({ entries }) => setImporters(new Map(entries))),
+    [ctx],
+  );
   return importers;
 }
 
@@ -204,7 +229,15 @@ const CATEGORY_BADGE = {
   flex: 'none',
 } as const;
 
-function FavouriteToggle({ ctx, offer, label }: { readonly ctx: UiContext; readonly offer: RouteOffer; readonly label?: string }) {
+function FavouriteToggle({
+  ctx,
+  offer,
+  label,
+}: {
+  readonly ctx: UiContext;
+  readonly offer: RouteOffer;
+  readonly label?: string;
+}) {
   const text = useMessages(ctx, messages);
   const [state, change] = useRide(ctx);
   const favourite = state.favourites.includes(offer.id);
@@ -216,12 +249,18 @@ function FavouriteToggle({ ctx, offer, label }: { readonly ctx: UiContext; reado
       onChange={(on) =>
         change((s) => ({
           ...s,
-          favourites: on ? [...s.favourites, offer.id] : s.favourites.filter((id) => id !== offer.id),
+          favourites: on
+            ? [...s.favourites, offer.id]
+            : s.favourites.filter((id) => id !== offer.id),
         }))
       }
     >
       {/* A favourite's star is filled; the toggle's look stays the same, so it never looks focused. */}
-      <span className="pv-glyph" aria-hidden="true" style={iconStyle(favourite ? STAR_FILLED : STAR)} />
+      <span
+        className="pv-glyph"
+        aria-hidden="true"
+        style={iconStyle(favourite ? STAR_FILLED : STAR)}
+      />
       {label}
     </Toggle>
   );
@@ -237,7 +276,9 @@ function downloadState(offer: RouteOffer, text: Messages): string | undefined {
       if (offer.stream) return text.connecting;
       return text.downloading(Math.floor((availability.received / availability.size) * 100));
     case 'failed':
-      return offer.stream ? [text.streamFailed, availability.reason].join(' · ') : text.failedBecause(availability.reason);
+      return offer.stream
+        ? [text.streamFailed, availability.reason].join(' · ')
+        : text.failedBecause(availability.reason);
     case 'importing':
       if (offer.stream) return text.connecting;
       return availability.progress === undefined
@@ -252,7 +293,10 @@ function downloadState(offer: RouteOffer, text: Messages): string | undefined {
  * How far a downloaded route's in-between frames are (ADR 0110): none while there is nothing to
  * say, such as on a device that cannot compute them or a route that needs none.
  */
-function refinementState(refinement: VideoRefinement | undefined, text: Messages): string | undefined {
+function refinementState(
+  refinement: VideoRefinement | undefined,
+  text: Messages,
+): string | undefined {
   switch (refinement?.status) {
     case 'waiting':
       return text.refinementWaiting;
@@ -275,7 +319,10 @@ const CANCELLED = 'The refinement was cancelled';
 /** The refinement of the route `id`, as `video-refine` says it (app state `video.refinement`). */
 function useRefinement(ctx: UiContext, id: string): VideoRefinement | undefined {
   const [refinement, setRefinement] = useState<VideoRefinement>();
-  useEffect(() => ctx.state.watch(videoRefinementState, ({ entries }) => setRefinement(entries.get(id))), [ctx, id]);
+  useEffect(
+    () => ctx.state.watch(videoRefinementState, ({ entries }) => setRefinement(entries.get(id))),
+    [ctx, id],
+  );
   return refinement;
 }
 
@@ -290,7 +337,12 @@ const facts = (offer: RouteOffer, text: Messages): CardFact[] =>
         { icon: DISTANCE, text: formatDistance(offer, text) },
         { icon: ASCENT, text: formatAscent(offer, text) },
         ...(offer.videos
-          ? [{ icon: VIDEO, text: text.videosAlong(offer.videos.count, Math.round(offer.videos.share * 100)) }]
+          ? [
+              {
+                icon: VIDEO,
+                text: text.videosAlong(offer.videos.count, Math.round(offer.videos.share * 100)),
+              },
+            ]
           : []),
       ];
 
@@ -302,20 +354,28 @@ const facts = (offer: RouteOffer, text: Messages): CardFact[] =>
 function DownloadBadge({ offer, text }: { readonly offer: RouteOffer; readonly text: Messages }) {
   const { availability } = offer;
   if (offer.stream && availability.state !== 'ready') {
-    return availability.state === 'failed' ? <Badge tone="warn">{text.streamFailed}</Badge> : <Badge tone="busy">{text.connecting}</Badge>;
+    return availability.state === 'failed' ? (
+      <Badge tone="warn">{text.streamFailed}</Badge>
+    ) : (
+      <Badge tone="busy">{text.connecting}</Badge>
+    );
   }
   switch (availability.state) {
     case 'fetchable':
       return null;
     case 'fetching':
-      return <Badge tone="busy">{Math.floor((availability.received / availability.size) * 100)} %</Badge>;
+      return (
+        <Badge tone="busy">{Math.floor((availability.received / availability.size) * 100)} %</Badge>
+      );
     case 'failed':
       return <Badge tone="warn">{text.failed}</Badge>;
     case 'importing':
       // How far it is, as a download says it, once the import started copying.
       return (
         <Badge tone="busy" label={text.importing}>
-          {availability.progress === undefined ? text.importing : `${Math.floor(availability.progress * 100)} %`}
+          {availability.progress === undefined
+            ? text.importing
+            : `${Math.floor(availability.progress * 100)} %`}
         </Badge>
       );
     case 'ready':
@@ -398,9 +458,17 @@ function QualityDialog({
             {text.readingQualities}
           </p>
         ) : null}
-        {choice.phase === 'failed' ? <p role="alert">{text.qualitiesFailed(choice.reason)}</p> : null}
+        {choice.phase === 'failed' ? (
+          <p role="alert">{text.qualitiesFailed(choice.reason)}</p>
+        ) : null}
         {choice.phase === 'choosing' ? (
-          <div className="pv-row" role="group" aria-label={text.qualities} aria-describedby="ride-quality-note" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
+          <div
+            className="pv-row"
+            role="group"
+            aria-label={text.qualities}
+            aria-describedby="ride-quality-note"
+            style={{ flexDirection: 'column', alignItems: 'stretch' }}
+          >
             {options.map((option) => (
               <button
                 key={option.id}
@@ -414,7 +482,9 @@ function QualityDialog({
                 }}
               >
                 {qualityName(option, text)}
-                {option.size ? <span className="pv-muted"> · {formatSize(option.size, text)}</span> : null}
+                {option.size ? (
+                  <span className="pv-muted"> · {formatSize(option.size, text)}</span>
+                ) : null}
               </button>
             ))}
           </div>
@@ -431,7 +501,12 @@ function QualityDialog({
               {text.tryAgain}
             </button>
           ) : null}
-          <button ref={choice.phase === 'reading' ? first : undefined} type="button" className="pv-button" onClick={onCancel}>
+          <button
+            ref={choice.phase === 'reading' ? first : undefined}
+            type="button"
+            className="pv-button"
+            onClick={onCancel}
+          >
             {text.cancel}
           </button>
         </div>
@@ -463,7 +538,8 @@ function DownloadTool({
     run().catch((error: unknown) => setRefusal(reasonOf(error)));
   };
   // A route on this device, or one being imported, has nothing to download.
-  if (availability.state === 'ready' || availability.state === 'importing') return <DownloadBadge offer={offer} text={text} />;
+  if (availability.state === 'ready' || availability.state === 'importing')
+    return <DownloadBadge offer={offer} text={text} />;
   const fetching = availability.state === 'fetching';
   return (
     <>
@@ -473,10 +549,16 @@ function DownloadTool({
         className="pv-icon"
         aria-label={fetching ? text.cancelDownloadOf(offer.title) : text.downloadOf(offer.title)}
         onClick={() =>
-          call(() => (fetching ? ctx.call(routeCancelService, { key: offer.id }) : onDownload(offer)))
+          call(() =>
+            fetching ? ctx.call(routeCancelService, { key: offer.id }) : onDownload(offer),
+          )
         }
       >
-        <span className="pv-glyph" aria-hidden="true" style={iconStyle(fetching ? CANCEL : DOWNLOAD)} />
+        <span
+          className="pv-glyph"
+          aria-hidden="true"
+          style={iconStyle(fetching ? CANCEL : DOWNLOAD)}
+        />
       </button>
     </>
   );
@@ -503,15 +585,17 @@ function RouteCard({
   const search = useMessages(ctx, areaMessages);
   const country = offer.tags.country;
   const availability = offline ? search.offline : search.online;
-  const details = match ? [
-    ...facts(offer, text).slice(0, 2),
-    country && (search.countries[country] ?? country),
-    match.seconds ? `≈ ${Math.ceil(match.seconds / 60)} min` : undefined,
-    match.estimate.watts ? `${match.estimate.watts} W` : undefined,
-    match.video
-      ? { icon: VIDEO, text: `${match.video} % ${search.video} · ${availability}` }
-      : availability,
-  ] : facts(offer, text);
+  const details = match
+    ? [
+        ...facts(offer, text).slice(0, 2),
+        country && (search.countries[country] ?? country),
+        match.seconds ? `≈ ${Math.ceil(match.seconds / 60)} min` : undefined,
+        match.estimate.watts ? `${match.estimate.watts} W` : undefined,
+        match.video
+          ? { icon: VIDEO, text: `${match.video} % ${search.video} · ${availability}` }
+          : availability,
+      ]
+    : facts(offer, text);
   // A card loads the small picture: it decodes quicker than the full one of the details.
   const { image, generated } = cardPicture(offer);
   return (
@@ -526,8 +610,14 @@ function RouteCard({
       tools={
         <>
           {offer.availability.state === 'ready' && !offline ? (
-            <Badge tone="busy">{offer.stream?.saving === undefined ? text.online : text.downloading(Math.floor(offer.stream.saving * 100))}</Badge>
-          ) : <DownloadTool ctx={ctx} offer={offer} onDownload={onDownload} />}
+            <Badge tone="busy">
+              {offer.stream?.saving === undefined
+                ? text.online
+                : text.downloading(Math.floor(offer.stream.saving * 100))}
+            </Badge>
+          ) : (
+            <DownloadTool ctx={ctx} offer={offer} onDownload={onDownload} />
+          )}
           <FavouriteToggle ctx={ctx} offer={offer} />
         </>
       }
@@ -535,7 +625,11 @@ function RouteCard({
       // The route can be the next ride's (ADR 0096): dragged onto it in the menu.
       onDragStart={(event) => {
         event.dataTransfer?.setData('text/plain', offer.title);
-        setDragged(event.dataTransfer, DRAG_ROUTE, { offer: offer.id, world: offer.world, title: offer.title });
+        setDragged(event.dataTransfer, DRAG_ROUTE, {
+          offer: offer.id,
+          world: offer.world,
+          title: offer.title,
+        });
         if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copy';
       }}
     />
@@ -562,7 +656,9 @@ function ImportCard({
   const importing = state.state === 'importing';
   const start = () => {
     setRefusal(undefined);
-    ctx.call(routeImportService, { key: provider }).catch((error: unknown) => setRefusal(reasonOf(error)));
+    ctx
+      .call(routeImportService, { key: provider })
+      .catch((error: unknown) => setRefusal(reasonOf(error)));
   };
   const failure = refusal ?? (state.state === 'failed' ? state.reason : undefined);
   // A provider of routes ridden by their GPX imports a GPX file, the others a video package.
@@ -574,7 +670,13 @@ function ImportCard({
       classifier={text.importKind}
       icon={IMPORT}
       title={title}
-      details={[failure ? text.importFailedBecause(failure) : gpx ? text.importRouteAbout : text.importAbout]}
+      details={[
+        failure
+          ? text.importFailedBecause(failure)
+          : gpx
+            ? text.importRouteAbout
+            : text.importAbout,
+      ]}
       tools={failure ? <Badge tone="warn">{text.importFailed}</Badge> : null}
       onOpen={importing ? undefined : start}
     />
@@ -582,11 +684,23 @@ function ImportCard({
 }
 
 /** One of the route's numbers in the details: a small label with its icon over a large figure. */
-function Stat({ icon, label, value }: { readonly icon: string; readonly label: string; readonly value: string }) {
+function Stat({
+  icon,
+  label,
+  value,
+}: {
+  readonly icon: string;
+  readonly label: string;
+  readonly value: string;
+}) {
   return (
     <div style={STAT}>
       <dt style={STAT_LABEL}>
-        <span className="pv-glyph" aria-hidden="true" style={{ ...iconStyle(icon), width: 14, height: 14 }} />
+        <span
+          className="pv-glyph"
+          aria-hidden="true"
+          style={{ ...iconStyle(icon), width: 14, height: 14 }}
+        />
         {label}
       </dt>
       <dd style={STAT_VALUE}>{value}</dd>
@@ -644,8 +758,11 @@ function RouteDetails({
   };
   // Go opens the briefing immediately. Only hosts without a briefing go straight into a ride.
   const streams =
-    offer.streamable === true && (fetchable || (availability.state === 'ready' && videos?.loadable === true));
-  const opening = offer.stream !== undefined && (availability.state === 'fetching' || availability.state === 'importing');
+    offer.streamable === true &&
+    (fetchable || (availability.state === 'ready' && videos?.loadable === true));
+  const opening =
+    offer.stream !== undefined &&
+    (availability.state === 'fetching' || availability.state === 'importing');
   const [streaming, setStreaming] = useState<StreamStart>();
   const streamState = streaming ? streamStartState(offer.id, streaming, offers) : undefined;
   const start = () => ctx.events.publish(activityStartRequestedEvent, { world: offer.world });
@@ -654,12 +771,8 @@ function RouteDetails({
     if (streamState === 'ready') start();
     if (streamState !== undefined && streamState !== 'waiting') setStreaming(undefined);
   }, [streamState]);
-  const goOn = () => {
-    if (streaming) return;
-    if (!openBriefing(ctx, { world: offer.world })) {
-      if (!streams && !opening) return start();
-      setStreaming(streamStart(offer, offers));
-    }
+  const briefing = useBriefing(ctx);
+  const startStream = () => {
     if (!streams) return;
     call(() =>
       ctx.call(routeFetchService, { key: offer.id, stream: true }).catch((error: unknown) => {
@@ -668,14 +781,32 @@ function RouteDetails({
       }),
     );
   };
+  const goOn = () => {
+    if (streaming) return;
+    if (briefing.available) {
+      void briefing.open({ world: offer.world }, startStream);
+      return;
+    }
+    if (!streams && !opening) return start();
+    setStreaming(streamStart(offer, offers));
+    startStream();
+  };
   const refinement = useRefinement(ctx, offer.id);
   const { cached, saving, saveFailed, unavailable } = routeStreamInfo(offer, offers);
-  const state = refusal ?? (saveFailed ? text.failedBecause(saveFailed) : undefined) ?? downloadState(offer, text) ?? refinementState(refinement, text);
+  const state =
+    refusal ??
+    (saveFailed ? text.failedBecause(saveFailed) : undefined) ??
+    downloadState(offer, text) ??
+    refinementState(refinement, text);
   const refining = refinement?.status === 'waiting' || refinement?.status === 'refining';
   const refinable =
-    (refinement?.status === 'skipped' && refinement.reason === CANCELLED) || refinement?.status === 'failed';
+    (refinement?.status === 'skipped' && refinement.reason === CANCELLED) ||
+    refinement?.status === 'failed';
   const { seconds, watts } = routeEstimator(useAthleteProfile(ctx))(offer);
-  const duration = seconds === undefined ? undefined : [formatDuration(seconds, text), watts && `${watts} W`].filter(Boolean).join(' · ');
+  const duration =
+    seconds === undefined
+      ? undefined
+      : [formatDuration(seconds, text), watts && `${watts} W`].filter(Boolean).join(' · ');
   const level = offer.tags.level;
   return (
     <DetailPage
@@ -685,7 +816,11 @@ function RouteDetails({
       hero={
         <>
           <span style={KICKER}>
-            <span className="pv-glyph" aria-hidden="true" style={{ ...iconStyle(kindIcon(offer)), width: 15, height: 15 }} />
+            <span
+              className="pv-glyph"
+              aria-hidden="true"
+              style={{ ...iconStyle(kindIcon(offer)), width: 15, height: 15 }}
+            />
             {describeRoute(offer, text)}
           </span>
           <h2>{offer.title}</h2>
@@ -702,98 +837,122 @@ function RouteDetails({
           <Stat icon={DISTANCE} label={text.distance} value={formatDistance(offer, text)} />
           <Stat icon={ASCENT} label={text.climb} value={formatAscent(offer, text)} />
           {duration ? <Stat icon={DURATION} label={text.duration} value={duration} /> : null}
-          {level ? <Stat icon={MOUNTAIN} label={text.level} value={text.levels[level] ?? level} /> : null}
+          {level ? (
+            <Stat icon={MOUNTAIN} label={text.level} value={text.levels[level] ?? level} />
+          ) : null}
         </dl>
         {choosing ? null : (
-        <div className="pv-row">
-          {availability.state === 'ready' || streams || opening || streaming ? (
-            <button
-              ref={availability.state === 'fetching' && !opening ? undefined : first}
-              type="button"
-              className="pv-button pv-primary"
-              aria-busy={streaming ? true : undefined}
-              onClick={goOn}
-            >
-              <span className="pv-glyph" aria-hidden="true" style={iconStyle(BIKE)} />
-              {text.go}
-            </button>
-          ) : null}
-          {fetchable && offer.kind === 'video' && offer.streamable ? (
-            <button type="button" className="pv-button" onClick={() => call(() => ctx.call(routeFetchService, { key: offer.id }))}>
-              {text.offline}
-            </button>
-          ) : null}
-          {fetchable ? (
-            <button
-              ref={streams ? undefined : first}
-              type="button"
-              className={streams ? 'pv-button' : 'pv-button pv-primary'}
-              onClick={() => call(() => onDownload(offer))}
-            >
-              <span className="pv-glyph" aria-hidden="true" style={iconStyle(DOWNLOAD)} />
-              {text.download}
-            </button>
-          ) : null}
-          {availability.state === 'fetching' && !opening ? (
-            <button
-              ref={first}
-              type="button"
-              className="pv-button"
-              onClick={() => call(() => ctx.call(routeCancelService, { key: offer.id }))}
-            >
-              <span className="pv-glyph" aria-hidden="true" style={iconStyle(CANCEL)} />
-              {text.cancelDownload}
-            </button>
-          ) : null}
-          {availability.state === 'ready' && (videos?.loadable || availability.streamed || (videos?.streamed ?? 0) > 0) ? (
-            <button
-              type="button"
-              className="pv-button"
-              disabled={saving !== undefined}
-              onClick={() => call(() => ctx.call(routeFetchService, { key: offer.id }))}
-            >
-              <span className="pv-glyph" aria-hidden="true" style={iconStyle(DOWNLOAD)} />
-              {saving !== undefined ? text.downloading(Math.floor(saving * 100)) : availability.streamed || videos?.streamed ? text.offline : text.loadVideos}
-            </button>
-          ) : null}
-          <FavouriteToggle ctx={ctx} offer={offer} label={text.favourite} />
-          {availability.state === 'ready' && refining ? (
-            <button
-              type="button"
-              className="pv-button"
-              onClick={() => call(() => ctx.call(videoRefineService, { key: offer.id, action: 'cancel' }))}
-            >
-              {text.cancelRefinement}
-            </button>
-          ) : null}
-          {availability.state === 'ready' && refinable ? (
-            <button
-              type="button"
-              className="pv-button"
-              onClick={() => call(() => ctx.call(videoRefineService, { key: offer.id, action: 'start' }))}
-            >
-              {text.startRefinement}
-            </button>
-          ) : null}
-          {availability.state === 'ready' && availability.removable && saving === undefined ? (
-            <button
-              type="button"
-              className="pv-button"
-              onClick={() => call(() => ctx.call(routeRemoveService, { key: offer.id }))}
-            >
-              {text.remove}
-            </button>
-          ) : null}
-        </div>
+          <div className="pv-row">
+            {availability.state === 'ready' || streams || opening || streaming ? (
+              <button
+                ref={availability.state === 'fetching' && !opening ? undefined : first}
+                type="button"
+                className="pv-button pv-primary"
+                aria-busy={streaming || briefing.pending ? true : undefined}
+                onClick={goOn}
+              >
+                <span className="pv-glyph" aria-hidden="true" style={iconStyle(BIKE)} />
+                {text.go}
+              </button>
+            ) : null}
+            {fetchable && offer.kind === 'video' && offer.streamable ? (
+              <button
+                type="button"
+                className="pv-button"
+                onClick={() => call(() => ctx.call(routeFetchService, { key: offer.id }))}
+              >
+                {text.offline}
+              </button>
+            ) : null}
+            {fetchable ? (
+              <button
+                ref={streams ? undefined : first}
+                type="button"
+                className={streams ? 'pv-button' : 'pv-button pv-primary'}
+                onClick={() => call(() => onDownload(offer))}
+              >
+                <span className="pv-glyph" aria-hidden="true" style={iconStyle(DOWNLOAD)} />
+                {text.download}
+              </button>
+            ) : null}
+            {availability.state === 'fetching' && !opening ? (
+              <button
+                ref={first}
+                type="button"
+                className="pv-button"
+                onClick={() => call(() => ctx.call(routeCancelService, { key: offer.id }))}
+              >
+                <span className="pv-glyph" aria-hidden="true" style={iconStyle(CANCEL)} />
+                {text.cancelDownload}
+              </button>
+            ) : null}
+            {availability.state === 'ready' &&
+            (videos?.loadable || availability.streamed || (videos?.streamed ?? 0) > 0) ? (
+              <button
+                type="button"
+                className="pv-button"
+                disabled={saving !== undefined}
+                onClick={() => call(() => ctx.call(routeFetchService, { key: offer.id }))}
+              >
+                <span className="pv-glyph" aria-hidden="true" style={iconStyle(DOWNLOAD)} />
+                {saving !== undefined
+                  ? text.downloading(Math.floor(saving * 100))
+                  : availability.streamed || videos?.streamed
+                    ? text.offline
+                    : text.loadVideos}
+              </button>
+            ) : null}
+            <FavouriteToggle ctx={ctx} offer={offer} label={text.favourite} />
+            {availability.state === 'ready' && refining ? (
+              <button
+                type="button"
+                className="pv-button"
+                onClick={() =>
+                  call(() => ctx.call(videoRefineService, { key: offer.id, action: 'cancel' }))
+                }
+              >
+                {text.cancelRefinement}
+              </button>
+            ) : null}
+            {availability.state === 'ready' && refinable ? (
+              <button
+                type="button"
+                className="pv-button"
+                onClick={() =>
+                  call(() => ctx.call(videoRefineService, { key: offer.id, action: 'start' }))
+                }
+              >
+                {text.startRefinement}
+              </button>
+            ) : null}
+            {availability.state === 'ready' && availability.removable && saving === undefined ? (
+              <button
+                type="button"
+                className="pv-button"
+                onClick={() => call(() => ctx.call(routeRemoveService, { key: offer.id }))}
+              >
+                {text.remove}
+              </button>
+            ) : null}
+          </div>
         )}
       </div>
+      {briefing.error}
       {state ? (
         <p role="status" className="pv-muted">
           {state}
         </p>
       ) : null}
-      {offer.streamable && offlineRoutes(offers).has(offer.id) ? <p role="status" className="pv-muted">{text.offlineReady}</p> : null}
-      {availability.state === 'ready' && unavailable ? <p role="status" className="pv-muted">{text.streamFailed}</p> : null}
+      {offer.streamable && offlineRoutes(offers).has(offer.id) ? (
+        <p role="status" className="pv-muted">
+          {text.offlineReady}
+        </p>
+      ) : null}
+      {availability.state === 'ready' && unavailable ? (
+        <p role="status" className="pv-muted">
+          {text.streamFailed}
+        </p>
+      ) : null}
       {availability.state === 'ready' && (availability.streamed || (videos?.streamed ?? 0) > 0) ? (
         <p className="pv-muted" data-streamed>
           {cached ? text.cached : availability.streamed ? text.streamed : text.streamedVideos}
@@ -802,7 +961,9 @@ function RouteDetails({
       {offer.videos ? (
         <p className="pv-muted">
           {text.videosAlong(offer.videos.count, Math.round(offer.videos.share * 100))}
-          {availability.state === 'ready' && videos ? ` · ${text.videosLoaded(videos.loaded, videos.total)}` : null}
+          {availability.state === 'ready' && videos
+            ? ` · ${text.videosLoaded(videos.loaded, videos.total)}`
+            : null}
         </p>
       ) : null}
       {offer.sparkline ? (
@@ -822,7 +983,9 @@ function RouteDetails({
                 </span>
                 <span style={{ display: 'grid' }}>
                   {climb.name ? <strong>{climb.name}</strong> : null}
-                  <span className={climb.name ? 'pv-muted' : undefined}>{describeClimb(climb, text)}</span>
+                  <span className={climb.name ? 'pv-muted' : undefined}>
+                    {describeClimb(climb, text)}
+                  </span>
                 </span>
               </li>
             ))}
@@ -836,7 +999,9 @@ function RouteDetails({
       ) : null}
       {credits || offer.attribution ? (
         <p className="pv-muted" style={{ fontSize: 13, overflowWrap: 'anywhere' }}>
-          {credits ? text.credits(credits.author, credits.source, credits.license, credits.url) : null}
+          {credits
+            ? text.credits(credits.author, credits.source, credits.license, credits.url)
+            : null}
           {credits && offer.attribution ? ' ' : null}
           {offer.attribution ? text.routeSources(offer.attribution) : null}
         </p>
@@ -889,31 +1054,42 @@ function RouteSections({
   const needsIndex = rides?.some((ride) => !ride.worlds);
   const inspectHistory = search.expanded || !!search.filters.history;
   useEffect(() => {
-    if (inspectHistory && needsIndex) ctx.call(trainingHistoryRoutesService, {}).catch((error: unknown) =>
-      ctx.logger.warn(`Cannot index the local routes: ${String(error)}`));
+    if (inspectHistory && needsIndex)
+      ctx
+        .call(trainingHistoryRoutesService, {})
+        .catch((error: unknown) =>
+          ctx.logger.warn(`Cannot index the local routes: ${String(error)}`),
+        );
   }, [ctx, inspectHistory, needsIndex]);
   const listed = useMemo(() => courses(offers, athlete, rides), [offers, athlete, rides]);
-  const countries = [...new Set(listed.flatMap(({ offer }) => offer.tags.country ? [offer.tags.country] : []))].sort();
+  const countries = [
+    ...new Set(listed.flatMap(({ offer }) => (offer.tags.country ? [offer.tags.country] : []))),
+  ].sort();
   const allowed = presets.length
     ? new Set(filterRoutes(offers, presets, state.favourites, offlineRoutes(offers), athlete))
     : undefined;
   const filtering = search.active || !!terrain || presets.length > 0;
   const candidates = allowed ? listed.filter(({ offer }) => allowed.has(offer)) : listed;
-  const shown = filtering ? findTraining(candidates, search.query, search.filters, searchText) : candidates;
+  const shown = filtering
+    ? findTraining(candidates, search.query, search.filters, searchText)
+    : candidates;
   const toggleFilter = (filter: Filter, on: boolean) =>
-    change((s) => ({ ...s, filters: on ? [...s.filters, filter] : s.filters.filter((f) => f !== filter) }));
+    change((s) => ({
+      ...s,
+      filters: on ? [...s.filters, filter] : s.filters.filter((f) => f !== filter),
+    }));
   const section = (title: string, kinds: readonly RouteOffer['kind'][], none: string) => {
     const routes = shown.filter(({ offer }) => kinds.includes(offer.kind));
-    const imports = input.active ? [] : [...importers].filter(([, state]) => kinds.includes(state.kind));
+    const imports = input.active
+      ? []
+      : [...importers].filter(([, state]) => kinds.includes(state.kind));
     const any = listed.some(({ offer }) => kinds.includes(offer.kind));
     if (input.active && routes.length === 0) return null;
     return (
       <section className="pv-section" aria-label={title}>
         <h2>{title}</h2>
         {routes.length === 0 && (imports.length === 0 || any) ? (
-          <p className="pv-muted">
-            {any ? text.noMatch : none}
-          </p>
+          <p className="pv-muted">{any ? text.noMatch : none}</p>
         ) : null}
         {routes.length + imports.length > 0 ? (
           <div className="pv-cards" data-wide>
@@ -937,17 +1113,37 @@ function RouteSections({
     );
   };
   return (
-    <AreaSearch ctx={ctx} kind="route" resultSelector=".pv-teaser-open" search={search} count={shown.length}
-      history={!!history} countries={countries} presets={presets.map((filter) => ({ label: text.filter[filter], remove: () => toggleFilter(filter, false) }))}
-      onReset={() => { if (state.filters.length) change((s) => ({ ...s, filters: [] })); }}
+    <AreaSearch
+      ctx={ctx}
+      kind="route"
+      resultSelector=".pv-teaser-open"
+      search={search}
+      count={shown.length}
+      history={!!history}
+      countries={countries}
+      presets={presets.map((filter) => ({
+        label: text.filter[filter],
+        remove: () => toggleFilter(filter, false),
+      }))}
+      onReset={() => {
+        if (state.filters.length) change((s) => ({ ...s, filters: [] }));
+      }}
       extra={(['favourites', 'downloaded', 'short'] as const).map((filter) => (
-        <Toggle className="se-switch" key={filter} label={text.filter[filter]}
-          on={state.filters.includes(filter)} onChange={(on) => toggleFilter(filter, on)} />
+        <Toggle
+          className="se-switch"
+          key={filter}
+          label={text.filter[filter]}
+          on={state.filters.includes(filter)}
+          onChange={(on) => toggleFilter(filter, on)}
+        />
       ))}
-      note={<p className="pv-muted">
-        {athlete?.ftp ? searchText.estimated : searchText.fallback}
-        {history && (!rides || needsIndex) ? ' ' + searchText.limited : ''}
-      </p>}>
+      note={
+        <p className="pv-muted">
+          {athlete?.ftp ? searchText.estimated : searchText.fallback}
+          {history && (!rides || needsIndex) ? ' ' + searchText.limited : ''}
+        </p>
+      }
+    >
       {/* Scenic: its routes ridden by their GPX, then its videos (ADR 0153). */}
       {section(text.videos, ['route', 'video'], text.noVideo)}
       {section(text.worlds, ['world'], text.noWorld)}
@@ -960,10 +1156,13 @@ function RoutesTileView({ ctx }: { readonly ctx: UiContext }) {
   const [flow] = useState(() => routeDownload(ctx));
   const handedOff = useRef(false);
   const releaseBack = useRef<() => void>(() => {});
-  const cancel = useMemo(() => () => {
-    releaseBack.current();
-    if (!handedOff.current) flow.cancel();
-  }, [flow]);
+  const cancel = useMemo(
+    () => () => {
+      releaseBack.current();
+      if (!handedOff.current) flow.cancel();
+    },
+    [flow],
+  );
   useEffect(() => {
     const stop = ctx.onNavigated((screen) => {
       if (screen !== MAIN) cancel();
@@ -982,12 +1181,14 @@ function RoutesTileView({ ctx }: { readonly ctx: UiContext }) {
     releaseBack.current();
     const release = ctx.onBack(cancel);
     releaseBack.current = release;
-    return flow.start(offer.id, READING_SHOWN_AFTER, () => {
-      release();
-      handedOff.current = true;
-      handoffs.set(ctx.settings, flow);
-      ctx.navigate(DETAILS, { route: offer.id });
-    }).finally(release);
+    return flow
+      .start(offer.id, READING_SHOWN_AFTER, () => {
+        release();
+        handedOff.current = true;
+        handoffs.set(ctx.settings, flow);
+        ctx.navigate(DETAILS, { route: offer.id });
+      })
+      .finally(release);
   };
   return (
     <div className="pv-page pv-routes" data-routes>
@@ -1107,7 +1308,11 @@ function RideAreaView({ ctx }: { readonly ctx: UiContext }) {
               ctx={ctx}
               choice={choice}
               onChoose={(option) => flow.choose(choice, option)}
-              onRetry={() => flow.start(open.id).catch((error: unknown) => ctx.logger.warn('Download failed', error))}
+              onRetry={() =>
+                flow
+                  .start(open.id)
+                  .catch((error: unknown) => ctx.logger.warn('Download failed', error))
+              }
               onCancel={flow.cancel}
             />
           ) : undefined
@@ -1125,7 +1330,15 @@ function RideAreaView({ ctx }: { readonly ctx: UiContext }) {
 export const RideArea = reactComponent((ctx) => <RideAreaView ctx={ctx} />);
 export const RoutesTile = reactComponent((ctx) => <RoutesTileView ctx={ctx} />);
 function RideMenuEntryView({ ctx }: { readonly ctx: UiContext }) {
-  return <MenuEntry ctx={ctx} screen={MAIN} pages={[DETAILS]} label={useMessages(ctx, messages).title} icon={BIKE} />;
+  return (
+    <MenuEntry
+      ctx={ctx}
+      screen={MAIN}
+      pages={[DETAILS]}
+      label={useMessages(ctx, messages).title}
+      icon={BIKE}
+    />
+  );
 }
 
 export const RideMenuEntry = reactComponent((ctx) => <RideMenuEntryView ctx={ctx} />);

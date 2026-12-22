@@ -38,7 +38,9 @@ async function peek(token: string): Promise<FilePeek> {
   if (peeked.entries) {
     const entries: PeekedEntry[] = [];
     for (const { name, size, readable, stored } of peeked.entries) {
-      entries.push(readable ? { name, size, stored, bytes: await read(name) } : { name, size, stored });
+      entries.push(
+        readable ? { name, size, stored, bytes: await read(name) } : { name, size, stored },
+      );
     }
     return { entries };
   }

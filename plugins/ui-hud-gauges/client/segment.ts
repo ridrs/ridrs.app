@@ -2,7 +2,14 @@
 
 import type { RouteOffer, TerrainPreview } from '@ridrs/contracts';
 import type { TrackPosition } from '@ridrs/ride';
-import { gradeColour, indexAtDistance, measureTrack, type Point, polyline, type ProfileStretch } from './route.ts';
+import {
+  gradeColour,
+  indexAtDistance,
+  measureTrack,
+  type Point,
+  type ProfileStretch,
+  polyline,
+} from './route.ts';
 
 /** An elevation sample along the route: cumulative distance (m) and elevation (m). */
 export interface ElevationPoint {
@@ -89,7 +96,10 @@ export function elevationPointsOf(
 }
 
 /** Linearly interpolated elevation (m) at `distance` (m), clamped at the ends of `points`. */
-export function elevationAt(points: readonly ElevationPoint[], distance: number): number | undefined {
+export function elevationAt(
+  points: readonly ElevationPoint[],
+  distance: number,
+): number | undefined {
   if (points.length === 0) return undefined;
   const first = points[0] as ElevationPoint;
   const last = points.at(-1) as ElevationPoint;
@@ -188,7 +198,8 @@ export function isFlatTerrain(
   profile: LocalProfile | undefined,
   currentGradePercent: number | undefined,
 ): boolean {
-  const liveFlat = currentGradePercent === undefined || Math.abs(currentGradePercent) < FLAT_GRADE_PERCENT;
+  const liveFlat =
+    currentGradePercent === undefined || Math.abs(currentGradePercent) < FLAT_GRADE_PERCENT;
   if (!liveFlat) return false;
   if (!profile) return true;
   return profile.elevationSpan < FLAT_SPAN_M && profile.maxAbsGrade < FLAT_GRADE_PERCENT;
@@ -211,7 +222,8 @@ export function terrainCueOf(
 ): TerrainCue | undefined {
   const foot = climbs?.find((climb) => climb.start > distance)?.start;
   const limit = distance + LOCAL_LOOKAHEAD_M;
-  const approach = foot !== undefined && foot <= limit ? { kind: 'climbIn' as const, distance: foot } : undefined;
+  const approach =
+    foot !== undefined && foot <= limit ? { kind: 'climbIn' as const, distance: foot } : undefined;
   const flank = 150;
   for (let i = indexAtDistance(points, distance) + 1; i < points.length - 1; i++) {
     const peak = points[i] as ElevationPoint;
@@ -224,8 +236,11 @@ export function terrainCueOf(
     if (peak.elevation - Math.max(left, right) < 3) continue;
     // Ignore isolated GPS spikes. The shoulders should still stand above the approach and exit.
     const shoulder = Math.max(left, right) + 1;
-    if ((elevationAt(points, peak.distance - 30) ?? 0) < shoulder ||
-        (elevationAt(points, peak.distance + 30) ?? 0) < shoulder) continue;
+    if (
+      (elevationAt(points, peak.distance - 30) ?? 0) < shoulder ||
+      (elevationAt(points, peak.distance + 30) ?? 0) < shoulder
+    )
+      continue;
     return { kind: 'crestIn', distance: peak.distance };
   }
   return approach;
@@ -239,15 +254,15 @@ export function activeClimbOf(
   points: readonly ElevationPoint[],
   altitude: number | undefined,
 ): ActiveClimb | undefined {
-  const climb = climbs?.find((candidate) => distance >= candidate.start && distance <= candidate.end);
+  const climb = climbs?.find(
+    (candidate) => distance >= candidate.start && distance <= candidate.end,
+  );
   if (!climb) return undefined;
 
   const remainingMeters = Math.max(0, climb.end - distance);
   const eta = speed > 0 && remainingMeters > 0 ? remainingMeters / speed : undefined;
   const countdownSeconds =
-    eta !== undefined && eta <= SUMMIT_COUNTDOWN_SECONDS
-      ? Math.max(1, Math.ceil(eta))
-      : undefined;
+    eta !== undefined && eta <= SUMMIT_COUNTDOWN_SECONDS ? Math.max(1, Math.ceil(eta)) : undefined;
 
   const totalGain = Math.round(climb.gain);
   const startEle = elevationAt(points, climb.start);

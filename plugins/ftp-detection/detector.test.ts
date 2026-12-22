@@ -102,7 +102,12 @@ describe('FtpDetector, ramp', () => {
   });
 
   it('switches into a ramp mid-ride without losing sustained power, and keeps an ended result across a cool-down', () => {
-    const ordinary: Workout = { ...ramp, id: 'easy', steps: [step('0', 600, 120)], test: undefined };
+    const ordinary: Workout = {
+      ...ramp,
+      id: 'easy',
+      steps: [step('0', 600, 120)],
+      test: undefined,
+    };
     const detector = new FtpDetector('s', 0, { workout: ordinary, window: WINDOW });
     detector.setRideFtp(90);
     detector.setRunning(true, 0);
@@ -117,11 +122,23 @@ describe('FtpDetector, ramp', () => {
     detector.stepChanged(2, 135_000);
     detector.advance(165_000);
     // Intensity reset to 100 % on workout switch: 120 W + 20 W × 0.5 = 130 W → 98 W FTP.
-    expect(detector.summary().ramp).toMatchObject({ state: 'running', step: 3, map: 130, estimate: 98, target: 140 });
+    expect(detector.summary().ramp).toMatchObject({
+      state: 'running',
+      step: 3,
+      map: 130,
+      estimate: 98,
+      target: 140,
+    });
 
     detector.setWorkout(ordinary, 165_000);
     detector.setIntensity(80);
-    expect(detector.summary().ramp).toMatchObject({ state: 'ended', step: 3, map: 130, estimate: 98, target: 140 });
+    expect(detector.summary().ramp).toMatchObject({
+      state: 'ended',
+      step: 3,
+      map: 130,
+      estimate: 98,
+      target: 140,
+    });
   });
 
   it('drops an unstarted ramp when replaced by an ordinary workout', () => {

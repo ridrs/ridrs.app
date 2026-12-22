@@ -60,7 +60,15 @@ export function shownWorkout(
   if (subject.kind === 'library') {
     const library = libraries.get(subject.from);
     const entry = library?.data?.workouts.find((workout) => workout.id === subject.workoutId);
-    if (entry) return { state: 'shown', workout: workoutAtLength(entry.template, durationSeconds, entry.workout ?? fromEntry(entry)) };
+    if (entry)
+      return {
+        state: 'shown',
+        workout: workoutAtLength(
+          entry.template,
+          durationSeconds,
+          entry.workout ?? fromEntry(entry),
+        ),
+      };
     return pending(library) ? { state: 'loading' } : { state: 'missing' };
   }
   const calendar = calendars.get(subject.from);
@@ -111,7 +119,8 @@ export function templateFileOf(
   libraries: ReadonlyMap<string, Library>,
 ): LibraryWorkout['template'] {
   if (subject.kind !== 'library') return undefined;
-  return libraries.get(subject.from)?.data?.workouts.find((each) => each.id === subject.workoutId)?.template;
+  return libraries.get(subject.from)?.data?.workouts.find((each) => each.id === subject.workoutId)
+    ?.template;
 }
 
 /** What the details offer to change: the library workout behind the subject, and whether it is the rider's own. */
@@ -134,7 +143,8 @@ export function editRef(
   const ref =
     subject.kind === 'library'
       ? { from: subject.from, workoutId: subject.workoutId }
-      : calendars.get(subject.from)?.data?.workouts.find((entry) => entry.id === subject.id)?.library;
+      : calendars.get(subject.from)?.data?.workouts.find((entry) => entry.id === subject.id)
+          ?.library;
   if (!ref) return undefined;
   const entry = libraries.get(ref.from)?.data?.workouts.find((each) => each.id === ref.workoutId);
   if (!entry) return undefined;

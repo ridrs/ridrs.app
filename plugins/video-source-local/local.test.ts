@@ -1,16 +1,27 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { DataDrop, DataPick, DroppedFile, MediaFiles, PickedFile, RouteImport, RouteOffer } from '@ridrs/contracts';
+import type {
+  DataDrop,
+  DataPick,
+  DroppedFile,
+  MediaFiles,
+  PickedFile,
+  RouteImport,
+  RouteOffer,
+} from '@ridrs/contracts';
 import { describe, expect, it } from 'vitest';
 import { LocalVideos, slugOf, titleOf } from './local.ts';
 
 const GPX = `<gpx><trk><trkseg>${Array.from(
   { length: 21 },
-  (_, i) => `<trkpt lat="${(44 + (i * 10) / 111_195).toFixed(6)}" lon="5"><ele>${100 + i}</ele></trkpt>`,
+  (_, i) =>
+    `<trkpt lat="${(44 + (i * 10) / 111_195).toFixed(6)}" lon="5"><ele>${100 + i}</ele></trkpt>`,
 ).join('')}</trkseg></trk></gpx>`;
 
 /** The media storage in memory: a file is its bytes by path. */
-function memoryMedia(files = new Map<string, Uint8Array>()): MediaFiles & { files: Map<string, Uint8Array> } {
+function memoryMedia(
+  files = new Map<string, Uint8Array>(),
+): MediaFiles & { files: Map<string, Uint8Array> } {
   return {
     files,
     exists: async (path) => files.has(path),
@@ -25,7 +36,8 @@ function memoryMedia(files = new Map<string, Uint8Array>()): MediaFiles & { file
       files.delete(from);
     },
     remove: async (path) => {
-      for (const file of [...files.keys()]) if (file === path || file.startsWith(`${path}/`)) files.delete(file);
+      for (const file of [...files.keys()])
+        if (file === path || file.startsWith(`${path}/`)) files.delete(file);
     },
     writeFrom: async () => {
       throw new Error('No files the app ships in this test');
@@ -59,7 +71,12 @@ function packageFiles(options: PackageOptions): Map<string, Uint8Array> {
   ]);
   if (!options.failure) {
     const title = options.title ? `<title>${options.title}</title>` : '';
-    files.set('Col.xml', text(`<gpx-import>${title}<video-file-path>Col.mp4</video-file-path><gpx-file-path>Col.gpx</gpx-file-path></gpx-import>`));
+    files.set(
+      'Col.xml',
+      text(
+        `<gpx-import>${title}<video-file-path>Col.mp4</video-file-path><gpx-file-path>Col.gpx</gpx-file-path></gpx-import>`,
+      ),
+    );
   }
   if (options.thumbnail) files.set(options.thumbnail, new Uint8Array(3));
   return files;
@@ -94,7 +111,11 @@ function chosenFile(name: string, options: PackageOptions, stored: string[] = []
   };
 }
 
-function dialog(name: string | undefined, options: PackageOptions = {}, stored: string[] = []): DataPick {
+function dialog(
+  name: string | undefined,
+  options: PackageOptions = {},
+  stored: string[] = [],
+): DataPick {
   return { pick: async () => (name === undefined ? undefined : chosenFile(name, options, stored)) };
 }
 
@@ -142,8 +163,15 @@ describe('LocalVideos', () => {
     expect(await videos.import()).toBe(true);
     await videos.settled();
     const offer = offers.get('video-source-local/col-de-test');
-    expect(offer).toMatchObject({ title: 'Col de Test', distance: 200, ascent: 20, availability: { state: 'ready', removable: true } });
-    expect(offer?.availability).toMatchObject({ files: { 'Col.mp4': 'media://videos/video-source-local/col-de-test/Col.mp4' } });
+    expect(offer).toMatchObject({
+      title: 'Col de Test',
+      distance: 200,
+      ascent: 20,
+      availability: { state: 'ready', removable: true },
+    });
+    expect(offer?.availability).toMatchObject({
+      files: { 'Col.mp4': 'media://videos/video-source-local/col-de-test/Col.mp4' },
+    });
     expect(imports.at(-2)).toEqual({ kind: 'video', state: 'importing', file: 'Col de Test.zip' });
     expect(imports.at(-1)).toEqual({ kind: 'video', state: 'idle' });
     expect([...media.files.keys()].filter((file) => file.endsWith('.zip'))).toEqual([]);
@@ -159,12 +187,21 @@ describe('LocalVideos', () => {
   });
 
   it('lists the route under the title its package names', async () => {
-    const { videos, offers, services } = setup({ chosen: 'IT_Amalfi.zip', title: 'Driving the Amalfi Coast' });
+    const { videos, offers, services } = setup({
+      chosen: 'IT_Amalfi.zip',
+      title: 'Driving the Amalfi Coast',
+    });
     await videos.connect(services);
     await videos.import();
     await videos.settled();
-    expect(offers.get('video-source-local/it-amalfi')).toMatchObject({ title: 'Driving the Amalfi Coast' });
-    expect(JSON.parse(new TextDecoder().decode(media.files.get('videos/video-source-local/routes.json')))).toMatchObject({
+    expect(offers.get('video-source-local/it-amalfi')).toMatchObject({
+      title: 'Driving the Amalfi Coast',
+    });
+    expect(
+      JSON.parse(
+        new TextDecoder().decode(media.files.get('videos/video-source-local/routes.json')),
+      ),
+    ).toMatchObject({
       routes: [{ title: 'Driving the Amalfi Coast' }],
     });
   });
@@ -235,12 +272,9 @@ describe('LocalVideos', () => {
     await videos.import();
     await videos.settled();
     // A step of less than a percent says nothing new.
-    expect(shown.map((availability) => availability.state === 'importing' && availability.progress)).toEqual([
-      undefined,
-      0.25,
-      0.75,
-      false,
-    ]);
+    expect(
+      shown.map((availability) => availability.state === 'importing' && availability.progress),
+    ).toEqual([undefined, 0.25, 0.75, false]);
     expect(shown.at(-1)?.state).toBe('ready');
   });
 
@@ -262,7 +296,10 @@ describe('LocalVideos', () => {
     await videos.settled();
     await videos.import();
     await videos.settled();
-    expect([...offers.keys()]).toEqual(['video-source-local/col-de-test', 'video-source-local/col-de-test-2']);
+    expect([...offers.keys()]).toEqual([
+      'video-source-local/col-de-test',
+      'video-source-local/col-de-test-2',
+    ]);
   });
 
   it('answers false and changes nothing when the rider cancels', async () => {
@@ -274,7 +311,10 @@ describe('LocalVideos', () => {
   });
 
   it('says why an import failed and leaves nothing behind', async () => {
-    const { videos, offers, imports, services } = setup({ chosen: 'Holiday.zip', failure: 'The package has no control file' });
+    const { videos, offers, imports, services } = setup({
+      chosen: 'Holiday.zip',
+      failure: 'The package has no control file',
+    });
     await videos.connect(services);
     await videos.import();
     await videos.settled();

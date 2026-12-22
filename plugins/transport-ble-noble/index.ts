@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import type * as NobleTypes from '@abandonware/noble';
+import { SharedBleScan } from '@ridrs/ble-peripheral';
 import {
   type BleCentral,
   type BleCharacteristicTarget,
@@ -12,8 +14,6 @@ import {
   hexByService,
   normalizeBleUuid,
 } from '@ridrs/contracts';
-import { SharedBleScan } from '@ridrs/ble-peripheral';
-import type * as NobleTypes from '@abandonware/noble';
 
 type Noble = typeof NobleTypes;
 

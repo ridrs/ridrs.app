@@ -27,7 +27,19 @@ describe('rideOf', () => {
   });
 
   it('leaves out a duration and a plan it does not have', () => {
-    const ride = rideOf({ sessionId: 's', startedAt: 0, timeZoneOffsetMinutes: -300, name: 'Ride' });
-    expect(ride).toEqual({ id: 's', date: '1969-12-31', startedAt: 0, name: 'Ride', sport: 'virtual-ride', externalId: 's' });
+    const ride = rideOf({
+      sessionId: 's',
+      startedAt: 0,
+      timeZoneOffsetMinutes: -300,
+      name: 'Ride',
+    });
+    expect(ride).toEqual({
+      id: 's',
+      date: '1969-12-31',
+      startedAt: 0,
+      name: 'Ride',
+      sport: 'virtual-ride',
+      externalId: 's',
+    });
   });
 });

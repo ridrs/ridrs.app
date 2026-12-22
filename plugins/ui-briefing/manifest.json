@@ -2,24 +2,16 @@
   "id": "ui-briefing",
   "name": "Briefing",
   "version": "0.1.0",
-  "types": [
-    "ui"
-  ],
+  "types": ["ui"],
   "provides": [],
   "requires": [],
   "entry": "index.ts",
-  "persistence": [
-    "user"
-  ],
+  "persistence": ["user"],
   "state": {
-    "owns": [
-      "ride.briefing"
-    ]
+    "owns": ["ride.briefing"]
   },
   "services": {
-    "provides": [
-      "ride.briefing-set"
-    ]
+    "provides": ["ride.briefing-set"]
   },
   "ui": {
     "client": "client/index.tsx",
@@ -30,12 +22,8 @@
       }
     ],
     "events": {
-      "subscribe": [
-        "equipment.bicycle-changed"
-      ],
-      "publish": [
-        "activity.start-requested"
-      ]
+      "subscribe": ["equipment.bicycle-changed"],
+      "publish": ["activity.start-requested"]
     },
     "state": [
       "app.language",
@@ -49,14 +37,7 @@
       "trash.item",
       "route.junctions"
     ],
-    "calls": [
-      "ride.briefing-set",
-      "route.download-options",
-      "route.fetch"
-    ],
-    "uses": [
-      "ui.route-profile",
-      "ui.workout-chart"
-    ]
+    "calls": ["ride.briefing-set", "route.download-options", "route.fetch"],
+    "uses": ["ui.route-profile", "ui.workout-chart"]
   }
 }

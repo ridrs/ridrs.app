@@ -5,7 +5,13 @@ export const en = {
   title: 'Ride',
   intro: 'Ride freely: worlds, routes and Scenic videos. Pick a route, then Go.',
   filters: 'Filters',
-  filter: { flat: 'Flat', hilly: 'Hilly', short: 'Under 45 min', favourites: 'Favourites', downloaded: 'Downloaded' },
+  filter: {
+    flat: 'Flat',
+    hilly: 'Hilly',
+    short: 'Under 45 min',
+    favourites: 'Favourites',
+    downloaded: 'Downloaded',
+  },
   worlds: 'Worlds and routes',
   noWorld: 'No world offers a route.',
   videos: 'Scenic',
@@ -16,7 +22,9 @@ export const en = {
   /** A route ridden by its GPX, with videos along stretches of it (ADR 0153). */
   gpxRoute: 'GPX route',
   videosAlong: (count: number, share: number) =>
-    count === 0 ? 'No video yet' : `${count} ${count === 1 ? 'video' : 'videos'} · ${share} % with video`,
+    count === 0
+      ? 'No video yet'
+      : `${count} ${count === 1 ? 'video' : 'videos'} · ${share} % with video`,
   /** How many of a GPX route's videos are on the device (ADR 0159). */
   videosLoaded: (loaded: number, total: number) => `${loaded} of ${total} videos loaded`,
   /** Downloads the missing videos of a downloaded GPX route (ADR 0159). */
@@ -67,7 +75,8 @@ export const en = {
   importingPercent: (percent: number) => `Importing: ${percent} %`,
   onDevice: 'On this device',
   refinementWaiting: 'In-between frames for slow riding: waiting for their turn',
-  refinementRefining: (percent: number) => `Computing in-between frames for slow riding: ${percent} %`,
+  refinementRefining: (percent: number) =>
+    `Computing in-between frames for slow riding: ${percent} %`,
   refinementDone: 'With in-between frames for slow riding',
   refinementCancelled: 'In-between frames for slow riding: cancelled',
   refinementFailed: (reason: string) => `In-between frames could not be computed: ${reason}`,
@@ -98,11 +107,20 @@ export const en = {
   /** A categorised climb's name: `HC` or `Cat 1` to `Cat 4` (ADR 0070). */
   category: (category: string) => (category === 'HC' ? 'HC' : `Cat ${category}`),
   /** A climb in the details: `Cat 1: summit 1244 m at km 14.3 · 702 m of climbing over 14.3 km at 4.9 %`. */
-  describeClimb: (category: string, summit: number, at: string, gain: number, length: string, grade: number) =>
+  describeClimb: (
+    category: string,
+    summit: number,
+    at: string,
+    gain: number,
+    length: string,
+    grade: number,
+  ) =>
     `${category}: summit ${Math.round(summit)} m at km ${at} · ${Math.round(gain)} m of climbing over ${length} km at ${grade.toFixed(1)} %`,
   /** How long a ride takes about: `about 2 h 53 min`, `about 44 min`. */
   about: (minutes: number) =>
-    minutes < 60 ? `about ${minutes} min` : `about ${Math.floor(minutes / 60)} h ${minutes % 60} min`,
+    minutes < 60
+      ? `about ${minutes} min`
+      : `about ${Math.floor(minutes / 60)} h ${minutes % 60} min`,
   /** A download's size: `11.2 GB`, `770 MB`. */
   size: (bytes: number) =>
     bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(bytes / 1e6))} MB`,

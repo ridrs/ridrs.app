@@ -94,7 +94,14 @@ function MusicView({ ctx }: { readonly ctx: UiContext }) {
   const timeline = useMemo(() => (workout ? workoutTimeline(workout) : undefined), [workout]);
   if (!timeline || timeline.music.length === 0) return null;
   return (
-    <SongPlayer ctx={ctx} music={timeline.music} segments={timeline.segments} stepIndex={step} clock={clock} stopped={stopped} />
+    <SongPlayer
+      ctx={ctx}
+      music={timeline.music}
+      segments={timeline.segments}
+      stepIndex={step}
+      clock={clock}
+      stopped={stopped}
+    />
   );
 }
 

@@ -17,7 +17,12 @@ const STEP = 0.0001;
 
 /** Points due north, one per entry of `times`, `steps[i]` × 0.0001° from the first. */
 const northbound = (times: readonly number[], steps: readonly number[]): TrackPoint[] =>
-  times.map((time, i) => ({ latitude: 45 + (steps[i] ?? 0) * STEP, longitude: 5, elevation: 100, time }));
+  times.map((time, i) => ({
+    latitude: 45 + (steps[i] ?? 0) * STEP,
+    longitude: 5,
+    elevation: 100,
+    time,
+  }));
 
 describe('videoTimeAt', () => {
   it('is the track time of the distance, after the start frame', () => {
@@ -38,7 +43,9 @@ describe('videoTimeAt', () => {
 
   it('never decreases while the distance grows', () => {
     // Slow, fast, slow again, with a short standstill and a sudden spurt.
-    const track = buildTrack(northbound([0, 10, 12, 20, 21, 22, 40, 41, 60], [0, 1, 6, 7, 7, 7, 9, 14, 15]));
+    const track = buildTrack(
+      northbound([0, 10, 12, 20, 21, 22, 40, 41, 60], [0, 1, 6, 7, 7, 7, 9, 14, 15]),
+    );
     const table = buildVideoTime(track);
     let last = -1;
     for (let d = -5; d <= track.length + 5; d += 0.05) {
@@ -80,7 +87,12 @@ describe('buildVideoTime', () => {
   it('smooths a step in the camera speed', () => {
     // 10 steps in 100 s, then 10 steps in 50 s: the speed doubles at 100 s.
     const times = Array.from({ length: 21 }, (_, i) => (i <= 10 ? i * 10 : 100 + (i - 10) * 5));
-    const track = buildTrack(northbound(times, times.map((_, i) => i)));
+    const track = buildTrack(
+      northbound(
+        times,
+        times.map((_, i) => i),
+      ),
+    );
     const { distances } = buildVideoTime(track);
     const speeds = distances.slice(1).map((d, i) => d - (distances[i] ?? 0));
     const changes = speeds.slice(1).map((s, i) => Math.abs(s / (speeds[i] ?? 1) - 1));

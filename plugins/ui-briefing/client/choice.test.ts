@@ -17,7 +17,10 @@ const workout = (percent: number): Workout => ({
       id: '1',
       intensity: 'interval',
       duration: { kind: 'time', seconds: 600 },
-      effort: { kind: 'target', primary: { unit: 'percent-ftp', start: { low: percent, high: percent } } },
+      effort: {
+        kind: 'target',
+        primary: { unit: 'percent-ftp', start: { low: percent, high: percent } },
+      },
     },
   ],
 });
@@ -46,7 +49,9 @@ describe('startingAnswers', () => {
 describe('resolveForRide', () => {
   it('turns 90 % at an FTP of 250 W into 225 W', () => {
     const resolved = resolveForRide(ride(90), { ftp: 250 });
-    expect(resolved.ok && JSON.stringify(resolved.ride.workout.steps)).toContain('"unit":"watts","start":{"low":225,"high":225}');
+    expect(resolved.ok && JSON.stringify(resolved.ride.workout.steps)).toContain(
+      '"unit":"watts","start":{"low":225,"high":225}',
+    );
   });
 
   it('refuses a % FTP workout without an FTP', () => {
@@ -56,7 +61,10 @@ describe('resolveForRide', () => {
 
 describe('rememberedChoice', () => {
   it('remembers a planned entry as its library workout, or as none', () => {
-    const planned = { state: 'found', ride: { ...ride(90), planned: { provider: 'p', id: '1' } } } as const;
+    const planned = {
+      state: 'found',
+      ride: { ...ride(90), planned: { provider: 'p', id: '1' } },
+    } as const;
     expect(rememberedChoice(undefined, planned, undefined).workout).toEqual({ kind: 'none' });
     const withLibrary = {
       state: 'found',

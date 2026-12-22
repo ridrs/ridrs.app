@@ -25,13 +25,29 @@ describe('the description', () => {
 
   it('says watts on a watt axis, and "about" for an estimated length', () => {
     expect(
-      describeSummary({ ...summary, durationEstimated: true, mainIntervals: { count: 1, durationSeconds: 60, value: 212.4 } }, 'watts', messages.en),
+      describeSummary(
+        {
+          ...summary,
+          durationEstimated: true,
+          mainIntervals: { count: 1, durationSeconds: 60, value: 212.4 },
+        },
+        'watts',
+        messages.en,
+      ),
     ).toBe('about 65 minutes, 1 interval of 1 minute at 212 W');
   });
 
   it('describes a workout without a main set by its duration only, and an empty one as such', () => {
-    expect(describeSummary({ durationSeconds: 3600, durationEstimated: false }, 'percent-ftp', messages.en)).toBe('60 minutes');
-    expect(describeSummary({ durationSeconds: 0, durationEstimated: false }, 'percent-ftp', messages.de)).toBe('Keine Schritte');
+    expect(
+      describeSummary(
+        { durationSeconds: 3600, durationEstimated: false },
+        'percent-ftp',
+        messages.en,
+      ),
+    ).toBe('60 minutes');
+    expect(
+      describeSummary({ durationSeconds: 0, durationEstimated: false }, 'percent-ftp', messages.de),
+    ).toBe('Keine Schritte');
   });
 
   it('formats durations compactly', () => {

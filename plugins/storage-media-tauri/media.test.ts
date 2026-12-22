@@ -8,7 +8,11 @@ vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(), Channel: class {} }));
 
 it('keeps a fully local sample playable without reporting a finite network measurement', async () => {
   const media = createTauriMediaFiles('/media');
-  const stream = await media.stream('videos/a.mp4', { url: 'https://example.invalid/a', size: 8000 }, () => {});
+  const stream = await media.stream(
+    'videos/a.mp4',
+    { url: 'https://example.invalid/a', size: 8000 },
+    () => {},
+  );
   vi.mocked(invoke).mockResolvedValueOnce(0).mockResolvedValueOnce(1500);
   const local = await stream.probe?.(4000);
   expect(local).toBe(Number.POSITIVE_INFINITY);

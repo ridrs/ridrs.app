@@ -32,7 +32,10 @@ function viewY(ahead: number): number {
 function halfWidth(y: number): number {
   const { horizonY } = LANE_MARKINGS;
   const { halfWidthAtBottom, halfWidthAtHorizon } = ROAD;
-  return halfWidthAtHorizon + ((halfWidthAtBottom - halfWidthAtHorizon) * (y - horizonY)) / (100 - horizonY);
+  return (
+    halfWidthAtHorizon +
+    ((halfWidthAtBottom - halfWidthAtHorizon) * (y - horizonY)) / (100 - horizonY)
+  );
 }
 
 /**

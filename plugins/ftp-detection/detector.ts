@@ -39,7 +39,9 @@ export class FtpDetector {
   private previousStep: StepAt | undefined;
   private scale = 1;
   private lowSince: number | undefined;
-  private estimate: { readonly offset: number; readonly map: number; readonly ftp: number } | undefined;
+  private estimate:
+    | { readonly offset: number; readonly map: number; readonly ftp: number }
+    | undefined;
 
   private running = false;
   private at: number;
@@ -173,11 +175,15 @@ export class FtpDetector {
       ...(this.rampState === 'ended' && this.estimate
         ? [{ ftp: this.estimate.ftp, method: 'ramp' as const, measured: this.estimate.map }]
         : []),
-      ...(sustained ? [{ ftp: sustained.ftp, method: 'sustained' as const, measured: sustained.watts }] : []),
+      ...(sustained
+        ? [{ ftp: sustained.ftp, method: 'sustained' as const, measured: sustained.watts }]
+        : []),
     ].sort((a, b) => b.ftp - a.ftp);
     const better = results[0];
     const candidate =
-      better && better.ftp > 0 && (this.rideFtp === undefined || better.ftp > this.rideFtp) ? better : undefined;
+      better && better.ftp > 0 && (this.rideFtp === undefined || better.ftp > this.rideFtp)
+        ? better
+        : undefined;
     return {
       sessionId: this.sessionId,
       ...(this.rideFtp === undefined ? {} : { rideFtp: this.rideFtp }),
@@ -205,7 +211,8 @@ export class FtpDetector {
 
   private estimateAt(at: number): void {
     const ramp = this.ramp;
-    const step = this.step && at < this.step.startedAt && this.previousStep ? this.previousStep : this.step;
+    const step =
+      this.step && at < this.step.startedAt && this.previousStep ? this.previousStep : this.step;
     if (!ramp || !step) return;
     const next = step === this.previousStep ? this.step?.startedAt : undefined;
     const end = Math.min(at, next ?? at);

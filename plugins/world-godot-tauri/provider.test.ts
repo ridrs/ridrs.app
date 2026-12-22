@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import fixture from '../../tests/fixtures/contracts/native-ipc.json' with { type: 'json' };
 import type { GodotView } from '@ridrs/contracts';
-import { beforeEach, describe, expect, it } from 'vitest';
 import { type Every, GodotViewProvider, type Invoke } from '@ridrs/godot-view';
+import { beforeEach, describe, expect, it } from 'vitest';
+import fixture from '../../tests/fixtures/contracts/native-ipc.json' with { type: 'json' };
 
 /** A clock the test turns by hand: `tick` runs every scheduled callback once, then lets them settle. */
 function handClock() {

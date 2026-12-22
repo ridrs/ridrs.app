@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { type BleRoute, type DeviceCandidate, type DeviceUsedBefore } from '@ridrs/contracts';
+import type { BleRoute, DeviceCandidate, DeviceUsedBefore } from '@ridrs/contracts';
 import { type CSSProperties, useRef } from 'react';
+import { LinksAndSignal } from './device-card.tsx';
+import { PANEL, ROW, ROW_TITLE } from './device-rows.tsx';
 import { byDevice, type DeviceRow, inShownOrder, linkOf, type RowKind } from './devices.ts';
 import { useText } from './i18n/index.ts';
 import { COLORS, KindIcon, LinkIcon } from './theme.tsx';
-import { ROW, ROW_TITLE, PANEL } from './device-rows.tsx';
-import { LinksAndSignal } from './device-card.tsx';
 
 const CHEVRON = (
   <span aria-hidden style={{ color: COLORS.muted, fontStyle: 'normal' }}>

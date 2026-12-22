@@ -1,17 +1,24 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { BackPill, Button, DialogFooter, DialogHeader, PREVIEW_CSS, PreviewLabel } from '@ridrs/ui-preview';
+import {
+  BackPill,
+  Button,
+  DialogFooter,
+  DialogHeader,
+  PREVIEW_CSS,
+  PreviewLabel,
+} from '@ridrs/ui-preview';
 import type { UiContext } from '@ridrs/ui-sdk';
 import { useMessages } from '@ridrs/ui-sdk/react';
 import { type ReactNode, type RefObject, useEffect, useRef } from 'react';
 import { messages } from './i18n/index.ts';
-import { MeIcon } from './icons.tsx';
 import { CSS } from './styles.ts';
 
 /** What an unset value shows. */
 export const NOT_SET = '–';
 
-export const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+export const clamp = (value: number, min: number, max: number) =>
+  Math.min(max, Math.max(min, value));
 
 /**
  * The page frame of Me and its editor: the studio background and the shared styles. Both ask the

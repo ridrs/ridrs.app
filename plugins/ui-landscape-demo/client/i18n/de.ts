@@ -6,7 +6,8 @@ import type { Messages } from './en.ts';
 export const de: Messages = {
   landscape: 'Landschaft',
   cues: {
-    warmUp: 'Locker einfahren. Taste D öffnet die Debug-Anzeige: „Shifting“ sollte „zwift ready“ zeigen.',
+    warmUp:
+      'Locker einfahren. Taste D öffnet die Debug-Anzeige: „Shifting“ sollte „zwift ready“ zeigen.',
     flat50x17: '50×17, etwa 120 W, etwa 85 rpm, gleichmäßig.',
     flat50x11: 'Auf 50×11 schalten. 150 W bis zur nächsten Anweisung halten, Kadenz merken.',
     flat50x15: 'Auf 50×15 schalten. Wieder 150 W halten, Kadenz merken.',
@@ -23,7 +24,8 @@ export const de: Messages = {
     descent3Top: '50×11: 150 W bis zur nächsten Anweisung halten, Kadenz merken.',
     descent3Mid: 'Auf 50×15 schalten: wieder 150 W halten, Kadenz merken.',
     descent3End: 'Auf 50×11 schalten, locker treten.',
-    descent5Push: 'Abfahrt −5 %: 50×11, kräftig drücken (etwa 250 W) und versuchen zu beschleunigen.',
+    descent5Push:
+      'Abfahrt −5 %: 50×11, kräftig drücken (etwa 250 W) und versuchen zu beschleunigen.',
     descent5Shift: 'Auf 50×12 schalten, dann zurück auf 50×11, und weiter drücken.',
     coastAhead: 'Gleich steile Abfahrt: Treten einstellen, sobald sie beginnt.',
     coast: 'Nicht mehr treten. Rollen lassen (−8 %).',

@@ -8,10 +8,6 @@ import {
   type BleDiscoveredPeripheral,
   type BleScanOptions,
   type BridgeState,
-  type CompanionAdvert,
-  formatPairingUri,
-  type PluginContext,
-  type StoredBridgePairing,
   bridgeCompanionsState,
   bridgeConnectService,
   bridgeDisconnectService,
@@ -19,6 +15,10 @@ import {
   bridgeLinkState,
   bridgePairingState,
   bridgePairService,
+  type CompanionAdvert,
+  formatPairingUri,
+  type PluginContext,
+  type StoredBridgePairing,
 } from '@ridrs/contracts';
 
 const CLIENT_NAME = 'ridrs';

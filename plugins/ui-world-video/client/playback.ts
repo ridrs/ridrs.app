@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { TIME_STEP, type VideoTime, videoTimeAt } from '@ridrs/ride';
+import { type VideoTime, videoTimeAt } from '@ridrs/ride';
 
 /** The video time moved to `@ridrs/ride` (plan video-zwischenframes, phase 1): kept here for its users. */
 export { buildVideoTime, SMOOTHING, TIME_STEP, type VideoTime, videoTimeAt } from '@ridrs/ride';

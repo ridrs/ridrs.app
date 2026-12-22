@@ -8,9 +8,9 @@ import {
   type NextRideChange,
   type PlannedWorkout,
   plannedEntryKey,
-  rodeNextRide,
 } from '@ridrs/contracts';
 import { matchDone } from './done.ts';
+import { rodeNextRide } from './rode.ts';
 
 /*
  * The next ride and the plan (ADR 0123): the plan puts the workout it wants now into the next

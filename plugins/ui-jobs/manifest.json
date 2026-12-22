@@ -2,9 +2,7 @@
   "id": "ui-jobs",
   "name": "Background Jobs",
   "version": "0.1.0",
-  "types": [
-    "ui"
-  ],
+  "types": ["ui"],
   "provides": [],
   "requires": [],
   "entry": "index.ts",
@@ -23,15 +21,7 @@
         "export": "JobsEntry"
       }
     ],
-    "state": [
-      "app.language",
-      "job.entry"
-    ],
-    "calls": [
-      "job.cancel",
-      "job.dismiss",
-      "job.pause",
-      "job.resume"
-    ]
+    "state": ["app.language", "job.entry"],
+    "calls": ["job.cancel", "job.dismiss", "job.pause", "job.resume"]
   }
 }

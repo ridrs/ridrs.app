@@ -27,7 +27,9 @@ class FakeClock implements Scheduler {
 
   advanceTo(time: number): void {
     for (;;) {
-      const due = [...this.tasks.entries()].filter(([, t]) => t.at <= time).sort((a, b) => a[1].at - b[1].at || a[0] - b[0])[0];
+      const due = [...this.tasks.entries()]
+        .filter(([, t]) => t.at <= time)
+        .sort((a, b) => a[1].at - b[1].at || a[0] - b[0])[0];
       if (!due) break;
       this.tasks.delete(due[0]);
       this.time = due[1].at;
@@ -56,10 +58,16 @@ const di2: Drivetrain = {
 };
 
 /** Plays timed button sets on a controller and returns each shift with its time. */
-function play(drivetrain: Drivetrain, steps: readonly [number, readonly ControllerButton[]][], until: number) {
+function play(
+  drivetrain: Drivetrain,
+  steps: readonly [number, readonly ControllerButton[]][],
+  until: number,
+) {
   const clock = new FakeClock();
   const shifts: string[] = [];
-  const controls = new Controls(clock, (s: Shift) => shifts.push(`${clock.now()} ${s.derailleur} ${s.direction}`));
+  const controls = new Controls(clock, (s: Shift) =>
+    shifts.push(`${clock.now()} ${s.derailleur} ${s.direction}`),
+  );
   for (const [at, buttons] of steps) {
     clock.advanceTo(at);
     controls.buttons(drivetrain, 'ride', buttons);
@@ -70,33 +78,87 @@ function play(drivetrain: Drivetrain, steps: readonly [number, readonly Controll
 
 describe('SRAM AXS paddles on two chainrings', () => {
   it('shift the rear once the window passed without the other paddle, even after a quick tap', () => {
-    expect(play(axs, [[0, ['shift-up-right']], [40, []]], 1000).shifts).toEqual(['75 rear harder']);
+    expect(
+      play(
+        axs,
+        [
+          [0, ['shift-up-right']],
+          [40, []],
+        ],
+        1000,
+      ).shifts,
+    ).toEqual(['75 rear harder']);
   });
 
   it('switch the chainring when the other paddle comes within the window, and nothing more', () => {
-    const { shifts } = play(axs, [[0, ['shift-down-left']], [30, ['shift-down-left', 'shift-up-right']], [900, []]], 2000);
+    const { shifts } = play(
+      axs,
+      [
+        [0, ['shift-down-left']],
+        [30, ['shift-down-left', 'shift-up-right']],
+        [900, []],
+      ],
+      2000,
+    );
     expect(shifts).toEqual(['30 front toggle']);
   });
 
   it('shift on, held, from the start delay after the press at the interval, until let go', () => {
-    const { shifts } = play(axs, [[0, ['shift-up-left']], [1000, []]], 3000);
-    expect(shifts).toEqual(['75 rear easier', '400 rear easier', '675 rear easier', '950 rear easier']);
+    const { shifts } = play(
+      axs,
+      [
+        [0, ['shift-up-left']],
+        [1000, []],
+      ],
+      3000,
+    );
+    expect(shifts).toEqual([
+      '75 rear easier',
+      '400 rear easier',
+      '675 rear easier',
+      '950 rear easier',
+    ]);
   });
 });
 
 describe('a press-based groupset', () => {
   it('shifts at once and stops at the maximum of a direction', () => {
-    const { shifts } = play(di2, [[0, ['shift-up-right']], [3000, []]], 4000);
+    const { shifts } = play(
+      di2,
+      [
+        [0, ['shift-up-right']],
+        [3000, []],
+      ],
+      4000,
+    );
     expect(shifts).toEqual(['0 rear harder', '500 rear harder', '800 rear harder']);
   });
 
   it('shifts the front once, however long it is held', () => {
-    expect(play(di2, [[0, ['shift-up-left']], [3000, []]], 4000).shifts).toEqual(['0 front harder']);
+    expect(
+      play(
+        di2,
+        [
+          [0, ['shift-up-left']],
+          [3000, []],
+        ],
+        4000,
+      ).shifts,
+    ).toEqual(['0 front harder']);
   });
 
   it('shifts once without multi-shift', () => {
     const plain: Drivetrain = { ...di2, multiShift: undefined };
-    expect(play(plain, [[0, ['shift-down-right']], [3000, []]], 4000).shifts).toEqual(['0 rear easier']);
+    expect(
+      play(
+        plain,
+        [
+          [0, ['shift-down-right']],
+          [3000, []],
+        ],
+        4000,
+      ).shifts,
+    ).toEqual(['0 rear easier']);
   });
 
   it('forgets a held button when a ride starts', () => {

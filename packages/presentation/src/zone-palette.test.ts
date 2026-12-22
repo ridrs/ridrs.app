@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { describe, expect, it } from 'vitest';
-import { DARK_ZONES, LIGHT_ZONES, paletteSlot } from './palette.ts';
+import { DARK_ZONES, LIGHT_ZONES, paletteSlot } from './zone-palette.ts';
 
 const rgb = (hex: string): [number, number, number] => [
   Number.parseInt(hex.slice(1, 3), 16) / 255,
@@ -38,7 +38,15 @@ function lab(hex: string, kind: keyof typeof BLINDNESS): [number, number, number
   const lin = rgb(hex).map(linear);
   const m = BLINDNESS[kind];
   const [r, g, b] = m.map((row) =>
-    Math.min(1, Math.max(0, (row[0] ?? 0) * (lin[0] ?? 0) + (row[1] ?? 0) * (lin[1] ?? 0) + (row[2] ?? 0) * (lin[2] ?? 0))),
+    Math.min(
+      1,
+      Math.max(
+        0,
+        (row[0] ?? 0) * (lin[0] ?? 0) +
+          (row[1] ?? 0) * (lin[1] ?? 0) +
+          (row[2] ?? 0) * (lin[2] ?? 0),
+      ),
+    ),
   ) as [number, number, number];
   const x = (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047;
   const y = 0.2126 * r + 0.7152 * g + 0.0722 * b;

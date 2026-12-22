@@ -2,22 +2,13 @@
   "id": "video-source-scenic",
   "name": "Video routes from ridrs Scenic",
   "version": "0.1.0",
-  "types": [
-    "transport"
-  ],
+  "types": ["transport"],
   "provides": [],
   "requires": [],
-  "optionalRequires": [
-    "net.http",
-    "storage.app-files",
-    "storage.media",
-    "route.downloader"
-  ],
+  "optionalRequires": ["net.http", "storage.app-files", "storage.media", "route.downloader"],
   "entry": "index.ts",
   "state": {
-    "owns": [
-      "route.offer"
-    ]
+    "owns": ["route.offer"]
   },
   "services": {
     "provides": [

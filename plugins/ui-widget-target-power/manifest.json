@@ -2,9 +2,7 @@
   "id": "ui-widget-target-power",
   "name": "ERG and Target Power Widgets",
   "version": "0.1.0",
-  "types": [
-    "ui"
-  ],
+  "types": ["ui"],
   "provides": [],
   "requires": [],
   "entry": "index.ts",
@@ -24,16 +22,9 @@
       }
     ],
     "events": {
-      "subscribe": [
-        "trainer.target-power",
-        "workout.halt-changed"
-      ],
-      "publish": [
-        "trainer.erg-requested"
-      ]
+      "subscribe": ["trainer.target-power", "workout.halt-changed"],
+      "publish": ["trainer.erg-requested"]
     },
-    "state": [
-      "app.language"
-    ]
+    "state": ["app.language"]
   }
 }

@@ -2,15 +2,11 @@
   "id": "ui-area-ride",
   "name": "Ride Area",
   "version": "0.1.0",
-  "types": [
-    "ui"
-  ],
+  "types": ["ui"],
   "provides": [],
   "requires": [],
   "entry": "index.ts",
-  "persistence": [
-    "user"
-  ],
+  "persistence": ["user"],
   "ui": {
     "client": "client/index.tsx",
     "screens": [
@@ -34,9 +30,7 @@
     ],
     "events": {
       "subscribe": [],
-      "publish": [
-        "activity.start-requested"
-      ]
+      "publish": ["activity.start-requested"]
     },
     "state": [
       "app.language",
@@ -57,8 +51,6 @@
       "ride.briefing-set",
       "video.refine"
     ],
-    "uses": [
-      "ui.route-profile"
-    ]
+    "uses": ["ui.route-profile"]
   }
 }

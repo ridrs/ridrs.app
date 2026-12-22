@@ -7,7 +7,11 @@ import {
   physicsBicycleCapability,
   physicsResistanceCapability,
 } from '@ridrs/contracts';
-import { ROLLING_DEFAULTS, rollingResistanceForce, surfaceCoefficient } from './rolling-resistance.ts';
+import {
+  ROLLING_DEFAULTS,
+  rollingResistanceForce,
+  surfaceCoefficient,
+} from './rolling-resistance.ts';
 
 /**
  * Rolling resistance of the bicycle's tyres, scaled by the surface; the road comes in the input,
@@ -30,7 +34,12 @@ export default definePlugin({
             pluginId: source,
           });
         }
-        return rollingResistanceForce(surfaceCoefficient(crr, road.surface), mass, speed, road.gradient);
+        return rollingResistanceForce(
+          surfaceCoefficient(crr, road.surface),
+          mass,
+          speed,
+          road.gradient,
+        );
       },
     });
   },

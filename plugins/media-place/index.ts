@@ -12,8 +12,8 @@ import {
   jobState,
   MEDIA_PLACE_KEY,
   mediaPlaceSetService,
-  mediaPlacesCapability,
   mediaPlaceState,
+  mediaPlacesCapability,
 } from '@ridrs/contracts';
 
 const JOB = 'media-place:move';
@@ -34,7 +34,8 @@ export default definePlugin({
     /** Says the job under way anew, after a ride began or ended or the rider paused or resumed it. */
     let refreshJob: (() => void) | undefined;
 
-    const warn = (what: string) => (error: unknown) => ctx.logger.warn({ error }, `media-place: ${what}`);
+    const warn = (what: string) => (error: unknown) =>
+      ctx.logger.warn({ error }, `media-place: ${what}`);
     const setJob = (job: Omit<Job, 'kind' | 'meta'>) =>
       ctx.state.set(jobState, JOB, { kind: 'move-media', meta: {}, ...job });
 

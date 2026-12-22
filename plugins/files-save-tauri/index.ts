@@ -30,7 +30,9 @@ export default definePlugin({
       const extension = extensionOf(fileName);
       const path = await save({
         defaultPath: fileName,
-        ...(extension ? { filters: [{ name: extension.toUpperCase(), extensions: [extension] }] } : {}),
+        ...(extension
+          ? { filters: [{ name: extension.toUpperCase(), extensions: [extension] }] }
+          : {}),
       });
       if (path === null) return { saved: false };
       await writeFile(path, decode(data));

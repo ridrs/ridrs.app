@@ -140,3 +140,17 @@ Feature: A route whose videos can be streamed is ridden without a download
     And the test downloader has read the qualities
     Then eventually the route offer "video-source-scenic/vg-col-de-pennes" is streamed
     And 0 rides were requested
+
+  @briefing-handoff
+  Scenario: A refused briefing leaves the video idle until Go succeeds
+    When I press Back
+    And I press "Col de Pennes - Climb it twice!"
+    Given the next briefing handoff fails
+    When I press "Go"
+    Then the test downloader received no stream request
+    And the briefing handoff error is announced
+    And the focus is on "Go"
+    When I press Enter
+    Then the "briefing" screen is shown
+    And the test downloader was asked to stream the route "video-source-scenic/vg-col-de-pennes"
+    And the test downloader received only one stream request

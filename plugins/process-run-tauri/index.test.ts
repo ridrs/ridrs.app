@@ -14,7 +14,11 @@ it('never starts or attaches to a program for an already aborted caller', async 
   if (!program) throw new Error('Missing process.run provider');
   const signal = AbortSignal.abort();
   const request = { program: 'test', args: [], key: 'test:route' };
-  await expect(program.run(request, undefined, signal)).rejects.toMatchObject({ name: 'AbortError' });
-  await expect(program.attach(request.key, undefined, signal)).rejects.toMatchObject({ name: 'AbortError' });
+  await expect(program.run(request, undefined, signal)).rejects.toMatchObject({
+    name: 'AbortError',
+  });
+  await expect(program.attach(request.key, undefined, signal)).rejects.toMatchObject({
+    name: 'AbortError',
+  });
   expect(invoke).not.toHaveBeenCalled();
 });

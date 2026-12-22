@@ -2,9 +2,7 @@
   "id": "ui-ride-screenshot",
   "name": "Ride Screenshot Button",
   "version": "0.1.0",
-  "types": [
-    "ui"
-  ],
+  "types": ["ui"],
   "provides": [],
   "requires": [],
   "entry": "index.ts",
@@ -19,15 +17,9 @@
       }
     ],
     "events": {
-      "subscribe": [
-        "activity.state-changed"
-      ]
+      "subscribe": ["activity.state-changed"]
     },
-    "state": [
-      "app.language"
-    ],
-    "calls": [
-      "ride.screenshot"
-    ]
+    "state": ["app.language"],
+    "calls": ["ride.screenshot"]
   }
 }

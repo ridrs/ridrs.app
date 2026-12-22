@@ -30,10 +30,14 @@ export const de: Messages = {
   shape: 'Form',
   shapes: { steady: 'Konstant', ramp: 'Rampe', range: 'Bereich' } as Record<string, string>,
   rounds: (reps: number, length: string) => `${reps} Runden, insgesamt ${length}.`,
-  roundsUntil: 'Dieser Block endet nach einer Bedingung der importierten Datei; hier zählt er einmal.',
-  nestedExport: 'ZWO und intervals.icu kennen keine Blöcke in Blöcken: Ihr Export schreibt diesen Block Schritt für Schritt aus.',
-  importedStep: 'Dieser Schritt wurde mit einer Länge oder einem Ziel importiert, das der Editor nicht ändert. Er wird so gefahren, wie er importiert wurde.',
-  treeHelp: 'Pfeiltasten wandern durch die Schritte, Alt mit Pfeil verschiebt den gewählten Schritt, Enter bearbeitet ihn.',
+  roundsUntil:
+    'Dieser Block endet nach einer Bedingung der importierten Datei; hier zählt er einmal.',
+  nestedExport:
+    'ZWO und intervals.icu kennen keine Blöcke in Blöcken: Ihr Export schreibt diesen Block Schritt für Schritt aus.',
+  importedStep:
+    'Dieser Schritt wurde mit einer Länge oder einem Ziel importiert, das der Editor nicht ändert. Er wird so gefahren, wie er importiert wurde.',
+  treeHelp:
+    'Pfeiltasten wandern durch die Schritte, Alt mit Pfeil verschiebt den gewählten Schritt, Enter bearbeitet ihn.',
   addHere: (where: string) => `Fügt nach ${where} ein`,
   addAtEnd: 'Fügt am Ende ein',
   importedChip: 'Importiert',
@@ -96,7 +100,8 @@ export const de: Messages = {
   noSong: 'Kein Song',
   noSongs: 'Keine Songs verfügbar (offline?)',
   songReady: 'Spielt vom Gerät',
-  songFetching: (progress?: number) => progress === undefined ? 'Lädt…' : `Lädt… ${Math.round(progress * 100)} %`,
+  songFetching: (progress?: number) =>
+    progress === undefined ? 'Lädt…' : `Lädt… ${Math.round(progress * 100)} %`,
   songFailed: 'Download fehlgeschlagen; spielt von YouTube',
   songOnYouTube: 'Spielt von YouTube',
   unwrap: 'Block auflösen',
@@ -141,7 +146,8 @@ export const de: Messages = {
     'no-steps': () => 'Das Workout braucht mindestens einen Schritt.',
     'duration-not-positive': () => 'Die Dauer muss über 0 liegen.',
     'power-out-of-range': (value: number) => `${value} % FTP liegt über 300 %.`,
-    'repeat-count-out-of-range': (reps: number) => `${reps} Wiederholungen liegen außerhalb von 1–99.`,
+    'repeat-count-out-of-range': (reps: number) =>
+      `${reps} Wiederholungen liegen außerhalb von 1–99.`,
     'range-inverted': () => 'Das untere Ende liegt über dem oberen.',
     'repeat-empty': () => 'Der Block hat keine Schritte.',
     'step-id-duplicate': () => 'Eine Schritt-ID kommt doppelt vor.',

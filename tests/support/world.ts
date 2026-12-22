@@ -4,6 +4,7 @@ import { readdirSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { performance } from 'node:perf_hooks';
 import { setWorldConstructor, World } from '@cucumber/cucumber';
 import type { BridgeSession } from '@ridrs/ble-bridge';
 import {
@@ -448,20 +449,19 @@ export class RidrsWorld extends World {
   }
 
   /**
-   * Lets storage, compression and promise chains run without moving the clock: compression
-   * streams finish on real I/O turns. Resolves once `done()` holds. A 35-s ride with ERG needs
-   * about 600 turns on its own and came near 2000 late in the full suite (2026-11-07, ADR 0069):
-   * the limit leaves room for that.
+   * Storage and compression use real I/O. Bound the wait by monotonic time, since the
+   * number of event-loop turns before a worker finishes varies with CPU load. Keep the
+   * simulation clock still and leave room for diagnostics within the 20 s step timeout.
    */
   async waitForIo(done: () => boolean, what: string): Promise<void> {
-    for (let turn = 0; turn < 5000; turn += 1) {
-      if (done()) {
-        return;
+    const deadline = performance.now() + 5_000;
+    while (!done()) {
+      if (performance.now() >= deadline) {
+        throw new Error(`Timed out waiting for ${what}`);
       }
       await this.settle();
       await new Promise((resolve) => setImmediate(resolve));
     }
-    throw new Error(`Timed out waiting for ${what}`);
   }
 
   /** Sets an environment variable for this scenario only. */

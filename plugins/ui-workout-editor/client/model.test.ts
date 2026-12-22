@@ -16,6 +16,7 @@ import {
   moveStep,
   nudgeStep,
   parseDuration,
+  removeStep,
   setCadence,
   setPower,
   setReps,
@@ -24,7 +25,6 @@ import {
   uniqueWorkoutId,
   unwrapRepeat,
   wrapInRepeat,
-  removeStep,
 } from './model.ts';
 
 const build = (...kinds: Parameters<typeof createStep>[0][]): Workout => {
@@ -42,7 +42,16 @@ describe('creating steps', () => {
   });
 
   it('makes every kind a valid step', () => {
-    const workout = build('warm-up', 'steady', 'ramp', 'range', 'cool-down', 'free-ride', 'max-effort', 'interval-block');
+    const workout = build(
+      'warm-up',
+      'steady',
+      'ramp',
+      'range',
+      'cool-down',
+      'free-ride',
+      'max-effort',
+      'interval-block',
+    );
     expect(validateWorkout(workout)).toEqual([]);
   });
 
@@ -86,36 +95,54 @@ describe('arranging steps', () => {
   it('wraps a step in a repeat and unwraps it again', () => {
     const wrapped = wrapInRepeat(build('steady', 'ramp'), 'n1');
     expect(wrapped.workout.steps[0]).toMatchObject({ kind: 'repeat', until: { reps: 2 } });
-    expect(setReps(wrapped.workout, wrapped.repeat ?? '', 5).steps[0]).toMatchObject({ until: { reps: 5 } });
+    expect(setReps(wrapped.workout, wrapped.repeat ?? '', 5).steps[0]).toMatchObject({
+      until: { reps: 5 },
+    });
     expect(ids(unwrapRepeat(wrapped.workout, wrapped.repeat ?? ''))).toEqual(['n1', 'n2']);
   });
 });
 
 describe('editing fields', () => {
-  const steady = (build('steady').steps[0]) as WorkoutInterval;
+  const steady = build('steady').steps[0] as WorkoutInterval;
 
   it('sets the power and the length', () => {
-    expect(setPower(steady, 'value', 350).effort).toMatchObject({ primary: { start: { low: 350, high: 350 } } });
+    expect(setPower(steady, 'value', 350).effort).toMatchObject({
+      primary: { start: { low: 350, high: 350 } },
+    });
     expect(setSeconds(steady, 720).duration).toEqual({ kind: 'time', seconds: 720 });
   });
 
   it('keeps a power and a repeat count within what the format allows', () => {
-    expect(setPower(steady, 'value', -5).effort).toMatchObject({ primary: { start: { low: 0, high: 0 } } });
+    expect(setPower(steady, 'value', -5).effort).toMatchObject({
+      primary: { start: { low: 0, high: 0 } },
+    });
     const wrapped = wrapInRepeat(build('steady'), 'n1');
-    expect(setReps(wrapped.workout, wrapped.repeat ?? '', 0).steps[0]).toMatchObject({ until: { reps: 1 } });
-    expect(setReps(wrapped.workout, wrapped.repeat ?? '', 2.6).steps[0]).toMatchObject({ until: { reps: 3 } });
+    expect(setReps(wrapped.workout, wrapped.repeat ?? '', 0).steps[0]).toMatchObject({
+      until: { reps: 1 },
+    });
+    expect(setReps(wrapped.workout, wrapped.repeat ?? '', 2.6).steps[0]).toMatchObject({
+      until: { reps: 3 },
+    });
   });
 
   it('sets a range and a ramp', () => {
     const range = build('range').steps[0] as WorkoutInterval;
-    expect(setPower(range, 'high', 100).effort).toMatchObject({ primary: { start: { low: 85, high: 100 } } });
+    expect(setPower(range, 'high', 100).effort).toMatchObject({
+      primary: { start: { low: 85, high: 100 } },
+    });
     const ramp = build('ramp').steps[0] as WorkoutInterval;
-    expect(setPower(ramp, 'to', 120).effort).toMatchObject({ primary: { end: { low: 120, high: 120 } } });
+    expect(setPower(ramp, 'to', 120).effort).toMatchObject({
+      primary: { end: { low: 120, high: 120 } },
+    });
   });
 
   it('keeps the meaning of a target when the unit changes with an FTP', () => {
-    expect(setUnit(steady, 'watts', 200).effort).toMatchObject({ primary: { unit: 'watts', start: { low: 150 } } });
-    expect(setUnit(steady, 'power-zone').effort).toMatchObject({ primary: { unit: 'power-zone', start: { low: 2 } } });
+    expect(setUnit(steady, 'watts', 200).effort).toMatchObject({
+      primary: { unit: 'watts', start: { low: 150 } },
+    });
+    expect(setUnit(steady, 'power-zone').effort).toMatchObject({
+      primary: { unit: 'power-zone', start: { low: 2 } },
+    });
   });
 
   it('adds, changes and removes a cadence beside the power', () => {

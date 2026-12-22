@@ -7,8 +7,9 @@ import {
   plannedWorkoutSchema,
   workoutSchema,
 } from '@ridrs/contracts';
-import { describe, expect, it } from 'vitest';
+import { codeChallenge, randomUnreserved } from '@ridrs/remote-provider';
 import { exportIntervalsDoc } from '@ridrs/workout';
+import { describe, expect, it } from 'vitest';
 import {
   ftpField,
   heartRateTop,
@@ -21,7 +22,6 @@ import {
   toWorkouts,
   zoneSettings,
 } from './intervals.ts';
-import { codeChallenge, randomUnreserved } from '@ridrs/remote-provider';
 
 describe('toAthlete', () => {
   it('takes the name, the weight and the cycling settings, the indoor FTP first', () => {
@@ -33,18 +33,28 @@ describe('toAthlete', () => {
         { types: ['Ride', 'VirtualRide'], ftp: 260, indoor_ftp: 250, lthr: 165, max_hr: 185 },
       ],
     });
-    expect(athlete).toEqual({ name: 'Alex Rider', ftp: 250, weight: 72, lthr: 165, maxHeartRate: 185 });
+    expect(athlete).toEqual({
+      name: 'Alex Rider',
+      ftp: 250,
+      weight: 72,
+      lthr: 165,
+      maxHeartRate: 185,
+    });
     expect(athleteProfileSchema.parse(athlete)).toEqual(athlete);
   });
 
   it("takes the window of intervals.icu's FTP estimate (ADR 0172)", () => {
-    const athlete = toAthlete({ sportSettings: [{ types: ['Ride'], ftp: 250, ftp_est_min_secs: 1800 }] });
+    const athlete = toAthlete({
+      sportSettings: [{ types: ['Ride'], ftp: 250, ftp_est_min_secs: 1800 }],
+    });
     expect(athlete).toEqual({ ftp: 250, ftpEstimateSeconds: 1800 });
     expect(athleteProfileSchema.parse(athlete)).toEqual(athlete);
   });
 
   it('leaves out what is missing or invalid', () => {
-    expect(toAthlete({ name: 'A', icu_weight: -1, sportSettings: [{ types: ['Ride'], ftp: 0 }] })).toEqual({
+    expect(
+      toAthlete({ name: 'A', icu_weight: -1, sportSettings: [{ types: ['Ride'], ftp: 0 }] }),
+    ).toEqual({
       name: 'A',
     });
     expect(toAthlete(null)).toEqual({});
@@ -59,7 +69,10 @@ describe('toAthlete', () => {
 
 describe('ftpField', () => {
   const settings = (ride: Record<string, unknown>) => ({
-    sportSettings: [{ types: ['Run'], ftp: 1 }, { types: ['Ride'], ...ride }],
+    sportSettings: [
+      { types: ['Run'], ftp: 1 },
+      { types: ['Ride'], ...ride },
+    ],
   });
 
   it('is the field the FTP is read from: the indoor FTP where one is set, else the FTP', () => {
@@ -81,14 +94,12 @@ describe('toWorkouts', () => {
   });
 
   it('keeps planned rides in date order and drops other sports and categories', () => {
-    const workouts = toWorkouts(
-      [
-        event({ id: 3, start_date_local: '2026-11-06T00:00:00', type: 'VirtualRide', name: 'B' }),
-        event({ id: 2, type: 'Run' }),
-        event({ id: 4, category: 'NOTE' }),
-        event({ id: 1, name: 'A', moving_time: 3600, icu_training_load: 60, description: 'Go' }),
-      ],
-    );
+    const workouts = toWorkouts([
+      event({ id: 3, start_date_local: '2026-11-06T00:00:00', type: 'VirtualRide', name: 'B' }),
+      event({ id: 2, type: 'Run' }),
+      event({ id: 4, category: 'NOTE' }),
+      event({ id: 1, name: 'A', moving_time: 3600, icu_training_load: 60, description: 'Go' }),
+    ]);
     expect(workouts).toEqual([
       {
         id: '1',
@@ -130,7 +141,11 @@ describe('toSteps', () => {
         duration: { kind: 'time', seconds: 600 },
         effort: {
           kind: 'target',
-          primary: { unit: 'percent-ftp', start: { low: 50, high: 50 }, end: { low: 75, high: 75 } },
+          primary: {
+            unit: 'percent-ftp',
+            start: { low: 50, high: 50 },
+            end: { low: 75, high: 75 },
+          },
         },
       },
       {
@@ -153,7 +168,10 @@ describe('toSteps', () => {
             id: '2.2',
             name: 'Easy',
             duration: { kind: 'time', seconds: 240 },
-            effort: { kind: 'target', primary: { unit: 'percent-ftp', start: { low: 55, high: 55 } } },
+            effort: {
+              kind: 'target',
+              primary: { unit: 'percent-ftp', start: { low: 55, high: 55 } },
+            },
           },
         ],
       },
@@ -195,7 +213,9 @@ describe('toSteps', () => {
         id: '2',
         duration: { kind: 'time', seconds: 60 },
         effort: { kind: 'free' },
-        extensions: { intervals: { doc: { power: { units: '%mmp', value: 80 } }, implicitFree: true } },
+        extensions: {
+          intervals: { doc: { power: { units: '%mmp', value: 80 } }, implicitFree: true },
+        },
       },
     ]);
   });
@@ -203,11 +223,25 @@ describe('toSteps', () => {
   it('reads heart rate, distance, lap button, free ride, max effort and the intensity words', () => {
     expect(
       toSteps([
-        { distance: 2000, duration: 300, hr: { units: 'bpm', start: 140, end: 150 }, intensity: 'warmup' },
-        { until_lap_press: true, hr: { units: '%hr', value: 75 }, cadence: { units: 'rpm', value: 90 } },
+        {
+          distance: 2000,
+          duration: 300,
+          hr: { units: 'bpm', start: 140, end: 150 },
+          intensity: 'warmup',
+        },
+        {
+          until_lap_press: true,
+          hr: { units: '%hr', value: 75 },
+          cadence: { units: 'rpm', value: 90 },
+        },
         { duration: 300, freeride: true, cadence: { units: 'rpm', value: 85 } },
         { duration: 10, maxeffort: true, power: { units: '%ftp', value: 200 } },
-        { duration: 60, power: { units: '%ftp', value: 60 }, hr: { units: 'hr_zone', value: 2 }, intensity: 'recovery' },
+        {
+          duration: 60,
+          power: { units: '%ftp', value: 60 },
+          hr: { units: 'hr_zone', value: 2 },
+          intensity: 'recovery',
+        },
       ]),
     ).toEqual([
       {
@@ -258,16 +292,35 @@ describe('toSteps', () => {
   it('gives back the same document through exportIntervalsDoc', () => {
     const doc = {
       steps: [
-        { text: 'Warm up', duration: 600, warmup: true, ramp: true, power: { units: '%ftp', start: 50, end: 75 }, _power: { start: 125, end: 188 } },
-        { reps: 3, text: 'Main set 3x', steps: [
-          { duration: 300, power: { units: 'w', value: 280, target: 'POWER' }, cadence: { units: 'rpm', start: 95, end: 105 } },
-          { duration: 180, power: { units: 'power_zone', value: 2 }, intensity: 'rest' },
-        ] },
+        {
+          text: 'Warm up',
+          duration: 600,
+          warmup: true,
+          ramp: true,
+          power: { units: '%ftp', start: 50, end: 75 },
+          _power: { start: 125, end: 188 },
+        },
+        {
+          reps: 3,
+          text: 'Main set 3x',
+          steps: [
+            {
+              duration: 300,
+              power: { units: 'w', value: 280, target: 'POWER' },
+              cadence: { units: 'rpm', start: 95, end: 105 },
+            },
+            { duration: 180, power: { units: 'power_zone', value: 2 }, intensity: 'rest' },
+          ],
+        },
         { duration: 60, power: { units: '%mmp', value: 80, mmp_duration: 300 }, hidepower: true },
         { duration: 300, freeride: true },
         { duration: 10, maxeffort: true },
         { distance: 5000, duration: 540, hr: { units: 'hr_zone', value: 2 } },
-        { until_lap_press: true, hr: { units: '%lthr', start: 80, end: 85 }, intensity: 'cooldown' },
+        {
+          until_lap_press: true,
+          hr: { units: '%lthr', start: 80, end: 85 },
+          intensity: 'cooldown',
+        },
       ],
     };
     const workout = {
@@ -304,19 +357,33 @@ describe('zones', () => {
     const profile = toAthlete(athlete);
     expect(profile.powerZones?.at(-1)).toEqual({ name: 'Z7' });
     expect(profile.powerZones?.[0]).toEqual({ name: 'Z1', upTo: 55 });
-    expect(profile.heartRateZones).toEqual([{ name: 'Easy', upTo: 138 }, { upTo: 154 }, { name: 'Hard' }]);
+    expect(profile.heartRateZones).toEqual([
+      { name: 'Easy', upTo: 138 },
+      { upTo: 154 },
+      { name: 'Hard' },
+    ]);
     expect(heartRateTop(athlete)).toBe(190);
     expect(athleteProfileSchema.parse(profile)).toEqual(profile);
   });
 
   it('gives no zones that the profile would refuse', () => {
-    expect(toAthlete({ sportSettings: [{ types: ['Ride'], power_zones: [90, 55, 999] }] }).powerZones).toBeUndefined();
-    expect(toAthlete({ sportSettings: [{ types: ['Ride'], hr_zones: 'x' }] }).heartRateZones).toBeUndefined();
+    expect(
+      toAthlete({ sportSettings: [{ types: ['Ride'], power_zones: [90, 55, 999] }] }).powerZones,
+    ).toBeUndefined();
+    expect(
+      toAthlete({ sportSettings: [{ types: ['Ride'], hr_zones: 'x' }] }).heartRateZones,
+    ).toBeUndefined();
   });
 
   it('writes the bounds with the open zone closed as intervals.icu keeps it, and a name for every zone', () => {
     expect(
-      zoneSettings({ powerZones: [{ name: 'Easy', upTo: 60 }, {}], heartRateZones: [{ upTo: 140 }, { name: 'High' }] }, 190),
+      zoneSettings(
+        {
+          powerZones: [{ name: 'Easy', upTo: 60 }, {}],
+          heartRateZones: [{ upTo: 140 }, { name: 'High' }],
+        },
+        190,
+      ),
     ).toEqual({
       power_zones: [60, 999],
       power_zone_names: ['Easy', 'Z2'],
@@ -372,7 +439,10 @@ describe('toLibrary', () => {
           kind: 'interval',
           id: '1',
           duration: { kind: 'time', seconds: 600 },
-          effort: { kind: 'target', primary: { unit: 'percent-ftp', start: { low: 90, high: 90 } } },
+          effort: {
+            kind: 'target',
+            primary: { unit: 'percent-ftp', start: { low: 90, high: 90 } },
+          },
         },
       ],
     });
@@ -421,7 +491,16 @@ describe('PKCE', () => {
 describe('toActivities', () => {
   it('takes the cycling rides that were done, with the session id of an upload, oldest first', () => {
     const rides = toActivities([
-      { id: 'i2', type: 'VirtualRide', name: 'Evening', start_date_local: '2026-11-04T18:00:00', start_date: '2026-11-04T17:00:00Z', moving_time: 3600, icu_training_load: 55, external_id: 'session-1' },
+      {
+        id: 'i2',
+        type: 'VirtualRide',
+        name: 'Evening',
+        start_date_local: '2026-11-04T18:00:00',
+        start_date: '2026-11-04T17:00:00Z',
+        moving_time: 3600,
+        icu_training_load: 55,
+        external_id: 'session-1',
+      },
       { id: 'i1', type: 'Ride', start_date_local: '2026-11-02T08:00:00' },
       { id: 'i3', type: 'Run', name: 'Jog', start_date_local: '2026-11-03T08:00:00' },
       { type: 'Ride', start_date_local: '2026-11-03T08:00:00' },

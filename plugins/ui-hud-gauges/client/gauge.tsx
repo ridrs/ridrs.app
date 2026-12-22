@@ -38,7 +38,15 @@ const AVERAGE_TIP = C - ARC_RADIUS + 3.3;
  * Text sizes in units of the 200-unit dial; the dial is at least 168 px wide, so a unit is at
  * least 0.84 px. Read from the trainer, about 1.5 m away, nothing is below 10 px.
  */
-const SIZE = { value: 54, valueLong: 44, unit: 13, label: 11, secondary: 22, tick: 12, tickLong: 10.5 };
+const SIZE = {
+  value: 54,
+  valueLong: 44,
+  unit: 13,
+  label: 11,
+  secondary: 22,
+  tick: 12,
+  tickLong: 10.5,
+};
 /**
  * The weights the Kinetic look bundles (`ui-main-screen/client/kinetic.tsx`): the text face in
  * 400 and 500 only, with font synthesis off. Heavier weights would fall back to 500 anyway.
@@ -103,7 +111,11 @@ export interface GaugeProps {
   /** A screenshot is taken: the SVG shows, not the HDR canvas (ADR 0102). */
   readonly capturing?: boolean;
   /** The ride's average; absent: the gauge shows none. */
-  readonly average?: { readonly label: string; readonly value: number | undefined; readonly marker: boolean };
+  readonly average?: {
+    readonly label: string;
+    readonly value: number | undefined;
+    readonly marker: boolean;
+  };
   /** The threshold marked on the scale in red: FTP or LTHR; absent: no mark. */
   readonly threshold?: number | undefined;
   /** The workout target on the scale; while present, the average marker hides. */
@@ -180,7 +192,10 @@ export function Gauge({
   const live = value !== undefined;
   const valueText = live ? display.text : '0';
   const onHdr = drawsOnHdrCanvas(hdr !== undefined, capturing);
-  const band = value === undefined ? undefined : bandNear(scale, value, hysteresis ? shownZone.current : undefined);
+  const band =
+    value === undefined
+      ? undefined
+      : bandNear(scale, value, hysteresis ? shownZone.current : undefined);
   shownZone.current = band?.zone;
   const start = angleOf(scale, scale.min);
   const lightsTo = value === undefined ? scale.min : (litTo ?? value);
@@ -369,7 +384,11 @@ export function Gauge({
             data-to={String(item.to)}
             d={
               full
-                ? arc(ARC_RADIUS, angleOf(scale, item.from) + ZONE_GAP / 2, angleOf(scale, item.to) - ZONE_GAP / 2)
+                ? arc(
+                    ARC_RADIUS,
+                    angleOf(scale, item.from) + ZONE_GAP / 2,
+                    angleOf(scale, item.to) - ZONE_GAP / 2,
+                  )
                 : arc(ARC_RADIUS, angleOf(scale, item.from), angleOf(scale, item.to))
             }
             fill="none"
@@ -422,7 +441,11 @@ export function Gauge({
             data-testid="active-arc"
             data-value={valueText}
             data-lit-to={String(Math.min(lightsTo, scale.max))}
-            d={arc(ARC_RADIUS, start + CAP_ANGLE, Math.max(angle - CAP_ANGLE, start + CAP_ANGLE + 0.01))}
+            d={arc(
+              ARC_RADIUS,
+              start + CAP_ANGLE,
+              Math.max(angle - CAP_ANGLE, start + CAP_ANGLE + 0.01),
+            )}
             fill="none"
             stroke={accent}
             strokeWidth={ARC_WIDTH}
@@ -469,7 +492,7 @@ export function Gauge({
             {caption.text.toUpperCase()}
           </text>
         ) : null}
-        {gear ?? average ? (
+        {(gear ?? average) ? (
           <>
             <text
               x={C}
@@ -550,7 +573,15 @@ export function Gauge({
             data-value={String(Math.round(threshold))}
             transform={towards(angleOf(scale, threshold))}
           >
-            <line x1={C} y1={5.7} x2={C} y2={13} stroke={OUTLINE} strokeWidth={3.5} strokeLinecap="round" />
+            <line
+              x1={C}
+              y1={5.7}
+              x2={C}
+              y2={13}
+              stroke={OUTLINE}
+              strokeWidth={3.5}
+              strokeLinecap="round"
+            />
             <line
               x1={C}
               y1={5.7}
@@ -571,8 +602,16 @@ export function Gauge({
         ) : null}
 
         {/* The average: a white triangle on the rim, pointing into the scale. */}
-        {average?.marker && averageValue !== undefined && averageValue >= scale.min && averageValue <= scale.max && !target ? (
-          <g data-testid="average-marker" data-value={String(averageValue)} transform={towards(angleOf(scale, averageValue))}>
+        {average?.marker &&
+        averageValue !== undefined &&
+        averageValue >= scale.min &&
+        averageValue <= scale.max &&
+        !target ? (
+          <g
+            data-testid="average-marker"
+            data-value={String(averageValue)}
+            transform={towards(angleOf(scale, averageValue))}
+          >
             <polygon
               points={`${C - 5.5},0.8 ${C + 5.5},0.8 ${C},${AVERAGE_TIP}`}
               fill={WHITE}

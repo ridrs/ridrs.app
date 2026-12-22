@@ -8,9 +8,9 @@ import {
   physicsStateEvent,
   type TrainerCommand,
   type TrainerControlChangedPayload,
+  type TrainerZwiftDataPayload,
   trainerCommandEvent,
   trainerControlChangedEvent,
-  type TrainerZwiftDataPayload,
   trainerZwiftDataEvent,
 } from '@ridrs/contracts';
 import { formatDecimal, type UiComponent, type UiContext } from '@ridrs/ui-sdk';
@@ -43,7 +43,10 @@ type ModeCommand = Extract<
 >;
 type ZwiftCommand = Extract<TrainerCommand, { kind: 'zwift-ride-on' | 'zwift-physical' }>;
 
-function describeShifting(control: TrainerControlChangedPayload | undefined, text: Messages): string {
+function describeShifting(
+  control: TrainerControlChangedPayload | undefined,
+  text: Messages,
+): string {
   const shifting = control?.shifting;
   return shifting ? text.shifting(shifting.chosen, shifting.active, shifting.zwift) : EN_DASH;
 }
@@ -199,7 +202,10 @@ function TrainerDebugHudView({ ctx }: { readonly ctx: UiContext }) {
     () => ctx.events.subscribe(drivetrainGearChangedEvent, ({ payload }) => setGear(payload)),
     [ctx],
   );
-  useEffect(() => ctx.events.subscribe(physicsStateEvent, ({ payload }) => setState(payload)), [ctx]);
+  useEffect(
+    () => ctx.events.subscribe(physicsStateEvent, ({ payload }) => setState(payload)),
+    [ctx],
+  );
   useEffect(
     () => ctx.events.subscribe(trainerZwiftDataEvent, ({ payload }) => setZwiftData(payload)),
     [ctx],
@@ -255,7 +261,9 @@ function TrainerDebugHudView({ ctx }: { readonly ctx: UiContext }) {
         ] as const)
       : []),
     // The virtual freewheel (ADR 0135): shown only while the rider has it on.
-    ...(state?.freewheel ? ([[text.freewheelRow, describeFreewheel(state, command, text)]] as const) : []),
+    ...(state?.freewheel
+      ? ([[text.freewheelRow, describeFreewheel(state, command, text)]] as const)
+      : []),
     // The trainer's own shifting (ADR 0134): shown once the rider chose it, for the first real use.
     ...(control?.shifting?.chosen === 'trainer'
       ? ([
@@ -286,7 +294,9 @@ function TrainerDebugHudView({ ctx }: { readonly ctx: UiContext }) {
         bottom: 'var(--ridrs-hud-inset-bottom-right, 16px)',
         right: 16,
         maxWidth: 'calc(50% - 350px)',
-        maxHeight: extended ? undefined : 'calc(50% - var(--ridrs-hud-inset-bottom-right, 16px) - 16px)',
+        maxHeight: extended
+          ? undefined
+          : 'calc(50% - var(--ridrs-hud-inset-bottom-right, 16px) - 16px)',
         overflow: 'hidden',
         padding: '5px 10px',
         borderRadius: 'var(--ridrs-radius)',

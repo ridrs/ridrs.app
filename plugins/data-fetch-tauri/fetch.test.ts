@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import fixture from '../../tests/fixtures/contracts/native-ipc.json' with { type: 'json' };
 import { clearMocks, mockIPC } from '@tauri-apps/api/mocks';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import fixture from '../../tests/fixtures/contracts/native-ipc.json' with { type: 'json' };
 import { createTauriFetch } from './fetch.ts';
 
 type Args = Record<string, unknown>;

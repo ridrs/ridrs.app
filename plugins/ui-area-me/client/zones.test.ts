@@ -10,8 +10,8 @@ import {
   ZONE_COLORS,
   zoneColorOf,
   zoneRange,
-  zoneViewOf,
   zonesProblem,
+  zoneViewOf,
 } from './zones.tsx';
 
 describe('zone editing and overview', () => {
@@ -73,6 +73,14 @@ describe('zone editing and overview', () => {
     expect(zoneRange(hr, 0, en, 'en')).toBe('up to 137 bpm');
     expect(zoneRange(hr, 1, en, 'en')).toBe('138–152 bpm');
     expect(zoneRange(hr, 6, en, 'en')).toBe('from 181 bpm');
-    expect(hr.scale.map((zone) => zone.label)).toEqual(['Z1', 'Z2', 'Z3', 'Z4', 'Z5a', 'Z5b', 'Z5c']);
+    expect(hr.scale.map((zone) => zone.label)).toEqual([
+      'Z1',
+      'Z2',
+      'Z3',
+      'Z4',
+      'Z5a',
+      'Z5b',
+      'Z5c',
+    ]);
   });
 });

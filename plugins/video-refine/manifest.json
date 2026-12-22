@@ -2,35 +2,17 @@
   "id": "video-refine",
   "name": "In-between frames for downloaded video routes",
   "version": "0.1.0",
-  "types": [
-    "storage"
-  ],
+  "types": ["storage"],
   "provides": [],
   "requires": [],
-  "optionalRequires": [
-    "storage.media",
-    "video.interpolate"
-  ],
+  "optionalRequires": ["storage.media", "video.interpolate"],
   "entry": "index.ts",
   "state": {
-    "owns": [
-      "video.refinement",
-      "job.entry"
-    ],
-    "watches": [
-      "route.offer"
-    ]
+    "owns": ["video.refinement", "job.entry"],
+    "watches": ["route.offer"]
   },
   "services": {
-    "provides": [
-      "video.refine",
-      "job.cancel",
-      "job.dismiss",
-      "job.pause",
-      "job.resume"
-    ],
-    "calls": [
-      "route.refresh"
-    ]
+    "provides": ["video.refine", "job.cancel", "job.dismiss", "job.pause", "job.resume"],
+    "calls": ["route.refresh"]
   }
 }

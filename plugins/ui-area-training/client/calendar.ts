@@ -1,13 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import {
-  type CompletedWorkout,
-  DEFAULT_PROVIDER,
-  type LibraryWorkout,
-  type PlannedWorkout,
-  type Workout as CanonicalWorkout,
+import type {
+  Workout as CanonicalWorkout,
+  CompletedWorkout,
+  LibraryWorkout,
+  PlannedWorkout,
 } from '@ridrs/contracts';
-import { libraryEntryAtLength, type RidrsSessions, type RideSource, ridrsSessions, sameRide } from '@ridrs/workout';
+import {
+  libraryEntryAtLength,
+  type RideSource,
+  type RidrsSessions,
+  ridrsSessions,
+  sameRide,
+} from '@ridrs/workout';
 
 // The rules of which ride did which plan are shared with the next ride (ADR 0123).
 export {
@@ -43,7 +48,11 @@ export interface Entry {
    * The library workout a workout entry was dropped from; its steps follow that workout. A
    * template planned at a length (ADR 0174) keeps it.
    */
-  readonly library?: { readonly from: string; readonly workoutId: string; readonly durationSeconds?: number };
+  readonly library?: {
+    readonly from: string;
+    readonly workoutId: string;
+    readonly durationSeconds?: number;
+  };
 }
 
 /** The calendar and the states before its last changes, newest last, so Undo survives a restart. */
@@ -125,7 +134,10 @@ export function localToday(at: Date = new Date()): string {
 }
 
 /** The libraries as the `training.library` state has them: what the entries' links are resolved in. */
-export type Libraries = ReadonlyMap<string, { readonly data?: { readonly workouts: readonly LibraryWorkout[] } }>;
+export type Libraries = ReadonlyMap<
+  string,
+  { readonly data?: { readonly workouts: readonly LibraryWorkout[] } }
+>;
 
 /**
  * The workouts of the calendar as the data type `training.calendar` has them (ADR 0075): the
@@ -158,7 +170,9 @@ export function plannedWorkouts(
         date,
         name: source?.name ?? entry.title,
         sport: 'ride',
-        ...(source?.durationSeconds === undefined ? {} : { durationSeconds: source.durationSeconds }),
+        ...(source?.durationSeconds === undefined
+          ? {}
+          : { durationSeconds: source.durationSeconds }),
         ...(source?.trainingLoad === undefined ? {} : { trainingLoad: source.trainingLoad }),
         steps: source ? [...source.steps] : [],
         ...(link
@@ -166,7 +180,9 @@ export function plannedWorkouts(
               library: {
                 from: link.from,
                 workoutId: link.workoutId,
-                ...(link.durationSeconds === undefined ? {} : { durationSeconds: link.durationSeconds }),
+                ...(link.durationSeconds === undefined
+                  ? {}
+                  : { durationSeconds: link.durationSeconds }),
               },
             }
           : {}),
@@ -204,7 +220,9 @@ export function rideRemovals(
 ): { readonly provider: string; readonly id: string }[] | undefined {
   const removals: { provider: string; id: string }[] = [];
   for (const source of sources) {
-    const known = source.rides.filter((other) => other.id === ride.id || sameRide(other, ride, sessions));
+    const known = source.rides.filter(
+      (other) => other.id === ride.id || sameRide(other, ride, sessions),
+    );
     if (known.length === 0) continue;
     if (!source.writable) return undefined;
     removals.push(...known.map((other) => ({ provider: source.provider, id: other.id })));
@@ -219,7 +237,6 @@ export function rideRemovals(
  * the bin, as does a ride done.
  */
 export const onlyIntoBin = (kind: EntryKind, past: boolean): boolean => past && kind !== 'workout';
-
 
 /** What a day of the calendar lists: an entry of the chosen calendar. */
 export interface PlannedItem {
@@ -258,7 +275,10 @@ export function arrivedEntry(change: Pending, workouts: readonly Listed[]): List
   return change.moving !== undefined
     ? workouts.find((workout) => workout.id === change.moving && workout.date === change.date)
     : workouts.find(
-        (workout) => workout.date === change.date && workout.name === change.title && !(change.before ?? []).includes(workout.id),
+        (workout) =>
+          workout.date === change.date &&
+          workout.name === change.title &&
+          !(change.before ?? []).includes(workout.id),
       );
 }
 
@@ -274,7 +294,9 @@ export function withPending(
   pending: readonly Pending[],
   claims: ReadonlyMap<string, string> = new Map(),
 ): PlannedItem[] {
-  const moving = new Set(pending.flatMap((change) => (change.moving === undefined ? [] : [change.moving])));
+  const moving = new Set(
+    pending.flatMap((change) => (change.moving === undefined ? [] : [change.moving])),
+  );
   return [
     ...entries
       .filter((entry) => !moving.has(entry.id))
@@ -307,9 +329,12 @@ export function monthDays(month: string): string[] {
   const first = `${month}-01`;
   const last = addDays(`${addMonths(month, 1)}-01`, -1);
   const days: string[] = [];
-  for (let date = weekDate('Monday', first); date <= weekDate('Sunday', last); date = addDays(date, 1)) {
+  for (
+    let date = weekDate('Monday', first);
+    date <= weekDate('Sunday', last);
+    date = addDays(date, 1)
+  ) {
     days.push(date);
   }
   return days;
 }
-

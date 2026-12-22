@@ -245,5 +245,11 @@ How the decisions fit together, phase by phase and workstream by workstream: [ho
 | 0268 | [Notifications at the bottom of the main screen](0268-notifications-at-the-bottom.md) | proposed |
 | 0269 | [Ask the FIT exporter for the file before upload](0269-fit-export-before-upload.md) | proposed |
 | 0270 | [Save one ride at a time and bind provider work to the account](0270-ride-save-and-account-lifetimes.md) | proposed |
+| 0271 | [Open the briefing after the host accepts the selection](0271-briefing-handoff.md) | proposed |
+| 0272 | [Keep ride decisions with their consumers](0272-route-rules-and-presentation.md) | proposed |
+| 0273 | [End UI work with its owning component](0273-shell-component-lifetime.md) | proposed |
+| 0274 | [Select each built-in plugin once](0274-built-in-plugin-selection.md) | proposed |
+| 0275 | [Check plugin code with the workspace rules](0275-plugin-quality-checks.md) | proposed |
+| 0276 | [Verify a common Rust minimum for both shells and the shared crates](0276-shared-rust-minimum.md) | proposed |
 
 ★ The number is used twice; see above.

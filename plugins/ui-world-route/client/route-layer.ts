@@ -119,11 +119,20 @@ export class RouteVideoLayer {
     const now = shownAt(windows, distance);
     if (now.showing === 'road') this.roadSince ??= time;
     else this.roadSince = undefined;
-    const available = !this.gaveUp && !this.disposed && this.status !== undefined && this.status.status !== 'unavailable';
+    const available =
+      !this.gaveUp &&
+      !this.disposed &&
+      this.status !== undefined &&
+      this.status.status !== 'unavailable';
     // Nobody sees the layer change: a video is shown (by the canvas at a cut), or the road again.
-    const unseen = now.showing === 'video' || !this.open || time - (this.roadSince ?? time) >= ROUTE_VIDEOS.fade * 1000;
+    const unseen =
+      now.showing === 'video' ||
+      !this.open ||
+      time - (this.roadSince ?? time) >= ROUTE_VIDEOS.fade * 1000;
     if (available && unseen) {
-      const ahead = videosToOpen(windows, distance, speed).find(({ piece }) => piece.from > distance);
+      const ahead = videosToOpen(windows, distance, speed).find(
+        ({ piece }) => piece.from > distance,
+      );
       this.follow(now.showing === 'video' ? now.window : ahead, sourceOf);
     }
     if (this.target) this.feed?.show(pieceTimeAt(this.target, distance));
@@ -131,7 +140,10 @@ export class RouteVideoLayer {
     const layer = this.shown && this.target === now.window;
     const { piece } = now.window;
     const cut = windows.some(
-      (other) => other !== now.window && videoOf(other) !== videoOf(now.window) && Math.abs(other.piece.from - piece.to) < 1,
+      (other) =>
+        other !== now.window &&
+        videoOf(other) !== videoOf(now.window) &&
+        Math.abs(other.piece.from - piece.to) < 1,
     );
     const handover = layer && cut && piece.to - distance <= ROUTE_LAYER.handover;
     return { layer, canvas: !layer || handover };
@@ -144,7 +156,12 @@ export class RouteVideoLayer {
   timetable(distanceAt: (time: number) => number, from: number, to: number): Timetable | undefined {
     const target = this.target;
     if (!target || !this.feed) return undefined;
-    const table = buildTimetable((time) => pieceTimeAt(target, distanceAt(time)), from, to, ROUTE_LAYER.step);
+    const table = buildTimetable(
+      (time) => pieceTimeAt(target, distanceAt(time)),
+      from,
+      to,
+      ROUTE_LAYER.step,
+    );
     void this.port.timetable(table).catch(this.fail);
     return table;
   }
@@ -175,7 +192,10 @@ export class RouteVideoLayer {
     await this.port.close();
   }
 
-  private follow(target: VideoWindow | undefined, sourceOf: (window: VideoWindow) => VideoSource | undefined): void {
+  private follow(
+    target: VideoWindow | undefined,
+    sourceOf: (window: VideoWindow) => VideoSource | undefined,
+  ): void {
     if (target === undefined) {
       this.closeLayer();
       return;
@@ -240,10 +260,12 @@ export class RouteVideoLayer {
     this.video = undefined;
     this.target = undefined;
     this.source = undefined;
-    this.chain = this.chain.then(() => this.release()).then(
-      () => undefined,
-      () => undefined,
-    );
+    this.chain = this.chain
+      .then(() => this.release())
+      .then(
+        () => undefined,
+        () => undefined,
+      );
   }
 
   private dropFeed(): void {

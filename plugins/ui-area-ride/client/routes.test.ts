@@ -28,8 +28,17 @@ const titles = (offers: readonly RouteOffer[]) => offers.map((o) => o.title);
 
 describe('filterRoutes', () => {
   it('keeps a stream and its parent off the Downloaded list until both are permanent', () => {
-    const video: RouteOffer = { ...offer('film', 1000, 0), kind: 'video', availability: { state: 'ready', removable: true, streamed: true } };
-    const track: RouteOffer = { ...offer('track', 1000, 0), kind: 'route', availability: { state: 'ready', removable: true }, videos: { count: 1, share: 1, offers: [video.id] } };
+    const video: RouteOffer = {
+      ...offer('film', 1000, 0),
+      kind: 'video',
+      availability: { state: 'ready', removable: true, streamed: true },
+    };
+    const track: RouteOffer = {
+      ...offer('track', 1000, 0),
+      kind: 'route',
+      availability: { state: 'ready', removable: true },
+      videos: { count: 1, share: 1, offers: [video.id] },
+    };
     expect(filterRoutes([track, video], ['downloaded'], [])).toEqual([]);
     expect(filterRoutes([track], ['downloaded'], [])).toEqual([]);
     const saved = { ...video, availability: track.availability };
@@ -47,11 +56,16 @@ describe('filterRoutes', () => {
 
   it('counts a course without an end as not short, and combines filters with the favourites', () => {
     expect(titles(filterRoutes(OFFERS, ['short'], []))).toEqual(['coast', 'pass']);
-    expect(titles(filterRoutes(OFFERS, ['favourites', 'short'], ['test/coast', 'test/open']))).toEqual(['coast']);
+    expect(
+      titles(filterRoutes(OFFERS, ['favourites', 'short'], ['test/coast', 'test/open'])),
+    ).toEqual(['coast']);
   });
 
   it('counts only routes downloaded to this device as downloaded, not those always here or on their way', () => {
-    const at = (id: string, availability: RouteOffer['availability']) => ({ ...offer(id, 1000, 0), availability });
+    const at = (id: string, availability: RouteOffer['availability']) => ({
+      ...offer(id, 1000, 0),
+      availability,
+    });
     const offers = [
       at('built-in', { state: 'ready' }),
       at('downloaded', { state: 'ready', removable: true }),
@@ -65,11 +79,14 @@ describe('filterRoutes', () => {
 describe('describeRoute and formatSize', () => {
   it('says what a route is and where, over its picture', () => {
     expect(
-      describeRoute({
-        ...offer('grimone', 25_618, 535),
-        kind: 'video',
-        tags: { country: 'France', tour: { name: 'Grimone', part: 1 } },
-      }, en),
+      describeRoute(
+        {
+          ...offer('grimone', 25_618, 535),
+          kind: 'video',
+          tags: { country: 'France', tour: { name: 'Grimone', part: 1 } },
+        },
+        en,
+      ),
     ).toBe('Video · France · Grimone, part 1');
     expect(describeRoute(offer('open', 4_500, 50), en)).toBe('Route');
     expect(formatDuration(10_380, en)).toBe('about 2 h 53 min');
@@ -80,11 +97,14 @@ describe('describeRoute and formatSize', () => {
 
   it('says the same in German, with a decimal comma', () => {
     expect(
-      describeRoute({
-        ...offer('grimone', 25_618, 535),
-        kind: 'video',
-        tags: { country: 'France', tour: { name: 'Grimone', part: 1 } },
-      }, de),
+      describeRoute(
+        {
+          ...offer('grimone', 25_618, 535),
+          kind: 'video',
+          tags: { country: 'France', tour: { name: 'Grimone', part: 1 } },
+        },
+        de,
+      ),
     ).toBe('Video · Frankreich · Grimone, Teil 1');
     expect(formatDuration(10_380, de)).toBe('etwa 2 h 53 min');
     expect(formatSize(11_213_923_126, de)).toBe('11,2 GB');

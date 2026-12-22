@@ -13,7 +13,8 @@ import type { Messages } from './i18n/index.ts';
 const FULL_RISE = 1000;
 const FULL_RISE_SHARE = 0.3;
 const BACKDROP_SHARE = 0.42;
-const riseShare = (rise: number) => Math.min(FULL_RISE_SHARE * Math.sqrt(Math.max(rise, 0) / FULL_RISE), BACKDROP_SHARE);
+const riseShare = (rise: number) =>
+  Math.min(FULL_RISE_SHARE * Math.sqrt(Math.max(rise, 0) / FULL_RISE), BACKDROP_SHARE);
 
 /**
  * How far above the card's lower edge the profile's lowest point sits, in the 32 units of its
@@ -106,7 +107,10 @@ export function CardProfile({
   const hill = Math.min((riseShare(rise) / BACKDROP_SHARE) * 32, 32 - PROFILE_LIFT);
   const points = elevations.map(
     (elevation, i) =>
-      [(i / (elevations.length - 1)) * 100, 32 - PROFILE_LIFT - (rise > 0 ? ((elevation - low) / rise) * hill : 0)] as const,
+      [
+        (i / (elevations.length - 1)) * 100,
+        32 - PROFILE_LIFT - (rise > 0 ? ((elevation - low) / rise) * hill : 0),
+      ] as const,
   );
   const { box, dot } = useTrace(points);
   if (points.length < 2) {

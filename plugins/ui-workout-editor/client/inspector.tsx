@@ -1,8 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { MusicSong, Workout, WorkoutInterval, WorkoutRepeat, WorkoutStep } from '@ridrs/contracts';
-import type { WorkoutAthlete } from '@ridrs/workout';
+import type {
+  MusicSong,
+  Workout,
+  WorkoutInterval,
+  WorkoutRepeat,
+  WorkoutStep,
+} from '@ridrs/contracts';
 import { buttonClass } from '@ridrs/ui-preview';
+import type { WorkoutAthlete } from '@ridrs/workout';
 import { type KeyboardEvent, type ReactNode, type RefObject, useId } from 'react';
 import { Buffered, parseNumber } from './fields.tsx';
 import type { Messages } from './i18n/index.ts';
@@ -29,9 +35,22 @@ import {
   updateInterval,
 } from './model.ts';
 import { blockSummary } from './tree.ts';
-import { type Actions, blockTitle, durationText, foreignText, isForeign, stepTitle } from './tree-view.tsx';
+import {
+  type Actions,
+  blockTitle,
+  durationText,
+  foreignText,
+  isForeign,
+  stepTitle,
+} from './tree-view.tsx';
 
-export function Field({ label, children }: { readonly label: string; readonly children: ReactNode }) {
+export function Field({
+  label,
+  children,
+}: {
+  readonly label: string;
+  readonly children: ReactNode;
+}) {
   return (
     <label className="we-field">
       <span className="we-label">{label}</span>
@@ -65,14 +84,22 @@ function Choice<T extends string>({
     if (!next) return;
     onChoose(next.value);
     const group = event.currentTarget as HTMLElement;
-    requestAnimationFrame(() => group.querySelector<HTMLElement>(`[data-value="${next.value}"]`)?.focus());
+    requestAnimationFrame(() =>
+      group.querySelector<HTMLElement>(`[data-value="${next.value}"]`)?.focus(),
+    );
   };
   return (
     <div className="we-field">
       <span className="we-label" id={id}>
         {label}
       </span>
-      <div className="we-segments" role="radiogroup" aria-labelledby={id} data-field={field} onKeyDown={walk}>
+      <div
+        className="we-segments"
+        role="radiogroup"
+        aria-labelledby={id}
+        data-field={field}
+        onKeyDown={walk}
+      >
         {options.map((option) => (
           <button
             key={option.value}
@@ -92,13 +119,19 @@ function Choice<T extends string>({
 }
 
 const cadenceShow = (value: { low: number; high: number } | undefined) =>
-  value === undefined ? '' : value.low === value.high ? String(value.low) : `${value.low}-${value.high}`;
+  value === undefined
+    ? ''
+    : value.low === value.high
+      ? String(value.low)
+      : `${value.low}-${value.high}`;
 const cadenceParse = (text: string) => {
   const trimmed = text.trim();
   if (trimmed === '') return { value: undefined };
   const found = /^(\d+)\s*[-–]\s*(\d+)$/.exec(trimmed);
   if (found) return { value: { low: Number(found[1]), high: Number(found[2]) } };
-  return /^\d+$/.test(trimmed) ? { value: { low: Number(trimmed), high: Number(trimmed) } } : undefined;
+  return /^\d+$/.test(trimmed)
+    ? { value: { low: Number(trimmed), high: Number(trimmed) } }
+    : undefined;
 };
 
 const tagsShow = (tags: readonly string[]) => tags.join(', ');
@@ -184,17 +217,29 @@ function IntervalInspector({
             label={text.unit}
             field="unit"
             value={target.unit}
-            options={EDITABLE_UNITS.map((unit) => ({ value: unit, label: text.units[unit] ?? unit }))}
+            options={EDITABLE_UNITS.map((unit) => ({
+              value: unit,
+              label: text.units[unit] ?? unit,
+            }))}
             onChoose={(unit) =>
-              actions.edit((workout) => updateInterval(workout, step.id, (each) => setUnit(each, unit, athlete.ftp)))
+              actions.edit((workout) =>
+                updateInterval(workout, step.id, (each) => setUnit(each, unit, athlete.ftp)),
+              )
             }
           />
           <Choice<PowerShape>
             label={text.shape}
             field="shape"
             value={shape}
-            options={(['steady', 'ramp', 'range'] as const).map((each) => ({ value: each, label: text.shapes[each] ?? each }))}
-            onChoose={(next) => actions.edit((workout) => updateInterval(workout, step.id, (each) => setShape(each, next)))}
+            options={(['steady', 'ramp', 'range'] as const).map((each) => ({
+              value: each,
+              label: text.shapes[each] ?? each,
+            }))}
+            onChoose={(next) =>
+              actions.edit((workout) =>
+                updateInterval(workout, step.id, (each) => setShape(each, next)),
+              )
+            }
           />
           <div className="we-pair">
             {shape === 'steady' ? power('value', text.value, target.start.low) : null}
@@ -213,7 +258,9 @@ function IntervalInspector({
           </div>
         </>
       ) : (
-        <p className="we-fact-line">{step.effort.kind === 'max-effort' ? text.maxEffort : text.freeRide}</p>
+        <p className="we-fact-line">
+          {step.effort.kind === 'max-effort' ? text.maxEffort : text.freeRide}
+        </p>
       )}
       {step.effort.kind !== 'max-effort' ? (
         <Field label={text.cadence}>
@@ -273,9 +320,17 @@ function SongField({
   return (
     <div className="we-song" data-testid="workout-editor-song">
       <Field label={text.song}>
-        <select data-field="song" value={current ?? ''} onChange={(event) => onChoose(event.target.value === '' ? undefined : event.target.value)}>
-          <option value="">{listed.length === 0 && current === undefined ? text.noSongs : text.noSong}</option>
-          {current !== undefined && !songs.has(current) ? <option value={current}>{repeat.music?.title ?? current}</option> : null}
+        <select
+          data-field="song"
+          value={current ?? ''}
+          onChange={(event) => onChoose(event.target.value === '' ? undefined : event.target.value)}
+        >
+          <option value="">
+            {listed.length === 0 && current === undefined ? text.noSongs : text.noSong}
+          </option>
+          {current !== undefined && !songs.has(current) ? (
+            <option value={current}>{repeat.music?.title ?? current}</option>
+          ) : null}
           {listed.map((each) => (
             <option key={each.videoId} value={each.videoId}>
               {each.title}
@@ -324,7 +379,9 @@ function BlockInspector({
               value={block.until.kind === 'count' ? block.until.reps : 0}
               show={String}
               parse={parseNumber}
-              onCommit={(reps) => actions.edit((each) => setReps(each, block.id, reps), `${block.id}:reps`)}
+              onCommit={(reps) =>
+                actions.edit((each) => setReps(each, block.id, reps), `${block.id}:reps`)
+              }
               label={text.reps}
               invalid={invalid}
               inputMode="numeric"
@@ -336,22 +393,44 @@ function BlockInspector({
               type="checkbox"
               data-field="skip-last-rest"
               checked={block.skipLastRest === true}
-              onChange={(event) => actions.edit((each) => setSkipLastRest(each, block.id, event.target.checked))}
+              onChange={(event) =>
+                actions.edit((each) => setSkipLastRest(each, block.id, event.target.checked))
+              }
             />
             {text.skipLastRest}
           </label>
-          <p className="we-hint">{text.rounds(block.until.kind === 'count' ? block.until.reps : 1, durationText(summary.seconds))}</p>
+          <p className="we-hint">
+            {text.rounds(
+              block.until.kind === 'count' ? block.until.reps : 1,
+              durationText(summary.seconds),
+            )}
+          </p>
         </>
       ) : (
         <p className="we-hint">{text.roundsUntil}</p>
       )}
-      {block.preset === 'tabata' ? <SongField repeat={block} songs={songs} onChoose={(id) => chooseSong(block.id, id)} text={text} /> : null}
+      {block.preset === 'tabata' ? (
+        <SongField
+          repeat={block}
+          songs={songs}
+          onChoose={(id) => chooseSong(block.id, id)}
+          text={text}
+        />
+      ) : null}
       {nested ? <p className="we-hint">{text.nestedExport}</p> : null}
     </div>
   );
 }
 
-function WorkoutInspector({ workout, actions, text }: { readonly workout: Workout; readonly actions: Actions; readonly text: Messages }) {
+function WorkoutInspector({
+  workout,
+  actions,
+  text,
+}: {
+  readonly workout: Workout;
+  readonly actions: Actions;
+  readonly text: Messages;
+}) {
   return (
     <div className="we-inspector-body">
       <Field label={text.description}>
@@ -359,7 +438,12 @@ function WorkoutInspector({ workout, actions, text }: { readonly workout: Workou
           rows={5}
           value={workout.description ?? ''}
           data-field="meta-description"
-          onChange={(event) => actions.edit((each) => ({ ...each, description: event.target.value }), 'meta:description')}
+          onChange={(event) =>
+            actions.edit(
+              (each) => ({ ...each, description: event.target.value }),
+              'meta:description',
+            )
+          }
         />
       </Field>
       <Field label={text.tags}>
@@ -383,7 +467,8 @@ function WorkoutInspector({ workout, actions, text }: { readonly workout: Workou
 }
 
 /** Whether a block lies in a block or holds one: formats without nesting write it out. */
-const isNested = (block: WorkoutRepeat, inBlock: boolean) => inBlock || block.steps.some((each) => each.kind === 'repeat');
+const isNested = (block: WorkoutRepeat, inBlock: boolean) =>
+  inBlock || block.steps.some((each) => each.kind === 'repeat');
 
 /**
  * The inspector: the properties of what is selected, and only those. Nothing selected: the
@@ -413,25 +498,57 @@ export function Inspector({
   readonly place: RefObject<HTMLElement | null>;
 }) {
   const kind = step === undefined ? 'workout' : step.kind === 'repeat' ? 'block' : 'step';
-  const title = step === undefined ? text.workoutProperties : step.kind === 'repeat' ? blockTitle(step, text) : stepTitle(step, text);
+  const title =
+    step === undefined
+      ? text.workoutProperties
+      : step.kind === 'repeat'
+        ? blockTitle(step, text)
+        : stepTitle(step, text);
   const invalid = step !== undefined && (problems.get(step.id)?.length ?? 0) > 0;
   return (
-    <aside className="we-card we-inspector" data-testid="workout-editor-inspector" data-subject={kind} aria-label={text.inspector} ref={place}>
+    <aside
+      className="we-card we-inspector"
+      data-testid="workout-editor-inspector"
+      data-subject={kind}
+      aria-label={text.inspector}
+      ref={place}
+    >
       <header className="we-inspector-head">
         <div>
-          <span className="we-label">{kind === 'workout' ? text.inspector : kind === 'block' ? text.blockProperties : text.stepProperties}</span>
+          <span className="we-label">
+            {kind === 'workout'
+              ? text.inspector
+              : kind === 'block'
+                ? text.blockProperties
+                : text.stepProperties}
+          </span>
           <h2 className="we-inspector-heading" data-field="inspector-title">
             {title}
           </h2>
         </div>
         {step !== undefined ? (
-          <button type="button" className={buttonClass('secondary', 'sm', 'we-quiet')} onClick={() => actions.select(undefined)}>
+          <button
+            type="button"
+            className={buttonClass('secondary', 'sm', 'we-quiet')}
+            onClick={() => actions.select(undefined)}
+          >
             {text.workout}
           </button>
         ) : null}
       </header>
-      {step === undefined ? <WorkoutInspector workout={workout} actions={actions} text={text} /> : null}
-      {step?.kind === 'interval' ? <IntervalInspector key={step.id} step={step} athlete={athlete} invalid={invalid} actions={actions} text={text} /> : null}
+      {step === undefined ? (
+        <WorkoutInspector workout={workout} actions={actions} text={text} />
+      ) : null}
+      {step?.kind === 'interval' ? (
+        <IntervalInspector
+          key={step.id}
+          step={step}
+          athlete={athlete}
+          invalid={invalid}
+          actions={actions}
+          text={text}
+        />
+      ) : null}
       {step?.kind === 'repeat' ? (
         <BlockInspector
           key={step.id}
@@ -460,7 +577,11 @@ export function Inspector({
             {text.duplicate}
           </button>
           {step.kind === 'repeat' ? (
-            <button type="button" className={buttonClass('secondary', 'sm')} onClick={() => actions.edit((each) => unwrapRepeat(each, step.id))}>
+            <button
+              type="button"
+              className={buttonClass('secondary', 'sm')}
+              onClick={() => actions.edit((each) => unwrapRepeat(each, step.id))}
+            >
               {text.unwrap}
             </button>
           ) : null}

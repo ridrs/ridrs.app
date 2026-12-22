@@ -39,7 +39,6 @@ export function parseDeepLink(raw: string): DeepLink | undefined {
   return undefined;
 }
 
-
 /** The session a link names: the one whose `linkIdOf` it is, the same mapping the upload uses. */
 export const sessionForLink = (sessionIds: Iterable<string>, linkId: string): string | undefined =>
   [...sessionIds].find((sessionId) => linkIdOf(sessionId) === linkId);

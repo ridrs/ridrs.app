@@ -349,3 +349,7 @@ Then(
 Then('the test downloader received only one stream request', function (this: RidrsWorld) {
   assert.equal(asked.get(this)?.filter((call) => call.stream).length, 1);
 });
+
+Then('the test downloader received no stream request', function (this: RidrsWorld) {
+  assert.equal((asked.get(this) ?? []).filter((call) => call.stream).length, 0);
+});

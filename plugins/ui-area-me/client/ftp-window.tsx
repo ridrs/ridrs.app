@@ -17,7 +17,13 @@ import { messages } from './i18n/index.ts';
  * chosen at once like a setting, not part of the draft. When the chosen profile's provider brings
  * a window that applies (intervals.icu's FTP estimate), the page says so.
  */
-export function FtpWindowSection({ ctx, providerLabel }: { readonly ctx: UiContext; readonly providerLabel?: string }) {
+export function FtpWindowSection({
+  ctx,
+  providerLabel,
+}: {
+  readonly ctx: UiContext;
+  readonly providerLabel?: string;
+}) {
   const text = useMessages(ctx, messages);
   const detection = useStateEntries(ctx, ftpDetectionState).get(FTP_DETECTION_KEY);
   if (!detection) return null;
@@ -33,14 +39,21 @@ export function FtpWindowSection({ ctx, providerLabel }: { readonly ctx: UiConte
       <p className="me-ed-note">{text.ftpWindowAbout}</p>
       <div className="me-ed-chips" role="group" aria-label={text.ftpWindow}>
         {FTP_WINDOW_MINUTES.map((minutes) => (
-          <Chip key={minutes} pressed={detection.windowMinutes === minutes} onClick={() => choose(minutes)}>
+          <Chip
+            key={minutes}
+            pressed={detection.windowMinutes === minutes}
+            onClick={() => choose(minutes)}
+          >
             {text.minutes(minutes)}
           </Chip>
         ))}
       </div>
       {fromProvider ? (
         <p className="me-ed-note" data-testid="ftp-window-provider">
-          {text.ftpWindowFromProvider(providerLabel ?? '', Math.round(detection.applies.seconds / 60))}
+          {text.ftpWindowFromProvider(
+            providerLabel ?? '',
+            Math.round(detection.applies.seconds / 60),
+          )}
         </p>
       ) : null}
     </section>

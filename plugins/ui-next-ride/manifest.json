@@ -2,30 +2,17 @@
   "id": "ui-next-ride",
   "name": "Next Ride",
   "version": "0.1.0",
-  "types": [
-    "ui"
-  ],
+  "types": ["ui"],
   "provides": [],
   "requires": [],
   "entry": "index.ts",
-  "persistence": [
-    "user"
-  ],
+  "persistence": ["user"],
   "state": {
-    "owns": [
-      "ride.next"
-    ],
-    "watches": [
-      "data.source",
-      "training.calendar",
-      "training.history",
-      "trash.item"
-    ]
+    "owns": ["ride.next"],
+    "watches": ["data.source", "training.calendar", "training.history", "trash.item"]
   },
   "services": {
-    "provides": [
-      "ride.next-set"
-    ]
+    "provides": ["ride.next-set"]
   },
   "ui": {
     "client": "client/index.tsx",
@@ -47,12 +34,7 @@
       "training.library",
       "trash.item"
     ],
-    "calls": [
-      "ride.next-set",
-      "ride.briefing-set"
-    ],
-    "uses": [
-      "ui.workout-chart"
-    ]
+    "calls": ["ride.next-set", "ride.briefing-set"],
+    "uses": ["ui.workout-chart"]
   }
 }

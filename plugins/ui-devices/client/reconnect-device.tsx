@@ -3,20 +3,20 @@
 import { type TrainerControlChangedPayload, trainerControlChangedEvent } from '@ridrs/contracts';
 import type { UiContext } from '@ridrs/ui-sdk';
 import { useEffect, useState } from 'react';
-import { useDeviceRequests } from './links.ts';
-import { type DeviceRow, linkOf, type Tone } from './devices.ts';
-import { type Messages, useText } from './i18n/index.ts';
-import { KindIcon, LinkIcon, TrashIcon } from './theme.tsx';
 import {
-  BUTTON,
   ACTIONS,
-  ICON_BUTTON,
-  REMOVE,
+  BUTTON,
   DetailsCard,
-  LOW_BATTERY,
   type Fact,
+  ICON_BUTTON,
+  LOW_BATTERY,
+  REMOVE,
 } from './device-card.tsx';
+import { type DeviceRow, linkOf, type Tone } from './devices.ts';
 import { DiscoveredDevices, useDiscoveredDevices } from './discover-devices.tsx';
+import { type Messages, useText } from './i18n/index.ts';
+import { useDeviceRequests } from './links.ts';
+import { KindIcon, LinkIcon, TrashIcon } from './theme.tsx';
 
 /**
  * The battery of each part of a device made of several, while it is connected: the card's top

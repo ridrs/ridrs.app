@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { zoneColour } from '@ridrs/presentation';
 import { defaultHeartRateZones } from '@ridrs/workout';
 import { describe, expect, it } from 'vitest';
 import {
@@ -10,7 +11,6 @@ import {
   POWER_BINS,
   performanceChart,
   powerZonesInWatts,
-  zoneColour,
 } from './dashboard-model.ts';
 
 describe('histogram', () => {
@@ -63,13 +63,19 @@ describe('histogram', () => {
   });
 
   it('counts 0 W as a reading, and gives nothing without readings', () => {
-    expect(histogram({ '0': 5 }, zones, power)?.bars).toEqual([{ from: 0, to: 4, seconds: 5, percent: 100, zone: 1 }]);
+    expect(histogram({ '0': 5 }, zones, power)?.bars).toEqual([
+      { from: 0, to: 4, seconds: 5, percent: 100, zone: 1 },
+    ]);
     expect(histogram({}, zones, power)).toBeUndefined();
   });
 
   it('starts the heart rate axis at a round number below the first zone, in 2 bpm bins', () => {
     const friel = heartRateZonesOf(undefined, 160) ?? [];
-    const chart = histogram({ '140': 60 }, friel, { binWidths: HEART_RATE_BINS, maxBins: 80, fromZero: false });
+    const chart = histogram({ '140': 60 }, friel, {
+      binWidths: HEART_RATE_BINS,
+      maxBins: 80,
+      fromZero: false,
+    });
     expect(chart?.min).toBeGreaterThan(0);
     expect(chart?.min).toBeLessThanOrEqual(130 * 0.75);
     expect(chart?.bars).toEqual([{ from: 140, to: 141, seconds: 60, percent: 100, zone: 2 }]);
@@ -107,7 +113,12 @@ describe('performanceChart', () => {
 
   it('breaks the lines where there is no reading and draws no target without one', () => {
     const chart = performanceChart(
-      { bucketMs: 5000, power: [100, 200, null, 150], heartRate: [null, null, null, null], targetPower: [null, null, null, null] },
+      {
+        bucketMs: 5000,
+        power: [100, 200, null, 150],
+        heartRate: [null, null, null, null],
+        targetPower: [null, null, null, null],
+      },
       box,
     );
     expect(chart.power.match(/M/g)).toHaveLength(2);
@@ -130,7 +141,10 @@ describe('performanceChart', () => {
   });
 
   it('draws one bucket as a short line', () => {
-    const chart = performanceChart({ bucketMs: 5000, power: [150], heartRate: [], targetPower: [] }, box);
+    const chart = performanceChart(
+      { bucketMs: 5000, power: [150], heartRate: [], targetPower: [] },
+      box,
+    );
     expect(chart.power).toContain('L');
   });
 });

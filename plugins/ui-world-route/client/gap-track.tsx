@@ -3,12 +3,23 @@ import { placeAt, type Track } from '@ridrs/ride';
 
 /** A north-up view of the ridden line on systems without a 3D renderer.
  * Work in local metres around the rider, independent of the length of the gap. */
-export function GapTrack({ track, distance, end }: { track: Track; distance: number; end: number }) {
+export function GapTrack({
+  track,
+  distance,
+  end,
+}: {
+  track: Track;
+  distance: number;
+  end: number;
+}) {
   const centre = placeAt(track, distance);
   const xScale = 111195 * Math.cos((centre.latitude * Math.PI) / 180);
   function point(m: number) {
     const p = placeAt(track, m);
-    return [(p.longitude - centre.longitude) * xScale, (centre.latitude - p.latitude) * 111195] as const;
+    return [
+      (p.longitude - centre.longitude) * xScale,
+      (centre.latitude - p.latitude) * 111195,
+    ] as const;
   }
   function line(a: number, b: number) {
     const points = [];
@@ -30,9 +41,18 @@ export function GapTrack({ track, distance, end }: { track: Track; distance: num
       strokeLinejoin="round"
       fill="none"
     >
-      <polyline stroke="var(--ridrs-text-muted)" opacity=".42" strokeWidth="9" points={line(Math.max(0, distance - 250), to)} />
+      <polyline
+        stroke="var(--ridrs-text-muted)"
+        opacity=".42"
+        strokeWidth="9"
+        points={line(Math.max(0, distance - 250), to)}
+      />
       <polyline stroke="var(--ridrs-info)" strokeWidth="4" points={line(distance, to)} />
-      <polyline stroke="var(--ridrs-warn)" strokeWidth="4" points={line(distance, Math.min(end, to))} />
+      <polyline
+        stroke="var(--ridrs-warn)"
+        strokeWidth="4"
+        points={line(distance, Math.min(end, to))}
+      />
       {end <= to ? <circle cx={x} cy={y} r="4" fill="var(--ridrs-warn)" /> : null}
       <circle r="6" fill="var(--ridrs-accent)" stroke="var(--ridrs-surface)" strokeWidth="2" />
     </svg>

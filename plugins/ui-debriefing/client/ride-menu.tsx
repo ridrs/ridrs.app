@@ -4,11 +4,9 @@ import {
   activityAthleteEvent,
   activityWorkoutRequestedEvent,
   activityWorldRequestedEvent,
-  cardPicture,
   athleteProfileState,
   dataSourceState,
   type EventDefinition,
-  listedOffers,
   type MetricReading,
   metricHeartRateEvent,
   metricPowerEvent,
@@ -23,16 +21,30 @@ import {
   trainingLibraryState,
   trashItemState,
   type UiCapabilityInput,
-  workoutChartCapability,
   withoutBinned,
+  workoutChartCapability,
 } from '@ridrs/contracts';
+import { cardPicture } from '@ridrs/presentation';
+import { listedOffers } from '@ridrs/ride';
 import { buttonClass, DurationStepper } from '@ridrs/ui-preview';
 import type { UiContext } from '@ridrs/ui-sdk';
 import { useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
 import {
-  durationText, TrainingPreview, usefulFilters, workoutDetails, workoutFilters, type SelectionItem, SELECTION_CSS, SelectionView,
+  durationText,
+  SELECTION_CSS,
+  type SelectionItem,
+  SelectionView,
+  TrainingPreview,
+  usefulFilters,
+  workoutDetails,
+  workoutFilters,
 } from '@ridrs/ui-selection';
-import { type TrainingZones, templateLengths, type WorkoutAthlete, workoutMetrics } from '@ridrs/workout';
+import {
+  type TrainingZones,
+  templateLengths,
+  type WorkoutAthlete,
+  workoutMetrics,
+} from '@ridrs/workout';
 import {
   type CSSProperties,
   memo,
@@ -134,11 +146,13 @@ function useLive(ctx: UiContext, event: EventDefinition<MetricReading>): number 
 /** The athlete's zones and FTP as the HUD has them: the ride's FTP over the profile's. */
 function useAthlete(ctx: UiContext) {
   const profiles = useStateEntries(ctx, athleteProfileState);
-  const chosen = useStateEntries(ctx, dataSourceState).get('athlete.profile')?.provider ?? DEFAULT_PROVIDER;
+  const chosen =
+    useStateEntries(ctx, dataSourceState).get('athlete.profile')?.provider ?? DEFAULT_PROVIDER;
   const profile = profiles.get(chosen)?.data;
   const [rideFtp, setRideFtp] = useState<number>();
   useEffect(
-    () => ctx.events.subscribe(activityAthleteEvent, ({ payload }) => setRideFtp(payload.athlete.ftp)),
+    () =>
+      ctx.events.subscribe(activityAthleteEvent, ({ payload }) => setRideFtp(payload.athlete.ftp)),
     [ctx],
   );
   return useMemo(() => ({ ...profile, ftp: rideFtp ?? profile?.ftp }), [profile, rideFtp]);
@@ -151,21 +165,36 @@ function useSummary(ctx: UiContext, sessionId: string | undefined): RideSummary 
 
 function useNumbers(text: Messages) {
   return useMemo(() => {
-    const format = (digits: number) => new Intl.NumberFormat(text.locale, { maximumFractionDigits: digits, minimumFractionDigits: digits });
+    const format = (digits: number) =>
+      new Intl.NumberFormat(text.locale, {
+        maximumFractionDigits: digits,
+        minimumFractionDigits: digits,
+      });
     return { whole: format(0), one: format(1), two: format(2) };
   }, [text.locale]);
 }
 
 // ---- The header and the strip of the ride's numbers -----------------------------------------
 
-function LiveSummary({ ctx, sessionId }: { readonly ctx: UiContext; readonly sessionId: string | undefined }) {
+function LiveSummary({
+  ctx,
+  sessionId,
+}: {
+  readonly ctx: UiContext;
+  readonly sessionId: string | undefined;
+}) {
   const text = useMessages(ctx, messages);
   const numbers = useNumbers(text);
   const summary = useSummary(ctx, sessionId);
   const power = useLive(ctx, metricPowerEvent);
   const heartRate = useLive(ctx, metricHeartRateEvent);
   const items: readonly { key: string; icon: string; label: string; value: ReactNode }[] = [
-    { key: 'time', icon: ICONS.clock, label: text.time, value: summary ? clock(summary.rideTimeMs) : '–' },
+    {
+      key: 'time',
+      icon: ICONS.clock,
+      label: text.time,
+      value: summary ? clock(summary.rideTimeMs) : '–',
+    },
     {
       key: 'distance',
       icon: ICONS.distance,
@@ -192,7 +221,8 @@ function LiveSummary({ ctx, sessionId }: { readonly ctx: UiContext; readonly ses
       key: 'elevation',
       icon: ICONS.elevation,
       label: text.elevation,
-      value: summary?.ascent === undefined ? '–' : withUnit(numbers.whole.format(summary.ascent), 'm'),
+      value:
+        summary?.ascent === undefined ? '–' : withUnit(numbers.whole.format(summary.ascent), 'm'),
     },
   ];
   return (
@@ -228,8 +258,15 @@ function WorkoutProfile({
   readonly input: ChartInput;
   readonly className?: string;
 }) {
-  return <TrainingPreview ctx={ctx} capability={workoutChartCapability} input={input}
-    className={className} testId="ride-menu-workout-chart" />;
+  return (
+    <TrainingPreview
+      ctx={ctx}
+      capability={workoutChartCapability}
+      input={input}
+      className={className}
+      testId="ride-menu-workout-chart"
+    />
+  );
 }
 
 /** The route's elevation through `ui.route-profile` (ADR 0083): variant `card` on the dashboard, `panel` in the list. */
@@ -245,8 +282,15 @@ function RouteProfile({
   readonly className?: string;
 }) {
   const input = useMemo(() => ({ route, variant }), [route, variant]);
-  return <TrainingPreview ctx={ctx} capability={routeProfileCapability} input={input}
-    className={className} testId="ride-menu-route-profile" />;
+  return (
+    <TrainingPreview
+      ctx={ctx}
+      capability={routeProfileCapability}
+      input={input}
+      className={className}
+      testId="ride-menu-route-profile"
+    />
+  );
 }
 
 /** One card that shows what the ride has and opens the choice of another. */
@@ -358,7 +402,12 @@ const Controls = memo(function Controls({
         </button>
       ) : null}
       {ctx.hasScreen(SETTINGS) ? (
-        <button type="button" className="rm-row" data-focus="settings" onClick={() => open(SETTINGS)}>
+        <button
+          type="button"
+          className="rm-row"
+          data-focus="settings"
+          onClick={() => open(SETTINGS)}
+        >
           <Icon src={ICONS.settings} />
           <span>{text.settings}</span>
           <Icon src={ICONS.chevron} className="rm-chevron" />
@@ -375,7 +424,11 @@ const Controls = memo(function Controls({
           <Icon src={ICONS.play} />
           {text.backToRide}
         </button>
-        <button type="button" className={buttonClass('danger', 'lg', 'rm-finish')} onClick={onFinish}>
+        <button
+          type="button"
+          className={buttonClass('danger', 'lg', 'rm-finish')}
+          onClick={onFinish}
+        >
           <Icon src={ICONS.finish} />
           {text.finishRide}
         </button>
@@ -438,7 +491,11 @@ function DistributionPanel({
   const chart = useMemo(
     () =>
       zones && secondsAt
-        ? histogram(secondsAt, zones, { binWidths, fromZero, maxBins: Math.floor(plot.width / MIN_BAR_PX) })
+        ? histogram(secondsAt, zones, {
+            binWidths,
+            fromZero,
+            maxBins: Math.floor(plot.width / MIN_BAR_PX),
+          })
         : undefined,
     [zones, secondsAt, binWidths, fromZero, plot.width],
   );
@@ -448,7 +505,8 @@ function DistributionPanel({
   const barTop = HISTOGRAM_PAD.labels;
   const barRoom = Math.max(plot.bottom - barTop, 1);
   const hovered = chart?.bars.find((bar) => bar.from === hover);
-  const range = (from: number, to: number) => `${numbers.whole.format(from)}–${numbers.whole.format(to)} ${unit}`;
+  const range = (from: number, to: number) =>
+    `${numbers.whole.format(from)}–${numbers.whole.format(to)} ${unit}`;
 
   const figure = (name: 'max' | 'avg', label: string, value: number | undefined) => (
     <div data-figure={name}>
@@ -473,7 +531,8 @@ function DistributionPanel({
       className="rm-chart rm-histogram"
       onPointerMove={(event) => {
         const rect = event.currentTarget.getBoundingClientRect();
-        const value = chart.min + ((event.clientX - rect.left - plot.x) / plot.width) * (chart.max - chart.min);
+        const value =
+          chart.min + ((event.clientX - rect.left - plot.x) / plot.width) * (chart.max - chart.min);
         const from = chart.min + Math.floor((value - chart.min) / chart.binWidth) * chart.binWidth;
         setHover(chart.bars.some((bar) => bar.from === from) ? from : undefined);
       }}
@@ -490,7 +549,14 @@ function DistributionPanel({
               data-from={Math.round(band.from)}
               data-to={Math.round(band.to)}
             >
-              <rect x={x} y={0} width={width} height={plot.bottom} fill={band.colour} fillOpacity={0.2} />
+              <rect
+                x={x}
+                y={0}
+                width={width}
+                height={plot.bottom}
+                fill={band.colour}
+                fillOpacity={0.2}
+              />
               {width >= 16 ? (
                 <text
                   className="rm-band-label"
@@ -531,7 +597,13 @@ function DistributionPanel({
           y1={barTop - 4}
           y2={plot.bottom}
         />
-        <line className="rm-baseline" x1={plot.x} x2={plot.x + plot.width} y1={plot.bottom} y2={plot.bottom} />
+        <line
+          className="rm-baseline"
+          x1={plot.x}
+          x2={plot.x + plot.width}
+          y1={plot.bottom}
+          y2={plot.bottom}
+        />
         {chart.ticks.map((tick) => (
           <text key={tick} x={xOf(tick)} y={box.height - 4} textAnchor="middle">
             {numbers.whole.format(tick)}
@@ -594,7 +666,9 @@ function useBox(target: HTMLElement | null): ChartBox {
     // Measured at once, before the first paint, and then followed.
     take(target.clientWidth, target.clientHeight);
     if (typeof ResizeObserver === 'undefined') return undefined;
-    const observer = new ResizeObserver(([entry]) => take(entry?.contentRect.width ?? 0, entry?.contentRect.height ?? 0));
+    const observer = new ResizeObserver(([entry]) =>
+      take(entry?.contentRect.width ?? 0, entry?.contentRect.height ?? 0),
+    );
     observer.observe(target);
     return () => observer.disconnect();
   }, [target]);
@@ -602,7 +676,13 @@ function useBox(target: HTMLElement | null): ChartBox {
 }
 
 /** Power, heart rate and the target power of the ride so far, on one time axis. */
-function PerformancePanel({ ctx, summary }: { readonly ctx: UiContext; readonly summary: RideSummary | undefined }) {
+function PerformancePanel({
+  ctx,
+  summary,
+}: {
+  readonly ctx: UiContext;
+  readonly summary: RideSummary | undefined;
+}) {
   const text = useMessages(ctx, messages);
   const numbers = useNumbers(text);
   const [place, setPlace] = useState<HTMLDivElement | null>(null);
@@ -610,7 +690,9 @@ function PerformancePanel({ ctx, summary }: { readonly ctx: UiContext; readonly 
   const series = summary?.series;
   const chart = useMemo(() => (series ? performanceChart(series, box) : undefined), [series, box]);
   const [hover, setHover] = useState<number>();
-  const count = series ? Math.max(series.power.length, series.heartRate.length, series.targetPower.length) : 0;
+  const count = series
+    ? Math.max(series.power.length, series.heartRate.length, series.targetPower.length)
+    : 0;
   const tip =
     series && chart && hover !== undefined && hover < count
       ? {
@@ -639,7 +721,11 @@ function PerformancePanel({ ctx, summary }: { readonly ctx: UiContext; readonly 
           {text.legendHeartRate}
         </li>
         <li>
-          <span className="rm-key" data-dashed="" style={{ '--key': SERIES_COLOURS.target } as CSSProperties} />
+          <span
+            className="rm-key"
+            data-dashed=""
+            style={{ '--key': SERIES_COLOURS.target } as CSSProperties}
+          />
           {text.legendTarget}
         </li>
       </ul>
@@ -675,7 +761,11 @@ function PerformancePanel({ ctx, summary }: { readonly ctx: UiContext; readonly 
             </g>
             <g className="rm-bpm-axis">
               {chart.bpmTicks.map((tick) => (
-                <text key={`b${tick.label}`} x={chart.plot.x + chart.plot.width + 8} y={tick.at + 4}>
+                <text
+                  key={`b${tick.label}`}
+                  x={chart.plot.x + chart.plot.width + 8}
+                  y={tick.at + 4}
+                >
                   {tick.label}
                 </text>
               ))}
@@ -697,8 +787,22 @@ function PerformancePanel({ ctx, summary }: { readonly ctx: UiContext; readonly 
               strokeDasharray="7 5"
               strokeOpacity={0.9}
             />
-            <path data-series="heart rate" d={chart.heartRate} fill="none" stroke={SERIES_COLOURS.heartRate} strokeWidth={2} strokeLinejoin="round" />
-            <path data-series="power" d={chart.power} fill="none" stroke={SERIES_COLOURS.power} strokeWidth={2.2} strokeLinejoin="round" />
+            <path
+              data-series="heart rate"
+              d={chart.heartRate}
+              fill="none"
+              stroke={SERIES_COLOURS.heartRate}
+              strokeWidth={2}
+              strokeLinejoin="round"
+            />
+            <path
+              data-series="power"
+              d={chart.power}
+              fill="none"
+              stroke={SERIES_COLOURS.power}
+              strokeWidth={2.2}
+              strokeLinejoin="round"
+            />
             {tip ? (
               <line
                 x1={tip.left}
@@ -715,8 +819,8 @@ function PerformancePanel({ ctx, summary }: { readonly ctx: UiContext; readonly 
         {tip ? (
           <div className="rm-tip" style={{ left: tip.left, top: 0 }}>
             <b>{tip.time}</b>
-            {text.legendPowerShort}: {show(tip.power, 'W')} · {text.legendHeartRateShort}: {show(tip.heartRate, 'bpm')} ·{' '}
-            {text.legendTargetShort}: {show(tip.target, 'W')}
+            {text.legendPowerShort}: {show(tip.power, 'W')} · {text.legendHeartRateShort}:{' '}
+            {show(tip.heartRate, 'bpm')} · {text.legendTargetShort}: {show(tip.target, 'W')}
           </div>
         ) : null}
       </div>
@@ -725,13 +829,21 @@ function PerformancePanel({ ctx, summary }: { readonly ctx: UiContext; readonly 
 }
 
 /** The ride's numbers so far, as the summary has them; a dash for one it cannot know. */
-function StatsPanel({ ctx, summary }: { readonly ctx: UiContext; readonly summary: RideSummary | undefined }) {
+function StatsPanel({
+  ctx,
+  summary,
+}: {
+  readonly ctx: UiContext;
+  readonly summary: RideSummary | undefined;
+}) {
   const text = useMessages(ctx, messages);
   const numbers = useNumbers(text);
   const value = (number: number | undefined, format: Intl.NumberFormat, unit?: string) =>
     number === undefined ? '–' : unit ? `${format.format(number)} ${unit}` : format.format(number);
   const rows = [
-    ...(summary?.skipped ? [[text.skippedDistance, value(summary.skipped, numbers.whole, 'm')] as const] : []),
+    ...(summary?.skipped
+      ? [[text.skippedDistance, value(summary.skipped, numbers.whole, 'm')] as const]
+      : []),
     [text.averagePower, value(summary?.averagePower, numbers.whole, 'W')],
     [text.normalizedPower, value(summary?.normalizedPower, numbers.whole, 'W')],
     [text.intensityFactor, value(summary?.intensityFactor, numbers.two)],
@@ -757,11 +869,20 @@ function StatsPanel({ ctx, summary }: { readonly ctx: UiContext; readonly summar
   );
 }
 
-function Analysis({ ctx, sessionId }: { readonly ctx: UiContext; readonly sessionId: string | undefined }) {
+function Analysis({
+  ctx,
+  sessionId,
+}: {
+  readonly ctx: UiContext;
+  readonly sessionId: string | undefined;
+}) {
   const text = useMessages(ctx, messages);
   const summary = useSummary(ctx, sessionId);
   const athlete = useAthlete(ctx);
-  const powerZones = useMemo(() => powerZonesInWatts(athlete.ftp, athlete.powerZones), [athlete.ftp, athlete.powerZones]);
+  const powerZones = useMemo(
+    () => powerZonesInWatts(athlete.ftp, athlete.powerZones),
+    [athlete.ftp, athlete.powerZones],
+  );
   const heartRateZones = useMemo(
     () => heartRateZonesOf(athlete.heartRateZones, athlete.lthr),
     [athlete.heartRateZones, athlete.lthr],
@@ -843,7 +964,10 @@ function WorkoutChoice({
       ...all.map((each) => ({
         key: each.key,
         name: each.name,
-        filters: [each.date === undefined ? 'library' : 'planned', ...(each.folder ? [`folder/${each.folder}`] : [])],
+        filters: [
+          each.date === undefined ? 'library' : 'planned',
+          ...(each.folder ? [`folder/${each.folder}`] : []),
+        ],
         content: () => {
           const { durationSeconds, trainingLoad } = workoutMetrics(each.ride.workout, athlete);
           return {
@@ -943,7 +1067,9 @@ function RouteChoice({
               ...(each.duration === undefined ? [] : [durationText(each.duration)]),
               ...(ready ? [] : [text.notDownloaded]),
             ],
-            preview: each.sparkline ? <RouteProfile ctx={ctx} route={each.id} variant="panel" className="br-profile" /> : undefined,
+            preview: each.sparkline ? (
+              <RouteProfile ctx={ctx} route={each.id} variant="panel" className="br-profile" />
+            ) : undefined,
           }),
         };
       }),
@@ -953,12 +1079,17 @@ function RouteChoice({
   const filters = usefulFilters(items, [{ id: ON_DEVICE, label: text.onDevice }]);
   const credits = useMemo(
     () => [
-      ...new Set(offers.flatMap(({ credits }) => (credits ? [`${credits.author} · ${credits.source} · ${credits.license}`] : []))),
+      ...new Set(
+        offers.flatMap(({ credits }) =>
+          credits ? [`${credits.author} · ${credits.source} · ${credits.license}`] : [],
+        ),
+      ),
       ...(offers.some((each) => cardPicture(each).generated) ? [text.aiExplained] : []),
     ],
     [offers, text],
   );
-  const committed = world === undefined ? FREE_RIDE : offers.find((each) => sameWorld(world, each.world))?.id;
+  const committed =
+    world === undefined ? FREE_RIDE : offers.find((each) => sameWorld(world, each.world))?.id;
   return (
     <div className="rm-select">
       <SelectionView
@@ -1049,8 +1180,14 @@ export function RideMenu({
   };
   useEffect(() => ctx.onBack(() => back.current()), [ctx]);
 
-  const choiceAthlete = useMemo(() => resolveAthlete(profiles, sources, rideFtp), [profiles, sources, rideFtp]);
-  const sortedOffers = useMemo(() => listedOffers(offers.values()).sort((a, b) => a.title.localeCompare(b.title)), [offers]);
+  const choiceAthlete = useMemo(
+    () => resolveAthlete(profiles, sources, rideFtp),
+    [profiles, sources, rideFtp],
+  );
+  const sortedOffers = useMemo(
+    () => listedOffers(offers.values()).sort((a, b) => a.title.localeCompare(b.title)),
+    [offers],
+  );
   const activeOffer = useMemo(() => offerOf(world, offers.values()), [world, offers]);
   const chartAthlete = useMemo<ChartInput['athlete']>(
     () => ({
@@ -1104,7 +1241,12 @@ export function RideMenu({
         <p className="rm-intro">{text.menuSubtitle}</p>
       </header>
       {/* The dialog's close, 16 px from its corner like every dialog's (the kit's). */}
-      <button type="button" className="pv-dialog-close" aria-label={text.close} onClick={() => ctx.leave()} />
+      <button
+        type="button"
+        className="pv-dialog-close"
+        aria-label={text.close}
+        onClick={() => ctx.leave()}
+      />
       <LiveSummary ctx={ctx} sessionId={sessionId} />
       {view === 'dashboard' ? (
         <div className="rm-body">

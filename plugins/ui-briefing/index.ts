@@ -10,7 +10,11 @@ import {
 } from '@ridrs/contracts';
 
 /** The choice remembered for the next ride, kept beside the app (ADR 0059). */
-const LAST: SettingsDocument<RideBriefing> = { name: 'last-ride', version: 1, schema: rideBriefingSchema };
+const LAST: SettingsDocument<RideBriefing> = {
+  name: 'last-ride',
+  version: 1,
+  schema: rideBriefingSchema,
+};
 
 /** The keys of `ride.briefing`: what the way in fixed, and what was chosen last. */
 const KEYS: ReadonlySet<string> = new Set(['fixed', 'last']);

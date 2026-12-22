@@ -7,15 +7,18 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 
+import { nodeOnly } from '../packages/host-profiles/src/selection.ts';
+
 const root = resolve(import.meta.dirname, '..');
 const dist = join(root, 'apps/native/dist');
 const FORBIDDEN = [
+  ...nodeOnly.map((id) => [id, new RegExp(id)]),
   ['@garmin/fitsdk', /@garmin\/fitsdk|Garmin International|FIT Protocol License/],
-  ['storage-files-node', /storage-files-node|RIDRS_DATA_DIR|env-paths/],
-  ['storage-media-node', /storage-media-node|RIDRS_MEDIA_DIR/],
-  ['data-fetch-node', /data-fetch-node|\.part\.json/],
-  ['data-archive-node', /data-archive-node|FileRangeReader/],
-  ['process-run-node', /process-run-node|node:child_process/],
+  ['storage-files-node implementation', /RIDRS_DATA_DIR|env-paths/],
+  ['storage-media-node implementation', /RIDRS_MEDIA_DIR/],
+  ['data-fetch-node implementation', /\.part\.json/],
+  ['data-archive-node implementation', /FileRangeReader/],
+  ['process-run-node implementation', /node:child_process/],
 ];
 
 function files(dir) {
@@ -27,7 +30,7 @@ function files(dir) {
 
 let bundle;
 try {
-  // Source maps quote the bundle's own sources, build-layer exclusion patterns included.
+  // Source maps quote the bundle's own sources, including the host profile selection.
   bundle = files(dist).filter((path) => /\.(js|html|css)$/.test(path));
 } catch {
   console.error(`No native bundle in ${relative(root, dist)}: run "pnpm --filter @ridrs/native build"`);

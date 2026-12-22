@@ -22,7 +22,6 @@ const ACTIVITY = new URL('./assets/icons/activity.svg', import.meta.url).href;
 /** The list's page in the content area. */
 const PAGE = 'jobs';
 
-
 const PAGE_CSS = `
 .jb-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .jb-item { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 16px; border-radius: var(--ridrs-radius);
@@ -126,10 +125,18 @@ function JobsPageView({ ctx }: { readonly ctx: UiContext }) {
   const text = useMessages(ctx, messages);
   const jobs = useJobs(ctx);
   const call = (
-    service: typeof jobCancelService | typeof jobDismissService | typeof jobPauseService | typeof jobResumeService,
+    service:
+      | typeof jobCancelService
+      | typeof jobDismissService
+      | typeof jobPauseService
+      | typeof jobResumeService,
     key: string,
   ) => {
-    ctx.call(service, { key }).catch((error: unknown) => ctx.logger.warn(`Could not ${service.id} "${key}": ${String(error)}`));
+    ctx
+      .call(service, { key })
+      .catch((error: unknown) =>
+        ctx.logger.warn(`Could not ${service.id} "${key}": ${String(error)}`),
+      );
   };
 
   return (
@@ -159,13 +166,24 @@ function JobsPageView({ ctx }: { readonly ctx: UiContext }) {
                       aria-label={title}
                       aria-valuemin={0}
                       aria-valuemax={100}
-                      aria-valuenow={job.progress === undefined ? undefined : Math.round(job.progress * 100)}
+                      aria-valuenow={
+                        job.progress === undefined ? undefined : Math.round(job.progress * 100)
+                      }
                       data-indeterminate={job.progress === undefined || undefined}
                     >
-                      <span style={job.progress === undefined ? undefined : { width: `${job.progress * 100}%` }} />
+                      <span
+                        style={
+                          job.progress === undefined
+                            ? undefined
+                            : { width: `${job.progress * 100}%` }
+                        }
+                      />
                     </div>
                   ) : null}
-                  <span className={job.status === 'failed' ? 'jb-failed' : 'pv-muted'} data-job-status>
+                  <span
+                    className={job.status === 'failed' ? 'jb-failed' : 'pv-muted'}
+                    data-job-status
+                  >
                     {statusOf(text, job)}
                   </span>
                 </div>
@@ -174,7 +192,9 @@ function JobsPageView({ ctx }: { readonly ctx: UiContext }) {
                     type="button"
                     className="pv-button"
                     aria-label={job.pause === 'paused' ? text.resume(title) : text.pause(title)}
-                    onClick={() => call(job.pause === 'paused' ? jobResumeService : jobPauseService, key)}
+                    onClick={() =>
+                      call(job.pause === 'paused' ? jobResumeService : jobPauseService, key)
+                    }
                   >
                     {job.pause === 'paused' ? text.resumeLabel : text.pauseLabel}
                   </button>

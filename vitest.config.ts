@@ -2,8 +2,10 @@
 
 import { resolve } from 'node:path';
 import { defineConfig } from 'vitest/config';
+import { nativeCatalogue } from './apps/native/native-catalogue.ts';
 
 export default defineConfig({
+  plugins: [nativeCatalogue()],
   resolve: {
     alias: {
       '@ridrs/ble-bridge': resolve(import.meta.dirname, 'packages/ble-bridge/src/index.ts'),

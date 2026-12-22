@@ -55,7 +55,9 @@ export class Plugins {
   /** Reads the choices and the installed plugins, then lists every plugin. */
   async load(): Promise<void> {
     const { files, media } = this.services;
-    this.choices = parsePluginChoices(files ? await files.read(PLUGIN_CHOICES_PATH).catch(() => undefined) : undefined);
+    this.choices = parsePluginChoices(
+      files ? await files.read(PLUGIN_CHOICES_PATH).catch(() => undefined) : undefined,
+    );
     this.installed = new Map();
     if (media) {
       const ids = new Set(
@@ -74,7 +76,9 @@ export class Plugins {
 
   private async readManifest(media: MediaFiles, id: string): Promise<PluginManifest | undefined> {
     try {
-      const parsed = parseManifestJson(new TextDecoder().decode(await media.read(`${folderOf(id)}/manifest.json`)));
+      const parsed = parseManifestJson(
+        new TextDecoder().decode(await media.read(`${folderOf(id)}/manifest.json`)),
+      );
       return parsed.success ? parsed.data : undefined;
     } catch {
       return undefined;
@@ -91,7 +95,8 @@ export class Plugins {
     for (const plugin of host.plugins) {
       for (const capability of plugin.requires) {
         for (const provider of host.resolution[capability] ?? []) {
-          if (provider !== plugin.id) neededBy.set(provider, [...(neededBy.get(provider) ?? []), plugin.id]);
+          if (provider !== plugin.id)
+            neededBy.set(provider, [...(neededBy.get(provider) ?? []), plugin.id]);
         }
       }
     }
@@ -103,7 +108,9 @@ export class Plugins {
       entries.set(id, {
         id,
         name: manifest?.name ?? id,
-        ...(manifest?.version ?? plugin?.version ? { version: manifest?.version ?? plugin?.version } : {}),
+        ...((manifest?.version ?? plugin?.version)
+          ? { version: manifest?.version ?? plugin?.version }
+          : {}),
         origin: manifest ? 'installed' : 'bundled',
         enabled: !this.choices.disabled.includes(id),
         // Listed while the host starts its plugins: one initialized is about to start.
@@ -128,7 +135,9 @@ export class Plugins {
   }
 
   /** What the dragged file `file` would install, or why it cannot be installed. */
-  async preview(file: string): Promise<{ ok: true; plugin: PluginPreview } | { ok: false; reason: string }> {
+  async preview(
+    file: string,
+  ): Promise<{ ok: true; plugin: PluginPreview } | { ok: false; reason: string }> {
     try {
       return { ok: true, plugin: await this.inspect(file) };
     } catch (error) {
@@ -141,12 +150,20 @@ export class Plugins {
     if (!dropped) throw new Error('The file is gone');
     const { entries } = await dropped.peek();
     const entry = entries?.find((each) => each.name === 'manifest.json');
-    if (!entries || !entry?.bytes) throw new Error(`${dropped.name} is no plugin: it has no manifest.json`);
+    if (!entries || !entry?.bytes)
+      throw new Error(`${dropped.name} is no plugin: it has no manifest.json`);
     const parsed = parseManifestJson(new TextDecoder().decode(entry.bytes));
-    if (!parsed.success) throw new Error(`${dropped.name} has no valid manifest: ${parsed.message}`);
+    if (!parsed.success)
+      throw new Error(`${dropped.name} has no valid manifest: ${parsed.message}`);
     const manifest = parsed.data;
-    if (!entries.some((each) => each.name === manifest.entry)) throw new Error(`${dropped.name} has no ${manifest.entry}`);
-    if (this.entries.get(manifest.id)?.origin === 'bundled' || this.services.host().plugins.some((plugin) => plugin.id === manifest.id && !this.installed.has(manifest.id))) {
+    if (!entries.some((each) => each.name === manifest.entry))
+      throw new Error(`${dropped.name} has no ${manifest.entry}`);
+    if (
+      this.entries.get(manifest.id)?.origin === 'bundled' ||
+      this.services
+        .host()
+        .plugins.some((plugin) => plugin.id === manifest.id && !this.installed.has(manifest.id))
+    ) {
       throw new Error(`The app has a plugin "${manifest.id}" already`);
     }
     return {
@@ -173,7 +190,10 @@ export class Plugins {
       throw new Error(`${dropped.name} has no valid manifest`);
     }
     this.installed.set(plugin.id, manifest);
-    await this.save({ ...this.choices, programs: { ...this.choices.programs, [plugin.id]: plugin.programs } });
+    await this.save({
+      ...this.choices,
+      programs: { ...this.choices.programs, [plugin.id]: plugin.programs },
+    });
     if (move) await dropped.removeOriginal().catch(() => undefined);
     this.list();
     return plugin.id;
@@ -185,14 +205,21 @@ export class Plugins {
     await this.services.media?.remove(folderOf(id));
     this.installed.delete(id);
     const { [id]: _granted, ...programs } = this.choices.programs;
-    await this.save({ ...this.choices, disabled: this.choices.disabled.filter((each) => each !== id), programs });
+    await this.save({
+      ...this.choices,
+      disabled: this.choices.disabled.filter((each) => each !== id),
+      programs,
+    });
     this.list();
   }
 
   private async save(choices: PluginChoices): Promise<void> {
     const { files } = this.services;
     if (!files) throw new Error('This app cannot keep the choices of plugins');
-    await files.replace(PLUGIN_CHOICES_PATH, new TextEncoder().encode(`${JSON.stringify(choices, null, 2)}\n`));
+    await files.replace(
+      PLUGIN_CHOICES_PATH,
+      new TextEncoder().encode(`${JSON.stringify(choices, null, 2)}\n`),
+    );
     this.choices = choices;
   }
 }

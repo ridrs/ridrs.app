@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type { Workout, WorkoutInterval, WorkoutRepeat, WorkoutStep } from '@ridrs/contracts';
-import { type DragEvent, type KeyboardEvent, type RefObject, useEffect, useRef, useState } from 'react';
+import {
+  type DragEvent,
+  type KeyboardEvent,
+  type RefObject,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import type { Messages } from './i18n/index.ts';
 import { ChevronIcon, GripIcon, MoreIcon, RepeatIcon } from './icons.tsx';
 import {
@@ -25,7 +32,9 @@ import { blockSummary, spanText, targetText, visibleRows } from './tree.ts';
 export interface Actions {
   readonly select: (id: string | undefined) => void;
   readonly edit: (change: (workout: Workout) => Workout, key?: string) => void;
-  readonly add: (change: (workout: Workout) => { workout: Workout; select?: string | undefined }) => void;
+  readonly add: (
+    change: (workout: Workout) => { workout: Workout; select?: string | undefined },
+  ) => void;
 }
 
 export interface Drag {
@@ -79,7 +88,8 @@ export function foreignText(step: WorkoutInterval, text: Messages): string {
             : text.untilCondition;
   if (effort.kind !== 'target') return length;
   const { primary } = effort;
-  const range = (r: { low: number; high: number }) => (r.low === r.high ? `${r.low}` : `${r.low}–${r.high}`);
+  const range = (r: { low: number; high: number }) =>
+    r.low === r.high ? `${r.low}` : `${r.low}–${r.high}`;
   return `${length} · ${range(primary.start)} ${primary.unit}`;
 }
 
@@ -89,10 +99,20 @@ export const isForeign = (step: WorkoutInterval) => {
   return !can.duration || (step.effort.kind === 'target' && !can.target);
 };
 
-const UNIT_SUFFIX: Record<string, string> = { 'percent-ftp': ' % FTP', watts: ' W', 'power-zone': '' };
+const UNIT_SUFFIX: Record<string, string> = {
+  'percent-ftp': ' % FTP',
+  watts: ' W',
+  'power-zone': '',
+};
 
 /** The length and the target of an interval, as the row shows them. */
-function IntervalFacts({ step, text }: { readonly step: WorkoutInterval; readonly text: Messages }) {
+function IntervalFacts({
+  step,
+  text,
+}: {
+  readonly step: WorkoutInterval;
+  readonly text: Messages;
+}) {
   if (isForeign(step)) {
     return (
       <span className="we-facts">
@@ -121,7 +141,13 @@ function IntervalFacts({ step, text }: { readonly step: WorkoutInterval; readonl
   );
 }
 
-function BlockFacts({ block, workout }: { readonly block: WorkoutRepeat; readonly workout: Workout }) {
+function BlockFacts({
+  block,
+  workout,
+}: {
+  readonly block: WorkoutRepeat;
+  readonly workout: Workout;
+}) {
   const summary = blockSummary(block, workout);
   return (
     <span className="we-facts">
@@ -171,14 +197,17 @@ function RowMenu({
     return () => document.removeEventListener('pointerdown', away);
   }, [open]);
   const walk = (event: KeyboardEvent) => {
-    const items = [...(menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled])') ?? [])];
+    const items = [
+      ...(menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled])') ?? []),
+    ];
     const at = items.indexOf(document.activeElement as HTMLElement);
     const go = (index: number) => items[(index + items.length) % items.length]?.focus();
     if (event.key === 'ArrowDown') go(at + 1);
     else if (event.key === 'ArrowUp') go(at - 1);
     else if (event.key === 'Home') go(0);
     else if (event.key === 'End') go(items.length - 1);
-    else if (event.key === 'Escape' || event.key === 'Backspace' || event.key === 'Tab') onClose(event.key !== 'Tab');
+    else if (event.key === 'Escape' || event.key === 'Backspace' || event.key === 'Tab')
+      onClose(event.key !== 'Tab');
     else return;
     if (event.key !== 'Tab') event.preventDefault();
     event.stopPropagation();
@@ -202,7 +231,14 @@ function RowMenu({
         <MoreIcon />
       </button>
       {open ? (
-        <div className="we-menu" role="menu" aria-label={`${text.more}: ${title}`} ref={menu} onKeyDown={walk} onClick={(event) => event.stopPropagation()}>
+        <div
+          className="we-menu"
+          role="menu"
+          aria-label={`${text.more}: ${title}`}
+          ref={menu}
+          onKeyDown={walk}
+          onClick={(event) => event.stopPropagation()}
+        >
           {entries.map((entry) => (
             <button
               key={entry.label}
@@ -256,11 +292,14 @@ export function StepTree(props: TreeProps) {
     const id = focusNext.current;
     if (id === undefined) return;
     focusNext.current = undefined;
-    tree.current?.querySelector<HTMLElement>(`[role="treeitem"][data-row-id="${CSS.escape(id)}"]`)?.focus();
+    tree.current
+      ?.querySelector<HTMLElement>(`[role="treeitem"][data-row-id="${CSS.escape(id)}"]`)
+      ?.focus();
   });
 
   const rows = visibleRows(workout.steps, folded);
-  const focusable = selected !== undefined && rows.some((row) => row.id === selected) ? selected : rows[0]?.id;
+  const focusable =
+    selected !== undefined && rows.some((row) => row.id === selected) ? selected : rows[0]?.id;
 
   const goTo = (id: string | undefined) => {
     if (id === undefined) return;
@@ -281,7 +320,8 @@ export function StepTree(props: TreeProps) {
     if (event.altKey) {
       if (event.key === 'ArrowUp') keep(step.id, (each) => nudgeStep(each, step.id, -1));
       else if (event.key === 'ArrowDown') keep(step.id, (each) => nudgeStep(each, step.id, 1));
-      else if (event.key === 'ArrowRight') keep(step.id, (each) => moveIntoBlockAbove(each, step.id));
+      else if (event.key === 'ArrowRight')
+        keep(step.id, (each) => moveIntoBlockAbove(each, step.id));
       else if (event.key === 'ArrowLeft') keep(step.id, (each) => moveOutOfBlock(each, step.id));
       else return;
     } else if (event.key === 'ArrowDown') goTo(rows[index + 1]?.id);
@@ -306,8 +346,13 @@ export function StepTree(props: TreeProps) {
     } else if (event.key === 'Delete') {
       // The focus stays in place: on the next step of the same list, else the one before, else the block.
       const place = locate(workout, step.id);
-      const list = row.parent === undefined ? workout.steps : ((findBlock(workout, row.parent)?.steps ?? []) as readonly WorkoutStep[]);
-      const next = place ? (list[place.index + 1]?.id ?? list[place.index - 1]?.id ?? row.parent) : row.parent;
+      const list =
+        row.parent === undefined
+          ? workout.steps
+          : ((findBlock(workout, row.parent)?.steps ?? []) as readonly WorkoutStep[]);
+      const next = place
+        ? (list[place.index + 1]?.id ?? list[place.index - 1]?.id ?? row.parent)
+        : row.parent;
       focusNext.current = next;
       actions.edit((each) => removeStep(each, step.id));
       actions.select(next);
@@ -316,13 +361,33 @@ export function StepTree(props: TreeProps) {
     event.stopPropagation();
   };
 
-  const entriesOf = (step: WorkoutStep, list: readonly WorkoutStep[], index: number): MenuEntry[] => {
+  const entriesOf = (
+    step: WorkoutStep,
+    list: readonly WorkoutStep[],
+    index: number,
+  ): MenuEntry[] => {
     const place = locate(workout, step.id);
     return [
-      { label: text.moveUp, disabled: index === 0, run: () => keep(step.id, (each) => nudgeStep(each, step.id, -1)) },
-      { label: text.moveDown, disabled: index === list.length - 1, run: () => keep(step.id, (each) => nudgeStep(each, step.id, 1)) },
-      { label: text.moveIn, disabled: !canMoveIntoBlockAbove(workout, step.id), run: () => keep(step.id, (each) => moveIntoBlockAbove(each, step.id)) },
-      { label: text.moveOut, disabled: place?.parent === undefined, run: () => keep(step.id, (each) => moveOutOfBlock(each, step.id)) },
+      {
+        label: text.moveUp,
+        disabled: index === 0,
+        run: () => keep(step.id, (each) => nudgeStep(each, step.id, -1)),
+      },
+      {
+        label: text.moveDown,
+        disabled: index === list.length - 1,
+        run: () => keep(step.id, (each) => nudgeStep(each, step.id, 1)),
+      },
+      {
+        label: text.moveIn,
+        disabled: !canMoveIntoBlockAbove(workout, step.id),
+        run: () => keep(step.id, (each) => moveIntoBlockAbove(each, step.id)),
+      },
+      {
+        label: text.moveOut,
+        disabled: place?.parent === undefined,
+        run: () => keep(step.id, (each) => moveOutOfBlock(each, step.id)),
+      },
       {
         label: text.duplicate,
         run: () =>
@@ -341,14 +406,20 @@ export function StepTree(props: TreeProps) {
                 return { workout: next, select: repeat };
               }),
           },
-      { label: text.delete, danger: true, run: () => actions.edit((each) => removeStep(each, step.id)) },
+      {
+        label: text.delete,
+        danger: true,
+        run: () => actions.edit((each) => removeStep(each, step.id)),
+      },
     ];
   };
 
   const closeMenu = (refocus: boolean) => {
     if (refocus && menu !== undefined) {
       focusNext.current = menu;
-      tree.current?.querySelector<HTMLElement>(`[role="treeitem"][data-row-id="${CSS.escape(menu)}"]`)?.focus();
+      tree.current
+        ?.querySelector<HTMLElement>(`[role="treeitem"][data-row-id="${CSS.escape(menu)}"]`)
+        ?.focus();
     }
     setMenu(undefined);
   };
@@ -391,7 +462,11 @@ function List({
   readonly menu: string | undefined;
   readonly openMenu: (id: string) => void;
   readonly closeMenu: (refocus: boolean) => void;
-  readonly entriesOf: (step: WorkoutStep, list: readonly WorkoutStep[], index: number) => MenuEntry[];
+  readonly entriesOf: (
+    step: WorkoutStep,
+    list: readonly WorkoutStep[],
+    index: number,
+  ) => MenuEntry[];
   readonly onKey: (event: KeyboardEvent, step: WorkoutStep) => void;
 }) {
   const { workout, numbers, problems, selected, folded, actions, drag, text } = shared;
@@ -495,7 +570,11 @@ function List({
                 {isBlock ? <RepeatIcon /> : null}
                 <span data-field="title">{title}</span>
               </span>
-              {step.kind === 'repeat' ? <BlockFacts block={step} workout={workout} /> : <IntervalFacts step={step} text={text} />}
+              {step.kind === 'repeat' ? (
+                <BlockFacts block={step} workout={workout} />
+              ) : (
+                <IntervalFacts step={step} text={text} />
+              )}
               <RowMenu
                 entries={entriesOf(step, steps, index)}
                 title={title}
@@ -509,7 +588,12 @@ function List({
               />
             </div>
             {errors.map((message) => (
-              <p key={message} className="we-error we-row-error" role="alert" data-testid="workout-editor-step-error">
+              <p
+                key={message}
+                className="we-error we-row-error"
+                role="alert"
+                data-testid="workout-editor-step-error"
+              >
                 {message}
               </p>
             ))}
@@ -550,4 +634,3 @@ export function ancestorsOf(workout: Workout, id: string): string[] {
   }
   return chain;
 }
-

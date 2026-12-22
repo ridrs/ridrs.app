@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { ROUTE_LANDSCAPE, videoWorld } from '@ridrs/contracts';
 import {
   createBundledPluginSource,
   createSilentLogger,
@@ -58,6 +59,14 @@ for (const [name, source, profile, expected] of [
         manifest.id,
       ).toEqual([]);
     }
+    const landscapes = enabled.flatMap(({ manifest }) =>
+      (manifest.ui?.contributions ?? [])
+        .filter((entry) => entry.extensionPoint === 'activity/landscape')
+        .map((entry) => `${manifest.id}/${entry.id}`),
+    );
+    for (const id of [ROUTE_LANDSCAPE, videoWorld('test').landscape]) {
+      expect(landscapes.filter((key) => key === id)).toEqual([id]);
+    }
     const result = resolve(enabled, log);
     expect(log.getAll()).toEqual([]);
     expect([...result.blockedPlugins]).toEqual([]);
@@ -77,4 +86,13 @@ it('rejects a misspelled optional capability even without a provider', async () 
   expect(log.getAll()).toMatchObject([
     { code: 'unknown-capability', pluginId: 'video-source-scenic' },
   ]);
+});
+
+it('ships precisely the server and client modules named by the bundled manifests', () => {
+  const paths = Object.entries(bundledPlugins.manifests).flatMap(([path, raw]) => {
+    const { entry, ui } = JSON.parse(raw);
+    const folder = path.slice(0, path.lastIndexOf('/') + 1);
+    return ui ? [folder + entry, folder + ui.client] : [folder + entry];
+  });
+  expect(Object.keys(bundledPlugins.modules).sort()).toEqual(paths.sort());
 });

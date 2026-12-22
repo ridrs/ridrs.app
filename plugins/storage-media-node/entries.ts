@@ -31,10 +31,18 @@ async function packageEntries(file: string): Promise<MediaEntry[]> {
       .filter((entry) => !entry.directory)
       .map((entry) => {
         const segments = entry.filename.split('/');
-        if (entry.filename.startsWith('/') || entry.filename.includes('\\') || segments.some((s) => s === '..' || s === '.' || s === '')) {
+        if (
+          entry.filename.startsWith('/') ||
+          entry.filename.includes('\\') ||
+          segments.some((s) => s === '..' || s === '.' || s === '')
+        ) {
           throw new Error(`${PACKAGE}: unsafe name "${entry.filename}"`);
         }
-        return { path: entry.filename, size: entry.uncompressedSize, stored: entry.compressionMethod === 0 };
+        return {
+          path: entry.filename,
+          size: entry.uncompressedSize,
+          stored: entry.compressionMethod === 0,
+        };
       });
   } finally {
     await reader.close();
@@ -48,7 +56,9 @@ async function packageEntries(file: string): Promise<MediaEntry[]> {
  */
 export async function routeEntries(dir: string): Promise<MediaEntry[]> {
   if (!existsSync(dir)) return [];
-  const files = (await filesBelow(dir, '')).sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  const files = (await filesBelow(dir, '')).sort((a, b) =>
+    a.path < b.path ? -1 : a.path > b.path ? 1 : 0,
+  );
   const pack = join(dir, PACKAGE);
   const entries = existsSync(pack) ? await packageEntries(pack) : [];
   for (const file of files) {
@@ -64,7 +74,10 @@ export async function routeEntries(dir: string): Promise<MediaEntry[]> {
  * entry of the package in the nearest folder above it that has one (ADR 0094). `undefined` where
  * no folder above has a package or it has no such entry.
  */
-export async function readPackageEntry(root: string, path: string): Promise<Uint8Array | undefined> {
+export async function readPackageEntry(
+  root: string,
+  path: string,
+): Promise<Uint8Array | undefined> {
   const segments = path.split('/');
   for (let depth = segments.length - 1; depth >= 1; depth -= 1) {
     const pack = join(root, ...segments.slice(0, depth), PACKAGE);

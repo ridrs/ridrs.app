@@ -3,8 +3,18 @@
   "menu": "ui-main-menu/menu",
   "topBar": "ui-main-top-bar/top-bar",
   "backdrop": "ui-main-top-bar/hero",
-  "actions": ["ui-devices/status", "ui-settings/settings", "ui-garage/garage", "ui-area-me/profile"],
-  "mobileActions": ["ui-devices/status", "ui-garage/garage", "ui-area-me/profile", "ui-settings/settings"],
+  "actions": [
+    "ui-devices/status",
+    "ui-settings/settings",
+    "ui-garage/garage",
+    "ui-area-me/profile"
+  ],
+  "mobileActions": [
+    "ui-devices/status",
+    "ui-garage/garage",
+    "ui-area-me/profile",
+    "ui-settings/settings"
+  ],
   "tiles": [
     { "contribution": "ui-next-ride/next-ride", "columns": { "wide": 5, "medium": 8 } },
     { "contribution": "ui-area-ride/routes", "columns": { "wide": 12 } }

@@ -47,9 +47,14 @@ function heldOf(ctx: UiContext): Map<string, OpenEditor> {
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /** The fields of `draft` that differ from the profile. */
-export function changesOf(draft: ProfileChange, profile: AthleteProfile | undefined): ProfileChange {
+export function changesOf(
+  draft: ProfileChange,
+  profile: AthleteProfile | undefined,
+): ProfileChange {
   return Object.fromEntries(
-    Object.entries(draft).filter(([field, value]) => value !== undefined && !same(value, profile?.[field as ProfileField])),
+    Object.entries(draft).filter(
+      ([field, value]) => value !== undefined && !same(value, profile?.[field as ProfileField]),
+    ),
   ) as ProfileChange;
 }
 
@@ -66,17 +71,23 @@ export function useAthleteProfile(ctx: UiContext) {
   const held = heldOf(ctx);
   // The open editor belongs to one provider. The chosen provider may arrive after the first render:
   // its held editor comes with it at once, in the same render.
-  const [open, setOpen] = useState<{ readonly provider: string; readonly editor: OpenEditor }>(() => ({
-    provider,
-    editor: held.get(provider) ?? OVERVIEW,
-  }));
+  const [open, setOpen] = useState<{ readonly provider: string; readonly editor: OpenEditor }>(
+    () => ({
+      provider,
+      editor: held.get(provider) ?? OVERVIEW,
+    }),
+  );
   // An editor without changes stays open when the chosen provider arrives after it was opened.
   const follow = (other: OpenEditor) => (Object.keys(other.draft).length === 0 ? other : OVERVIEW);
-  const editor = open.provider === provider ? open.editor : (held.get(provider) ?? follow(open.editor));
+  const editor =
+    open.provider === provider ? open.editor : (held.get(provider) ?? follow(open.editor));
   // Functional, so that steps pressed faster than a render each count.
   const setEditor = (next: OpenEditor | ((current: OpenEditor) => OpenEditor)) =>
     setOpen((current) => {
-      const base = current.provider === provider ? current.editor : (held.get(provider) ?? follow(current.editor));
+      const base =
+        current.provider === provider
+          ? current.editor
+          : (held.get(provider) ?? follow(current.editor));
       const editor = typeof next === 'function' ? next(base) : next;
       if (editor.view === 'overview') held.delete(provider);
       else held.set(provider, editor);
@@ -87,7 +98,8 @@ export function useAthleteProfile(ctx: UiContext) {
 
   const canWrite = (field: ProfileField): boolean =>
     source === undefined ||
-    (source.writable && (source.writableFields === undefined || source.writableFields.includes(field)));
+    (source.writable &&
+      (source.writableFields === undefined || source.writableFields.includes(field)));
 
   const changed = changesOf(editor.draft, source?.data);
   const dirty = Object.keys(changed).length > 0;
@@ -98,8 +110,7 @@ export function useAthleteProfile(ctx: UiContext) {
     profile: source?.data,
     canWrite,
     weightOnly:
-      source !== undefined &&
-      source.writable &&
+      source?.writable === true &&
       source.writableFields?.length === 1 &&
       source.writableFields[0] === 'weight',
     editor,
@@ -129,13 +140,18 @@ export function useAthleteProfile(ctx: UiContext) {
       if (!dirty || saving) return;
       setSaving(true);
       ctx
-        .call(athleteProfileUpdateService, { key: provider, ...changesOf(along, source?.data), ...changed })
+        .call(athleteProfileUpdateService, {
+          key: provider,
+          ...changesOf(along, source?.data),
+          ...changed,
+        })
         .then(
           (answer) => {
             setRefusal(answer.ok ? undefined : answer);
             if (answer.ok) setEditor(OVERVIEW);
           },
-          (error: unknown) => ctx.logger.warn(`Could not change the athlete profile: ${String(error)}`),
+          (error: unknown) =>
+            ctx.logger.warn(`Could not change the athlete profile: ${String(error)}`),
         )
         .finally(() => setSaving(false));
     },

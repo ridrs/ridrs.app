@@ -6,7 +6,9 @@ import { secondsOf, trackFacts } from './track-facts.ts';
 /** `count` points 5 m apart northwards, 0.2 m up each, a second apart. */
 function gpx(count: number, { times = true } = {}): string {
   const points = Array.from({ length: count }, (_, i) => {
-    const time = times ? `<time>${new Date(Date.UTC(2022, 0, 1, 9, 0, i)).toISOString()}</time>` : '';
+    const time = times
+      ? `<time>${new Date(Date.UTC(2022, 0, 1, 9, 0, i)).toISOString()}</time>`
+      : '';
     return `<trkpt lat="${(44.66 + (i * 5) / 111_195).toFixed(6)}" lon="5.42"><ele>${(433 + i * 0.2).toFixed(1)}</ele>${time}</trkpt>`;
   });
   return `<?xml version="1.0"?><gpx version="1.1"><trk><trkseg>${points.join('')}</trkseg></trk></gpx>`;
@@ -38,7 +40,12 @@ describe('trackFacts', () => {
 
 describe('secondsOf', () => {
   it('reads GPX times as s since 1970', () => {
-    for (const time of ['2022-12-28T09:00:05Z', '2024-02-29T23:59:59.5Z', '1999-01-01T00:00:00+02:00', '2026-11-12T10:00:00-0130']) {
+    for (const time of [
+      '2022-12-28T09:00:05Z',
+      '2024-02-29T23:59:59.5Z',
+      '1999-01-01T00:00:00+02:00',
+      '2026-11-12T10:00:00-0130',
+    ]) {
       expect(secondsOf(time)).toBe(Date.parse(time) / 1000);
     }
     expect(secondsOf('yesterday')).toBeNaN();

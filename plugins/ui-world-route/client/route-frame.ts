@@ -3,13 +3,13 @@
 import type { Playback, Track } from '@ridrs/ride';
 import type { Terrain } from '@ridrs/road-view';
 import {
-  type RouteStretch,
-  type VideoWindow,
-  shownAt,
   nextVideoIn,
+  ROUTE_VIDEOS,
+  type RouteStretch,
+  shownAt,
+  type VideoWindow,
   videoEndsIn,
   videosToOpen,
-  ROUTE_VIDEOS,
 } from './route-videos.ts';
 
 /** How the road and a video's canvas fade between each other (D5 of the plan). */
@@ -72,5 +72,8 @@ export function canvasCut(
 ) {
   const meets = previous !== undefined && Math.abs(previous.piece.to - current.piece.from) < 1;
   const start = previous !== current && meets && !failed ? (since ?? time) : undefined;
-  return { since: start, visible: previous === current || (start !== undefined && time - start < 2000) };
+  return {
+    since: start,
+    visible: previous === current || (start !== undefined && time - start < 2000),
+  };
 }

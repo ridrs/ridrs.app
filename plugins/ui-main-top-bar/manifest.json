@@ -2,9 +2,7 @@
   "id": "ui-main-top-bar",
   "name": "Main Top Bar",
   "version": "0.1.0",
-  "types": [
-    "ui"
-  ],
+  "types": ["ui"],
   "provides": [],
   "requires": [],
   "entry": "index.ts",
@@ -22,10 +20,6 @@
         "export": "Hero"
       }
     ],
-    "state": [
-      "app.language",
-      "ride.next",
-      "route.offer"
-    ]
+    "state": ["app.language", "ride.next", "route.offer"]
   }
 }

@@ -16,7 +16,6 @@ import { messages } from './i18n/index.ts';
 import { useDevices } from './links.ts';
 import { DeviceSetupView } from './setup.tsx';
 
-
 /**
  * The power, heart rate and controller buttons, for the proofs in the setup rows. Power and heart
  * rate come from their metrics: a reading leaves once the device falls silent.
@@ -40,7 +39,10 @@ function useReadings(ctx: UiContext): Readings {
         ),
       ),
       ctx.events.subscribe(controllerButtonsChangedEvent, ({ payload }) =>
-        setReadings((r) => ({ ...r, buttons: { deviceId: payload.deviceId, held: payload.buttons } })),
+        setReadings((r) => ({
+          ...r,
+          buttons: { deviceId: payload.deviceId, held: payload.buttons },
+        })),
       ),
     ];
     return () => {
@@ -74,7 +76,9 @@ function StatusAction({ ctx }: { readonly ctx: UiContext }) {
   const text = useMessages(ctx, messages);
   const devices = useDevices(ctx);
   const tone =
-    devices.length === 0 ? 'none' : overall(describeDevices(devices, {}, text).filter((row) => row !== undefined));
+    devices.length === 0
+      ? 'none'
+      : overall(describeDevices(devices, {}, text).filter((row) => row !== undefined));
   return (
     <button
       type="button"
@@ -83,7 +87,11 @@ function StatusAction({ ctx }: { readonly ctx: UiContext }) {
       aria-current={shown === 'setup' ? 'page' : undefined}
       onClick={() => ctx.navigate('setup')}
     >
-      <span data-action-icon aria-hidden="true" style={{ '--icon': `url("${BLUETOOTH}")` } as object} />
+      <span
+        data-action-icon
+        aria-hidden="true"
+        style={{ '--icon': `url("${BLUETOOTH}")` } as object}
+      />
       <span data-action-tone={tone} aria-hidden="true" />
     </button>
   );

@@ -56,7 +56,9 @@ export function packageDownloader(services: DownloadServices): RouteDownloader {
       return {
         // The routes are known at once, so that their sizes are right before any is found on the device.
         async setRoutes(routes) {
-          const finding = downloads.setRoutes(routes.flatMap((route) => toDownloadable(route) ?? []));
+          const finding = downloads.setRoutes(
+            routes.flatMap((route) => toDownloadable(route) ?? []),
+          );
           await Promise.all([connected, finding]);
         },
         availability: (id) => downloads.availability(id),

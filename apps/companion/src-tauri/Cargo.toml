@@ -6,7 +6,7 @@ version = "0.1.0"
 description = "ridrs companion: forwards a phone's Bluetooth to ridrs over the local network"
 license = "AGPL-3.0-or-later"
 edition = "2021"
-rust-version = "1.80"
+rust-version = "1.90"
 publish = false
 
 [lib]

@@ -142,3 +142,71 @@ Feature: The next ride is prepared in a tile on the Ride page
     Then the next ride reads "Nächste Fahrt"
     And the next ride reads "Kein Workout geplant"
     And the next ride reads "Strecke von unten hierher ziehen"
+
+  @briefing-handoff
+  Scenario: A refused route stays in the details and Go retries with the selected route
+    Given the next briefing handoff fails
+    When I press "Short loop"
+    And I move the focus to "Go"
+    And I press Enter
+    Then the briefing handoff error is announced
+    And the focus is on "Go"
+    And 0 rides were requested
+    When I press Enter
+    Then the "briefing" screen is shown
+    And the briefing asks for the workout
+    When I move the focus to "No workout"
+    And I press Enter
+    And I press Enter
+    Then the briefing marks the route as fixed
+    And the briefing shows the route "Short loop"
+
+  @briefing-handoff
+  Scenario: A refused workout stays in the details and Ride retries with the selected workout
+    Given the next briefing handoff fails
+    When I press "Training"
+    And I open the details of the workout "Sweet Spot 3×12"
+    And I move the focus to "Ride Sweet Spot 3×12"
+    And I press Enter
+    Then the briefing handoff error is announced
+    And the focus is on "Ride Sweet Spot 3×12"
+    And 0 rides were requested
+    When I press Enter
+    Then the "briefing" screen is shown
+    And the briefing asks for the route
+    When I move the focus to "Free ride"
+    And I press Enter
+    And I press Enter
+    Then the briefing marks the workout as fixed
+    And the briefing shows the workout "Sweet Spot 3×12"
+
+  @briefing-handoff
+  Scenario: A refused next ride keeps both choices for a keyboard retry
+    Given the next briefing handoff fails
+    When I press "Training"
+    And I open the details of the workout "Sweet Spot 3×12"
+    And I press "Ride next" in the details
+    And I press "Ride"
+    And I drag the route "Short loop" onto the next ride
+    And I move the focus to "Start next ride"
+    And I press Enter
+    Then the briefing handoff error is announced
+    And the focus is on "Start next ride"
+    And 0 rides were requested
+    When I press Enter
+    Then the "briefing" screen is shown
+    And the briefing shows the route "Short loop"
+    And the briefing shows the workout "Sweet Spot 3×12"
+
+  @briefing-handoff
+  Scenario: Leaving the route details retires an outstanding handoff
+    Given the next briefing handoff waits
+    When I press "Short loop"
+    And I move the focus to "Go"
+    And I press Enter
+    And I press Enter
+    And I press Back
+    And the briefing handoff completes
+    Then the "main" screen is shown
+    And the page offers a "Short loop" button
+    And 0 rides were requested

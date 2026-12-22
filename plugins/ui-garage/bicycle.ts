@@ -24,7 +24,12 @@ const optionsOf = (count: { readonly min: number; readonly max: number }) =>
     .object({
       default: z.string().min(1),
       options: z
-        .array(z.object({ id: z.string().min(1), teeth: z.array(toothCount).min(count.min).max(count.max) }))
+        .array(
+          z.object({
+            id: z.string().min(1),
+            teeth: z.array(toothCount).min(count.min).max(count.max),
+          }),
+        )
         .min(1),
     })
     .refine((o) => o.options.some((option) => option.id === o.default), {
@@ -34,7 +39,9 @@ const optionsOf = (count: { readonly min: number; readonly max: number }) =>
 /** The teeth a single-speed may have (brief 19, G6). */
 const toothRange = z
   .object({ min: toothCount, max: toothCount, default: toothCount })
-  .refine((r) => r.min <= r.default && r.default <= r.max, { message: 'The default must be in the range' });
+  .refine((r) => r.min <= r.default && r.default <= r.max, {
+    message: 'The default must be in the range',
+  });
 
 /** How the groupset shifts; only the values the ride uses are read. */
 const shiftingSchema = z.discriminatedUnion('system', [
@@ -42,7 +49,9 @@ const shiftingSchema = z.discriminatedUnion('system', [
     system: z.literal('shimano-di2'),
     semiSynchro: z.object({ rearCompensation }).optional(),
     fullSynchro: z
-      .object({ shiftPoints: z.object({ toLargeChainring: shiftPoint, toSmallChainring: shiftPoint }) })
+      .object({
+        shiftPoints: z.object({ toLargeChainring: shiftPoint, toSmallChainring: shiftPoint }),
+      })
       .optional(),
   }),
   z.object({
@@ -166,7 +175,11 @@ export type BicycleDocument = z.infer<typeof bicycleDocumentSchema>;
 const VERSION_1_DRIVETRAINS: Readonly<
   Record<string, Pick<BicycleDocument, 'groupset' | 'chainrings' | 'cassette'>>
 > = {
-  'shimano-di2-2x12-50-34-11-34': { groupset: 'shimano-di2-2x12', chainrings: '50-34', cassette: '11-34' },
+  'shimano-di2-2x12-50-34-11-34': {
+    groupset: 'shimano-di2-2x12',
+    chainrings: '50-34',
+    cassette: '11-34',
+  },
 };
 
 function migrate(fromVersion: number, value: unknown): unknown {
@@ -260,7 +273,9 @@ function axsSequence(
   const from = Math.min(largeFromRear, sprockets.length);
   const switchRatio = large / (sprockets[from - 1] ?? 1);
   return [
-    ...sprockets.flatMap((teeth, i) => (small / teeth < switchRatio ? [{ front: 1, rear: i + 1 }] : [])),
+    ...sprockets.flatMap((teeth, i) =>
+      small / teeth < switchRatio ? [{ front: 1, rear: i + 1 }] : [],
+    ),
     ...sprockets.slice(from - 1).map((_, i) => ({ front: 2, rear: from + i })),
   ];
 }
@@ -280,12 +295,20 @@ function shiftingOf(
       return {
         system: 'shimano-di2',
         mode: own as 'manual' | 'semi-synchro' | 'full-synchro',
-        ...(shifting.semiSynchro ? { semiSynchroCompensation: shifting.semiSynchro.rearCompensation.sprockets } : {}),
+        ...(shifting.semiSynchro
+          ? { semiSynchroCompensation: shifting.semiSynchro.rearCompensation.sprockets }
+          : {}),
         ...(points
           ? {
               fullSynchro: {
-                toLarge: { fromRear: points.toLargeChainring.fromRearGear, toRear: points.toLargeChainring.toRearGear },
-                toSmall: { fromRear: points.toSmallChainring.fromRearGear, toRear: points.toSmallChainring.toRearGear },
+                toLarge: {
+                  fromRear: points.toLargeChainring.fromRearGear,
+                  toRear: points.toLargeChainring.toRearGear,
+                },
+                toSmall: {
+                  fromRear: points.toSmallChainring.fromRearGear,
+                  toRear: points.toSmallChainring.toRearGear,
+                },
               },
             }
           : {}),
@@ -299,7 +322,11 @@ function shiftingOf(
         paddleWindow: shifting.paddleWindow,
         sequence:
           own === 'sequential' && shifting.sequential
-            ? axsSequence(chainrings, sprockets, shifting.sequential.largeChainringFromRearGear).map((at) => ({
+            ? axsSequence(
+                chainrings,
+                sprockets,
+                shifting.sequential.largeChainringFromRearGear,
+              ).map((at) => ({
                 ...at,
               }))
             : [],
@@ -331,7 +358,10 @@ export function resolveBicycle(document: BicycleDocument): Bicycle {
             multiShift: {
               startDelay: spec.multiShift.startDelay,
               interval: spec.multiShift.interval,
-              maximum: { harder: spec.multiShift.maximum.harder, easier: spec.multiShift.maximum.easier },
+              maximum: {
+                harder: spec.multiShift.maximum.harder,
+                easier: spec.multiShift.maximum.easier,
+              },
             },
           }
         : {}),
@@ -371,10 +401,15 @@ export function groupsetName(spec: Specification): string {
 type Gear = BicycleDocument['startGear'];
 
 /** Every gear of the document's drivetrain with its ratio, chainring 1 and sprocket 1 first. */
-function gearsOf(document: BicycleDocument): readonly { readonly gear: Gear; readonly ratio: number }[] {
+function gearsOf(
+  document: BicycleDocument,
+): readonly { readonly gear: Gear; readonly ratio: number }[] {
   const { chainrings, sprockets } = drivetrainOf(document);
   return chainrings.flatMap((ring, f) =>
-    sprockets.map((sprocket, r) => ({ gear: { front: f + 1, rear: r + 1 }, ratio: ring / sprocket })),
+    sprockets.map((sprocket, r) => ({
+      gear: { front: f + 1, rear: r + 1 },
+      ratio: ring / sprocket,
+    })),
   );
 }
 
@@ -408,7 +443,10 @@ export function withDrivetrain(
       : { ...document, ...change };
   let nearest = gearsOf(next)[0];
   for (const candidate of gearsOf(next)) {
-    if (nearest === undefined || Math.abs(candidate.ratio - ratio) < Math.abs(nearest.ratio - ratio)) {
+    if (
+      nearest === undefined ||
+      Math.abs(candidate.ratio - ratio) < Math.abs(nearest.ratio - ratio)
+    ) {
       nearest = candidate;
     }
   }
@@ -425,7 +463,12 @@ type DrivetrainFields = Pick<BicycleDocument, 'groupset' | 'chainrings' | 'casse
 
 /** Whether the two documents differ in their drivetrain. */
 export function drivetrainChanged(a: BicycleDocument, b: BicycleDocument): boolean {
-  const fields: readonly (keyof DrivetrainFields)[] = ['groupset', 'chainrings', 'cassette', 'shiftMode'];
+  const fields: readonly (keyof DrivetrainFields)[] = [
+    'groupset',
+    'chainrings',
+    'cassette',
+    'shiftMode',
+  ];
   return fields.some((field) => a[field] !== b[field]);
 }
 
@@ -446,7 +489,10 @@ export function withDefaultDrivetrain(document: BicycleDocument): BicycleDocumen
  * The saved document with the editor's drivetrain (ADR 0127). The draft's start gear is taken only
  * where the teeth changed, so a gear kept by a ride that finished meanwhile stays.
  */
-export function withEditedDrivetrain(saved: BicycleDocument, draft: BicycleDocument): BicycleDocument {
+export function withEditedDrivetrain(
+  saved: BicycleDocument,
+  draft: BicycleDocument,
+): BicycleDocument {
   const { groupset, chainrings, cassette, shiftMode } = draft;
   const teethChanged =
     saved.groupset !== groupset || saved.chainrings !== chainrings || saved.cassette !== cassette;

@@ -17,6 +17,7 @@ export * from './plausible-track.ts';
 export * from './refined-video.ts';
 export * from './refinement.ts';
 export * from './route-estimate.ts';
+export * from './route-offers.ts';
 export * from './route-stretches.ts';
 export * from './route-track.ts';
 export * from './route-video.ts';

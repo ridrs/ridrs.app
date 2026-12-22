@@ -14,10 +14,10 @@ import {
   routeOfferState,
   routeRefreshService,
   storageMediaCapability,
-  videoInterpolatorCapability,
-  videoRefineService,
   type VideoRefinement,
+  videoInterpolatorCapability,
   videoRefinementState,
+  videoRefineService,
 } from '@ridrs/contracts';
 import { Refiner } from './refiner.ts';
 
@@ -41,7 +41,13 @@ function jobOf(
       return { ...job, status: riding || paused ? 'paused' : 'queued', cancellable: true, pause };
     case 'refining':
       // Paused, it may take a moment to stop.
-      return { ...job, status: paused ? 'paused' : 'running', progress: state.progress, cancellable: true, pause };
+      return {
+        ...job,
+        status: paused ? 'paused' : 'running',
+        progress: state.progress,
+        cancellable: true,
+        pause,
+      };
     case 'done':
       return { ...job, status: 'done', progress: 1, cancellable: false };
     case 'skipped':

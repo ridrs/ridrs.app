@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { type DeviceCandidate } from '@ridrs/contracts';
-import { type ReactNode } from 'react';
+import type { DeviceCandidate } from '@ridrs/contracts';
+import type { ReactNode } from 'react';
+import { PANEL, ROW, ROW_TITLE, Status, type StatusView, TONE_COLOR } from './device-rows.tsx';
 import { signalBars, type Tone } from './devices.ts';
 import { useText } from './i18n/index.ts';
 import { BulbIcon, COLORS, FactIcon, type FactKind, LinkIcon } from './theme.tsx';
-import { ROW, ROW_TITLE, PANEL, TONE_COLOR, Status, type StatusView } from './device-rows.tsx';
 
 export const BUTTON = {
   padding: '10px 16px',

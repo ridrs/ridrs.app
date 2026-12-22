@@ -41,7 +41,8 @@ describe('roadSections', () => {
   it('projects each section onto the road: nearer sections lower in the view', () => {
     const [near, far] = roadSections(SHORT, 0);
     expect(near?.quad).toHaveLength(4);
-    const lowest = (quad: readonly (readonly [number, number])[]) => Math.max(...quad.map(([, y]) => y));
+    const lowest = (quad: readonly (readonly [number, number])[]) =>
+      Math.max(...quad.map(([, y]) => y));
     expect(lowest(near?.quad ?? [])).toBeCloseTo(100, 12);
     expect(lowest(far?.quad ?? [])).toBeLessThan(lowest(near?.quad ?? []));
   });

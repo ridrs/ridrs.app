@@ -1235,6 +1235,9 @@ importers:
       '@ridrs/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@ridrs/presentation':
+        specifier: workspace:*
+        version: link:../../packages/presentation
       '@ridrs/ride':
         specifier: workspace:*
         version: link:../../packages/ride
@@ -1307,6 +1310,12 @@ importers:
       '@ridrs/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@ridrs/presentation':
+        specifier: workspace:*
+        version: link:../../packages/presentation
+      '@ridrs/ride':
+        specifier: workspace:*
+        version: link:../../packages/ride
       '@ridrs/ui-preview':
         specifier: workspace:*
         version: link:../../packages/ui-preview
@@ -1334,6 +1343,12 @@ importers:
       '@ridrs/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@ridrs/presentation':
+        specifier: workspace:*
+        version: link:../../packages/presentation
+      '@ridrs/ride':
+        specifier: workspace:*
+        version: link:../../packages/ride
       '@ridrs/ui-preview':
         specifier: workspace:*
         version: link:../../packages/ui-preview
@@ -1913,6 +1928,9 @@ importers:
       '@ridrs/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@ridrs/presentation':
+        specifier: workspace:*
+        version: link:../../packages/presentation
       '@ridrs/ui-sdk':
         specifier: workspace:*
         version: link:../../packages/ui-sdk
@@ -1931,6 +1949,9 @@ importers:
       '@ridrs/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@ridrs/presentation':
+        specifier: workspace:*
+        version: link:../../packages/presentation
       '@ridrs/ui-sdk':
         specifier: workspace:*
         version: link:../../packages/ui-sdk

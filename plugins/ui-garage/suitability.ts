@@ -92,7 +92,13 @@ export function distinctGears(document: BicycleDocument): readonly PathGear[] {
   const { chainrings, sprockets } = resolveBicycle(document).drivetrain;
   const all = chainrings
     .flatMap((chainring, f) =>
-      sprockets.map((sprocket, r) => ({ front: f + 1, rear: r + 1, chainring, sprocket, ratio: chainring / sprocket })),
+      sprockets.map((sprocket, r) => ({
+        front: f + 1,
+        rear: r + 1,
+        chainring,
+        sprocket,
+        ratio: chainring / sprocket,
+      })),
     )
     .sort((a, b) => a.ratio - b.ratio);
   const kept: PathGear[] = [];
@@ -115,7 +121,9 @@ export interface GearStep {
 const median = (values: readonly number[]) => {
   const sorted = [...values].sort((a, b) => a - b);
   const middle = Math.floor(sorted.length / 2);
-  return sorted.length % 2 ? (sorted[middle] ?? 0) : ((sorted[middle - 1] ?? 0) + (sorted[middle] ?? 0)) / 2;
+  return sorted.length % 2
+    ? (sorted[middle] ?? 0)
+    : ((sorted[middle - 1] ?? 0) + (sorted[middle] ?? 0)) / 2;
 };
 
 /** The steps between the distinct gears, easiest first: how much the cadence changes. */
@@ -188,7 +196,10 @@ export interface GearSuitability {
  * The four values of the draft (ADR 0138), none of them changed by the shifting mode. Climbing capability: the steepest gradient on which the
  * rider at FTP keeps {@link CLIMBING_CADENCE} rpm in the easiest gear, rider and bicycle together.
  */
-export function gearSuitability(document: BicycleDocument, athlete: SuitabilityAthlete): GearSuitability {
+export function gearSuitability(
+  document: BicycleDocument,
+  athlete: SuitabilityAthlete,
+): GearSuitability {
   const ratios = distinctGears(document).map((g) => g.ratio);
   const easiest = Math.min(...ratios);
   const hardest = Math.max(...ratios);

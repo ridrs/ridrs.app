@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { IconButton, iconStyle, userDocument } from '@ridrs/ui-preview';
 import {
   type CompletedWorkout,
+  type DataWriteResult,
   DEFAULT_PROVIDER,
   DRAG_REMOVABLE,
   DRAG_WORKOUT,
-  type DataWriteResult,
   type DraggedWorkout,
   dataSourceState,
   isEntryBinned,
@@ -24,9 +23,10 @@ import {
   type Workout,
   type WorkoutDetailsSubject,
 } from '@ridrs/contracts';
-import { sameRide } from '@ridrs/workout';
+import { IconButton, iconStyle, userDocument } from '@ridrs/ui-preview';
 import type { UiContext } from '@ridrs/ui-sdk';
 import { useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
+import { sameRide } from '@ridrs/workout';
 import { type DragEvent, type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { INITIAL_TRAINING, TRAINING_DOCUMENT } from '../document.ts';
 import {
@@ -95,7 +95,8 @@ export interface LibraryDrag {
 }
 
 /** What the pointer shows: a workout of a catalog is copied into the calendar (a plus), an entry of it moved. */
-export const effectOf = (drag: Drag): 'copy' | 'move' => (drag.kind === 'library' ? 'copy' : 'move');
+export const effectOf = (drag: Drag): 'copy' | 'move' =>
+  drag.kind === 'library' ? 'copy' : 'move';
 
 /**
  * What a drag carries for the other plugins' views (ADR 0096): a workout for the next ride, and
@@ -115,7 +116,8 @@ export const startDrag =
     if (carried.removable) setDragged(event.dataTransfer, DRAG_REMOVABLE, carried.removable);
     // A planned workout is moved in the calendar, and copied as the next ride's workout.
     if (event.dataTransfer) {
-      event.dataTransfer.effectAllowed = drag.kind === 'entry' && carried.workout ? 'copyMove' : effectOf(drag);
+      event.dataTransfer.effectAllowed =
+        drag.kind === 'entry' && carried.workout ? 'copyMove' : effectOf(drag);
     }
     set(drag);
   };
@@ -130,10 +132,15 @@ export type Keeping =
 
 /** "45 min"; nothing for a ride of no length. */
 const minutes = (seconds: number | undefined) =>
-  seconds !== undefined && Math.round(seconds / 60) > 0 ? `${Math.round(seconds / 60)} min` : undefined;
+  seconds !== undefined && Math.round(seconds / 60) > 0
+    ? `${Math.round(seconds / 60)} min`
+    : undefined;
 
 const detailOf = (ride: CompletedWorkout): string =>
-  [minutes(ride.durationSeconds), ride.trainingLoad ? `${Math.round(ride.trainingLoad)} TSS` : undefined]
+  [
+    minutes(ride.durationSeconds),
+    ride.trainingLoad ? `${Math.round(ride.trainingLoad)} TSS` : undefined,
+  ]
     .filter(Boolean)
     .join(' · ');
 
@@ -170,24 +177,36 @@ export function useWeek(ctx: UiContext) {
   const handedOver = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (state.calendar.entries === FIRST_WEEK.entries && bin.size === 0) return;
-    const shown = state.calendar.entries.filter((entry) => !isEntryBinned(bin, DEFAULT_PROVIDER, entry.id));
+    const shown = state.calendar.entries.filter(
+      (entry) => !isEntryBinned(bin, DEFAULT_PROVIDER, entry.id),
+    );
     const workouts = plannedWorkouts(shown, localToday(), libraries);
     const same = JSON.stringify(workouts);
     if (handedOver.current === same) return;
     handedOver.current = same;
     ctx
       .call(trainingCalendarHandOverService, { workouts })
-      .catch((error: unknown) => ctx.logger.warn(`Could not hand over the calendar: ${String(error)}`));
+      .catch((error: unknown) =>
+        ctx.logger.warn(`Could not hand over the calendar: ${String(error)}`),
+      );
   }, [ctx, state.calendar.entries, libraries, bin]);
   // An entry of ridrs that leaves the bin was deleted by this area's host side, or restored:
   // the document is read again, as only the host side changed it (ADR 0096).
-  const ownBinned = [...bin.keys()].filter((key) => key.startsWith(`calendar-entry:${DEFAULT_PROVIDER}:`)).join('\n');
+  const ownBinned = [...bin.keys()]
+    .filter((key) => key.startsWith(`calendar-entry:${DEFAULT_PROVIDER}:`))
+    .join('\n');
   const lastOwnBinned = useRef(ownBinned);
   useEffect(() => {
-    const left = lastOwnBinned.current.split('\n').some((key) => key !== '' && !ownBinned.split('\n').includes(key));
+    const left = lastOwnBinned.current
+      .split('\n')
+      .some((key) => key !== '' && !ownBinned.split('\n').includes(key));
     lastOwnBinned.current = ownBinned;
     if (left) {
-      useTraining.reload(ctx).catch((error: unknown) => ctx.logger.warn(`Could not read the calendar again: ${String(error)}`));
+      useTraining
+        .reload(ctx)
+        .catch((error: unknown) =>
+          ctx.logger.warn(`Could not read the calendar again: ${String(error)}`),
+        );
     }
   }, [ctx, ownBinned]);
   // Where nothing takes the dragged workout (the library, the menu), the drop is refused outright:
@@ -213,7 +232,8 @@ export function useWeek(ctx: UiContext) {
     change((s) => ({ ...s, calendar: update(s.calendar) as typeof s.calendar }));
 
   const calendars = useStateEntries(ctx, trainingCalendarState);
-  const chosen = useStateEntries(ctx, dataSourceState).get('training.calendar')?.provider ?? DEFAULT_PROVIDER;
+  const chosen =
+    useStateEntries(ctx, dataSourceState).get('training.calendar')?.provider ?? DEFAULT_PROVIDER;
   const ownEntriesOnly = chosen === DEFAULT_PROVIDER;
   const providerWorkouts = calendars.get(chosen)?.data?.workouts ?? [];
   // A change is shown until its entry is in the provider's calendar. The calendar arrives before the
@@ -230,7 +250,8 @@ export function useWeek(ctx: UiContext) {
     if (shownPending.length !== pending.length) setPending(shownPending);
   }, [pending, shownPending]);
   /** The weekday a date has in this week; none for a date of another week. */
-  const thisWeeksDay = (date: string): Weekday | undefined => WEEKDAYS.find((day) => weekDate(day, today) === date);
+  const thisWeeksDay = (date: string): Weekday | undefined =>
+    WEEKDAYS.find((day) => weekDate(day, today) === date);
   const planned = (date: string): readonly PlannedItem[] => {
     if (ownEntriesOnly) {
       const day = thisWeeksDay(date);
@@ -247,8 +268,12 @@ export function useWeek(ctx: UiContext) {
         provider: chosen,
         kind: 'workout' as const,
         title: workout.name,
-        ...(minutes(workout.durationSeconds) ? { detail: minutes(workout.durationSeconds) as string } : {}),
-        ...(workout.durationSeconds === undefined ? {} : { durationSeconds: workout.durationSeconds }),
+        ...(minutes(workout.durationSeconds)
+          ? { detail: minutes(workout.durationSeconds) as string }
+          : {}),
+        ...(workout.durationSeconds === undefined
+          ? {}
+          : { durationSeconds: workout.durationSeconds }),
         ...(workout.trainingLoad === undefined ? {} : { trainingLoad: workout.trainingLoad }),
         ...(chartWorkout(workout) ? { chart: chartWorkout(workout) as Workout } : {}),
       }));
@@ -294,7 +319,9 @@ export function useWeek(ctx: UiContext) {
   const written = (change: Omit<Pending, 'key'>, answer: Promise<DataWriteResult>) => {
     const key = nextKey.current++;
     const label = calendars.get(chosen)?.label ?? chosen;
-    const before = providerWorkouts.filter((workout) => workout.date === change.date).map((workout) => workout.id);
+    const before = providerWorkouts
+      .filter((workout) => workout.date === change.date)
+      .map((workout) => workout.id);
     setPending((all) => [...all, { ...change, key, before }]);
     const settled = () => setPending((all) => all.filter((item) => item.key !== key));
     answer.then(
@@ -322,8 +349,13 @@ export function useWeek(ctx: UiContext) {
     if (drag.kind === 'entry') {
       if (ownEntriesOnly) calendar((c) => moveEntry(c, drag.id, day));
       else {
-        const title = (calendars.get(chosen)?.data?.workouts ?? []).find((workout) => workout.id === drag.id)?.name ?? '';
-        written({ date, title, moving: drag.id }, ctx.call(trainingCalendarMoveService, { key: chosen, id: drag.id, date }));
+        const title =
+          (calendars.get(chosen)?.data?.workouts ?? []).find((workout) => workout.id === drag.id)
+            ?.name ?? '';
+        written(
+          { date, title, moving: drag.id },
+          ctx.call(trainingCalendarMoveService, { key: chosen, id: drag.id, date }),
+        );
       }
     } else if (ownEntriesOnly) {
       // The calendar of ridrs is this area's own: the workout becomes one of its entries.
@@ -335,7 +367,9 @@ export function useWeek(ctx: UiContext) {
           library: {
             from: drag.provider,
             workoutId: drag.workoutId,
-            ...(drag.durationSeconds === undefined ? {} : { durationSeconds: drag.durationSeconds }),
+            ...(drag.durationSeconds === undefined
+              ? {}
+              : { durationSeconds: drag.durationSeconds }),
           },
         }),
       );
@@ -360,24 +394,34 @@ export function useWeek(ctx: UiContext) {
    * library of ridrs is there already.
    */
   const keepable = (id: string): Keeping => {
-    const own = ownEntriesOnly ? state.calendar.entries.find((entry) => entry.id === id) : undefined;
-    const planned = ownEntriesOnly ? undefined : providerWorkouts.find((workout) => workout.id === id);
+    const own = ownEntriesOnly
+      ? state.calendar.entries.find((entry) => entry.id === id)
+      : undefined;
+    const planned = ownEntriesOnly
+      ? undefined
+      : providerWorkouts.find((workout) => workout.id === id);
     if (own && own.kind !== 'workout') return { name: own.title, why: text.kindNoSteps[own.kind] };
     const link = own?.library ?? planned?.library;
-    const linked = link ? libraries.get(link.from)?.data?.workouts.find((workout) => workout.id === link.workoutId) : undefined;
+    const linked = link
+      ? libraries.get(link.from)?.data?.workouts.find((workout) => workout.id === link.workoutId)
+      : undefined;
     const name = linked?.name ?? planned?.name ?? own?.title ?? '';
     if (link?.from === DEFAULT_PROVIDER && linked) return { name, why: text.alreadyKept(name) };
     // The workout the library has where the entry links one, else the entry's own steps.
     const source = linked ?? planned;
     const workout = source ? chartWorkout(source) : undefined;
     if (!source || !workout) return { name, why: text.noSteps(name) };
-    const taken = new Set((libraries.get(DEFAULT_PROVIDER)?.data?.workouts ?? []).map((each) => each.id));
+    const taken = new Set(
+      (libraries.get(DEFAULT_PROVIDER)?.data?.workouts ?? []).map((each) => each.id),
+    );
     return {
       name,
       workout: {
         ...workout,
         id: newWorkoutId(workout.name, taken),
-        ...(workout.description === undefined && source.description ? { description: source.description } : {}),
+        ...(workout.description === undefined && source.description
+          ? { description: source.description }
+          : {}),
       },
     };
   };
@@ -399,7 +443,9 @@ export function useWeek(ctx: UiContext) {
 
   /** The details an entry of the calendar opens: a workout the provider has, not one still being saved or the area's samples. */
   const detailsOf = (entry: PlannedItem): WorkoutDetailsSubject | undefined =>
-    entry.kind !== 'workout' || entry.pending || (ownEntriesOnly && FIRST_WEEK.entries.some((sample) => sample.id === entry.id))
+    entry.kind !== 'workout' ||
+    entry.pending ||
+    (ownEntriesOnly && FIRST_WEEK.entries.some((sample) => sample.id === entry.id))
       ? undefined
       : { kind: 'planned', from: chosen, id: entry.id };
 
@@ -410,8 +456,10 @@ export function useWeek(ctx: UiContext) {
     setMonthOffset,
     localId(ride: CompletedWorkout) {
       const local = histories.get(DEFAULT_PROVIDER)?.data?.workouts ?? [];
-      return local.find(item => item.externalId && item.externalId === ride.externalId)?.id
-        ?? local.find(item => sameRide(item, ride, sessions))?.id;
+      return (
+        local.find((item) => item.externalId && item.externalId === ride.externalId)?.id ??
+        local.find((item) => sameRide(item, ride, sessions))?.id
+      );
     },
     detailsOf,
     offset,
@@ -624,50 +672,69 @@ function Day({
           const subject = week.detailsOf(entry);
           const label = entry.kind === 'workout' ? entry.title : text.kinds[entry.kind];
           return (
-          <li
-            key={entry.key}
-            className="tw-entry tr-entry"
-            data-state="planned"
-            data-kind={entry.kind}
-            data-pending={entry.pending || undefined}
-            draggable={!entry.pending}
-            onDragStart={startDrag(
-              { kind: 'entry', id: entry.id, ...(onlyIntoBin(entry.kind, past) ? { onlyIntoBin: true } : {}) },
-              setDrag,
-              {
-                ...(entry.kind === 'workout'
-                  ? { workout: { kind: 'planned', from: entry.provider ?? DEFAULT_PROVIDER, id: entry.id, name: label, date } }
-                  : {}),
-                removable: {
-                  kind: 'calendar-entry',
-                  provider: entry.provider ?? DEFAULT_PROVIDER,
+            <li
+              key={entry.key}
+              className="tw-entry tr-entry"
+              data-state="planned"
+              data-kind={entry.kind}
+              data-pending={entry.pending || undefined}
+              draggable={!entry.pending}
+              onDragStart={startDrag(
+                {
+                  kind: 'entry',
                   id: entry.id,
-                  title: label,
-                  date,
+                  ...(onlyIntoBin(entry.kind, past) ? { onlyIntoBin: true } : {}),
                 },
-              },
-            )}
-            onDragEnd={endDrag}
-          >
-            {subject ? (
-              <button
-                type="button"
-                className="tw-entry-name tw-entry-open"
-                {...focusKeyProps(`entry:${entry.id}`)}
-                onClick={() => openDetails({ subject, focusKey: `entry:${entry.id}` })}
-              >
-                {label}
-              </button>
-            ) : (
-              <span className="tw-entry-name">{label}</span>
-            )}
-            {entry.chart ? <WorkoutChartSlot ctx={ctx} workout={entry.chart} athlete={athlete} variant="micro" /> : null}
-            {entry.pending ? (
-              <span className="tw-entry-label">{text.saving}</span>
-            ) : entry.detail ? (
-              <span className="tw-entry-label">{entry.detail}</span>
-            ) : null}
-          </li>
+                setDrag,
+                {
+                  ...(entry.kind === 'workout'
+                    ? {
+                        workout: {
+                          kind: 'planned',
+                          from: entry.provider ?? DEFAULT_PROVIDER,
+                          id: entry.id,
+                          name: label,
+                          date,
+                        },
+                      }
+                    : {}),
+                  removable: {
+                    kind: 'calendar-entry',
+                    provider: entry.provider ?? DEFAULT_PROVIDER,
+                    id: entry.id,
+                    title: label,
+                    date,
+                  },
+                },
+              )}
+              onDragEnd={endDrag}
+            >
+              {subject ? (
+                <button
+                  type="button"
+                  className="tw-entry-name tw-entry-open"
+                  {...focusKeyProps(`entry:${entry.id}`)}
+                  onClick={() => openDetails({ subject, focusKey: `entry:${entry.id}` })}
+                >
+                  {label}
+                </button>
+              ) : (
+                <span className="tw-entry-name">{label}</span>
+              )}
+              {entry.chart ? (
+                <WorkoutChartSlot
+                  ctx={ctx}
+                  workout={entry.chart}
+                  athlete={athlete}
+                  variant="micro"
+                />
+              ) : null}
+              {entry.pending ? (
+                <span className="tw-entry-label">{text.saving}</span>
+              ) : entry.detail ? (
+                <span className="tw-entry-label">{entry.detail}</span>
+              ) : null}
+            </li>
           );
         })}
         {done.map(({ ride, plan }) => {
@@ -675,38 +742,53 @@ function Day({
           const id = week.localId(ride);
           const focusKey = `ride:${id ?? ride.id}`;
           return (
-          <li
-            key={ride.id}
-            className="tw-entry"
-            data-state="done"
-            data-done
-            data-as-planned={plan ? true : undefined}
-            title={plan ? text.ridAsPlanned(plan.title) : undefined}
-            draggable={removals !== undefined}
-            onDragStart={
-              removals
-                ? startDrag({ kind: 'ride', id: ride.id, name: ride.name, removals }, setDrag, {
-                    removable: { kind: 'done-ride', removals: [...removals], title: ride.name, date: ride.date },
-                  })
-                : undefined
-            }
-            onDragEnd={removals ? endDrag : undefined}
-          >
-            <button type="button" className="tw-entry-open tw-ride" aria-label={text.analyse(ride.name)}
-              {...focusKeyProps(focusKey)}
-              onClick={() => openDetails({ subject: { kind: 'ride', ride, id }, focusKey })}>
-            <span className="tw-entry-name">
-              <span className="pv-glyph" aria-hidden="true" style={iconStyle(CHECK)} />
-              {ride.name}
-              <span className="pv-glyph tw-more" aria-hidden="true" style={iconStyle(CHEVRON_RIGHT)} />
-            </span>
-            {plan || detailOf(ride) ? (
-              <span className="tw-entry-label">
-                {[plan ? text.asPlanned : undefined, detailOf(ride) || undefined].filter(Boolean).join(' · ')}
-              </span>
-            ) : null}
-            </button>
-          </li>
+            <li
+              key={ride.id}
+              className="tw-entry"
+              data-state="done"
+              data-done
+              data-as-planned={plan ? true : undefined}
+              title={plan ? text.ridAsPlanned(plan.title) : undefined}
+              draggable={removals !== undefined}
+              onDragStart={
+                removals
+                  ? startDrag({ kind: 'ride', id: ride.id, name: ride.name, removals }, setDrag, {
+                      removable: {
+                        kind: 'done-ride',
+                        removals: [...removals],
+                        title: ride.name,
+                        date: ride.date,
+                      },
+                    })
+                  : undefined
+              }
+              onDragEnd={removals ? endDrag : undefined}
+            >
+              <button
+                type="button"
+                className="tw-entry-open tw-ride"
+                aria-label={text.analyse(ride.name)}
+                {...focusKeyProps(focusKey)}
+                onClick={() => openDetails({ subject: { kind: 'ride', ride, id }, focusKey })}
+              >
+                <span className="tw-entry-name">
+                  <span className="pv-glyph" aria-hidden="true" style={iconStyle(CHECK)} />
+                  {ride.name}
+                  <span
+                    className="pv-glyph tw-more"
+                    aria-hidden="true"
+                    style={iconStyle(CHEVRON_RIGHT)}
+                  />
+                </span>
+                {plan || detailOf(ride) ? (
+                  <span className="tw-entry-label">
+                    {[plan ? text.asPlanned : undefined, detailOf(ride) || undefined]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                ) : null}
+              </button>
+            </li>
           );
         })}
       </ul>
@@ -780,7 +862,9 @@ function Placing({ ctx, week }: { readonly ctx: UiContext; readonly week: Week }
     <div ref={place} className="tw-note tw-placing" role="status" data-testid="week-placing">
       <span>
         {text.chooseDay(placing.name)}
-        {placing.durationSeconds === undefined ? '' : ` · ${Math.round(placing.durationSeconds / 60)} min`}
+        {placing.durationSeconds === undefined
+          ? ''
+          : ` · ${Math.round(placing.durationSeconds / 60)} min`}
       </span>
       <button type="button" className="tw-current" onClick={() => week.setPlacing(undefined)}>
         {text.cancel}
@@ -861,7 +945,9 @@ export function MonthCalendar({ ctx, week }: { readonly ctx: UiContext; readonly
   const days = monthDays(month);
   // The providers read the weeks of the month shown when it is paged to (ADR 0088).
   useShownDays(ctx, days[0], days.at(-1));
-  const title = new Intl.DateTimeFormat(text.dateLocale, { month: 'long', year: 'numeric' }).format(at(`${month}-01`));
+  const title = new Intl.DateTimeFormat(text.dateLocale, { month: 'long', year: 'numeric' }).format(
+    at(`${month}-01`),
+  );
   return (
     <div className="tw tm" data-month={month}>
       <Bar
@@ -894,7 +980,10 @@ export function MonthCalendar({ ctx, week }: { readonly ctx: UiContext; readonly
             week={week}
             date={date}
             className="tm-day"
-            attributes={{ 'data-calendar-date': date, 'data-outside': !date.startsWith(month) || undefined }}
+            attributes={{
+              'data-calendar-date': date,
+              'data-outside': !date.startsWith(month) || undefined,
+            }}
             head={<span className="tm-date">{at(date).getDate()}</span>}
           />
         ))}

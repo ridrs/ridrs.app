@@ -1,19 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {
-  plausibleTrack,
   buildTrack,
-  parseRouteLine,
   continuousVideo,
-  readPlayback,
   type Playback,
+  parseRouteLine,
+  plausibleTrack,
   projectVideoOnRoute,
-  routeVideoTimeAt,
   type RouteStretch,
+  readPlayback,
+  routeVideoTimeAt,
   type Track,
   type VideoOnRoute,
   type VideoPiece,
-  type VideoStretch,
 } from '@ridrs/ride';
 import { loadDownloadedRoute, parseGpx, type VideoRoute } from '@ridrs/video-playback';
 
@@ -67,11 +66,18 @@ export async function placeVideo(
     ]);
     if (!roadResponse.ok || !clockResponse.ok) throw new Error('Scenic road unavailable');
     const road = buildTrack(parseRouteLine(await roadResponse.text()).points);
-    const clock = readPlayback(await clockResponse.text(), stretch.offer.split('/').at(-1) ?? '', road.length);
+    const clock = readPlayback(
+      await clockResponse.text(),
+      stretch.offer.split('/').at(-1) ?? '',
+      road.length,
+    );
     return { stretch, video, onRoute: continuousVideo(clock, stretch, { road, route: track }) };
   }
   const response = await fetch(video.gpxUrl);
-  if (!response.ok) throw new Error(`The track of the video "${stretch.offer}" cannot be read (${response.status})`);
+  if (!response.ok)
+    throw new Error(
+      `The track of the video "${stretch.offer}" cannot be read (${response.status})`,
+    );
   const { track: filmed } = plausibleTrack(parseGpx(await response.text()));
   const offset = (video.startFrame - 1) / video.framerate;
   const points = filmed.points.map((point) => ({ ...point, time: point.time + offset }));
@@ -93,7 +99,11 @@ export interface VideoWindow {
 export function windowsOf(videos: readonly PlacedVideo[]): VideoWindow[] {
   return videos
     .flatMap((placed) =>
-      placed.onRoute.pieces.map((piece, i) => ({ key: `${placed.stretch.offer}@${placed.stretch.from.toFixed(0)}:${placed.video.videoUrl}#${i}`, placed, piece })),
+      placed.onRoute.pieces.map((piece, i) => ({
+        key: `${placed.stretch.offer}@${placed.stretch.from.toFixed(0)}:${placed.video.videoUrl}#${i}`,
+        placed,
+        piece,
+      })),
     )
     .sort((a, b) => a.piece.from - b.piece.from);
 }
@@ -125,7 +135,9 @@ export function videoEndsIn(windows: readonly VideoWindow[], distance: number): 
   const now = windows.find(({ piece }) => distance >= piece.from && distance < piece.to);
   if (!now) return undefined;
   const ahead = now.piece.to - distance;
-  const follows = windows.some(({ piece }) => piece !== now.piece && Math.abs(piece.from - now.piece.to) < 1);
+  const follows = windows.some(
+    ({ piece }) => piece !== now.piece && Math.abs(piece.from - now.piece.to) < 1,
+  );
   return !follows && ahead <= ROUTE_VIDEOS.endsWithin ? ahead : undefined;
 }
 
@@ -136,7 +148,10 @@ export function videosToOpen(
   speed: number,
   gapEnd?: number,
 ): VideoWindow[] {
-  const reach = Math.max(ROUTE_VIDEOS.preloadDistance, Math.max(0, speed) * ROUTE_VIDEOS.preloadSeconds);
+  const reach = Math.max(
+    ROUTE_VIDEOS.preloadDistance,
+    Math.max(0, speed) * ROUTE_VIDEOS.preloadSeconds,
+  );
   return windows.filter(
     ({ piece }) => piece.to > distance && (piece.from <= distance + reach || piece.from === gapEnd),
   );
@@ -203,7 +218,8 @@ export class VideoMeasure {
   measures(): VideoMeasures {
     const gaps = [...this.gaps];
     const end = this.last?.distance;
-    if (this.roadFrom !== undefined && end !== undefined && end > this.roadFrom) gaps.push(end - this.roadFrom);
+    if (this.roadFrom !== undefined && end !== undefined && end > this.roadFrom)
+      gaps.push(end - this.roadFrom);
     return {
       videoMetres: this.videoMetres,
       roadMetres: this.roadMetres,

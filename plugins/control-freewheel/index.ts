@@ -23,7 +23,10 @@ export default definePlugin({
   },
 
   start(ctx) {
-    const writer = ctx.temporal.writer(drivetrainFreewheelCapability, { strategy: 'hold', stale: 'never' });
+    const writer = ctx.temporal.writer(drivetrainFreewheelCapability, {
+      strategy: 'hold',
+      stale: 'never',
+    });
     let enabled = false;
     let erg = false;
     let trainerShifts = false;

@@ -149,7 +149,10 @@ export function eventContent(
     ...(entry.durationSeconds !== undefined ? { moving_time: entry.durationSeconds } : {}),
   };
   if (workout.steps.length === 0) {
-    return { ...base, ...(entry.description !== undefined ? { description: entry.description } : {}) };
+    return {
+      ...base,
+      ...(entry.description !== undefined ? { description: entry.description } : {}),
+    };
   }
   if (mode === 'workout_doc') {
     const { doc, diagnostics } = exportIntervalsDoc(workout);

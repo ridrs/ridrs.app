@@ -1,8 +1,25 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+const { nativeOnly } = require('./packages/host-profiles/src/selection.ts');
+const tauriAdapters = nativeOnly.filter((id) => id.endsWith('-tauri'));
+
 /** @type {import('dependency-cruiser').IConfiguration} */
 module.exports = {
   forbidden: [
+    {
+      name: 'ride-only-imports-contracts',
+      comment: 'Route and stream decisions are independent of hosts, renderers and training.',
+      severity: 'error',
+      from: { path: '^packages/ride/', pathNot: '\\.test\\.ts$' },
+      to: { path: '^(packages/(?!contracts/|ride/)|plugins/|apps/|tests/)' },
+    },
+    {
+      name: 'workout-only-imports-contracts-and-fit',
+      comment: 'Workout plans use contracts and FIT files without reaching into a host or UI.',
+      severity: 'error',
+      from: { path: '^packages/workout/', pathNot: '\\.test\\.ts$' },
+      to: { path: '^(packages/(?!contracts/|fit/|workout/)|plugins/|apps/|tests/)' },
+    },
     {
       name: 'contracts-no-internal-imports',
       comment: 'packages/contracts imports no other internal package, app, plugin, or test.',
@@ -32,7 +49,7 @@ module.exports = {
         'packages/core and packages/contracts run in Node and in a WebView: no node:* builtins and no Node-only libraries. Only packages/core/src/node/ (the Node-only entry) may use them.',
       severity: 'error',
       from: {
-        path: '^packages/(core|contracts|host-profiles|ble-bridge|ble-simulator|temporal|spatial|metric-source|ble-peripheral|remote-provider|recording|fit|workout)/',
+        path: '^packages/(core|contracts|host-profiles|ble-bridge|ble-simulator|temporal|spatial|metric-source|ble-peripheral|remote-provider|recording|fit|workout|ride)/',
         pathNot: '(^packages/core/src/node/|\\.test\\.ts$)',
       },
       to: {
@@ -347,12 +364,10 @@ module.exports = {
     },
     {
       name: 'tauri-only-in-transport-native-and-testing',
-      comment:
-        '@tauri-apps/* and the Tauri oauth plugin may only be imported by the Tauri BLE package, the Tauri plugins (transport, bridge connector, app files, file saving, secrets, HTTP, WebSocket, browser sign-in, media, downloads, archives, open dialog, dragged files, programs, in-between frames, the video layer, the road window), the Tauri apps and the simulated bridge in packages/testing.',
+      comment: 'Only native adapters, Tauri shells and the test bridge may import Tauri.',
       severity: 'error',
       from: {
-        pathNot:
-          '^(packages/ble-tauri/|plugins/(transport-ble-tauri|bridge-connector-tauri|storage-files-tauri|files-save-tauri|storage-secrets-tauri|net-http-tauri|net-websocket-tauri|auth-sign-in-tauri|storage-media-tauri|data-fetch-tauri|data-archive-tauri|data-pick-tauri|data-drop-tauri|screenshot-tauri|process-run-tauri|video-interpolate-tauri|world-video-view-tauri|world-road-window-tauri|world-godot-tauri)/|apps/(native|companion)/|packages/testing/)',
+        pathNot: `^(packages/ble-tauri/|plugins/(${tauriAdapters.join('|')})/|apps/(native|companion)/|packages/testing/)`,
       },
       to: { path: '(@tauri-apps|@fabianlars/tauri-plugin-oauth)' },
     },

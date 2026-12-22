@@ -2,9 +2,7 @@
   "id": "ui-world-route",
   "name": "Route World",
   "version": "0.1.0",
-  "types": [
-    "ui"
-  ],
+  "types": ["ui"],
   "provides": [],
   "requires": [],
   "entry": "index.ts",
@@ -18,15 +16,8 @@
       }
     ],
     "events": {
-      "subscribe": [
-        "activity.state-changed",
-        "physics.state-batch"
-      ],
-      "publish": [
-        "activity.world-requested",
-        "ui.terrain-observed",
-        "ui.position-observed"
-      ]
+      "subscribe": ["activity.state-changed", "physics.state-batch"],
+      "publish": ["activity.world-requested", "ui.terrain-observed", "ui.position-observed"]
     },
     "state": [
       "app.language",

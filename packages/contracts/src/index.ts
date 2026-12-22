@@ -458,7 +458,6 @@ export {
   nextRideSetService,
   nextRideState,
   plannedEntryKey,
-  rodeNextRide,
 } from './next-ride.ts';
 export {
   type BicycleCapability,
@@ -595,9 +594,6 @@ export {
   roadWindowTimetableService,
 } from './road-window.ts';
 export {
-  cardPicture,
-  listedOffers,
-  offlineRoutes,
   type RouteDownload,
   type RouteDownloader,
   type RouteDownloadOption,
@@ -625,12 +621,8 @@ export {
   routeRefreshService,
   routeRemoveService,
   routeReversalSchema,
-  routeStreamInfo,
-  type StreamStart,
-  streamStart,
-  streamStartState,
 } from './route.ts';
-export { routeOfferForWorld, videoWorld } from './route-world.ts';
+export { ROUTE_LANDSCAPE, routeOfferForWorld, videoWorld } from './route-world.ts';
 export {
   defineService,
   type PluginServicesContext,

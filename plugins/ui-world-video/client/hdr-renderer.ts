@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { BT2020_TO_DISPLAY_P3, frameFullRange, pqToNits, REFERENCE_WHITE_NITS, yuvToRgb } from './hdr.ts';
+import {
+  BT2020_TO_DISPLAY_P3,
+  frameFullRange,
+  pqToNits,
+  REFERENCE_WHITE_NITS,
+  yuvToRgb,
+} from './hdr.ts';
 import type { VideoColour } from './video-index.ts';
 
 /** Entries of the PQ lookup table: PQ signal 0 to 1 to luminance over SDR white. */
@@ -69,7 +75,10 @@ fn encode(x: f32) -> f32 {
  * BT.2408's 203 cd/m² as SDR white, BT.2020 to Display P3 on an `rgba16float` canvas with extended
  * tone mapping. Undefined where the platform has no such canvas; the 2D canvas shows the video then.
  */
-export async function createHdrRenderer(canvas: HTMLCanvasElement, colour: VideoColour): Promise<HdrRenderer | undefined> {
+export async function createHdrRenderer(
+  canvas: HTMLCanvasElement,
+  colour: VideoColour,
+): Promise<HdrRenderer | undefined> {
   const adapter = await navigator.gpu?.requestAdapter();
   if (!adapter) {
     return undefined;
@@ -82,7 +91,13 @@ export async function createHdrRenderer(canvas: HTMLCanvasElement, colour: Video
     return undefined;
   }
   try {
-    context.configure({ device, format: 'rgba16float', colorSpace: 'display-p3', toneMapping: { mode: 'extended' }, alphaMode: 'opaque' });
+    context.configure({
+      device,
+      format: 'rgba16float',
+      colorSpace: 'display-p3',
+      toneMapping: { mode: 'extended' },
+      alphaMode: 'opaque',
+    });
   } catch {
     device.destroy();
     return undefined;
@@ -111,17 +126,31 @@ export async function createHdrRenderer(canvas: HTMLCanvasElement, colour: Video
   /** The range the matrix in the uniform is for: each frame's own, as WebKit decoded it. */
   let fullRange = colour.fullRange;
   uniformData.set(yuvToRgb(fullRange), 0);
-  [0, 1, 2].forEach((c) => uniformData.set(p3.slice(3 * c, 3 * c + 3), 12 + 4 * c));
+  for (const c of [0, 1, 2]) uniformData.set(p3.slice(3 * c, 3 * c + 3), 12 + 4 * c);
   device.queue.writeBuffer(uniform, 0, uniformData);
 
   const lut = new Float32Array(LUT_SIZE);
   for (let i = 0; i < LUT_SIZE; i += 1) {
     lut[i] = pqToNits(i / (LUT_SIZE - 1)) / REFERENCE_WHITE_NITS;
   }
-  const pq = device.createTexture({ dimension: '1d', size: [LUT_SIZE], format: 'r32float', usage: TEXTURE_BINDING | TEXTURE_COPY_DST });
+  const pq = device.createTexture({
+    dimension: '1d',
+    size: [LUT_SIZE],
+    format: 'r32float',
+    usage: TEXTURE_BINDING | TEXTURE_COPY_DST,
+  });
   device.queue.writeTexture({ texture: pq }, lut, {}, [LUT_SIZE]);
 
-  let planes: { width: number; height: number; luma: GPUTexture; chroma: GPUTexture; bytes: Uint8Array; bind: GPUBindGroup } | undefined;
+  let planes:
+    | {
+        width: number;
+        height: number;
+        luma: GPUTexture;
+        chroma: GPUTexture;
+        bytes: Uint8Array;
+        bind: GPUBindGroup;
+      }
+    | undefined;
   let busy = false;
   let destroyed = false;
 
@@ -133,7 +162,11 @@ export async function createHdrRenderer(canvas: HTMLCanvasElement, colour: Video
     planes?.chroma.destroy();
     const usage = TEXTURE_BINDING | TEXTURE_COPY_DST;
     const luma = device.createTexture({ size: [width, height], format: 'r8unorm', usage });
-    const chroma = device.createTexture({ size: [Math.ceil(width / 2), Math.ceil(height / 2)], format: 'rg8unorm', usage });
+    const chroma = device.createTexture({
+      size: [Math.ceil(width / 2), Math.ceil(height / 2)],
+      format: 'rg8unorm',
+      usage,
+    });
     const bind = device.createBindGroup({
       layout: pipeline.getBindGroupLayout(0),
       entries: [
@@ -176,7 +209,12 @@ export async function createHdrRenderer(canvas: HTMLCanvasElement, colour: Video
             device.queue.writeBuffer(uniform, 0, uniformData);
           }
           const [y, uv] = layout;
-          device.queue.writeTexture({ texture: target.luma }, target.bytes, { offset: y?.offset ?? 0, bytesPerRow: y?.stride ?? width }, [width, height]);
+          device.queue.writeTexture(
+            { texture: target.luma },
+            target.bytes,
+            { offset: y?.offset ?? 0, bytesPerRow: y?.stride ?? width },
+            [width, height],
+          );
           device.queue.writeTexture(
             { texture: target.chroma },
             target.bytes,
@@ -185,7 +223,14 @@ export async function createHdrRenderer(canvas: HTMLCanvasElement, colour: Video
           );
           const encoder = device.createCommandEncoder();
           const pass = encoder.beginRenderPass({
-            colorAttachments: [{ view: context.getCurrentTexture().createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }],
+            colorAttachments: [
+              {
+                view: context.getCurrentTexture().createView(),
+                loadOp: 'clear',
+                storeOp: 'store',
+                clearValue: [0, 0, 0, 1],
+              },
+            ],
           });
           pass.setPipeline(pipeline);
           pass.setBindGroup(0, target.bind);

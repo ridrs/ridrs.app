@@ -42,7 +42,9 @@ export function accountMailbox(
         await mailbox.acknowledge(picked.next);
       }
     });
-    mailboxWork = work.catch((error: unknown) => ctx.logger.warn({ error }, 'mailbox: pickup failed'));
+    mailboxWork = work.catch((error: unknown) =>
+      ctx.logger.warn({ error }, 'mailbox: pickup failed'),
+    );
     return mailboxWork as Promise<void>;
   };
 
@@ -141,7 +143,9 @@ async function applyMailbox(
     if (effects.settings) {
       const { athlete, ftpField: field, heartRateTop: top } = effects.settings;
       const rest = Object.fromEntries(
-        Object.entries(next.athlete).filter(([key]) => !(RIDE_FIELDS as readonly string[]).includes(key)),
+        Object.entries(next.athlete).filter(
+          ([key]) => !(RIDE_FIELDS as readonly string[]).includes(key),
+        ),
       );
       env.held.ftpField = field;
       if (top !== undefined) {

@@ -6,10 +6,15 @@ import { describe, expect, it } from 'vitest';
 import { LocalRoutes, routeFacts, slugOf, titleOf } from './routes.ts';
 
 /** The invented Testpass of the Scenic fixtures: 3 km due north, 2 km at 7.5 % from 1000 m, then flat. */
-const TESTPASS = readFileSync(new URL('../../tests/fixtures/scenic/gpx-route.gpx', import.meta.url), 'utf8');
+const TESTPASS = readFileSync(
+  new URL('../../tests/fixtures/scenic/gpx-route.gpx', import.meta.url),
+  'utf8',
+);
 
 /** The media storage in memory: a file is its bytes by path. */
-function memoryMedia(files = new Map<string, Uint8Array>()): MediaFiles & { files: Map<string, Uint8Array> } {
+function memoryMedia(
+  files = new Map<string, Uint8Array>(),
+): MediaFiles & { files: Map<string, Uint8Array> } {
   return {
     files,
     exists: async (path) => files.has(path),
@@ -24,7 +29,8 @@ function memoryMedia(files = new Map<string, Uint8Array>()): MediaFiles & { file
       files.delete(from);
     },
     remove: async (path) => {
-      for (const file of [...files.keys()]) if (file === path || file.startsWith(`${path}/`)) files.delete(file);
+      for (const file of [...files.keys()])
+        if (file === path || file.startsWith(`${path}/`)) files.delete(file);
     },
     writeFrom: async () => {
       throw new Error('No files the app ships in this test');
@@ -81,7 +87,9 @@ describe('routeFacts', () => {
   });
 
   it('refuses a GPX without a track', () => {
-    expect(() => routeFacts('<gpx><metadata><name>x</name></metadata></gpx>')).toThrow('two points');
+    expect(() => routeFacts('<gpx><metadata><name>x</name></metadata></gpx>')).toThrow(
+      'two points',
+    );
   });
 
   it('names a route from its file and its folder from its title', () => {
@@ -124,7 +132,10 @@ describe('LocalRoutes', () => {
 
   it('says why a GPX without a track is no route, and keeps nothing of it', async () => {
     const media = memoryMedia();
-    const { routes, offers, importer, connect } = setup(chosen(media, 'Leer.gpx', '<gpx></gpx>'), media);
+    const { routes, offers, importer, connect } = setup(
+      chosen(media, 'Leer.gpx', '<gpx></gpx>'),
+      media,
+    );
     await connect();
     await routes.import();
     await routes.settled();

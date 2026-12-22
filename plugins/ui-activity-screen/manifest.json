@@ -2,9 +2,7 @@
   "id": "ui-activity-screen",
   "name": "Activity Screen",
   "version": "0.1.0",
-  "types": [
-    "ui"
-  ],
+  "types": ["ui"],
   "provides": [],
   "requires": [],
   "entry": "index.ts",
@@ -14,25 +12,17 @@
       {
         "id": "activity",
         "export": "ActivityScreen",
-        "extensionPoints": [
-          "activity/landscape",
-          "activity/hud",
-          "activity/control"
-        ]
+        "extensionPoints": ["activity/landscape", "activity/hud", "activity/control"]
       }
     ],
     "events": {
-      "subscribe": [
-        "activity.state-changed"
-      ],
+      "subscribe": ["activity.state-changed"],
       "publish": [
         "activity.finish-requested",
         "activity.pause-requested",
         "activity.resume-requested"
       ]
     },
-    "state": [
-      "app.language"
-    ]
+    "state": ["app.language"]
   }
 }

@@ -22,7 +22,10 @@ const KEPT: SettingsDocument<TrashItem[]> = {
   schema: z.array(trashItemSchema),
 };
 
-type Failure = { readonly provider: string; readonly reason: 'read-only' | 'unreachable' | 'failed' };
+type Failure = {
+  readonly provider: string;
+  readonly reason: 'read-only' | 'unreachable' | 'failed';
+};
 
 /**
  * The host side of the bin (ADR 0096) owns the app state `trash.item`: the bin deletes nothing
@@ -33,7 +36,9 @@ export default definePlugin({
   async start(ctx) {
     const kept = ctx.settings.user(KEPT);
     const items = () =>
-      [...ctx.state.entries(trashItemState).values()].filter((item): item is TrashItem => item !== undefined);
+      [...ctx.state.entries(trashItemState).values()].filter(
+        (item): item is TrashItem => item !== undefined,
+      );
     const keep = () => kept.write(items());
 
     /** Deletes one item at every provider that has it; the providers that did not delete it. */
@@ -44,7 +49,10 @@ export default definePlugin({
               {
                 provider: item.provider,
                 remove: () =>
-                  ctx.services.call(trainingCalendarRemoveService, { key: item.provider, id: item.id }),
+                  ctx.services.call(trainingCalendarRemoveService, {
+                    key: item.provider,
+                    id: item.id,
+                  }),
               },
             ]
           : item.removals.map(({ provider, id }) => ({
@@ -99,7 +107,8 @@ export default definePlugin({
     for (const item of stored ?? []) {
       const key = keyOfRemovable(item.item);
       // An item put into the bin while the document was read is newer.
-      if (ctx.state.get(trashItemState, key) === undefined) ctx.state.set(trashItemState, key, item);
+      if (ctx.state.get(trashItemState, key) === undefined)
+        ctx.state.set(trashItemState, key, item);
     }
   },
 });

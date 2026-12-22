@@ -32,8 +32,10 @@ export const en = {
   shapes: { steady: 'Steady', ramp: 'Ramp', range: 'Range' } as Record<string, string>,
   rounds: (reps: number, length: string) => `${reps} rounds, ${length} in all.`,
   roundsUntil: 'This block ends by a condition of the imported file; it is counted once here.',
-  nestedExport: 'ZWO and intervals.icu have no blocks inside blocks: their export writes this block out step by step.',
-  importedStep: 'This step was imported with a length or a target the editor does not change. It rides as imported.',
+  nestedExport:
+    'ZWO and intervals.icu have no blocks inside blocks: their export writes this block out step by step.',
+  importedStep:
+    'This step was imported with a length or a target the editor does not change. It rides as imported.',
   treeHelp: 'Arrow keys walk the steps, Alt with an arrow moves the selected step, Enter edits it.',
   addHere: (where: string) => `Adds after ${where}`,
   addAtEnd: 'Adds at the end',
@@ -97,7 +99,8 @@ export const en = {
   noSong: 'No song',
   noSongs: 'No songs available (offline?)',
   songReady: 'Plays from the device',
-  songFetching: (progress?: number) => progress === undefined ? 'Downloading…' : `Downloading… ${Math.round(progress * 100)} %`,
+  songFetching: (progress?: number) =>
+    progress === undefined ? 'Downloading…' : `Downloading… ${Math.round(progress * 100)} %`,
   songFailed: 'Download failed; plays from YouTube',
   songOnYouTube: 'Plays from YouTube',
   unwrap: 'Unwrap block',

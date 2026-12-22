@@ -3,12 +3,12 @@
 import {
   type AthleteProfile,
   activityStateChangedEvent,
-  DEFAULT_PROVIDER,
+  athleteProfileState,
   type DataSource,
   type DataSourceChoice,
+  DEFAULT_PROVIDER,
   dataSourceState,
   equipmentBicycleChangedEvent,
-  athleteProfileState,
 } from '@ridrs/contracts';
 import {
   ActionButton,
@@ -262,12 +262,19 @@ const drivetrainName = (spec: Specification) => spec.name.split(',')[0]?.trim() 
 const SINGLE_SPEED = 'Single-speed';
 
 /** The option the document names, or the groupset's default where it names none of its own. */
-function optionOf(options: { readonly default: string; readonly options: readonly { readonly id: string }[] }, id: string) {
+function optionOf(
+  options: { readonly default: string; readonly options: readonly { readonly id: string }[] },
+  id: string,
+) {
   return options.options.some((option) => option.id === id) ? id : options.default;
 }
 
 /** One tooth more or less, within the single-speed's range. */
-function stepTeeth(range: { readonly min: number; readonly max: number }, teeth: number | undefined, step: 1 | -1) {
+function stepTeeth(
+  range: { readonly min: number; readonly max: number },
+  teeth: number | undefined,
+  step: 1 | -1,
+) {
   return Math.min(range.max, Math.max(range.min, (teeth ?? range.min) + step));
 }
 
@@ -331,9 +338,16 @@ function GarageSegmentedControl<T extends string | number>({
   return (
     <div className="ga-options" role="group" aria-label={name}>
       {options.map((option) => (
-        <Chip key={option} pressed={selected === option} title={about?.(option)} onClick={() => onSelect(option)}>
+        <Chip
+          key={option}
+          pressed={selected === option}
+          title={about?.(option)}
+          onClick={() => onSelect(option)}
+        >
           {label(option)}
-          {about ? <span className="pv-glyph ga-option-info" aria-hidden="true" style={iconStyle(INFO)} /> : null}
+          {about ? (
+            <span className="pv-glyph ga-option-info" aria-hidden="true" style={iconStyle(INFO)} />
+          ) : null}
         </Chip>
       ))}
     </div>
@@ -417,7 +431,13 @@ function GarageDropdown<T extends string>({
   );
 }
 
-function GarageSection({ heading, children }: { readonly heading: string; readonly children: ReactNode }) {
+function GarageSection({
+  heading,
+  children,
+}: {
+  readonly heading: string;
+  readonly children: ReactNode;
+}) {
   return (
     <section className="ga-section">
       <h2>{heading}</h2>
@@ -458,7 +478,9 @@ function DrivetrainSummaryCard({
         <p className="ga-teeth">
           {single ? text.chainringLine(range(chainrings)) : text.chainrings(range(chainrings))}
         </p>
-        <p className="ga-teeth">{single ? text.cogLine(range(sprockets)) : text.cassette(range(sprockets))}</p>
+        <p className="ga-teeth">
+          {single ? text.cogLine(range(sprockets)) : text.cassette(range(sprockets))}
+        </p>
         {mode ? <p className="ga-mode">{mode}</p> : null}
       </div>
       <Button
@@ -563,7 +585,8 @@ function DrivetrainEditor({
                 closeRef={menuRef}
                 onSelect={(make) => {
                   const first = groupsetsOf(make)[0];
-                  if (first && make !== spec.make) onChange((b) => withDrivetrain(b, { groupset: first.id }));
+                  if (first && make !== spec.make)
+                    onChange((b) => withDrivetrain(b, { groupset: first.id }));
                 }}
               />
             </div>
@@ -621,7 +644,9 @@ function DrivetrainEditor({
                   value={String(chainrings[0])}
                   onStep={(d) =>
                     onChange((b) =>
-                      withDrivetrain(b, { chainrings: String(stepTeeth(spec.chainringRange, chainrings[0], d)) }),
+                      withDrivetrain(b, {
+                        chainrings: String(stepTeeth(spec.chainringRange, chainrings[0], d)),
+                      }),
                     )
                   }
                 />
@@ -631,7 +656,11 @@ function DrivetrainEditor({
                   raise={text.raiseCog}
                   value={String(sprockets[0])}
                   onStep={(d) =>
-                    onChange((b) => withDrivetrain(b, { cassette: String(stepTeeth(spec.cogRange, sprockets[0], d)) }))
+                    onChange((b) =>
+                      withDrivetrain(b, {
+                        cassette: String(stepTeeth(spec.cogRange, sprockets[0], d)),
+                      }),
+                    )
                   }
                 />
               </>
@@ -646,7 +675,11 @@ function DrivetrainEditor({
                 options={modes}
                 selected={mode}
                 label={(mode) => text.modes[mode].label}
-                about={(mode) => (mode === 'manual' ? manualAbout(text, spec, chainrings.length) : text.modes[mode].about)}
+                about={(mode) =>
+                  mode === 'manual'
+                    ? manualAbout(text, spec, chainrings.length)
+                    : text.modes[mode].about
+                }
                 onSelect={(mode) => onChange((b) => ({ ...b, shiftMode: mode }))}
               />
             </section>
@@ -757,13 +790,21 @@ function GarageView({ ctx }: { readonly ctx: UiContext }) {
               raise={text.raiseWeight}
               value={`${localizeNumber(bicycle.mass.toFixed(1), language)} kg`}
               onStep={(d) =>
-                update((b) => ({ ...b, mass: Math.min(25, Math.max(5, Math.round((b.mass + 0.5 * d) * 10) / 10)) }))
+                update((b) => ({
+                  ...b,
+                  mass: Math.min(25, Math.max(5, Math.round((b.mass + 0.5 * d) * 10) / 10)),
+                }))
               }
             />
           </GarageSection>
 
           <GarageSection heading={text.drivetrain}>
-            <DrivetrainSummaryCard text={text} bicycle={bicycle} edit={edit} onEdit={() => setDraft(bicycle)} />
+            <DrivetrainSummaryCard
+              text={text}
+              bicycle={bicycle}
+              edit={edit}
+              onEdit={() => setDraft(bicycle)}
+            />
           </GarageSection>
         </div>
         <BicycleVisualization credits={text.pictureCredits} />
@@ -774,7 +815,14 @@ function GarageView({ ctx }: { readonly ctx: UiContext }) {
 
 export const GarageScreen = reactComponent((ctx) => <GarageView ctx={ctx} />);
 function GarageActionView({ ctx }: { readonly ctx: UiContext }) {
-  return <ActionButton ctx={ctx} screen="garage" label={useMessages(ctx, messages).title} icon={WAREHOUSE} />;
+  return (
+    <ActionButton
+      ctx={ctx}
+      screen="garage"
+      label={useMessages(ctx, messages).title}
+      icon={WAREHOUSE}
+    />
+  );
 }
 
 export const GarageAction = reactComponent((ctx) => <GarageActionView ctx={ctx} />);

@@ -2,7 +2,13 @@
 
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { mediaRangeSize, type MediaStream, type MediaStreamNeed, type MediaStreamSource, type MediaStreamState } from '@ridrs/contracts';
+import {
+  type MediaStream,
+  type MediaStreamNeed,
+  type MediaStreamSource,
+  type MediaStreamState,
+  mediaRangeSize,
+} from '@ridrs/contracts';
 
 /** How long before its end a URL is said to expire (ADR 0178). */
 export const RENEW_BEFORE = 30 * 60_000;
@@ -57,10 +63,16 @@ export class NodeStreams {
 
   /** The URL of the stream at `path`; none where no stream is open there. */
   url(path: string): string | undefined {
-    return this.#streams.has(path) && this.#port ? `http://127.0.0.1:${this.#port}/${encodeURIComponent(path)}` : undefined;
+    return this.#streams.has(path) && this.#port
+      ? `http://127.0.0.1:${this.#port}/${encodeURIComponent(path)}`
+      : undefined;
   }
 
-  async open(path: string, source: MediaStreamSource, onChange: (state: MediaStreamState) => void): Promise<MediaStream> {
+  async open(
+    path: string,
+    source: MediaStreamSource,
+    onChange: (state: MediaStreamState) => void,
+  ): Promise<MediaStream> {
     await this.#listen();
     this.#end(path);
     const entry: Entry = { source, onChange, waiting: new Set() };
@@ -139,12 +151,18 @@ export class NodeStreams {
   async #answer(request: IncomingMessage, response: ServerResponse): Promise<void> {
     if (request.method === 'OPTIONS') {
       response
-        .writeHead(204, { ...CORS, 'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS', 'Access-Control-Allow-Headers': `range, ${READ_AHEAD}`,
-          'Access-Control-Max-Age': '600', })
+        .writeHead(204, {
+          ...CORS,
+          'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
+          'Access-Control-Allow-Headers': `range, ${READ_AHEAD}`,
+          'Access-Control-Max-Age': '600',
+        })
         .end();
       return;
     }
-    const path = decodeURIComponent(new URL(request.url ?? '/', 'http://streams').pathname.slice(1));
+    const path = decodeURIComponent(
+      new URL(request.url ?? '/', 'http://streams').pathname.slice(1),
+    );
     const entry = this.#streams.get(path);
     if (!entry) {
       response.writeHead(404, CORS).end();
@@ -158,7 +176,11 @@ export class NodeStreams {
       return;
     }
     const to = Math.min(size - 1, range?.[2] ? Number(range[2]) : size - 1, from + MAX_RANGE - 1);
-    const head = { ...CORS, 'Content-Range': `bytes ${from}-${to}/${size}`, 'Content-Length': String(to - from + 1) };
+    const head = {
+      ...CORS,
+      'Content-Range': `bytes ${from}-${to}/${size}`,
+      'Content-Length': String(to - from + 1),
+    };
     if (request.method === 'HEAD') {
       response.writeHead(206, head).end();
       return;
@@ -192,10 +214,15 @@ export class NodeStreams {
       }
       if (
         answer.status !== 206 ||
-        mediaRangeSize(answer.headers.get('content-range'), answer.headers.get('content-length'), from, {
-          endInclusive: to,
-          size: entry.source.size,
-        }) === undefined
+        mediaRangeSize(
+          answer.headers.get('content-range'),
+          answer.headers.get('content-length'),
+          from,
+          {
+            endInclusive: to,
+            size: entry.source.size,
+          },
+        ) === undefined
       ) {
         await answer.body?.cancel();
         return 502;
@@ -208,10 +235,13 @@ export class NodeStreams {
   /** Whether a new URL (or the end of the stream) came before `deadline`. */
   #waitForUrl(entry: Entry, deadline: number): Promise<boolean> {
     return new Promise((done) => {
-      const timer = setTimeout(() => {
-        entry.waiting.delete(woken);
-        done(false);
-      }, Math.max(0, deadline - Date.now()));
+      const timer = setTimeout(
+        () => {
+          entry.waiting.delete(woken);
+          done(false);
+        },
+        Math.max(0, deadline - Date.now()),
+      );
       const woken = () => {
         clearTimeout(timer);
         done(true);

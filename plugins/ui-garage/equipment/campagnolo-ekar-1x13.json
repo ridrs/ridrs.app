@@ -2,9 +2,7 @@
   "id": "campagnolo-ekar-1x13",
   "make": "Campagnolo",
   "name": "Campagnolo Ekar 1 × 13",
-  "examples": [
-    "Ekar (carbon crankset)"
-  ],
+  "examples": ["Ekar (carbon crankset)"],
   "speeds": {
     "front": 1,
     "rear": 13
@@ -15,27 +13,19 @@
     "options": [
       {
         "id": "38",
-        "teeth": [
-          38
-        ]
+        "teeth": [38]
       },
       {
         "id": "40",
-        "teeth": [
-          40
-        ]
+        "teeth": [40]
       },
       {
         "id": "42",
-        "teeth": [
-          42
-        ]
+        "teeth": [42]
       },
       {
         "id": "44",
-        "teeth": [
-          44
-        ]
+        "teeth": [44]
       }
     ]
   },
@@ -45,39 +35,11 @@
     "options": [
       {
         "id": "9-36",
-        "teeth": [
-          36,
-          31,
-          27,
-          23,
-          20,
-          18,
-          16,
-          14,
-          13,
-          12,
-          11,
-          10,
-          9
-        ]
+        "teeth": [36, 31, 27, 23, 20, 18, 16, 14, 13, 12, 11, 10, 9]
       },
       {
         "id": "9-42",
-        "teeth": [
-          42,
-          36,
-          30,
-          25,
-          21,
-          18,
-          16,
-          14,
-          13,
-          12,
-          11,
-          10,
-          9
-        ]
+        "teeth": [42, 36, 30, 25, 21, 18, 16, 14, 13, 12, 11, 10, 9]
       }
     ]
   },

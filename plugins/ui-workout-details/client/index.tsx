@@ -2,11 +2,12 @@
 
 import {
   athleteProfileState,
-  dataSourceState,
   type DraggedWorkout,
+  dataSourceState,
   NEXT_RIDE_KEY,
   nextRideSetService,
   nextRideState,
+  type RideBriefing,
   trainingCalendarState,
   trainingLibraryState,
   type UiCapabilityInput,
@@ -14,14 +15,20 @@ import {
   type WorkoutDetailsSubject,
   type WorkoutStep,
   workoutChartCapability,
-  workoutDetailsCapability,
+  type workoutDetailsCapability,
   workoutEditorCapability,
   workoutExportCapability,
 } from '@ridrs/contracts';
+import { DurationStepper, useBriefing } from '@ridrs/ui-preview';
 import type { UiCapabilityComponent, UiCapabilityHandle, UiContext } from '@ridrs/ui-sdk';
 import { useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
-import { DurationStepper } from '@ridrs/ui-preview';
-import { defaultPowerZones, lengthWithin, templateLengths, type WorkoutAthlete, workoutMetrics } from '@ridrs/workout';
+import {
+  defaultPowerZones,
+  lengthWithin,
+  templateLengths,
+  type WorkoutAthlete,
+  workoutMetrics,
+} from '@ridrs/workout';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
@@ -35,9 +42,15 @@ import {
   stepName,
   zoneRowsOf,
 } from './format.ts';
-import { openBriefing } from './briefing.ts';
 import { type Messages, messages } from './i18n/index.ts';
-import { chosenAthlete, type EditRef, editRef, type Library, shownWorkout, templateFileOf } from './subject.ts';
+import {
+  chosenAthlete,
+  type EditRef,
+  editRef,
+  type Library,
+  shownWorkout,
+  templateFileOf,
+} from './subject.ts';
 import { DetailsStyles } from './theme.tsx';
 
 type ChartInput = UiCapabilityInput<typeof workoutChartCapability>;
@@ -177,7 +190,10 @@ function ExportPlace({
     const element = place.current;
     if (!element) return undefined;
     const exporter = ctx.render(workoutExportCapability, element, subject);
-    const stops = [exporter.onAvailability(setAvailable), exporter.on('closed', () => latest.current())];
+    const stops = [
+      exporter.onAvailability(setAvailable),
+      exporter.on('closed', () => latest.current()),
+    ];
     return () => {
       for (const stop of stops) stop();
       exporter.release();
@@ -238,7 +254,11 @@ function StepList({
       }
       const marks = stepMarks(step);
       rows.push(
-        <li key={step.id} data-testid="workout-details-step" style={{ paddingLeft: `${depth * 20}px` }}>
+        <li
+          key={step.id}
+          data-testid="workout-details-step"
+          style={{ paddingLeft: `${depth * 20}px` }}
+        >
           <button
             type="button"
             className="wd-step"
@@ -332,7 +352,9 @@ function Details({
   return (
     <>
       <header className="wd-head">
-        {plannedFor ? <span className="wd-eyebrow">{text.plannedFor(dayText(plannedFor, text))}</span> : null}
+        {plannedFor ? (
+          <span className="wd-eyebrow">{text.plannedFor(dayText(plannedFor, text))}</span>
+        ) : null}
         <h1 className="wd-title">{workout.name}</h1>
         {byline ? <span className="wd-byline">{byline}</span> : null}
         {length}
@@ -356,34 +378,49 @@ function Details({
       <section aria-labelledby="wd-steps-heading">
         <h2 id="wd-steps-heading">{text.steps}</h2>
         <div ref={list}>
-          <StepList steps={workout.steps} athlete={athlete} selected={selected} onSelect={setSelected} text={text} />
+          <StepList
+            steps={workout.steps}
+            athlete={athlete}
+            selected={selected}
+            onSelect={setSelected}
+            text={text}
+          />
         </div>
       </section>
       <section aria-labelledby="wd-zones-heading">
         <h2 id="wd-zones-heading">{text.timeInZones}</h2>
-        {zones ? <Pairs testId="workout-details-zones" pairs={zones} /> : <p className="wd-hint">{text.zonesNeedFtp}</p>}
+        {zones ? (
+          <Pairs testId="workout-details-zones" pairs={zones} />
+        ) : (
+          <p className="wd-hint">{text.zonesNeedFtp}</p>
+        )}
       </section>
     </>
   );
 }
 
 /** A chosen length as a field, where there is one. */
-const lengthOf = (durationSeconds: number | undefined) => (durationSeconds === undefined ? {} : { durationSeconds });
+const lengthOf = (durationSeconds: number | undefined) =>
+  durationSeconds === undefined ? {} : { durationSeconds };
 
 /** A length to choose in steps of minutes: "63 min". */
 const minutesText = (seconds: number) => `${Math.round(seconds / 60)} min`;
 
-/** Leads into the briefing with the shown workout fixed: a calendar entry stays the planned one. */
-function rideThrough(ctx: UiContext, subject: WorkoutDetailsSubject, durationSeconds: number | undefined): void {
-  openBriefing(
-    ctx,
-    {
-      workout:
-        subject.kind === 'library'
-          ? { kind: 'library', from: subject.from, workoutId: subject.workoutId, ...lengthOf(durationSeconds) }
-          : { kind: 'planned', from: subject.from, id: subject.id },
-    },
-  );
+function fixedWorkout(
+  subject: WorkoutDetailsSubject,
+  durationSeconds: number | undefined,
+): RideBriefing {
+  return {
+    workout:
+      subject.kind === 'library'
+        ? {
+            kind: 'library',
+            from: subject.from,
+            workoutId: subject.workoutId,
+            ...lengthOf(durationSeconds),
+          }
+        : { kind: 'planned', from: subject.from, id: subject.id },
+  };
 }
 
 /** Puts the shown workout into the next ride (ADR 0123): a calendar entry stays the planned one. */
@@ -396,14 +433,22 @@ function rideNext(
 ): void {
   const workout: DraggedWorkout | undefined =
     subject.kind === 'library'
-      ? { kind: 'library', from: subject.from, workoutId: subject.workoutId, name, ...lengthOf(durationSeconds) }
+      ? {
+          kind: 'library',
+          from: subject.from,
+          workoutId: subject.workoutId,
+          name,
+          ...lengthOf(durationSeconds),
+        }
       : plannedFor
         ? { kind: 'planned', from: subject.from, id: subject.id, name, date: plannedFor }
         : undefined;
   if (!workout) return;
   ctx
     .call(nextRideSetService, { key: NEXT_RIDE_KEY, change: { action: 'set', workout } })
-    .catch((error: unknown) => ctx.logger.warn('The workout could not be put into the next ride', error));
+    .catch((error: unknown) =>
+      ctx.logger.warn('The workout could not be put into the next ride', error),
+    );
 }
 
 /**
@@ -428,11 +473,18 @@ function DetailsView({
   const choices = useStateEntries(ctx, dataSourceState);
   // Ride next only where the next ride is there to take it (its owner keeps the key).
   const nextRide = useStateEntries(ctx, nextRideState).has(NEXT_RIDE_KEY);
+  const briefing = useBriefing(ctx);
   // "Edit" opens the editor in place of the details; once it has saved, the details show the saved workout.
   const [editing, setEditing] = useState<EditorSubject>();
   // "Export" opens the export in place of the details, for a workout of a library.
-  const [exporting, setExporting] = useState<{ readonly from: string; readonly workoutId: string }>();
-  const [saved, setSaved] = useState<{ readonly of: string; readonly subject: WorkoutDetailsSubject }>();
+  const [exporting, setExporting] = useState<{
+    readonly from: string;
+    readonly workoutId: string;
+  }>();
+  const [saved, setSaved] = useState<{
+    readonly of: string;
+    readonly subject: WorkoutDetailsSubject;
+  }>();
   const subjectKey = JSON.stringify(subject);
   const current = saved?.of === subjectKey ? saved.subject : subject;
   // The length chosen for a template (ADR 0174), for the subject it was chosen for.
@@ -444,7 +496,10 @@ function DetailsView({
     () => shownWorkout(current, libraries, calendars, length),
     [current, libraries, calendars, length],
   );
-  const ref = useMemo(() => editRef(current, libraries, calendars), [current, libraries, calendars]);
+  const ref = useMemo(
+    () => editRef(current, libraries, calendars),
+    [current, libraries, calendars],
+  );
   const athlete = useMemo(() => chosenAthlete(profiles, choices), [profiles, choices]);
   const back = useRef<HTMLButtonElement>(null);
   const latestBack = useRef(onBack);
@@ -467,7 +522,11 @@ function DetailsView({
   const name = shown.state === 'shown' ? shown.workout.name : '';
   if (exporting) {
     return (
-      <article className="wd-page" data-testid="workout-details-exporting" aria-label={text.details(name)}>
+      <article
+        className="wd-page"
+        data-testid="workout-details-exporting"
+        aria-label={text.details(name)}
+      >
         <DetailsStyles />
         <ExportPlace
           ctx={ctx}
@@ -483,7 +542,11 @@ function DetailsView({
   }
   if (editing) {
     return (
-      <article className="wd-page wd-editing" data-testid="workout-details-editing" aria-label={text.details(name)}>
+      <article
+        className="wd-page wd-editing"
+        data-testid="workout-details-editing"
+        aria-label={text.details(name)}
+      >
         <DetailsStyles />
         <EditorPlace
           ctx={ctx}
@@ -528,25 +591,29 @@ function DetailsView({
           }
           ride={
             // Only where a briefing is there to ride it through (structured-workouts.md, section 11).
-            ctx.hasScreen('briefing') || nextRide ? (
+            briefing.available || nextRide ? (
               <>
-                {ctx.hasScreen('briefing') ? (
+                {briefing.available ? (
                   <button
                     type="button"
                     className="wd-back wd-ride"
                     data-testid="workout-details-ride"
                     aria-label={text.rideThis(shown.workout.name)}
-                    onClick={() => rideThrough(ctx, current, length)}
+                    aria-busy={briefing.pending || undefined}
+                    onClick={() => void briefing.open(fixedWorkout(current, length))}
                   >
                     {text.ride}
                   </button>
                 ) : null}
+                {briefing.error}
                 {nextRide ? (
                   <button
                     type="button"
                     className="wd-back"
                     data-testid="workout-details-ride-next"
-                    onClick={() => rideNext(ctx, current, shown.workout.name, shown.plannedFor, length)}
+                    onClick={() =>
+                      rideNext(ctx, current, shown.workout.name, shown.plannedFor, length)
+                    }
                   >
                     {text.rideNext}
                   </button>

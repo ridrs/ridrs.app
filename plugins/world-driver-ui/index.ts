@@ -40,7 +40,9 @@ export default definePlugin({
         lastRevisions.clear();
         return;
       }
-      const nextWorld = payload.world ? `${payload.world.landscape}/${payload.world.route ?? ''}` : '';
+      const nextWorld = payload.world
+        ? `${payload.world.landscape}/${payload.world.route ?? ''}`
+        : '';
       const landing = payload.world?.road?.jump;
       if (session !== payload.sessionId || worldKey !== nextWorld || !landing) jump = 0;
       if (landing && landing.count !== jump) {

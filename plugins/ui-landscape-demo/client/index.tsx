@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { activityStateChangedEvent, type TerrainSurface, uiTerrainObservedEvent } from '@ridrs/contracts';
+import {
+  activityStateChangedEvent,
+  type TerrainSurface,
+  uiTerrainObservedEvent,
+} from '@ridrs/contracts';
 import { createPhysicsPresentation, type PresentedPhysics } from '@ridrs/presentation';
 import type { UiComponent, UiContext } from '@ridrs/ui-sdk';
 import { useMessages } from '@ridrs/ui-sdk/react';
@@ -21,7 +25,9 @@ export const SURFACE_COLOURS: Readonly<Record<TerrainSurface, string>> = Object.
 });
 
 const pathOf = (quads: readonly Quad[]) =>
-  quads.map((quad) => `M${quad.map(([x, y]) => `${x.toFixed(3)},${y.toFixed(3)}`).join('L')}Z`).join('');
+  quads
+    .map((quad) => `M${quad.map(([x, y]) => `${x.toFixed(3)},${y.toFixed(3)}`).join('L')}Z`)
+    .join('');
 
 /** Replaces the road sections with those at `position`, each tagged with its surface for tests. */
 function drawRoad(group: SVGGElement, model: LandscapeModel, position: number): void {
@@ -43,7 +49,11 @@ function drawRoad(group: SVGGElement, model: LandscapeModel, position: number): 
  * ahead (`ui.terrain-observed`). The presentation interpolates the physics' own step states; the
  * landscape never smooths, predicts or integrates anything itself.
  */
-function useLandscape(ctx: UiContext, model: LandscapeModel, tell: (cue: CueNow | undefined) => void) {
+function useLandscape(
+  ctx: UiContext,
+  model: LandscapeModel,
+  tell: (cue: CueNow | undefined) => void,
+) {
   const svg = useRef<SVGSVGElement>(null);
   const road = useRef<SVGGElement>(null);
   const markings = useRef<SVGGElement>(null);
@@ -68,7 +78,9 @@ function useLandscape(ctx: UiContext, model: LandscapeModel, tell: (cue: CueNow 
       svg.current?.setAttribute('data-surface', surfaceAt(ridden.surface, position));
       // The instruction changes rarely, the announced metres every 10 m: render only then.
       const cue = ridden.cues ? cueAt(ridden.cues, position) : undefined;
-      const key = cue ? `${cue.current}|${cue.next?.cue ?? ''}|${Math.ceil((cue.next?.in ?? 0) / 10)}` : '';
+      const key = cue
+        ? `${cue.current}|${cue.next?.cue ?? ''}|${Math.ceil((cue.next?.in ?? 0) / 10)}`
+        : '';
       if (key !== told) {
         told = key;
         tell(cue);
@@ -88,7 +100,10 @@ function useLandscape(ctx: UiContext, model: LandscapeModel, tell: (cue: CueNow 
     let session: string | undefined;
     const stopWatching = ctx.events.subscribe(activityStateChangedEvent, ({ payload }) => {
       const world = 'world' in payload ? payload.world : undefined;
-      const chosen = landscapeFor(model, world?.landscape === `${ctx.pluginId}/landscape` ? world.route : undefined);
+      const chosen = landscapeFor(
+        model,
+        world?.landscape === `${ctx.pluginId}/landscape` ? world.route : undefined,
+      );
       if (chosen !== ridden) {
         ridden = chosen;
         publisher.course(chosen);
@@ -98,7 +113,9 @@ function useLandscape(ctx: UiContext, model: LandscapeModel, tell: (cue: CueNow 
       session = 'sessionId' in payload ? payload.sessionId : undefined;
       // For the manual check: how many frames had an exact, interpolated or held state.
       if (payload.state === 'finished') {
-        ctx.logger.info(`Landscape presentation at ride finish: ${JSON.stringify(presentation.stats())}`);
+        ctx.logger.info(
+          `Landscape presentation at ride finish: ${JSON.stringify(presentation.stats())}`,
+        );
       }
     });
     const initial = presentation.at(Number.MAX_SAFE_INTEGER);
@@ -120,68 +137,74 @@ function useLandscape(ctx: UiContext, model: LandscapeModel, tell: (cue: CueNow 
   return { svg, road, markings, dashes };
 }
 
-function LandscapeView({ ctx, model }: { readonly ctx: UiContext; readonly model: LandscapeModel }) {
+function LandscapeView({
+  ctx,
+  model,
+}: {
+  readonly ctx: UiContext;
+  readonly model: LandscapeModel;
+}) {
   const text = useMessages(ctx, messages);
   const [cue, setCue] = useState<CueNow>();
   const { svg, road, markings, dashes } = useLandscape(ctx, model, setCue);
   return (
     <>
-    <svg
-      ref={svg}
-      data-testid="landscape"
-      data-distance=""
-      data-basis="none"
-      data-surface=""
-      viewBox="0 0 100 100"
-      preserveAspectRatio="none"
-      style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}
-      role="img"
-      aria-label={text.landscape}
-    >
-      <defs>
-        <linearGradient id="ridrs-sky" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#5aa9e6" />
-          <stop offset="1" stopColor="#cde7f7" />
-        </linearGradient>
-      </defs>
-      <rect x="0" y="0" width="100" height="55" fill="url(#ridrs-sky)" />
-      <rect x="0" y="55" width="100" height="45" fill="#6a9f4b" />
-      <g ref={road} data-testid="road" />
-      <g ref={markings} data-testid="lane-markings">
-        <path ref={dashes} fill="#f2f2f2" />
-      </g>
-    </svg>
-    {cue ? (
-      <div
-        data-testid="landscape-cue"
-        role="status"
-        style={{
-          position: 'absolute',
-          // Below the HUD's panel at the top centre (time, distance, speed: 16 px to about 85 px).
-          top: 100,
-          left: '50%',
-          transform: 'translateX(-50%)',
-          width: 'max-content',
-          maxWidth: 'min(760px, calc(100% - 32px))',
-          padding: '12px 18px',
-          borderRadius: 12,
-          background: 'rgba(10, 14, 20, 0.82)',
-          color: '#fff',
-          fontSize: 22,
-          fontWeight: 600,
-          lineHeight: 1.3,
-          textAlign: 'center',
-          pointerEvents: 'none',
-        }}
+      <svg
+        ref={svg}
+        data-testid="landscape"
+        data-distance=""
+        data-basis="none"
+        data-surface=""
+        viewBox="0 0 100 100"
+        preserveAspectRatio="none"
+        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}
+        role="img"
+        aria-label={text.landscape}
       >
-        <div>{text.cues[cue.current]}</div>
-        {cue.next ? (
-          <div style={{ marginTop: 6, fontSize: 16, fontWeight: 400, opacity: 0.8 }}>
-            {text.next(Math.ceil(cue.next.in / 10) * 10, text.cues[cue.next.cue])}
-          </div>
-        ) : null}
-      </div>
-    ) : null}
+        <defs>
+          <linearGradient id="ridrs-sky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#5aa9e6" />
+            <stop offset="1" stopColor="#cde7f7" />
+          </linearGradient>
+        </defs>
+        <rect x="0" y="0" width="100" height="55" fill="url(#ridrs-sky)" />
+        <rect x="0" y="55" width="100" height="45" fill="#6a9f4b" />
+        <g ref={road} data-testid="road" />
+        <g ref={markings} data-testid="lane-markings">
+          <path ref={dashes} fill="#f2f2f2" />
+        </g>
+      </svg>
+      {cue ? (
+        <div
+          data-testid="landscape-cue"
+          role="status"
+          style={{
+            position: 'absolute',
+            // Below the HUD's panel at the top centre (time, distance, speed: 16 px to about 85 px).
+            top: 100,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            width: 'max-content',
+            maxWidth: 'min(760px, calc(100% - 32px))',
+            padding: '12px 18px',
+            borderRadius: 12,
+            background: 'rgba(10, 14, 20, 0.82)',
+            color: '#fff',
+            fontSize: 22,
+            fontWeight: 600,
+            lineHeight: 1.3,
+            textAlign: 'center',
+            pointerEvents: 'none',
+          }}
+        >
+          <div>{text.cues[cue.current]}</div>
+          {cue.next ? (
+            <div style={{ marginTop: 6, fontSize: 16, fontWeight: 400, opacity: 0.8 }}>
+              {text.next(Math.ceil(cue.next.in / 10) * 10, text.cues[cue.next.cue])}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
     </>
   );
 }

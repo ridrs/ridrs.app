@@ -64,7 +64,10 @@ export default definePlugin({
     /** Plus or minus while the workout holds the target: its intensity, within its bounds. */
     const changeIntensity = (change: 'up' | 'down'): void => {
       const step = change === 'up' ? WORKOUT_INTENSITY.step : -WORKOUT_INTENSITY.step;
-      const percent = Math.min(WORKOUT_INTENSITY.max, Math.max(WORKOUT_INTENSITY.min, intensity + step));
+      const percent = Math.min(
+        WORKOUT_INTENSITY.max,
+        Math.max(WORKOUT_INTENSITY.min, intensity + step),
+      );
       if (percent !== intensity) {
         intensity = percent;
         ctx.inputs.accept(workoutIntensityChangedEvent, { percent });

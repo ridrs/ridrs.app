@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type { Workout, WorkoutEffort } from '@ridrs/contracts';
-import { type TimelineSegment, workoutTimeline } from '@ridrs/workout';
+import { zoneColour } from '@ridrs/presentation';
+import { workoutTimeline } from '@ridrs/workout';
 import { describe, expect, it } from 'vitest';
 import {
   cadenceOf,
@@ -18,12 +19,15 @@ import {
   spanOf,
   vivid,
   workoutEntries,
-  zoneColour,
 } from './model.ts';
 
 const watts = (low: number, high = low, end?: number): WorkoutEffort => ({
   kind: 'target',
-  primary: { unit: 'watts', start: { low, high }, ...(end === undefined ? {} : { end: { low: end, high: end } }) },
+  primary: {
+    unit: 'watts',
+    start: { low, high },
+    ...(end === undefined ? {} : { end: { low: end, high: end } }),
+  },
 });
 
 describe('scaledEffort', () => {
@@ -35,7 +39,10 @@ describe('scaledEffort', () => {
     const steady = watts(200);
     expect(scaledEffort(steady, 100)).toBe(steady);
     expect(scaledEffort({ kind: 'free' }, 120)).toEqual({ kind: 'free' });
-    const heart: WorkoutEffort = { kind: 'target', primary: { unit: 'bpm', start: { low: 140, high: 150 } } };
+    const heart: WorkoutEffort = {
+      kind: 'target',
+      primary: { unit: 'bpm', start: { low: 140, high: 150 } },
+    };
     expect(scaledEffort(heart, 120)).toBe(heart);
   });
 });
@@ -58,16 +65,31 @@ describe('the target of a step', () => {
   });
 
   it('shows watts alone without an FTP', () => {
-    expect(effortOf(watts(288), undefined)).toEqual({ kind: 'power', watts: '288', percent: undefined });
+    expect(effortOf(watts(288), undefined)).toEqual({
+      kind: 'power',
+      watts: '288',
+      percent: undefined,
+    });
   });
 
   it('shows a range and a ramp', () => {
-    expect(effortOf(watts(270, 290), 250)).toEqual({ kind: 'power', watts: '270–290', percent: '108–116' });
-    expect(effortOf(watts(125, 125, 188), 250)).toEqual({ kind: 'power', watts: '125 → 188', percent: '50 → 75' });
+    expect(effortOf(watts(270, 290), 250)).toEqual({
+      kind: 'power',
+      watts: '270–290',
+      percent: '108–116',
+    });
+    expect(effortOf(watts(125, 125, 188), 250)).toEqual({
+      kind: 'power',
+      watts: '125 → 188',
+      percent: '50 → 75',
+    });
   });
 
   it('keeps a target still in % and adds watts when it can', () => {
-    const effort: WorkoutEffort = { kind: 'target', primary: { unit: 'percent-ftp', start: { low: 90, high: 90 } } };
+    const effort: WorkoutEffort = {
+      kind: 'target',
+      primary: { unit: 'percent-ftp', start: { low: 90, high: 90 } },
+    };
     expect(effortOf(effort, 250)).toEqual({ kind: 'power', watts: '225', percent: '90' });
     expect(effortOf(effort, undefined)).toEqual({ kind: 'power', watts: undefined, percent: '90' });
   });
@@ -75,7 +97,9 @@ describe('the target of a step', () => {
   it('names the steps without a power target', () => {
     expect(effortOf({ kind: 'free' }, 250)).toEqual({ kind: 'free' });
     expect(effortOf({ kind: 'max-effort' }, 250)).toEqual({ kind: 'max-effort' });
-    expect(effortOf({ kind: 'target', primary: { unit: 'bpm', start: { low: 150, high: 150 } } }, 250)).toEqual({
+    expect(
+      effortOf({ kind: 'target', primary: { unit: 'bpm', start: { low: 150, high: 150 } } }, 250),
+    ).toEqual({
       kind: 'heart-rate',
       bpm: '150',
     });
@@ -124,7 +148,13 @@ describe('cues', () => {
 
 describe('the countdown', () => {
   it('counts 3, 2, 1 before a step that another follows', () => {
-    expect([4, 3, 2, 1, 0].map((left) => countdownAt(left, true))).toEqual([undefined, 3, 2, 1, undefined]);
+    expect([4, 3, 2, 1, 0].map((left) => countdownAt(left, true))).toEqual([
+      undefined,
+      3,
+      2,
+      1,
+      undefined,
+    ]);
   });
 
   it('is silent at the end of the workout and for steps without a time', () => {
@@ -158,12 +188,15 @@ describe('the time in the step', () => {
 describe('how hard a step is', () => {
   it('reads % FTP with an FTP, watts without one, and a ramp by its end', () => {
     expect(effortLevel(watts(288), 250)).toEqual({ value: 115.2, percentFtp: 115.2, max: false });
-    expect(effortLevel(watts(288), undefined)).toEqual({ value: 288, percentFtp: undefined, max: false });
+    expect(effortLevel(watts(288), undefined)).toEqual({
+      value: 288,
+      percentFtp: undefined,
+      max: false,
+    });
     expect(effortLevel(watts(100, 100, 200), 250).percentFtp).toBe(80);
     expect(effortLevel({ kind: 'max-effort' }, 250).max).toBe(true);
     expect(effortLevel({ kind: 'free' }, 250).value).toBeUndefined();
   });
-
 });
 
 describe('the colour of a zone', () => {
@@ -223,13 +256,18 @@ describe('repeatLabel and workoutEntries', () => {
   it('keeps the two innermost counters separate across unwrapped outer rounds', () => {
     const workout: Workout = {
       ...nested,
-      steps: [{ kind: 'repeat', id: 'course', until: { kind: 'count', reps: 2 }, steps: nested.steps }],
+      steps: [
+        { kind: 'repeat', id: 'course', until: { kind: 'count', reps: 2 }, steps: nested.steps },
+      ],
     };
     const { segments } = workoutTimeline(workout);
     const entries = workoutEntries(segments, 19 + 16, 20, 2);
-    expect(entries.map(entry => entry.state)).toEqual(['done', 'done', 'active', 'coming']);
+    expect(entries.map((entry) => entry.state)).toEqual(['done', 'done', 'active', 'coming']);
     expect(entries[2]).toMatchObject({
-      kind: 'repeat', count: 2, round: 2, durationSeconds: 700,
+      kind: 'repeat',
+      count: 2,
+      round: 2,
+      durationSeconds: 700,
       steps: [
         { kind: 'step', state: 'done' },
         { kind: 'repeat', round: 4, count: 4, steps: [{ kind: 'step', state: 'current' }] },
@@ -238,8 +276,8 @@ describe('repeatLabel and workoutEntries', () => {
     });
     const flat = workoutEntries(segments, 35, 10, 0);
     expect(flat).toHaveLength(10);
-    expect(flat.every(row => row.kind === 'step')).toBe(true);
-    expect(flat.filter(row => row.state === 'current')).toHaveLength(1);
+    expect(flat.every((row) => row.kind === 'step')).toBe(true);
+    expect(flat.filter((row) => row.state === 'current')).toHaveLength(1);
   });
 
   it('formats active rounds as n/m and upcoming or done repeats as m×', () => {
@@ -279,7 +317,9 @@ describe('repeatLabel and workoutEntries', () => {
 
     const inRound4 = workoutEntries(segments, 16, 10);
     const lastRound = inRound4[4];
-    expect(lastRound?.kind === 'repeat' && lastRound.steps.map((s) => s.segment.stepId)).toEqual(['on']);
+    expect(lastRound?.kind === 'repeat' && lastRound.steps.map((s) => s.segment.stepId)).toEqual([
+      'on',
+    ]);
 
     // Index 18 is the final cool-down step: earlier done blocks stay visible so the list does not shrink to 2 rows.
     const atEnd = workoutEntries(segments, 18, 10);

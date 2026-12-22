@@ -53,7 +53,10 @@ function ride(drivetrain: Drivetrain, shifts: readonly string[]): string[] {
  * made since then hold this shape and must shift exactly as the named one.
  */
 const legacyDi2 = (mode: ShiftMode): Drivetrain => {
-  const { system: _, ...shiftMap } = di2(mode).shifting as { system: string } & Record<string, unknown>;
+  const { system: _, ...shiftMap } = di2(mode).shifting as { system: string } & Record<
+    string,
+    unknown
+  >;
   return { ...di2(mode), shifting: shiftMap as Drivetrain['shifting'] };
 };
 
@@ -70,13 +73,15 @@ describe.each([
     const manual = of('manual');
 
     it('moves each derailleur with its own shifter', () => {
-      expect(ride(manual, ['right harder', 'right harder', 'left harder', 'right easier', 'left easier'])).toEqual([
-        '34 × 15',
-        '34 × 14',
-        '50 × 14',
-        '50 × 15',
-        '34 × 15',
-      ]);
+      expect(
+        ride(manual, [
+          'right harder',
+          'right harder',
+          'left harder',
+          'right easier',
+          'left easier',
+        ]),
+      ).toEqual(['34 × 15', '34 × 14', '50 × 14', '50 × 15', '34 × 15']);
     });
 
     it('stops at the ends of each derailleur, and every combination can be reached', () => {
@@ -114,7 +119,13 @@ describe.each([
     });
 
     it('switches to the small chainring when shifting easier from the 2nd sprocket', () => {
-      const shifts = ['right harder', 'right easier', 'right easier', 'right easier', 'right easier'];
+      const shifts = [
+        'right harder',
+        'right easier',
+        'right easier',
+        'right easier',
+        'right easier',
+      ];
       expect(ride(full, shifts)).toEqual(['50 × 21', '50 × 24', '50 × 27', '50 × 30', '34 × 24']);
     });
 
@@ -138,7 +149,6 @@ describe('ratios', () => {
     expect([...ratios].sort((a, b) => a - b)).toEqual(ratios);
     expect(ratios).toContain(ratioAt(di2('manual'), { front: 2, rear: 5 }));
   });
-
 });
 
 /** SRAM AXS 2 × 12, 48-35 / 10-33, with a test compensation and sequence. */
@@ -161,26 +171,28 @@ const axs = (mode: 'manual' | 'compensating' | 'sequential'): Drivetrain => ({
 
 describe('SRAM AXS', () => {
   it('shifts the rear with one paddle, whichever button of it, and switches the chainring with both', () => {
-    expect(ride(axs('manual'), ['right harder', 'left harder', 'left easier', 'both harder', 'both easier'])).toEqual([
-      '35 × 15',
-      '35 × 17',
-      '35 × 19',
-      '48 × 19',
-      '35 × 19',
-    ]);
+    expect(
+      ride(axs('manual'), [
+        'right harder',
+        'left harder',
+        'left easier',
+        'both harder',
+        'both easier',
+      ]),
+    ).toEqual(['35 × 15', '35 × 17', '35 × 19', '48 × 19', '35 × 19']);
   });
 
   it('compensates a front shift in compensating mode', () => {
-    expect(ride(axs('compensating'), ['both harder', 'both harder'])).toEqual(['48 × 19', '35 × 17']);
+    expect(ride(axs('compensating'), ['both harder', 'both harder'])).toEqual([
+      '48 × 19',
+      '35 × 17',
+    ]);
   });
 
   it('runs through the sequence by ratio in sequential mode, and stops at its ends', () => {
-    expect(ride(axs('sequential'), ['right harder', 'right harder', 'left easier', 'left easier'])).toEqual([
-      '48 × 21',
-      '48 × 19',
-      '48 × 21',
-      '35 × 17',
-    ]);
+    expect(
+      ride(axs('sequential'), ['right harder', 'right harder', 'left easier', 'left easier']),
+    ).toEqual(['48 × 21', '48 × 19', '48 × 21', '35 × 17']);
     expect(ride(axs('sequential'), Array(20).fill('right harder')).at(-1)).toBe('48 × 10');
     expect(ride(axs('sequential'), Array(20).fill('left easier')).at(-1)).toBe('35 × 33');
   });
@@ -199,7 +211,11 @@ describe('SRAM AXS', () => {
 describe('one chainring', () => {
   it('shifts the rear with both controls', () => {
     const grx: Drivetrain = { ...di2('manual'), chainrings: [40] };
-    expect(ride(grx, ['left harder', 'right easier', 'right easier'])).toEqual(['40 × 15', '40 × 17', '40 × 19']);
+    expect(ride(grx, ['left harder', 'right easier', 'right easier'])).toEqual([
+      '40 × 15',
+      '40 × 17',
+      '40 × 19',
+    ]);
   });
 });
 
@@ -226,6 +242,8 @@ describe('a single-speed', () => {
       startGear: { front: 1, rear: 1 },
     };
     expect(ride(fixed, ['right harder', 'left easier'])).toEqual(['48 × 17', '48 × 17']);
-    expect(shiftDrivetrain(fixed, fixed.startGear, { derailleur: 'rear', direction: 'harder' })).toBe(fixed.startGear);
+    expect(
+      shiftDrivetrain(fixed, fixed.startGear, { derailleur: 'rear', direction: 'harder' }),
+    ).toBe(fixed.startGear);
   });
 });

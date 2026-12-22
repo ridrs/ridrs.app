@@ -5,7 +5,8 @@ import type { Messages } from './en.ts';
 /** The interrupted ride's texts in German (ADR 0072). */
 export const de: Messages = {
   interrupted: 'Deine letzte Fahrt wurde unterbrochen',
-  facts: (minutes: number, km?: string) => (km === undefined ? `${minutes} min` : `${minutes} min · ${km} km`),
+  facts: (minutes: number, km?: string) =>
+    km === undefined ? `${minutes} min` : `${minutes} min · ${km} km`,
   continue: 'Fahrt fortsetzen',
   finish: 'Fahrt beenden',
   later: 'Später',

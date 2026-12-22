@@ -34,7 +34,14 @@ function ErgDispatchView({ ctx }: { readonly ctx: UiContext }) {
     }
     return ctx.slot(erg ? 'hud/erg-on' : 'hud/erg-off', container.current);
   }, [ctx, erg]);
-  return <div ref={container} data-testid="erg-dispatch" data-erg={erg} style={{ display: 'contents' }} />;
+  return (
+    <div
+      ref={container}
+      data-testid="erg-dispatch"
+      data-erg={erg}
+      style={{ display: 'contents' }}
+    />
+  );
 }
 
 export const ErgDispatchWidget: UiComponent = (container, ctx) => {

@@ -28,8 +28,12 @@ export interface RoadWindowPort {
 function isTextEntry(target: EventTarget | null): boolean {
   return (
     (typeof HTMLTextAreaElement !== 'undefined' && target instanceof HTMLTextAreaElement) ||
-    (typeof HTMLInputElement !== 'undefined' && target instanceof HTMLInputElement && target.type !== 'button') ||
-    (typeof HTMLElement !== 'undefined' && target instanceof HTMLElement && target.isContentEditable)
+    (typeof HTMLInputElement !== 'undefined' &&
+      target instanceof HTMLInputElement &&
+      target.type !== 'button') ||
+    (typeof HTMLElement !== 'undefined' &&
+      target instanceof HTMLElement &&
+      target.isContentEditable)
   );
 }
 
@@ -63,7 +67,11 @@ export class RoadWindowLink {
 
   constructor(
     private readonly port: RoadWindowPort,
-    private readonly route: { readonly title: string; readonly routeUrl: string; readonly terrainUrl?: string },
+    private readonly route: {
+      readonly title: string;
+      readonly routeUrl: string;
+      readonly terrainUrl?: string;
+    },
     private readonly failed: (error: unknown) => void,
   ) {}
 
@@ -88,21 +96,35 @@ export class RoadWindowLink {
     }
     this.wanted = true;
     const terrain = this.route.terrainUrl;
-    void this.port.open({ title: this.route.title, route: this.route.routeUrl, ...(terrain ? { terrain } : {}) }).catch((error: unknown) => {
-      this.wanted = false;
-      this.failed(error);
-    });
+    void this.port
+      .open({
+        title: this.route.title,
+        route: this.route.routeUrl,
+        ...(terrain ? { terrain } : {}),
+      })
+      .catch((error: unknown) => {
+        this.wanted = false;
+        this.failed(error);
+      });
   }
 
   /**
    * The rider's distance from the display time `from` to `to` (epoch ms), sent to the window while
    * it is open; none else. `distanceAt` gives the presented distance on the route at a time.
    */
-  timetable(distanceAt: (time: number) => number, from: number, to: number): RoadWindowTimetable | undefined {
+  timetable(
+    distanceAt: (time: number) => number,
+    from: number,
+    to: number,
+  ): RoadWindowTimetable | undefined {
     if (!this.wanted || to < from) return undefined;
     const table = buildTimetable(distanceAt, from, to, ROAD_WINDOW.step);
     const sent: RoadWindowTimetable = {
-      segments: table.segments.map(({ from: at, time, rate }) => ({ from: at, distance: time, rate })),
+      segments: table.segments.map(({ from: at, time, rate }) => ({
+        from: at,
+        distance: time,
+        rate,
+      })),
       to: table.to,
     };
     void this.port.timetable(sent).catch(this.failed);

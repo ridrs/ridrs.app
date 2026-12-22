@@ -76,7 +76,9 @@ export function useDiscovery(ctx: UiContext): void {
         told.current.add(key);
         ctx
           .call(deviceDiscoverService, { key, active: true })
-          .catch((error: unknown) => ctx.logger.warn('A device link could not look for devices', error));
+          .catch((error: unknown) =>
+            ctx.logger.warn('A device link could not look for devices', error),
+          );
       }
     }
   }, [ctx, links]);

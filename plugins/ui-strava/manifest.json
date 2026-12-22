@@ -2,9 +2,7 @@
   "id": "ui-strava",
   "name": "Strava Connection",
   "version": "0.1.0",
-  "types": [
-    "ui"
-  ],
+  "types": ["ui"],
   "provides": [],
   "requires": [],
   "entry": "index.ts",
@@ -23,13 +21,7 @@
       "subscribe": [],
       "publish": []
     },
-    "state": [
-      "app.language",
-      "training.account"
-    ],
-    "calls": [
-      "training.connect",
-      "training.disconnect"
-    ]
+    "state": ["app.language", "training.account"],
+    "calls": ["training.connect", "training.disconnect"]
   }
 }

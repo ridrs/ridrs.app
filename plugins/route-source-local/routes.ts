@@ -10,13 +10,11 @@ import type {
   RouteImportPreview,
   RouteOffer,
 } from '@ridrs/contracts';
+import { ROUTE_LANDSCAPE } from '@ridrs/contracts';
 import { buildTrack, categoriseClimbs, decodeText, parseRouteLine, placeAt } from '@ridrs/ride';
 import { z } from 'zod';
 
 export const PLUGIN = 'route-source-local';
-
-/** The world that rides a route by its GPX (ADR 0154). */
-export const ROUTE_LANDSCAPE = 'ui-world-route/landscape';
 
 /** Every route lies in `videos/<plugin>/<route>/`, as a downloaded one of a source does. */
 const FOLDER = `videos/${PLUGIN}`;
@@ -90,29 +88,41 @@ export function routeFacts(gpx: string): RouteFacts {
   const { length } = track;
   const elevationAt = (distance: number) => placeAt(track, distance).elevation;
   const elevations: number[] = [];
-  for (let distance = 0; distance < length; distance += SPACING) elevations.push(elevationAt(distance));
+  for (let distance = 0; distance < length; distance += SPACING)
+    elevations.push(elevationAt(distance));
   elevations.push(elevationAt(length));
-  const ascent = elevations.slice(1).reduce((sum, elevation, i) => sum + Math.max(0, elevation - (elevations[i] ?? 0)), 0);
-  const climbs = categoriseClimbs({ spacing: SPACING, elevations }).map(({ category, start, end, gain, grade, summit }) => ({
-    category,
-    start: Math.min(start, length),
-    end: Math.min(end, length),
-    gain,
-    grade,
-    summit,
-  }));
+  const ascent = elevations
+    .slice(1)
+    .reduce((sum, elevation, i) => sum + Math.max(0, elevation - (elevations[i] ?? 0)), 0);
+  const climbs = categoriseClimbs({ spacing: SPACING, elevations }).map(
+    ({ category, start, end, gain, grade, summit }) => ({
+      category,
+      start: Math.min(start, length),
+      end: Math.min(end, length),
+      gain,
+      grade,
+      summit,
+    }),
+  );
   return {
     ...(line.title ? { title: line.title } : {}),
     distance: round(length, 0),
     ascent: round(ascent, 0),
-    sparkline: Array.from({ length: SPARKLINE }, (_, i) => round(elevationAt((length * i) / (SPARKLINE - 1)), 1)),
+    sparkline: Array.from({ length: SPARKLINE }, (_, i) =>
+      round(elevationAt((length * i) / (SPARKLINE - 1)), 1),
+    ),
     climbs,
   };
 }
 
 /** A route's title from its file's name: `Oetztaler_Radmarathon.gpx` is `Oetztaler Radmarathon`. */
 export function titleOf(fileName: string): string {
-  return fileName.replace(/\.gpx$/i, '').replace(/[_]+/g, ' ').trim() || 'Route';
+  return (
+    fileName
+      .replace(/\.gpx$/i, '')
+      .replace(/[_]+/g, ' ')
+      .trim() || 'Route'
+  );
 }
 
 /** A route's folder name from its title: lower case letters and digits joined by `-`. */
@@ -162,13 +172,16 @@ export class LocalRoutes {
     const { media } = services;
     if (!media) return;
     if (await media.exists(INDEX)) {
-      const stored = indexSchema.safeParse(JSON.parse(new TextDecoder().decode(await media.read(INDEX))));
+      const stored = indexSchema.safeParse(
+        JSON.parse(new TextDecoder().decode(await media.read(INDEX))),
+      );
       for (const route of stored.success ? stored.data.routes : []) {
         // A route whose GPX is gone is not offered, and leaves the index with the next save.
         if (await media.exists(`${FOLDER}/${route.id}/${ROUTE_FILE}`)) this.routes.push(route);
       }
     }
-    for (const route of this.routes) this.state.offer(this.offerId(route.id), this.offerOf(media, route));
+    for (const route of this.routes)
+      this.state.offer(this.offerId(route.id), this.offerOf(media, route));
     if (services.pick || services.drop) this.state.importer(this.last);
   }
 
@@ -182,7 +195,10 @@ export class LocalRoutes {
     const { media, pick } = this.services;
     if (!media || (file === undefined && !pick)) throw new Error('This app cannot import routes');
     if (this.running) throw new Error('An import is on its way');
-    const chosen = file === undefined ? await pick?.pick({ name: 'GPX', extensions: EXTENSIONS }) : this.dropped(file);
+    const chosen =
+      file === undefined
+        ? await pick?.pick({ name: 'GPX', extensions: EXTENSIONS })
+        : this.dropped(file);
     if (!chosen) return false;
     if (this.running) throw new Error('An import is on its way');
     const id = this.freeId(slugOf(titleOf(chosen.name)));

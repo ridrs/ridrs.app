@@ -2,9 +2,7 @@
   "id": "ui-debriefing",
   "name": "Ride Debriefing",
   "version": "0.1.0",
-  "types": [
-    "ui"
-  ],
+  "types": ["ui"],
   "provides": [],
   "requires": [],
   "entry": "index.ts",
@@ -59,9 +57,6 @@
       "training.connect",
       "training.upload"
     ],
-    "uses": [
-      "ui.route-profile",
-      "ui.workout-chart"
-    ]
+    "uses": ["ui.route-profile", "ui.workout-chart"]
   }
 }

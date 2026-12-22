@@ -51,7 +51,11 @@ export const de: Messages = {
   matches: (n: number) => `${n} Treffer`,
   nothingMatches: 'Nichts passt zu deiner Suche.',
   selection: {
-    route: { title: 'Strecke wählen', subtitle: 'Deine Fahrt geht mit der gewählten Route weiter.', search: 'Routen suchen' },
+    route: {
+      title: 'Strecke wählen',
+      subtitle: 'Deine Fahrt geht mit der gewählten Route weiter.',
+      search: 'Routen suchen',
+    },
     workout: {
       title: 'Workout wählen',
       subtitle: 'Deine Fahrt geht mit dem gewählten Workout weiter.',
@@ -82,7 +86,8 @@ export const de: Messages = {
   noPowerZones: 'Trage deine FTP im Profil ein, um deine Leistungszonen zu sehen.',
   noPowerData: 'Noch keine Leistungsdaten.',
   noHeartRateZones: 'Trage deine LTHR oder Herzfrequenzzonen im Profil ein, um sie hier zu sehen.',
-  noHeartRateData: 'Noch keine Herzfrequenzdaten. Verbinde einen Herzfrequenzsensor, um deine Zonen zu sehen.',
+  noHeartRateData:
+    'Noch keine Herzfrequenzdaten. Verbinde einen Herzfrequenzsensor, um deine Zonen zu sehen.',
   performance: 'Fahrtverlauf',
   noRideData: 'Noch keine Fahrtdaten.',
   legendPower: 'Leistung (W)',

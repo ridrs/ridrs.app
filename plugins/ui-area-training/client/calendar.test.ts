@@ -10,7 +10,6 @@ import {
   matchDone,
   mergeCompleted,
   monthDays,
-  withPending,
   moveEntry,
   newWorkoutId,
   onlyIntoBin,
@@ -20,8 +19,9 @@ import {
   ridrsSessions,
   UNDO_DEPTH,
   undo,
-  weekdayOf,
   weekDate,
+  weekdayOf,
+  withPending,
 } from './calendar.ts';
 
 const titlesOn = (calendar: typeof FIRST_WEEK, day: string) =>
@@ -90,11 +90,24 @@ describe('the planned workouts of the calendar', () => {
 
   it('gives a linked entry the steps and name of its library workout, as the library has them now', () => {
     const entries = [
-      { id: 'a', day: 'Thursday', kind: 'workout', title: 'Old name', library: { from: 'ridrs', workoutId: 'w' } },
+      {
+        id: 'a',
+        day: 'Thursday',
+        kind: 'workout',
+        title: 'Old name',
+        library: { from: 'ridrs', workoutId: 'w' },
+      },
     ] as const;
     const steps = [{ kind: 'interval', id: '1' }] as never;
     const libraries = new Map([
-      ['ridrs', { data: { workouts: [{ id: 'w', name: 'New name', sport: 'ride', steps, durationSeconds: 600 }] } }],
+      [
+        'ridrs',
+        {
+          data: {
+            workouts: [{ id: 'w', name: 'New name', sport: 'ride', steps, durationSeconds: 600 }],
+          },
+        },
+      ],
     ]);
     expect(plannedWorkouts(entries, '2026-11-04', libraries as never)).toEqual([
       {
@@ -142,7 +155,11 @@ describe('the rides that were done', () => {
 
   it('lists a ride once when two providers know it by the session id', () => {
     const local = ride('s1', 1000, { externalId: 'session-1' });
-    const service = ride('a9', 90_000_000, { name: 'Sweet Spot', trainingLoad: 70, externalId: 'session-1' });
+    const service = ride('a9', 90_000_000, {
+      name: 'Sweet Spot',
+      trainingLoad: 70,
+      externalId: 'session-1',
+    });
     expect(mergeCompleted([[local], [service]])).toEqual([service]);
   });
 
@@ -172,7 +189,10 @@ describe('the rides that were done', () => {
     const first = ride('s1', 0, { externalId: 'session-1' });
     const second = ride('s2', 120_000, { externalId: 'session-2' });
     const sessions = ridrsSessions([{ provider: 'ridrs', writable: true, rides: [first, second] }]);
-    const uploaded = [ride('91', 0, { externalId: 'session-1' }), ride('92', 120_000, { externalId: 'session-2' })];
+    const uploaded = [
+      ride('91', 0, { externalId: 'session-1' }),
+      ride('92', 120_000, { externalId: 'session-2' }),
+    ];
     expect(mergeCompleted([[first, second], uploaded], sessions).map((r) => r.externalId)).toEqual([
       'session-1',
       'session-2',
@@ -192,9 +212,16 @@ describe('changes the provider has not answered', () => {
   const entry = { id: 'e1', kind: 'workout' as const, title: 'Threshold 20' };
 
   it('lists a plan on its day at once, marked as pending', () => {
-    const listed = withPending([entry], '2026-11-05', [{ key: 1, date: '2026-11-05', title: 'Recovery Spin' }]);
-    expect(listed.map((item) => [item.title, item.pending])).toEqual([['Threshold 20', undefined], ['Recovery Spin', true]]);
-    expect(withPending([entry], '2026-11-06', [{ key: 1, date: '2026-11-05', title: 'Recovery Spin' }])).toEqual([{ ...entry, key: 'e1' }]);
+    const listed = withPending([entry], '2026-11-05', [
+      { key: 1, date: '2026-11-05', title: 'Recovery Spin' },
+    ]);
+    expect(listed.map((item) => [item.title, item.pending])).toEqual([
+      ['Threshold 20', undefined],
+      ['Recovery Spin', true],
+    ]);
+    expect(
+      withPending([entry], '2026-11-06', [{ key: 1, date: '2026-11-05', title: 'Recovery Spin' }]),
+    ).toEqual([{ ...entry, key: 'e1' }]);
   });
 
   it('moves an entry on screen: gone from its day, pending on the new one', () => {
@@ -208,7 +235,9 @@ describe('changes the provider has not answered', () => {
   it('gives the entry a plan became the key of its pending entry, so the list updates one entry', () => {
     const claims = new Map([['e9', 'pending-1']]);
     const planned = { id: 'e9', kind: 'workout' as const, title: 'Recovery Spin' };
-    const [pending] = withPending([], '2026-11-05', [{ key: 1, date: '2026-11-05', title: 'Recovery Spin' }]);
+    const [pending] = withPending([], '2026-11-05', [
+      { key: 1, date: '2026-11-05', title: 'Recovery Spin' },
+    ]);
     const [real] = withPending([planned], '2026-11-05', [], claims);
     expect(real?.key).toBe(pending?.key);
   });
@@ -218,14 +247,21 @@ describe('a change that arrived', () => {
   const workouts = [{ id: 'e1', date: '2026-11-07', name: 'Threshold 20' }];
 
   it('is a move once the entry is on its new day', () => {
-    expect(arrivedEntry({ key: 1, date: '2026-11-07', title: 'Threshold 20', moving: 'e1' }, workouts)?.id).toBe('e1');
-    expect(arrivedEntry({ key: 1, date: '2026-11-08', title: 'Threshold 20', moving: 'e1' }, workouts)).toBeUndefined();
+    expect(
+      arrivedEntry({ key: 1, date: '2026-11-07', title: 'Threshold 20', moving: 'e1' }, workouts)
+        ?.id,
+    ).toBe('e1');
+    expect(
+      arrivedEntry({ key: 1, date: '2026-11-08', title: 'Threshold 20', moving: 'e1' }, workouts),
+    ).toBeUndefined();
   });
 
   it('is a plan once the day holds an entry of that name that it did not hold before', () => {
     const plan = { key: 2, date: '2026-11-07', title: 'Threshold 20', before: ['e1'] };
     expect(arrivedEntry(plan, workouts)).toBeUndefined();
-    expect(arrivedEntry(plan, [...workouts, { id: 'e2', date: '2026-11-07', name: 'Threshold 20' }])?.id).toBe('e2');
+    expect(
+      arrivedEntry(plan, [...workouts, { id: 'e2', date: '2026-11-07', name: 'Threshold 20' }])?.id,
+    ).toBe('e2');
   });
 });
 
@@ -262,20 +298,30 @@ describe('a plan that was ridden', () => {
   });
 
   it('is listed once, as its ride, when the names match', () => {
-    const { open, done } = matchDone([plan('p1', 'Sweet Spot 3×12')], [ride('r1', 'sweet spot 3x12', 30, 10)]);
+    const { open, done } = matchDone(
+      [plan('p1', 'Sweet Spot 3×12')],
+      [ride('r1', 'sweet spot 3x12', 30, 10)],
+    );
     expect(open).toEqual([]);
     expect(done[0]?.plan?.key).toBe('p1');
   });
 
   it('matches by duration and load where the names differ', () => {
-    const { open, done } = matchDone([plan('p1', 'Threshold 20', 60, 80)], [ride('r1', 'Morning Ride', 58, 78)]);
+    const { open, done } = matchDone(
+      [plan('p1', 'Threshold 20', 60, 80)],
+      [ride('r1', 'Morning Ride', 58, 78)],
+    );
     expect(open).toEqual([]);
     expect(done[0]?.plan?.key).toBe('p1');
   });
 
   it('stays listed when the ride is something else, or the plan has nothing to compare', () => {
-    expect(matchDone([plan('p1', 'Threshold 20', 60, 80)], [ride('r1', 'Recovery', 30, 20)]).open).toHaveLength(1);
-    expect(matchDone([plan('p1', 'Threshold 20')], [ride('r1', 'Morning Ride', 60, 80)]).open).toHaveLength(1);
+    expect(
+      matchDone([plan('p1', 'Threshold 20', 60, 80)], [ride('r1', 'Recovery', 30, 20)]).open,
+    ).toHaveLength(1);
+    expect(
+      matchDone([plan('p1', 'Threshold 20')], [ride('r1', 'Morning Ride', 60, 80)]).open,
+    ).toHaveLength(1);
   });
 
   it('pairs each plan and each ride once, a name before a duration', () => {
@@ -288,7 +334,10 @@ describe('a plan that was ridden', () => {
   });
 
   it('pairs a ride with the entry it names, whatever its name, duration and load', () => {
-    const named = { ...ride('r1', 'Morning Ride', 20, 10), planned: { provider: 'ridrs', id: 'e2' } };
+    const named = {
+      ...ride('r1', 'Morning Ride', 20, 10),
+      planned: { provider: 'ridrs', id: 'e2' },
+    };
     const { open, done } = matchDone(
       [
         { ...plan('p1', 'Morning Ride', 20, 10), provider: 'ridrs', id: 'e1' },
@@ -301,13 +350,22 @@ describe('a plan that was ridden', () => {
   });
 
   it('does not pair by an entry of another provider', () => {
-    const named = { ...ride('r1', 'Morning Ride', 20, 10), planned: { provider: 'intervals', id: 'e2' } };
-    const { done } = matchDone([{ ...plan('p2', 'Threshold 20', 60, 80), provider: 'ridrs', id: 'e2' }], [named]);
+    const named = {
+      ...ride('r1', 'Morning Ride', 20, 10),
+      planned: { provider: 'intervals', id: 'e2' },
+    };
+    const { done } = matchDone(
+      [{ ...plan('p2', 'Threshold 20', 60, 80), provider: 'ridrs', id: 'e2' }],
+      [named],
+    );
     expect(done[0]?.plan).toBeUndefined();
   });
 
   it('never pairs a plan its provider has not kept yet', () => {
-    expect(matchDone([{ ...plan('p1', 'Tempo'), pending: true as const }], [ride('r1', 'Tempo', 60, 50)]).open).toHaveLength(1);
+    expect(
+      matchDone([{ ...plan('p1', 'Tempo'), pending: true as const }], [ride('r1', 'Tempo', 60, 50)])
+        .open,
+    ).toHaveLength(1);
   });
 });
 
@@ -331,9 +389,22 @@ describe('onlyIntoBin', () => {
 });
 
 describe('rideRemovals', () => {
-  const local = { id: 'session-1', date: '2026-11-04', startedAt: 1_000, name: 'Ride', sport: 'virtual-ride', externalId: 'link-1' } as const;
+  const local = {
+    id: 'session-1',
+    date: '2026-11-04',
+    startedAt: 1_000,
+    name: 'Ride',
+    sport: 'virtual-ride',
+    externalId: 'link-1',
+  } as const;
   const remote = { ...local, id: 'i70001', name: 'Evening spin', trainingLoad: 40 } as const;
-  const other = { id: 'i70002', date: '2026-11-02', startedAt: 9_000_000, name: 'Monday Spin', sport: 'ride' } as const;
+  const other = {
+    id: 'i70002',
+    date: '2026-11-02',
+    startedAt: 9_000_000,
+    name: 'Monday Spin',
+    sport: 'ride',
+  } as const;
 
   it('deletes a ride from every provider that has it', () => {
     const [ride] = mergeCompleted([[local], [remote]]);
@@ -358,8 +429,20 @@ describe('rideRemovals', () => {
   });
 
   it('deletes nothing when a read-only provider has the ride under an id of its own', () => {
-    const elsewhere = { id: 'i1', date: '2026-11-02', startedAt: 0, name: 'Sweet Spot', sport: 'ride', externalId: 'garmin-1' } as const;
-    const strava = { ...elsewhere, id: '12', startedAt: 120_000, externalId: 'garmin_push_1' } as const;
+    const elsewhere = {
+      id: 'i1',
+      date: '2026-11-02',
+      startedAt: 0,
+      name: 'Sweet Spot',
+      sport: 'ride',
+      externalId: 'garmin-1',
+    } as const;
+    const strava = {
+      ...elsewhere,
+      id: '12',
+      startedAt: 120_000,
+      externalId: 'garmin_push_1',
+    } as const;
     expect(
       rideRemovals(elsewhere, [
         { provider: 'intervals', writable: true, rides: [elsewhere] },

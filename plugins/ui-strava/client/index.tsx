@@ -100,10 +100,13 @@ function useAccount(ctx: UiContext): TrainingAccount | undefined {
   return account;
 }
 
-function callAccount(ctx: UiContext, service: ServiceDefinition<{ readonly key: string }, unknown>): void {
-  ctx.call(service, { key: SERVICE }).catch((error: unknown) =>
-    ctx.logger.warn(`Strava: "${service.id}" was refused`, error),
-  );
+function callAccount(
+  ctx: UiContext,
+  service: ServiceDefinition<{ readonly key: string }, unknown>,
+): void {
+  ctx
+    .call(service, { key: SERVICE })
+    .catch((error: unknown) => ctx.logger.warn(`Strava: "${service.id}" was refused`, error));
 }
 
 function StravaConnectionView({ ctx }: { readonly ctx: UiContext }) {
@@ -147,7 +150,11 @@ function StravaConnectionView({ ctx }: { readonly ctx: UiContext }) {
         </div>
         {rateLimited ? null : (
           <div className="sv-actions">
-            <button type="button" className={buttonClass('secondary', 'sm', 'sv-brand')} onClick={() => callAccount(ctx, trainingConnectService)}>
+            <button
+              type="button"
+              className={buttonClass('secondary', 'sm', 'sv-brand')}
+              onClick={() => callAccount(ctx, trainingConnectService)}
+            >
               {account.reason === 'token-rejected' ? text.reconnect : text.connect}
               <Chevron />
             </button>

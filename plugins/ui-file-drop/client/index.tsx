@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {
-  type PluginPreview,
   athleteProfileState,
   DEFAULT_PROVIDER,
   dataSourceState,
@@ -10,15 +9,24 @@ import {
   fileDropCancelService,
   fileDropImportService,
   fileDropState,
+  type PluginPreview,
   routeProfileCapability,
   type UiCapabilityInput,
   type Workout,
   workoutChartCapability,
 } from '@ridrs/contracts';
 import { Card, iconStyle, PREVIEW_CSS } from '@ridrs/ui-preview';
-import { type UiContext, type UiComponent, localizeNumber } from '@ridrs/ui-sdk';
+import { localizeNumber, type UiComponent, type UiContext } from '@ridrs/ui-sdk';
 import { useLanguage, useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
-import { type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  type RefObject,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { createRoot } from 'react-dom/client';
 import { type Messages, messages } from './i18n/index.ts';
 
@@ -38,7 +46,12 @@ type DroppedFile = FileDrop['files'][number];
 
 /** One tile: a workout of a file, or a video route. A file ridrs cannot import has none. */
 type Tile =
-  | { readonly kind: 'workout'; readonly key: string; readonly workout: Workout; readonly duplicate: boolean }
+  | {
+      readonly kind: 'workout';
+      readonly key: string;
+      readonly workout: Workout;
+      readonly duplicate: boolean;
+    }
   | { readonly kind: 'route'; readonly key: string; readonly file: DroppedFile }
   | { readonly kind: 'plugin'; readonly key: string; readonly plugin: PluginPreview };
 
@@ -54,7 +67,8 @@ function tilesOf(files: readonly DroppedFile[]): Tile[] {
       }));
     }
     if (verdict.kind === 'route') return [{ kind: 'route', key: file.id, file }];
-    if (verdict.kind === 'plugin') return [{ kind: 'plugin', key: file.id, plugin: verdict.plugin }];
+    if (verdict.kind === 'plugin')
+      return [{ kind: 'plugin', key: file.id, plugin: verdict.plugin }];
     return [];
   });
 }
@@ -107,7 +121,9 @@ function sayWhat(drop: FileDrop, text: Messages, moving: boolean): string {
 }
 
 /** macOS moves with ⌘ held, as the Finder does; Windows and Linux with Shift, as their file managers do. */
-const MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+const MAC =
+  typeof navigator !== 'undefined' &&
+  /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
 /** The platform's move key as the rider reads it. */
 export const MOVE_KEY = MAC ? '⌘' : 'Shift';
@@ -153,7 +169,8 @@ type ChartAthlete = NonNullable<UiCapabilityInput<typeof workoutChartCapability>
 
 function useChartAthlete(ctx: UiContext): ChartAthlete | undefined {
   const profiles = useStateEntries(ctx, athleteProfileState);
-  const chosen = useStateEntries(ctx, dataSourceState).get('athlete.profile')?.provider ?? DEFAULT_PROVIDER;
+  const chosen =
+    useStateEntries(ctx, dataSourceState).get('athlete.profile')?.provider ?? DEFAULT_PROVIDER;
   const profile = profiles.get(chosen)?.data;
   return useMemo(() => {
     if (!profile) return undefined;
@@ -196,7 +213,10 @@ function WorkoutTile({
     () => ({ workout: tile.workout, variant: 'mini' as const, ...(athlete ? { athlete } : {}) }),
     [tile.workout, athlete],
   );
-  const chart = useDrawing((container, first) => ctx.render(workoutChartCapability, container, first), input);
+  const chart = useDrawing(
+    (container, first) => ctx.render(workoutChartCapability, container, first),
+    input,
+  );
   return (
     <article
       className="pv-card fd-tile"
@@ -235,11 +255,16 @@ function RouteTile({
     () => ({
       route: `preview/${tile.file.id}`,
       variant: 'card' as const,
-      ...(preview?.sparkline ? { preview: { title: preview.title, sparkline: preview.sparkline } } : {}),
+      ...(preview?.sparkline
+        ? { preview: { title: preview.title, sparkline: preview.sparkline } }
+        : {}),
     }),
     [tile.file.id, preview],
   );
-  const profile = useDrawing((container, first) => ctx.render(routeProfileCapability, container, first), input);
+  const profile = useDrawing(
+    (container, first) => ctx.render(routeProfileCapability, container, first),
+    input,
+  );
   if (!preview) return null;
   return (
     <div className="fd-route" style={{ width }}>
@@ -249,7 +274,10 @@ function RouteTile({
         icon={preview.kind === 'route' ? DISTANCE : VIDEO}
         title={preview.title}
         details={[
-          { icon: DISTANCE, text: `${localizeNumber((preview.distance / 1000).toFixed(1), language)} km` },
+          {
+            icon: DISTANCE,
+            text: `${localizeNumber((preview.distance / 1000).toFixed(1), language)} km`,
+          },
           { icon: ASCENT, text: `${Math.round(preview.ascent)} m` },
         ]}
         image={preview.thumbnail}
@@ -320,7 +348,10 @@ function measure(document: Document): { readonly card: number; readonly route: n
     compact = grid.closest('[data-breakpoint="compact"]') !== null;
   } else if (view && page) {
     const style = view.getComputedStyle(page);
-    width = page.clientWidth - Number.parseFloat(style.paddingLeft || '0') - Number.parseFloat(style.paddingRight || '0');
+    width =
+      page.clientWidth -
+      Number.parseFloat(style.paddingLeft || '0') -
+      Number.parseFloat(style.paddingRight || '0');
     compact = page.closest('[data-breakpoint="compact"]') !== null;
   } else if (column) {
     compact = column.closest('[data-breakpoint="compact"]') !== null;
@@ -328,7 +359,10 @@ function measure(document: Document): { readonly card: number; readonly route: n
   }
   // Nothing to measure (the headless DOM of the scenarios has no layout): the grids' least widths.
   if (!(width > 0)) return { card: CARD_MIN, route: ROUTE_MIN };
-  return { card: columnWidth(width, CARD_MIN, gap), route: compact ? width : columnWidth(width, ROUTE_MIN, gap) };
+  return {
+    card: columnWidth(width, CARD_MIN, gap),
+    route: compact ? width : columnWidth(width, ROUTE_MIN, gap),
+  };
 }
 
 function useCardWidths(place: RefObject<HTMLElement | null>, shown: boolean) {
@@ -382,7 +416,9 @@ function Layer({ ctx }: { readonly ctx: UiContext }) {
   const shown = drop !== undefined && hidden !== drop;
   // Files ridrs cannot import are ignored: no layer for them, and no tile beside others. While
   // nothing is known yet the layer waits, so a file that turns out to be one does not flash it.
-  const known = drop?.files.some((file) => ['workouts', 'route', 'plugin'].includes(file.verdict.kind)) ?? false;
+  const known =
+    drop?.files.some((file) => ['workouts', 'route', 'plugin'].includes(file.verdict.kind)) ??
+    false;
   const visible = shown && !(drop.phase === 'over' && !known);
   const widths = useCardWidths(place, visible);
 
@@ -404,7 +440,8 @@ function Layer({ ctx }: { readonly ctx: UiContext }) {
   const { workouts, routes, gpxRoutes, plugins } = addable(drop.files);
   // Let go while a file is still read, it is added once it is read, if it can be.
   const reading = drop.files.some((file) => file.verdict.kind === 'reading');
-  const takes = drop.phase === 'over' && (reading || workouts + routes + gpxRoutes + plugins.length > 0);
+  const takes =
+    drop.phase === 'over' && (reading || workouts + routes + gpxRoutes + plugins.length > 0);
   const tiles = tilesOf(drop.files);
   const shownTiles = tiles.slice(0, MAX_TILES);
   return (
@@ -421,7 +458,8 @@ function Layer({ ctx }: { readonly ctx: UiContext }) {
         event.preventDefault();
         const now = moves(event);
         if (now !== moving) setMoving(now);
-        if (event.dataTransfer) event.dataTransfer.dropEffect = takes ? (now ? 'move' : 'copy') : 'none';
+        if (event.dataTransfer)
+          event.dataTransfer.dropEffect = takes ? (now ? 'move' : 'copy') : 'none';
       }}
       onDrop={(event) => {
         event.preventDefault();
@@ -448,7 +486,14 @@ function Layer({ ctx }: { readonly ctx: UiContext }) {
         <div className="fd-tiles">
           {shownTiles.map((tile) =>
             tile.kind === 'workout' ? (
-              <WorkoutTile key={tile.key} ctx={ctx} tile={tile} text={text} athlete={athlete} width={widths.card} />
+              <WorkoutTile
+                key={tile.key}
+                ctx={ctx}
+                tile={tile}
+                text={text}
+                athlete={athlete}
+                width={widths.card}
+              />
             ) : tile.kind === 'plugin' ? (
               <PluginTile key={tile.key} tile={tile} text={text} width={widths.card} />
             ) : (
@@ -457,7 +502,9 @@ function Layer({ ctx }: { readonly ctx: UiContext }) {
           )}
         </div>
         <footer className="fd-foot">
-          {tiles.length > shownTiles.length ? <p className="fd-more">{text.more(tiles.length - shownTiles.length)}</p> : null}
+          {tiles.length > shownTiles.length ? (
+            <p className="fd-more">{text.more(tiles.length - shownTiles.length)}</p>
+          ) : null}
           <p className="fd-say" role="status">
             {sayWhat(drop, text, moving)}
           </p>

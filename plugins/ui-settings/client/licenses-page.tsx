@@ -44,18 +44,22 @@ export interface LicensesText {
 }
 
 /** A license text in blocks the arrows step through (and scroll with), one paragraph each. */
-function LicenseText({ texts, data }: { readonly texts: readonly string[]; readonly data: LicenseData }) {
+function LicenseText({
+  texts,
+  data,
+}: {
+  readonly texts: readonly string[];
+  readonly data: LicenseData;
+}) {
   return (
     <div data-license-text>
       {texts.flatMap((key, index) =>
-        (data.texts[key] ?? '')
-          .split(/\n\s*\n/)
-          .map((block, at) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: a fixed text, never reordered
-            <p key={`${index}-${at}`} className="lic-block" tabIndex={0}>
-              {block.replace(/^\n+/, '')}
-            </p>
-          )),
+        (data.texts[key] ?? '').split(/\n\s*\n/).map((block, at) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: a fixed text, never reordered
+          <p key={`${index}-${at}`} className="lic-block" tabIndex={0}>
+            {block.replace(/^\n+/, '')}
+          </p>
+        )),
       )}
     </div>
   );

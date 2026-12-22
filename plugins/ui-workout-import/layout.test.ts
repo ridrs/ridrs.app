@@ -8,7 +8,9 @@ it('is a dialog screen of the main screen layout (ADR 0071)', () => {
   const layout = JSON.parse(
     readFileSync(resolve(import.meta.dirname, '../ui-main-screen/layout.json'), 'utf8'),
   ) as { dialogs: string[] };
-  const manifest = JSON.parse(readFileSync(resolve(import.meta.dirname, 'manifest.json'), 'utf8')) as {
+  const manifest = JSON.parse(
+    readFileSync(resolve(import.meta.dirname, 'manifest.json'), 'utf8'),
+  ) as {
     ui: { screens: { id: string }[] };
   };
   expect(layout.dialogs).toContain(manifest.ui.screens[0]?.id);

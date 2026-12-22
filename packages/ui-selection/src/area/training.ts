@@ -1,16 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import type {
+  AthleteProfile,
+  CompletedWorkout,
+  LibraryWorkout,
+  RideWorld,
+  RouteOffer,
+  Workout,
+} from '@ridrs/contracts';
 import {
-  type AthleteProfile,
-  type CompletedWorkout,
-  type LibraryWorkout,
+  hillyRoute,
   listedOffers,
   offlineRoutes,
-  type RideWorld,
-  type RouteOffer,
-  type Workout,
-} from '@ridrs/contracts';
-import { hillyRoute, type RouteEstimate, routeEstimator } from '@ridrs/ride';
+  type RouteEstimate,
+  routeEstimator,
+} from '@ridrs/ride';
 import { chartWorkout, workoutMetrics } from '@ridrs/workout';
 import { searchNames } from '../catalogue.ts';
 import { en, type Messages } from './i18n/en.ts';

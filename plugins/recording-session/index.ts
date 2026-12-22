@@ -6,19 +6,18 @@ import {
   activityInterruptedEvent,
   activityStartRequestedEvent,
   activityStateChangedEvent,
+  athleteProfileChangedEvent,
   configSnapshotCapability,
   type DeviceConnectionChangedPayload,
   type Diagnostic,
   definePlugin,
   deviceConnectionChangedEvent,
-  athleteProfileChangedEvent,
-  equipmentBicycleChangedEvent,
   type EventEnvelope,
+  equipmentBicycleChangedEvent,
   type HostDescription,
   type PhysicsState,
   type PluginContext,
   physicsStateEvent,
-  storageAppFilesCapability,
   type RecordingRide,
   recordingDeleteService,
   recordingFinishService,
@@ -30,6 +29,7 @@ import {
   rideScreenshotDeleteService,
   rideScreenshotReadService,
   rideScreenshotsService,
+  storageAppFilesCapability,
 } from '@ridrs/contracts';
 import {
   buildConfigSnapshot,
@@ -42,19 +42,19 @@ import {
   lastRecordTime,
   OPEN_RECORDING_EXTENSION,
   openRecordingPath,
+  parseRideName,
   RECORDINGS_DIRECTORY,
   type Recording,
   RecordingWriter,
   readRecording,
-  parseRideName,
   recordingName,
-  toBase64,
+  recoverRecording,
   ridePath,
   rideScreenshotsOf,
-  summaryOfText,
-  recoverRecording,
   type SerializedEnvelope,
   serializeEnvelope,
+  summaryOfText,
+  toBase64,
 } from '@ridrs/recording';
 
 export const RECORDING_DEFAULTS = Object.freeze({
@@ -144,8 +144,9 @@ function prune(recorder: Recorder, from: number): void {
       break;
     }
     if (item.envelope.type === deviceConnectionChangedEvent.id) {
-      const payload = (JSON.parse(item.envelope.json) as { payload: DeviceConnectionChangedPayload })
-        .payload;
+      const payload = (
+        JSON.parse(item.envelope.json) as { payload: DeviceConnectionChangedPayload }
+      ).payload;
       recorder.connections.set(payload.deviceId, item);
     } else if (item.envelope.type === equipmentBicycleChangedEvent.id) {
       recorder.bicycle = item;
@@ -408,15 +409,19 @@ async function sealOrphan(
  * recording must all run, each in its recorded version; different code could compute a different
  * state. Input-side plugins may differ (ADR 0057).
  */
-function whyNotContinuable(journal: CommittedJournal, current: HostDescription): string | undefined {
+function whyNotContinuable(
+  journal: CommittedJournal,
+  current: HostDescription,
+): string | undefined {
   if (!journal.ride) {
     return 'no-ride';
   }
   if (!journal.recording.header.runId) {
     return 'no-run-id';
   }
-  const recorded = ((journal.recording.snapshot.host as unknown as HostDescription).plugins ?? [])
-    .filter((p) => p.state === 'started' && !p.types.some((t) => INPUT_SIDE_TYPES.has(t)));
+  const recorded = (
+    (journal.recording.snapshot.host as unknown as HostDescription).plugins ?? []
+  ).filter((p) => p.state === 'started' && !p.types.some((t) => INPUT_SIDE_TYPES.has(t)));
   // At start-up the plugins after this one are still starting: present and not failed counts.
   const now = new Map(
     current.plugins
@@ -486,7 +491,11 @@ async function recoverOrphans(ctx: PluginContext, recorder: Recorder): Promise<v
  * The rider deletes a saved ride (`recording.delete`). Only the completed recording of that
  * session is removed: nothing else in the app files may go with it. Rejects with the reason.
  */
-async function deleteRecording(ctx: PluginContext, recorder: Recorder, sessionId: string): Promise<void> {
+async function deleteRecording(
+  ctx: PluginContext,
+  recorder: Recorder,
+  sessionId: string,
+): Promise<void> {
   const ride = ctx.state.get(recordingRideState, sessionId);
   const file = ride?.file;
   const completed =
@@ -500,7 +509,10 @@ async function deleteRecording(ctx: PluginContext, recorder: Recorder, sessionId
   try {
     await recorder.storage.remove(file);
   } catch (error) {
-    ctx.logger.warn({ file, error: reason(error) }, 'recording: the recording could not be deleted');
+    ctx.logger.warn(
+      { file, error: reason(error) },
+      'recording: the recording could not be deleted',
+    );
     throw new Error(`The recording of ride ${sessionId} could not be deleted: ${reason(error)}`);
   }
   setRide(ctx, { ...ride, state: 'deleted' });
@@ -540,7 +552,11 @@ async function renameRecording(
 }
 
 /** The rider finishes the interrupted ride on offer (`recording.finish`): it is completed as `recovered`. */
-async function finishOffered(ctx: PluginContext, recorder: Recorder, sessionId: string): Promise<void> {
+async function finishOffered(
+  ctx: PluginContext,
+  recorder: Recorder,
+  sessionId: string,
+): Promise<void> {
   const offered = recorder.offered;
   if (offered?.sessionId !== sessionId) {
     return;
@@ -622,8 +638,14 @@ function record(ctx: PluginContext, recorder: Recorder, ride: Ride, envelope: Ev
       ride.distance = state.distance;
     }
   }
-  const state = envelope.type === activityStateChangedEvent.id && (envelope.payload as ActivityState);
-  if (state && state.state === 'finished' && state.sessionId === ride.sessionId && !ride.finishing) {
+  const state =
+    envelope.type === activityStateChangedEvent.id && (envelope.payload as ActivityState);
+  if (
+    state &&
+    state.state === 'finished' &&
+    state.sessionId === ride.sessionId &&
+    !ride.finishing
+  ) {
     ride.finishing = true;
     ride.endedAt = state.endedAt;
     // Events published while the bus delivers `finished` (the final physics state) still belong
@@ -734,7 +756,12 @@ export default definePlugin({
     );
     ctx.services.provide(rideScreenshotsService, async ({ startedAt }) => {
       const entries = await recorder.storage.list(RECORDINGS_DIRECTORY);
-      return { files: rideScreenshotsOf(startedAt, entries.map((entry) => entry.path)) };
+      return {
+        files: rideScreenshotsOf(
+          startedAt,
+          entries.map((entry) => entry.path),
+        ),
+      };
     });
     ctx.services.provide(rideScreenshotReadService, async ({ file }) => {
       if (!isRidePicturePath(file)) {

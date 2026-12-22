@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { ControllerButton } from '@ridrs/contracts';
 import { BinaryReader, WireType } from '@bufbuild/protobuf/wire';
+import type { ControllerButton } from '@ridrs/contracts';
 
 /** ASCII "RideOn": written to the control point, it makes the controller send its buttons. */
 export const RIDE_ON = new Uint8Array([0x52, 0x69, 0x64, 0x65, 0x4f, 0x6e]);

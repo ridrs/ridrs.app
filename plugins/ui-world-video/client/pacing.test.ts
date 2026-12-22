@@ -4,7 +4,13 @@ import { describe, expect, it } from 'vitest';
 import { FramePacing } from './pacing.ts';
 
 /** Render frames every `interval` ms from `start`, the video following the rider at 1×. */
-function ride(pacing: FramePacing, start: number, frames: number, interval: number, picture = (t: number) => t) {
+function ride(
+  pacing: FramePacing,
+  start: number,
+  frames: number,
+  interval: number,
+  picture = (t: number) => t,
+) {
   for (let i = 0; i < frames; i += 1) {
     const time = start + i * interval;
     const wanted = time / 1000;

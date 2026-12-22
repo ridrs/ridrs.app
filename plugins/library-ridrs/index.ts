@@ -41,7 +41,12 @@ export default definePlugin({
         status: 'ready',
         writable: store !== undefined,
         fetchedAt: ctx.clock.now(),
-        data: { workouts: [...builtIn.map(({ workout, template }) => libraryWorkout(workout, template)), ...own] },
+        data: {
+          workouts: [
+            ...builtIn.map(({ workout, template }) => libraryWorkout(workout, template)),
+            ...own,
+          ],
+        },
       });
     };
 
@@ -54,7 +59,10 @@ export default definePlugin({
       if (builtInIds.has(workout.id)) return { ok: false as const, reason: 'read-only' as const };
       const problems = validateWorkout(workout);
       if (problems.length > 0) {
-        throw new RidrsError('invalid-request', problems.map((problem) => problem.message).join('; '));
+        throw new RidrsError(
+          'invalid-request',
+          problems.map((problem) => problem.message).join('; '),
+        );
       }
       await store.save(workout, original);
       publish();

@@ -2,9 +2,7 @@
   "id": "ui-widget-music",
   "name": "Tabata Song",
   "version": "0.1.0",
-  "types": [
-    "ui"
-  ],
+  "types": ["ui"],
   "provides": [],
   "requires": [],
   "entry": "index.ts",
@@ -25,15 +23,9 @@
         "workout.finished",
         "workout.halt-changed"
       ],
-      "publish": [
-        "ui.music-observed"
-      ]
+      "publish": ["ui.music-observed"]
     },
-    "state": [
-      "music.song"
-    ],
-    "calls": [
-      "music.song-timing"
-    ]
+    "state": ["music.song"],
+    "calls": ["music.song-timing"]
   }
 }

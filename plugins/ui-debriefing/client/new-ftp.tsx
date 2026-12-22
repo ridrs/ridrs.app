@@ -66,8 +66,14 @@ export function NewFtpView({
 
   const gain = rideFtp === undefined ? undefined : candidate.ftp - rideFtp;
   const percent = rideFtp === undefined || gain === undefined ? undefined : (gain / rideFtp) * 100;
-  const one = new Intl.NumberFormat(text.locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-  const two = new Intl.NumberFormat(text.locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const one = new Intl.NumberFormat(text.locale, {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
+  const two = new Intl.NumberFormat(text.locale, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
   const line =
     percent === undefined
       ? text.newFtpFirst
@@ -137,7 +143,13 @@ export function NewFtpView({
       </p>
       {state === 'refused' ? <p className="nf-note">{text.newFtpRefused}</p> : null}
       <div className="nf-actions">
-        <Button ref={adopt} variant="primary" size="lg" disabled={state === 'adopting'} onClick={onAdopt}>
+        <Button
+          ref={adopt}
+          variant="primary"
+          size="lg"
+          disabled={state === 'adopting'}
+          onClick={onAdopt}
+        >
           {text.newFtpAdopt}
         </Button>
         <Button size="lg" onClick={onDone}>

@@ -9,9 +9,7 @@
   "license": "CC-BY-SA-4.0",
   "category": "Low cadence",
   "focus": "sweet-spot",
-  "tags": [
-    "low-cadence"
-  ],
+  "tags": ["low-cadence"],
   "recovery": 2,
   "duration": {
     "range": "45m..2h15m",
@@ -99,12 +97,7 @@
       "stretch": "5m..12m",
       "progression": {
         "per": "rep",
-        "power": [
-          "88%",
-          "90%",
-          "92%",
-          "94%"
-        ]
+        "power": ["88%", "90%", "92%", "94%"]
       },
       "adjust": {
         "up": "3%",

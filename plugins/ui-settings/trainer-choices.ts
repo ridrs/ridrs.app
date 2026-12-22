@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import type { PluginContext } from '@ridrs/contracts';
 import {
   DEFAULT_TRAINER_SHIFTING,
   TRAINER_CATCH_UP_KEY,
@@ -23,7 +24,6 @@ import {
   trainerShiftingState,
 } from '@ridrs/contracts';
 import { z } from 'zod';
-import type { PluginContext } from '@ridrs/contracts';
 
 /** Who shifts the virtual gears (ADR 0134): ridrs over FTMS, or the trainer over the Zwift protocol. */
 const shiftingDocument = {

@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { type RouteDownload, type RouteOffer, type RoutePictures, videoWorld } from '@ridrs/contracts';
+import {
+  ROUTE_LANDSCAPE,
+  type RouteDownload,
+  type RouteOffer,
+  type RoutePictures,
+  videoWorld,
+} from '@ridrs/contracts';
 import type { CatalogRoute, CatalogTrack, RideCatalog } from './catalog.ts';
 
 type Availability = RouteOffer['availability'];
@@ -31,14 +37,17 @@ export const formerFolder = (route: CatalogRoute) =>
 const isPicture = (path: string) => /\.(jpe?g|png)$/i.test(path);
 
 /** A route's picture in full size: the overlay's picture, else its small one. */
-const pictureOf = (route: CatalogRoute) => route.overlay.find((file) => isPicture(file.path))?.url ?? route.tile;
+const pictureOf = (route: CatalogRoute) =>
+  route.overlay.find((file) => isPicture(file.path))?.url ?? route.tile;
 
 /**
  * A route's pictures and which of them AI made (ADR 0133): the AI-made ones go behind the next ride
  * and on the card. The details, which show a picture larger, take an AI-made one only where the
  * route has no other.
  */
-function picturesOf(route: CatalogRoute): Pick<RouteOffer, 'hero' | 'tile' | 'thumbnail' | 'generated'> {
+function picturesOf(
+  route: CatalogRoute,
+): Pick<RouteOffer, 'hero' | 'tile' | 'thumbnail' | 'generated'> {
   const { hero, tile: aiTile } = route.generated ?? {};
   const own = pictureOf(route);
   const tile = aiTile ?? route.tile;
@@ -64,7 +73,8 @@ export function withPictures(offer: RouteOffer, pictures: RoutePictures): RouteO
   if (pictures.thumbnail === undefined && pictures.tile === undefined) return offer;
   const { generated, ...rest } = offer;
   // A picture AI made gives way even where the folder has none in its size, such as no small one.
-  for (const which of ['tile', 'thumbnail'] as const) if (generated?.includes(which)) delete rest[which];
+  for (const which of ['tile', 'thumbnail'] as const)
+    if (generated?.includes(which)) delete rest[which];
   return { ...rest, ...pictures, ...(generated?.includes('hero') ? { generated: ['hero'] } : {}) };
 }
 
@@ -112,7 +122,12 @@ function videoDownloads(catalog: RideCatalog): RouteDownload[] {
       size,
       details: {
         ...download,
-        overlay: route.overlay.map(({ path, size: bytes, sha256, url }) => ({ path, size: bytes, sha256, url })),
+        overlay: route.overlay.map(({ path, size: bytes, sha256, url }) => ({
+          path,
+          size: bytes,
+          sha256,
+          url,
+        })),
       },
       ...(former ? { former } : {}),
     };
@@ -139,7 +154,9 @@ export function catalogOffers(
       title: route.title,
       distance: road?.distance ?? route.distance,
       ascent: road?.ascent ?? route.ascent,
-      ...(road ? { videos: { count: 1, share: 1 - road.missing / road.distance, offers: [id] } } : {}),
+      ...(road
+        ? { videos: { count: 1, share: 1 - road.missing / road.distance, offers: [id] } }
+        : {}),
       duration: route.duration,
       sparkline: [...route.sparkline],
       ...picturesOf(route),
@@ -147,7 +164,9 @@ export function catalogOffers(
       ...(route.climbNames === 'openstreetmap' ? { climbNames: route.climbNames } : {}),
       tags: { country: countryName(route.country), level: route.level, tour: route.tour },
       ...(source && author
-        ? { credits: { author, source: source.name, url: route.page, license: source.license.name } }
+        ? {
+            credits: { author, source: source.name, url: route.page, license: source.license.name },
+          }
         : {}),
       availability: availability(id) ?? { state: 'fetchable', size: route.download.size },
       world: videoWorld(id),
@@ -156,19 +175,21 @@ export function catalogOffers(
   });
 }
 
-/** The landscape that rides a route by its GPX: `ui-world-route` (ADR 0153, ADR 0154). */
-export const ROUTE_LANDSCAPE = 'ui-world-route/landscape';
-
 /**
  * The offers of the videos along a track (ADR 0155), each once, in the order they come along it:
  * each a video route of the catalog, `video-source-scenic/<video>`.
  */
 export function trackVideos(track: CatalogTrack): string[] {
-  return [...new Set(track.segments.flatMap((segment) => (segment.video ? [offerId({ id: segment.video })] : [])))];
+  return [
+    ...new Set(
+      track.segments.flatMap((segment) => (segment.video ? [offerId({ id: segment.video })] : [])),
+    ),
+  ];
 }
 
 /** Bytes a track's download takes: its GPX and its terrain (ADR 0163). */
-const trackSize = (track: CatalogTrack) => track.download.size + (track.download.terrain?.size ?? 0);
+const trackSize = (track: CatalogTrack) =>
+  track.download.size + (track.download.terrain?.size ?? 0);
 
 /** A track's credits: its GPX's, then its terrain's sources (ADR 0163). */
 const trackCredits = (track: CatalogTrack) =>

@@ -16,7 +16,9 @@ it('a reload cannot reuse a running interpolation id', async () => {
     await plugin.initialize?.({ capabilities: { provide } } as unknown as PluginContext);
     const video = provide.mock.calls[0]?.[1];
     if (!video) throw new Error('Missing video.interpolate provider');
-    await expect(video.interpolate(request, () => {}, AbortSignal.abort())).rejects.toMatchObject({ name: 'AbortError' });
+    await expect(video.interpolate(request, () => {}, AbortSignal.abort())).rejects.toMatchObject({
+      name: 'AbortError',
+    });
     await video.interpolate(request, () => {}, new AbortController().signal);
   }
   const ids = vi.mocked(invoke).mock.calls.map(([, args]) => (args as { id: string }).id);

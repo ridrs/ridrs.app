@@ -27,7 +27,10 @@ describe('the aerodynamics plugin', () => {
   function dragWith(airDensity: number, speed = 10): number {
     let provided: Provided | undefined;
     const parameters: Record<string, unknown> = {
-      'physics.rider': { mass: { value: 75, origin: 'default' }, cdA: { value: 0.32, origin: 'default' } },
+      'physics.rider': {
+        mass: { value: 75, origin: 'default' },
+        cdA: { value: 0.32, origin: 'default' },
+      },
       'physics.environment': { airDensity: { value: airDensity, origin: 'default' } },
     };
     const ctx = {
@@ -41,7 +44,12 @@ describe('the aerodynamics plugin', () => {
     };
     plugin.initialize?.(ctx as never);
     assert(provided);
-    return provided.force({ at: 0, speed, mass: 85, road: { gradient: 0, surface: 'asphalt', origin: 'default' } });
+    return provided.force({
+      at: 0,
+      speed,
+      mass: 85,
+      road: { gradient: 0, surface: 'asphalt', origin: 'default' },
+    });
   }
 
   it('uses the air density of the environment', () => {

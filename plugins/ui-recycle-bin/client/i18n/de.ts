@@ -8,9 +8,11 @@ export const de: Messages = {
   items: (count: number) => (count === 1 ? '1 Eintrag' : `${count} Einträge`),
   dropToRemove: 'Zum Entfernen hier ablegen',
   dropToDeleteRide: 'Zum Löschen der Fahrt hier ablegen',
-  intro: 'Was du in den Papierkorb ziehst, ist überall ausgeblendet. Gelöscht wird es erst, wenn du es hier löschst.',
+  intro:
+    'Was du in den Papierkorb ziehst, ist überall ausgeblendet. Gelöscht wird es erst, wenn du es hier löschst.',
   empty: 'Der Papierkorb ist leer.',
-  emptyHint: 'Zieh ein geplantes Workout oder eine gefahrene Fahrt auf den Papierkorb im Menü, um es zu entfernen.',
+  emptyHint:
+    'Zieh ein geplantes Workout oder eine gefahrene Fahrt auf den Papierkorb im Menü, um es zu entfernen.',
   planned: 'Geplante Workouts',
   done: 'Gefahrene Fahrten',
   binnedOn: (date: string) => `Im Papierkorb seit ${date}`,

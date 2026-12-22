@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import type { PluginContext } from '@ridrs/contracts';
 import {
+  type AthleteProfile,
   athleteProfileChangedEvent,
   type DataSource,
-  type AthleteProfile,
   type RideAthlete,
 } from '@ridrs/contracts';
-import type { PluginContext } from '@ridrs/contracts';
 
 /** What a ride uses of a source's profile: the values that change the ride, never the name. */
 export function rideAthleteOf(source: DataSource<AthleteProfile>): RideAthlete {

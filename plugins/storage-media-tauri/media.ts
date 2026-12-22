@@ -26,7 +26,9 @@ export function createTauriMediaFiles(root: string): MediaFiles {
   return {
     exists: (path) => invoke<boolean>('media_exists', { path: assertAppFilePath(path) }),
     async read(path) {
-      return new Uint8Array(await invoke<ArrayBuffer>('media_read', { path: assertAppFilePath(path) }));
+      return new Uint8Array(
+        await invoke<ArrayBuffer>('media_read', { path: assertAppFilePath(path) }),
+      );
     },
     async write(path, bytes) {
       await invoke('media_write', { path: assertAppFilePath(path), bytes: [...bytes] });
@@ -39,11 +41,14 @@ export function createTauriMediaFiles(root: string): MediaFiles {
     },
     location,
     url: (path) => convertFileSrc(assertAppFilePath(path), SCHEME),
-    entries: (folder) => invoke<MediaEntry[]>('media_entries', { folder: assertAppFilePath(folder) }),
+    entries: (folder) =>
+      invoke<MediaEntry[]>('media_entries', { folder: assertAppFilePath(folder) }),
     async cachedStream(path) {
       const checked = assertAppFilePath(path);
       const size = await invoke<number | null>('media_stream_cached', { path: checked });
-      return size ? { size, close: () => invoke<void>('media_stream_close', { path: checked }) } : undefined;
+      return size
+        ? { size, close: () => invoke<void>('media_stream_close', { path: checked }) }
+        : undefined;
     },
     async saveStream(path, progress, signal) {
       signal.throwIfAborted();
@@ -69,7 +74,8 @@ export function createTauriMediaFiles(root: string): MediaFiles {
           // Older downloaders compare the result directly with playback cost. Zero would reject a warm stream.
           return rate === 0 ? Number.POSITIVE_INFINITY : rate;
         },
-        renew: (next: MediaStreamSource) => invoke<void>('media_stream_renew', { path: checked, source: next }),
+        renew: (next: MediaStreamSource) =>
+          invoke<void>('media_stream_renew', { path: checked, source: next }),
         state: () => invoke<MediaStreamState>('media_stream_state', { path: checked }),
         close: () => invoke<void>('media_stream_close', { path: checked }),
       };

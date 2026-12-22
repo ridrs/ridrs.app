@@ -103,7 +103,8 @@ describe('distanceCorner', () => {
   const W = 344;
   const H = 76;
   const label = { width: 136, height: 22, inset: { x: 12, y: 7 } };
-  const corner = (elevations: number[]) => distanceCorner(profileOf(elevations, 2000, W, H).line, W, H, label);
+  const corner = (elevations: number[]) =>
+    distanceCorner(profileOf(elevations, 2000, W, H).line, W, H, label);
 
   it('takes the top left on a climb, where the profile is low', () => {
     expect(corner([100, 105, 115, 130, 145])).toBe('top-left');
@@ -214,7 +215,9 @@ describe('locateOnTrack and trackOffset', () => {
   it('keeps the offset of the track to the odometer from the last place found', () => {
     const offset = trackOffset(CUT, { distance: 556, latitude: 46.021, longitude: 7.0 }, 0);
     expect(offset).toBeCloseTo((CUT[3]?.distance ?? 0) - 445, 0);
-    expect(trackOffset(CUT, { distance: 600, latitude: 46.001, longitude: 7.01 }, offset)).toBe(offset);
+    expect(trackOffset(CUT, { distance: 600, latitude: 46.001, longitude: 7.01 }, offset)).toBe(
+      offset,
+    );
   });
 });
 
@@ -303,7 +306,8 @@ describe('route camera', () => {
     expect(cameraBearing(corner, bend + 20)).toBeCloseTo(90);
     expect(cameraBearing(corner, 500)).toBeCloseTo(90);
     for (let i = -200; i < 200; i += 1) {
-      const delta = cameraBearing(corner, bend + (i + 1) / 10) - cameraBearing(corner, bend + i / 10);
+      const delta =
+        cameraBearing(corner, bend + (i + 1) / 10) - cameraBearing(corner, bend + i / 10);
       expect(delta).toBeGreaterThanOrEqual(0);
       expect(delta).toBeLessThan(0.35);
     }
@@ -318,11 +322,13 @@ describe('route camera', () => {
     const apex = north[1]?.distance ?? 0;
     expect(cameraBearing(north, apex - 1)).toBeGreaterThan(359);
     expect(cameraBearing(north, apex + 1)).toBeLessThan(1);
-    const back = measureTrack([corner[0]!, corner[1]!, corner[0]!]);
+    if (!corner[0] || !corner[1]) throw new Error('Missing corner');
+    const back = measureTrack([corner[0], corner[1], corner[0]]);
     expect(cameraBearing(back, bend - 20)).toBe(0);
     expect(cameraBearing(back, bend)).toBeCloseTo(270);
     expect(cameraBearing(back, bend + 20)).toBeCloseTo(180);
-    const returning = riderAt(back, bend + 4)!;
+    const returning = riderAt(back, bend + 4);
+    if (!returning) throw new Error('No returning rider');
     expect(locateOnTrack(back, returning, bend + 4)).toBeCloseTo(bend + 4);
   });
 });

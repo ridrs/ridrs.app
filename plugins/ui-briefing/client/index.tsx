@@ -1,20 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {
-  cardPicture,
-  activityStartRequestedEvent,
   type AthleteProfile,
+  activityStartRequestedEvent,
   athleteProfileState,
   type Bicycle,
   type DataSource,
   type DataSourceChoice,
-  dataSourceState,
   type DeviceStatus,
+  dataSourceState,
   deviceStatusState,
   equipmentBicycleChangedEvent,
-  listedOffers,
-  offlineRoutes,
-  routeStreamInfo,
   mergeDeviceStatuses,
   type RideBriefing,
   type RideWorkout,
@@ -23,24 +19,45 @@ import {
   rideBriefingSetService,
   rideBriefingState,
   routeFetchService,
-  type StreamStart,
-  streamStart,
-  streamStartState,
   routeOfferState,
   routeProfileCapability,
   type StateDefinition,
   trainingCalendarState,
   trainingLibraryState,
+  trashItemState,
   type UiCapabilityInput,
   type Workout,
-  workoutChartCapability,
-  trashItemState,
   withoutBinned,
+  workoutChartCapability,
 } from '@ridrs/contracts';
+import { cardPicture } from '@ridrs/presentation';
+import {
+  listedOffers,
+  offlineRoutes,
+  routeStreamInfo,
+  type StreamStart,
+  streamStart,
+  streamStartState,
+} from '@ridrs/ride';
 import { Button, buttonClass, DialogHeader, DurationStepper } from '@ridrs/ui-preview';
 import { localizeNumber, type UiComponent, type UiContext } from '@ridrs/ui-sdk';
 import { streamNotice, useLanguage, useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
-import { templateLengths, type WorkoutAthlete, type WorkoutMetrics, workoutMetrics } from '@ridrs/workout';
+import {
+  durationText,
+  routeDownload,
+  type SelectionItem,
+  SelectionView,
+  TrainingPreview,
+  usefulFilters,
+  workoutDetails,
+  workoutFilters,
+} from '@ridrs/ui-selection';
+import {
+  templateLengths,
+  type WorkoutAthlete,
+  type WorkoutMetrics,
+  workoutMetrics,
+} from '@ridrs/workout';
 import { type MouseEvent, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
@@ -58,15 +75,12 @@ import {
   resolveForRide,
   startingAnswers,
   stillLoading,
-  type World,
   type WorkoutPick,
+  type World,
   workoutOptions,
 } from './choice.ts';
 import { type Messages, messages } from './i18n/index.ts';
 import { Icon } from './icons.tsx';
-import {
-  routeDownload, durationText, TrainingPreview, usefulFilters, workoutDetails, workoutFilters, type SelectionItem, SelectionView,
-} from '@ridrs/ui-selection';
 import { useReadiedVideos } from './ready-videos.ts';
 import { BriefingStyles } from './theme.tsx';
 
@@ -91,7 +105,10 @@ function qualityName(option: RouteDownloadOption): string {
   ].join(' · ');
 }
 
-function useWatched<T>(ctx: UiContext, topic: StateDefinition<T>): ReadonlyMap<string, T> | undefined {
+function useWatched<T>(
+  ctx: UiContext,
+  topic: StateDefinition<T>,
+): ReadonlyMap<string, T> | undefined {
   const [entries, setEntries] = useState<ReadonlyMap<string, T>>();
   useEffect(() => ctx.state.watch(topic, (view) => setEntries(view.entries)), [ctx, topic]);
   return entries;
@@ -110,7 +127,9 @@ function localDate(now: number): string {
 /** A pick as the key of its item; the key of no pick is `undefined`. */
 function pickKey(pick: WorkoutPick | undefined): string | undefined {
   if (!pick || pick.kind === 'none' || pick.kind === 'recorded') return pick?.kind;
-  return pick.kind === 'library' ? `library/${pick.from}/${pick.workoutId}` : `planned/${pick.from}/${pick.id}`;
+  return pick.kind === 'library'
+    ? `library/${pick.from}/${pick.workoutId}`
+    : `planned/${pick.from}/${pick.id}`;
 }
 
 /** The key of riding without a route; every other route's key is its offer id, which has a slash. */
@@ -134,17 +153,40 @@ function ChartPreview({
   readonly athlete: WorkoutAthlete;
   readonly fallback?: string;
 }) {
-  const input = useMemo<ChartInput>(() => ({ workout, athlete, variant: 'micro' }), [workout, athlete]);
-  return <TrainingPreview ctx={ctx} capability={workoutChartCapability} input={input}
-    className="br-chart" testId="briefing-workout-chart"
-    fallback={fallback && <p className="br-hint" data-testid="briefing-workout-chart-fallback">{fallback}</p>} />;
+  const input = useMemo<ChartInput>(
+    () => ({ workout, athlete, variant: 'micro' }),
+    [workout, athlete],
+  );
+  return (
+    <TrainingPreview
+      ctx={ctx}
+      capability={workoutChartCapability}
+      input={input}
+      className="br-chart"
+      testId="briefing-workout-chart"
+      fallback={
+        fallback && (
+          <p className="br-hint" data-testid="briefing-workout-chart-fallback">
+            {fallback}
+          </p>
+        )
+      }
+    />
+  );
 }
 
 /** The route's profile through `ui.route-profile` (ADR 0083), variant `panel`; without a provider, nothing. */
 function RoutePreview({ ctx, offer }: { readonly ctx: UiContext; readonly offer: RouteOffer }) {
   const input = useMemo(() => ({ route: offer.id, variant: 'panel' as const }), [offer.id]);
-  return <TrainingPreview ctx={ctx} capability={routeProfileCapability} input={input}
-    className="br-profile" testId="briefing-route-profile" />;
+  return (
+    <TrainingPreview
+      ctx={ctx}
+      capability={routeProfileCapability}
+      input={input}
+      className="br-profile"
+      testId="briefing-route-profile"
+    />
+  );
 }
 
 const kilometres = (metres: number, language: 'en' | 'de') =>
@@ -169,7 +211,11 @@ function Summary({
   // Four levels on five dots: an easy ride already shows two.
   const dots = difficulty ? DIFFICULTIES.indexOf(difficulty) + 2 : 0;
   return (
-    <section className="br-summary" aria-label={text.summary} data-testid="briefing-summary-section">
+    <section
+      className="br-summary"
+      aria-label={text.summary}
+      data-testid="briefing-summary-section"
+    >
       <dl data-testid="briefing-summary">
         <div>
           <Icon name="clock" />
@@ -245,7 +291,8 @@ function ChangeButton({
  */
 function useWholeDoubleClicks() {
   const first = useRef<Element | null>(null);
-  const controlOf = ({ target }: MouseEvent) => (target instanceof Element ? target.closest('button') : null);
+  const controlOf = ({ target }: MouseEvent) =>
+    target instanceof Element ? target.closest('button') : null;
   const guard = (event: MouseEvent) => {
     if (controlOf(event) === first.current) return;
     event.preventDefault();
@@ -284,7 +331,9 @@ function Loaded({
   const text = useMessages(ctx, messages);
   const language = useLanguage(ctx);
   const root = useRef<HTMLElement>(null);
-  const [{ answers: first, fixed: fixedFirst }] = useState(() => startingAnswers(last, fixedAtOpen));
+  const [{ answers: first, fixed: fixedFirst }] = useState(() =>
+    startingAnswers(last, fixedAtOpen),
+  );
   const [answers, setAnswers] = useState<Answers>(first);
   const [fixed, setFixed] = useState<Fixed>(fixedFirst);
   const [editing, setEditing] = useState<'route' | 'workout'>();
@@ -304,8 +353,12 @@ function Loaded({
   // Only what was asked for this route: another one has qualities of its own.
   const asked = quality && quality.key === offer?.id ? quality : undefined;
   const qualities = asked?.phase === 'choosing' ? asked.options : undefined;
-  const found: Found = useMemo(() => findWorkout(answers.workout, libraries, calendars), [answers.workout, libraries, calendars]);
-  const loadingWorkout = found.state === 'missing' && stillLoading(answers.workout, libraries, calendars);
+  const found: Found = useMemo(
+    () => findWorkout(answers.workout, libraries, calendars),
+    [answers.workout, libraries, calendars],
+  );
+  const loadingWorkout =
+    found.state === 'missing' && stillLoading(answers.workout, libraries, calendars);
   const routeMissing = !!answers.world && !offer;
   const workoutMissing = found.state === 'missing' && !loadingWorkout;
   // What the dialog selects now, in place of its panels: what the rider changes, else what is still
@@ -320,7 +373,10 @@ function Loaded({
     [libraries, calendars, bin],
   );
   const offline = useMemo(() => offlineRoutes(offers), [offers]);
-  const sortedOffers = useMemo(() => listedOffers(offers).sort((a, b) => a.title.localeCompare(b.title)), [offers]);
+  const sortedOffers = useMemo(
+    () => listedOffers(offers).sort((a, b) => a.title.localeCompare(b.title)),
+    [offers],
+  );
 
   const metrics = useMemo(
     () => (found.state === 'found' ? workoutMetrics(found.ride.workout, athlete) : undefined),
@@ -331,18 +387,25 @@ function Loaded({
   const lengths = useMemo(() => {
     const pick = answers.workout;
     if (pick?.kind !== 'library') return undefined;
-    const entry = libraries.get(pick.from)?.data?.workouts.find((each) => each.id === pick.workoutId);
+    const entry = libraries
+      .get(pick.from)
+      ?.data?.workouts.find((each) => each.id === pick.workoutId);
     return templateLengths(entry?.template);
   }, [answers.workout, libraries]);
-  const length = found.state === 'found' ? (found.ride.library?.durationSeconds ?? lengths?.usual) : undefined;
+  const length =
+    found.state === 'found' ? (found.ride.library?.durationSeconds ?? lengths?.usual) : undefined;
   const chooseLength = (durationSeconds: number) => {
-    setAnswers((a) => (a.workout?.kind === 'library' ? { ...a, workout: { ...a.workout, durationSeconds } } : a));
+    setAnswers((a) =>
+      a.workout?.kind === 'library' ? { ...a, workout: { ...a.workout, durationSeconds } } : a,
+    );
     setProblem(undefined);
   };
 
   // Where the focus goes after the next render: the first open choice, the start, or back to the
   // control whose choice was just made (the one that opened it vanished).
-  const focusNext = useRef<string | undefined>(routeOpen ? 'pick-route' : workoutOpen ? 'pick-workout' : 'start');
+  const focusNext = useRef<string | undefined>(
+    routeOpen ? 'pick-route' : workoutOpen ? 'pick-workout' : 'start',
+  );
   useEffect(() => {
     const target = focusNext.current;
     if (!target) return;
@@ -351,8 +414,9 @@ function Loaded({
     const element =
       target === 'start' || target.startsWith('change-')
         ? section?.querySelector<HTMLElement>(`[data-focus="${target}"]:not(:disabled)`)
-        : (section?.querySelector<HTMLElement>(`[data-picker="${target.slice(5)}"] [aria-pressed="true"]`) ??
-          section?.querySelector<HTMLElement>(`[data-picker="${target.slice(5)}"] button`));
+        : (section?.querySelector<HTMLElement>(
+            `[data-picker="${target.slice(5)}"] [aria-pressed="true"]`,
+          ) ?? section?.querySelector<HTMLElement>(`[data-picker="${target.slice(5)}"] button`));
     // The start can be disabled (the route is not here yet): then the control that led to it.
     (element ?? section?.querySelector<HTMLElement>('[data-focus^="change-"]'))?.focus();
   });
@@ -360,7 +424,9 @@ function Loaded({
   const clearFixed = () => {
     ctx
       .call(rideBriefingSetService, { key: 'fixed', briefing: {} })
-      .catch((error: unknown) => ctx.logger.warn('The briefing could not forget what was fixed', error));
+      .catch((error: unknown) =>
+        ctx.logger.warn('The briefing could not forget what was fixed', error),
+      );
   };
   const leave = () => {
     flow.cancel();
@@ -449,7 +515,9 @@ function Loaded({
   const routeCredits = useMemo(
     () => [
       ...new Set(
-        offers.flatMap(({ credits }) => (credits ? [text.credits(credits.author, credits.source, credits.license)] : [])),
+        offers.flatMap(({ credits }) =>
+          credits ? [text.credits(credits.author, credits.source, credits.license)] : [],
+        ),
       ),
       ...(offers.some((each) => cardPicture(each).generated) ? [text.aiExplained] : []),
     ],
@@ -462,7 +530,9 @@ function Loaded({
   };
   const confirmWorkout = (key: string) => {
     if (key === 'none') return pickWorkout({ kind: 'none' });
-    const picked = [...options.planned, ...options.library].find(({ pick }) => pickKey(pick) === key);
+    const picked = [...options.planned, ...options.library].find(
+      ({ pick }) => pickKey(pick) === key,
+    );
     if (picked) pickWorkout(picked.pick);
   };
 
@@ -487,8 +557,13 @@ function Loaded({
     const world = offer?.world ?? answers.world;
     const choice = world && { landscape: world.landscape, route: world.route };
     ctx
-      .call(rideBriefingSetService, { key: 'last', briefing: rememberedChoice(choice, found, bicycle?.name) })
-      .catch((error: unknown) => ctx.logger.warn('The briefing could not remember the choice', error));
+      .call(rideBriefingSetService, {
+        key: 'last',
+        briefing: rememberedChoice(choice, found, bicycle?.name),
+      })
+      .catch((error: unknown) =>
+        ctx.logger.warn('The briefing could not remember the choice', error),
+      );
     clearFixed();
     ctx.events.publish(activityStartRequestedEvent, {
       ...(world ? { world } : {}),
@@ -497,7 +572,8 @@ function Loaded({
   };
 
   const trainer = devices.find((device) => device.kind === 'trainer');
-  const downloadable = offer && (offer.availability.state === 'fetchable' || offer.availability.state === 'failed');
+  const downloadable =
+    offer && (offer.availability.state === 'fetchable' || offer.availability.state === 'failed');
   const recommended = qualities?.find((option) => option.recommended) ?? qualities?.[0];
   const failed = (error: unknown) => ctx.logger.warn('The route could not be downloaded', error);
   const download = (key: string) => flow.start(key).catch(failed);
@@ -505,18 +581,26 @@ function Loaded({
   // A route ridden by its GPX: how many of its videos are on the device (ADR 0155). A stretch
   // whose video is missing is ridden on the road in 3D.
   const videoKeys = offer?.videos?.offers ?? [];
-  const videoAvailabilities = videoKeys.map((key) => offers.find(({ id }) => id === key)?.availability);
-  // Go may have already started the standalone stream or the GPX transfer.
-  const opening = offer?.streamable && (
-    (offer.availability.state === 'fetching' && (offer.stream !== undefined || offer.kind === 'route')) ||
-    (offer.availability.state === 'importing' && offer.stream !== undefined)
+  const videoAvailabilities = videoKeys.map(
+    (key) => offers.find(({ id }) => id === key)?.availability,
   );
+  // Go may have already started the standalone stream or the GPX transfer.
+  const opening =
+    offer?.streamable &&
+    ((offer.availability.state === 'fetching' &&
+      (offer.stream !== undefined || offer.kind === 'route')) ||
+      (offer.availability.state === 'importing' && offer.stream !== undefined));
   const videoStates = videoAvailabilities.map((availability) => availability?.state);
   // Streamed videos (ADR 0178), or a streamed video chosen as the route: they need the internet.
   const streamed =
     (offer?.availability.state === 'ready' && offer.availability.streamed === true) ||
-    videoAvailabilities.some((availability) => availability?.state === 'ready' && availability.streamed === true);
-  const { height, cached, connecting, health, saving, saveFailed, unavailable } = routeStreamInfo(offer, offers);
+    videoAvailabilities.some(
+      (availability) => availability?.state === 'ready' && availability.streamed === true,
+    );
+  const { height, cached, connecting, health, saving, saveFailed, unavailable } = routeStreamInfo(
+    offer,
+    offers,
+  );
   const videoCount =
     videoKeys.length > 0
       ? {
@@ -524,23 +608,28 @@ function Loaded({
           total: videoKeys.length,
           // Some are missing, can be downloaded and none of them is loading (ADR 0159).
           loadable:
-            videoStates.some((state) => state === 'fetchable' || state === 'failed') && !videoStates.includes('fetching'),
+            videoStates.some((state) => state === 'fetchable' || state === 'failed') &&
+            !videoStates.includes('fetching'),
         }
       : undefined;
   /** Downloads the route's missing videos (ADR 0159); the focus goes on in the route's row. */
   const loadVideos = () => {
     if (!offer) return;
     focusNext.current = 'change-route';
-    ctx.call(routeFetchService, { key: offer.id }).catch((error: unknown) =>
-      ctx.logger.warn(`The videos of "${offer.id}" cannot be loaded`, error),
-    );
+    ctx
+      .call(routeFetchService, { key: offer.id })
+      .catch((error: unknown) =>
+        ctx.logger.warn(`The videos of "${offer.id}" cannot be loaded`, error),
+      );
   };
 
   // Once its GPX is ready, the route world can pick up each video as it arrives.
   const streams =
-    offer?.streamable === true && (downloadable === true || (routeReady && videoCount?.loadable === true));
+    offer?.streamable === true &&
+    (downloadable === true || (routeReady && videoCount?.loadable === true));
   const [streaming, setStreaming] = useState<StreamStart>();
-  const streamState = offer && streaming?.has(offer.id) ? streamStartState(offer.id, streaming, offers) : undefined;
+  const streamState =
+    offer && streaming?.has(offer.id) ? streamStartState(offer.id, streaming, offers) : undefined;
   // biome-ignore lint/correctness/useExhaustiveDependencies: only the stream's state decides.
   useEffect(() => {
     if (streamState === 'ready') start();
@@ -567,240 +656,309 @@ function Loaded({
   };
 
   const workoutName =
-    found.state === 'found' ? found.ride.workout.name : loadingWorkout ? text.loading : text.noWorkout;
+    found.state === 'found'
+      ? found.ride.workout.name
+      : loadingWorkout
+        ? text.loading
+        : text.noWorkout;
   const routeName = answers.world ? (offer?.title ?? '') : text.freeRide;
 
   return (
     <main className="br-stage pv-dialog-backdrop" data-testid="briefing" ref={root}>
       <BriefingStyles />
-      <div className="br-dialog pv-dialog-frame" role="dialog" aria-modal="true" aria-label={text.title} {...wholeDoubleClicks}>
-      <div className="br-header">
-        <div className="br-picture" aria-hidden="true">
-          <img src={PICTURE} alt="" decoding="async" />
-        </div>
-        <DialogHeader title={text.title} intro={text.subtitle}>
-          <img className="br-logo" src={LOGO} alt="" aria-hidden="true" />
-        </DialogHeader>
-        <button type="button" className="pv-dialog-close" aria-label={text.close} onClick={leave} />
-      </div>
-      {selecting ? (
-        // A selection of its own for each kind: a draft never outlives the one it was made in.
-        <SelectionView
-          key={selecting}
-          kind={selecting}
-          text={text}
-          // Back leaves the briefing while there is an answer to give; a change is only cancelled.
-          cancelLabel={editing ? text.cancel : text.back}
-          onCancel={() => back.current()}
-          {...(selecting === 'route'
-            ? {
-                hint: routeMissing ? text.routeMissing : undefined,
-                items: routeItems,
-                filters: routeFilters,
-                defaultFilter: ON_DEVICE,
-                committed: answers.world === null ? FREE_RIDE : offer?.id,
-                credits: routeCredits,
-                onConfirm: confirmRoute,
-              }
-            : {
-                hint: workoutMissing ? text.workoutMissing : undefined,
-                items: workoutItems,
-                filters: workoutChoices,
-                committed: pickKey(answers.workout),
-                credits: [],
-                onConfirm: confirmWorkout,
-              })}
-        />
-      ) : (
-      <>
-      <div className="br-body">
-
-      <section className="br-section" aria-label={text.route} data-testid="briefing-route">
-        <Icon name="route" />
-        <h2 data-label>{text.route}</h2>
-            <p className="br-value" data-testid="briefing-route-chosen" data-fixed={String(fixed.world)}>
-              {routeName}
-            </p>
-            {offer ? (
-              <p className="br-meta">
-                <span><Icon name="road" />{kilometres(offer.distance, language)}</span>
-                <span><Icon name="ascent" />{metresUp(offer.ascent, text)}</span>
-                {videoCount ? <span>{text.videosLoaded(videoCount.loaded, videoCount.total)}</span> : null}
-                {offer.streamable && offline.has(offer.id) ? <span role="status">{text.offlineReady}</span> : null}
-                {routeReady && unavailable ? <span role="status">{text.streamFailed}</span> : null}
-                {streamed ? <span data-streamed>{cached ? text.cached : text.needsInternet}{height ? ' · ' + height + 'p' : ''}</span> : null}
-                {saving !== undefined ? <span role="status">{Math.floor(saving * 100)} %</span> : null}
-                {saveFailed ? <span role="alert">{saveFailed}</span> : null}
-                {health ? <span role="status">{streamNotice(health, language)}</span> : null}
-                {connecting ? <span role="status">{text.connecting}</span> : null}
-                {offer.stream && offer.availability.state === 'failed' ? <span role="status">{[text.streamFailed, offer.availability.reason].join(' · ')}</span> : null}
-              </p>
-            ) : null}
-            <div className="br-preview">{offer ? <RoutePreview ctx={ctx} offer={offer} /> : null}</div>
-            <ChangeButton
-              focus="change-route"
-              title={routeName}
-              onClick={() => {
-                setStreaming(undefined);
-                flow.cancel();
-                setEditing('route');
-                focusNext.current = 'pick-route';
-              }}
-            >
-              {text.changeRoute}
-            </ChangeButton>
-            {/* Beside the row's button, not in it, as Remove workout is. */}
-            {(routeReady && (streamed || videoCount?.loadable)) || (offer?.streamable && downloadable && offer.kind === 'video') ? (
-              <button
-                type="button"
-                className="br-load"
-                disabled={saving !== undefined}
-                data-highlight="delegate"
-                aria-label={streamed || !routeReady ? text.offline : text.loadVideos}
-                title={streamed || !routeReady ? text.offline : text.loadVideos}
-                onClick={() => loadVideos()}
-              >
-                <Icon name="download" />
-              </button>
-            ) : null}
-        {offer && !routeReady ? (
-          <div className="br-download">
-            <span>{text.routeNotReady}</span>
-            {downloadable && asked?.phase === 'reading' ? (
-              <span role="status">{text.readingQualities}</span>
-            ) : downloadable && asked?.phase === 'failed' ? (
-              <span className="br-choices">
-                <span role="alert">{text.qualitiesFailed(asked.reason)}</span>
-                <button ref={recommendedQuality} type="button" className={buttonClass('secondary', 'sm')} onClick={() => download(offer.id)}>
-                  {text.tryAgain}
-                </button>
-              </span>
-            ) : downloadable && qualities ? (
-              <div className="br-choices" role="group" aria-label={text.chooseQuality}>
-                {qualities.map((option) => (
-                  <button
-                    key={option.id}
-                    ref={option === recommended ? recommendedQuality : undefined}
-                    type="button"
-                    className={buttonClass('secondary', 'sm')}
-                    title={option.label}
-                    onClick={() => {
-                      if (asked) flow.choose(asked, option.id).catch(failed);
-                    }}
-                  >
-                    {qualityName(option)}
-                  </button>
-                ))}
-              </div>
-            ) : downloadable ? (
-              <span className="br-choices">
-                <button type="button" className={buttonClass('secondary', 'sm')} aria-label={text.downloadRoute} onClick={() => download(offer.id)}>
-                  {text.download}
-                </button>
-              </span>
-            ) : null}
+      <div
+        className="br-dialog pv-dialog-frame"
+        role="dialog"
+        aria-modal="true"
+        aria-label={text.title}
+        {...wholeDoubleClicks}
+      >
+        <div className="br-header">
+          <div className="br-picture" aria-hidden="true">
+            <img src={PICTURE} alt="" decoding="async" />
           </div>
-        ) : null}
-      </section>
-
-      <section className="br-section" aria-label={text.workout} data-testid="briefing-workout">
-        <Icon name="workout" />
-        <h2 data-label>{text.workout}</h2>
-            <p className="br-value" data-testid="briefing-workout-chosen" data-fixed={String(fixed.workout)}>
-              {workoutName}
-            </p>
-            <div className="br-preview">
-              {found.state === 'found' ? (
-                <ChartPreview
-                  ctx={ctx}
-                  workout={found.ride.workout}
-                  athlete={athlete}
-                  fallback={durationText(metrics?.durationSeconds ?? 0)}
-                />
-              ) : (
-                <span className="br-empty" aria-hidden="true">
-                  <i /><i /><i /><i />
-                </span>
-              )}
-            </div>
-            {lengths && lengths.choices.length > 1 && length !== undefined ? (
-              <div className="br-length" data-testid="briefing-duration">
-                <DurationStepper
-                  label={text.length}
-                  shorter={text.shorter}
-                  longer={text.longer}
-                  choices={lengths.choices}
-                  value={length}
-                  format={minutesText}
-                  onChange={chooseLength}
-                />
-              </div>
-            ) : null}
-            <ChangeButton
-              focus="change-workout"
-              title={workoutName}
-              onClick={() => {
-                setStreaming(undefined);
-                setEditing('workout');
-                focusNext.current = 'pick-workout';
-              }}
-            >
-              {text.changeWorkout}
-            </ChangeButton>
-            {/* Beside the row's button, not in it: its click never reaches that one. */}
-            {found.state === 'none' ? null : (
-              <button
-                type="button"
-                className="br-remove"
-                data-highlight="delegate"
-                aria-label={text.removeWorkout}
-                title={text.removeWorkout}
-                onClick={removeWorkout}
-              >
-                <Icon name="trash" />
-              </button>
-            )}
-      </section>
-
-      <Summary text={text} language={language} metrics={metrics} offer={offer} />
-      {problem ? (
-        <p className="br-problem" role="alert" data-testid="briefing-problem">
-          {text.refusal[problem]}
-        </p>
-      ) : null}
-      </div>
-      <footer className="br-footer pv-dialog-foot">
-      <Button size="lg" onClick={leave}>
-        <Icon name="chevron-left" />
-        {text.back}
-      </Button>
-      {trainer?.state !== 'connected' ? (
-        <div className="br-trainer">
-          <span>{text.trainerDisconnected}</span>
-          {ctx.hasScreen(SETUP) ? (
-            <Button size="sm" aria-label={text.connectTrainer} onClick={() => ctx.navigate(SETUP)}>
-              {text.connect}
-            </Button>
-          ) : null}
+          <DialogHeader title={text.title} intro={text.subtitle}>
+            <img className="br-logo" src={LOGO} alt="" aria-hidden="true" />
+          </DialogHeader>
+          <button
+            type="button"
+            className="pv-dialog-close"
+            aria-label={text.close}
+            onClick={leave}
+          />
         </div>
-      ) : null}
-      <div className="pv-dialog-foot-end">
-        <Button
-          variant="primary"
-          size="lg"
-          data-focus="start"
-          data-testid="briefing-start"
-          disabled={!(routeReady || streams || opening || streaming) || loadingWorkout}
-          aria-busy={streaming ? true : undefined}
-          onClick={startOrStream}
-        >
-          <Icon name="play" />
-          {text.start}
-        </Button>
-      </div>
-      </footer>
-      </>
-      )}
+        {selecting ? (
+          // A selection of its own for each kind: a draft never outlives the one it was made in.
+          <SelectionView
+            key={selecting}
+            kind={selecting}
+            text={text}
+            // Back leaves the briefing while there is an answer to give; a change is only cancelled.
+            cancelLabel={editing ? text.cancel : text.back}
+            onCancel={() => back.current()}
+            {...(selecting === 'route'
+              ? {
+                  hint: routeMissing ? text.routeMissing : undefined,
+                  items: routeItems,
+                  filters: routeFilters,
+                  defaultFilter: ON_DEVICE,
+                  committed: answers.world === null ? FREE_RIDE : offer?.id,
+                  credits: routeCredits,
+                  onConfirm: confirmRoute,
+                }
+              : {
+                  hint: workoutMissing ? text.workoutMissing : undefined,
+                  items: workoutItems,
+                  filters: workoutChoices,
+                  committed: pickKey(answers.workout),
+                  credits: [],
+                  onConfirm: confirmWorkout,
+                })}
+          />
+        ) : (
+          <>
+            <div className="br-body">
+              <section className="br-section" aria-label={text.route} data-testid="briefing-route">
+                <Icon name="route" />
+                <h2 data-label>{text.route}</h2>
+                <p
+                  className="br-value"
+                  data-testid="briefing-route-chosen"
+                  data-fixed={String(fixed.world)}
+                >
+                  {routeName}
+                </p>
+                {offer ? (
+                  <p className="br-meta">
+                    <span>
+                      <Icon name="road" />
+                      {kilometres(offer.distance, language)}
+                    </span>
+                    <span>
+                      <Icon name="ascent" />
+                      {metresUp(offer.ascent, text)}
+                    </span>
+                    {videoCount ? (
+                      <span>{text.videosLoaded(videoCount.loaded, videoCount.total)}</span>
+                    ) : null}
+                    {offer.streamable && offline.has(offer.id) ? (
+                      <span role="status">{text.offlineReady}</span>
+                    ) : null}
+                    {routeReady && unavailable ? (
+                      <span role="status">{text.streamFailed}</span>
+                    ) : null}
+                    {streamed ? (
+                      <span data-streamed>
+                        {cached ? text.cached : text.needsInternet}
+                        {height ? ' · ' + height + 'p' : ''}
+                      </span>
+                    ) : null}
+                    {saving !== undefined ? (
+                      <span role="status">{Math.floor(saving * 100)} %</span>
+                    ) : null}
+                    {saveFailed ? <span role="alert">{saveFailed}</span> : null}
+                    {health ? <span role="status">{streamNotice(health, language)}</span> : null}
+                    {connecting ? <span role="status">{text.connecting}</span> : null}
+                    {offer.stream && offer.availability.state === 'failed' ? (
+                      <span role="status">
+                        {[text.streamFailed, offer.availability.reason].join(' · ')}
+                      </span>
+                    ) : null}
+                  </p>
+                ) : null}
+                <div className="br-preview">
+                  {offer ? <RoutePreview ctx={ctx} offer={offer} /> : null}
+                </div>
+                <ChangeButton
+                  focus="change-route"
+                  title={routeName}
+                  onClick={() => {
+                    setStreaming(undefined);
+                    flow.cancel();
+                    setEditing('route');
+                    focusNext.current = 'pick-route';
+                  }}
+                >
+                  {text.changeRoute}
+                </ChangeButton>
+                {/* Beside the row's button, not in it, as Remove workout is. */}
+                {(routeReady && (streamed || videoCount?.loadable)) ||
+                (offer?.streamable && downloadable && offer.kind === 'video') ? (
+                  <button
+                    type="button"
+                    className="br-load"
+                    disabled={saving !== undefined}
+                    data-highlight="delegate"
+                    aria-label={streamed || !routeReady ? text.offline : text.loadVideos}
+                    title={streamed || !routeReady ? text.offline : text.loadVideos}
+                    onClick={() => loadVideos()}
+                  >
+                    <Icon name="download" />
+                  </button>
+                ) : null}
+                {offer && !routeReady ? (
+                  <div className="br-download">
+                    <span>{text.routeNotReady}</span>
+                    {downloadable && asked?.phase === 'reading' ? (
+                      <span role="status">{text.readingQualities}</span>
+                    ) : downloadable && asked?.phase === 'failed' ? (
+                      <span className="br-choices">
+                        <span role="alert">{text.qualitiesFailed(asked.reason)}</span>
+                        <button
+                          ref={recommendedQuality}
+                          type="button"
+                          className={buttonClass('secondary', 'sm')}
+                          onClick={() => download(offer.id)}
+                        >
+                          {text.tryAgain}
+                        </button>
+                      </span>
+                    ) : downloadable && qualities ? (
+                      <div className="br-choices" role="group" aria-label={text.chooseQuality}>
+                        {qualities.map((option) => (
+                          <button
+                            key={option.id}
+                            ref={option === recommended ? recommendedQuality : undefined}
+                            type="button"
+                            className={buttonClass('secondary', 'sm')}
+                            title={option.label}
+                            onClick={() => {
+                              if (asked) flow.choose(asked, option.id).catch(failed);
+                            }}
+                          >
+                            {qualityName(option)}
+                          </button>
+                        ))}
+                      </div>
+                    ) : downloadable ? (
+                      <span className="br-choices">
+                        <button
+                          type="button"
+                          className={buttonClass('secondary', 'sm')}
+                          aria-label={text.downloadRoute}
+                          onClick={() => download(offer.id)}
+                        >
+                          {text.download}
+                        </button>
+                      </span>
+                    ) : null}
+                  </div>
+                ) : null}
+              </section>
+
+              <section
+                className="br-section"
+                aria-label={text.workout}
+                data-testid="briefing-workout"
+              >
+                <Icon name="workout" />
+                <h2 data-label>{text.workout}</h2>
+                <p
+                  className="br-value"
+                  data-testid="briefing-workout-chosen"
+                  data-fixed={String(fixed.workout)}
+                >
+                  {workoutName}
+                </p>
+                <div className="br-preview">
+                  {found.state === 'found' ? (
+                    <ChartPreview
+                      ctx={ctx}
+                      workout={found.ride.workout}
+                      athlete={athlete}
+                      fallback={durationText(metrics?.durationSeconds ?? 0)}
+                    />
+                  ) : (
+                    <span className="br-empty" aria-hidden="true">
+                      <i />
+                      <i />
+                      <i />
+                      <i />
+                    </span>
+                  )}
+                </div>
+                {lengths && lengths.choices.length > 1 && length !== undefined ? (
+                  <div className="br-length" data-testid="briefing-duration">
+                    <DurationStepper
+                      label={text.length}
+                      shorter={text.shorter}
+                      longer={text.longer}
+                      choices={lengths.choices}
+                      value={length}
+                      format={minutesText}
+                      onChange={chooseLength}
+                    />
+                  </div>
+                ) : null}
+                <ChangeButton
+                  focus="change-workout"
+                  title={workoutName}
+                  onClick={() => {
+                    setStreaming(undefined);
+                    setEditing('workout');
+                    focusNext.current = 'pick-workout';
+                  }}
+                >
+                  {text.changeWorkout}
+                </ChangeButton>
+                {/* Beside the row's button, not in it: its click never reaches that one. */}
+                {found.state === 'none' ? null : (
+                  <button
+                    type="button"
+                    className="br-remove"
+                    data-highlight="delegate"
+                    aria-label={text.removeWorkout}
+                    title={text.removeWorkout}
+                    onClick={removeWorkout}
+                  >
+                    <Icon name="trash" />
+                  </button>
+                )}
+              </section>
+
+              <Summary text={text} language={language} metrics={metrics} offer={offer} />
+              {problem ? (
+                <p className="br-problem" role="alert" data-testid="briefing-problem">
+                  {text.refusal[problem]}
+                </p>
+              ) : null}
+            </div>
+            <footer className="br-footer pv-dialog-foot">
+              <Button size="lg" onClick={leave}>
+                <Icon name="chevron-left" />
+                {text.back}
+              </Button>
+              {trainer?.state !== 'connected' ? (
+                <div className="br-trainer">
+                  <span>{text.trainerDisconnected}</span>
+                  {ctx.hasScreen(SETUP) ? (
+                    <Button
+                      size="sm"
+                      aria-label={text.connectTrainer}
+                      onClick={() => ctx.navigate(SETUP)}
+                    >
+                      {text.connect}
+                    </Button>
+                  ) : null}
+                </div>
+              ) : null}
+              <div className="pv-dialog-foot-end">
+                <Button
+                  variant="primary"
+                  size="lg"
+                  data-focus="start"
+                  data-testid="briefing-start"
+                  disabled={!(routeReady || streams || opening || streaming) || loadingWorkout}
+                  aria-busy={streaming ? true : undefined}
+                  onClick={startOrStream}
+                >
+                  <Icon name="play" />
+                  {text.start}
+                </Button>
+              </div>
+            </footer>
+          </>
+        )}
       </div>
     </main>
   );
@@ -816,7 +974,10 @@ function BriefingView({ ctx }: { readonly ctx: UiContext }) {
   const choices = useWatched<DataSourceChoice>(ctx, dataSourceState);
   const devices = useWatched<DeviceStatus>(ctx, deviceStatusState);
   const [bicycle, setBicycle] = useState<Bicycle>();
-  useEffect(() => ctx.events.subscribe(equipmentBicycleChangedEvent, ({ payload }) => setBicycle(payload)), [ctx]);
+  useEffect(
+    () => ctx.events.subscribe(equipmentBicycleChangedEvent, ({ payload }) => setBicycle(payload)),
+    [ctx],
+  );
   const athlete = useMemo(
     () => (profiles && choices ? chosenAthlete(profiles, choices) : {}),
     [profiles, choices],

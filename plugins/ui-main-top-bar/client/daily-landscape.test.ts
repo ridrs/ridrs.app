@@ -29,7 +29,9 @@ describe('daily landscape', () => {
       pictures.add(pick.image);
       vi.resetModules();
       random.mockReturnValue(i === 0 ? 0.9 : 0);
-      expect((await import('./daily-landscape.ts')).dailyLandscape(new Date(2026, 11, 16, 22))).toEqual(pick);
+      expect(
+        (await import('./daily-landscape.ts')).dailyLandscape(new Date(2026, 11, 16, 22)),
+      ).toEqual(pick);
     }
     expect(pictures.size).toBe(5);
   });
@@ -38,7 +40,9 @@ describe('daily landscape', () => {
     vi.stubGlobal('window', {
       localStorage: {
         getItem: () => 'stale|0',
-        setItem: () => { throw new Error('read-only'); },
+        setItem: () => {
+          throw new Error('read-only');
+        },
       },
     });
     const random = vi.spyOn(Math, 'random').mockReturnValue(0);

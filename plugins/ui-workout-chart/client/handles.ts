@@ -15,7 +15,10 @@ export const MAX_DRAG_PERCENT = 300;
 
 export type HandleKind = 'duration' | 'power' | 'power-start' | 'power-end';
 
-export function findInterval(steps: readonly WorkoutStep[], id: string): WorkoutInterval | undefined {
+export function findInterval(
+  steps: readonly WorkoutStep[],
+  id: string,
+): WorkoutInterval | undefined {
   for (const step of steps) {
     if (step.kind === 'interval') {
       if (step.id === id) return step;

@@ -20,13 +20,19 @@ import { LocalRoutes, PLUGIN } from './routes.ts';
 // which `route.import-preview` previews first.
 export default definePlugin({
   start(ctx) {
-    const failed = (error: unknown) => ctx.logger.error({ error }, 'route-source-local: unexpected failure');
+    const failed = (error: unknown) =>
+      ctx.logger.error({ error }, 'route-source-local: unexpected failure');
     const routes = new LocalRoutes({
-      offer: (id, offer) => (offer ? ctx.state.set(routeOfferState, id, offer) : ctx.state.remove(routeOfferState, id)),
+      offer: (id, offer) =>
+        offer ? ctx.state.set(routeOfferState, id, offer) : ctx.state.remove(routeOfferState, id),
       importer: (state) =>
-        state ? ctx.state.set(routeImportState, PLUGIN, state) : ctx.state.remove(routeImportState, PLUGIN),
+        state
+          ? ctx.state.set(routeImportState, PLUGIN, state)
+          : ctx.state.remove(routeImportState, PLUGIN),
     });
-    ctx.services.provide(routeImportService, async ({ file, move }) => ({ started: await routes.import(file, move === true) }));
+    ctx.services.provide(routeImportService, async ({ file, move }) => ({
+      started: await routes.import(file, move === true),
+    }));
     ctx.services.provide(routeImportPreviewService, ({ file }) => routes.preview(file));
     ctx.services.provide(routeRemoveService, async ({ key }) => {
       await routes.remove(key);

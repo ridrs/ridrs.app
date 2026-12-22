@@ -166,11 +166,16 @@ function editList(
 ): readonly WorkoutStep[] {
   if (parent === at) return change(steps);
   return steps.map((step) =>
-    step.kind === 'repeat' ? { ...step, steps: editList(step.steps, parent, step.id, change) } : step,
+    step.kind === 'repeat'
+      ? { ...step, steps: editList(step.steps, parent, step.id, change) }
+      : step,
   );
 }
 
-const withSteps = (workout: Workout, steps: readonly WorkoutStep[]): Workout => ({ ...workout, steps: [...steps] });
+const withSteps = (workout: Workout, steps: readonly WorkoutStep[]): Workout => ({
+  ...workout,
+  steps: [...steps],
+});
 
 /** Replaces one step by what `change` makes of it. */
 export function mapStep(
@@ -180,7 +185,11 @@ export function mapStep(
 ): Workout {
   const map = (steps: readonly WorkoutStep[]): WorkoutStep[] =>
     steps.map((step) =>
-      step.id === id ? change(step) : step.kind === 'repeat' ? { ...step, steps: map(step.steps) } : step,
+      step.id === id
+        ? change(step)
+        : step.kind === 'repeat'
+          ? { ...step, steps: map(step.steps) }
+          : step,
     );
   return withSteps(workout, map(workout.steps));
 }
@@ -215,7 +224,9 @@ export function addAfter(workout: Workout, step: WorkoutStep, selected?: string)
   if (!target) return insertStep(workout, step);
   if (target.kind === 'repeat') return insertStep(workout, step, target.id);
   const place = locate(workout, target.id);
-  return place ? insertStep(workout, step, place.parent, place.index + 1) : insertStep(workout, step);
+  return place
+    ? insertStep(workout, step, place.parent, place.index + 1)
+    : insertStep(workout, step);
 }
 
 export function removeStep(workout: Workout, id: string): Workout {
@@ -223,7 +234,9 @@ export function removeStep(workout: Workout, id: string): Workout {
   if (!place) return workout;
   return withSteps(
     workout,
-    editList(workout.steps, place.parent, undefined, (list) => list.filter((step) => step.id !== id)),
+    editList(workout.steps, place.parent, undefined, (list) =>
+      list.filter((step) => step.id !== id),
+    ),
   );
 }
 
@@ -256,7 +269,12 @@ const isWithin = (workout: Workout, id: string | undefined, of: string): boolean
  * Moves a step into the list of `parent` (none: the top) before the step at `index` of that list,
  * counted as the list is now. A step never goes into itself.
  */
-export function moveStep(workout: Workout, id: string, parent: string | undefined, index: number): Workout {
+export function moveStep(
+  workout: Workout,
+  id: string,
+  parent: string | undefined,
+  index: number,
+): Workout {
   const step = findStep(workout.steps, id);
   const from = locate(workout, id);
   if (!step || !from || isWithin(workout, parent, id)) return workout;
@@ -269,7 +287,10 @@ export function moveStep(workout: Workout, id: string, parent: string | undefine
 export function nudgeStep(workout: Workout, id: string, direction: -1 | 1): Workout {
   const place = locate(workout, id);
   if (!place) return workout;
-  const list = place.parent === undefined ? workout.steps : (findStep(workout.steps, place.parent) as WorkoutRepeat).steps;
+  const list =
+    place.parent === undefined
+      ? workout.steps
+      : (findStep(workout.steps, place.parent) as WorkoutRepeat).steps;
   const to = place.index + direction;
   if (to < 0 || to >= list.length) return workout;
   return moveStep(workout, id, place.parent, direction === 1 ? to + 1 : to);
@@ -277,12 +298,18 @@ export function nudgeStep(workout: Workout, id: string, direction: -1 | 1): Work
 
 /** The list that holds a step: the top list or the steps of a repeat. */
 const listOf = (workout: Workout, parent: string | undefined): readonly WorkoutStep[] =>
-  parent === undefined ? workout.steps : ((findStep(workout.steps, parent) as WorkoutRepeat | undefined)?.steps ?? []);
+  parent === undefined
+    ? workout.steps
+    : ((findStep(workout.steps, parent) as WorkoutRepeat | undefined)?.steps ?? []);
 
 /** Whether the step right before this one in its list is a block it can move into. */
 export function canMoveIntoBlockAbove(workout: Workout, id: string): boolean {
   const place = locate(workout, id);
-  return place !== undefined && place.index > 0 && listOf(workout, place.parent)[place.index - 1]?.kind === 'repeat';
+  return (
+    place !== undefined &&
+    place.index > 0 &&
+    listOf(workout, place.parent)[place.index - 1]?.kind === 'repeat'
+  );
 }
 
 /** Moves a step to the end of the block right before it in its list; else changes nothing. */
@@ -357,7 +384,9 @@ export function setSong(workout: Workout, id: string, song: TabataSong | undefin
 /** What a power target looks like in the editor: a value, a ramp from and to, or a range. */
 export type PowerShape = 'steady' | 'ramp' | 'range';
 
-export function powerTargetOf(step: WorkoutInterval): (WorkoutTarget & { unit: EditableUnit }) | undefined {
+export function powerTargetOf(
+  step: WorkoutInterval,
+): (WorkoutTarget & { unit: EditableUnit }) | undefined {
   if (step.effort.kind !== 'target') return undefined;
   const { primary } = step.effort;
   return (EDITABLE_UNITS as readonly WorkoutTargetUnit[]).includes(primary.unit)
@@ -404,14 +433,20 @@ export function setShape(step: WorkoutInterval, shape: PowerShape): WorkoutInter
   const last = target.end?.low ?? target.start.high;
   let next: WorkoutTarget;
   if (shape === 'steady') {
-    next = { ...rest, start: point(was === 'range' ? Math.round((target.start.low + target.start.high) / 2) : first) };
+    next = {
+      ...rest,
+      start: point(
+        was === 'range' ? Math.round((target.start.low + target.start.high) / 2) : first,
+      ),
+    };
   } else if (shape === 'ramp') {
     next = { ...rest, start: point(first), end: point(last) };
   } else if (was === 'steady') {
     const half = RANGE_HALF[target.unit];
-    next = target.unit === 'power-zone'
-      ? { ...rest, start: { low: first, high: first + 1 } }
-      : { ...rest, start: { low: Math.max(0, first - half), high: first + half } };
+    next =
+      target.unit === 'power-zone'
+        ? { ...rest, start: { low: first, high: first + 1 } }
+        : { ...rest, start: { low: Math.max(0, first - half), high: first + half } };
   } else {
     next = { ...rest, start: { low: Math.min(first, last), high: Math.max(first, last) } };
   }
@@ -430,11 +465,15 @@ export function setUnit(step: WorkoutInterval, unit: EditableUnit, ftp?: number)
   const target = powerTargetOf(step);
   if (!target || step.effort.kind !== 'target' || target.unit === unit) return step;
   const convert = (value: number) => {
-    if (unit === 'power-zone' || target.unit === 'power-zone') return unit === 'power-zone' ? 2 : 75;
+    if (unit === 'power-zone' || target.unit === 'power-zone')
+      return unit === 'power-zone' ? 2 : 75;
     if (!ftp) return unit === 'watts' ? 150 : 75;
     return Math.round(unit === 'watts' ? (value * ftp) / 100 : (value * 100) / ftp);
   };
-  const range = (r: { low: number; high: number }) => ({ low: convert(r.low), high: convert(r.high) });
+  const range = (r: { low: number; high: number }) => ({
+    low: convert(r.low),
+    high: convert(r.high),
+  });
   const next: WorkoutTarget = {
     unit,
     start: range(target.start),
@@ -459,9 +498,14 @@ export function setCadence(
   const effort = step.effort;
   if (effort.kind === 'max-effort') return step;
   const others = (effort.secondary ?? []).filter((each) => each.unit !== 'rpm');
-  const secondary = cadence ? [...others, { unit: 'rpm', start: cadence } as WorkoutTarget] : others;
+  const secondary = cadence
+    ? [...others, { unit: 'rpm', start: cadence } as WorkoutTarget]
+    : others;
   const { secondary: _dropped, ...rest } = effort;
-  return { ...step, effort: { ...rest, ...(secondary.length > 0 ? { secondary } : {}) } as typeof effort };
+  return {
+    ...step,
+    effort: { ...rest, ...(secondary.length > 0 ? { secondary } : {}) } as typeof effort,
+  };
 }
 
 /** Parses "12:30", "1:05:00" or minutes ("12", "7,5") into seconds; undefined when it is none. */
@@ -500,5 +544,8 @@ export function uniqueWorkoutId(name: string, taken: ReadonlySet<string>): strin
 
 /** What the editor can change of a step: the others are shown and can be deleted. */
 export function editability(step: WorkoutInterval): { duration: boolean; target: boolean } {
-  return { duration: step.duration.kind === 'time', target: step.effort.kind === 'target' && powerTargetOf(step) !== undefined };
+  return {
+    duration: step.duration.kind === 'time',
+    target: step.effort.kind === 'target' && powerTargetOf(step) !== undefined,
+  };
 }

@@ -66,7 +66,11 @@ interface Picture {
  * its small one, and last ridrs' own, which needs no credits. A picture made by AI says so in place
  * of the route's credits (ADR 0133): the route's author did not make it.
  */
-function picturesOf(offer: RouteOffer | undefined, text: Messages, landscape: ReturnType<typeof dailyLandscape>): readonly Picture[] {
+function picturesOf(
+  offer: RouteOffer | undefined,
+  text: Messages,
+  landscape: ReturnType<typeof dailyLandscape>,
+): readonly Picture[] {
   const { credits, generated } = offer ?? {};
   const author = credits ? text.routeCredits(credits.author, credits.source, credits.license) : '';
   return [
@@ -91,7 +95,13 @@ function picturesOf(offer: RouteOffer | undefined, text: Messages, landscape: Re
  * The picture behind the greeting and the first tiles: the one of the next ride's route, where
  * there is one, else ridrs' own. Rendering only.
  */
-function HeroView({ ctx, landscape }: { readonly ctx: UiContext; readonly landscape: ReturnType<typeof dailyLandscape> }) {
+function HeroView({
+  ctx,
+  landscape,
+}: {
+  readonly ctx: UiContext;
+  readonly landscape: ReturnType<typeof dailyLandscape>;
+}) {
   const text = useMessages(ctx, messages);
   const route = useStateEntries(ctx, nextRideState).get(NEXT_RIDE_KEY)?.route;
   const offer = useStateEntries(ctx, routeOfferState).get(route?.offer ?? '');

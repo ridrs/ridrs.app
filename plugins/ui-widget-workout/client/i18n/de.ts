@@ -10,12 +10,18 @@ export const de: Messages = {
   maxEffort: 'Maximaler Einsatz',
   heartRate: (bpm: string) => `${bpm} bpm`,
   span: ({ hours, minutes, seconds }: Span) =>
-    [hours ? `${hours} Std.` : '', minutes ? `${minutes} Min.` : '', seconds || !(hours || minutes) ? `${seconds} s` : '']
+    [
+      hours ? `${hours} Std.` : '',
+      minutes ? `${minutes} Min.` : '',
+      seconds || !(hours || minutes) ? `${seconds} s` : '',
+    ]
       .filter(Boolean)
       .join(' '),
   untilNext: 'bis zum nächsten Schritt',
   distance: (meters: number) =>
-    meters >= 1000 ? `${String(Math.round(meters / 100) / 10).replace('.', ',')} km` : `${Math.round(meters)} m`,
+    meters >= 1000
+      ? `${String(Math.round(meters / 100) / 10).replace('.', ',')} km`
+      : `${Math.round(meters)} m`,
   energy: (kilocalories: number) => `${Math.round(kilocalories)} kcal`,
   left: (time: string) => `noch ${time}`,
   countdown: (seconds: number) => `Nächster Schritt in ${seconds}`,

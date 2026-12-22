@@ -12,7 +12,11 @@ import { type KeyboardEvent, useRef, useState } from 'react';
 function useTyped() {
   const [text, setText] = useState<string>();
   const field = useRef<HTMLInputElement>(null);
-  if (text !== undefined && field.current && field.current !== field.current.ownerDocument.activeElement) {
+  if (
+    text !== undefined &&
+    field.current &&
+    field.current !== field.current.ownerDocument.activeElement
+  ) {
     setText(undefined);
   }
   return { text, setText, field };

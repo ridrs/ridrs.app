@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { dataFetchCapability, definePlugin, routeDownloaderCapability, storageMediaCapability } from '@ridrs/contracts';
+import {
+  dataFetchCapability,
+  definePlugin,
+  routeDownloaderCapability,
+  storageMediaCapability,
+} from '@ridrs/contracts';
 import { gpxDownloader } from './downloads.ts';
 
 // The downloader of routes ridden by their GPX (ADR 0153): a source hands it each route whose

@@ -2,30 +2,17 @@
   "id": "ui-recycle-bin",
   "name": "Recycle Bin",
   "version": "0.1.0",
-  "types": [
-    "ui"
-  ],
+  "types": ["ui"],
   "provides": [],
   "requires": [],
   "entry": "index.ts",
-  "persistence": [
-    "user"
-  ],
+  "persistence": ["user"],
   "state": {
-    "owns": [
-      "trash.item"
-    ]
+    "owns": ["trash.item"]
   },
   "services": {
-    "provides": [
-      "trash.put",
-      "trash.restore",
-      "trash.purge"
-    ],
-    "calls": [
-      "training.calendar.remove",
-      "training.history.remove"
-    ]
+    "provides": ["trash.put", "trash.restore", "trash.purge"],
+    "calls": ["training.calendar.remove", "training.history.remove"]
   },
   "ui": {
     "client": "client/index.tsx",
@@ -42,16 +29,7 @@
         "export": "BinEntry"
       }
     ],
-    "state": [
-      "app.language",
-      "trash.item",
-      "training.calendar",
-      "training.history"
-    ],
-    "calls": [
-      "trash.put",
-      "trash.restore",
-      "trash.purge"
-    ]
+    "state": ["app.language", "trash.item", "training.calendar", "training.history"],
+    "calls": ["trash.put", "trash.restore", "trash.purge"]
   }
 }

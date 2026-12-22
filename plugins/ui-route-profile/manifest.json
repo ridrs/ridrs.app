@@ -2,9 +2,7 @@
   "id": "ui-route-profile",
   "name": "Route Profile",
   "version": "0.1.0",
-  "types": [
-    "ui"
-  ],
+  "types": ["ui"],
   "provides": [],
   "requires": [],
   "entry": "index.ts",
@@ -20,9 +18,6 @@
       "subscribe": [],
       "publish": []
     },
-    "state": [
-      "app.language",
-      "route.offer"
-    ]
+    "state": ["app.language", "route.offer"]
   }
 }

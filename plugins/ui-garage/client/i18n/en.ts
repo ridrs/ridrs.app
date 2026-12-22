@@ -38,19 +38,24 @@ export const en = {
   lowerCog: 'Lower the cog',
   raiseCog: 'Raise the cog',
   manual: {
-    paddles: 'The right paddle shifts the rear harder, the left one easier; both together switch the chainring.',
+    paddles:
+      'The right paddle shifts the rear harder, the left one easier; both together switch the chainring.',
     paddlesOneRing: 'The right paddle shifts harder, the left one easier.',
     oneRing: 'Both shifters shift the rear.',
   },
   modes: {
-    manual: { label: 'Manual', about: 'The left shifter moves the front derailleur, the right one the rear.' },
+    manual: {
+      label: 'Manual',
+      about: 'The left shifter moves the front derailleur, the right one the rear.',
+    },
     'semi-synchro': {
       label: 'Semi-synchro',
       about: 'You shift the front; the rear shifts two sprockets the other way by itself.',
     },
     'full-synchro': {
       label: 'Full synchro',
-      about: 'You shift with the right shifter only; the front switches by itself at the shift points.',
+      about:
+        'You shift with the right shifter only; the front switches by itself at the shift points.',
     },
     compensating: {
       label: 'Compensating',
@@ -72,7 +77,8 @@ export const en = {
     climbing: {
       heading: 'Climbing',
       ends: ['Moderate', 'Steep'] as readonly [string, string],
-      detail: (rpm: string, wkg: string) => `Steepest gradient at your FTP and ${rpm} rpm, ${wkg} W/kg.`,
+      detail: (rpm: string, wkg: string) =>
+        `Steepest gradient at your FTP and ${rpm} rpm, ${wkg} W/kg.`,
       bands: {
         low: 'Suited to moderate climbs; on steep ramps your cadence drops below 70 rpm.',
         middle: 'Comfortable on most climbs; only the steepest ramps slow your cadence.',
@@ -82,7 +88,8 @@ export const en = {
     topSpeed: {
       heading: 'Top speed',
       ends: ['Low', 'High'] as readonly [string, string],
-      detail: (rpm: string, gear: string) => `At ${rpm} rpm in ${gear}: gearing, not a speed you are sure to reach.`,
+      detail: (rpm: string, gear: string) =>
+        `At ${rpm} rpm in ${gear}: gearing, not a speed you are sure to reach.`,
       bands: {
         low: 'A low top gear: you spin out early on descents and in sprints.',
         middle: 'Enough top gear for fast group riding and most descents.',
@@ -103,7 +110,8 @@ export const en = {
     steps: {
       heading: 'Gear steps',
       ends: ['Large jumps', 'Fine'] as readonly [string, string],
-      detail: (largest: string) => `Median step; largest ${largest}. Doubled gears count once; the shifting mode changes nothing.`,
+      detail: (largest: string) =>
+        `Median step; largest ${largest}. Doubled gears count once; the shifting mode changes nothing.`,
       single: 'One gear: nothing to shift.',
       bands: {
         low: 'Large jumps: your cadence changes noticeably with each shift.',

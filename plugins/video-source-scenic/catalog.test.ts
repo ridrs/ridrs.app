@@ -2,7 +2,9 @@
 
 import type { AppFiles, HttpClient, HttpRequest } from '@ridrs/contracts';
 import { describe, expect, it } from 'vitest';
-import vector from '../../web/scenic/test/fixtures/ride-catalog/catalog.example.json' with { type: 'json' };
+import vector from '../../web/scenic/test/fixtures/ride-catalog/catalog.example.json' with {
+  type: 'json',
+};
 import {
   CACHE_PATH,
   fetchCatalog,
@@ -23,7 +25,13 @@ describe('the cache file', () => {
   });
 });
 
-function http(answer: (request: HttpRequest) => { status: number; headers?: Record<string, string>; body?: string }) {
+function http(
+  answer: (request: HttpRequest) => {
+    status: number;
+    headers?: Record<string, string>;
+    body?: string;
+  },
+) {
   const requests: HttpRequest[] = [];
   const client: HttpClient = {
     request: async (request) => {
@@ -37,8 +45,16 @@ function http(answer: (request: HttpRequest) => { status: number; headers?: Reco
 
 describe('fetchCatalog', () => {
   it('reads a new catalog with its ETag', async () => {
-    const { client, requests } = http(() => ({ status: 200, headers: { ETag: '"v1"' }, body: JSON.stringify(vector) }));
-    expect(await fetchCatalog(client, URL, undefined)).toEqual({ status: 'fresh', catalog, etag: '"v1"' });
+    const { client, requests } = http(() => ({
+      status: 200,
+      headers: { ETag: '"v1"' },
+      body: JSON.stringify(vector),
+    }));
+    expect(await fetchCatalog(client, URL, undefined)).toEqual({
+      status: 'fresh',
+      catalog,
+      etag: '"v1"',
+    });
     expect(requests).toEqual([{ method: 'GET', url: URL, headers: {} }]);
   });
 
@@ -50,11 +66,21 @@ describe('fetchCatalog', () => {
 
   it('says why there is no catalog: no network, an error status, another format', async () => {
     const offline: HttpClient = { request: async () => Promise.reject(new Error('offline')) };
-    expect(await fetchCatalog(offline, URL, undefined)).toEqual({ status: 'failed', reason: 'offline' });
-    expect(await fetchCatalog(http(() => ({ status: 500 })).client, URL, undefined)).toMatchObject({ status: 'failed' });
-    const other = http(() => ({ status: 200, body: JSON.stringify({ ...vector, version: 2 }) })).client;
+    expect(await fetchCatalog(offline, URL, undefined)).toEqual({
+      status: 'failed',
+      reason: 'offline',
+    });
+    expect(await fetchCatalog(http(() => ({ status: 500 })).client, URL, undefined)).toMatchObject({
+      status: 'failed',
+    });
+    const other = http(() => ({
+      status: 200,
+      body: JSON.stringify({ ...vector, version: 2 }),
+    })).client;
     expect(await fetchCatalog(other, URL, undefined)).toMatchObject({ status: 'failed' });
-    expect(await fetchCatalog(http(() => ({ status: 200, body: 'no json' })).client, URL, undefined)).toMatchObject({
+    expect(
+      await fetchCatalog(http(() => ({ status: 200, body: 'no json' })).client, URL, undefined),
+    ).toMatchObject({
       status: 'failed',
     });
   });

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import type { PluginContext } from '@ridrs/contracts';
 import {
   athleteProfileState,
   DEFAULT_PROVIDER,
@@ -9,14 +10,13 @@ import {
   dataToggleLibraryService,
   dataToggleUploadService,
   dataUploadTargetsState,
+  LIBRARY_SOURCES_KEY,
   trainingAccountState,
   trainingCalendarState,
   trainingLibraryState,
-  LIBRARY_SOURCES_KEY,
   UPLOAD_TARGETS_KEY,
 } from '@ridrs/contracts';
 import { DATA_SOURCES_DOCUMENT } from './data-sources.ts';
-import type { PluginContext } from '@ridrs/contracts';
 import { profileHandover } from './ride-profile.ts';
 
 /** The data types with a choice (ADR 0075); the library has none. */

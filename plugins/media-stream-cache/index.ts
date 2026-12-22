@@ -28,6 +28,8 @@ export default definePlugin({
       await show();
       return {};
     });
-    await show().catch((error: unknown) => ctx.logger.warn({ error }, 'media-stream-cache: the cache cannot be read'));
+    await show().catch((error: unknown) =>
+      ctx.logger.warn({ error }, 'media-stream-cache: the cache cannot be read'),
+    );
   },
 });

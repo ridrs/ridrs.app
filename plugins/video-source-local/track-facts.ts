@@ -39,7 +39,10 @@ const parser = new XMLParser({
  * any other text. By the calendar, without `Date`: plugins read no clock (AGENTS.md, rule 7).
  */
 export function secondsOf(time: string): number {
-  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2}(?:\.\d+)?)(Z|([+-])(\d{2}):?(\d{2}))$/.exec(time.trim());
+  const match =
+    /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2}(?:\.\d+)?)(Z|([+-])(\d{2}):?(\d{2}))$/.exec(
+      time.trim(),
+    );
   if (!match) return Number.NaN;
   const [, y, mo, d, h, mi, s, , sign, oh, om] = match;
   // Days since 1970-01-01 of a date of the Gregorian calendar (Howard Hinnant's days_from_civil).
@@ -48,7 +51,8 @@ export function secondsOf(time: string): number {
   const era = Math.floor(year / 400);
   const yearOfEra = year - era * 400;
   const dayOfYear = Math.floor((153 * (month + (month > 2 ? -3 : 9)) + 2) / 5) + Number(d) - 1;
-  const dayOfEra = yearOfEra * 365 + Math.floor(yearOfEra / 4) - Math.floor(yearOfEra / 100) + dayOfYear;
+  const dayOfEra =
+    yearOfEra * 365 + Math.floor(yearOfEra / 4) - Math.floor(yearOfEra / 100) + dayOfYear;
   const days = era * 146_097 + dayOfEra - 719_468;
   const offset = sign ? (sign === '-' ? -1 : 1) * (Number(oh) * 3600 + Number(om) * 60) : 0;
   return days * 86_400 + Number(h) * 3600 + Number(mi) * 60 + Number(s) - offset;
@@ -83,7 +87,8 @@ function haversine(a: Point, b: Point): number {
   const dLat = radians(b.latitude - a.latitude);
   const dLon = radians(b.longitude - a.longitude);
   const h =
-    Math.sin(dLat / 2) ** 2 + Math.cos(radians(a.latitude)) * Math.cos(radians(b.latitude)) * Math.sin(dLon / 2) ** 2;
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(radians(a.latitude)) * Math.cos(radians(b.latitude)) * Math.sin(dLon / 2) ** 2;
   return 2 * EARTH_RADIUS * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
@@ -111,12 +116,15 @@ export function trackFacts(gpx: string): TrackFacts {
   /** Elevations every `spacing` m, the last at the end. */
   const along = (spacing: number) => {
     const elevations = [];
-    for (let distance = 0; distance < length; distance += spacing) elevations.push(elevationAt(distance));
+    for (let distance = 0; distance < length; distance += spacing)
+      elevations.push(elevationAt(distance));
     elevations.push(elevationAt(length));
     return elevations;
   };
   const profile = along(SPACING);
-  const ascent = profile.slice(1).reduce((sum, elevation, i) => sum + Math.max(0, elevation - (profile[i] ?? 0)), 0);
+  const ascent = profile
+    .slice(1)
+    .reduce((sum, elevation, i) => sum + Math.max(0, elevation - (profile[i] ?? 0)), 0);
   const first = points[0]?.time ?? Number.NaN;
   const last = points.at(-1)?.time ?? Number.NaN;
   const duration = last - first;
@@ -125,6 +133,8 @@ export function trackFacts(gpx: string): TrackFacts {
     ascent: round(ascent, 0),
     ...(Number.isFinite(duration) && duration > 0 ? { duration: round(duration, 0) } : {}),
     // By index, not by adding up a spacing: rounding would add a sample now and then.
-    sparkline: Array.from({ length: SPARKLINE }, (_, i) => round(elevationAt((length * i) / (SPARKLINE - 1)), 1)),
+    sparkline: Array.from({ length: SPARKLINE }, (_, i) =>
+      round(elevationAt((length * i) / (SPARKLINE - 1)), 1),
+    ),
   };
 }

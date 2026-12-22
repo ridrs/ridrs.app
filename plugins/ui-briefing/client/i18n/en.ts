@@ -14,11 +14,19 @@ export const en = {
   all: 'All',
   onDevice: 'On this device',
   clearSearch: 'Clear search',
-  matches: (n: number) => n === 1 ? '1 result' : `${n} results`,
+  matches: (n: number) => (n === 1 ? '1 result' : `${n} results`),
   nothingMatches: 'Nothing matches your search.',
   selection: {
-    route: { title: 'Select route', subtitle: 'Choose the road for your next ride.', search: 'Search routes' },
-    workout: { title: 'Select workout', subtitle: 'Choose the training for your next ride.', search: 'Search workouts' },
+    route: {
+      title: 'Select route',
+      subtitle: 'Choose the road for your next ride.',
+      search: 'Search routes',
+    },
+    workout: {
+      title: 'Select workout',
+      subtitle: 'Choose the training for your next ride.',
+      search: 'Search workouts',
+    },
   },
   withoutRoute: 'Ride without a route',
   withoutWorkout: 'Ride without a training target',
@@ -26,7 +34,8 @@ export const en = {
   aiMark: 'AI',
   aiPictureShort: 'AI picture',
   aiExplained: 'AI: AI-generated picture, not a photo of the route',
-  credits: (author: string, source: string, license: string) => `${author} · ${source} · ${license}`,
+  credits: (author: string, source: string, license: string) =>
+    `${author} · ${source} · ${license}`,
   loading: 'Getting ready…',
   route: 'Route',
   freeRide: 'Free ride',
@@ -65,7 +74,8 @@ export const en = {
   tryAgain: 'Try again',
   start: 'Start Ride',
   refusal: {
-    'no-ftp': 'This workout is set in % of your FTP, and your profile has no FTP yet. Set your FTP in your profile, then start again.',
+    'no-ftp':
+      'This workout is set in % of your FTP, and your profile has no FTP yet. Set your FTP in your profile, then start again.',
     'no-power-zones':
       'This workout is set in power zones, and your profile has none yet. Set your zones in your profile, then start again.',
   },

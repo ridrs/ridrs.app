@@ -51,7 +51,9 @@ export function decimal(value: number, text: Messages, digits = 1, fixed = false
 /** "90", "85–95", "Z2", "Z2–Z3": one range of a unit, without the unit. */
 function rangeText(range: WorkoutRange, unit: WorkoutTargetUnit, text: Messages): string {
   const one = (value: number) => (isZone(unit) ? `Z${value}` : decimal(value, text));
-  return range.low === range.high ? one(range.low) : `${one(range.low)}${EN_DASH}${one(range.high)}`;
+  return range.low === range.high
+    ? one(range.low)
+    : `${one(range.low)}${EN_DASH}${one(range.high)}`;
 }
 
 const isZone = (unit: WorkoutTargetUnit) => unit === 'power-zone' || unit === 'hr-zone';
@@ -134,10 +136,18 @@ function quantityOf(unit: WorkoutTargetUnit, text: Messages): string {
 
 /** "until heart rate below 110 bpm" */
 function conditionText(
-  condition: { readonly unit: WorkoutTargetUnit; readonly comparison: 'above' | 'below'; readonly value: number },
+  condition: {
+    readonly unit: WorkoutTargetUnit;
+    readonly comparison: 'above' | 'below';
+    readonly value: number;
+  },
   text: Messages,
 ): string {
-  const value = withUnit(rangeText({ low: condition.value, high: condition.value }, condition.unit, text), condition.unit, text);
+  const value = withUnit(
+    rangeText({ low: condition.value, high: condition.value }, condition.unit, text),
+    condition.unit,
+    text,
+  );
   return text.until(quantityOf(condition.unit, text), text[condition.comparison], value);
 }
 
@@ -206,7 +216,10 @@ export function numbersOf(metrics: WorkoutMetrics, text: Messages): [string, str
   const or = (value: number | undefined, show: (value: number) => string) =>
     value === undefined ? EN_DASH : `${mark}${show(value)}`;
   return [
-    [text.duration, `${metrics.durationEstimated ? APPROX : ''}${durationText(metrics.durationSeconds)}`],
+    [
+      text.duration,
+      `${metrics.durationEstimated ? APPROX : ''}${durationText(metrics.durationSeconds)}`,
+    ],
     [text.trainingLoad, or(metrics.trainingLoad, (load) => String(Math.round(load)))],
     [text.intensityFactor, or(metrics.intensityFactor, (factor) => decimal(factor, text, 2, true))],
     [text.work, or(metrics.kilojoules, (work) => `${Math.round(work)} kJ`)],
@@ -239,12 +252,19 @@ export function chartFallbackText(metrics: WorkoutMetrics, text: Messages): stri
   const [, duration = ''] = numbersOf(metrics, text)[0] ?? [];
   const load = metrics.trainingLoad;
   const mark = estimated(metrics) ? APPROX : '';
-  return text.chartFallback(duration, load === undefined ? undefined : `${mark}${Math.round(load)}`);
+  return text.chartFallback(
+    duration,
+    load === undefined ? undefined : `${mark}${Math.round(load)}`,
+  );
 }
 
 /** "Thu 12 Nov" for a local date `YYYY-MM-DD`, in the language's form. */
 export function dayText(date: string, text: Messages): string {
   const [y = 0, m = 1, d = 1] = date.split('-').map(Number);
-  const format = new Intl.DateTimeFormat(text.locale, { weekday: 'short', day: 'numeric', month: 'short' });
+  const format = new Intl.DateTimeFormat(text.locale, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  });
   return format.format(new Date(y, m - 1, d)).replace(',', '');
 }

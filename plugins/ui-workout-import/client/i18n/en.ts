@@ -13,7 +13,8 @@ const noErg: Record<NoErgReason, (n: number) => string> = {
 /** The importers' diagnostics in plain words, by their stable codes; others show the importer's English. */
 const reasons: Record<string, string> = {
   'empty-file': 'The file is empty.',
-  'unknown-format': 'ridrs cannot tell which workout format this file has. It reads ZWO, FIT, ERG, MRC, TCX and intervals.icu text.',
+  'unknown-format':
+    'ridrs cannot tell which workout format this file has. It reads ZWO, FIT, ERG, MRC, TCX and intervals.icu text.',
   'bad-zip': 'The ZIP file cannot be read.',
   'empty-zip': 'The ZIP file holds no files.',
   'import-failed': 'The file could not be read.',
@@ -39,7 +40,8 @@ const reasons: Record<string, string> = {
   'bad-repetitions': 'A repeat has no valid number of repetitions.',
   'invalid-workout': 'The workout does not match the workout format.',
   'name-missing': 'The workout has no name.',
-  'unsupported-target': 'A target has no place in the workout format; it is kept in the file but not ridden.',
+  'unsupported-target':
+    'A target has no place in the workout format; it is kept in the file but not ridden.',
   'unmapped-target': 'A target of an unknown kind was kept but not ridden.',
   'unknown-element': 'The file has parts ridrs does not know; they are kept.',
   'unknown-intensity': 'A step has an intensity ridrs does not know; it is kept.',
@@ -57,7 +59,8 @@ const reasons: Record<string, string> = {
 
 export const en = {
   title: 'Import workouts',
-  intro: 'Choose workout files or drop them here: ZWO, FIT, ERG, MRC, TCX, or a ZIP of them. Nothing is converted: watts stay watts, % FTP stays % FTP.',
+  intro:
+    'Choose workout files or drop them here: ZWO, FIT, ERG, MRC, TCX, or a ZIP of them. Nothing is converted: watts stay watts, % FTP stays % FTP.',
   chooseFiles: 'Choose files',
   filesLabel: 'Workout files',
   dropHint: 'Drop files or a ZIP here',
@@ -79,7 +82,8 @@ export const en = {
   import: 'Import',
   clear: 'Clear',
   close: 'Close',
-  willImport: (n: number) => (n === 1 ? '1 workout will be imported.' : `${n} workouts will be imported.`),
+  willImport: (n: number) =>
+    n === 1 ? '1 workout will be imported.' : `${n} workouts will be imported.`,
   saving: 'Saving…',
   imported: (n: number) => (n === 1 ? 'Imported 1 workout.' : `Imported ${n} workouts.`),
   importFailed: (n: number) => `${n} could not be saved.`,

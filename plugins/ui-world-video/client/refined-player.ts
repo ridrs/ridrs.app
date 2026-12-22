@@ -15,11 +15,14 @@ export function shiftedSource(video: VideoSource, from: number): VideoSource {
     ...video,
     keyframeAt: (time) => {
       const keyframe = video.keyframeAt(Math.max(0, time - from));
-      return typeof keyframe === 'number' ? keyframe + from : keyframe.then((found) => found + from);
+      return typeof keyframe === 'number'
+        ? keyframe + from
+        : keyframe.then((found) => found + from);
     },
     samplesFrom: (keyframe): SampleReader => {
       const samples = video.samplesFrom(keyframe - from);
-      return async () => (await samples()).map((sample) => ({ ...sample, time: sample.time + from }));
+      return async () =>
+        (await samples()).map((sample) => ({ ...sample, time: sample.time + from }));
     },
   };
 }
@@ -29,10 +32,16 @@ export function shiftedSource(video: VideoSource, from: number): VideoSource {
  * video (PQ with BT.2020) takes stretches in PQ, an SDR video stretches in SDR. A stretch of the
  * other kind is refused, and so left out.
  */
-export function stretchSource(stretch: VideoSource, from: number, video: VideoColour | undefined): VideoSource {
+export function stretchSource(
+  stretch: VideoSource,
+  from: number,
+  video: VideoColour | undefined,
+): VideoSource {
   const hdr = isPqBt2020(video);
   if (isPqBt2020(stretch.colour) !== hdr) {
-    throw new Error(hdr ? 'The stretch is SDR, the video HDR' : 'The stretch is HDR, the video SDR');
+    throw new Error(
+      hdr ? 'The stretch is SDR, the video HDR' : 'The stretch is HDR, the video SDR',
+    );
   }
   return shiftedSource(stretch, from);
 }
@@ -92,11 +101,14 @@ export class RefinedFramePlayer<F extends DecodedFrame> {
 
   frameAt(time: number): F | undefined {
     const current = this.stretches.findIndex(
-      (stretch, i) => time >= stretch.from && time < stretch.to && this.states[i]?.status !== 'failed',
+      (stretch, i) =>
+        time >= stretch.from && time < stretch.to && this.states[i]?.status !== 'failed',
     );
     const next = this.stretches.findIndex(
       (stretch, i) =>
-        stretch.from > time && stretch.from - time <= REFINED_PLAYER.lookahead && this.states[i]?.status !== 'failed',
+        stretch.from > time &&
+        stretch.from - time <= REFINED_PLAYER.lookahead &&
+        this.states[i]?.status !== 'failed',
     );
     this.release(time);
     if (next >= 0) {
@@ -108,7 +120,10 @@ export class RefinedFramePlayer<F extends DecodedFrame> {
       if (frame) {
         // The video from the stretch's end, unless another stretch begins there. Only while the
         // stretch shows: where the video stands in, it is decoded at `time`, not at the end.
-        if (stretch.to - time <= REFINED_PLAYER.lookahead && !this.stretches.some((s) => s.from === stretch.to)) {
+        if (
+          stretch.to - time <= REFINED_PLAYER.lookahead &&
+          !this.stretches.some((s) => s.from === stretch.to)
+        ) {
           this.video.frameAt(stretch.to);
         }
         return frame;
@@ -179,7 +194,8 @@ export class RefinedFramePlayer<F extends DecodedFrame> {
     this.states.forEach((state, i) => {
       const stretch = this.stretches[i] as RefinedStretchPlayer<F>;
       const far =
-        time > stretch.to + REFINED_PLAYER.keep || time < stretch.from - REFINED_PLAYER.lookahead - REFINED_PLAYER.keep;
+        time > stretch.to + REFINED_PLAYER.keep ||
+        time < stretch.from - REFINED_PLAYER.lookahead - REFINED_PLAYER.keep;
       if (far && state.status === 'open') {
         state.player.close();
         this.states[i] = { status: 'closed' };

@@ -6,12 +6,12 @@ import {
   type DataSourceChoice,
   DEFAULT_PROVIDER,
   type LibraryWorkout,
+  type UiCapabilityInput,
   WORKOUT_FORMAT,
   WORKOUT_FORMAT_VERSION,
-  type UiCapabilityInput,
   type Workout,
   type WorkoutSourceFormat,
-  workoutExportCapability,
+  type workoutExportCapability,
 } from '@ridrs/contracts';
 import {
   exportErg,
@@ -62,10 +62,7 @@ function fromEntry(entry: LibraryWorkout): Workout {
 }
 
 /** Finds the library workout to export in the app state. */
-export function subjectOf(
-  subject: ExportSubject,
-  libraries: ReadonlyMap<string, Library>,
-): Found {
+export function subjectOf(subject: ExportSubject, libraries: ReadonlyMap<string, Library>): Found {
   const library = libraries.get(subject.from);
   const entry = library?.data?.workouts.find((workout) => workout.id === subject.workoutId);
   if (entry) return { state: 'shown', workout: entry.workout ?? fromEntry(entry) };
@@ -130,7 +127,8 @@ export function prepareExport(
           options,
         );
   if (!result.ok) return { ok: false, reason: result.diagnostics };
-  const bytes = typeof result.data === 'string' ? new TextEncoder().encode(result.data) : result.data;
+  const bytes =
+    typeof result.data === 'string' ? new TextEncoder().encode(result.data) : result.data;
   return {
     ok: true,
     fileName: fileNameOf(workout, format),

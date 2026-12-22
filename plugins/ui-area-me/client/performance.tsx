@@ -27,7 +27,10 @@ export function lthrFollow(access: AthleteProfileAccess): {
   const heartRateZones = profile?.heartRateZones;
   const oldLthr = profile?.lthr;
   const movesZones =
-    lthr !== profile?.lthr && lthr !== undefined && oldLthr !== undefined && heartRateZones !== undefined;
+    lthr !== profile?.lthr &&
+    lthr !== undefined &&
+    oldLthr !== undefined &&
+    heartRateZones !== undefined;
   const along: ProfileChange =
     movesZones && canWrite('heartRateZones')
       ? { heartRateZones: heartRateZonesForLthr(heartRateZones, oldLthr, lthr) }
@@ -50,13 +53,18 @@ export function PerformanceFields({
 }) {
   const text = useMessages(ctx, messages);
   const { profile, editor, canWrite, change, source } = access;
-  const value = (name: Value): number | undefined => (editor.draft[name] as number | undefined) ?? profile?.[name];
+  const value = (name: Value): number | undefined =>
+    (editor.draft[name] as number | undefined) ?? profile?.[name];
   const changed = (name: Value) => value(name) !== profile?.[name];
 
   const heartRateZones = profile?.heartRateZones;
   const { movesZones } = lthrFollow(access);
-  const powerModel = profile?.powerZones ? recognizeZones('power', profile.powerZones).model : undefined;
-  const heartRate = heartRateZones ? recognizeZones('heartRate', heartRateZones, profile?.lthr) : undefined;
+  const powerModel = profile?.powerZones
+    ? recognizeZones('power', profile.powerZones).model
+    : undefined;
+  const heartRate = heartRateZones
+    ? recognizeZones('heartRate', heartRateZones, profile?.lthr)
+    : undefined;
   const heartRateTitle = heartRate?.model?.title ?? text.customModel;
   const impacts: { key: string; line: string }[] = [
     ...(changed('ftp') && profile?.powerZones
@@ -109,7 +117,12 @@ export function PerformanceFields({
       <h2 className="me-ed-h">{text.performance}</h2>
       <div className="me-ed-values">
         {field('ftp', text.ftp, text.ftpAbout, 'W', 'ftp', { step: 5, min: 50, max: 600 })}
-        {field('weight', text.weight, text.weightAbout, 'kg', 'weight', { step: 0.5, min: 30, max: 200, decimals: 1 })}
+        {field('weight', text.weight, text.weightAbout, 'kg', 'weight', {
+          step: 0.5,
+          min: 30,
+          max: 200,
+          decimals: 1,
+        })}
         {field('lthr', text.lthr, text.lthrAbout, 'bpm', 'lthr', { step: 1, min: 80, max: 220 })}
         {field('maxHeartRate', text.maxHeartRate, text.maxHeartRateAbout, 'bpm', 'max-heart-rate', {
           step: 1,

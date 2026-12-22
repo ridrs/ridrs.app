@@ -2,8 +2,8 @@
 
 import {
   type DataDrop,
-  type DataPicture,
   type DataPick,
+  type DataPicture,
   type DroppedFile,
   type MediaFiles,
   type PickedFile,
@@ -102,7 +102,8 @@ export function slugOf(title: string): string {
 /** A picture's bytes as a URL an `<img>` can show before anything is copied. */
 function pictureUrl(name: string, bytes: Uint8Array): string {
   let binary = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  for (let i = 0; i < bytes.length; i += 0x8000)
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   const type = name.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg';
   return `data:${type};base64,${btoa(binary)}`;
 }
@@ -131,7 +132,9 @@ export class LocalVideos {
     if (!media) return;
     const offers: RouteOffer[] = [];
     if (await media.exists(INDEX)) {
-      const stored = indexSchema.safeParse(JSON.parse(new TextDecoder().decode(await media.read(INDEX))));
+      const stored = indexSchema.safeParse(
+        JSON.parse(new TextDecoder().decode(await media.read(INDEX))),
+      );
       for (const route of stored.success ? stored.data.routes : []) {
         // A route imported before ADR 0094 gets its control file; a folder without one is a
         // broken import: it is not offered.
@@ -178,7 +181,8 @@ export class LocalVideos {
     if (!media || (file === undefined && !pick)) throw new Error('This app cannot import videos');
     if (this.running) throw new Error('An import is on its way');
     // A dragged package was previewed: its route is listed with its track's facts at once.
-    const previewed = file === undefined ? undefined : await this.preview(file).catch(() => undefined);
+    const previewed =
+      file === undefined ? undefined : await this.preview(file).catch(() => undefined);
     if (this.running) throw new Error('An import is on its way');
     const chosen =
       file === undefined
@@ -223,7 +227,8 @@ export class LocalVideos {
     }
     const picture = entries.find((entry) => entry.name === inspection.thumbnail)?.bytes;
     // Every picture a peek reads (PEEK_LIMIT) is shown: a photo of a few MB is the usual one.
-    const thumbnail = inspection.thumbnail && picture ? pictureUrl(inspection.thumbnail, picture) : undefined;
+    const thumbnail =
+      inspection.thumbnail && picture ? pictureUrl(inspection.thumbnail, picture) : undefined;
     return {
       ok: true,
       preview: {
@@ -315,13 +320,18 @@ export class LocalVideos {
   }
 
   /** A route stored in its folder: its title, its track's facts and its picture, from its entries. */
-  private async importedOf(media: MediaFiles, id: string, fallbackTitle: string): Promise<Imported> {
+  private async importedOf(
+    media: MediaFiles,
+    id: string,
+    fallbackTitle: string,
+  ): Promise<Imported> {
     const folder = `${FOLDER}/${id}`;
     const paths = (await media.entries(folder)).map((entry) => entry.path);
     const found = await findControl(paths, (path) => media.read(`${folder}/${path}`));
     if (!found) throw new Error('The package has no control file that names its video and track');
     const { control } = found;
-    const entry = (relative: string) => entryNamed(paths, besideControl(found.path, relative)) ?? relative;
+    const entry = (relative: string) =>
+      entryNamed(paths, besideControl(found.path, relative)) ?? relative;
     const facts = trackFacts(decodeText(await media.read(`${folder}/${entry(control.gpx)}`)));
     const picture = pictureOf(control, paths, entry(control.video));
     return {
@@ -343,7 +353,10 @@ export class LocalVideos {
       const percent = Math.floor(share * 100);
       if (percent <= shown) return;
       shown = percent;
-      this.state.offer(listed.id, { ...listed, availability: { state: 'importing', progress: percent / 100 } });
+      this.state.offer(listed.id, {
+        ...listed,
+        availability: { state: 'importing', progress: percent / 100 },
+      });
     };
   }
 

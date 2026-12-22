@@ -67,7 +67,8 @@ export default definePlugin({
           state.unlisten = await Promise.all([
             // The window's page asks for the route once it listens, also after a reload.
             listen(ROAD_WINDOW_EVENTS.ready, () => {
-              if (state.route) void emitTo(ROAD_WINDOW_LABEL, ROAD_WINDOW_EVENTS.route, state.route);
+              if (state.route)
+                void emitTo(ROAD_WINDOW_LABEL, ROAD_WINDOW_EVENTS.route, state.route);
             }),
             // G in the road window: closed as by G in the main window.
             listen(ROAD_WINDOW_EVENTS.close, () => {
@@ -96,7 +97,9 @@ export default definePlugin({
         try {
           await new Promise<void>((resolve, reject) => {
             void window.once('tauri://created', () => resolve());
-            void window.once<string>('tauri://error', ({ payload }) => reject(new Error(String(payload))));
+            void window.once<string>('tauri://error', ({ payload }) =>
+              reject(new Error(String(payload))),
+            );
           });
         } catch (error) {
           // A system without a second window (Android): G is not offered again in this run.

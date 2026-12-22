@@ -39,15 +39,9 @@
   "overrides": [
     {
       "includes": ["plugins/**"],
-      "formatter": {
-        "enabled": false
-      },
-      "assist": {
-        "enabled": false
-      },
       "linter": {
         "rules": {
-          "recommended": false,
+          "recommended": true,
           "style": {
             "noRestrictedGlobals": {
               "level": "error",
@@ -108,6 +102,170 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "plugins/ui-hud-gauges/client/gauge.tsx",
+        "plugins/ui-world-route/client/index.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "noAriaHiddenOnFocusable": "warn"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["plugins/ui-workout-chart/client/chart.tsx"],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "noInteractiveElementToNoninteractiveRole": "warn"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["plugins/ui-workout-editor/client/inspector.tsx"],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "noLabelWithoutControl": "warn"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["plugins/ui-widget-target-power/client/index.tsx"],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "noNoninteractiveElementToInteractiveRole": "warn"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["plugins/ui-settings/client/licenses-page.tsx"],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "noNoninteractiveTabindex": "warn"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "plugins/ui-area-training/client/index.tsx",
+        "plugins/ui-area-training/client/week.tsx",
+        "plugins/ui-garage/client/index.tsx",
+        "plugins/ui-next-ride/client/index.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "noStaticElementInteractions": "warn"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "plugins/ui-settings/client/data-matrix.tsx",
+        "plugins/ui-strava/client/index.tsx",
+        "plugins/ui-training-plan/client/index.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "noSvgWithoutTitle": "warn"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "plugins/ui-hud-gauges/client/current-segment.tsx",
+        "plugins/ui-widget-ftp-estimate/client/index.tsx",
+        "plugins/ui-widget-workout/client/index.tsx",
+        "plugins/ui-workout-editor/client/tree-view.tsx",
+        "plugins/ui-world-route/client/index.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "useAriaPropsSupportedByRole": "warn"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "plugins/ui-area-me/client/zones.tsx",
+        "plugins/ui-settings/client/controller-tab.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "useFocusableInteractive": "warn"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "plugins/ui-activity-screen/client/index.tsx",
+        "plugins/ui-file-drop/client/index.tsx",
+        "plugins/ui-garage/client/index.tsx",
+        "plugins/ui-main-screen/client/index.tsx",
+        "plugins/ui-main-screen/client/mobile.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "useKeyWithClickEvents": "warn"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["plugins/ui-widget-music/client/player.tsx"],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "useMediaCaption": "warn"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "plugins/ui-area-me/client/ftp-window.tsx",
+        "plugins/ui-area-me/client/index.tsx",
+        "plugins/ui-area-me/client/zones.tsx",
+        "plugins/ui-area-ride/client/index.tsx",
+        "plugins/ui-bridge-pairing/client/index.tsx",
+        "plugins/ui-briefing/client/index.tsx",
+        "plugins/ui-debriefing/client/index.tsx",
+        "plugins/ui-garage/client/index.tsx",
+        "plugins/ui-main-screen/client/mobile.tsx",
+        "plugins/ui-settings/client/controller-tab.tsx",
+        "plugins/ui-settings/client/data-matrix.tsx",
+        "plugins/ui-settings/client/hud-tab.tsx",
+        "plugins/ui-settings/client/index.tsx",
+        "plugins/ui-workout-chart/client/chart.tsx",
+        "plugins/ui-workout-editor/client/inspector.tsx",
+        "plugins/ui-world-route/client/gap-hud.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "useSemanticElements": "warn"
           }
         }
       }

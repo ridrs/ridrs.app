@@ -2,9 +2,7 @@
   "id": "ui-workout-export",
   "name": "Workout Export",
   "version": "0.1.0",
-  "types": [
-    "ui"
-  ],
+  "types": ["ui"],
   "provides": [],
   "requires": [],
   "entry": "index.ts",
@@ -17,14 +15,7 @@
       }
     ],
     "uses": [],
-    "state": [
-      "app.language",
-      "athlete.profile",
-      "data.source",
-      "training.library"
-    ],
-    "calls": [
-      "files.save"
-    ]
+    "state": ["app.language", "athlete.profile", "data.source", "training.library"],
+    "calls": ["files.save"]
   }
 }

@@ -13,7 +13,11 @@ import { buildActivity, encodeActivity } from '@ridrs/fit';
 import { fitPathFor, readRecording } from '@ridrs/recording';
 
 /** A restart reuses the file. The CLI runs the same three calls for a new export. */
-async function exportRide(storage: AppFiles, sessionId: string, recording: string): Promise<ExportFit> {
+async function exportRide(
+  storage: AppFiles,
+  sessionId: string,
+  recording: string,
+): Promise<ExportFit> {
   const file = fitPathFor(recording);
   const directory = file.slice(0, file.lastIndexOf('/'));
   const existing = (await storage.list(directory)).find((entry) => entry.path === file);
@@ -49,7 +53,8 @@ export default definePlugin({
           }
           if (fit?.file === file) {
             unpublished.delete(sessionId);
-            if (!ctx.state.get(exportFitState, sessionId)) ctx.state.set(exportFitState, sessionId, fit);
+            if (!ctx.state.get(exportFitState, sessionId))
+              ctx.state.set(exportFitState, sessionId, fit);
             return fit;
           }
           try {
@@ -88,7 +93,10 @@ export default definePlugin({
       for (const key of changed) {
         const ride = entries.get(key);
         const existing = ctx.state.get(exportFitState, key);
-        if (existing && (ride?.state !== 'saved' || !ride.file || existing.file !== fitPathFor(ride.file))) {
+        if (
+          existing &&
+          (ride?.state !== 'saved' || !ride.file || existing.file !== fitPathFor(ride.file))
+        ) {
           unpublished.set(key, existing);
           ctx.state.remove(exportFitState, key);
         }

@@ -22,16 +22,28 @@ const PREFIX = 'route-download-jobs:';
  * done, cancelled or failed; paused where it stopped because the rider paused it (`pausing`, then
  * the job itself). `undefined` where the offer says nothing new about a job.
  */
-function jobOf(offer: RouteOffer | undefined, before: Job | undefined, pausing: boolean): Job | undefined {
+function jobOf(
+  offer: RouteOffer | undefined,
+  before: Job | undefined,
+  pausing: boolean,
+): Job | undefined {
   const availability = offer?.availability;
   if (offer?.stream) {
     const { saving, saveFailed } = offer.stream;
     if (saving !== undefined) {
-      return { kind: 'download', name: offer.title, status: 'running', progress: saving, cancellable: true, meta: { offerId: offer.id } };
+      return {
+        kind: 'download',
+        name: offer.title,
+        status: 'running',
+        progress: saving,
+        cancellable: true,
+        meta: { offerId: offer.id },
+      };
     }
     // Only the explicit offline copy is a job. Stream attempts leave download history alone.
     if (before?.status !== 'running') return undefined;
-    return saveFailed ? { ...before, status: 'failed', cancellable: false, reason: saveFailed }
+    return saveFailed
+      ? { ...before, status: 'failed', cancellable: false, reason: saveFailed }
       : { ...before, status: 'cancelled', cancellable: false };
   }
   if (offer && availability?.state === 'fetching') {
@@ -52,7 +64,12 @@ function jobOf(offer: RouteOffer | undefined, before: Job | undefined, pausing: 
   // A package is unpacked after its download: still the job, no longer cancellable.
   if (availability?.state === 'importing') {
     const { progress: _, pause: __, ...rest } = before;
-    return { ...rest, status: 'running', cancellable: false, ...(availability.progress === undefined ? {} : { progress: availability.progress }) };
+    return {
+      ...rest,
+      status: 'running',
+      cancellable: false,
+      ...(availability.progress === undefined ? {} : { progress: availability.progress }),
+    };
   }
   if (availability?.state === 'fetchable' && (pausing || before.pause === 'paused')) {
     return { ...before, status: 'paused', pause: 'paused', cancellable: true };
@@ -60,7 +77,8 @@ function jobOf(offer: RouteOffer | undefined, before: Job | undefined, pausing: 
   const { pause: _, ...rest } = before;
   const ended = { ...rest, cancellable: false };
   if (availability?.state === 'ready') return { ...ended, status: 'done', progress: 1 };
-  if (availability?.state === 'failed') return { ...ended, status: 'failed', reason: availability.reason };
+  if (availability?.state === 'failed')
+    return { ...ended, status: 'failed', reason: availability.reason };
   return { ...ended, status: 'cancelled' };
 }
 
@@ -117,7 +135,10 @@ export default definePlugin({
       const offerId = job?.meta.offerId;
       if (job?.pause !== 'paused' || typeof offerId !== 'string') return {};
       const option = ctx.state.get(routeOfferState, offerId)?.download?.option;
-      await ctx.services.call(routeFetchService, { key: offerId, ...(option === undefined ? {} : { option }) });
+      await ctx.services.call(routeFetchService, {
+        key: offerId,
+        ...(option === undefined ? {} : { option }),
+      });
       return {};
     });
 

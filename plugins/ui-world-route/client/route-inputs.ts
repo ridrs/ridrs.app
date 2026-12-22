@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { activityWorldRequestedEvent, type ActivityState } from '@ridrs/contracts';
+import { type ActivityState, activityWorldRequestedEvent } from '@ridrs/contracts';
 import { gradientAt } from '@ridrs/ride';
 import type { UiContext } from '@ridrs/ui-sdk';
 import type { VideoGap } from './gap-hud.tsx';
@@ -56,7 +56,9 @@ export function gapInput(
               revision: road.revision,
               sessionId: session,
               to: missing.to_m,
-              gradients: Array.from({ length: 21 }, (_, i) => gradientAt(route.track, missing.to_m + i)),
+              gradients: Array.from({ length: 21 }, (_, i) =>
+                gradientAt(route.track, missing.to_m + i),
+              ),
             },
           });
         }

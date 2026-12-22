@@ -1,20 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {
-  activityAthleteEvent,
   type ActivityAthletePayload,
+  activityAthleteEvent,
   activityStateChangedEvent,
   athleteProfileState,
-  DEFAULT_PROVIDER,
   DEFAULT_HUD,
-  HUD_KEY,
-  type HudMetric,
-  hudSettingsState,
+  DEFAULT_PROVIDER,
   type DrivetrainGearChangedPayload,
   dataSourceState,
   drivetrainGearChangedEvent,
   drivetrainShiftRequestedEvent,
   type EventDefinition,
+  HUD_KEY,
+  type HudMetric,
+  hudSettingsState,
   type MetricReading,
   metricCadenceEvent,
   metricHeartRateEvent,
@@ -25,15 +25,15 @@ import {
   type TerrainPreview,
   trainerErgRequestedEvent,
   trainerTargetPowerEvent,
+  type UiCapabilityInput,
   type WorldPosition,
-  worldPositionEvent,
-  worldTerrainPreviewEvent,
   workoutFinishedEvent,
   workoutHaltChangedEvent,
   workoutIntensityChangedEvent,
   workoutStepChangedEvent,
-  type UiCapabilityInput,
-  zoneGaugeCapability,
+  worldPositionEvent,
+  worldTerrainPreviewEvent,
+  type zoneGaugeCapability,
 } from '@ridrs/contracts';
 import {
   describeMetricReading,
@@ -47,24 +47,29 @@ import { useLanguage, useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
 import { defaultHeartRateZones, defaultPowerZones } from '@ridrs/workout';
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { CurrentSegmentView, formatGrade, useWorkoutSegment, WorkoutProgressRing } from './current-segment.tsx';
+import {
+  CurrentSegmentView,
+  formatGrade,
+  useWorkoutSegment,
+  WorkoutProgressRing,
+} from './current-segment.tsx';
 import { Gauge } from './gauge.tsx';
 import { cadenceCorrection } from './guidance.ts';
 import { HUD_LABEL, HUD_PANEL_GLASS, HUD_UNIT } from './hud-style.ts';
 import { messages } from './i18n/index.ts';
-import { useRideEntry, useRideRoute, useTrack } from './ride-route.ts';
-import { RouteBoxView, RoutePreview } from './route-box.tsx';
 import {
   cadenceScale,
   formatDuration,
-  gaugeWindow,
   type GaugeTarget,
+  gaugeWindow,
   heartRateScale,
   powerScale,
   RideAverage,
   stepColour,
   WorkoutTargetTracker,
 } from './model.ts';
+import { useRideEntry, useRideRoute, useTrack } from './ride-route.ts';
+import { RouteBoxView, RoutePreview } from './route-box.tsx';
 
 /** The latest reading of a metric and, with `averaged`, its average over the ride. */
 function useRideMetric<R extends MetricReading>(
@@ -88,7 +93,10 @@ function useRideMetric<R extends MetricReading>(
     () =>
       ctx.events.subscribe(event, ({ payload, seq }) => {
         setReading(payload);
-        if (averaged && ride.current.add(payload.status === 'available' ? payload.value : undefined, seq)) {
+        if (
+          averaged &&
+          ride.current.add(payload.status === 'available' ? payload.value : undefined, seq)
+        ) {
           setAverage(ride.current.value);
         }
       }),
@@ -101,7 +109,8 @@ function useRideMetric<R extends MetricReading>(
 /** The athlete the scales colour by: the profile of the chosen source, the FTP of the ride first. */
 function useAthlete(ctx: UiContext) {
   const profiles = useStateEntries(ctx, athleteProfileState);
-  const chosen = useStateEntries(ctx, dataSourceState).get('athlete.profile')?.provider ?? DEFAULT_PROVIDER;
+  const chosen =
+    useStateEntries(ctx, dataSourceState).get('athlete.profile')?.provider ?? DEFAULT_PROVIDER;
   const profile = profiles.get(chosen)?.data;
   const [ride, setRide] = useState<ActivityAthletePayload>();
   useEffect(
@@ -145,7 +154,9 @@ function useTrainer(ctx: UiContext): Trainer {
   );
   useEffect(
     () =>
-      ctx.events.subscribe(trainerTargetPowerEvent, ({ payload }) => setTarget(payload.watts ?? undefined)),
+      ctx.events.subscribe(trainerTargetPowerEvent, ({ payload }) =>
+        setTarget(payload.watts ?? undefined),
+      ),
     [ctx],
   );
   useEffect(
@@ -295,8 +306,16 @@ function TelemetryView({ ctx }: { readonly ctx: UiContext }) {
   const workoutTargets = useWorkoutTargets(ctx, athlete.ftp);
   return (
     <GaugeRow>
-      <Dials ctx={ctx} athlete={athlete} power={power} heartRate={heartRate} cadence={cadence}
-        trainer={trainer} workoutTargets={workoutTargets} capturing={capturing} />
+      <Dials
+        ctx={ctx}
+        athlete={athlete}
+        power={power}
+        heartRate={heartRate}
+        cadence={cadence}
+        trainer={trainer}
+        workoutTargets={workoutTargets}
+        capturing={capturing}
+      />
     </GaugeRow>
   );
 }
@@ -330,7 +349,16 @@ function useHud(ctx: UiContext) {
 type DialReading = ReturnType<typeof useRideMetric>;
 
 /** Settings and ride share scales, marker rules, labels and the actual SVG instruments. */
-function Dials({ ctx, athlete, power, heartRate, cadence, trainer, workoutTargets, capturing }: {
+function Dials({
+  ctx,
+  athlete,
+  power,
+  heartRate,
+  cadence,
+  trainer,
+  workoutTargets,
+  capturing,
+}: {
   readonly ctx: UiContext;
   readonly athlete: ReturnType<typeof useAthlete>;
   readonly power: DialReading;
@@ -346,11 +374,14 @@ function Dials({ ctx, athlete, power, heartRate, cadence, trainer, workoutTarget
   const { ftp, powerZones, heartRateZones, lthr, maxHeartRate } = athlete;
   const rpm = cadence.reading?.status === 'available' ? cadence.reading.value : undefined;
   const cadenceTarget = workoutTargets?.cadence;
-  const scales = useMemo(() => ({
-    power: gaugeWindow(powerScale(ftp, powerZones), hud.power),
-    heartRate: gaugeWindow(heartRateScale(heartRateZones, lthr, maxHeartRate), hud.heartRate),
-    cadence: gaugeWindow(cadenceScale(), hud.cadence),
-  }), [ftp, powerZones, heartRateZones, lthr, maxHeartRate, hud]);
+  const scales = useMemo(
+    () => ({
+      power: gaugeWindow(powerScale(ftp, powerZones), hud.power),
+      heartRate: gaugeWindow(heartRateScale(heartRateZones, lthr, maxHeartRate), hud.heartRate),
+      cadence: gaugeWindow(cadenceScale(), hud.cadence),
+    }),
+    [ftp, powerZones, heartRateZones, lthr, maxHeartRate, hud],
+  );
 
   return (
     <>
@@ -363,7 +394,9 @@ function Dials({ ctx, athlete, power, heartRate, cadence, trainer, workoutTarget
         capturing={capturing}
         language={language}
         average={{ label: text.average, value: power.average, marker: hud.powerAverageMarker }}
-        threshold={hud.ftpMarker && (!workoutTargets?.power || hud.ftpDuringIntervals) ? ftp : undefined}
+        threshold={
+          hud.ftpMarker && (!workoutTargets?.power || hud.ftpDuringIntervals) ? ftp : undefined
+        }
         target={workoutTargets?.power}
         zoneName={text.zone}
       />
@@ -376,7 +409,11 @@ function Dials({ ctx, athlete, power, heartRate, cadence, trainer, workoutTarget
         threshold={hud.lthrMarker ? lthr : undefined}
         capturing={capturing}
         language={language}
-        average={{ label: text.average, value: heartRate.average, marker: hud.heartRateAverageMarker }}
+        average={{
+          label: text.average,
+          value: heartRate.average,
+          marker: hud.heartRateAverageMarker,
+        }}
         zoneName={text.zone}
       />
       <Gauge
@@ -406,7 +443,17 @@ function Dials({ ctx, athlete, power, heartRate, cadence, trainer, workoutTarget
 }
 
 function sample(value: number, unit: 'W' | 'bpm' | 'rpm', average?: number) {
-  return { reading: { status: 'available', value, unit, deviceId: 'preview', measuredAt: 0, receivedAt: 0 }, average } as const;
+  return {
+    reading: {
+      status: 'available',
+      value,
+      unit,
+      deviceId: 'preview',
+      measuredAt: 0,
+      receivedAt: 0,
+    },
+    average,
+  } as const;
 }
 
 function HudPreviewView({ ctx }: { readonly ctx: UiContext }) {
@@ -414,30 +461,64 @@ function HudPreviewView({ ctx }: { readonly ctx: UiContext }) {
   const ftp = athlete.ftp ?? 250;
   const language = useLanguage(ctx);
   const text = useMessages(ctx, messages);
-  const power = sample(Math.round(ftp * .82), 'W', Math.round(ftp * .72));
+  const power = sample(Math.round(ftp * 0.82), 'W', Math.round(ftp * 0.72));
   const heartRate = sample(146, 'bpm', 137);
   const cadence = sample(92, 'rpm');
   const targets = { power: { low: 205, high: 205 }, cadence: undefined };
   const workout = {
     trailRef: useRef<SVGSVGElement>(null),
-    feedback: { power: power.reading.value, cadence: 92, erg: false }, received: true,
+    feedback: { power: power.reading.value, cadence: 92, erg: false },
+    received: true,
     step: {
-      index: 2, running: true, elapsedSeconds: 27, durationSeconds: 30, progress: .9, percentFtp: 82,
-      targets, end: targets, next: { power: { low: 135, high: 135 }, cadence: undefined },
+      index: 2,
+      running: true,
+      elapsedSeconds: 27,
+      durationSeconds: 30,
+      progress: 0.9,
+      percentFtp: 82,
+      targets,
+      end: targets,
+      next: { power: { low: 135, high: 135 }, cadence: undefined },
     },
   };
   return (
     <>
-      <FactsPanel ctx={ctx} athlete={athlete} workout={workout} preview seconds={1440} distance={12000}
-        speed={30 / 3.6} gradient={.045} altitude={532}
-        watts={power.reading} heart={heartRate.reading} rpm={cadence.reading}>
-        <CurrentSegmentView workout={workout} offer={undefined} track={undefined} state={undefined}
-          position={undefined} terrainPreview={undefined} language={language} text={text} />
+      <FactsPanel
+        ctx={ctx}
+        athlete={athlete}
+        workout={workout}
+        preview
+        seconds={1440}
+        distance={12000}
+        speed={30 / 3.6}
+        gradient={0.045}
+        altitude={532}
+        watts={power.reading}
+        heart={heartRate.reading}
+        rpm={cadence.reading}
+      >
+        <CurrentSegmentView
+          workout={workout}
+          offer={undefined}
+          track={undefined}
+          state={undefined}
+          position={undefined}
+          terrainPreview={undefined}
+          language={language}
+          text={text}
+        />
       </FactsPanel>
       <RoutePreview ctx={ctx} />
       <GaugeRow>
-        <Dials ctx={ctx} athlete={athlete} capturing power={power} heartRate={heartRate} cadence={cadence}
-          trainer={{ gear: { index: 8, count: 12, ratio: 2, front: 2, rear: 8 }, erg: false }} />
+        <Dials
+          ctx={ctx}
+          athlete={athlete}
+          capturing
+          power={power}
+          heartRate={heartRate}
+          cadence={cadence}
+          trainer={{ gear: { index: 8, count: 12, ratio: 2, front: 2, rear: 8 }, erg: false }}
+        />
       </GaugeRow>
     </>
   );
@@ -455,7 +536,8 @@ const EN_DASH = '–';
 const STEP_MS = 10;
 
 /** s ridden: the steps since the ride began to roll; 0 while it waits for the rider. */
-const riddenSeconds = (state: PhysicsState) => ((state.step - (state.timeFromStep ?? 0)) * STEP_MS) / 1000;
+const riddenSeconds = (state: PhysicsState) =>
+  ((state.step - (state.timeFromStep ?? 0)) * STEP_MS) / 1000;
 
 /** One value of the ride: its name above, the number large, the unit beside it. */
 function Fact({
@@ -530,21 +612,42 @@ function RideFactsView({ ctx }: { readonly ctx: UiContext }) {
   const [position, setPosition] = useState<WorldPosition>();
   const [terrainPreview, setTerrainPreview] = useState<TerrainPreview>();
 
-  useEffect(() => ctx.events.subscribe(physicsStateEvent, ({ payload }) => setState(payload)), [ctx]);
-  useEffect(() => ctx.events.subscribe(worldPositionEvent, ({ payload }) => setPosition(payload)), [ctx]);
   useEffect(
-    () => ctx.events.subscribe(worldTerrainPreviewEvent, ({ payload }) => setTerrainPreview(payload)),
+    () => ctx.events.subscribe(physicsStateEvent, ({ payload }) => setState(payload)),
+    [ctx],
+  );
+  useEffect(
+    () => ctx.events.subscribe(worldPositionEvent, ({ payload }) => setPosition(payload)),
+    [ctx],
+  );
+  useEffect(
+    () =>
+      ctx.events.subscribe(worldTerrainPreviewEvent, ({ payload }) => setTerrainPreview(payload)),
     [ctx],
   );
 
   const hud = useHud(ctx);
-  const watts = useFactReading(ctx, metricPowerEvent, hud.fields.includes('power') || hud.fields.includes('percentFtp'));
+  const watts = useFactReading(
+    ctx,
+    metricPowerEvent,
+    hud.fields.includes('power') || hud.fields.includes('percentFtp'),
+  );
   const heart = useFactReading(ctx, metricHeartRateEvent, hud.fields.includes('heartRate'));
   const rpm = useFactReading(ctx, metricCadenceEvent, hud.fields.includes('cadence'));
   return (
-    <FactsPanel ctx={ctx} athlete={athlete} workout={workout}
-      seconds={state && riddenSeconds(state)} distance={state?.distance} speed={state?.speed}
-      gradient={state?.road.gradient} altitude={position?.altitude} watts={watts} heart={heart} rpm={rpm}>
+    <FactsPanel
+      ctx={ctx}
+      athlete={athlete}
+      workout={workout}
+      seconds={state && riddenSeconds(state)}
+      distance={state?.distance}
+      speed={state?.speed}
+      gradient={state?.road.gradient}
+      altitude={position?.altitude}
+      watts={watts}
+      heart={heart}
+      rpm={rpm}
+    >
       <CurrentSegmentView
         workout={workout}
         offer={offer}
@@ -560,7 +663,21 @@ function RideFactsView({ ctx }: { readonly ctx: UiContext }) {
   );
 }
 
-function FactsPanel({ ctx, athlete, workout, preview = false, seconds, distance, speed, gradient, altitude, watts, heart, rpm, children }: {
+function FactsPanel({
+  ctx,
+  athlete,
+  workout,
+  preview = false,
+  seconds,
+  distance,
+  speed,
+  gradient,
+  altitude,
+  watts,
+  heart,
+  rpm,
+  children,
+}: {
   readonly ctx: UiContext;
   readonly athlete: ReturnType<typeof useAthlete>;
   readonly workout: ReturnType<typeof useWorkoutSegment>;
@@ -583,19 +700,39 @@ function FactsPanel({ ctx, athlete, workout, preview = false, seconds, distance,
     if (!test.current) return undefined;
     return ctx.slot('hud/ftp-test', test.current, { for: preview ? 'preview' : 'ride' });
   }, [ctx, preview]);
-  const number = (value: number, decimals: number) => localizeNumber(formatDecimal(value, decimals), language);
-  const metric = (reading: MetricReading | undefined) => describeMetricReading(reading, language).text;
+  const number = (value: number, decimals: number) =>
+    localizeNumber(formatDecimal(value, decimals), language);
+  const metric = (reading: MetricReading | undefined) =>
+    describeMetricReading(reading, language).text;
   function fact(kind: HudMetric): { value: string; unit?: string } {
     switch (kind) {
-      case 'time': return { value: seconds !== undefined ? formatDuration(seconds) : EN_DASH };
-      case 'distance': return { value: distance !== undefined ? number(distance / 1000, 2) : EN_DASH, unit: 'km' };
-      case 'speed': return { value: speed !== undefined ? number(speed * 3.6, 1) : EN_DASH, unit: 'km/h' };
-      case 'power': return { value: metric(watts), unit: 'W' };
-      case 'heartRate': return { value: metric(heart), unit: 'bpm' };
-      case 'cadence': return { value: metric(rpm), unit: 'rpm' };
-      case 'gradient': return { value: gradient !== undefined ? formatGrade(gradient * 100, language) : EN_DASH, unit: '%' };
-      case 'elevation': return { value: altitude === undefined ? EN_DASH : number(altitude, 0), unit: 'm' };
-      case 'percentFtp': return { value: athlete.ftp && watts?.status === 'available' ? number(100 * watts.value / athlete.ftp, 0) : EN_DASH, unit: '%' };
+      case 'time':
+        return { value: seconds !== undefined ? formatDuration(seconds) : EN_DASH };
+      case 'distance':
+        return { value: distance !== undefined ? number(distance / 1000, 2) : EN_DASH, unit: 'km' };
+      case 'speed':
+        return { value: speed !== undefined ? number(speed * 3.6, 1) : EN_DASH, unit: 'km/h' };
+      case 'power':
+        return { value: metric(watts), unit: 'W' };
+      case 'heartRate':
+        return { value: metric(heart), unit: 'bpm' };
+      case 'cadence':
+        return { value: metric(rpm), unit: 'rpm' };
+      case 'gradient':
+        return {
+          value: gradient !== undefined ? formatGrade(gradient * 100, language) : EN_DASH,
+          unit: '%',
+        };
+      case 'elevation':
+        return { value: altitude === undefined ? EN_DASH : number(altitude, 0), unit: 'm' };
+      case 'percentFtp':
+        return {
+          value:
+            athlete.ftp && watts?.status === 'available'
+              ? number((100 * watts.value) / athlete.ftp, 0)
+              : EN_DASH,
+          unit: '%',
+        };
     }
   }
 
@@ -603,7 +740,7 @@ function FactsPanel({ ctx, athlete, workout, preview = false, seconds, distance,
   const longReadout = (distance ?? 0) >= 99995 || (seconds ?? 0) >= 36000;
   const metrics = hud.fields.filter((kind) => kind !== null);
   const count = hud.fields.length;
-  const width = `clamp(${112 * count}px, ${26 * count / 3}vw, ${Math.round(392 * count / 3)}px)`;
+  const width = `clamp(${112 * count}px, ${(26 * count) / 3}vw, ${Math.round((392 * count) / 3)}px)`;
   return (
     <section
       data-testid="ride-facts"
@@ -627,8 +764,11 @@ function FactsPanel({ ctx, athlete, workout, preview = false, seconds, distance,
       }}
     >
       {hud.progressRing && workout.step?.durationSeconds ? (
-        <WorkoutProgressRing trailRef={workout.trailRef} progress={workout.step.progress}
-          colour={stepColour(workout.step.percentFtp, athlete.powerZones)} />
+        <WorkoutProgressRing
+          trailRef={workout.trailRef}
+          progress={workout.step.progress}
+          colour={stepColour(workout.step.percentFtp, athlete.powerZones)}
+        />
       ) : null}
       {metrics.length > 0 && (
         <div
@@ -638,17 +778,24 @@ function FactsPanel({ ctx, athlete, workout, preview = false, seconds, distance,
             gridTemplateColumns: 'repeat(auto-fit, minmax(93px, 1fr))',
             rowGap: 8,
             columnGap: 12,
-            fontSize: longReadout ? 'min(var(--ridrs-size-value), 1.4em)' : 'var(--ridrs-size-value)',
+            fontSize: longReadout
+              ? 'min(var(--ridrs-size-value), 1.4em)'
+              : 'var(--ridrs-size-value)',
             padding: '10px 16px',
           }}
         >
-          {hud.fields.map((kind, index) => kind === null ? (
-            // biome-ignore lint/suspicious/noArrayIndexKey: An empty cell belongs to this fixed position.
-            <div key={index} aria-hidden="true"
-              style={{ minHeight: 'calc(var(--ridrs-size-label) * 1.15 + 2px + 1.08em)' }} />
-          ) : (
-            <Fact key={kind} kind={kind} label={text[kind]} {...fact(kind)} />
-          ))}
+          {hud.fields.map((kind, index) =>
+            kind === null ? (
+              <div
+                // biome-ignore lint/suspicious/noArrayIndexKey: An empty cell belongs to this fixed position.
+                key={index}
+                aria-hidden="true"
+                style={{ minHeight: 'calc(var(--ridrs-size-label) * 1.15 + 2px + 1.08em)' }}
+              />
+            ) : (
+              <Fact key={kind} kind={kind} label={text[kind]} {...fact(kind)} />
+            ),
+          )}
         </div>
       )}
       <div data-testid="slot-hud-ftp-test" ref={test} />
@@ -725,27 +872,40 @@ type ZoneGaugeInput = UiCapabilityInput<typeof zoneGaugeCapability>;
  * centre, named where the average's label stands; with a value (a zone pointed at) the dial looks
  * as in the ride: the thin track, lit up to the value in its zone's colour. No average, no target.
  */
-function ZoneGaugeView({ ctx, input }: { readonly ctx: UiContext; readonly input: ZoneGaugeInput }) {
+function ZoneGaugeView({
+  ctx,
+  input,
+}: {
+  readonly ctx: UiContext;
+  readonly input: ZoneGaugeInput;
+}) {
   const text = useMessages(ctx, messages);
   const language = useLanguage(ctx);
   const { ftp, lthr, maxHeartRate, powerZones, heartRateZones } = input.athlete;
   const power = input.kind === 'power';
-  const scale = power ? powerScale(ftp, powerZones) : heartRateScale(heartRateZones, lthr, maxHeartRate);
+  const scale = power
+    ? powerScale(ftp, powerZones)
+    : heartRateScale(heartRateZones, lthr, maxHeartRate);
   const value = input.value ?? (power ? ftp : lthr);
   // A value in the open last zone lights the whole scale: that zone has no end of its own.
   const zones = power
     ? (powerZones ?? defaultPowerZones())
     : (heartRateZones ?? (lthr === undefined ? undefined : defaultHeartRateZones(lthr)));
-  const open = zones !== undefined && zones.length > 0 && zones[zones.length - 1]?.upTo === undefined;
+  const open =
+    zones !== undefined && zones.length > 0 && zones[zones.length - 1]?.upTo === undefined;
   const last = scale.bands[scale.bands.length - 1];
-  const litTo = input.value !== undefined && open && last && input.value > last.from ? scale.max : undefined;
+  const litTo =
+    input.value !== undefined && open && last && input.value > last.from ? scale.max : undefined;
   const unit = power ? 'W' : 'bpm';
   const reading: MetricReading | undefined =
     value === undefined
       ? undefined
       : { status: 'available', value, unit, deviceId: 'preview', measuredAt: 0, receivedAt: 0 };
   return (
-    <div data-testid={`zone-gauge-${input.kind}`} style={{ display: 'flex', justifyContent: 'center' }}>
+    <div
+      data-testid={`zone-gauge-${input.kind}`}
+      style={{ display: 'flex', justifyContent: 'center' }}
+    >
       <Gauge
         kind={power ? 'power' : 'heart-rate'}
         label={power ? text.power : text.heartRate}
@@ -766,7 +926,11 @@ function ZoneGaugeView({ ctx, input }: { readonly ctx: UiContext; readonly input
   );
 }
 
-export const ZoneGauge: UiCapabilityComponent<typeof zoneGaugeCapability> = (container, ctx, input) => {
+export const ZoneGauge: UiCapabilityComponent<typeof zoneGaugeCapability> = (
+  container,
+  ctx,
+  input,
+) => {
   // React's own element inside the container: the shell empties the container on release.
   const host = document.createElement('div');
   container.append(host);

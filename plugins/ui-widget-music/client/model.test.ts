@@ -4,7 +4,14 @@ import { describe, expect, it } from 'vitest';
 import { cueAt, songAt, workoutSeconds } from './model.ts';
 
 describe('the song of a tabata', () => {
-  const songs = [{ startSeconds: 590, songOffsetSeconds: 0, repeatEndSeconds: 830, music: { durationSeconds: 249 } }];
+  const songs = [
+    {
+      startSeconds: 590,
+      songOffsetSeconds: 0,
+      repeatEndSeconds: 830,
+      music: { durationSeconds: 249 },
+    },
+  ];
 
   it('is made ready before its start and plays from its lead-in', () => {
     expect(songAt(songs, 560)).toBeUndefined();
@@ -18,8 +25,24 @@ describe('the song of a tabata', () => {
   });
 
   it('counts the workout in seconds with fractions, without its pauses', () => {
-    expect(workoutSeconds({ stepStartSeconds: 600, now: 12_500, stepStartedAt: 10_000, pausedAt: undefined, pausedMs: 1000 })).toBe(601.5);
-    expect(workoutSeconds({ stepStartSeconds: 600, now: 99_000, stepStartedAt: 10_000, pausedAt: 11_000, pausedMs: 0 })).toBe(601);
+    expect(
+      workoutSeconds({
+        stepStartSeconds: 600,
+        now: 12_500,
+        stepStartedAt: 10_000,
+        pausedAt: undefined,
+        pausedMs: 1000,
+      }),
+    ).toBe(601.5);
+    expect(
+      workoutSeconds({
+        stepStartSeconds: 600,
+        now: 99_000,
+        stepStartedAt: 10_000,
+        pausedAt: 11_000,
+        pausedMs: 0,
+      }),
+    ).toBe(601);
   });
 
   it('shows the text the song says at a moment', () => {

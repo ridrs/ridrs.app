@@ -4,7 +4,9 @@ import { uiPathSchema } from '@ridrs/contracts';
 import { z } from 'zod';
 
 /** `<pluginId>/<contributionId>`, the key the shell gives every mounted contribution. */
-const contributionKey = z.string().regex(/^[^/\s]+\/[^/\s]+$/, 'Expected "<pluginId>/<contributionId>"');
+const contributionKey = z
+  .string()
+  .regex(/^[^/\s]+\/[^/\s]+$/, 'Expected "<pluginId>/<contributionId>"');
 
 const span = z.number().int().min(1).max(12);
 
@@ -39,58 +41,67 @@ export const layoutSchema = z
     /** Layers over everything the main screen shows, such as the one of dragged files (ADR 0093). */
     overlays: z.array(contributionKey).default([]),
   })
-  .superRefine(({ tiles, actions, mobileActions, screens, modals, dialogs, notifications, overlays }, issues) => {
-    for (const [field, keys] of [
-      ['actions', actions],
-      ['mobileActions', mobileActions ?? []],
-      ['notifications', notifications],
-      ['overlays', overlays],
-    ] as const) {
-      keys.forEach((key, index) => {
-        if (keys.indexOf(key) !== index) {
-          issues.addIssue({ code: 'custom', path: [field, index], message: `"${key}" is placed twice` });
+  .superRefine(
+    (
+      { tiles, actions, mobileActions, screens, modals, dialogs, notifications, overlays },
+      issues,
+    ) => {
+      for (const [field, keys] of [
+        ['actions', actions],
+        ['mobileActions', mobileActions ?? []],
+        ['notifications', notifications],
+        ['overlays', overlays],
+      ] as const) {
+        keys.forEach((key, index) => {
+          if (keys.indexOf(key) !== index) {
+            issues.addIssue({
+              code: 'custom',
+              path: [field, index],
+              message: `"${key}" is placed twice`,
+            });
+          }
+        });
+      }
+      const seen = new Set<string>();
+      tiles.forEach(({ contribution }, index) => {
+        if (seen.has(contribution)) {
+          issues.addIssue({
+            code: 'custom',
+            path: ['tiles', index, 'contribution'],
+            message: `"${contribution}" is placed twice`,
+          });
+        }
+        seen.add(contribution);
+      });
+      screens.forEach((screen, index) => {
+        if (screens.indexOf(screen) !== index) {
+          issues.addIssue({
+            code: 'custom',
+            path: ['screens', index],
+            message: `"${screen}" is named twice`,
+          });
         }
       });
-    }
-    const seen = new Set<string>();
-    tiles.forEach(({ contribution }, index) => {
-      if (seen.has(contribution)) {
-        issues.addIssue({
-          code: 'custom',
-          path: ['tiles', index, 'contribution'],
-          message: `"${contribution}" is placed twice`,
-        });
-      }
-      seen.add(contribution);
-    });
-    screens.forEach((screen, index) => {
-      if (screens.indexOf(screen) !== index) {
-        issues.addIssue({
-          code: 'custom',
-          path: ['screens', index],
-          message: `"${screen}" is named twice`,
-        });
-      }
-    });
-    modals.forEach((screen, index) => {
-      if (modals.indexOf(screen) !== index || !screens.includes(screen)) {
-        issues.addIssue({
-          code: 'custom',
-          path: ['modals', index],
-          message: `"${screen}" is not one of the screens, or named twice`,
-        });
-      }
-    });
-    dialogs.forEach((screen, index) => {
-      if (dialogs.indexOf(screen) !== index || screens.includes(screen)) {
-        issues.addIssue({
-          code: 'custom',
-          path: ['dialogs', index],
-          message: `"${screen}" is named twice`,
-        });
-      }
-    });
-  });
+      modals.forEach((screen, index) => {
+        if (modals.indexOf(screen) !== index || !screens.includes(screen)) {
+          issues.addIssue({
+            code: 'custom',
+            path: ['modals', index],
+            message: `"${screen}" is not one of the screens, or named twice`,
+          });
+        }
+      });
+      dialogs.forEach((screen, index) => {
+        if (dialogs.indexOf(screen) !== index || screens.includes(screen)) {
+          issues.addIssue({
+            code: 'custom',
+            path: ['dialogs', index],
+            message: `"${screen}" is named twice`,
+          });
+        }
+      });
+    },
+  );
 
 export type Layout = z.infer<typeof layoutSchema>;
 export type Tile = Layout['tiles'][number];

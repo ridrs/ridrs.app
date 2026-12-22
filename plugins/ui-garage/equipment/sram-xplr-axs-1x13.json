@@ -2,10 +2,7 @@
   "id": "sram-xplr-axs-1x13",
   "make": "SRAM",
   "name": "SRAM XPLR AXS 1 × 13",
-  "examples": [
-    "Red XPLR AXS",
-    "Force XPLR AXS (13-speed)"
-  ],
+  "examples": ["Red XPLR AXS", "Force XPLR AXS (13-speed)"],
   "speeds": {
     "front": 1,
     "rear": 13
@@ -16,33 +13,23 @@
     "options": [
       {
         "id": "38",
-        "teeth": [
-          38
-        ]
+        "teeth": [38]
       },
       {
         "id": "40",
-        "teeth": [
-          40
-        ]
+        "teeth": [40]
       },
       {
         "id": "42",
-        "teeth": [
-          42
-        ]
+        "teeth": [42]
       },
       {
         "id": "44",
-        "teeth": [
-          44
-        ]
+        "teeth": [44]
       },
       {
         "id": "46",
-        "teeth": [
-          46
-        ]
+        "teeth": [46]
       }
     ]
   },
@@ -52,21 +39,7 @@
     "options": [
       {
         "id": "10-46",
-        "teeth": [
-          46,
-          38,
-          32,
-          28,
-          24,
-          21,
-          19,
-          17,
-          15,
-          13,
-          12,
-          11,
-          10
-        ]
+        "teeth": [46, 38, 32, 28, 24, 21, 19, 17, 15, 13, 12, 11, 10]
       }
     ]
   },

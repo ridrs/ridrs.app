@@ -33,7 +33,8 @@ function upload(
   const result = new Promise<TrainingUpload>((resolve, reject) => {
     cancel = () => reject(signal.reason);
     signal.addEventListener('abort', cancel, { once: true });
-    const disconnected = () => resolve({ service, sessionId, state: 'failed', reason: 'not-connected' });
+    const disconnected = () =>
+      resolve({ service, sessionId, state: 'failed', reason: 'not-connected' });
     let started = false;
     stopAccount = ctx.state.watch(trainingAccountState, ({ entries }) => {
       const account = entries.get(service);
@@ -54,7 +55,12 @@ function upload(
           }
           if (status?.state !== 'uploading') {
             ctx
-              .call(trainingUploadService, { key: service, sessionId, file, ...(name ? { name } : {}) })
+              .call(trainingUploadService, {
+                key: service,
+                sessionId,
+                file,
+                ...(name ? { name } : {}),
+              })
               .catch(reject);
           }
           return;
@@ -119,7 +125,13 @@ export function useRideSave(
 
   useEffect(() => {
     const current = lifetime.current;
-    if (!current || !attempt || current.handled === attempt || !operation || recording === 'pending')
+    if (
+      !current ||
+      !attempt ||
+      current.handled === attempt ||
+      !operation ||
+      recording === 'pending'
+    )
       return;
     if (recording !== 'saved') {
       setAttempt(undefined);

@@ -18,7 +18,14 @@ import {
 import { rateLimited, rejectToken } from './account-status.ts';
 import { keep, readCache, setSources } from './cache.ts';
 import { linkedWorkouts } from './calendar.ts';
-import { ftpField, heartRateTop, libraryDocs, toActivities, toAthlete, toLibrary } from './intervals.ts';
+import {
+  ftpField,
+  heartRateTop,
+  libraryDocs,
+  toActivities,
+  toAthlete,
+  toLibrary,
+} from './intervals.ts';
 import {
   type Cache,
   type Env,
@@ -39,7 +46,6 @@ import {
  */
 export async function startUp(
   env: Env,
-  now: number,
   want: (resources: readonly Resource[]) => void,
 ): Promise<void> {
   const { ctx, secrets, files, held } = env;
@@ -91,7 +97,12 @@ export async function loadResources(
 ): Promise<void> {
   const { ctx, gateway, secrets, files, held } = env;
   const account = (state: TrainingAccount['state'], extra: Partial<TrainingAccount> = {}) =>
-    ctx.state.set(trainingAccountState, SERVICE, { service: SERVICE, label: LABEL, state, ...extra });
+    ctx.state.set(trainingAccountState, SERVICE, {
+      service: SERVICE,
+      label: LABEL,
+      state,
+      ...extra,
+    });
 
   let token: string | undefined;
   try {
@@ -199,7 +210,13 @@ export async function loadResources(
       const athlete = toAthlete(athleteBody, weight);
       held.ftpField = ftpField(athleteBody);
       held.heartRateTop = heartRateTop(athleteBody);
-      next = { ...next, fetchedAt: now, fetched: stamp('athlete'), athlete, ftpField: held.ftpField };
+      next = {
+        ...next,
+        fetchedAt: now,
+        fetched: stamp('athlete'),
+        athlete,
+        ftpField: held.ftpField,
+      };
       account('connected', { athleteName: athlete.name });
       await keep(env, next);
     }
@@ -229,7 +246,9 @@ export async function loadResources(
     ): Pick<Cache, 'workouts' | 'history' | 'spans'> => ({
       workouts: mergeDays(next.workouts, plans, workouts, holds(planWindow(now), held)),
       ...(history
-        ? { history: mergeDays(next.history ?? [], rides, history, holds(historyWindow(now), held)) }
+        ? {
+            history: mergeDays(next.history ?? [], rides, history, holds(historyWindow(now), held)),
+          }
         : {}),
       ...(held.length > 0 ? { spans: held } : {}),
     });
@@ -264,7 +283,9 @@ export async function loadResources(
         ...plan,
         fetchedAt: now,
         fetched: stamp('library'),
-        ...(bodies ? { library: toLibrary(bodies[0], bodies[1]), libraryDocs: held.libraryDocs } : {}),
+        ...(bodies
+          ? { library: toLibrary(bodies[0], bodies[1]), libraryDocs: held.libraryDocs }
+          : {}),
       };
       await keep(env, next);
     }

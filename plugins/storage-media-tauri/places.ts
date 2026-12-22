@@ -16,9 +16,9 @@ const command = <T>(name: string, args?: Record<string, unknown>): Promise<T> =>
 export const mediaPlaces: MediaPlaces = {
   async read() {
     // An absent field of a Rust answer is null.
-    const { rest, ...place } = await command<Omit<MediaPlace, 'rest'> & { rest: MediaPlace['rest'] | null }>(
-      'media_place',
-    );
+    const { rest, ...place } = await command<
+      Omit<MediaPlace, 'rest'> & { rest: MediaPlace['rest'] | null }
+    >('media_place');
     return rest ? { ...place, rest } : place;
   },
   choose: () => command<boolean>('media_place_choose'),

@@ -56,9 +56,14 @@ export function shiftOfPress(
 }
 
 /** The shift of SRAM AXS paddles let go: one paddle shifts the rear, both switch the chainring. */
-export function shiftOfPaddles(drivetrain: Drivetrain, sides: ReadonlySet<Side>): Shift | undefined {
+export function shiftOfPaddles(
+  drivetrain: Drivetrain,
+  sides: ReadonlySet<Side>,
+): Shift | undefined {
   if (sides.has('left') && sides.has('right')) {
-    return drivetrain.chainrings.length > 1 ? { derailleur: 'front', direction: 'toggle' } : undefined;
+    return drivetrain.chainrings.length > 1
+      ? { derailleur: 'front', direction: 'toggle' }
+      : undefined;
   }
   if (sides.has('right')) {
     return { derailleur: 'rear', direction: 'harder' };
@@ -107,7 +112,11 @@ function compensationOf(drivetrain: Drivetrain): number {
   return 'compensation' in shifting && shifting.mode === 'compensating' ? shifting.compensation : 0;
 }
 
-function shiftFront(drivetrain: Drivetrain, at: GearPosition, direction: Shift['direction']): GearPosition {
+function shiftFront(
+  drivetrain: Drivetrain,
+  at: GearPosition,
+  direction: Shift['direction'],
+): GearPosition {
   const harder = direction === 'toggle' ? at.front === 1 : direction === 'harder';
   const front = clamp(at.front + (harder ? 1 : -1), drivetrain.chainrings.length);
   if (front === at.front) {
@@ -115,7 +124,10 @@ function shiftFront(drivetrain: Drivetrain, at: GearPosition, direction: Shift['
   }
   // A larger chainring is harder: the rear goes to larger sprockets (lower numbers) to soften it.
   const compensation = compensationOf(drivetrain);
-  return { front, rear: clamp(at.rear + (harder ? -compensation : compensation), drivetrain.sprockets.length) };
+  return {
+    front,
+    rear: clamp(at.rear + (harder ? -compensation : compensation), drivetrain.sprockets.length),
+  };
 }
 
 /** AXS sequential: the next gear of the sequence with a higher (harder) or lower ratio. */
@@ -171,7 +183,11 @@ function shiftRear(drivetrain: Drivetrain, at: GearPosition, direction: Directio
  * large one at its shift point or below); AXS sequential goes to the next gear of its sequence by
  * ratio. A single-speed never shifts; nothing moves beyond the ends.
  */
-export function shiftDrivetrain(drivetrain: Drivetrain, at: GearPosition, shift: Shift): GearPosition {
+export function shiftDrivetrain(
+  drivetrain: Drivetrain,
+  at: GearPosition,
+  shift: Shift,
+): GearPosition {
   if (shiftingSystemOf(drivetrain.shifting) === 'none') {
     return at;
   }

@@ -64,7 +64,11 @@ let shared: Promise<Gpu | undefined> | undefined;
 /** One device and pipeline for every gauge; undefined without WebGPU or an HDR screen. */
 function gpu(): Promise<Gpu | undefined> {
   shared ??= (async () => {
-    if (typeof navigator === 'undefined' || !navigator.gpu || !matchMedia('(dynamic-range: high)').matches) {
+    if (
+      typeof navigator === 'undefined' ||
+      !navigator.gpu ||
+      !matchMedia('(dynamic-range: high)').matches
+    ) {
       return undefined;
     }
     const adapter = await navigator.gpu.requestAdapter();
@@ -121,7 +125,9 @@ function inlineFonts(family: string): Promise<string> {
         if (!url) {
           return '';
         }
-        const blob = await (await fetch(new URL(url, rule.parentStyleSheet?.href ?? location.href))).blob();
+        const blob = await (
+          await fetch(new URL(url, rule.parentStyleSheet?.href ?? location.href))
+        ).blob();
         const data = await new Promise<string>((resolve, reject) => {
           const reader = new FileReader();
           reader.onload = () => resolve(String(reader.result));
@@ -184,7 +190,8 @@ export async function createHdrLayer(canvas: HTMLCanvasElement): Promise<HdrLaye
     const scale = devicePixelRatio || 1;
     const width = Math.max(1, Math.round(size.width * scale));
     const height = Math.max(1, Math.round(size.height * scale));
-    const family = getComputedStyle(svg).fontFamily.split(',')[0]?.replaceAll(/["']/g, '').trim() ?? '';
+    const family =
+      getComputedStyle(svg).fontFamily.split(',')[0]?.replaceAll(/["']/g, '').trim() ?? '';
     const copy = svg.cloneNode(true) as SVGSVGElement;
     const from = -HDR_MARGIN;
     const span = 200 + 2 * HDR_MARGIN;

@@ -26,7 +26,11 @@ export const libraryExcluded = (ctx: AccountContext): boolean =>
   ctx.state.get(dataLibrarySourcesState, LIBRARY_SOURCES_KEY)?.excluded.includes(SERVICE) ?? false;
 
 /** Shows what an accepted change made of the data, and keeps it for a start without network. */
-export async function keep(env: Env, kept: Cache, status: DataSourceStatus = 'ready'): Promise<void> {
+export async function keep(
+  env: Env,
+  kept: Cache,
+  status: DataSourceStatus = 'ready',
+): Promise<void> {
   const { links, heartRateTop: top } = env.held;
   const loaded: Cache = { ...kept, links, ...(top !== undefined ? { heartRateTop: top } : {}) };
   env.held.cache = loaded;
@@ -78,9 +82,21 @@ export function setSources(
   const asked = loaded?.fetched?.library !== undefined;
   const librarySource =
     loaded && !library && asked
-      ? { provider: SERVICE, label: LABEL, status: 'unavailable' as const, writable: false, remote: true }
+      ? {
+          provider: SERVICE,
+          label: LABEL,
+          status: 'unavailable' as const,
+          writable: false,
+          remote: true,
+        }
       : loaded && !library
-        ? { provider: SERVICE, label: LABEL, status: 'loading' as const, writable: false, remote: true }
+        ? {
+            provider: SERVICE,
+            label: LABEL,
+            status: 'loading' as const,
+            writable: false,
+            remote: true,
+          }
         : { ...common, writable: false, ...(library ? { data: { workouts: library } } : {}) };
   if (libraryExcluded(ctx)) {
     if (ctx.state.entries(trainingLibraryState).has(SERVICE)) {
@@ -172,7 +188,9 @@ function linksOf(value: unknown): Record<string, Link> {
               {
                 from,
                 workoutId,
-                ...(durationSeconds === undefined ? {} : { durationSeconds: durationSeconds as number }),
+                ...(durationSeconds === undefined
+                  ? {}
+                  : { durationSeconds: durationSeconds as number }),
                 date,
                 mode,
                 content,

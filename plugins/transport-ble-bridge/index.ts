@@ -28,10 +28,14 @@ export default definePlugin({
   start(ctx) {
     const link = new BridgeLink(ctx);
     links.set(ctx.instance, link);
-    ctx.signal.addEventListener('abort', () => {
-      links.delete(ctx.instance);
-      link.stop();
-    }, { once: true });
+    ctx.signal.addEventListener(
+      'abort',
+      () => {
+        links.delete(ctx.instance);
+        link.stop();
+      },
+      { once: true },
+    );
     link.start(ctx.capabilities.get(bleBridgeConnectorCapability));
   },
 });

@@ -9,8 +9,8 @@ Steps that are easy to get half right. Each recipe assumes the rules of [`AGENTS
 1. Create `plugins/<id>/` with `manifest.json`, `package.json` and the entry module named in `manifest.entry` (usually `index.ts`). The manifest is validated against `manifestSchema` in `@ridrs/contracts`. It declares `id`, `name`, `version`, `types`, `provides`, `requires` and `entry`. The folder prefix (`metric-`, `ui-`, …) is a convention only ([plugins/README.md](../../plugins/README.md), [core.md](../architecture/core.md)).
 2. `package.json`: name `@ridrs/plugin-<id>`, `"private": true`, `"type": "module"`, the license from [LICENSING.md](../../LICENSING.md), and only `@ridrs/contracts` and shared `@ridrs/*` packages as dependencies. Never another plugin: `dependency-cruiser` rejects it (rule 5).
 3. Run `pnpm install` so that the workspace links the package.
-4. Decide which hosts should start the plugin. Update the independent [expected plugin sets](../../tests/support/expected-profiles.ts) by manifest ID. Document deliberate exclusions in [the host profiles](../../packages/host-profiles/src/index.ts). A Node-only plugin must also be excluded from both literal globs in [the native bundle](../../apps/native/src/bundled-plugins.ts). Run `pnpm check:native-bundle` after changing those globs.
-5. Check both discovery and startup with `pnpm exec vitest run tests/unit/host-profiles.test.ts apps/native/src/host-start.test.ts` and the [CLI scenarios](../../tests/features/apps/host-profiles.feature). The expected sets express intent. Never regenerate them from the resolver.
+4. Enter the manifest ID once in the [built-in selection](../../packages/host-profiles/src/selection.ts). Choose `shared` for both hosts, `nativeOnly` for the app, `headlessOnly` for CLI defaults that may be bundled, or `nodeOnly` for providers the WebView cannot load. Keep the directory name equal to the ID for native `-tauri` adapters. The [build](../../apps/native/native-catalogue.ts) reads the declared entry and client paths. Restart Vite after adding a directory. Run `pnpm check:native-bundle`.
+5. Check both discovery and startup with `pnpm exec vitest run tests/unit/host-profiles.test.ts apps/native/src/host-start.test.ts` and the [CLI scenarios](../../tests/features/apps/host-profiles.feature). The expected sets express intent. Never regenerate them from the resolver. See [ADR 0274](../decisions/0274-built-in-plugin-selection.md).
 
 ### Making a plugin restartable
 
@@ -28,6 +28,10 @@ Register capabilities once in `initialize`. Use `ctx.instance` as a weak key for
 - Write the scenario first and watch it fail (rule 1). Never weaken an existing scenario.
 - A scenario that renders UI is tagged `@ui`. It runs in the second Cucumber profile (`--profile ui`) in happy-dom.
 - Hardware stays out of tests: `@ridrs/ble-simulator` and the `simulated-*` fixtures stand in for devices.
+
+## Plugin quality checks
+
+Run `pnpm exec biome check --write plugins/<id>` before the full checks. Check changes to imports and keep simulation timers on the host clock. [ADR 0275](../decisions/0275-plugin-quality-checks.md) explains the remaining accessibility warnings. When removing a warning, remove the corresponding file from that rule's override once no instances remain. Tighten the UI value limits with `pnpm check:ui-values --update` after removing local copies.
 
 ## A New ADR
 

@@ -19,31 +19,69 @@ const entry: LibraryWorkout = {
   },
 };
 const libraries = new Map<string, Library>([
-  ['ridrs', { provider: 'ridrs', label: 'ridrs', status: 'ready', writable: true, data: { workouts: [entry] } }],
+  [
+    'ridrs',
+    {
+      provider: 'ridrs',
+      label: 'ridrs',
+      status: 'ready',
+      writable: true,
+      data: { workouts: [entry] },
+    },
+  ],
 ]);
 
 describe('the starting workout', () => {
   it('is blank for a new one', () => {
-    expect(startingWorkout({ kind: 'new' }, new Map(), (n) => n, blankWorkout())).toMatchObject({ state: 'ready' });
+    expect(startingWorkout({ kind: 'new' }, new Map(), (n) => n, blankWorkout())).toMatchObject({
+      state: 'ready',
+    });
   });
 
   it('is the entry for an edit', () => {
-    const shown = startingWorkout({ kind: 'edit', from: 'ridrs', workoutId: 'a' }, libraries, (n) => n, blankWorkout());
-    expect(shown).toMatchObject({ state: 'ready', workout: { id: 'a', source: { kind: 'builtin' } } });
+    const shown = startingWorkout(
+      { kind: 'edit', from: 'ridrs', workoutId: 'a' },
+      libraries,
+      (n) => n,
+      blankWorkout(),
+    );
+    expect(shown).toMatchObject({
+      state: 'ready',
+      workout: { id: 'a', source: { kind: 'builtin' } },
+    });
   });
 
   it('is an own copy with author and licence for a copy', () => {
-    const shown = startingWorkout({ kind: 'copy', from: 'ridrs', workoutId: 'a' }, libraries, (n) => `Copy of ${n}`, blankWorkout());
+    const shown = startingWorkout(
+      { kind: 'copy', from: 'ridrs', workoutId: 'a' },
+      libraries,
+      (n) => `Copy of ${n}`,
+      blankWorkout(),
+    );
     expect(shown).toMatchObject({
       state: 'ready',
-      workout: { name: 'Copy of Alpha', author: 'ridrs', license: 'CC-BY-SA-4.0', source: { kind: 'user' } },
+      workout: {
+        name: 'Copy of Alpha',
+        author: 'ridrs',
+        license: 'CC-BY-SA-4.0',
+        source: { kind: 'user' },
+      },
     });
   });
 
   it('is loading or missing when the entry is not there', () => {
     const subject = { kind: 'edit', from: 'x', workoutId: 'a' } as const;
-    expect(startingWorkout(subject, new Map(), (n) => n, blankWorkout())).toEqual({ state: 'loading' });
-    expect(startingWorkout({ ...subject, from: 'ridrs', workoutId: 'zzz' }, libraries, (n) => n, blankWorkout())).toEqual({ state: 'missing' });
+    expect(startingWorkout(subject, new Map(), (n) => n, blankWorkout())).toEqual({
+      state: 'loading',
+    });
+    expect(
+      startingWorkout(
+        { ...subject, from: 'ridrs', workoutId: 'zzz' },
+        libraries,
+        (n) => n,
+        blankWorkout(),
+      ),
+    ).toEqual({ state: 'missing' });
   });
 });
 
@@ -64,7 +102,15 @@ describe('planned days', () => {
         label: 'r',
         status: 'ready' as const,
         writable: true,
-        data: { workouts: [planned('1', '2099-01-01'), planned('2', '2099-01-01'), planned('3', '2099-01-02'), planned('4', '2020-01-01'), planned('5', '2099-01-03', 'b')] },
+        data: {
+          workouts: [
+            planned('1', '2099-01-01'),
+            planned('2', '2099-01-01'),
+            planned('3', '2099-01-02'),
+            planned('4', '2020-01-01'),
+            planned('5', '2099-01-03', 'b'),
+          ],
+        },
       },
     ],
   ]);

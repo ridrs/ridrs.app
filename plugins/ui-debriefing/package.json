@@ -6,6 +6,8 @@
   "type": "module",
   "dependencies": {
     "@ridrs/contracts": "workspace:*",
+    "@ridrs/presentation": "workspace:*",
+    "@ridrs/ride": "workspace:*",
     "@ridrs/ui-preview": "workspace:*",
     "@ridrs/ui-sdk": "workspace:*",
     "@ridrs/ui-selection": "workspace:*",

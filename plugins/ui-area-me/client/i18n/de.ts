@@ -21,7 +21,12 @@ export const de: Messages = {
   dataSource: 'Datenquelle',
   dataConnections: 'Daten & Verbindungen',
   sourceLocal: 'Lokal',
-  sourceStatus: { ready: 'Verbunden', offline: 'Offline', unavailable: 'Nicht verbunden', loading: 'Verbinde…' },
+  sourceStatus: {
+    ready: 'Verbunden',
+    offline: 'Offline',
+    unavailable: 'Nicht verbunden',
+    loading: 'Verbinde…',
+  },
   wattsPerKg: (ratio: string) => `${ratio} W/kg.`,
   readOnly: (source: string) => `${source} kann hier nicht geändert werden.`,
   weightOnlyWritable: (source: string) => `Auf ${source} kann nur das Gewicht geändert werden.`,
@@ -42,10 +47,12 @@ export const de: Messages = {
   powerZoneLabel: 'Leistungszone',
   heartRateZoneLabel: 'Herzfrequenzzone',
   zonesNeedFtp: 'Leistungszonen in Watt brauchen eine FTP.',
-  zonesNeedLthr: 'Herzfrequenzzonen ergeben sich aus einer Laktatschwellen-Herzfrequenz (LTHF) im Profil.',
+  zonesNeedLthr:
+    'Herzfrequenzzonen ergeben sich aus einer Laktatschwellen-Herzfrequenz (LTHF) im Profil.',
   zonesInvalid: (kind: string, reason: string) => `${kind}: ${reason}`,
   zoneReasons: {
-    'Only the last zone is open': 'nur die letzte Zone ist offen, jede andere Zone braucht eine Obergrenze.',
+    'Only the last zone is open':
+      'nur die letzte Zone ist offen, jede andere Zone braucht eine Obergrenze.',
     'Upper bounds must rise': 'die Obergrenzen müssen steigen.',
   } as Record<string, string>,
   zoneReasonFallback: 'die Zonen sind nicht gültig.',
@@ -66,7 +73,8 @@ export const de: Messages = {
   ftpWindow: 'Neue FTP aus einer Fahrt',
   ftpWindowAbout:
     'Ergibt deine beste Leistung über diese Zeit eine höhere FTP als deine, bietet ridrs sie dir als neue FTP an. Gilt ab der nächsten Fahrt.',
-  ftpWindowFromProvider: (label, minutes) => `${label} gibt ${minutes} min vor; das gilt, solange es die Quelle deines Profils ist.`,
+  ftpWindowFromProvider: (label, minutes) =>
+    `${label} gibt ${minutes} min vor; das gilt, solange es die Quelle deines Profils ist.`,
   minutes: (minutes) => `${minutes} min`,
   ftpAbout: 'Funktionelle Schwellenleistung. Die Leistungszonen sind Anteile davon.',
   weightAbout: 'Für W/kg und deine Geschwindigkeit am Berg.',
@@ -95,16 +103,20 @@ export const de: Messages = {
   scale: (kind: string) => `${kind} auf einer Skala`,
   zoneList: 'Zonen',
   whenSaved: 'Beim Speichern',
-  impactFtp: (model: string) => `Leistungszonen (${model}) behalten ihre % FTP; ihre Watt folgen der neuen FTP.`,
-  impactLthrOriginal: (model: string) => `Herzfrequenzzonen (${model}) werden aus der neuen LTHF neu berechnet.`,
-  impactLthrKept: (model: string) => `Herzfrequenzzonen (${model}) behalten ihre % der LTHF und wandern mit.`,
+  impactFtp: (model: string) =>
+    `Leistungszonen (${model}) behalten ihre % FTP; ihre Watt folgen der neuen FTP.`,
+  impactLthrOriginal: (model: string) =>
+    `Herzfrequenzzonen (${model}) werden aus der neuen LTHF neu berechnet.`,
+  impactLthrKept: (model: string) =>
+    `Herzfrequenzzonen (${model}) behalten ihre % der LTHF und wandern mit.`,
   impactLthrKeptBy: (source: string) => `Die Herzfrequenzzonen bleiben, wie ${source} sie führt.`,
   impactMaxHeartRate: 'Die maximale Herzfrequenz ändert keine Zonen.',
   impactNone: 'Noch nichts geändert.',
   weightAndHeartRate: 'Gewicht und Herzfrequenz',
   impactLthrDerived: 'Die Herzfrequenzzonen ergeben sich aus der LTHF (Joe Friel Classic).',
   inRide: 'In der Fahrt',
-  zoneShare: (kind: string, n: number, reference: string) => `${kind} ${n} Obergrenze in % ${reference}`,
+  zoneShare: (kind: string, n: number, reference: string) =>
+    `${kind} ${n} Obergrenze in % ${reference}`,
   columnZone: 'Zone',
   columnName: 'Name',
   columnRange: 'Bereich',
@@ -112,7 +124,9 @@ export const de: Messages = {
   columnShare: (reference: string) => `% ${reference}`,
   openEnd: 'offen',
   previewHint: 'Fokussiere oder zeige auf eine Zone: Die Nadel zeigt, wo sie auf dem Tacho liegt.',
-  powerZonesIntro: 'Gib ein, wo jede Zone endet, in Watt oder als Anteil der FTP, oder ziehe einen Griff auf dem Balken.',
-  heartRateZonesIntro: 'Gib ein, wo jede Zone endet, in bpm oder als Anteil der LTHF, oder ziehe einen Griff auf dem Balken.',
+  powerZonesIntro:
+    'Gib ein, wo jede Zone endet, in Watt oder als Anteil der FTP, oder ziehe einen Griff auf dem Balken.',
+  heartRateZonesIntro:
+    'Gib ein, wo jede Zone endet, in bpm oder als Anteil der LTHF, oder ziehe einen Griff auf dem Balken.',
   notConfigured: 'nicht konfiguriert',
 };

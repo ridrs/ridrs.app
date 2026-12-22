@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {
-  definePlugin,
   activityStateChangedEvent,
-  storageMediaCapability,
+  definePlugin,
   netHttpCapability,
   type RouteDownloads,
   type RouteOffer,
@@ -15,10 +14,18 @@ import {
   routeRefreshService,
   routeRemoveService,
   storageAppFilesCapability,
+  storageMediaCapability,
 } from '@ridrs/contracts';
 import { fetchCatalog, keepOnDevice, type RideCatalog, readCache, writeCache } from './catalog.ts';
-import { catalogOffers, offerId, routeDownloads, trackOffers, trackVideos, withPictures } from './offers.ts';
 import { downloadRoad, type Edition } from './continuous.ts';
+import {
+  catalogOffers,
+  offerId,
+  routeDownloads,
+  trackOffers,
+  trackVideos,
+  withPictures,
+} from './offers.ts';
 
 /** Where the app finds ridrs Scenic, and its ride catalog (docs/formats/scenic-ride-catalog-v1.md). */
 const SCENIC = 'https://ridrs.app/scenic/';
@@ -45,7 +52,10 @@ export default definePlugin({
     let active: string | undefined;
     ctx.events.subscribe(activityStateChangedEvent, ({ payload }) => {
       const last = active;
-      active = payload.state === 'running' || payload.state === 'paused' ? payload.world?.route : undefined;
+      active =
+        payload.state === 'running' || payload.state === 'paused'
+          ? payload.world?.route
+          : undefined;
       if (last && last !== active) show(last);
     });
     const files = ctx.capabilities.find(storageAppFilesCapability);
@@ -109,7 +119,12 @@ export default definePlugin({
         if (availability.state === 'ready') {
           if (availability.streamed) streaming.add(id);
           else streaming.delete(id);
-        } else if (!road && availability.state === 'importing' && !started.has(id) && downloads.streams?.(id)) {
+        } else if (
+          !road &&
+          availability.state === 'importing' &&
+          !started.has(id) &&
+          downloads.streams?.(id)
+        ) {
           streaming.add(id);
         }
         const stream = downloads.streamStatus?.(id) ?? (streaming.has(id) ? {} : undefined);
@@ -132,7 +147,8 @@ export default definePlugin({
       const downloads = downloader.open(show);
       for (const kind of downloader.kinds) if (!kinds.has(kind)) kinds.set(kind, downloads);
     }
-    const failed = (error: unknown) => ctx.logger.error({ error }, 'video-source-scenic: unexpected failure');
+    const failed = (error: unknown) =>
+      ctx.logger.error({ error }, 'video-source-scenic: unexpected failure');
     const downloadsOf = (key: string) => {
       const downloads = routes.get(key);
       if (!downloads) throw new Error(`There is no route "${key}"`);
@@ -179,7 +195,10 @@ export default definePlugin({
       const availability = downloads.availability(key);
       const save = !stream && availability.state === 'ready' && availability.streamed;
       if (!save && availability.state === 'ready' && roads.has(key)) return show(key);
-      if (underWay.has(key) || (!save && availability.state !== 'fetchable' && availability.state !== 'failed'))
+      if (
+        underWay.has(key) ||
+        (!save && availability.state !== 'fetchable' && availability.state !== 'failed')
+      )
         return;
       if (stream) {
         streaming.add(key);
@@ -197,7 +216,11 @@ export default definePlugin({
         .fetch(key, option, stream)
         .catch((error: unknown) => {
           if (stream && 'size' in availability) {
-            show(key, { state: 'failed', reason: error instanceof Error ? error.message : String(error), size: availability.size });
+            show(key, {
+              state: 'failed',
+              reason: error instanceof Error ? error.message : String(error),
+              size: availability.size,
+            });
           }
           failed(error);
         })
@@ -218,7 +241,10 @@ export default definePlugin({
         try {
           start(video, undefined, stream === true && routes.get(video)?.streams?.(video) === true);
         } catch (error) {
-          ctx.logger.warn({ video, reason: error instanceof Error ? error.message : String(error) }, 'video-source-scenic: a video of a track cannot be downloaded');
+          ctx.logger.warn(
+            { video, reason: error instanceof Error ? error.message : String(error) },
+            'video-source-scenic: a video of a track cannot be downloaded',
+          );
         }
       }
       return {};
@@ -245,14 +271,19 @@ export default definePlugin({
       if (!http) return;
       const answer = await fetchCatalog(http, CATALOG_URL, cached?.etag);
       if (answer.status === 'failed') {
-        ctx.logger.warn({ reason: answer.reason }, 'video-source-scenic: no new catalog from ridrs Scenic');
+        ctx.logger.warn(
+          { reason: answer.reason },
+          'video-source-scenic: no new catalog from ridrs Scenic',
+        );
         return;
       }
       if (answer.status === 'unchanged') return;
-      const onDevice = (id: string) => routes.get(offerId({ id }))?.availability(offerId({ id })).state === 'ready';
+      const onDevice = (id: string) =>
+        routes.get(offerId({ id }))?.availability(offerId({ id })).state === 'ready';
       const catalog = keepOnDevice(cached?.catalog, answer.catalog, onDevice);
       await apply(catalog);
-      if (files) await writeCache(files, { ...(answer.etag ? { etag: answer.etag } : {}), catalog });
+      if (files)
+        await writeCache(files, { ...(answer.etag ? { etag: answer.etag } : {}), catalog });
     };
     load().catch(failed);
   },

@@ -20,7 +20,8 @@ export async function writeProfile(
 ): Promise<DataWriteResult> {
   const { ctx, held } = env;
   const current = held.cache?.athlete;
-  const differs = (a: unknown, b: unknown) => JSON.stringify(a ?? null) !== JSON.stringify(b ?? null);
+  const differs = (a: unknown, b: unknown) =>
+    JSON.stringify(a ?? null) !== JSON.stringify(b ?? null);
   const zones = {
     ...(asked.powerZones !== undefined && differs(asked.powerZones, current?.powerZones)
       ? { powerZones: asked.powerZones }
@@ -30,7 +31,9 @@ export async function writeProfile(
       : {}),
   };
   const change = {
-    ...(asked.weight !== undefined && asked.weight !== current?.weight ? { weight: asked.weight } : {}),
+    ...(asked.weight !== undefined && asked.weight !== current?.weight
+      ? { weight: asked.weight }
+      : {}),
     ...(asked.ftp !== undefined && asked.ftp !== current?.ftp ? { ftp: asked.ftp } : {}),
     ...(asked.maxHeartRate !== undefined && asked.maxHeartRate !== current?.maxHeartRate
       ? { maxHeartRate: asked.maxHeartRate }

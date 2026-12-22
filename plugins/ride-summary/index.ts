@@ -17,7 +17,7 @@ import { RideTally } from '@ridrs/workout';
 /** How often a running ride's summary is written: the ride menu's numbers move once a second. */
 const EVERY_MS = 1000;
 
-const valueOf = (reading: MetricReading): number | undefined =>
+const measuredValue = (reading: MetricReading): number | undefined =>
   reading.status === 'available' ? reading.value : undefined;
 
 /**
@@ -67,16 +67,21 @@ export default definePlugin({
       if (tally?.sessionId === payload.sessionId) tally.setFtp(payload.athlete.ftp);
     });
 
-    ctx.events.subscribe(metricPowerEvent, ({ payload }) => tally?.setPower(valueOf(payload), ctx.clock.now()));
-    ctx.events.subscribe(metricHeartRateEvent, ({ payload }) =>
-      tally?.setHeartRate(valueOf(payload), ctx.clock.now()),
+    ctx.events.subscribe(metricPowerEvent, ({ payload }) =>
+      tally?.setPower(measuredValue(payload), ctx.clock.now()),
     );
-    ctx.events.subscribe(metricCadenceEvent, ({ payload }) => tally?.setCadence(valueOf(payload), ctx.clock.now()));
+    ctx.events.subscribe(metricHeartRateEvent, ({ payload }) =>
+      tally?.setHeartRate(measuredValue(payload), ctx.clock.now()),
+    );
+    ctx.events.subscribe(metricCadenceEvent, ({ payload }) =>
+      tally?.setCadence(measuredValue(payload), ctx.clock.now()),
+    );
     ctx.events.subscribe(trainerTargetPowerEvent, ({ payload }) =>
       tally?.setTargetPower(payload.watts ?? undefined, ctx.clock.now()),
     );
     ctx.events.subscribe(physicsStateEvent, ({ payload }) => {
-      if (tally?.sessionId === payload.sessionId) tally.setRoad(payload.distance, payload.road.gradient);
+      if (tally?.sessionId === payload.sessionId)
+        tally.setRoad(payload.distance, payload.road.gradient);
     });
   },
 });

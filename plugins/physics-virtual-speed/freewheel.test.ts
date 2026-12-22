@@ -24,7 +24,13 @@ const absolute: FreewheelParams = {
   powerThreshold: 30,
   powerSmoothing: 1,
 };
-const relative: FreewheelParams = { ...absolute, engageMargin: 0, engageRelative: 0.4, hysteresis: 0, hysteresisRelative: 0.1 };
+const relative: FreewheelParams = {
+  ...absolute,
+  engageMargin: 0,
+  engageRelative: 0.4,
+  hysteresis: 0,
+  hysteresisRelative: 0.1,
+};
 const dt = 0.1;
 const step = (
   params: FreewheelParams,
@@ -64,7 +70,10 @@ describe('stepFreewheel, an absolute margin', () => {
     expect(state.load).toBeCloseTo(0.05, 9);
     for (let i = 0; i < 9; i += 1) state = step(absolute, state, 10, 10);
     expect(state.load).toBeCloseTo(0.5, 9);
-    expect(step(absolute, { ...FREEWHEEL_START, load: 0.4 }, 10, 3)).toMatchObject({ state: 'freewheel', load: 0 });
+    expect(step(absolute, { ...FREEWHEEL_START, load: 0.4 }, 10, 3)).toMatchObject({
+      state: 'freewheel',
+      load: 0,
+    });
   });
 });
 
@@ -77,7 +86,7 @@ describe('stepFreewheel, a relative margin (the criterion of ridrs shifting)', (
   });
 });
 
-describe('stepFreewheel, the rider\'s power', () => {
+describe("stepFreewheel, the rider's power", () => {
   const and: FreewheelParams = { ...relative, power: 'and' };
   const or: FreewheelParams = { ...absolute, power: 'or' };
 
@@ -129,7 +138,7 @@ describe('advanceWithFreewheel', () => {
     riderPower: 200,
   };
 
-  it('does not let the rider\'s power drive the bike while freewheeling', () => {
+  it("does not let the rider's power drive the bike while freewheeling", () => {
     const result = advanceWithFreewheel(relative, FREEWHEEL_DEFAULTS, FREEWHEEL_START, {
       ...input,
       speed: 20,
@@ -142,15 +151,27 @@ describe('advanceWithFreewheel', () => {
   });
 
   it('is inactive without a cadence: the power counts and the load ramps back in', () => {
-    const result = advanceWithFreewheel(relative, FREEWHEEL_DEFAULTS, free, { ...input, cadence: undefined });
+    const result = advanceWithFreewheel(relative, FREEWHEEL_DEFAULTS, free, {
+      ...input,
+      cadence: undefined,
+    });
     expect(result.memory.state).toBe('engaged');
     expect(result.memory.load).toBeGreaterThan(0);
     expect(result.wheelPower).toBe(200);
   });
 
   it('takes a cadence of 0 with a power of 100 W and more for a dropout, not a stopped crank', () => {
-    const pushing = { ...FREEWHEEL_START, power: 150, cadence: 90, ratio: 2.12, heldRatio: 2.12 } as const;
-    const dropout = advanceWithFreewheel(relative, FREEWHEEL_DEFAULTS, pushing, { ...input, cadence: 0 });
+    const pushing = {
+      ...FREEWHEEL_START,
+      power: 150,
+      cadence: 90,
+      ratio: 2.12,
+      heldRatio: 2.12,
+    } as const;
+    const dropout = advanceWithFreewheel(relative, FREEWHEEL_DEFAULTS, pushing, {
+      ...input,
+      cadence: 0,
+    });
     expect(dropout.memory.state).toBe('engaged');
     expect(dropout.wheelPower).toBe(200);
     const stopped = advanceWithFreewheel(
@@ -187,7 +208,12 @@ describe('advanceWithFreewheel, the dropout and the gear change (second review)'
     // The KICKR in the Zwift mode reports power 1 - 2 s before the cadence after a coast: the
     // pedals start from a slow flywheel and must not drive the bike yet (hardware ride 2026-11-17).
     const coasted = { ...pedalling, state: 'freewheel', load: 0, stopped: true } as const;
-    const result = advanceWithFreewheel(relative, FREEWHEEL_DEFAULTS, coasted, { ...input, speed: 18, riderPower: 340, wheelPower: 340 });
+    const result = advanceWithFreewheel(relative, FREEWHEEL_DEFAULTS, coasted, {
+      ...input,
+      speed: 18,
+      riderPower: 340,
+      wheelPower: 340,
+    });
     expect(result.memory.state).toBe('freewheel');
     expect(result.wheelPower).toBe(0);
   });
@@ -201,11 +227,18 @@ describe('advanceWithFreewheel, the dropout and the gear change (second review)'
   });
 
   it('remembers a stop of the rider until the cadence is back', () => {
-    const stop = advanceWithFreewheel(relative, FREEWHEEL_DEFAULTS, pedalling, { ...input, riderPower: 0, wheelPower: 0 });
+    const stop = advanceWithFreewheel(relative, FREEWHEEL_DEFAULTS, pedalling, {
+      ...input,
+      riderPower: 0,
+      wheelPower: 0,
+    });
     expect(stop.memory.stopped).toBe(true);
     const push = advanceWithFreewheel(relative, FREEWHEEL_DEFAULTS, stop.memory, input);
     expect(push.memory).toMatchObject({ state: 'freewheel', stopped: true });
-    const again = advanceWithFreewheel(relative, FREEWHEEL_DEFAULTS, push.memory, { ...input, cadence: 85 });
+    const again = advanceWithFreewheel(relative, FREEWHEEL_DEFAULTS, push.memory, {
+      ...input,
+      cadence: 85,
+    });
     expect(again.memory).toMatchObject({ cadence: 85, stopped: false });
   });
 
@@ -224,18 +257,32 @@ describe('advanceWithFreewheel, the dropout and the gear change (second review)'
       cadence: 90,
       ratio: 4,
     });
-    expect(held.pedalSpeed).toBeCloseTo(pedalSpeed(90, 2, FREEWHEEL_DEFAULTS.wheelCircumference), 6);
+    expect(held.pedalSpeed).toBeCloseTo(
+      pedalSpeed(90, 2, FREEWHEEL_DEFAULTS.wheelCircumference),
+      6,
+    );
     let memory = held.memory;
     let last = held;
     for (let i = 0; i < 200; i += 1) {
-      last = advanceWithFreewheel(relative, FREEWHEEL_DEFAULTS, memory, { ...input, cadence: 90, ratio: 4 });
+      last = advanceWithFreewheel(relative, FREEWHEEL_DEFAULTS, memory, {
+        ...input,
+        cadence: 90,
+        ratio: 4,
+      });
       memory = last.memory;
     }
-    expect(last.pedalSpeed).toBeCloseTo(pedalSpeed(90, 4, FREEWHEEL_DEFAULTS.wheelCircumference), 6);
+    expect(last.pedalSpeed).toBeCloseTo(
+      pedalSpeed(90, 4, FREEWHEEL_DEFAULTS.wheelCircumference),
+      6,
+    );
   });
 
   it('keeps the ratio from before the first click when several clicks follow within the hold', () => {
-    const first = advanceWithFreewheel(relative, FREEWHEEL_DEFAULTS, pedalling, { ...input, cadence: 90, ratio: 3 });
+    const first = advanceWithFreewheel(relative, FREEWHEEL_DEFAULTS, pedalling, {
+      ...input,
+      cadence: 90,
+      ratio: 3,
+    });
     const second = advanceWithFreewheel(relative, FREEWHEEL_DEFAULTS, first.memory, {
       ...input,
       cadence: 90,
@@ -247,7 +294,10 @@ describe('advanceWithFreewheel, the dropout and the gear change (second review)'
       ratio: 5,
     });
     for (const result of [first, second, third]) {
-      expect(result.pedalSpeed).toBeCloseTo(pedalSpeed(90, 2, FREEWHEEL_DEFAULTS.wheelCircumference), 6);
+      expect(result.pedalSpeed).toBeCloseTo(
+        pedalSpeed(90, 2, FREEWHEEL_DEFAULTS.wheelCircumference),
+        6,
+      );
     }
   });
 });
@@ -270,7 +320,13 @@ describe('the defaults', () => {
       alignmentGain: 0,
       power: 'ignore',
     });
-    expect(FREEWHEEL_DEFAULTS.trainerShifting).toMatchObject({ engageRelative: 0.5, hysteresisRelative: 0.05, rampSeconds: 3, alignmentGain: 0, power: 'ignore' });
+    expect(FREEWHEEL_DEFAULTS.trainerShifting).toMatchObject({
+      engageRelative: 0.5,
+      hysteresisRelative: 0.05,
+      rampSeconds: 3,
+      alignmentGain: 0,
+      power: 'ignore',
+    });
     expect(FREEWHEEL_DEFAULTS.freewheelGradient).toBe(-0.1);
   });
 });

@@ -11,7 +11,11 @@ export const entrySchema = z
     kind: z.enum(['workout', 'rest', 'note', 'outdoor']),
     title: z.string(),
     library: z
-      .object({ from: z.string(), workoutId: z.string(), durationSeconds: z.number().int().positive().optional() })
+      .object({
+        from: z.string(),
+        workoutId: z.string(),
+        durationSeconds: z.number().int().positive().optional(),
+      })
       .strict()
       .optional(),
   })
@@ -28,7 +32,9 @@ export const TRAINING_DOCUMENT: SettingsDocument<TrainingDocument> = {
   version: 1,
   schema: z
     .object({
-      calendar: z.object({ entries: z.array(entrySchema), undo: z.array(z.array(entrySchema)) }).strict(),
+      calendar: z
+        .object({ entries: z.array(entrySchema), undo: z.array(z.array(entrySchema)) })
+        .strict(),
       favourites: z.array(z.string()),
     })
     .strict(),

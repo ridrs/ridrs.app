@@ -4,21 +4,21 @@ import {
   activityStateChangedEvent,
   configSnapshotCapability,
   definePlugin,
-  metricCadenceCapability,
   drivetrainFreewheelCapability,
   drivetrainVirtualGearCapability,
   type MotionResult,
   type MotionState,
+  metricCadenceCapability,
   type PhysicsParameter,
   PhysicsStepError,
   type PluginContext,
   type PowertrainOutput,
-  type ResistanceBreakdown,
   physicsBicycleCapability,
   physicsMotionCapability,
   physicsPowertrainCapability,
   physicsRiderCapability,
   physicsTotalResistanceCapability,
+  type ResistanceBreakdown,
   type RoadSample,
   type SpatialSeriesReader,
   spatialTerrainCapability,
@@ -32,8 +32,8 @@ import {
   FREEWHEEL_START,
   type FreewheelParams,
   type FreewheelState,
-  rampOut,
   REAL_GEAR_RATIO,
+  rampOut,
 } from './freewheel.ts';
 import {
   driveForce,
@@ -92,7 +92,7 @@ function startOf(ctx: PluginContext): Start {
   return start;
 }
 
-function valueOf(value: TemporalValue): number | undefined {
+function measuredValue(value: TemporalValue): number | undefined {
   return value.status === 'available' ? value.value : undefined;
 }
 
@@ -210,28 +210,25 @@ interface FreewheelStepInput {
  * One step with the virtual freewheel on (ADR 0135): the shared `advanceWithFreewheel`, with the
  * parameters of whoever shifts. Without a cadence the option is inactive for the step.
  */
-function freewheelStep(input: FreewheelStepInput & { readonly trainerShifts: boolean }): MotionResult {
+function freewheelStep(
+  input: FreewheelStepInput & { readonly trainerShifts: boolean },
+): MotionResult {
   const { ctx, start, previous, at, dt, mass, power, road, resistance } = input;
   const params = input.trainerShifts
     ? FREEWHEEL_DEFAULTS.trainerShifting
     : FREEWHEEL_DEFAULTS.appShifting;
   start.freewheelParams = params;
-  const step = advanceWithFreewheel(
-    params,
-    FREEWHEEL_DEFAULTS,
-    start.freewheel,
-    {
-      speed: previous.speed,
-      distance: previous.distance,
-      mass,
-      wheelPower: power.wheelPower,
-      resistance: resistance.total,
-      dt,
-      cadence: valueOf(start.cadence.valueAt(at)),
-      ratio: valueOf(start.gears.valueAt(at)) ?? REAL_GEAR_RATIO,
-      riderPower: valueOf(power.riderPower) ?? 0,
-    },
-  );
+  const step = advanceWithFreewheel(params, FREEWHEEL_DEFAULTS, start.freewheel, {
+    speed: previous.speed,
+    distance: previous.distance,
+    mass,
+    wheelPower: power.wheelPower,
+    resistance: resistance.total,
+    dt,
+    cadence: measuredValue(start.cadence.valueAt(at)),
+    ratio: measuredValue(start.gears.valueAt(at)) ?? REAL_GEAR_RATIO,
+    riderPower: measuredValue(power.riderPower) ?? 0,
+  });
   start.freewheel = step.memory;
   return {
     at,
@@ -322,10 +319,11 @@ export default definePlugin({
         // The speed always comes from the power and the road, whoever shifts (ADR 0149): the
         // trainer's own wheel speed is not followed. The freewheel series says who shifts while
         // the option is on: 1 ridrs (mode 1), 2 the trainer (mode 2).
-        const option = valueOf(start.freewheelOption.valueAt(at)) ?? 0;
+        const option = measuredValue(start.freewheelOption.valueAt(at)) ?? 0;
         const freewheelOn = option === 1 || option === 2;
         start.rolling ||=
-          ready && isPedalling(valueOf(power.riderPower), valueOf(start.cadence.valueAt(at)));
+          ready &&
+          isPedalling(measuredValue(power.riderPower), measuredValue(start.cadence.valueAt(at)));
         if (!start.rolling) {
           return {
             at,

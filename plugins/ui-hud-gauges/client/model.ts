@@ -9,11 +9,12 @@ import {
   type PowerZones,
   WORKOUT_INTENSITY,
   type WorkoutFinishedPayload,
-  type WorkoutIntensityChangedPayload,
   type WorkoutHaltChangedPayload,
+  type WorkoutIntensityChangedPayload,
   type WorkoutStepChangedPayload,
   type WorkoutTarget,
 } from '@ridrs/contracts';
+import { zoneColour } from '@ridrs/presentation';
 import {
   defaultHeartRateZones,
   defaultPowerZones,
@@ -49,24 +50,6 @@ export interface Scale {
   /** A cropped track still reports the real zone of an out-of-window reading. */
   readonly allBands?: readonly Band[];
 }
-
-/**
- * The zone ramp of the workout chart (`ui-workout-chart/client/palette.ts`, dark theme), cool to
- * hot. Plugins share no code, so the gauges keep their own copy; the HUD lies over a video and is
- * always dark.
- */
-const ZONE_COLOURS = [
-  '#0a3aff',
-  '#59a6cf',
-  '#0ffae3',
-  '#99db94',
-  '#f5ff3d',
-  '#d0a771',
-  '#f68c14',
-  '#fe2966',
-  '#ff70e0',
-  '#8b49fa',
-] as const;
 
 /**
  * A `#rrggbb` colour as the wide-gamut colour of the same coordinates in Display P3, at full
@@ -110,28 +93,21 @@ export const NEUTRAL = '#38bdf8';
 
 /** Match the workout list: a ramp keeps its destination colour throughout the step. */
 export function stepColour(percentFtp: number | undefined, zones = defaultPowerZones()): string {
-  return vivid(percentFtp === undefined ? NEUTRAL : zoneColour(zoneOf(percentFtp, zones), zones.length));
+  return vivid(
+    percentFtp === undefined ? NEUTRAL : zoneColour(zoneOf(percentFtp, zones), zones.length),
+  );
 }
 
-export function stepPercentFtp(effort: TimelineSegment['effort'], ftp: number | undefined, intensity: number) {
+export function stepPercentFtp(
+  effort: TimelineSegment['effort'],
+  ftp: number | undefined,
+  intensity: number,
+) {
   if (effort.kind !== 'target') return undefined;
   const { unit, start, end = start } = effort.primary;
   const middle = ((end.low * intensity) / 100 + (end.high * intensity) / 100) / 2;
   if (unit === 'percent-ftp') return middle;
   return unit === 'watts' && ftp ? (middle * 100) / ftp : undefined;
-}
-
-/** The colour of a 1-based zone, spreading `count` zones over the ramp as the chart does. */
-export function zoneColour(zone: number, count: number): string {
-  const slots = ZONE_COLOURS.length;
-  const index = Math.min(Math.max(Math.round(zone), 1), Math.max(count, 1)) - 1;
-  const slot =
-    count > slots
-      ? Math.min(index, slots - 1)
-      : count <= 1
-        ? 0
-        : Math.round((index * (slots - 1)) / (Math.min(count, slots) - 1));
-  return ZONE_COLOURS[slot] ?? ZONE_COLOURS[0];
 }
 
 const STEPS = [5, 10, 20, 25, 50, 100, 200, 250, 500] as const;
@@ -223,8 +199,14 @@ export function heartRateScale(
     const major = niceStep(end - low);
     const min = Math.max(0, end - Math.ceil((end - low) / major) * major);
     return {
-      min, max: end, major, minor: minorOf(major), bands: bandsOf(used, identity, min, end),
-      ...(end <= Math.round(top) ? { allBands: bandsOf(used, identity, min, Math.round(top) + 1) } : {}),
+      min,
+      max: end,
+      major,
+      minor: minorOf(major),
+      bands: bandsOf(used, identity, min, end),
+      ...(end <= Math.round(top)
+        ? { allBands: bandsOf(used, identity, min, Math.round(top) + 1) }
+        : {}),
     };
   }
   const min = low;
@@ -238,7 +220,13 @@ export function heartRateScale(
  * Cadence bands, upper bounds in rpm: the profile has no cadence zones, so the gauge shows fixed
  * bands around the usual 80 to 100 rpm of riding on a trainer.
  */
-export const CADENCE_ZONES: TrainingZones = [{ upTo: 60 }, { upTo: 75 }, { upTo: 90 }, { upTo: 105 }, {}];
+export const CADENCE_ZONES: TrainingZones = [
+  { upTo: 60 },
+  { upTo: 75 },
+  { upTo: 90 },
+  { upTo: 105 },
+  {},
+];
 
 /**
  * Cadence is no intensity: the effort ramp would paint the sweet spot red. Its bands say how well
@@ -350,7 +338,11 @@ export class RideAverage {
     }
     this.runningSince = state.state === 'running' ? seq : undefined;
     const waiting = this.waiting;
-    if (waiting !== undefined && this.runningSince !== undefined && waiting.seq > this.runningSince) {
+    if (
+      waiting !== undefined &&
+      this.runningSince !== undefined &&
+      waiting.seq > this.runningSince
+    ) {
       this.add(waiting.value, waiting.seq);
     }
   }
@@ -433,7 +425,10 @@ function rangeAt(target: WorkoutTarget, share: number): GaugeTarget {
   }
   const clamped = Math.min(1, Math.max(0, share));
   const at = (from: number, to: number) => from + (to - from) * clamped;
-  return { low: at(target.start.low, target.end.low), high: at(target.start.high, target.end.high) };
+  return {
+    low: at(target.start.low, target.end.low),
+    high: at(target.start.high, target.end.high),
+  };
 }
 
 /**
@@ -728,7 +723,8 @@ export class WorkoutTargetTracker {
         : 0;
     const next = this.segments[this.step.index + 1];
     // The list uses only this ride's FTP for zones, even if a profile supplied the dial scale.
-    const rideFtp = this.ride && this.ride.sessionId === this.sessionId ? this.ride.athlete.ftp : undefined;
+    const rideFtp =
+      this.ride && this.ride.sessionId === this.sessionId ? this.ride.athlete.ftp : undefined;
     // The card reads the prescription directly. Only the dial animates between steps.
     return {
       targets: stepTargets(segment, this.ftp, this.intensityPercent, elapsedMs),

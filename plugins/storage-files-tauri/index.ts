@@ -50,7 +50,10 @@ async function sizeOf(path: string): Promise<number | undefined> {
  */
 export const tauriAppFiles: AppFiles = {
   async append(path, text) {
-    await writeTextFile(await withDirectory(assertAppFilePath(path)), text, { baseDir, append: true });
+    await writeTextFile(await withDirectory(assertAppFilePath(path)), text, {
+      baseDir,
+      append: true,
+    });
   },
   async write(path, bytes) {
     await writeFile(await withDirectory(assertAppFilePath(path)), bytes, { baseDir });

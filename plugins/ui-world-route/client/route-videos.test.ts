@@ -18,27 +18,65 @@ import {
 } from './route-videos.ts';
 
 const segments = (list: readonly object[]) =>
-  JSON.stringify({ format: 'ridrs-route-segments', version: 1, route: 'video-source-scenic/track-1', segments: list });
+  JSON.stringify({
+    format: 'ridrs-route-segments',
+    version: 1,
+    route: 'video-source-scenic/track-1',
+    segments: list,
+  });
 
 const route = buildTrack(
-  Array.from({ length: 11 }, (_, i) => ({ latitude: 46.5 + (i * 1000) / 111_195, longitude: 10, elevation: 1000, time: 0 })),
+  Array.from({ length: 11 }, (_, i) => ({
+    latitude: 46.5 + (i * 1000) / 111_195,
+    longitude: 10,
+    elevation: 1000,
+    time: 0,
+  })),
 );
 
 /** A video placed straight along its stretch: enough for which one shows where. */
 const placed = (stretch: RouteStretch): PlacedVideo => ({
   stretch,
-  video: { id: stretch.offer, title: '', videoUrl: '', gpxUrl: '', framerate: 25, startFrame: 1, refined: [] },
+  video: {
+    id: stretch.offer,
+    title: '',
+    videoUrl: '',
+    gpxUrl: '',
+    framerate: 25,
+    startFrame: 1,
+    refined: [],
+  },
   onRoute: projectVideoOnRoute(route, [], stretch),
 });
 
-const first = placed({ from: 1000, to: 2500, videoFrom: 30, videoTo: 330, offer: 'video-source-scenic/a' });
-const second = placed({ from: 2500, to: 4000, videoFrom: 0, videoTo: 300, offer: 'video-source-scenic/b' });
-const far = placed({ from: 9000, to: 10_000, videoFrom: 0, videoTo: 200, offer: 'video-source-scenic/c' });
+const first = placed({
+  from: 1000,
+  to: 2500,
+  videoFrom: 30,
+  videoTo: 330,
+  offer: 'video-source-scenic/a',
+});
+const second = placed({
+  from: 2500,
+  to: 4000,
+  videoFrom: 0,
+  videoTo: 300,
+  offer: 'video-source-scenic/b',
+});
+const far = placed({
+  from: 9000,
+  to: 10_000,
+  videoFrom: 0,
+  videoTo: 200,
+  offer: 'video-source-scenic/c',
+});
 const all = windowsOf([first, second, far]);
 
 describe('the stretches of a route', () => {
   it('names a video by the route source’s offer', () => {
-    expect(videoOfferOf('video-source-scenic/track-2', 'd7Wd9-VOhpE')).toBe('video-source-scenic/d7Wd9-VOhpE');
+    expect(videoOfferOf('video-source-scenic/track-2', 'd7Wd9-VOhpE')).toBe(
+      'video-source-scenic/d7Wd9-VOhpE',
+    );
   });
 
   it('keeps the stretches with a video and its seconds, in the order of the route', () => {
@@ -49,7 +87,13 @@ describe('the stretches of a route', () => {
       { from_m: 3000, to_m: 3500, video: 'backwards', t_from_s: 30, t_to_s: 10 },
     ]);
     expect(parseStretches('video-source-scenic/track-1', text)).toEqual([
-      { from: 1000, to: 2500, videoFrom: 30, videoTo: 330, offer: 'video-source-scenic/vg-col-de-pennes' },
+      {
+        from: 1000,
+        to: 2500,
+        videoFrom: 30,
+        videoTo: 330,
+        offer: 'video-source-scenic/vg-col-de-pennes',
+      },
     ]);
   });
 
@@ -57,7 +101,14 @@ describe('the stretches of a route', () => {
     // The source's metres are 2 % short: its points say where the stretch really lies.
     const text = segments([
       { from_m: 0, to_m: 980, video: null, at: [10, 46.5] },
-      { from_m: 980, to_m: 2450, video: 'v', t_from_s: 30, t_to_s: 330, at: [10, 46.5 + 1000 / 111_195] },
+      {
+        from_m: 980,
+        to_m: 2450,
+        video: 'v',
+        t_from_s: 30,
+        t_to_s: 330,
+        at: [10, 46.5 + 1000 / 111_195],
+      },
       { from_m: 2450, to_m: 9800, video: null, at: [10, 46.5 + 2500 / 111_195] },
     ]);
     const [stretch] = alignStretches(route, parseStretches('x/track', text));
@@ -66,7 +117,9 @@ describe('the stretches of a route', () => {
   });
 
   it('keeps the metres where a point is not on the route', () => {
-    const text = segments([{ from_m: 1000, to_m: 2500, video: 'v', t_from_s: 30, t_to_s: 330, at: [10.1, 46.51] }]);
+    const text = segments([
+      { from_m: 1000, to_m: 2500, video: 'v', t_from_s: 30, t_to_s: 330, at: [10.1, 46.51] },
+    ]);
     expect(alignStretches(route, parseStretches('x/track', text))[0]?.from).toBe(1000);
   });
 
@@ -120,7 +173,13 @@ describe('what a ride showed of its videos', () => {
     measure.frame(2500, 400_100, undefined, false);
     measure.frame(3000, 500_000, undefined, false);
     const measures = measure.measures();
-    expect(measures).toEqual({ videoMetres: 1497, roadMetres: 1503, gaps: [1000, 500], switches: [600], missed: 0 });
+    expect(measures).toEqual({
+      videoMetres: 1497,
+      roadMetres: 1503,
+      gaps: [1000, 500],
+      switches: [600],
+      missed: 0,
+    });
     expect(describeMeasures('x/track', measures)).toBe(
       'Route "x/track": video on 50 % of 3.0 km; 2 gaps of the road (longest 1.0 km); a video seen 0.6 s after its stretch began (median, longest 0.6 s); 0 not seen',
     );

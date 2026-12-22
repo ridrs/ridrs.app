@@ -2,7 +2,13 @@
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import type { DroppedFile, FileDrop, FilePeek, RouteImportPreview, Workout } from '@ridrs/contracts';
+import type {
+  DroppedFile,
+  FileDrop,
+  FilePeek,
+  RouteImportPreview,
+  Workout,
+} from '@ridrs/contracts';
 import { describe, expect, it } from 'vitest';
 import { type DropServices, FileDrops, type KnownWorkout } from './drops.ts';
 
@@ -33,7 +39,8 @@ function setup(options: { known?: KnownWorkout[]; preview?: RouteImportPreview }
   const services: DropServices = {
     routeProviders: () => ['video-source-local'],
     knownWorkouts: () => options.known ?? [],
-    preview: async () => options.preview ?? { ok: false, reason: 'The package has no control file' },
+    preview: async () =>
+      options.preview ?? { ok: false, reason: 'The package has no control file' },
     importRoute: async (provider, file) => {
       routes.push(`${provider}:${file}`);
     },
@@ -50,15 +57,17 @@ function setup(options: { known?: KnownWorkout[]; preview?: RouteImportPreview }
 describe('FileDrops', () => {
   it('reads a workout file, shows it, and saves it with its original once it is let go', async () => {
     const { drops, saved, last } = setup();
-    drops.enter([dropped('drop-1', 'threshold-2x10.erg', { bytes: fixture('threshold-2x10.erg') })]);
+    drops.enter([
+      dropped('drop-1', 'threshold-2x10.erg', { bytes: fixture('threshold-2x10.erg') }),
+    ]);
     expect(last()?.files[0]?.verdict).toEqual({ kind: 'reading' });
     await drops.read();
     const over = last();
     expect(over?.phase).toBe('over');
     const verdict = over?.files[0]?.verdict;
-    expect(verdict?.kind === 'workouts' && verdict.workouts.map((w) => [w.workout.name, w.state])).toEqual([
-      ['Threshold 2x10', 'ok'],
-    ]);
+    expect(
+      verdict?.kind === 'workouts' && verdict.workouts.map((w) => [w.workout.name, w.state]),
+    ).toEqual([['Threshold 2x10', 'ok']]);
 
     await drops.import();
     expect(saved.map(({ workout }) => workout.id)).toEqual(['threshold-2x10']);
@@ -78,7 +87,9 @@ describe('FileDrops', () => {
     await first.drops.import();
     const hash = first.saved[0]?.workout.source.originalHash ?? '';
 
-    const again = setup({ known: [{ id: 'threshold-2x10', name: 'Threshold 2x10', originalHash: hash }] });
+    const again = setup({
+      known: [{ id: 'threshold-2x10', name: 'Threshold 2x10', originalHash: hash }],
+    });
     again.drops.enter([dropped('drop-2', 'a.erg', { bytes: fixture('threshold-2x10.erg') })]);
     await again.drops.read();
     const verdict = again.last()?.files[0]?.verdict;
@@ -88,7 +99,9 @@ describe('FileDrops', () => {
     expect(again.last()).toMatchObject({ phase: 'done', saved: 0, skipped: 1 });
 
     const other = setup({ known: [{ id: 'threshold-2x10', name: 'Someone else' }] });
-    other.drops.enter([dropped('drop-3', 'threshold-2x10.erg', { bytes: fixture('threshold-2x10.erg') })]);
+    other.drops.enter([
+      dropped('drop-3', 'threshold-2x10.erg', { bytes: fixture('threshold-2x10.erg') }),
+    ]);
     await other.drops.import();
     expect(other.saved[0]?.workout.id).toBe(`threshold-2x10-${hash.slice(0, 8)}`);
   });
@@ -97,10 +110,14 @@ describe('FileDrops', () => {
     const { drops, saved, last } = setup();
     drops.enter([
       dropped('drop-1', 'threshold-2x10.erg', { bytes: fixture('threshold-2x10.erg') }),
-      dropped('drop-2', 'more.zip', { entries: [{ name: 'threshold-2x10.erg', size: 1, bytes: fixture('threshold-2x10.erg') }] }),
+      dropped('drop-2', 'more.zip', {
+        entries: [{ name: 'threshold-2x10.erg', size: 1, bytes: fixture('threshold-2x10.erg') }],
+      }),
     ]);
     await drops.read();
-    const states = last()?.files.map((file) => file.verdict.kind === 'workouts' && file.verdict.workouts[0]?.state);
+    const states = last()?.files.map(
+      (file) => file.verdict.kind === 'workouts' && file.verdict.workouts[0]?.state,
+    );
     expect(states).toEqual(['ok', 'duplicate']);
     await drops.import();
     expect(saved).toHaveLength(1);
@@ -109,12 +126,16 @@ describe('FileDrops', () => {
 
   it('takes every workout of a ZIP', async () => {
     const { drops, saved } = setup();
-    const entries = ['intervals-free-max.zwo', 'threshold-2x10.erg', 'over-unders.mrc'].map((name) => ({
-      name,
-      size: 1,
-      bytes: fixture(name),
-    }));
-    drops.enter([dropped('drop-1', 'three.zip', { entries: [...entries, { name: 'big.mp4', size: 9 }] })]);
+    const entries = ['intervals-free-max.zwo', 'threshold-2x10.erg', 'over-unders.mrc'].map(
+      (name) => ({
+        name,
+        size: 1,
+        bytes: fixture(name),
+      }),
+    );
+    drops.enter([
+      dropped('drop-1', 'three.zip', { entries: [...entries, { name: 'big.mp4', size: 9 }] }),
+    ]);
     await drops.import();
     expect(saved).toHaveLength(3);
   });
@@ -124,7 +145,11 @@ describe('FileDrops', () => {
     const readMe = { name: 'LIESMICH.txt', size: 5, bytes: new TextEncoder().encode('4x 10m 90%') };
     drops.enter([dropped('drop-1', 'Col_de_Test.ride', { entries: [readMe] })]);
     await drops.read();
-    expect(last()?.files[0]?.verdict).toEqual({ kind: 'route', provider: 'video-source-local', preview: ROUTE.preview });
+    expect(last()?.files[0]?.verdict).toEqual({
+      kind: 'route',
+      provider: 'video-source-local',
+      preview: ROUTE.preview,
+    });
     await drops.import();
     expect(routes).toEqual(['video-source-local:drop-1']);
     expect(last()).toMatchObject({ phase: 'done', routes: 1, saved: 0 });

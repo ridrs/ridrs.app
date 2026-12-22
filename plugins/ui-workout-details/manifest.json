@@ -2,9 +2,7 @@
   "id": "ui-workout-details",
   "name": "Workout Details",
   "version": "0.1.0",
-  "types": [
-    "ui"
-  ],
+  "types": ["ui"],
   "provides": [],
   "requires": [],
   "entry": "index.ts",
@@ -16,11 +14,7 @@
         "export": "WorkoutDetails"
       }
     ],
-    "uses": [
-      "ui.workout-chart",
-      "ui.workout-editor",
-      "ui.workout-export"
-    ],
+    "uses": ["ui.workout-chart", "ui.workout-editor", "ui.workout-export"],
     "state": [
       "app.language",
       "athlete.profile",
@@ -29,9 +23,6 @@
       "training.calendar",
       "training.library"
     ],
-    "calls": [
-      "ride.briefing-set",
-      "ride.next-set"
-    ]
+    "calls": ["ride.briefing-set", "ride.next-set"]
   }
 }

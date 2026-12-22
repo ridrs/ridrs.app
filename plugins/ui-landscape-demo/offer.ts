@@ -38,7 +38,9 @@ function courseOffer(
   for (let distance = 0; distance <= length; distance += SPARKLINE_SPACING) {
     sparkline.push(Math.round(elevationAt(course, distance) * 10) / 10);
   }
-  const ascent = sparkline.slice(1).reduce((sum, elevation, i) => sum + Math.max(0, elevation - (sparkline[i] ?? 0)), 0);
+  const ascent = sparkline
+    .slice(1)
+    .reduce((sum, elevation, i) => sum + Math.max(0, elevation - (sparkline[i] ?? 0)), 0);
   return {
     id,
     kind: 'world',

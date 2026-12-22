@@ -7,7 +7,10 @@ export interface MapKeyPress {
   readonly ctrlKey: boolean;
   readonly metaKey: boolean;
   readonly defaultPrevented: boolean;
-  readonly target: EventTarget | { readonly tagName?: string; readonly type?: string; readonly isContentEditable?: boolean } | null;
+  readonly target:
+    | EventTarget
+    | { readonly tagName?: string; readonly type?: string; readonly isContentEditable?: boolean }
+    | null;
 }
 
 /** Whether keys pressed on `target` type text: a text field, a text area or editable content. */
@@ -18,7 +21,11 @@ function typesText(target: MapKeyPress['target']): boolean {
     readonly type?: string;
     readonly isContentEditable?: boolean;
   };
-  return tagName === 'TEXTAREA' || (tagName === 'INPUT' && type !== 'button') || isContentEditable === true;
+  return (
+    tagName === 'TEXTAREA' ||
+    (tagName === 'INPUT' && type !== 'button') ||
+    isContentEditable === true
+  );
 }
 
 /** Whether a key press is M for toggling the big route map (ADR 0179): no modifier, outside text fields. */

@@ -19,8 +19,16 @@ export const de: Messages = {
   matches: (n: number) => `${n} Treffer`,
   nothingMatches: 'Nichts passt zu deiner Suche.',
   selection: {
-    route: { title: 'Route auswählen', subtitle: 'Wähle die Strecke für deine nächste Fahrt.', search: 'Routen suchen' },
-    workout: { title: 'Workout auswählen', subtitle: 'Wähle das Training für deine nächste Fahrt.', search: 'Workouts suchen' },
+    route: {
+      title: 'Route auswählen',
+      subtitle: 'Wähle die Strecke für deine nächste Fahrt.',
+      search: 'Routen suchen',
+    },
+    workout: {
+      title: 'Workout auswählen',
+      subtitle: 'Wähle das Training für deine nächste Fahrt.',
+      search: 'Workouts suchen',
+    },
   },
   withoutRoute: 'Ohne Route fahren',
   withoutWorkout: 'Ohne Trainingsvorgabe fahren',
@@ -28,7 +36,8 @@ export const de: Messages = {
   aiMark: 'KI',
   aiPictureShort: 'KI-Bild',
   aiExplained: 'KI: KI-generiertes Bild, kein Foto der Strecke',
-  credits: (author: string, source: string, license: string) => `${author} · ${source} · ${license}`,
+  credits: (author: string, source: string, license: string) =>
+    `${author} · ${source} · ${license}`,
   loading: 'Wird vorbereitet…',
   route: 'Route',
   freeRide: 'Freie Fahrt',
@@ -39,7 +48,8 @@ export const de: Messages = {
   planned: 'Geplant',
   library: 'Bibliothek',
   noWorkouts: 'Noch kein Workout im Angebot.',
-  workoutMissing: 'Dieses Workout gibt es in deiner Bibliothek und deinem Kalender nicht mehr. Wähle ein anderes.',
+  workoutMissing:
+    'Dieses Workout gibt es in deiner Bibliothek und deinem Kalender nicht mehr. Wähle ein anderes.',
   changeRoute: 'Route ändern',
   removeWorkout: 'Workout entfernen',
   changeWorkout: 'Workout ändern',

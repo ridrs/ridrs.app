@@ -4,6 +4,8 @@
 
 ridrs is a small core and many plugins. The core resolves plugins, runs their work in turns of one logical time and carries their events; it knows no concrete plugin. Everything a rider sees or uses is a plugin: devices, physics, worlds, recording, training platforms, screens and widgets. This page is the map; the pages it links are the reference.
 
+The native and companion shells and the four Rust crates share a [tested minimum compiler version](../decisions/0276-shared-rust-minimum.md). The [test recipe](../agents/environment.md#tests) covers both application locks and standalone library builds.
+
 ## The Layers of a Ride
 
 ```text

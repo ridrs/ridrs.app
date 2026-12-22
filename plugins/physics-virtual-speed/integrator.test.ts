@@ -1,12 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { describe, expect, it } from 'vitest';
-import {
-  driveForce,
-  integrate,
-  isPedalling,
-  isValidGradient,
-} from './integrator.ts';
+import { driveForce, integrate, isPedalling, isValidGradient } from './integrator.ts';
 
 const dt = 0.01;
 
@@ -33,7 +28,14 @@ describe('integrate (semi-implicit Euler)', () => {
   });
 
   it('uses the previous speed for the forces', () => {
-    const next = integrate({ speed: 10, distance: 0, mass: 85, wheelPower: 200, resistance: 20, dt });
+    const next = integrate({
+      speed: 10,
+      distance: 0,
+      mass: 85,
+      wheelPower: 200,
+      resistance: 20,
+      dt,
+    });
     expect(next.driveForce).toBe(20);
     expect(next.acceleration).toBeCloseTo(0, 12);
   });
@@ -90,7 +92,14 @@ describe('integrate on a climb', () => {
 
   it('lets a rider without power start rolling downhill', () => {
     const gravity = 85 * 9.81 * Math.sin(Math.atan(-0.05));
-    const next = integrate({ speed: 0, distance: 0, mass: 85, wheelPower: 0, resistance: gravity, dt });
+    const next = integrate({
+      speed: 0,
+      distance: 0,
+      mass: 85,
+      wheelPower: 0,
+      resistance: gravity,
+      dt,
+    });
     expect(next.speed).toBeGreaterThan(0);
   });
 });

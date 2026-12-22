@@ -6,7 +6,7 @@ version = "0.1.0"
 description = "ridrs: storage.secrets without prompts (ADR 0053): an encrypted app file on the desktop, the Keystore-backed store on Android"
 license = "AGPL-3.0-or-later"
 edition = "2021"
-rust-version = "1.80"
+rust-version = "1.90"
 publish = false
 
 [dependencies]

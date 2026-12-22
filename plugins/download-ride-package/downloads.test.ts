@@ -23,7 +23,8 @@ function setup(options: { failFetch?: string; noControl?: boolean; storedVideo?:
   const package_ = options.noControl ? PACKAGE.slice(1) : PACKAGE;
   const media = {
     // A file, or a folder with files below it.
-    exists: async (path: string) => files.has(path) || [...files].some((file) => file.startsWith(`${path}/`)),
+    exists: async (path: string) =>
+      files.has(path) || [...files].some((file) => file.startsWith(`${path}/`)),
     read: async () => new TextEncoder().encode(CONTROL),
     write: async (path: string) => void files.add(path),
     // A file, or a folder with everything below it.
@@ -38,13 +39,18 @@ function setup(options: { failFetch?: string; noControl?: boolean; storedVideo?:
     remove: async (path: string) => {
       removed.push(path);
       // A file, or a folder with everything below it (not `pass.zip` beside the folder `pass`).
-      for (const file of [...files]) if (file === path || file.startsWith(`${path}/`)) files.delete(file);
+      for (const file of [...files])
+        if (file === path || file.startsWith(`${path}/`)) files.delete(file);
     },
     url: (path: string) => `media:${path}`,
     // A route.ride in a folder lists the package's files, its video stored where it was made so.
     entries: async (folder: string) => [
       ...(files.has(`${folder}/route.ride`)
-        ? package_.map((path) => ({ path, size: 1, stored: path === 'video.mp4' ? options.storedVideo === true : false }))
+        ? package_.map((path) => ({
+            path,
+            size: 1,
+            stored: path === 'video.mp4' ? options.storedVideo === true : false,
+          }))
         : []),
       ...[...files]
         .filter((file) => file.startsWith(`${folder}/`) && file !== `${folder}/route.ride`)
@@ -101,9 +107,18 @@ describe('VideoDownloads', () => {
     const { downloads, files, fetches, states, services } = setup();
     await downloads.connect(services);
     await downloads.fetch(ROUTE.id);
-    expect(fetches).toEqual([{ url: ROUTE.url, target: 'videos/source/pass.zip', expected: { size: 1000, etag: '"v1"' } }]);
+    expect(fetches).toEqual([
+      { url: ROUTE.url, target: 'videos/source/pass.zip', expected: { size: 1000, etag: '"v1"' } },
+    ]);
     // Only the download's own changes: no route was on the device.
-    expect(states.map((s) => s.state)).toEqual(['fetching', 'fetching', 'importing', 'importing', 'importing', 'ready']);
+    expect(states.map((s) => s.state)).toEqual([
+      'fetching',
+      'fetching',
+      'importing',
+      'importing',
+      'importing',
+      'ready',
+    ]);
     expect(states[1]).toEqual({ state: 'fetching', received: 500, size: 1000 });
     // Unpacking says how far it is, as the import of an own package does.
     expect(states.slice(2, 5)).toEqual([
@@ -152,14 +167,25 @@ describe('VideoDownloads', () => {
   it("fetches the catalog's overlay from where ridrs Scenic serves it, beside the downloaded route", async () => {
     const { downloads, fetches, services } = setup();
     await downloads.connect(services);
-    const overlay = [{ path: 'preview.jpg', size: 3, sha256: 'abc', url: 'https://scenic.example/vg/pass/overlay/preview.jpg' }];
+    const overlay = [
+      {
+        path: 'preview.jpg',
+        size: 3,
+        sha256: 'abc',
+        url: 'https://scenic.example/vg/pass/overlay/preview.jpg',
+      },
+    ];
     await downloads.setRoutes([{ ...ROUTE, overlay }]);
     await downloads.fetch(ROUTE.id);
-    expect(fetches).toContainEqual({ url: overlay[0]?.url, target: 'videos/source/pass/preview.jpg', expected: { size: 3 } });
+    expect(fetches).toContainEqual({
+      url: overlay[0]?.url,
+      target: 'videos/source/pass/preview.jpg',
+      expected: { size: 3 },
+    });
   });
 
   it('says why a download cannot start, before it starts', async () => {
-    const { downloads, media, fetch, services } = setup();
+    const { downloads, services } = setup();
     expect(downloads.refusal(ROUTE.id)).toBe('This app cannot download routes yet');
     await downloads.connect(services);
     expect(downloads.refusal(ROUTE.id)).toBeUndefined();
@@ -182,7 +208,10 @@ describe('VideoDownloads', () => {
     const { downloads } = setup();
     await downloads.connect({});
     await downloads.fetch(ROUTE.id);
-    expect(downloads.availability(ROUTE.id)).toMatchObject({ state: 'failed', reason: 'This app cannot download routes yet' });
+    expect(downloads.availability(ROUTE.id)).toMatchObject({
+      state: 'failed',
+      reason: 'This app cannot download routes yet',
+    });
   });
 
   it('removes a downloaded route, which can then be fetched again', async () => {
@@ -211,7 +240,11 @@ describe('VideoDownloads', () => {
     });
     let goOn: () => void = () => {};
     const archive = {
-      extract: async (pack: string, directory: string, onProgress?: (p: { received: number; size?: number }) => void) => {
+      extract: async (
+        pack: string,
+        directory: string,
+        onProgress?: (p: { received: number; size?: number }) => void,
+      ) => {
         onProgress?.({ received: 1, size: 2 });
         unpacking();
         await new Promise<void>((resume) => {
@@ -255,4 +288,3 @@ describe('VideoDownloads', () => {
     expect(removed).not.toContain('videos/source/pass');
   });
 });
-

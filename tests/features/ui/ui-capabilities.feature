@@ -93,3 +93,27 @@ Feature: UI capabilities with typed input
     Then the "elsewhere" screen is shown
     And the badge provider was released 1 time
     And no badge is shown
+
+  @shell-lifetime
+  Scenario: A late provider import cannot mount after leaving the badge screen
+    Given the badge fixtures "ui-badge, ui-badge-consumer" are composed
+    And the badge provider import waits
+    When the badge consumer is shown
+    And the badge import is pending
+    And I press "Go elsewhere"
+    Then the "elsewhere" screen is shown
+    When the badge provider import finishes
+    Then the badge provider was mounted 0 times
+    And no badge is shown
+
+  @shell-lifetime
+  Scenario: A deferred render on a retired screen cannot reopen a provider
+    Given the badge fixtures "ui-badge, ui-badge-consumer" are composed
+    And the badge consumer is shown
+    And the badge shows "Hello (calm)"
+    When I press "Go elsewhere"
+    Then the "elsewhere" screen is shown
+    And the badge provider was released 1 time
+    When the old screen finishes preparing another badge
+    Then the badge provider was mounted 1 time
+    And no badge is shown

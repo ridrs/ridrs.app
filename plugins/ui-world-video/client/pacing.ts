@@ -24,7 +24,8 @@ export interface PacingSummary {
   readonly worstLag: number;
 }
 
-const quantile = (sorted: readonly number[], q: number) => sorted[Math.floor(q * (sorted.length - 1))] ?? 0;
+const quantile = (sorted: readonly number[], q: number) =>
+  sorted[Math.floor(q * (sorted.length - 1))] ?? 0;
 
 /**
  * Measures the video world's render frames: how evenly they came, how many different pictures

@@ -78,7 +78,10 @@ function VirtualGearWidgetView({ ctx }: { readonly ctx: UiContext }) {
   const [erg, setErg] = useState(false);
   const [focused, setFocused] = useState(false);
   // The ride's drivetrain (brief 19): how many chainrings it has and whether it shifts at all.
-  const [drivetrain, setDrivetrain] = useState<{ readonly chainrings: number; readonly shifts: boolean }>();
+  const [drivetrain, setDrivetrain] = useState<{
+    readonly chainrings: number;
+    readonly shifts: boolean;
+  }>();
   useEffect(
     () => ctx.events.subscribe(drivetrainGearChangedEvent, ({ payload }) => setGear(payload)),
     [ctx],
@@ -95,7 +98,9 @@ function VirtualGearWidgetView({ ctx }: { readonly ctx: UiContext }) {
   );
   useEffect(
     () =>
-      ctx.events.subscribe(trainerTargetPowerEvent, ({ payload }) => setErg(payload.watts !== null)),
+      ctx.events.subscribe(trainerTargetPowerEvent, ({ payload }) =>
+        setErg(payload.watts !== null),
+      ),
     [ctx],
   );
 
@@ -161,7 +166,17 @@ function VirtualGearWidgetView({ ctx }: { readonly ctx: UiContext }) {
           fontFamily: 'var(--ridrs-font-text)',
         }}
       >
-        <div style={{ fontFamily: 'var(--ridrs-font-mono)', fontSize: 'var(--ridrs-size-label)', letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--ridrs-info)' }}>{text.gear}</div>
+        <div
+          style={{
+            fontFamily: 'var(--ridrs-font-mono)',
+            fontSize: 'var(--ridrs-size-label)',
+            letterSpacing: '.12em',
+            textTransform: 'uppercase',
+            color: 'var(--ridrs-info)',
+          }}
+        >
+          {text.gear}
+        </div>
         <div data-testid="value" style={{ fontSize: 44, fontWeight: 500, lineHeight: 1.1 }}>
           {`${teeth.chainring} × ${teeth.sprocket}`}
         </div>
@@ -182,12 +197,22 @@ function VirtualGearWidgetView({ ctx }: { readonly ctx: UiContext }) {
           padding: '12px 18px',
           borderRadius: 'var(--ridrs-radius)',
           background: 'var(--ridrs-card-quiet)',
-        boxShadow: 'var(--ridrs-edge), var(--ridrs-shadow)',
+          boxShadow: 'var(--ridrs-edge), var(--ridrs-shadow)',
           color: 'var(--ridrs-text)',
           fontFamily: 'var(--ridrs-font-text)',
         }}
       >
-        <div style={{ fontFamily: 'var(--ridrs-font-mono)', fontSize: 'var(--ridrs-size-label)', letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--ridrs-info)' }}>{text.gear}</div>
+        <div
+          style={{
+            fontFamily: 'var(--ridrs-font-mono)',
+            fontSize: 'var(--ridrs-size-label)',
+            letterSpacing: '.12em',
+            textTransform: 'uppercase',
+            color: 'var(--ridrs-info)',
+          }}
+        >
+          {text.gear}
+        </div>
         <div data-testid="value" style={{ fontSize: 44, fontWeight: 500, lineHeight: 1.1 }}>
           {oneChainring ? String(teeth.rear) : `${teeth.front}×${teeth.rear}`}
         </div>
@@ -232,7 +257,17 @@ function VirtualGearWidgetView({ ctx }: { readonly ctx: UiContext }) {
         fontFamily: 'var(--ridrs-font-text)',
       }}
     >
-      <div style={{ fontFamily: 'var(--ridrs-font-mono)', fontSize: 'var(--ridrs-size-label)', letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--ridrs-info)' }}>{text.gear}</div>
+      <div
+        style={{
+          fontFamily: 'var(--ridrs-font-mono)',
+          fontSize: 'var(--ridrs-size-label)',
+          letterSpacing: '.12em',
+          textTransform: 'uppercase',
+          color: 'var(--ridrs-info)',
+        }}
+      >
+        {text.gear}
+      </div>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
         <span data-testid="value" style={{ fontSize: 44, fontWeight: 500 }}>
           {gear ? String(gear.index) : EN_DASH}

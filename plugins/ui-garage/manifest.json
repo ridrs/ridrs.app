@@ -2,15 +2,11 @@
   "id": "ui-garage",
   "name": "Garage",
   "version": "0.1.0",
-  "types": [
-    "ui"
-  ],
+  "types": ["ui"],
   "provides": [],
   "requires": [],
   "entry": "index.ts",
-  "persistence": [
-    "user"
-  ],
+  "persistence": ["user"],
   "ui": {
     "client": "client/index.tsx",
     "screens": [
@@ -27,18 +23,9 @@
       }
     ],
     "events": {
-      "subscribe": [
-        "equipment.bicycle-changed",
-        "activity.state-changed"
-      ],
-      "publish": [
-        "equipment.bicycle-changed"
-      ]
+      "subscribe": ["equipment.bicycle-changed", "activity.state-changed"],
+      "publish": ["equipment.bicycle-changed"]
     },
-    "state": [
-      "app.language",
-      "athlete.profile",
-      "data.source"
-    ]
+    "state": ["app.language", "athlete.profile", "data.source"]
   }
 }

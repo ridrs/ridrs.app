@@ -2,9 +2,7 @@
   "id": "ui-devices",
   "name": "Devices",
   "version": "0.1.0",
-  "types": [
-    "ui"
-  ],
+  "types": ["ui"],
   "provides": [],
   "requires": [],
   "entry": "index.ts",
@@ -14,9 +12,7 @@
       {
         "id": "setup",
         "export": "DeviceSetup",
-        "extensionPoints": [
-          "setup/companion"
-        ]
+        "extensionPoints": ["setup/companion"]
       }
     ],
     "contributions": [
@@ -36,11 +32,7 @@
       ],
       "publish": []
     },
-    "state": [
-      "app.language",
-      "bridge.state",
-      "device.status"
-    ],
+    "state": ["app.language", "bridge.state", "device.status"],
     "calls": [
       "bridge.connect",
       "bridge.forget",

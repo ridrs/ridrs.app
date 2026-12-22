@@ -6,11 +6,19 @@ import type { UiComponent, UiContext } from '@ridrs/ui-sdk';
 import { useMessages } from '@ridrs/ui-sdk/react';
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { MobileActions, MOBILE_CSS } from './mobile.tsx';
 import configured from '../layout.json' with { type: 'json' };
 import { messages } from './i18n/index.ts';
 import { KineticStyle, TOKENS } from './kinetic.tsx';
-import { BREAKPOINTS, type Breakpoint, breakpointAt, columnsAt, type Layout, layoutSchema, type Tile } from './layout.ts';
+import {
+  BREAKPOINTS,
+  type Breakpoint,
+  breakpointAt,
+  columnsAt,
+  type Layout,
+  layoutSchema,
+  type Tile,
+} from './layout.ts';
+import { MOBILE_CSS, MobileActions } from './mobile.tsx';
 
 /**
  * The design tokens of ADR 0058: the menu, the top bar and every tile draw with them. The root
@@ -142,7 +150,15 @@ function useSlot(ctx: UiContext, point: string, contribution: string | undefined
  * One cell of the grid. A cell whose contribution shows nothing (its plugin is not running, or it
  * has nothing to say) is hidden, so it leaves no gap.
  */
-function Cell({ ctx, tile, columns }: { readonly ctx: UiContext; readonly tile: Tile; readonly columns: number }) {
+function Cell({
+  ctx,
+  tile,
+  columns,
+}: {
+  readonly ctx: UiContext;
+  readonly tile: Tile;
+  readonly columns: number;
+}) {
   const cell = useSlot(ctx, 'main/tile', tile.contribution);
   useLayoutEffect(() => {
     const element = cell.current;
@@ -168,13 +184,27 @@ function Cell({ ctx, tile, columns }: { readonly ctx: UiContext; readonly tile: 
 }
 
 /** The configured top bar: shown on Today only, and not at the compact breakpoint. */
-function TopBar({ ctx, contribution, hidden }: { readonly ctx: UiContext; readonly contribution: string; readonly hidden: boolean }) {
+function TopBar({
+  ctx,
+  contribution,
+  hidden,
+}: {
+  readonly ctx: UiContext;
+  readonly contribution: string;
+  readonly hidden: boolean;
+}) {
   const topBar = useSlot(ctx, 'main/top-bar', contribution);
   return <header data-testid="slot-main-top-bar" ref={topBar} hidden={hidden} />;
 }
 
 /** The configured backdrop: behind the top bar and the first tiles, and behind a modal screen. */
-function Backdrop({ ctx, contribution }: { readonly ctx: UiContext; readonly contribution: string }) {
+function Backdrop({
+  ctx,
+  contribution,
+}: {
+  readonly ctx: UiContext;
+  readonly contribution: string;
+}) {
   const backdrop = useSlot(ctx, 'main/backdrop', contribution);
   return <div className="ms-backdrop" data-testid="slot-main-backdrop" ref={backdrop} />;
 }
@@ -186,15 +216,29 @@ function Action({ ctx, contribution }: { readonly ctx: UiContext; readonly contr
 }
 
 /** A layer over everything: it places itself, and shows nothing while it has nothing to say. */
-function Overlay({ ctx, contribution }: { readonly ctx: UiContext; readonly contribution: string }) {
+function Overlay({
+  ctx,
+  contribution,
+}: {
+  readonly ctx: UiContext;
+  readonly contribution: string;
+}) {
   const overlay = useSlot(ctx, 'main/overlay', contribution);
   return <div ref={overlay} data-overlay-slot={contribution} style={{ display: 'contents' }} />;
 }
 
 /** One notification of the layout: it shows nothing while it has nothing to say. */
-function Notification({ ctx, contribution }: { readonly ctx: UiContext; readonly contribution: string }) {
+function Notification({
+  ctx,
+  contribution,
+}: {
+  readonly ctx: UiContext;
+  readonly contribution: string;
+}) {
   const notification = useSlot(ctx, 'main/notification', contribution);
-  return <div ref={notification} data-notification-slot={contribution} style={{ display: 'contents' }} />;
+  return (
+    <div ref={notification} data-notification-slot={contribution} style={{ display: 'contents' }} />
+  );
 }
 
 /**
@@ -240,7 +284,9 @@ function Notifications({
 }
 
 /** The hero's height: a share of the window, within bounds, by the breakpoint. */
-const HERO: Readonly<Record<Breakpoint, { readonly share: number; readonly min: number; readonly max: number }>> = {
+const HERO: Readonly<
+  Record<Breakpoint, { readonly share: number; readonly min: number; readonly max: number }>
+> = {
   wide: { share: 0.46, min: 420, max: 600 },
   medium: { share: 0.44, min: 380, max: 520 },
   compact: { share: 0.44, min: 280, max: 400 },
@@ -265,7 +311,9 @@ function useHero(grid: RefObject<HTMLDivElement | null>, breakpoint: Breakpoint)
       const { share, min, max } = HERO[breakpoint];
       const hero = Math.round(Math.min(max, Math.max(min, view.innerHeight * share)));
       const top = column.getBoundingClientRect().top - column.scrollTop;
-      const cells = [...element.children].filter((cell): cell is HTMLElement => cell instanceof HTMLElement);
+      const cells = [...element.children].filter(
+        (cell): cell is HTMLElement => cell instanceof HTMLElement,
+      );
       const shown = cells.filter((cell) => !cell.hidden);
       const first = Math.min(...shown.map((cell) => cell.getBoundingClientRect().top));
       let bottom = 0;
@@ -285,8 +333,14 @@ function useHero(grid: RefObject<HTMLDivElement | null>, breakpoint: Breakpoint)
     const resized = new ResizeObserver(schedule);
     resized.observe(element);
     const changed = new MutationObserver(schedule);
-    changed.observe(element, { attributes: true, attributeFilter: ['hidden'], subtree: false, childList: true });
-    for (const cell of element.children) changed.observe(cell, { attributes: true, attributeFilter: ['hidden'] });
+    changed.observe(element, {
+      attributes: true,
+      attributeFilter: ['hidden'],
+      subtree: false,
+      childList: true,
+    });
+    for (const cell of element.children)
+      changed.observe(cell, { attributes: true, attributeFilter: ['hidden'] });
     view.addEventListener('resize', schedule);
     measure();
     return () => {
@@ -316,7 +370,12 @@ function Home({
     <main className="ms-main">
       <div ref={grid} className="ms-grid" data-testid="slot-main-tile">
         {layout.tiles.map((tile) => (
-          <Cell key={tile.contribution} ctx={ctx} tile={tile} columns={columnsAt(tile, breakpoint)} />
+          <Cell
+            key={tile.contribution}
+            ctx={ctx}
+            tile={tile}
+            columns={columnsAt(tile, breakpoint)}
+          />
         ))}
       </div>
     </main>
@@ -367,7 +426,12 @@ function Dialog({
     >
       <div ref={panel} className="ms-dialog-panel pv-dialog-frame" tabIndex={-1}>
         {open ? (
-          <button type="button" className="ms-dialog-close pv-dialog-close" aria-label={text.close} onClick={() => ctx.leave()} />
+          <button
+            type="button"
+            className="ms-dialog-close pv-dialog-close"
+            aria-label={text.close}
+            onClick={() => ctx.leave()}
+          />
         ) : null}
         <div ref={container} className="ms-dialog-body" />
       </div>
@@ -375,7 +439,17 @@ function Dialog({
   );
 }
 
-function MainScreenView({ ctx, layout, view, mobile }: { readonly mobile: boolean; readonly ctx: UiContext; readonly layout: Layout; readonly view: Window }) {
+function MainScreenView({
+  ctx,
+  layout,
+  view,
+  mobile,
+}: {
+  readonly mobile: boolean;
+  readonly ctx: UiContext;
+  readonly layout: Layout;
+  readonly view: Window;
+}) {
   const breakpoint = useBreakpoint(view);
   const [expanded, setExpanded] = useState(false);
   const menu = useSlot(ctx, 'main/menu', layout.menu);
@@ -415,7 +489,8 @@ function MainScreenView({ ctx, layout, view, mobile }: { readonly mobile: boolea
   const framing = shown !== undefined && layout.screens.includes(shown.page);
   // A modal screen covers the bar; its stage shows the backdrop, dimmed, behind the dialog (ADR 0130).
   const modal = framing && layout.modals.includes(shown.page);
-  const open = shown !== undefined && shown.screen !== shown.page && layout.dialogs.includes(shown.screen);
+  const open =
+    shown !== undefined && shown.screen !== shown.page && layout.dialogs.includes(shown.screen);
 
   useEffect(() => {
     if (open || modal) setExpanded(false);
@@ -444,8 +519,15 @@ function MainScreenView({ ctx, layout, view, mobile }: { readonly mobile: boolea
       <style>{CSS}</style>
       {mobile && <style>{MOBILE_CSS}</style>}
       <KineticStyle doc={view.document} />
-      <div className="ms-header" data-testid="main-header" inert={open || modal} aria-hidden={open || modal || undefined}>
-        {layout.menu ? <div className="ms-menu" data-testid="slot-main-menu" ref={menu} inert={expanded} /> : null}
+      <div
+        className="ms-header"
+        data-testid="main-header"
+        inert={open || modal}
+        aria-hidden={open || modal || undefined}
+      >
+        {layout.menu ? (
+          <div className="ms-menu" data-testid="slot-main-menu" ref={menu} inert={expanded} />
+        ) : null}
         {mobile ? (
           <MobileActions ctx={ctx} expanded={expanded} setExpanded={setExpanded}>
             {(layout.mobileActions ?? layout.actions).map((action) => (
@@ -461,7 +543,9 @@ function MainScreenView({ ctx, layout, view, mobile }: { readonly mobile: boolea
         ) : null}
       </div>
       <div className="ms-column" inert={open || expanded} aria-hidden={open || undefined}>
-        {layout.backdrop && (!framing || modal) ? <Backdrop ctx={ctx} contribution={layout.backdrop} /> : null}
+        {layout.backdrop && (!framing || modal) ? (
+          <Backdrop ctx={ctx} contribution={layout.backdrop} />
+        ) : null}
         {layout.topBar && !framing ? (
           <div className="ms-head">
             <TopBar ctx={ctx} contribution={layout.topBar} hidden={breakpoint === 'compact'} />
@@ -470,7 +554,11 @@ function MainScreenView({ ctx, layout, view, mobile }: { readonly mobile: boolea
         {framing ? null : <Home ctx={ctx} layout={layout} breakpoint={breakpoint} />}
         <div className="ms-outlet" data-testid="main-outlet" ref={outlet} hidden={!framing} />
       </div>
-      <Notifications ctx={ctx} contributions={layout.notifications} inert={open || modal || expanded} />
+      <Notifications
+        ctx={ctx}
+        contributions={layout.notifications}
+        inert={open || modal || expanded}
+      />
       <Dialog ctx={ctx} open={open} container={dialog} />
       {layout.overlays.map((overlay) => (
         <Overlay key={overlay} ctx={ctx} contribution={overlay} />
@@ -487,6 +575,13 @@ export const MainScreen: UiComponent = (container, ctx) => {
     throw new Error('The main screen needs a window');
   }
   const root = createRoot(container);
-  root.render(<MainScreenView ctx={ctx} layout={layout} view={view} mobile={!!container.closest('[data-mobile]')} />);
+  root.render(
+    <MainScreenView
+      ctx={ctx}
+      layout={layout}
+      view={view}
+      mobile={!!container.closest('[data-mobile]')}
+    />,
+  );
   return () => root.unmount();
 };

@@ -18,7 +18,11 @@ function typesText(target: EventTarget | null): boolean {
     readonly type?: string;
     readonly isContentEditable?: boolean;
   };
-  return tagName === 'TEXTAREA' || (tagName === 'INPUT' && type !== 'button') || isContentEditable === true;
+  return (
+    tagName === 'TEXTAREA' ||
+    (tagName === 'INPUT' && type !== 'button') ||
+    isContentEditable === true
+  );
 }
 
 /** Whether a key press is S for skipping the step (ADR 0175): no modifier, not typed into a field. */

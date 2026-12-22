@@ -2,9 +2,7 @@
   "id": "ui-widget-workout",
   "name": "Workout Widget",
   "version": "0.1.0",
-  "types": [
-    "ui"
-  ],
+  "types": ["ui"],
   "provides": [],
   "requires": [],
   "entry": "index.ts",
@@ -38,15 +36,8 @@
         "workout.intensity-changed",
         "workout.halt-changed"
       ],
-      "publish": [
-        "workout.next-step-requested"
-      ]
+      "publish": ["workout.next-step-requested"]
     },
-    "state": [
-      "app.language",
-      "hud.settings",
-      "athlete.profile",
-      "data.source"
-    ]
+    "state": ["app.language", "hud.settings", "athlete.profile", "data.source"]
   }
 }

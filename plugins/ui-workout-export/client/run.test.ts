@@ -46,7 +46,9 @@ describe('prepareExport', () => {
   });
 
   it('has a text for every warning an export gives', () => {
-    const everything = workout('3x\n- 1m 100% 90rpm\n- 1m 140bpm\n- press lap 60%\n- 10m ramp 50-75%');
+    const everything = workout(
+      '3x\n- 1m 100% 90rpm\n- 1m 140bpm\n- press lap 60%\n- 10m ramp 50-75%',
+    );
     const codes = new Set<string>();
     for (const format of EXPORT_FORMATS) {
       const prepared = prepareExport(everything, format, 250);
@@ -59,7 +61,15 @@ describe('prepareExport', () => {
 describe('subjectOf', () => {
   it('is loading until the library is there, then missing for an unknown workout', () => {
     expect(subjectOf({ from: 'lib', workoutId: 'x' }, new Map()).state).toBe('loading');
-    const library = { provider: 'lib', label: 'L', status: 'ready', writable: false, data: { workouts: [] } };
-    expect(subjectOf({ from: 'lib', workoutId: 'x' }, new Map([['lib', library]]) as never).state).toBe('missing');
+    const library = {
+      provider: 'lib',
+      label: 'L',
+      status: 'ready',
+      writable: false,
+      data: { workouts: [] },
+    };
+    expect(
+      subjectOf({ from: 'lib', workoutId: 'x' }, new Map([['lib', library]]) as never).state,
+    ).toBe('missing');
   });
 });

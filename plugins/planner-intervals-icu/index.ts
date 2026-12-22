@@ -59,7 +59,10 @@ export default definePlugin({
     let disconnecting: Promise<void> | undefined;
     ctx.services.provide(trainingConnectService, () => {
       const login = () => {
-        if (ctx.signal.aborted || ctx.state.get(trainingAccountState, SERVICE)?.state === 'connecting')
+        if (
+          ctx.signal.aborted ||
+          ctx.state.get(trainingAccountState, SERVICE)?.state === 'connecting'
+        )
           return;
         current = open();
         const { env, queue, updates } = current;
@@ -146,7 +149,7 @@ export default definePlugin({
     const { env, queue, updates } = current;
     setSources(env.ctx, 'loading');
     queue.run(async () => {
-      await startUp(env, ctx.clock.now(), queue.want);
+      await startUp(env, queue.want);
       await updates.pickUp();
       await updates.syncSocket();
     });

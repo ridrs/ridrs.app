@@ -22,7 +22,10 @@ const putOff = new Set<string>();
 
 function facts(ride: RecoverableRide, text: Messages, language: Language): string {
   const minutes = Math.max(0, Math.round((ride.lastRecordAt - ride.startedAt) / 60_000));
-  const km = ride.distance === undefined ? undefined : localizeNumber((ride.distance / 1000).toFixed(2), language);
+  const km =
+    ride.distance === undefined
+      ? undefined
+      : localizeNumber((ride.distance / 1000).toFixed(2), language);
   return text.facts(minutes, km);
 }
 

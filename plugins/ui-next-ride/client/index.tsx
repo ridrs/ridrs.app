@@ -25,13 +25,12 @@ import {
   trainingLibraryState,
   trashItemState,
 } from '@ridrs/contracts';
-import { buttonClass, iconStyle, reactComponent } from '@ridrs/ui-preview';
+import { buttonClass, iconStyle, reactComponent, useBriefing } from '@ridrs/ui-preview';
 import type { UiContext } from '@ridrs/ui-sdk';
 import { useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
 import { doneToday, offeredPlan, plannedLater } from '@ridrs/workout';
 import { type DragEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { calendarProvider, planView } from '../plan-view.ts';
-import { openBriefing } from './briefing.ts';
 import { dayLabel, durationLabel } from './format.ts';
 import { type Messages, messages } from './i18n/index.ts';
 import { chartAthlete, chartWorkout, WorkoutChartSlot } from './workout-chart.tsx';
@@ -168,7 +167,9 @@ function fixedOf(next: NextRide): RideBriefing {
             from: workout.from,
             workoutId: workout.workoutId,
             // The length chosen for a template goes on into the briefing (ADR 0174).
-            ...(workout.durationSeconds === undefined ? {} : { durationSeconds: workout.durationSeconds }),
+            ...(workout.durationSeconds === undefined
+              ? {}
+              : { durationSeconds: workout.durationSeconds }),
           },
         }
       : workout?.kind === 'planned'
@@ -240,7 +241,10 @@ function NextRideView({ ctx }: { readonly ctx: UiContext }) {
   const provider = calendarProvider(choices, calendars);
   const calendar = calendars.get(provider);
   const athlete = useMemo(
-    () => chartAthlete(profiles.get(choices.get('athlete.profile')?.provider ?? DEFAULT_PROVIDER)?.data),
+    () =>
+      chartAthlete(
+        profiles.get(choices.get('athlete.profile')?.provider ?? DEFAULT_PROVIDER)?.data,
+      ),
     [profiles, choices],
   );
   // Whether the chart is drawn: it says the duration and the load itself then.
@@ -270,7 +274,9 @@ function NextRideView({ ctx }: { readonly ctx: UiContext }) {
   const change = (what: NextRideChange) => {
     latest.current
       .call(nextRideSetService, { key: NEXT_RIDE_KEY, change: what })
-      .catch((error: unknown) => ctx.logger.warn(`Could not change the next ride: ${String(error)}`));
+      .catch((error: unknown) =>
+        ctx.logger.warn(`Could not change the next ride: ${String(error)}`),
+      );
   };
 
   // What the providers say of the workout and the route now; gone once a loaded list lacks it.
@@ -283,15 +289,19 @@ function NextRideView({ ctx }: { readonly ctx: UiContext }) {
       : workout?.kind === 'planned'
         ? plannedIn?.data?.workouts.find((each) => each.id === workout.id)
         : undefined;
-  const workoutGone = workout !== undefined && listed === undefined && (library ?? plannedIn)?.data !== undefined;
+  const workoutGone =
+    workout !== undefined && listed === undefined && (library ?? plannedIn)?.data !== undefined;
   const offer = route ? offers.get(route.offer) : undefined;
   const routeGone = route !== undefined && offers.size > 0 && offer === undefined;
   const km = offer
-    ? new Intl.NumberFormat(text.numberLocale, { maximumFractionDigits: 1 }).format(offer.distance / 1000)
+    ? new Intl.NumberFormat(text.numberLocale, { maximumFractionDigits: 1 }).format(
+        offer.distance / 1000,
+      )
     : undefined;
   const startable = workout !== undefined || route !== undefined;
+  const briefing = useBriefing(ctx);
   const start = () => {
-    if (startable) openBriefing(ctx, fixedOf(next));
+    if (startable) void briefing.open(fixedOf(next));
   };
 
   const source = calendar?.data ? calendar.label : undefined;
@@ -312,14 +322,22 @@ function NextRideView({ ctx }: { readonly ctx: UiContext }) {
   const chart = shown ? chartWorkout(shown) : undefined;
   const chartSlot = chart ? (
     <div className="nr-chart" data-testid="next-workout-chart">
-      <WorkoutChartSlot ctx={ctx} workout={chart} athlete={athlete} variant="mini" onAvailability={setChartDrawn} />
+      <WorkoutChartSlot
+        ctx={ctx}
+        workout={chart}
+        athlete={athlete}
+        variant="mini"
+        onAvailability={setChartDrawn}
+      />
     </div>
   ) : null;
   // The day of a planned workout; its duration and load while the chart does not say them itself.
   const plannedOn = workout?.kind === 'planned' ? workout.date : later?.date;
   const facts = (
     <span className="nr-fact">
-      {plannedOn ? <span data-testid="next-workout-day">{dayLabel(plannedOn, now, text)}</span> : null}
+      {plannedOn ? (
+        <span data-testid="next-workout-day">{dayLabel(plannedOn, now, text)}</span>
+      ) : null}
       {!chart || !chartDrawn ? (
         <>
           {shown?.durationSeconds === undefined ? null : (
@@ -392,12 +410,21 @@ function NextRideView({ ctx }: { readonly ctx: UiContext }) {
               </span>
             </div>
             {chartSlot}
-            <button type="button" className={buttonClass('secondary', 'sm', 'nr-button')} onClick={() => change({ action: 'remove', part: 'workout' })}>
+            <button
+              type="button"
+              className={buttonClass('secondary', 'sm', 'nr-button')}
+              onClick={() => change({ action: 'remove', part: 'workout' })}
+            >
               {text.removeWorkout}
             </button>
           </Filled>
         ) : (
-          <div className="nr-part" data-empty data-next-ride-workout {...(later ? { 'data-testid': 'next-workout' } : {})}>
+          <div
+            className="nr-part"
+            data-empty
+            data-next-ride-workout
+            {...(later ? { 'data-testid': 'next-workout' } : {})}
+          >
             <div className="nr-row">
               <Glyph icon={WORKOUT} />
               <span className="nr-text">
@@ -444,7 +471,11 @@ function NextRideView({ ctx }: { readonly ctx: UiContext }) {
                 ) : null}
               </span>
             </div>
-            <button type="button" className={buttonClass('secondary', 'sm', 'nr-button')} onClick={() => change({ action: 'remove', part: 'route' })}>
+            <button
+              type="button"
+              className={buttonClass('secondary', 'sm', 'nr-button')}
+              onClick={() => change({ action: 'remove', part: 'route' })}
+            >
               {text.removeRoute}
             </button>
           </Filled>
@@ -466,15 +497,26 @@ function NextRideView({ ctx }: { readonly ctx: UiContext }) {
               ? text.plannedMissed(dayLabel(offered.workout.date, now, text), offered.workout.name)
               : text.plannedToday(offered.workout.name)}
           </span>
-          <button type="button" className={buttonClass('secondary', 'sm', 'nr-button')} onClick={() => change({ action: 'take-planned' })}>
+          <button
+            type="button"
+            className={buttonClass('secondary', 'sm', 'nr-button')}
+            onClick={() => change({ action: 'take-planned' })}
+          >
             {text.takePlanned}
           </button>
         </div>
       ) : null}
-      <button type="button" className={buttonClass('primary', 'lg', 'nr-start')} disabled={!startable} onClick={start}>
+      <button
+        type="button"
+        className={buttonClass('primary', 'lg', 'nr-start')}
+        disabled={!startable}
+        aria-busy={briefing.pending || undefined}
+        onClick={start}
+      >
         <span className="nr-glyph" aria-hidden="true" style={iconStyle(PLAY)} />
         {text.start}
       </button>
+      {briefing.error}
     </section>
   );
 }

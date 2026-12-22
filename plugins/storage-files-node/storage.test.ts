@@ -40,7 +40,9 @@ describe('storage-files-node', () => {
       { path: 'recordings/a.ridrs', bytes: 3 },
       { path: 'recordings/a.ridrs.jsonl', bytes: 8 },
     ]);
-    expect(new TextDecoder().decode(await appFiles.read('recordings/a.ridrs.jsonl'))).toBe('one\ntwo\n');
+    expect(new TextDecoder().decode(await appFiles.read('recordings/a.ridrs.jsonl'))).toBe(
+      'one\ntwo\n',
+    );
     await appFiles.remove('recordings/a.ridrs.jsonl');
     expect((await appFiles.list('recordings')).map((e) => e.path)).toEqual(['recordings/a.ridrs']);
   });

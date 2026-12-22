@@ -4,11 +4,11 @@ import {
   activityAthleteEvent,
   activityStateChangedEvent,
   athleteProfileState,
-  DEFAULT_PROVIDER,
   DEFAULT_HUD,
+  DEFAULT_PROVIDER,
+  dataSourceState,
   HUD_KEY,
   hudSettingsState,
-  dataSourceState,
   WORKOUT_INTENSITY,
   type Workout,
   type WorkoutHaltChangedPayload,
@@ -18,6 +18,7 @@ import {
   workoutNextStepRequestedEvent,
   workoutStepChangedEvent,
 } from '@ridrs/contracts';
+import { zoneColour } from '@ridrs/presentation';
 import type { UiComponent, UiContext } from '@ridrs/ui-sdk';
 import { useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
 import { defaultPowerZones, type TimelineSegment, workoutTimeline, zoneOf } from '@ridrs/workout';
@@ -28,6 +29,7 @@ import { messages } from './i18n/index.ts';
 import { isSkipStepKey } from './skip-key.ts';
 
 const SKIP = new URL('./assets/icons/skip-forward.svg', import.meta.url).href;
+
 import {
   clock,
   countdownAt,
@@ -37,14 +39,13 @@ import {
   elapsedSeconds,
   inkOn,
   repeatLabel,
+  type StepView,
   scaledEffort,
   spanOf,
-  type StepView,
   stepView,
   vivid,
   type WorkoutEntry,
   workoutEntries,
-  zoneColour,
 } from './model.ts';
 
 /** The ride this widget follows: its workout may be loaded or switched during the ride (ADR 0108). */
@@ -168,8 +169,9 @@ function useWorkoutRide(ctx: UiContext) {
       }
       setHalt(payload);
     });
-    const stopIntensity = ctx.events.subscribe(workoutIntensityChangedEvent, ({ payload, timestamp }) =>
-      setIntensity({ at: timestamp, percent: payload.percent }),
+    const stopIntensity = ctx.events.subscribe(
+      workoutIntensityChangedEvent,
+      ({ payload, timestamp }) => setIntensity({ at: timestamp, percent: payload.percent }),
     );
     const stopFrames = ctx.frames.onFrame(({ time }) => {
       const { stepStartedAt, pausedAt, pausedMs } = track.current;
@@ -204,7 +206,9 @@ function useWorkoutRide(ctx: UiContext) {
   const ftp = ride && ftpOf?.sessionId === ride.sessionId ? ftpOf.ftp : undefined;
   // Every loaded workout starts at 100 %; an intensity of an earlier workout is ignored.
   const percent =
-    ride && intensity && intensity.at >= ride.loadedAt ? intensity.percent : WORKOUT_INTENSITY.default;
+    ride && intensity && intensity.at >= ride.loadedAt
+      ? intensity.percent
+      : WORKOUT_INTENSITY.default;
   return {
     ride,
     ftp,
@@ -239,7 +243,11 @@ function targetText(step: StepView, text: Messages): string {
     case 'none':
       return '';
     case 'power':
-      return effort.watts ? `${effort.watts}${NBSP}W` : effort.percent ? `${effort.percent}${NBSP}%` : '';
+      return effort.watts
+        ? `${effort.watts}${NBSP}W`
+        : effort.percent
+          ? `${effort.percent}${NBSP}%`
+          : '';
   }
 }
 
@@ -370,7 +378,8 @@ function zoneStyle(zone: number | undefined, count: number): CSSProperties {
 /** The power zones the steps are coloured by: those of the chosen profile, else Coggan's. */
 function usePowerZones(ctx: UiContext) {
   const profiles = useStateEntries(ctx, athleteProfileState);
-  const chosen = useStateEntries(ctx, dataSourceState).get('athlete.profile')?.provider ?? DEFAULT_PROVIDER;
+  const chosen =
+    useStateEntries(ctx, dataSourceState).get('athlete.profile')?.provider ?? DEFAULT_PROVIDER;
   const zones = profiles.get(chosen)?.data?.powerZones;
   return useMemo(() => zones ?? defaultPowerZones(), [zones]);
 }
@@ -402,7 +411,12 @@ function StepRow({
 }) {
   if (!live) {
     return (
-      <li className="wk-step" data-entry="step" data-state={state} style={zoneStyle(zone, zoneCount)}>
+      <li
+        className="wk-step"
+        data-entry="step"
+        data-state={state}
+        style={zoneStyle(zone, zoneCount)}
+      >
         <span className="wk-zone-cap" aria-hidden="true" />
         <span className="wk-len" data-part="length">
           {lengthText(step, text)}
@@ -445,7 +459,12 @@ function StepRow({
         <span className="wk-zone-cap" aria-hidden="true" />
         <div className="wk-layer">
           <span className="wk-clock">
-            <span className="wk-left" data-part="time" data-testid="workout-time-left" aria-hidden={true}>
+            <span
+              className="wk-left"
+              data-part="time"
+              data-testid="workout-time-left"
+              aria-hidden={true}
+            >
               {remaining === undefined ? lengthText(step, text) : clock(remaining)}
             </span>
             <span
@@ -522,8 +541,14 @@ function EntryItem({
           {entry.steps.map((child) => (
             <EntryItem
               key={child.kind === 'step' ? child.segment.index : child.id}
-              entry={child} ftp={ftp} zones={zones} zoneCount={zoneCount}
-              current={current} live={live} progress={progress} text={text}
+              entry={child}
+              ftp={ftp}
+              zones={zones}
+              zoneCount={zoneCount}
+              current={current}
+              live={live}
+              progress={progress}
+              text={text}
             />
           ))}
         </ol>
@@ -535,7 +560,13 @@ function EntryItem({
 const CLOCK_ICON = (
   <svg viewBox="0 0 12 12" aria-hidden="true">
     <circle cx="6" cy="6" r="5" fill="none" stroke="currentColor" strokeWidth="1.4" />
-    <path d="M6 3.2V6l1.9 1.3" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+    <path
+      d="M6 3.2V6l1.9 1.3"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      strokeLinecap="round"
+    />
   </svg>
 );
 
@@ -566,26 +597,54 @@ function WorkoutView({ ctx }: { readonly ctx: UiContext }) {
 function Preview({ ctx }: { readonly ctx: UiContext }) {
   const text = useMessages(ctx, messages);
   const rowRef = useRef<HTMLDivElement>(null);
-  const interval = (id: string, watts: number) => ({
-    kind: 'interval', id, duration: { kind: 'time', seconds: 30 },
-    effort: { kind: 'target', primary: { unit: 'watts', start: { low: watts, high: watts } } },
-  } as const);
+  const interval = (id: string, watts: number) =>
+    ({
+      kind: 'interval',
+      id,
+      duration: { kind: 'time', seconds: 30 },
+      effort: { kind: 'target', primary: { unit: 'watts', start: { low: watts, high: watts } } },
+    }) as const;
   const workout: Workout = {
-    format: 'ridrs-workout', version: 1, id: 'preview', name: text.title, sport: 'virtual-ride',
+    format: 'ridrs-workout',
+    version: 1,
+    id: 'preview',
+    name: text.title,
+    sport: 'virtual-ride',
     source: { kind: 'builtin' },
-    steps: [{
-      kind: 'repeat', id: 'set', until: { kind: 'count', reps: 2 },
-      steps: [{
-        kind: 'repeat', id: 'pair', until: { kind: 'count', reps: 3 },
-        steps: [interval('on', 205), interval('off', 135)],
-      }, interval('rest', 95)],
-    }],
+    steps: [
+      {
+        kind: 'repeat',
+        id: 'set',
+        until: { kind: 'count', reps: 2 },
+        steps: [
+          {
+            kind: 'repeat',
+            id: 'pair',
+            until: { kind: 'count', reps: 3 },
+            steps: [interval('on', 205), interval('off', 135)],
+          },
+          interval('rest', 95),
+        ],
+      },
+    ],
   };
-  return <WorkoutPanel ctx={ctx} preview currentRide={{
-    ride: { sessionId: 'preview', startedAt: 0, loadedAt: 0, key: 'preview', workout },
-    ftp: 250, rowRef, step: { index: 2, startedAt: 0 }, finished: false, elapsed: 27,
-    paused: false, halt: undefined, intensity: WORKOUT_INTENSITY.default,
-  }} />;
+  return (
+    <WorkoutPanel
+      ctx={ctx}
+      preview
+      currentRide={{
+        ride: { sessionId: 'preview', startedAt: 0, loadedAt: 0, key: 'preview', workout },
+        ftp: 250,
+        rowRef,
+        step: { index: 2, startedAt: 0 },
+        finished: false,
+        elapsed: 27,
+        paused: false,
+        halt: undefined,
+        intensity: WORKOUT_INTENSITY.default,
+      }}
+    />
+  );
 }
 
 export const WorkoutPreview: UiComponent = (container, ctx) => {
@@ -594,7 +653,11 @@ export const WorkoutPreview: UiComponent = (container, ctx) => {
   return () => root.unmount();
 };
 
-function WorkoutPanel({ ctx, currentRide, preview }: {
+function WorkoutPanel({
+  ctx,
+  currentRide,
+  preview,
+}: {
   readonly preview?: boolean;
   readonly ctx: UiContext;
   readonly currentRide: ReturnType<typeof useWorkoutRide>;
@@ -609,7 +672,10 @@ function WorkoutPanel({ ctx, currentRide, preview }: {
     const plain = workoutTimeline(ride.workout);
     return {
       ...plain,
-      segments: plain.segments.map((segment) => ({ ...segment, effort: scaledEffort(segment.effort, intensity) })),
+      segments: plain.segments.map((segment) => ({
+        ...segment,
+        effort: scaledEffort(segment.effort, intensity),
+      })),
     };
   }, [ride, intensity]);
   const levels = useMemo<readonly EffortLevel[]>(
@@ -617,7 +683,10 @@ function WorkoutPanel({ ctx, currentRide, preview }: {
     [timeline, ftp],
   );
   const zones = useMemo(
-    () => levels.map((level) => (level.percentFtp === undefined ? undefined : zoneOf(level.percentFtp, powerZones))),
+    () =>
+      levels.map((level) =>
+        level.percentFtp === undefined ? undefined : zoneOf(level.percentFtp, powerZones),
+      ),
     [levels, powerZones],
   );
   if (!ride || !timeline) return null;
@@ -626,7 +695,9 @@ function WorkoutPanel({ ctx, currentRide, preview }: {
   const { segments } = timeline;
   const current: TimelineSegment | undefined = finished || !step ? undefined : segments[step.index];
   const at = finished ? segments.length : current ? current.index + 1 : 0;
-  const shown = finished ? [] : workoutEntries(segments, current?.index, WINDOW_LINES, hud.repeatDepth);
+  const shown = finished
+    ? []
+    : workoutEntries(segments, current?.index, WINDOW_LINES, hud.repeatDepth);
 
   const currentZone = current ? zones[current.index] : undefined;
   const timed = current?.duration.kind === 'time';
@@ -637,13 +708,20 @@ function WorkoutPanel({ ctx, currentRide, preview }: {
         rowRef,
         duration: timed ? current.durationSeconds : 0,
         remaining,
-        percent: timed && current.durationSeconds > 0 ? Math.round((inStep / current.durationSeconds) * 100) : 0,
+        percent:
+          timed && current.durationSeconds > 0
+            ? Math.round((inStep / current.durationSeconds) * 100)
+            : 0,
         // While a song plays, the song counts (ADR 0115): the widget does not count over it.
-        countdown: !hud.countdown || timeline.music.some(
-          (song) => current.startSeconds < song.repeatEndSeconds && current.startSeconds + current.durationSeconds > song.startSeconds,
-        )
-          ? undefined
-          : countdownAt(remaining, current.index + 1 < segments.length),
+        countdown:
+          !hud.countdown ||
+          timeline.music.some(
+            (song) =>
+              current.startSeconds < song.repeatEndSeconds &&
+              current.startSeconds + current.durationSeconds > song.startSeconds,
+          )
+            ? undefined
+            : countdownAt(remaining, current.index + 1 < segments.length),
       }
     : undefined;
   // A cue shows for its time in the middle of the screen; a pause has that place to itself, and
@@ -673,11 +751,13 @@ function WorkoutPanel({ ctx, currentRide, preview }: {
           top: 'var(--ridrs-hud-inset-top)',
           left: 16,
           width: 'clamp(264px, 20vw, 296px)',
-          maxHeight: 'calc(100% - var(--ridrs-hud-inset-top) - var(--ridrs-hud-inset-bottom-left, 16px))',
+          maxHeight:
+            'calc(100% - var(--ridrs-hud-inset-top) - var(--ridrs-hud-inset-bottom-left, 16px))',
           overflow: 'hidden',
           borderRadius: 'var(--ridrs-radius)',
           backgroundColor: 'rgb(8 15 29 / .86)',
-          backgroundImage: 'radial-gradient(110% 60% at 92% 0%, rgb(14 165 233 / .14), transparent 58%)',
+          backgroundImage:
+            'radial-gradient(110% 60% at 92% 0%, rgb(14 165 233 / .14), transparent 58%)',
           backdropFilter: 'blur(18px) saturate(145%)',
           WebkitBackdropFilter: 'blur(18px) saturate(145%)',
           boxShadow: 'inset 0 0 0 1px rgb(148 163 184 / .12), 0 16px 36px -10px rgb(0 0 0 / .6)',
@@ -716,11 +796,20 @@ function WorkoutPanel({ ctx, currentRide, preview }: {
           data-testid="workout-intensity"
           {...(intensity === WORKOUT_INTENSITY.default ? {} : { 'data-changed': '' })}
         >
-          <span className="wk-pos" data-testid="workout-position" aria-label={text.positionLabel(at, segments.length)}>
+          <span
+            className="wk-pos"
+            data-testid="workout-position"
+            aria-label={text.positionLabel(at, segments.length)}
+          >
             {at}
             <span className="wk-pos-of">{`/${segments.length}`}</span>
           </span>{' '}
-          <span className="wk-total" data-testid="workout-total-left" title={text.totalLeft} aria-label={`${text.totalLeft} ${clock(totalLeft)}`}>
+          <span
+            className="wk-total"
+            data-testid="workout-total-left"
+            title={text.totalLeft}
+            aria-label={`${text.totalLeft} ${clock(totalLeft)}`}
+          >
             {CLOCK_ICON}
             {clock(totalLeft)}
           </span>{' '}
@@ -734,7 +823,12 @@ function WorkoutPanel({ ctx, currentRide, preview }: {
           </span>
         </footer>
       </section>
-      <div className="wk-cue" data-testid="workout-note" role="status" style={zoneStyle(currentZone, zoneCount)}>
+      <div
+        className="wk-cue"
+        data-testid="workout-note"
+        role="status"
+        style={zoneStyle(currentZone, zoneCount)}
+      >
         {note ? (
           <span key={note} className="wk-cue-card">
             {note}

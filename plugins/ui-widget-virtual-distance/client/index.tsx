@@ -14,7 +14,10 @@ function VirtualDistanceWidgetView({ ctx }: { readonly ctx: UiContext }) {
   const text = useMessages(ctx, messages);
   const language = useLanguage(ctx);
   const [state, setState] = useState<PhysicsState>();
-  useEffect(() => ctx.events.subscribe(physicsStateEvent, ({ payload }) => setState(payload)), [ctx]);
+  useEffect(
+    () => ctx.events.subscribe(physicsStateEvent, ({ payload }) => setState(payload)),
+    [ctx],
+  );
 
   return (
     <section
@@ -31,7 +34,17 @@ function VirtualDistanceWidgetView({ ctx }: { readonly ctx: UiContext }) {
         fontFamily: 'var(--ridrs-font-text)',
       }}
     >
-      <div style={{ fontFamily: 'var(--ridrs-font-mono)', fontSize: 'var(--ridrs-size-label)', letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--ridrs-info)' }}>{text.title}</div>
+      <div
+        style={{
+          fontFamily: 'var(--ridrs-font-mono)',
+          fontSize: 'var(--ridrs-size-label)',
+          letterSpacing: '.12em',
+          textTransform: 'uppercase',
+          color: 'var(--ridrs-info)',
+        }}
+      >
+        {text.title}
+      </div>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
         <span data-testid="value" style={{ fontSize: 44, fontWeight: 500 }}>
           {state ? localizeNumber(formatDecimal(state.distance / 1000, 2), language) : EN_DASH}

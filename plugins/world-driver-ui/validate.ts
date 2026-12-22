@@ -57,7 +57,11 @@ export function validateTerrainWindow(
   if (samples.length < 2) {
     return reject('too-few-samples');
   }
-  if (!samples.every(({ gradient }) => Number.isFinite(gradient) && Math.abs(gradient) <= MAX_GRADIENT)) {
+  if (
+    !samples.every(
+      ({ gradient }) => Number.isFinite(gradient) && Math.abs(gradient) <= MAX_GRADIENT,
+    )
+  ) {
     return reject('invalid-gradient');
   }
   if (!samples.every(({ surface }) => surface === undefined || isSurface(surface))) {

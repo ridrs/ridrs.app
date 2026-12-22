@@ -16,7 +16,11 @@ interface Companion {
 }
 
 /** The look of the device setup around it (`ui-devices`): dark tiles and fields. */
-const COLORS = { line: 'var(--ridrs-line)', muted: 'var(--ridrs-text-muted)', field: 'var(--ridrs-surface)' } as const;
+const COLORS = {
+  line: 'var(--ridrs-line)',
+  muted: 'var(--ridrs-text-muted)',
+  field: 'var(--ridrs-surface)',
+} as const;
 
 /** The code the companion shows has six digits. */
 const CODE_LENGTH = 6;
@@ -114,7 +118,12 @@ function PairingQr({ uri, text }: { readonly uri: string; readonly text: Message
       data-uri={uri}
       alt={text.qrAlt}
       src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`}
-      style={{ width: 132, height: 132, background: '#fff', borderRadius: 'var(--ridrs-radius-sm)' }}
+      style={{
+        width: 132,
+        height: 132,
+        background: '#fff',
+        borderRadius: 'var(--ridrs-radius-sm)',
+      }}
     />
   );
 }

@@ -76,5 +76,7 @@ it('keeps the previous Scenic pair after an incomplete or corrupt update and a c
   const after = await downloadRoad(id, second, media, http(clock));
   expect(after.world.road?.revision).toBe(second.revision);
   expect(await downloadRoad(id, second, media)).toEqual(after);
-  expect(store.has(before.files['route.gpx']!)).toBe(true);
+  const original = before.files['route.gpx'];
+  if (!original) throw new Error('Missing GPX');
+  expect(store.has(original)).toBe(true);
 });

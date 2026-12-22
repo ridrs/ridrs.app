@@ -8,7 +8,15 @@ import {
 } from '@ridrs/contracts';
 import { HUD_INSETS } from '@ridrs/ui-preview';
 import type { UiComponent, UiContext } from '@ridrs/ui-sdk';
-import { type CSSProperties, type Ref, type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  type Ref,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { createRoot } from 'react-dom/client';
 
 /** Explicit stacking order of this screen's layers, bottom to top. */
@@ -109,9 +117,17 @@ const CONTROLS_CSS = `
  * The right edges of the row Pause, the contributed controls, Finish ride, from the right edge,
  * whatever number of controls there is.
  */
-function rowLayout(controls: number): { readonly pause: number; readonly controls: number; readonly finish: number } {
+function rowLayout(controls: number): {
+  readonly pause: number;
+  readonly controls: number;
+  readonly finish: number;
+} {
   const step = BUTTON_SIZE + BUTTON_GAP;
-  return { pause: BUTTON_RIGHT + (controls + 1) * step, controls: BUTTON_RIGHT + step, finish: BUTTON_RIGHT };
+  return {
+    pause: BUTTON_RIGHT + (controls + 1) * step,
+    controls: BUTTON_RIGHT + step,
+    finish: BUTTON_RIGHT,
+  };
 }
 
 function controlStyle(right: number): CSSProperties {
@@ -153,7 +169,11 @@ function Control({
       style={controlStyle(right)}
       onClick={onPress}
     >
-      <span className="as-control-icon" aria-hidden="true" style={{ '--icon': `url("${icon}")` } as CSSProperties} />
+      <span
+        className="as-control-icon"
+        aria-hidden="true"
+        style={{ '--icon': `url("${icon}")` } as CSSProperties}
+      />
     </button>
   );
 }
@@ -203,7 +223,12 @@ function Dialog({
     >
       <div ref={panel} className="as-dialog-panel pv-dialog-frame" tabIndex={-1}>
         {closable ? (
-          <button type="button" className="as-dialog-close pv-dialog-close" aria-label="Close" onClick={() => ctx.leave()} />
+          <button
+            type="button"
+            className="as-dialog-close pv-dialog-close"
+            aria-label="Close"
+            onClick={() => ctx.leave()}
+          />
         ) : null}
         <div ref={container} className="as-dialog-body" />
       </div>
@@ -246,7 +271,9 @@ function ActivityScreenView({ ctx }: { readonly ctx: UiContext }) {
     }
     // A contribution that shows nothing (Next step without a workout) takes no place in the row.
     const count = () =>
-      setControlCount([...container.children].filter((child) => child.childElementCount > 0).length);
+      setControlCount(
+        [...container.children].filter((child) => child.childElementCount > 0).length,
+      );
     const observer = new MutationObserver(count);
     observer.observe(container, { childList: true, subtree: true });
     const release = ctx.slot('activity/control', container);
@@ -261,7 +288,11 @@ function ActivityScreenView({ ctx }: { readonly ctx: UiContext }) {
     if (!landscape.current || world === undefined) {
       return undefined;
     }
-    return ctx.slot('activity/landscape', landscape.current, world ? { contribution: world } : undefined);
+    return ctx.slot(
+      'activity/landscape',
+      landscape.current,
+      world ? { contribution: world } : undefined,
+    );
   }, [ctx, world]);
 
   // The debriefing, and the settings and the devices it opens, float over the ride (ADR 0098).
@@ -269,7 +300,10 @@ function ActivityScreenView({ ctx }: { readonly ctx: UiContext }) {
   useLayoutEffect(
     () =>
       dialog.current
-        ? ctx.outlet(dialog.current, { screens: [], dialog: { container: dialog.current, screens: DIALOGS } })
+        ? ctx.outlet(dialog.current, {
+            screens: [],
+            dialog: { container: dialog.current, screens: DIALOGS },
+          })
         : undefined,
     [ctx],
   );
@@ -342,110 +376,120 @@ function ActivityScreenView({ ctx }: { readonly ctx: UiContext }) {
         The ride, inert beneath a dialog and hidden from assistive technology. Positioned without
         a z-index, so its layers stay in the one stacking context of the screen.
       */}
-      <div style={{ position: 'absolute', inset: 0 }} inert={over !== undefined} aria-hidden={over !== undefined || undefined}>
-      {paused ? (
-        <div
-          data-testid="ride-paused"
-          style={{
-            position: 'absolute',
-            top: '40%',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            zIndex: Z_CONTROLS,
-            padding: '12px 28px',
-            borderRadius: 'var(--ridrs-radius-lg)',
-            background: 'var(--ridrs-card)',
-            boxShadow: 'var(--ridrs-edge), var(--ridrs-shadow)',
-            color: 'var(--ridrs-text)',
-            fontFamily: 'var(--ridrs-font-display)',
-            fontStyle: 'italic',
-            textTransform: 'uppercase',
-            letterSpacing: '.08em',
-            fontSize: 'var(--ridrs-size-hero)',
-            fontWeight: 600,
-            pointerEvents: 'none',
-          }}
-        >
-          Paused
-        </div>
-      ) : null}
-      {/*
+      <div
+        style={{ position: 'absolute', inset: 0 }}
+        inert={over !== undefined}
+        aria-hidden={over !== undefined || undefined}
+      >
+        {paused ? (
+          <div
+            data-testid="ride-paused"
+            style={{
+              position: 'absolute',
+              top: '40%',
+              left: '50%',
+              transform: 'translateX(-50%)',
+              zIndex: Z_CONTROLS,
+              padding: '12px 28px',
+              borderRadius: 'var(--ridrs-radius-lg)',
+              background: 'var(--ridrs-card)',
+              boxShadow: 'var(--ridrs-edge), var(--ridrs-shadow)',
+              color: 'var(--ridrs-text)',
+              fontFamily: 'var(--ridrs-font-display)',
+              fontStyle: 'italic',
+              textTransform: 'uppercase',
+              letterSpacing: '.08em',
+              fontSize: 'var(--ridrs-size-hero)',
+              fontWeight: 600,
+              pointerEvents: 'none',
+            }}
+          >
+            Paused
+          </div>
+        ) : null}
+        {/*
         Direct children like the HUD: one stacking context; Pause (or Resume), the controls of
         other plugins (`activity/control`, such as ERG) and Finish ride side by side at the bottom
         right. They come first in reading order: the first arrow of a ride focuses Pause, not a
         control that changes the ride.
       */}
-      {paused ? (
-        <Control
-          label="Resume"
-          icon={RESUME}
-          right={row.pause}
-          testId="resume-ride"
-          onPress={() => ctx.events.publish(activityResumeRequestedEvent, {})}
-        />
-      ) : (
-        <Control
-          label="Pause"
-          icon={PAUSE}
-          right={row.pause}
-          testId="pause-ride"
-          onPress={() => ctx.events.publish(activityPauseRequestedEvent, {})}
-        />
-      )}
-      <div
-        ref={controls}
-        data-testid="slot-activity-control"
-        className="as-controls"
-        style={{
-          position: 'absolute',
-          bottom: BUTTON_BOTTOM,
-          right: row.controls,
-          height: BUTTON_SIZE,
-          display: 'flex',
-          gap: BUTTON_GAP,
-          zIndex: Z_CONTROLS,
-        }}
-      />
-      <Control
-        buttonRef={finish}
-        label={ctx.hasScreen(DEBRIEFING) ? 'Menu' : 'Finish ride'}
-        icon={ctx.hasScreen(DEBRIEFING) ? MENU : FINISH}
-        right={row.finish}
-        testId={ctx.hasScreen(DEBRIEFING) ? 'activity-menu' : 'finish-ride'}
-        onPress={onFinish}
-      />
-      <div
-        className="as-landscape"
-        data-testid="slot-activity-landscape"
-        ref={landscape}
-        style={{
-          position: 'absolute',
-          inset: 0,
-          zIndex: Z_LANDSCAPE,
-          '--ridrs-ride-controls-right': `${row.pause + BUTTON_SIZE + BUTTON_GAP}px`,
-        } as CSSProperties}
-      />
-      <div
-        data-testid="activity-title-bar"
-        className="as-title-bar"
-        aria-hidden="true"
-        style={{ height: 'var(--ridrs-title-bar, 0px)', pointerEvents: 'none', zIndex: Z_TITLE_BAR }}
-      />
-      <div
-        className="as-hud"
-        data-testid="slot-activity-hud"
-        ref={hud}
-        style={
-          {
+        {paused ? (
+          <Control
+            label="Resume"
+            icon={RESUME}
+            right={row.pause}
+            testId="resume-ride"
+            onPress={() => ctx.events.publish(activityResumeRequestedEvent, {})}
+          />
+        ) : (
+          <Control
+            label="Pause"
+            icon={PAUSE}
+            right={row.pause}
+            testId="pause-ride"
+            onPress={() => ctx.events.publish(activityPauseRequestedEvent, {})}
+          />
+        )}
+        <div
+          ref={controls}
+          data-testid="slot-activity-control"
+          className="as-controls"
+          style={{
             position: 'absolute',
-            inset: 0,
-            zIndex: Z_HUD,
+            bottom: BUTTON_BOTTOM,
+            right: row.controls,
+            height: BUTTON_SIZE,
+            display: 'flex',
+            gap: BUTTON_GAP,
+            zIndex: Z_CONTROLS,
+          }}
+        />
+        <Control
+          buttonRef={finish}
+          label={ctx.hasScreen(DEBRIEFING) ? 'Menu' : 'Finish ride'}
+          icon={ctx.hasScreen(DEBRIEFING) ? MENU : FINISH}
+          right={row.finish}
+          testId={ctx.hasScreen(DEBRIEFING) ? 'activity-menu' : 'finish-ride'}
+          onPress={onFinish}
+        />
+        <div
+          className="as-landscape"
+          data-testid="slot-activity-landscape"
+          ref={landscape}
+          style={
+            {
+              position: 'absolute',
+              inset: 0,
+              zIndex: Z_LANDSCAPE,
+              '--ridrs-ride-controls-right': `${row.pause + BUTTON_SIZE + BUTTON_GAP}px`,
+            } as CSSProperties
+          }
+        />
+        <div
+          data-testid="activity-title-bar"
+          className="as-title-bar"
+          aria-hidden="true"
+          style={{
+            height: 'var(--ridrs-title-bar, 0px)',
             pointerEvents: 'none',
-            ...HUD_INSETS,
-            '--ridrs-hud-inset-bottom-right': `${HUD_INSET_BOTTOM_RIGHT}px`,
-          } as CSSProperties
-        }
-      />
+            zIndex: Z_TITLE_BAR,
+          }}
+        />
+        <div
+          className="as-hud"
+          data-testid="slot-activity-hud"
+          ref={hud}
+          style={
+            {
+              position: 'absolute',
+              inset: 0,
+              zIndex: Z_HUD,
+              pointerEvents: 'none',
+              ...HUD_INSETS,
+              '--ridrs-hud-inset-bottom-right': `${HUD_INSET_BOTTOM_RIGHT}px`,
+            } as CSSProperties
+          }
+        />
       </div>
       <Dialog ctx={ctx} screen={over} container={dialog} opener={finish} />
     </div>

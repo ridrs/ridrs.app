@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { type ControllerButton } from '@ridrs/contracts';
-import { type ReactNode } from 'react';
+import type { ControllerButton } from '@ridrs/contracts';
+import type { ReactNode } from 'react';
 import { BUTTON_FACES, type DeviceRow, type Tone } from './devices.ts';
 import { useText } from './i18n/index.ts';
 import { ArrowIcon, BoltIcon, COLORS } from './theme.tsx';

@@ -1,32 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type { HeartRateZones, PowerZones, RideSummary } from '@ridrs/contracts';
-import { defaultHeartRateZones, defaultPowerZones, type TrainingZones, zoneOf } from '@ridrs/workout';
-
-/**
- * The zone colours, cool to hot (structured-workouts.md, section 6), as `ui-workout-chart` draws
- * them; plugins share no code, so the ramp is repeated here. `count` zones spread over the ten.
- */
-const ZONE_RAMP = [
-  '#0a3aff',
-  '#59a6cf',
-  '#0ffae3',
-  '#99db94',
-  '#f5ff3d',
-  '#d0a771',
-  '#f68c14',
-  '#fe2966',
-  '#ff70e0',
-  '#8b49fa',
-] as const;
-
-export function zoneColour(zone: number, count: number): string {
-  const slots = ZONE_RAMP.length;
-  const total = Math.min(Math.max(Math.round(count), 1), slots);
-  const index = Math.min(Math.max(Math.round(zone), 1), Math.max(count, 1)) - 1;
-  const slot = count > slots ? Math.min(index, slots - 1) : total === 1 ? 0 : Math.round((index * (slots - 1)) / (total - 1));
-  return ZONE_RAMP[slot] ?? ZONE_RAMP[0];
-}
+import { zoneColour } from '@ridrs/presentation';
+import {
+  defaultHeartRateZones,
+  defaultPowerZones,
+  type TrainingZones,
+  zoneOf,
+} from '@ridrs/workout';
 
 /** A band of the histogram's background: one of the athlete's zones, over its own range of values. */
 export interface ZoneBand {
@@ -108,7 +89,9 @@ export function histogram(
   const min = Math.floor(low / step) * step;
   const max = Math.ceil(high / step) * step;
   const binWidth =
-    options.binWidths.find((width) => (max - min) / width <= options.maxBins) ?? options.binWidths.at(-1) ?? step;
+    options.binWidths.find((width) => (max - min) / width <= options.maxBins) ??
+    options.binWidths.at(-1) ??
+    step;
 
   const binned = new Map<number, number>();
   for (const { value, seconds: at } of readings) {
@@ -159,7 +142,10 @@ export function histogram(
 }
 
 /** The power zones in watts, from the athlete's zones in % FTP; none without an FTP. */
-export function powerZonesInWatts(ftp: number | undefined, zones: PowerZones | undefined): TrainingZones | undefined {
+export function powerZonesInWatts(
+  ftp: number | undefined,
+  zones: PowerZones | undefined,
+): TrainingZones | undefined {
   if (!ftp) return undefined;
   return (zones ?? defaultPowerZones()).map((zone) =>
     zone.upTo === undefined ? { ...zone } : { ...zone, upTo: (zone.upTo * ftp) / 100 },
@@ -180,7 +166,9 @@ export function clock(ms: number): string {
   const hours = Math.floor(total / 3600);
   const minutes = Math.floor((total % 3600) / 60);
   const seconds = String(total % 60).padStart(2, '0');
-  return hours > 0 ? `${hours}:${String(minutes).padStart(2, '0')}:${seconds}` : `${minutes}:${seconds}`;
+  return hours > 0
+    ? `${hours}:${String(minutes).padStart(2, '0')}:${seconds}`
+    : `${minutes}:${seconds}`;
 }
 
 // ---- The ride performance chart -----------------------------------------------------------
@@ -199,7 +187,12 @@ export interface Tick {
 }
 
 export interface PerformanceChart {
-  readonly plot: { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
+  readonly plot: {
+    readonly x: number;
+    readonly y: number;
+    readonly width: number;
+    readonly height: number;
+  };
   readonly power: string;
   readonly heartRate: string;
   readonly targetPower: string;
@@ -229,7 +222,11 @@ const fixed = (value: number) => Math.round(value * 10) / 10;
  * Lines through the middle of each bucket that has a value; a bucket without one breaks the line.
  * A single value is a dot-long line, so even one bucket shows.
  */
-function line(values: readonly (number | null)[], x: (index: number) => number, y: (value: number) => number): string {
+function line(
+  values: readonly (number | null)[],
+  x: (index: number) => number,
+  y: (value: number) => number,
+): string {
   const runs: { readonly index: number; readonly value: number }[][] = [];
   let run: { readonly index: number; readonly value: number }[] = [];
   values.forEach((value, index) => {
@@ -249,14 +246,21 @@ function line(values: readonly (number | null)[], x: (index: number) => number, 
         return `M ${fixed(x(first.index))} ${top} L ${fixed(x(first.index + 1))} ${top}`;
       }
       return points
-        .map(({ index, value }, n) => `${n === 0 ? 'M' : 'L'} ${fixed(x(index + 0.5))} ${fixed(y(value))}`)
+        .map(
+          ({ index, value }, n) =>
+            `${n === 0 ? 'M' : 'L'} ${fixed(x(index + 0.5))} ${fixed(y(value))}`,
+        )
         .join(' ');
     })
     .join(' ');
 }
 
 /** Steps over the whole width of each bucket; a bucket without a target is a gap. */
-function steps(values: readonly (number | null)[], x: (index: number) => number, y: (value: number) => number): string {
+function steps(
+  values: readonly (number | null)[],
+  x: (index: number) => number,
+  y: (value: number) => number,
+): string {
   let path = '';
   let open = false;
   values.forEach((value, index) => {
@@ -282,7 +286,10 @@ function stepArea(
   let run: string[] = [];
   let start = 0;
   const close = (end: number) => {
-    if (run.length) shapes.push(`M ${fixed(x(start))} ${fixed(base)} ${run.join(' ')} L ${fixed(x(end))} ${fixed(base)} Z`);
+    if (run.length)
+      shapes.push(
+        `M ${fixed(x(start))} ${fixed(base)} ${run.join(' ')} L ${fixed(x(end))} ${fixed(base)} Z`,
+      );
     run = [];
   };
   values.forEach((value, index) => {
@@ -305,13 +312,19 @@ export function performanceChart(series: RideSummary['series'], box: ChartBox): 
     width: Math.max(1, box.width - PAD.left - PAD.right),
     height: Math.max(1, box.height - PAD.top - PAD.bottom),
   };
-  const count = Math.max(series.power.length, series.heartRate.length, series.targetPower.length, 1);
+  const count = Math.max(
+    series.power.length,
+    series.heartRate.length,
+    series.targetPower.length,
+    1,
+  );
   const x = (index: number) => plot.x + (index / count) * plot.width;
 
   const watts = [...finite(series.power), ...finite(series.targetPower)];
   const wattStep = niceStep(Math.max(100, ...watts));
   const wattMax = Math.max(wattStep, Math.ceil(Math.max(100, ...watts) / wattStep) * wattStep);
-  const yWatts = (value: number) => plot.y + plot.height - (Math.min(value, wattMax) / wattMax) * plot.height;
+  const yWatts = (value: number) =>
+    plot.y + plot.height - (Math.min(value, wattMax) / wattMax) * plot.height;
 
   const bpm = finite(series.heartRate);
   const low = bpm.length ? Math.min(...bpm) : 80;
@@ -319,18 +332,23 @@ export function performanceChart(series: RideSummary['series'], box: ChartBox): 
   const bpmStep = niceStep(Math.max(high - low, 40) + 20);
   const bpmMin = Math.max(0, Math.floor((low - 10) / bpmStep) * bpmStep);
   const bpmMax = Math.max(bpmMin + bpmStep, Math.ceil((high + 10) / bpmStep) * bpmStep);
-  const yBpm = (value: number) => plot.y + plot.height - ((value - bpmMin) / (bpmMax - bpmMin)) * plot.height;
+  const yBpm = (value: number) =>
+    plot.y + plot.height - ((value - bpmMin) / (bpmMax - bpmMin)) * plot.height;
 
   const totalMinutes = (count * series.bucketMs) / 60_000;
   const minutesStep = TIME_STEPS_MIN.find((each) => totalMinutes / each <= 5) ?? 240;
   const timeTicks: Tick[] = [];
   for (let minute = 0; minute <= totalMinutes + 1e-9; minute += minutesStep) {
-    timeTicks.push({ at: plot.x + (minute / Math.max(totalMinutes, 1e-9)) * plot.width, label: clock(minute * 60_000) });
+    timeTicks.push({
+      at: plot.x + (minute / Math.max(totalMinutes, 1e-9)) * plot.width,
+      label: clock(minute * 60_000),
+    });
   }
 
   const ticks = (min: number, max: number, step: number, y: (value: number) => number): Tick[] => {
     const out: Tick[] = [];
-    for (let value = min; value <= max + 1e-9; value += step) out.push({ at: fixed(y(value)), label: String(value) });
+    for (let value = min; value <= max + 1e-9; value += step)
+      out.push({ at: fixed(y(value)), label: String(value) });
     return out;
   };
 

@@ -17,7 +17,10 @@ import { mediaPlaces } from './places.ts';
  */
 export default definePlugin({
   async initialize(ctx) {
-    ctx.capabilities.provide(storageMediaCapability, createTauriMediaFiles(await invoke<string>('media_root')));
+    ctx.capabilities.provide(
+      storageMediaCapability,
+      createTauriMediaFiles(await invoke<string>('media_root')),
+    );
     ctx.capabilities.provide(mediaPlacesCapability, mediaPlaces);
     ctx.capabilities.provide(streamCacheCapability, streamCache);
   },

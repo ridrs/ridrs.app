@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Standalone library tests have no committed lockfile. Prefer releases
+# compatible with the same compiler as the locked Tauri shells.
+[resolver]
+incompatible-rust-versions = "fallback"

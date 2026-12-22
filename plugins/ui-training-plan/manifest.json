@@ -2,9 +2,7 @@
   "id": "ui-training-plan",
   "name": "Training Plan",
   "version": "0.1.0",
-  "types": [
-    "ui"
-  ],
+  "types": ["ui"],
   "provides": [],
   "requires": [],
   "entry": "index.ts",
@@ -18,15 +16,7 @@
         "for": "intervals.icu"
       }
     ],
-    "state": [
-      "app.language",
-      "training.account",
-      "training.calendar"
-    ],
-    "calls": [
-      "training.connect",
-      "training.disconnect",
-      "training.refresh"
-    ]
+    "state": ["app.language", "training.account", "training.calendar"],
+    "calls": ["training.connect", "training.disconnect", "training.refresh"]
   }
 }

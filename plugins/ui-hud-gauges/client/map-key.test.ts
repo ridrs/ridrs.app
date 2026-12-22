@@ -32,6 +32,8 @@ describe('isMapKey', () => {
     expect(isMapKey(press('m', { defaultPrevented: true }))).toBe(false);
     expect(isMapKey(press('m', { target: { tagName: 'INPUT', type: 'text' } }))).toBe(false);
     expect(isMapKey(press('m', { target: { tagName: 'TEXTAREA' } }))).toBe(false);
-    expect(isMapKey(press('m', { target: { tagName: 'DIV', isContentEditable: true } }))).toBe(false);
+    expect(isMapKey(press('m', { target: { tagName: 'DIV', isContentEditable: true } }))).toBe(
+      false,
+    );
   });
 });

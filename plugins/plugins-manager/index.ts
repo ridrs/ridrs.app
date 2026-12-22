@@ -35,7 +35,9 @@ export default definePlugin({
       },
     );
     ctx.services.provide(pluginsPreviewService, ({ file }) => plugins.preview(file));
-    ctx.services.provide(pluginsInstallService, async ({ file, move }) => ({ id: await plugins.install(file, move) }));
+    ctx.services.provide(pluginsInstallService, async ({ file, move }) => ({
+      id: await plugins.install(file, move),
+    }));
     ctx.services.provide(pluginsSetEnabledService, async ({ key, enabled }) => {
       await plugins.setEnabled(key, enabled);
       return {};
@@ -45,6 +47,10 @@ export default definePlugin({
       return {};
     });
     // The host lists the plugins after this one as initialized: they start once this start is done.
-    plugins.load().catch((error: unknown) => ctx.logger.error({ error }, 'plugins-manager: the plugins could not be listed'));
+    plugins
+      .load()
+      .catch((error: unknown) =>
+        ctx.logger.error({ error }, 'plugins-manager: the plugins could not be listed'),
+      );
   },
 });

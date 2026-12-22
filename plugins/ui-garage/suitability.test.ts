@@ -1,22 +1,31 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { describe, expect, it } from 'vitest';
-import { type BicycleDocument, DEFAULT_BICYCLE, gearRange, modesOf, SPECIFICATIONS } from './bicycle.ts';
+import {
+  type BicycleDocument,
+  DEFAULT_BICYCLE,
+  gearRange,
+  modesOf,
+  SPECIFICATIONS,
+} from './bicycle.ts';
 import {
   bandOf,
   CLIMBING_CADENCE,
+  DOUBLED_GEAR,
+  distinctGears,
   gearSteps,
   gearSuitability,
   RANGE_SCALE,
   STEPS_SCALE,
   scalePosition,
-  distinctGears,
-  DOUBLED_GEAR,
   speedAt,
   steepestGradient,
 } from './suitability.ts';
 
-const bike = (change: Partial<BicycleDocument>): BicycleDocument => ({ ...DEFAULT_BICYCLE, ...change });
+const bike = (change: Partial<BicycleDocument>): BicycleDocument => ({
+  ...DEFAULT_BICYCLE,
+  ...change,
+});
 
 describe('the distinct gears', () => {
   it('are every sprocket with one chainring, easiest first', () => {
@@ -27,12 +36,16 @@ describe('the distinct gears', () => {
   it('count a gear less than 5 % from the last one once', () => {
     const ratios = distinctGears(DEFAULT_BICYCLE).map((g) => g.ratio);
     expect(ratios).toHaveLength(17);
-    expect(ratios.every((r, i) => i === 0 || r / (ratios[i - 1] ?? 1) - 1 >= DOUBLED_GEAR)).toBe(true);
+    expect(ratios.every((r, i) => i === 0 || r / (ratios[i - 1] ?? 1) - 1 >= DOUBLED_GEAR)).toBe(
+      true,
+    );
   });
 
   it('do not depend on the shifting mode', () => {
     for (const shiftMode of ['manual', 'semi-synchro', 'full-synchro'] as const) {
-      expect(gearSuitability(bike({ shiftMode }), {}).steps).toEqual(gearSuitability(DEFAULT_BICYCLE, {}).steps);
+      expect(gearSuitability(bike({ shiftMode }), {}).steps).toEqual(
+        gearSuitability(DEFAULT_BICYCLE, {}).steps,
+      );
     }
   });
 
@@ -42,7 +55,12 @@ describe('the distinct gears', () => {
       for (const chainrings of spec.chainringOptions.options) {
         for (const cassette of spec.cassetteOptions.options) {
           for (const shiftMode of modesOf(spec)) {
-            const document = bike({ groupset: spec.id, chainrings: chainrings.id, cassette: cassette.id, shiftMode });
+            const document = bike({
+              groupset: spec.id,
+              chainrings: chainrings.id,
+              cassette: cassette.id,
+              shiftMode,
+            });
             const ratios = distinctGears(document).map((g) => g.ratio);
             const { easiest, hardest } = gearRange(document);
             expect(ratios[0]).toBe(easiest);
@@ -56,13 +74,18 @@ describe('the distinct gears', () => {
 
 describe('the gear steps', () => {
   it('mark a step of at least 1.5 times the median as large', () => {
-    const steps = gearSteps(bike({ groupset: 'sram-eagle-axs-1x12', chainrings: '32', cassette: '10-52' }));
-    const median = [...steps.map((s) => s.step)].sort((a, b) => a - b)[Math.floor(steps.length / 2)] ?? 0;
+    const steps = gearSteps(
+      bike({ groupset: 'sram-eagle-axs-1x12', chainrings: '32', cassette: '10-52' }),
+    );
+    const median =
+      [...steps.map((s) => s.step)].sort((a, b) => a - b)[Math.floor(steps.length / 2)] ?? 0;
     for (const s of steps) expect(s.large).toBe(s.step >= 1.5 * median);
   });
 
   it('are none on a single-speed', () => {
-    expect(gearSteps(bike({ groupset: 'single-speed', chainrings: '48', cassette: '17' }))).toEqual([]);
+    expect(gearSteps(bike({ groupset: 'single-speed', chainrings: '48', cassette: '17' }))).toEqual(
+      [],
+    );
   });
 });
 
@@ -76,7 +99,9 @@ describe('the physics', () => {
     const speed = speedAt(CLIMBING_CADENCE, 1);
     const gradient = steepestGradient(250, 82, speed);
     const angle = Math.atan(gradient);
-    const power = speed * 82 * 9.81 * (Math.sin(angle) + 0.004 * Math.cos(angle)) + 0.5 * 1.225 * 0.32 * speed ** 3;
+    const power =
+      speed * 82 * 9.81 * (Math.sin(angle) + 0.004 * Math.cos(angle)) +
+      0.5 * 1.225 * 0.32 * speed ** 3;
     expect(power).toBeCloseTo(250, 6);
     expect(gradient).toBeCloseTo(0.122, 3);
   });
@@ -121,12 +146,21 @@ describe('the gear suitability', () => {
 
   it('does not reward the number of sprockets alone', () => {
     // 13 sprockets with large jumps rate coarser than 12 with small ones.
-    const ekar = gearSuitability(bike({ groupset: 'campagnolo-ekar-1x13', chainrings: '40', cassette: '9-42' }), {});
-    const road = gearSuitability(
-      bike({ groupset: 'campagnolo-super-record-wireless-2x12', chainrings: '50-34', cassette: '10-25' }),
+    const ekar = gearSuitability(
+      bike({ groupset: 'campagnolo-ekar-1x13', chainrings: '40', cassette: '9-42' }),
       {},
     );
-    expect(scalePosition(ekar.steps.median, STEPS_SCALE)).toBeLessThan(scalePosition(road.steps.median, STEPS_SCALE));
+    const road = gearSuitability(
+      bike({
+        groupset: 'campagnolo-super-record-wireless-2x12',
+        chainrings: '50-34',
+        cassette: '10-25',
+      }),
+      {},
+    );
+    expect(scalePosition(ekar.steps.median, STEPS_SCALE)).toBeLessThan(
+      scalePosition(road.steps.median, STEPS_SCALE),
+    );
   });
 });
 
@@ -139,6 +173,13 @@ describe('the scales', () => {
   });
 
   it('split into thirds for the assessment', () => {
-    expect([0, 0.33, 0.34, 0.66, 0.67, 1].map(bandOf)).toEqual(['low', 'low', 'middle', 'middle', 'high', 'high']);
+    expect([0, 0.33, 0.34, 0.66, 0.67, 1].map(bandOf)).toEqual([
+      'low',
+      'low',
+      'middle',
+      'middle',
+      'high',
+      'high',
+    ]);
   });
 });

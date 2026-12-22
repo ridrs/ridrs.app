@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { buttonClass } from '@ridrs/ui-preview';
 import {
   type AthleteProfile,
   type HeartRateZones,
@@ -8,6 +7,7 @@ import {
   powerZonesSchema,
   zoneGaugeCapability,
 } from '@ridrs/contracts';
+import { buttonClass } from '@ridrs/ui-preview';
 import { localizeNumber, type UiContext } from '@ridrs/ui-sdk';
 import { useLanguage, useMessages } from '@ridrs/ui-sdk/react';
 import {
@@ -24,14 +24,15 @@ import {
   zonesOfModel,
 } from '@ridrs/workout';
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
+import { EndField, NumberField, ShareField } from './fields.tsx';
 import type { Messages } from './i18n/en.ts';
 import { messages } from './i18n/index.ts';
 import { Section } from './parts.tsx';
 import type { AthleteProfileAccess } from './profile.ts';
-import { EndField, NumberField, ShareField } from './fields.tsx';
 
 type Zones = PowerZones | HeartRateZones;
 type Language = Parameters<typeof localizeNumber>[1];
+
 export type { ZoneKind };
 
 /** Ten zones at most, as the contract says (ADR 0082). */
@@ -131,7 +132,11 @@ export interface ZoneView {
   readonly reference: number | undefined;
 }
 
-export function zoneViewOf(kind: ZoneKind, zones: Zones, profile: AthleteProfile | undefined): ZoneView {
+export function zoneViewOf(
+  kind: ZoneKind,
+  zones: Zones,
+  profile: AthleteProfile | undefined,
+): ZoneView {
   const ftp = profile?.ftp;
   const lthr = profile?.lthr;
   const recognized = recognizeZones(kind, zones, lthr);
@@ -164,19 +169,29 @@ export function needleOf(view: ZoneView, index: number): number | undefined {
   return below === undefined ? undefined : below + 1;
 }
 
-const oneDecimal = (value: number, language: Language) => localizeNumber(String(Math.round(value * 10) / 10), language);
+const oneDecimal = (value: number, language: Language) =>
+  localizeNumber(String(Math.round(value * 10) / 10), language);
 
 /** The range of zone `index`: "up to 137 W", "138–187 W", "from 376 W". */
-export function zoneRange(view: ZoneView, index: number, text: Messages, language: Language): string {
+export function zoneRange(
+  view: ZoneView,
+  index: number,
+  text: Messages,
+  language: Language,
+): string {
   const fmt = (value: number) => (view.absolute ? String(value) : oneDecimal(value, language));
   const end = view.ends[index];
   const below = view.ends[index - 1];
   if (end === undefined) {
     if (below === undefined) return '';
-    return view.absolute ? text.zoneFrom(fmt(below + 1), view.unit) : text.zoneAbove(`${fmt(below)} ${view.unit}`);
+    return view.absolute
+      ? text.zoneFrom(fmt(below + 1), view.unit)
+      : text.zoneAbove(`${fmt(below)} ${view.unit}`);
   }
   if (below === undefined) return text.zoneUpTo(`${fmt(end)} ${view.unit}`);
-  return view.absolute ? text.zoneRangeOf(fmt(below + 1), fmt(end), view.unit) : text.zoneUpTo(`${fmt(end)} ${view.unit}`);
+  return view.absolute
+    ? text.zoneRangeOf(fmt(below + 1), fmt(end), view.unit)
+    : text.zoneUpTo(`${fmt(end)} ${view.unit}`);
 }
 
 /**
@@ -239,7 +254,14 @@ export function RideGauge({
       ctx.logger.warn(`The zone gauge refused its input: ${String(error)}`);
     }
   }, [ctx, input]);
-  return <div ref={place} className="me-ride-gauge" data-available={available} data-testid={`${kind}-ride-gauge`} />;
+  return (
+    <div
+      ref={place}
+      className="me-ride-gauge"
+      data-available={available}
+      data-testid={`${kind}-ride-gauge`}
+    />
+  );
 }
 
 /**
@@ -285,7 +307,11 @@ export function ZonesOverview({
       {missing ? (
         <div className="me-prompt" data-testid={power ? 'zones-need-ftp' : 'zones-need-lthr'}>
           <p>{power ? text.powerZonesNeedFtp : text.heartRateZonesNeedLthr}</p>
-          <button type="button" className={buttonClass('secondary', 'sm')} onClick={onEnterReference}>
+          <button
+            type="button"
+            className={buttonClass('secondary', 'sm')}
+            onClick={onEnterReference}
+          >
             {power ? text.enterFtp : text.enterLthr}
           </button>
         </div>
@@ -413,7 +439,11 @@ function ModelSelect({
           </option>
         ) : null}
         {models.map((model) => (
-          <option key={model.id} value={model.id} disabled={zonesOfModel(model, profile?.lthr) === undefined}>
+          <option
+            key={model.id}
+            value={model.id}
+            disabled={zonesOfModel(model, profile?.lthr) === undefined}
+          >
             {model.title}
           </option>
         ))}
@@ -460,7 +490,7 @@ export function ZonesEditorSection({
   const problem = zones ? zonesProblem(zones) : undefined;
   const set = (next: Zones) => change({ [field]: next });
   const referenceName = power ? text.ftp : text.lthr;
-  const shares = view !== undefined && view.absolute && view.reference !== undefined;
+  const shares = view?.absolute === true && view.reference !== undefined;
 
   const rename = (index: number, name: string) =>
     zones &&
@@ -504,7 +534,9 @@ export function ZonesEditorSection({
               max={MAX_ZONES}
               disabled={!writable}
               testId={`${kind}-zone-count`}
-              onChange={(count) => set(withZoneCount(zones, count, power ? 10 : 5, power ? 100 : 150))}
+              onChange={(count) =>
+                set(withZoneCount(zones, count, power ? 10 : 5, power ? 100 : 150))
+              }
             />
           </span>
         ) : null}
@@ -574,7 +606,9 @@ export function ZonesEditorSection({
                     {view.absolute && end !== undefined ? (
                       <>
                         <span className="me-ed-range-from">
-                          {view.ends[index - 1] === undefined ? text.upTo : `${(view.ends[index - 1] ?? 0) + 1} –`}
+                          {view.ends[index - 1] === undefined
+                            ? text.upTo
+                            : `${(view.ends[index - 1] ?? 0) + 1} –`}
                         </span>
                         <EndField
                           end={end}
@@ -582,7 +616,9 @@ export function ZonesEditorSection({
                           unit={view.unit}
                           label={text.zoneBound(label, n, view.unit)}
                           disabled={!writable}
-                          onCommit={(value) => set(withZoneEnd(kind, zones, index, value, profile?.ftp))}
+                          onCommit={(value) =>
+                            set(withZoneEnd(kind, zones, index, value, profile?.ftp))
+                          }
                         />
                       </>
                     ) : (
@@ -598,7 +634,9 @@ export function ZonesEditorSection({
                           value={share}
                           label={text.zoneShare(label, n, referenceName)}
                           disabled={!writable}
-                          onCommit={(percent) => set(withZoneShare(kind, zones, index, percent, view.reference))}
+                          onCommit={(percent) =>
+                            set(withZoneShare(kind, zones, index, percent, view.reference))
+                          }
                         />
                       )}
                     </span>
@@ -607,7 +645,11 @@ export function ZonesEditorSection({
               );
             })}
             {model?.unconfigured ? (
-              <div className="me-zone me-ed-zone me-zone-unconfigured" role="row" data-testid={`${kind}-zone-unconfigured`}>
+              <div
+                className="me-zone me-ed-zone me-zone-unconfigured"
+                role="row"
+                data-testid={`${kind}-zone-unconfigured`}
+              >
                 <span role="cell" className="me-ed-zone-label">
                   <span className="me-zone-swatch" aria-hidden="true" />
                   {model.unconfigured.label}
@@ -622,7 +664,9 @@ export function ZonesEditorSection({
             ) : null}
           </div>
           {model?.unconfigured ? (
-            <p className="me-ed-hint">{text.unconfiguredZone(model.unconfigured.label, model.unconfigured.name)}</p>
+            <p className="me-ed-hint">
+              {text.unconfiguredZone(model.unconfigured.label, model.unconfigured.name)}
+            </p>
           ) : null}
           {problem !== undefined ? (
             <p className="me-warn-note" role="status">
@@ -634,7 +678,9 @@ export function ZonesEditorSection({
               type="button"
               className={buttonClass('secondary', 'sm')}
               aria-label={text.resetZonesToDefault(heading)}
-              disabled={!writable || !defaults || JSON.stringify(defaults) === JSON.stringify(zones)}
+              disabled={
+                !writable || !defaults || JSON.stringify(defaults) === JSON.stringify(zones)
+              }
               onClick={() => defaults && set(defaults)}
             >
               <span aria-hidden="true">↺</span>

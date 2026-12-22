@@ -17,7 +17,10 @@ export interface PlanSources {
   readonly now: number;
   readonly choices: ReadonlyMap<string, DataSourceChoice | undefined>;
   readonly calendars: ReadonlyMap<string, DataSource<TrainingCalendar>>;
-  readonly histories: ReadonlyMap<string, DataSource<{ readonly workouts: readonly CompletedWorkout[] }>>;
+  readonly histories: ReadonlyMap<
+    string,
+    DataSource<{ readonly workouts: readonly CompletedWorkout[] }>
+  >;
   readonly bin: ReadonlyMap<string, TrashItem | undefined>;
 }
 

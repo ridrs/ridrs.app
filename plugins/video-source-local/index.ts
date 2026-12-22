@@ -2,8 +2,8 @@
 
 import {
   dataDropCapability,
-  dataPictureCapability,
   dataPickCapability,
+  dataPictureCapability,
   definePlugin,
   routeImportPreviewService,
   routeImportService,
@@ -22,13 +22,19 @@ import { LocalVideos, PLUGIN } from './local.ts';
 // that key.
 export default definePlugin({
   start(ctx) {
-    const failed = (error: unknown) => ctx.logger.error({ error }, 'video-source-local: unexpected failure');
+    const failed = (error: unknown) =>
+      ctx.logger.error({ error }, 'video-source-local: unexpected failure');
     const videos = new LocalVideos({
-      offer: (id, offer) => (offer ? ctx.state.set(routeOfferState, id, offer) : ctx.state.remove(routeOfferState, id)),
+      offer: (id, offer) =>
+        offer ? ctx.state.set(routeOfferState, id, offer) : ctx.state.remove(routeOfferState, id),
       importer: (state) =>
-        state ? ctx.state.set(routeImportState, PLUGIN, state) : ctx.state.remove(routeImportState, PLUGIN),
+        state
+          ? ctx.state.set(routeImportState, PLUGIN, state)
+          : ctx.state.remove(routeImportState, PLUGIN),
     });
-    ctx.services.provide(routeImportService, async ({ file, move }) => ({ started: await videos.import(file, move === true) }));
+    ctx.services.provide(routeImportService, async ({ file, move }) => ({
+      started: await videos.import(file, move === true),
+    }));
     ctx.services.provide(routeImportPreviewService, ({ file }) => videos.preview(file));
     ctx.services.provide(routeRemoveService, async ({ key }) => {
       await videos.remove(key);

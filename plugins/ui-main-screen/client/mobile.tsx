@@ -54,7 +54,12 @@ ${topBarActionCss('.ms-popup[hidden] [data-armed]')}
 `;
 
 /** Keep the actions and footer mounted for status, counts and drag targets. */
-export function MobileActions({ ctx, expanded, setExpanded, children }: {
+export function MobileActions({
+  ctx,
+  expanded,
+  setExpanded,
+  children,
+}: {
   readonly ctx: UiContext;
   readonly expanded: boolean;
   readonly setExpanded: (value: boolean) => void;
@@ -65,7 +70,7 @@ export function MobileActions({ ctx, expanded, setExpanded, children }: {
   const toggle = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const footer = useRef<HTMLDivElement>(null);
-  useEffect(() => footer.current ? ctx.slot('menu/footer', footer.current) : undefined, [ctx]);
+  useEffect(() => (footer.current ? ctx.slot('menu/footer', footer.current) : undefined), [ctx]);
   const close = useCallback(() => {
     toggle.current?.focus();
     setExpanded(false);
@@ -78,12 +83,26 @@ export function MobileActions({ ctx, expanded, setExpanded, children }: {
   return (
     <div className="ms-tools">
       {expanded && <div className="ms-dismiss" aria-hidden="true" onClick={close} />}
-      <button type="button" ref={toggle} className="ms-toggle" aria-label={text.menu}
-        aria-controls={id} aria-expanded={expanded} onClick={() => expanded ? close() : setExpanded(true)} />
-      <div className="ms-actions ms-popup" role="group" id={id} ref={panel} aria-label={text.menu}
-        hidden={!expanded} onClick={(event) => {
+      <button
+        type="button"
+        ref={toggle}
+        className="ms-toggle"
+        aria-label={text.menu}
+        aria-controls={id}
+        aria-expanded={expanded}
+        onClick={() => (expanded ? close() : setExpanded(true))}
+      />
+      <div
+        className="ms-actions ms-popup"
+        role="group"
+        id={id}
+        ref={panel}
+        aria-label={text.menu}
+        hidden={!expanded}
+        onClick={(event) => {
           if (event.target instanceof Element && event.target.closest('button')) close();
-        }}>
+        }}
+      >
         {children}
         <div className="ms-extras" ref={footer} data-testid="slot-menu-footer" />
       </div>

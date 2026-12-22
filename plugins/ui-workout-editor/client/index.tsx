@@ -13,11 +13,11 @@ import {
   type Workout,
   type WorkoutEditorSubject,
   workoutChartCapability,
-  workoutEditorCapability,
+  type workoutEditorCapability,
 } from '@ridrs/contracts';
+import { buttonClass } from '@ridrs/ui-preview';
 import type { UiCapabilityComponent, UiCapabilityHandle, UiContext } from '@ridrs/ui-sdk';
 import { useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
-import { buttonClass } from '@ridrs/ui-preview';
 import {
   defaultPowerZones,
   validateWorkout,
@@ -57,7 +57,14 @@ import {
 } from './source.ts';
 import { EditorStyles } from './theme.tsx';
 import { stepNumbers } from './tree.ts';
-import { type Actions, ancestorsOf, type Drag, durationText, StepTree, titleOf } from './tree-view.tsx';
+import {
+  type Actions,
+  ancestorsOf,
+  type Drag,
+  durationText,
+  StepTree,
+  titleOf,
+} from './tree-view.tsx';
 
 type ChartInput = UiCapabilityInput<typeof workoutChartCapability>;
 type ChartHandle = UiCapabilityHandle<typeof workoutChartCapability>;
@@ -124,14 +131,22 @@ function Chart({
 function reasonOf(diagnostic: WorkoutDiagnostic, workout: Workout, text: Messages): string {
   const step = diagnostic.at === undefined ? undefined : findStep(workout.steps, diagnostic.at);
   let value = 0;
-  if (diagnostic.code === 'power-out-of-range' && step?.kind === 'interval' && step.effort.kind !== 'max-effort') {
+  if (
+    diagnostic.code === 'power-out-of-range' &&
+    step?.kind === 'interval' &&
+    step.effort.kind !== 'max-effort'
+  ) {
     const targets = [
       ...(step.effort.kind === 'target' ? [step.effort.primary] : []),
       ...(step.effort.secondary ?? []),
     ].filter((each) => each.unit === 'percent-ftp');
     value = Math.max(0, ...targets.flatMap((each) => [each.start.high, each.end?.high ?? 0]));
   }
-  if (diagnostic.code === 'repeat-count-out-of-range' && step?.kind === 'repeat' && step.until.kind === 'count') {
+  if (
+    diagnostic.code === 'repeat-count-out-of-range' &&
+    step?.kind === 'repeat' &&
+    step.until.kind === 'count'
+  ) {
     value = step.until.reps;
   }
   return text.errors[diagnostic.code]?.(value) ?? diagnostic.message;
@@ -157,7 +172,14 @@ function AddPalette({
       </div>
       <div className="we-add-kinds">
         {NEW_STEP_KINDS.map((kind) => (
-          <button key={kind} type="button" className="we-kind" data-testid="workout-editor-add" data-kind={kind} onClick={() => onAdd(kind)}>
+          <button
+            key={kind}
+            type="button"
+            className="we-kind"
+            data-testid="workout-editor-add"
+            data-kind={kind}
+            onClick={() => onAdd(kind)}
+          >
             <KindIcon kind={kind} />
             <span>{text.kinds[kind]}</span>
           </button>
@@ -242,7 +264,9 @@ function Editor({
         if ((audio?.state === 'none' || audio?.state === 'failed') && audio.downloadable)
           ctx.call(musicSongFetchService, { key: videoId }).catch(() => undefined);
       })
-      .catch((error: unknown) => setFailure(error instanceof Error ? error.message : String(error)));
+      .catch((error: unknown) =>
+        setFailure(error instanceof Error ? error.message : String(error)),
+      );
   };
   const drag: Drag = {
     id: dragged,
@@ -263,8 +287,10 @@ function Editor({
         next = updateInterval(next, change.stepId, (each) => setSeconds(each, seconds));
       }
       const { start, end } = change.power ?? {};
-      if (start !== undefined) next = updateInterval(next, change.stepId, (each) => setPower(each, 'from', start));
-      if (end !== undefined) next = updateInterval(next, change.stepId, (each) => setPower(each, 'to', end));
+      if (start !== undefined)
+        next = updateInterval(next, change.stepId, (each) => setPower(each, 'from', start));
+      if (end !== undefined)
+        next = updateInterval(next, change.stepId, (each) => setPower(each, 'to', end));
       const committed = commit(was, next, key);
       return change.done ? seal(committed) : committed;
     });
@@ -288,11 +314,16 @@ function Editor({
     const byStep = new Map<string, string[]>();
     for (const diagnostic of diagnostics) {
       if (diagnostic.at === undefined) continue;
-      byStep.set(diagnostic.at, [...(byStep.get(diagnostic.at) ?? []), reasonOf(diagnostic, workout, text)]);
+      byStep.set(diagnostic.at, [
+        ...(byStep.get(diagnostic.at) ?? []),
+        reasonOf(diagnostic, workout, text),
+      ]);
     }
     return byStep;
   }, [diagnostics, workout, text]);
-  const general = diagnostics.filter((each) => each.at === undefined).map((each) => reasonOf(each, workout, text));
+  const general = diagnostics
+    .filter((each) => each.at === undefined)
+    .map((each) => reasonOf(each, workout, text));
 
   const metrics = useMemo(() => workoutMetrics(workout, athlete), [workout, athlete]);
   const numbers = useMemo(() => stepNumbers(workout.steps), [workout]);
@@ -308,12 +339,15 @@ function Editor({
     [workout, athlete, chosen, text],
   );
 
-  const days = subject.kind === 'edit' ? plannedDays(calendars, OWN_LIBRARY, workout.id, localToday()) : 0;
+  const days =
+    subject.kind === 'edit' ? plannedDays(calendars, OWN_LIBRARY, workout.id, localToday()) : 0;
 
   const save = async () => {
     if (diagnostics.length > 0 || saving) return;
     const { description, declared: _declared, ...rest } = workout;
-    const taken = new Set((libraries.get(OWN_LIBRARY)?.data?.workouts ?? []).map((each) => each.id));
+    const taken = new Set(
+      (libraries.get(OWN_LIBRARY)?.data?.workouts ?? []).map((each) => each.id),
+    );
     const name = workout.name.trim();
     const prepared: Workout = {
       ...rest,
@@ -325,7 +359,10 @@ function Editor({
     setSaving(true);
     setFailure(undefined);
     try {
-      const result = await ctx.call(trainingLibrarySaveService, { key: OWN_LIBRARY, workout: prepared });
+      const result = await ctx.call(trainingLibrarySaveService, {
+        key: OWN_LIBRARY,
+        workout: prepared,
+      });
       if (result.ok) {
         onSaved(prepared.id);
         return;
@@ -338,12 +375,21 @@ function Editor({
   };
 
   const title =
-    subject.kind === 'new' ? text.titleNew : subject.kind === 'edit' ? text.titleEdit(initial.name) : text.titleCopy(initial.name);
+    subject.kind === 'new'
+      ? text.titleNew
+      : subject.kind === 'edit'
+        ? text.titleEdit(initial.name)
+        : text.titleCopy(initial.name);
   const hasZoneTime = metrics.timeInZones !== undefined;
   const count = numbers.size;
-  const intervalFormat = new Intl.NumberFormat(text.locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const intervalFormat = new Intl.NumberFormat(text.locale, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
   const where =
-    chosen === undefined ? undefined : `${numbers.get(chosen.id) ?? ''} ${titleOf(chosen, text)}`.trim();
+    chosen === undefined
+      ? undefined
+      : `${numbers.get(chosen.id) ?? ''} ${titleOf(chosen, text)}`.trim();
 
   return (
     <article className="we-page" data-testid="workout-editor" aria-label={title} onKeyDown={walk}>
@@ -361,7 +407,9 @@ function Editor({
             aria-label={text.name}
             data-field="meta-name"
             aria-invalid={workout.name.trim() === '' ? 'true' : undefined}
-            onChange={(event) => edit((each) => ({ ...each, name: event.target.value }), 'meta:name')}
+            onChange={(event) =>
+              edit((each) => ({ ...each, name: event.target.value }), 'meta:name')
+            }
           />
           <select
             className="we-focus-chip"
@@ -371,7 +419,9 @@ function Editor({
             onChange={(event) =>
               edit((each) => {
                 const { focus: _old, ...rest } = each;
-                return event.target.value === '' ? rest : { ...rest, focus: event.target.value as NonNullable<Workout['focus']> };
+                return event.target.value === ''
+                  ? rest
+                  : { ...rest, focus: event.target.value as NonNullable<Workout['focus']> };
               })
             }
           >
@@ -389,33 +439,66 @@ function Editor({
             </div>
             <div>
               <dt>{text.trainingLoad}</dt>
-              <dd data-testid="value">{metrics.trainingLoad === undefined ? EN_DASH : Math.round(metrics.trainingLoad)}</dd>
+              <dd data-testid="value">
+                {metrics.trainingLoad === undefined ? EN_DASH : Math.round(metrics.trainingLoad)}
+              </dd>
             </div>
             <div>
               <dt>{text.intensityFactor}</dt>
-              <dd data-testid="value">{metrics.intensityFactor === undefined ? EN_DASH : intervalFormat.format(metrics.intensityFactor)}</dd>
+              <dd data-testid="value">
+                {metrics.intensityFactor === undefined
+                  ? EN_DASH
+                  : intervalFormat.format(metrics.intensityFactor)}
+              </dd>
             </div>
           </dl>
         </section>
         <div className="we-actions">
-          <span className="we-status" data-testid="workout-editor-status" data-dirty={dirty || undefined} role="status">
+          <span
+            className="we-status"
+            data-testid="workout-editor-status"
+            data-dirty={dirty || undefined}
+            role="status"
+          >
             {dirty ? text.status.dirty : text.status.clean}
           </span>
-          <button type="button" className={buttonClass('secondary', 'sm', 'we-quiet')} data-testid="workout-editor-undo" disabled={history.past.length === 0} onClick={() => setHistory(undo)}>
+          <button
+            type="button"
+            className={buttonClass('secondary', 'sm', 'we-quiet')}
+            data-testid="workout-editor-undo"
+            disabled={history.past.length === 0}
+            onClick={() => setHistory(undo)}
+          >
             {text.undo}
           </button>
-          <button type="button" className={buttonClass('secondary', 'sm', 'we-quiet')} data-testid="workout-editor-redo" disabled={history.future.length === 0} onClick={() => setHistory(redo)}>
+          <button
+            type="button"
+            className={buttonClass('secondary', 'sm', 'we-quiet')}
+            data-testid="workout-editor-redo"
+            disabled={history.future.length === 0}
+            onClick={() => setHistory(redo)}
+          >
             {text.redo}
           </button>
-          <button type="button" className={buttonClass('secondary', 'sm')} data-testid="workout-editor-cancel" onClick={onClosed}>
+          <button
+            type="button"
+            className={buttonClass('secondary', 'sm')}
+            data-testid="workout-editor-cancel"
+            onClick={onClosed}
+          >
             {text.cancel}
           </button>
-          <button type="button" className={buttonClass('primary', 'sm')} data-testid="workout-editor-save" disabled={diagnostics.length > 0 || saving} onClick={save}>
+          <button
+            type="button"
+            className={buttonClass('primary', 'sm')}
+            data-testid="workout-editor-save"
+            disabled={diagnostics.length > 0 || saving}
+            onClick={save}
+          >
             {saving ? text.saving : text.save}
           </button>
         </div>
       </header>
-
 
       {days > 0 || general.length > 0 || failure ? (
         <div className="we-messages">
@@ -425,7 +508,11 @@ function Editor({
             </p>
           ) : null}
           {general.length > 0 ? (
-            <ul className="we-error" data-testid="workout-editor-problems" aria-label={text.problems}>
+            <ul
+              className="we-error"
+              data-testid="workout-editor-problems"
+              aria-label={text.problems}
+            >
               {general.map((message) => (
                 <li key={message}>{message}</li>
               ))}
@@ -460,7 +547,11 @@ function Editor({
             text={text}
             edit={() =>
               requestAnimationFrame(() =>
-                inspectorPlace.current?.querySelector<HTMLElement>('input, select, textarea, [role="radio"][aria-checked="true"]')?.focus(),
+                inspectorPlace.current
+                  ?.querySelector<HTMLElement>(
+                    'input, select, textarea, [role="radio"][aria-checked="true"]',
+                  )
+                  ?.focus(),
               )
             }
           />
@@ -487,7 +578,10 @@ function Editor({
                   {zones.map((zone, index) => {
                     const seconds = metrics.timeInZones?.[index] ?? 0;
                     return (
-                      <div key={zone.name ?? String(zone.upTo)} data-empty={seconds > 0 ? undefined : true}>
+                      <div
+                        key={zone.name ?? String(zone.upTo)}
+                        data-empty={seconds > 0 ? undefined : true}
+                      >
                         <dt>{`Z${index + 1}`}</dt>
                         <dd data-testid="value">{seconds > 0 ? durationText(seconds) : EN_DASH}</dd>
                       </div>
@@ -499,7 +593,13 @@ function Editor({
               )}
             </div>
           </header>
-          <Chart ctx={ctx} input={chartInput} label={text.chart} onStep={select} onChange={changed} />
+          <Chart
+            ctx={ctx}
+            input={chartInput}
+            label={text.chart}
+            onStep={select}
+            onChange={changed}
+          />
         </section>
         <Inspector
           place={inspectorPlace}
@@ -543,10 +643,23 @@ function EditorView({
   }, [initial, source]);
   const latestClose = useRef(onClosed);
   latestClose.current = onClosed;
-  useEffect(() => (initial === undefined ? ctx.onBack(() => latestClose.current()) : undefined), [ctx, initial]);
+  useEffect(
+    () => (initial === undefined ? ctx.onBack(() => latestClose.current()) : undefined),
+    [ctx, initial],
+  );
 
   if (initial) {
-    return <Editor ctx={ctx} subject={subject} initial={initial} athlete={athlete} text={text} onSaved={onSaved} onClosed={onClosed} />;
+    return (
+      <Editor
+        ctx={ctx}
+        subject={subject}
+        initial={initial}
+        athlete={athlete}
+        text={text}
+        onSaved={onSaved}
+        onClosed={onClosed}
+      />
+    );
   }
   return (
     <article className="we-page" data-testid="workout-editor">
@@ -562,7 +675,12 @@ function EditorView({
 }
 
 /** Provides `ui.workout-editor`: one React root per drawing. A new subject starts a new draft. */
-export const WorkoutEditor: UiCapabilityComponent<typeof workoutEditorCapability> = (container, ctx, input, emit) => {
+export const WorkoutEditor: UiCapabilityComponent<typeof workoutEditorCapability> = (
+  container,
+  ctx,
+  input,
+  emit,
+) => {
   // React's own element inside the container: the shell empties the container when the editor is
   // released, and React must not find its children gone from under it.
   const host = document.createElement('div');

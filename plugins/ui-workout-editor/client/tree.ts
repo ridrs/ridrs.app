@@ -33,7 +33,10 @@ export interface TreeRow {
 }
 
 /** The rows in the order of the tree, without the steps of folded blocks. */
-export function visibleRows(steps: readonly WorkoutStep[], folded: ReadonlySet<string>): readonly TreeRow[] {
+export function visibleRows(
+  steps: readonly WorkoutStep[],
+  folded: ReadonlySet<string>,
+): readonly TreeRow[] {
   const rows: TreeRow[] = [];
   const walk = (list: readonly WorkoutStep[], depth: number, parent: string | undefined) => {
     for (const step of list) {
@@ -74,16 +77,25 @@ export function blockSummary(block: WorkoutRepeat, workout: Workout): BlockSumma
       }
       const target = powerTargetOf(step);
       if (!target) continue;
-      const values = [target.start.low, target.start.high, ...(target.end ? [target.end.low, target.end.high] : [])];
+      const values = [
+        target.start.low,
+        target.start.high,
+        ...(target.end ? [target.end.low, target.end.high] : []),
+      ];
       const low = Math.min(...values);
       const high = Math.max(...values);
       if (span === undefined) span = { unit: target.unit, low, high };
       else if (span.unit !== target.unit) mixed = true;
-      else span = { unit: span.unit, low: Math.min(span.low, low), high: Math.max(span.high, high) };
+      else
+        span = { unit: span.unit, low: Math.min(span.low, low), high: Math.max(span.high, high) };
     }
   };
   walk(block.steps);
-  return { seconds: timeline.durationSeconds, estimated: timeline.estimated, span: mixed ? undefined : span };
+  return {
+    seconds: timeline.durationSeconds,
+    estimated: timeline.estimated,
+    span: mixed ? undefined : span,
+  };
 }
 
 const EN_DASH = '–';
@@ -97,10 +109,14 @@ const valueText = (unit: EditableUnit, value: number) =>
  * How a power target reads: `100` steady, `50 → 75` a ramp, `85–95` a range (ADR 0081: a range is
  * not a ramp), and `numbers`, its bare numbers from low to high or from start to end.
  */
-export function targetText(target: WorkoutTarget & { unit: EditableUnit }): { text: string; numbers: string } {
+export function targetText(target: WorkoutTarget & { unit: EditableUnit }): {
+  text: string;
+  numbers: string;
+} {
   const { unit } = target;
   const shape = shapeOf(target);
-  if (shape === 'steady') return { text: valueText(unit, target.start.low), numbers: String(target.start.low) };
+  if (shape === 'steady')
+    return { text: valueText(unit, target.start.low), numbers: String(target.start.low) };
   if (shape === 'ramp') {
     const to = (target.end ?? target.start).low;
     return {

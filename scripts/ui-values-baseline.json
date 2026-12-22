@@ -7,7 +7,7 @@
   },
   "ui-area-me": {
     "hex": 18,
-    "fontSize": 22,
+    "fontSize": 21,
     "radius": 2,
     "role": 0
   },
@@ -36,7 +36,7 @@
     "role": 0
   },
   "ui-debriefing": {
-    "hex": 20,
+    "hex": 10,
     "fontSize": 11,
     "radius": 1,
     "role": 0
@@ -72,7 +72,7 @@
     "role": 0
   },
   "ui-hud-gauges": {
-    "hex": 38,
+    "hex": 28,
     "fontSize": 2,
     "radius": 1,
     "role": 0
@@ -167,6 +167,12 @@
     "radius": 0,
     "role": 0
   },
+  "ui-widget-ftp-estimate": {
+    "hex": 0,
+    "fontSize": 0,
+    "radius": 0,
+    "role": 0
+  },
   "ui-widget-gradient": {
     "hex": 0,
     "fontSize": 2,
@@ -222,13 +228,13 @@
     "role": 0
   },
   "ui-widget-workout": {
-    "hex": 40,
+    "hex": 30,
     "fontSize": 14,
     "radius": 5,
     "role": 0
   },
   "ui-workout-chart": {
-    "hex": 41,
+    "hex": 21,
     "fontSize": 4,
     "radius": 0,
     "role": 0
@@ -257,10 +263,16 @@
     "radius": 0,
     "role": 0
   },
+  "ui-world-route": {
+    "hex": 0,
+    "fontSize": 0,
+    "radius": 0,
+    "role": 0
+  },
   "ui-world-video": {
     "hex": 1,
     "fontSize": 1,
-    "radius": 1,
+    "radius": 0,
     "role": 0
   }
 }

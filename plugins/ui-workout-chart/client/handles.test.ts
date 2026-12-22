@@ -4,7 +4,10 @@ import type { WorkoutInterval } from '@ridrs/contracts';
 import { describe, expect, it } from 'vitest';
 import { draggedPower, draggedSeconds, handlesOf, powerOf } from './handles.ts';
 
-const step = (effort: WorkoutInterval['effort'], duration: WorkoutInterval['duration'] = { kind: 'time', seconds: 300 }): WorkoutInterval => ({
+const step = (
+  effort: WorkoutInterval['effort'],
+  duration: WorkoutInterval['duration'] = { kind: 'time', seconds: 300 },
+): WorkoutInterval => ({
   kind: 'interval',
   id: 'a',
   duration,
@@ -31,7 +34,10 @@ describe('handles', () => {
     expect(handlesOf(step({ kind: 'max-effort' }, { kind: 'open' }))).toEqual([]);
     expect(
       handlesOf(
-        step({ kind: 'target', primary: { unit: 'bpm', start: { low: 140, high: 140 } } }, { kind: 'distance', meters: 1000 }),
+        step(
+          { kind: 'target', primary: { unit: 'bpm', start: { low: 140, high: 140 } } },
+          { kind: 'distance', meters: 1000 },
+        ),
       ),
     ).toEqual([]);
   });

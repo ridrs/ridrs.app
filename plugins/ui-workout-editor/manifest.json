@@ -2,9 +2,7 @@
   "id": "ui-workout-editor",
   "name": "Workout Editor",
   "version": "0.1.0",
-  "types": [
-    "ui"
-  ],
+  "types": ["ui"],
   "provides": [],
   "requires": [],
   "entry": "index.ts",
@@ -16,9 +14,7 @@
         "export": "WorkoutEditor"
       }
     ],
-    "uses": [
-      "ui.workout-chart"
-    ],
+    "uses": ["ui.workout-chart"],
     "state": [
       "app.language",
       "athlete.profile",
@@ -27,10 +23,6 @@
       "training.calendar",
       "music.song"
     ],
-    "calls": [
-      "training.library.save",
-      "music.song-timing",
-      "music.song-fetch"
-    ]
+    "calls": ["training.library.save", "music.song-timing", "music.song-fetch"]
   }
 }

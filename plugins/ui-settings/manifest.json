@@ -2,15 +2,11 @@
   "id": "ui-settings",
   "name": "Settings",
   "version": "0.1.0",
-  "types": [
-    "ui"
-  ],
+  "types": ["ui"],
   "provides": [],
   "requires": [],
   "entry": "index.ts",
-  "persistence": [
-    "user"
-  ],
+  "persistence": ["user"],
   "state": {
     "owns": [
       "app.language",
@@ -24,12 +20,7 @@
       "hud.settings",
       "data.library-sources"
     ],
-    "watches": [
-      "athlete.profile",
-      "training.calendar",
-      "training.account",
-      "training.library"
-    ]
+    "watches": ["athlete.profile", "training.calendar", "training.account", "training.library"]
   },
   "services": {
     "provides": [
@@ -51,18 +42,12 @@
       {
         "id": "settings",
         "export": "SettingsScreen",
-        "extensionPoints": [
-          "settings/connection",
-          "settings/hud-preview"
-        ]
+        "extensionPoints": ["settings/connection", "settings/hud-preview"]
       },
       {
         "id": "settings-connections",
         "export": "SettingsConnectionsScreen",
-        "extensionPoints": [
-          "settings/connection",
-          "settings/hud-preview"
-        ]
+        "extensionPoints": ["settings/connection", "settings/hud-preview"]
       }
     ],
     "contributions": [

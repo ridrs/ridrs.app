@@ -6,6 +6,7 @@ import {
   metricCadenceCapability,
   metricHeartRateCapability,
   metricPowerCapability,
+  musicPositionEvent,
   physicsMotionCapability,
   physicsStateBatchEvent,
   physicsStateEvent,
@@ -18,7 +19,6 @@ import {
   workoutFinishedEvent,
   workoutHaltChangedEvent,
   workoutIntensityChangedEvent,
-  musicPositionEvent,
   workoutNextStepRequestedEvent,
   workoutStepChangedEvent,
 } from '@ridrs/contracts';
@@ -138,7 +138,7 @@ export default definePlugin({
     const riddenNow = (current: Ride): number =>
       current.ridden + (current.since === undefined ? 0 : ctx.clock.now() - current.since);
 
-    const valueOf = (reader: TemporalSeriesReader): number | undefined => {
+    const measuredValue = (reader: TemporalSeriesReader): number | undefined => {
       const read = reader.valueAt(ctx.clock.now());
       return read.status === 'available' ? read.value : undefined;
     };
@@ -146,12 +146,12 @@ export default definePlugin({
     /** Where the ride is now; the work grows by the measured power since the last look. */
     const progressOf = (current: Ride): Progress => {
       const ridden = riddenNow(current);
-      const watts = valueOf(readers.watts);
+      const watts = measuredValue(readers.watts);
       current.work += ((watts ?? 0) * (ridden - current.workAt)) / 1000;
       current.workAt = ridden;
       const values: Partial<Record<ConditionUnit, number>> = {};
       for (const unit of ['watts', 'bpm', 'rpm'] as const) {
-        const value = unit === 'watts' ? watts : valueOf(readers[unit]);
+        const value = unit === 'watts' ? watts : measuredValue(readers[unit]);
         if (value !== undefined) {
           values[unit] = value;
         }
@@ -180,7 +180,6 @@ export default definePlugin({
     const haltTarget = (current: Ride, progress: Progress): number | null =>
       current.run.withSong ? null : stepTarget(current, progress);
 
-
     const publishHalt = (current: Ride, view: HaltView): void => {
       const payload: WorkoutHaltChangedPayload = {
         state: view.state,
@@ -189,7 +188,10 @@ export default definePlugin({
       };
       const key = JSON.stringify(payload);
       // Nothing to say while the workout runs as it always did.
-      if (key === current.published || (current.published === undefined && key === '{"state":"running"}')) {
+      if (
+        key === current.published ||
+        (current.published === undefined && key === '{"state":"running"}')
+      ) {
         return;
       }
       current.published = key;
@@ -251,7 +253,8 @@ export default definePlugin({
       const now = ctx.clock.now();
       const target = ((ramp.steps[offset]?.watts ?? 0) * current.intensity) / 100;
       if (watts !== undefined) {
-        current.lowSince = watts < FTP_TEST.lowShare * target ? (current.lowSince ?? now) : undefined;
+        current.lowSince =
+          watts < FTP_TEST.lowShare * target ? (current.lowSince ?? now) : undefined;
       }
       if (!halting && (current.lowSince === undefined || now - current.lowSince < FTP_TEST.lowMs)) {
         return false;
@@ -373,7 +376,10 @@ export default definePlugin({
       const ridden = riddenNow(current);
       // At the next whole second, or at the end of a timed step if it comes first.
       const end = current.run.timeEnd;
-      const left = Math.min(TICK_MS - (ridden % TICK_MS), end !== undefined && end > ridden ? end - ridden : TICK_MS);
+      const left = Math.min(
+        TICK_MS - (ridden % TICK_MS),
+        end !== undefined && end > ridden ? end - ridden : TICK_MS,
+      );
       current.task = ctx.clock.scheduleAt(ctx.clock.now() + left, () => {
         current.task = undefined;
         const progress = progressOf(current);
@@ -411,7 +417,12 @@ export default definePlugin({
         workAt: paused ? 0 : ctx.clock.now() - from,
       };
       ride = current;
-      const progress: Progress = { ...progressOf(current), ridden: 0, distance: sessionDistance, work: 0 };
+      const progress: Progress = {
+        ...progressOf(current),
+        ridden: 0,
+        distance: sessionDistance,
+        work: 0,
+      };
       apply(current, run.begin(progress), progress, from);
       if (ride === current && !paused) {
         schedule(current);
@@ -520,7 +531,7 @@ export default definePlugin({
         // Back from the rider's pause, the rider stands: with power and cadence to tell when they
         // pedal again, the workout waits for that, as after a stop (ADR 0113).
         const known =
-          valueOf(readers.watts) !== undefined && valueOf(readers.rpm) !== undefined;
+          measuredValue(readers.watts) !== undefined && measuredValue(readers.rpm) !== undefined;
         if (known && haltTarget(current, progressOf(current)) !== null) {
           current.halt.resumed(ctx.clock.now());
           publishHalt(current, current.halt.peek());

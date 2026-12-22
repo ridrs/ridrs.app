@@ -21,7 +21,12 @@ export const en = {
   dataSource: 'Data source',
   dataConnections: 'Data & connections',
   sourceLocal: 'Local',
-  sourceStatus: { ready: 'Connected', offline: 'Offline', unavailable: 'Not connected', loading: 'Connecting…' } as Record<DataSourceStatus, string>,
+  sourceStatus: {
+    ready: 'Connected',
+    offline: 'Offline',
+    unavailable: 'Not connected',
+    loading: 'Connecting…',
+  } as Record<DataSourceStatus, string>,
   wattsPerKg: (ratio: string) => `${ratio} W/kg.`,
   readOnly: (source: string) => `${source} cannot be changed here.`,
   weightOnlyWritable: (source: string) => `Only weight can be changed on ${source}.`,
@@ -42,10 +47,12 @@ export const en = {
   powerZoneLabel: 'Power zone',
   heartRateZoneLabel: 'Heart rate zone',
   zonesNeedFtp: 'Power zones in watts need an FTP.',
-  zonesNeedLthr: 'Heart rate zones follow from a lactate threshold heart rate (LTHR) in the profile.',
+  zonesNeedLthr:
+    'Heart rate zones follow from a lactate threshold heart rate (LTHR) in the profile.',
   zonesInvalid: (kind: string, reason: string) => `${kind}: ${reason}`,
   zoneReasons: {
-    'Only the last zone is open': 'only the last zone is open, every other zone needs an upper bound.',
+    'Only the last zone is open':
+      'only the last zone is open, every other zone needs an upper bound.',
     'Upper bounds must rise': 'the upper bounds must rise.',
   } as Record<string, string>,
   zoneReasonFallback: 'the zones are not valid.',
@@ -66,11 +73,13 @@ export const en = {
   ftpWindow: 'New FTP from a ride',
   ftpWindowAbout:
     'A ride whose best power over this time gives a higher FTP than yours offers it as your new FTP. Applies from the next ride.',
-  ftpWindowFromProvider: (label: string, minutes: number) => `${label} sets ${minutes} min; it applies while it is your profile's source.`,
+  ftpWindowFromProvider: (label: string, minutes: number) =>
+    `${label} sets ${minutes} min; it applies while it is your profile's source.`,
   minutes: (minutes: number) => `${minutes} min`,
   ftpAbout: 'Functional threshold power. The power zones are shares of it.',
   weightAbout: 'Used for W/kg and for your speed on a climb.',
-  lthrAbout: 'The reference of the heart rate zones. Measure it in a test; ridrs never estimates it.',
+  lthrAbout:
+    'The reference of the heart rate zones. Measure it in a test; ridrs never estimates it.',
   maxHeartRateAbout: 'Measured on the bike. It changes no zones.',
   zoneModel: 'Zone model',
   zonesUnit: 'zones',
@@ -98,16 +107,20 @@ export const en = {
   scale: (kind: string) => `${kind} on one scale`,
   zoneList: 'Zones',
   whenSaved: 'When you save',
-  impactFtp: (model: string) => `Power zones (${model}) keep their % FTP; their watts follow the new FTP.`,
-  impactLthrOriginal: (model: string) => `Heart rate zones (${model}) are calculated again from the new LTHR.`,
-  impactLthrKept: (model: string) => `Heart rate zones (${model}) keep their % of the LTHR and move with it.`,
+  impactFtp: (model: string) =>
+    `Power zones (${model}) keep their % FTP; their watts follow the new FTP.`,
+  impactLthrOriginal: (model: string) =>
+    `Heart rate zones (${model}) are calculated again from the new LTHR.`,
+  impactLthrKept: (model: string) =>
+    `Heart rate zones (${model}) keep their % of the LTHR and move with it.`,
   impactLthrKeptBy: (source: string) => `The heart rate zones stay as ${source} keeps them.`,
   impactMaxHeartRate: 'The maximum heart rate changes no zones.',
   impactNone: 'Nothing changed yet.',
   weightAndHeartRate: 'Weight and heart rate',
   impactLthrDerived: 'The heart rate zones follow from the LTHR (Joe Friel Classic).',
   inRide: 'In the ride',
-  zoneShare: (kind: string, n: number, reference: string) => `${kind} ${n} upper bound in % ${reference}`,
+  zoneShare: (kind: string, n: number, reference: string) =>
+    `${kind} ${n} upper bound in % ${reference}`,
   columnZone: 'Zone',
   columnName: 'Name',
   columnRange: 'Range',
@@ -115,8 +128,10 @@ export const en = {
   columnShare: (reference: string) => `% ${reference}`,
   openEnd: 'open',
   previewHint: 'Focus or point at a zone: the needle shows where it lies on the dial.',
-  powerZonesIntro: 'Type where each zone ends, in watts or as a share of the FTP, or drag a handle on the bar.',
-  heartRateZonesIntro: 'Type where each zone ends, in bpm or as a share of the LTHR, or drag a handle on the bar.',
+  powerZonesIntro:
+    'Type where each zone ends, in watts or as a share of the FTP, or drag a handle on the bar.',
+  heartRateZonesIntro:
+    'Type where each zone ends, in bpm or as a share of the LTHR, or drag a handle on the bar.',
   notConfigured: 'not configured',
 };
 

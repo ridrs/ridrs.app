@@ -40,23 +40,29 @@ export const de: Messages = {
   lowerCog: 'Ritzel verkleinern',
   raiseCog: 'Ritzel vergrößern',
   manual: {
-    paddles: 'Der rechte Hebel schaltet hinten schwerer, der linke leichter; beide zusammen wechseln das Kettenblatt.',
+    paddles:
+      'Der rechte Hebel schaltet hinten schwerer, der linke leichter; beide zusammen wechseln das Kettenblatt.',
     paddlesOneRing: 'Der rechte Hebel schaltet schwerer, der linke leichter.',
     oneRing: 'Beide Schalthebel schalten hinten.',
   },
   modes: {
-    manual: { label: 'Manuell', about: 'Der linke Schalthebel bewegt den Umwerfer, der rechte das Schaltwerk.' },
+    manual: {
+      label: 'Manuell',
+      about: 'Der linke Schalthebel bewegt den Umwerfer, der rechte das Schaltwerk.',
+    },
     'semi-synchro': {
       label: 'Semi-Synchro',
       about: 'Du schaltest vorne; hinten schaltet es von selbst zwei Ritzel in die Gegenrichtung.',
     },
     'full-synchro': {
       label: 'Full-Synchro',
-      about: 'Du schaltest nur mit dem rechten Hebel; vorne wechselt es an den Schaltpunkten von selbst.',
+      about:
+        'Du schaltest nur mit dem rechten Hebel; vorne wechselt es an den Schaltpunkten von selbst.',
     },
     compensating: {
       label: 'Ausgleichend',
-      about: 'Beide Hebel wechseln das Kettenblatt; hinten schaltet es von selbst in die Gegenrichtung.',
+      about:
+        'Beide Hebel wechseln das Kettenblatt; hinten schaltet es von selbst in die Gegenrichtung.',
     },
     sequential: {
       label: 'Sequenziell',
@@ -74,10 +80,12 @@ export const de: Messages = {
     climbing: {
       heading: 'Klettern',
       ends: ['Moderat', 'Steil'] as readonly [string, string],
-      detail: (rpm: string, wkg: string) => `Steilste Steigung bei deiner FTP und ${rpm} U/min, ${wkg} W/kg.`,
+      detail: (rpm: string, wkg: string) =>
+        `Steilste Steigung bei deiner FTP und ${rpm} U/min, ${wkg} W/kg.`,
       bands: {
         low: 'Für moderate Anstiege; an steilen Rampen fällt deine Trittfrequenz unter 70 U/min.',
-        middle: 'Für die meisten Anstiege bequem; nur die steilsten Rampen bremsen deine Trittfrequenz.',
+        middle:
+          'Für die meisten Anstiege bequem; nur die steilsten Rampen bremsen deine Trittfrequenz.',
         high: 'Leicht genug für steile Anstiege bei gleichmäßiger Trittfrequenz.',
       },
     },
@@ -106,7 +114,8 @@ export const de: Messages = {
     steps: {
       heading: 'Gangsprünge',
       ends: ['Groß', 'Fein'] as readonly [string, string],
-      detail: (largest: string) => `Median der Sprünge; größter ${largest}. Doppelte Gänge zählen einmal; der Schaltmodus ändert nichts.`,
+      detail: (largest: string) =>
+        `Median der Sprünge; größter ${largest}. Doppelte Gänge zählen einmal; der Schaltmodus ändert nichts.`,
       single: 'Ein Gang: nichts zu schalten.',
       bands: {
         low: 'Große Sprünge: deine Trittfrequenz ändert sich bei jedem Schalten spürbar.',

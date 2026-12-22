@@ -16,7 +16,12 @@ let next = 0;
  * Calls `command` with a new caller id and a channel for the lines; aborting `signal` ends the
  * program through `process_cancel`.
  */
-async function call<T>(command: string, args: Record<string, unknown>, onLine?: OnLine, signal?: AbortSignal): Promise<T> {
+async function call<T>(
+  command: string,
+  args: Record<string, unknown>,
+  onLine?: OnLine,
+  signal?: AbortSignal,
+): Promise<T> {
   signal?.throwIfAborted();
   next += 1;
   const id = `process-${page}-${next}`;
@@ -39,7 +44,12 @@ async function call<T>(command: string, args: Record<string, unknown>, onLine?: 
  */
 const run: ProcessRun = {
   async run({ program, args, key }, onLine, signal) {
-    const code = await call<number>('process_run', { program, args: [...args], key: key ?? null }, onLine, signal);
+    const code = await call<number>(
+      'process_run',
+      { program, args: [...args], key: key ?? null },
+      onLine,
+      signal,
+    );
     return { code };
   },
   async attach(key, onLine, signal) {

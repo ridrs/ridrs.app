@@ -186,7 +186,11 @@ export function stepFreewheel(
     };
   }
   const gain =
-    params.power === 'ignore' ? caught : params.power === 'and' ? caught && pushing : caught || pushing;
+    params.power === 'ignore'
+      ? caught
+      : params.power === 'and'
+        ? caught && pushing
+        : caught || pushing;
   if (gain) {
     return { ...previous, state: 'engaged', load: Math.min(1, dt / params.rampSeconds), power };
   }
@@ -251,11 +255,7 @@ export function advanceWithFreewheel(
   params: FreewheelParams,
   constants: Pick<
     FreewheelDefaults,
-    | 'wheelCircumference'
-    | 'minimumCadence'
-    | 'dropoutPower'
-    | 'dropoutCadence'
-    | 'ratioHold'
+    'wheelCircumference' | 'minimumCadence' | 'dropoutPower' | 'dropoutCadence' | 'ratioHold'
   >,
   memory: FreewheelState,
   input: VirtualStepInput,
@@ -291,7 +291,8 @@ export function advanceWithFreewheel(
     cadence: pedalling ? input.cadence : memory.cadence,
     stopped: pedalling
       ? false
-      : memory.stopped || (input.cadence !== undefined && input.riderPower < constants.dropoutPower),
+      : memory.stopped ||
+        (input.cadence !== undefined && input.riderPower < constants.dropoutPower),
     ratio: input.ratio,
     hold,
     heldRatio,
@@ -327,7 +328,13 @@ export function advanceWithFreewheel(
   });
   let { speed, distance, acceleration } = stepped;
   if (!freewheeling && cadence !== undefined && cadence > minimumCadence) {
-    const aligned = alignSpeed(speed, pedals, params.alignmentGain, input.dt, params.alignmentDeadband);
+    const aligned = alignSpeed(
+      speed,
+      pedals,
+      params.alignmentGain,
+      input.dt,
+      params.alignmentDeadband,
+    );
     if (aligned !== speed) {
       speed = aligned;
       distance = input.distance + speed * input.dt;
@@ -349,6 +356,10 @@ export function advanceWithFreewheel(
  * The freewheel ramping out when the option is switched off during a ride: the load comes back
  * over the ramp instead of jumping; the speed is the plain integrator's.
  */
-export function rampOut(params: FreewheelParams, memory: FreewheelState, dt: number): FreewheelState {
+export function rampOut(
+  params: FreewheelParams,
+  memory: FreewheelState,
+  dt: number,
+): FreewheelState {
   return { ...memory, state: 'engaged', load: Math.min(1, memory.load + dt / params.rampSeconds) };
 }

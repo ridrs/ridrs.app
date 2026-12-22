@@ -36,25 +36,39 @@ export default definePlugin({
           (ctx.state.get(trainingLibraryState, LIBRARY)?.data?.workouts ?? []).map((entry) => ({
             id: entry.id,
             name: entry.name,
-            ...(entry.workout?.source.originalHash ? { originalHash: entry.workout.source.originalHash } : {}),
+            ...(entry.workout?.source.originalHash
+              ? { originalHash: entry.workout.source.originalHash }
+              : {}),
           })),
         preview: (key, file) => ctx.services.call(routeImportPreviewService, { key, file }),
         importRoute: async (key, file, move) => {
           await ctx.services.call(routeImportService, { key, file, ...(move ? { move } : {}) });
         },
         saveWorkout: async (workout, original) => {
-          const answer = await ctx.services.call(trainingLibrarySaveService, { key: LIBRARY, workout, original });
-          if (!answer.ok) ctx.logger.warn({ workout: workout.id, reason: answer.reason }, 'file-drop: the library refused a workout');
+          const answer = await ctx.services.call(trainingLibrarySaveService, {
+            key: LIBRARY,
+            workout,
+            original,
+          });
+          if (!answer.ok)
+            ctx.logger.warn(
+              { workout: workout.id, reason: answer.reason },
+              'file-drop: the library refused a workout',
+            );
           return answer.ok;
         },
         previewPlugin: (file) => ctx.services.call(pluginsPreviewService, { file }),
         installPlugin: async (file, move) => {
           await ctx.services.call(pluginsInstallService, { file, ...(move ? { move } : {}) });
         },
-        warn: (message) => ctx.logger.warn({ message }, 'file-drop: a dragged file could not be added'),
+        warn: (message) =>
+          ctx.logger.warn({ message }, 'file-drop: a dragged file could not be added'),
         now: () => importTime(ctx.clock.now()),
       },
-      (state) => (state ? ctx.state.set(fileDropState, FILE_DROP_KEY, state) : ctx.state.remove(fileDropState, FILE_DROP_KEY)),
+      (state) =>
+        state
+          ? ctx.state.set(fileDropState, FILE_DROP_KEY, state)
+          : ctx.state.remove(fileDropState, FILE_DROP_KEY),
     );
     ctx.services.provide(fileDropImportService, async ({ move }) => {
       await drops.import(move === true);

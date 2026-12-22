@@ -51,7 +51,10 @@ export class TerrainPublisher {
     if (this.ride === undefined || shown.status !== 'available' || shown.sessionId !== this.ride) {
       return;
     }
-    if (!this.current || remainingAhead(this.current, shown.distance) < TERRAIN_WINDOW.republishBelow) {
+    if (
+      !this.current ||
+      remainingAhead(this.current, shown.distance) < TERRAIN_WINDOW.republishBelow
+    ) {
       this.send(terrainWindow(this.model, shown.distance));
     }
   }

@@ -11,7 +11,11 @@ import { definePlugin, musicPositionEvent, uiMusicObservedEvent } from '@ridrs/c
 export default definePlugin({
   start(ctx) {
     ctx.events.subscribe(uiMusicObservedEvent, ({ payload }) => {
-      ctx.inputs.accept(musicPositionEvent, { videoId: payload.videoId, seconds: payload.seconds, at: payload.at });
+      ctx.inputs.accept(musicPositionEvent, {
+        videoId: payload.videoId,
+        seconds: payload.seconds,
+        at: payload.at,
+      });
     });
   },
 });

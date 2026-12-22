@@ -51,7 +51,8 @@ export function startingAnswers(
   fixed: RideBriefing | undefined,
 ): { readonly answers: Answers; readonly fixed: Fixed } {
   const remembered = last?.workout !== undefined;
-  const world = fixed?.world !== undefined ? fixed.world : remembered ? (last?.world ?? null) : undefined;
+  const world =
+    fixed?.world !== undefined ? fixed.world : remembered ? (last?.world ?? null) : undefined;
   const workout = fixed?.workout ?? (remembered ? last?.workout : undefined);
   return {
     answers: { world, workout },
@@ -101,7 +102,9 @@ export function findWorkout(
   if (!pick || pick.kind === 'none') return { state: 'none' };
   if (pick.kind === 'recorded') return { state: 'found', ride: { workout: pick.workout } };
   if (pick.kind === 'library') {
-    const entry = libraries.get(pick.from)?.data?.workouts.find((each) => each.id === pick.workoutId);
+    const entry = libraries
+      .get(pick.from)
+      ?.data?.workouts.find((each) => each.id === pick.workoutId);
     if (!entry) return { state: 'missing' };
     // A template's length goes with the pick while it is one of its choices (ADR 0174).
     const durationSeconds = lengthWithin(entry.template, pick.durationSeconds);
@@ -121,14 +124,16 @@ export function findWorkout(
   const entry = calendars.get(pick.from)?.data?.workouts.find((each) => each.id === pick.id);
   if (!entry) return { state: 'missing' };
   const origin = entry.library
-    ? libraries.get(entry.library.from)?.data?.workouts.find((each) => each.id === entry.library?.workoutId)?.workout
+    ? libraries
+        .get(entry.library.from)
+        ?.data?.workouts.find((each) => each.id === entry.library?.workoutId)?.workout
     : undefined;
   return {
     state: 'found',
     ride: {
       workout: {
         ...fromEntry(entry),
-        ...(entry.description ?? origin?.description
+        ...((entry.description ?? origin?.description)
           ? { description: (entry.description ?? origin?.description) as string }
           : {}),
         ...(origin?.author ? { author: origin.author } : {}),
@@ -170,7 +175,11 @@ export function workoutOptions(
     .flatMap(([from, calendar]) =>
       (calendar.data?.workouts ?? [])
         .filter((entry) => entry.date >= today && entry.steps.length > 0)
-        .map((entry) => ({ pick: { kind: 'planned', from, id: entry.id } as const, name: entry.name, date: entry.date })),
+        .map((entry) => ({
+          pick: { kind: 'planned', from, id: entry.id } as const,
+          name: entry.name,
+          date: entry.date,
+        })),
     )
     .sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name));
   const library = [...libraries.entries()]
@@ -206,7 +215,9 @@ export function rememberedChoice(
           from: library.from,
           workoutId: library.workoutId,
           // The length goes with the workout it was chosen for (ADR 0174).
-          ...(found.state === 'found' && found.ride.planned === undefined && library.durationSeconds !== undefined
+          ...(found.state === 'found' &&
+          found.ride.planned === undefined &&
+          library.durationSeconds !== undefined
             ? { durationSeconds: library.durationSeconds }
             : {}),
         }
@@ -245,7 +256,9 @@ export type Refusal = 'no-ftp' | 'no-power-zones';
 export function resolveForRide(
   ride: RideWorkout,
   athlete: WorkoutAthlete,
-): { readonly ok: true; readonly ride: RideWorkout } | { readonly ok: false; readonly refusal: Refusal } {
+):
+  | { readonly ok: true; readonly ride: RideWorkout }
+  | { readonly ok: false; readonly refusal: Refusal } {
   const { workout, issues } = resolveWorkout(ride.workout, athlete);
   for (const code of ['no-ftp', 'no-power-zones'] as const) {
     if (issues.some((issue) => issue.code === code)) return { ok: false, refusal: code };
@@ -263,7 +276,8 @@ const ASCENT_PER_KM = 25;
 const ROUTE_STEPS = [40, 100, 250] as const;
 const LOAD_STEPS = [50, 100, 150] as const;
 
-const rate = (value: number, steps: readonly number[]) => DIFFICULTIES[steps.filter((from) => value >= from).length];
+const rate = (value: number, steps: readonly number[]) =>
+  DIFFICULTIES[steps.filter((from) => value >= from).length];
 
 /**
  * How hard the ride is. A workout sets the effort whatever the route, so its training load decides;
@@ -274,7 +288,8 @@ export function difficultyOf(
   route: Pick<RouteOffer, 'distance' | 'ascent' | 'tags'> | undefined,
   workout: { readonly trainingLoad?: number | undefined } | undefined,
 ): Difficulty | undefined {
-  if (workout) return workout.trainingLoad === undefined ? undefined : rate(workout.trainingLoad, LOAD_STEPS);
+  if (workout)
+    return workout.trainingLoad === undefined ? undefined : rate(workout.trainingLoad, LOAD_STEPS);
   if (!route) return undefined;
   const level = route.tags.level?.toLowerCase();
   return (

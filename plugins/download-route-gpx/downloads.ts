@@ -104,7 +104,12 @@ async function sha256Of(bytes: Uint8Array): Promise<string> {
  * maps them onto the videos' time).
  */
 export function segmentsFile(route: GpxRoute): Uint8Array {
-  const body = { format: 'ridrs-route-segments', version: 1, route: route.id, segments: route.segments };
+  const body = {
+    format: 'ridrs-route-segments',
+    version: 1,
+    route: route.id,
+    segments: route.segments,
+  };
   return new TextEncoder().encode(`${JSON.stringify(body, null, 2)}\n`);
 }
 
@@ -149,15 +154,18 @@ export class GpxDownloads implements RouteDownloads {
 
   /** The source's routes; finds those new to it on the device, and gives them the source's current stretches. */
   async setRoutes(list: readonly RouteDownload[]): Promise<void> {
-    const next = new Map(list.flatMap((route) => {
-      const gpx = toGpxRoute(route);
-      return gpx ? [[gpx.id, gpx] as const] : [];
-    }));
+    const next = new Map(
+      list.flatMap((route) => {
+        const gpx = toGpxRoute(route);
+        return gpx ? [[gpx.id, gpx] as const] : [];
+      }),
+    );
     const known = this.routes;
     this.routes = next;
     const { media } = this.services;
     for (const route of next.values()) {
-      if (known.has(route.id) || this.states.get(route.id)?.state === 'fetching' || !media) continue;
+      if (known.has(route.id) || this.states.get(route.id)?.state === 'fetching' || !media)
+        continue;
       const folder = folderOf(route.id);
       const there = await media.exists(`${folder}/${GPX_FILE}`).catch(() => false);
       if (!there) continue;
@@ -180,7 +188,8 @@ export class GpxDownloads implements RouteDownloads {
 
   refusal(id: string, option?: string): string | undefined {
     if (!this.routes.has(id)) return `There is no route "${id}"`;
-    if (option !== undefined && option !== GPX) return `There is no quality "${option}" of this route`;
+    if (option !== undefined && option !== GPX)
+      return `There is no quality "${option}" of this route`;
     const { media, fetch } = this.services;
     if (!media || !fetch) return 'This app cannot download routes yet';
     return undefined;

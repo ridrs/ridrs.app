@@ -19,12 +19,13 @@ import {
 import { createPhysicsPresentation, PRESENTATION_DEFAULTS } from '@ridrs/presentation';
 import { WorldPublisher } from '@ridrs/ride';
 import type { UiContext } from '@ridrs/ui-sdk';
-import { createRouteOverlay, type RouteSurface } from './route-overlay.ts';
 import { GodotLink } from './godot-view.ts';
 import { RoadWindowLink } from './road-window.ts';
-import { routeFrame, type RiddenRoute } from './route-frame.ts';
-import { createVideoOutput } from './route-video-output.ts';
+import { type RiddenRoute, routeFrame } from './route-frame.ts';
 import { bindRoadWindow, gapInput } from './route-inputs.ts';
+import { createRouteOverlay, type RouteSurface } from './route-overlay.ts';
+import { createVideoOutput } from './route-video-output.ts';
+
 /** The page clock as the host has it: epoch ms (`@ridrs/core`'s clock), as for the video world. */
 const hostNow = () => performance.timeOrigin + performance.now();
 
@@ -72,7 +73,9 @@ export function startRouteSession(ctx: UiContext, route: RiddenRoute, surface: R
     route,
     (error) => ctx.logger.warn(`The road window of "${route.id}" failed`, error),
   );
-  const stopRoadWindow = ctx.state.watch(roadWindowState, ({ entries }) => roadWindow.view(entries.get('window')));
+  const stopRoadWindow = ctx.state.watch(roadWindowState, ({ entries }) =>
+    roadWindow.view(entries.get('window')),
+  );
 
   const unbind = bindRoadWindow(roadWindow);
   const video = createVideoOutput(ctx, route, area, videoCanvas, setNative);
@@ -116,8 +119,10 @@ export function startRouteSession(ctx: UiContext, route: RiddenRoute, surface: R
   subscriptions.push(stopWatching);
   // A ride that switched to this route mid-ride starts it at the distance it had (ADR 0108).
   const initial = presentation.at(Number.MAX_SAFE_INTEGER);
-  const odometer = initial.status === 'available' && initial.sessionId === session ? initial.distance : 0;
-  if (!jump) startDistance = route.clock ? (edition?.road?.joinedAt ?? 0) - (edition?.entry ?? 0) : odometer;
+  const odometer =
+    initial.status === 'available' && initial.sessionId === session ? initial.distance : 0;
+  if (!jump)
+    startDistance = route.clock ? (edition?.road?.joinedAt ?? 0) - (edition?.entry ?? 0) : odometer;
   publisher.mount(startDistance, odometer);
   // Before any subscription: the bridge hands a new subscriber the latest batch at once.
   let shownDistance = Number.NaN;

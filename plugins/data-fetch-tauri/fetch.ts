@@ -21,9 +21,10 @@ export function createTauriFetch(): DataFetch {
 function transfer(existing?: string): DataFetch['fetch'] {
   return async (job, onProgress, signal) => {
     signal?.throwIfAborted();
-    const identity = existing === undefined
-      ? { job: `fetch-${crypto.randomUUID()}` }
-      : { job: existing, listener: crypto.randomUUID() };
+    const identity =
+      existing === undefined
+        ? { job: `fetch-${crypto.randomUUID()}` }
+        : { job: existing, listener: crypto.randomUUID() };
     const progress = new Channel<{ received: number; size: number | null }>();
     progress.onmessage = ({ received, size }) =>
       onProgress?.({ received, size: size ?? undefined } satisfies DataFetchProgress);

@@ -105,7 +105,11 @@ export function plannedDays(
   const days = new Set<string>();
   for (const calendar of calendars.values()) {
     for (const entry of calendar.data?.workouts ?? ([] as readonly PlannedWorkout[])) {
-      if (entry.library?.from === from && entry.library.workoutId === workoutId && entry.date >= today) {
+      if (
+        entry.library?.from === from &&
+        entry.library.workoutId === workoutId &&
+        entry.date >= today
+      ) {
         days.add(entry.date);
       }
     }

@@ -4,10 +4,16 @@ import type { Workout, WorkoutStep } from '@ridrs/contracts';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { cachedLayout, Chart, type ChartInput } from './chart.tsx';
+import { Chart, type ChartInput, cachedLayout } from './chart.tsx';
 import { messages } from './i18n/index.ts';
 
-const percent = (id: string, seconds: number, low: number, high = low, end?: number): WorkoutStep => ({
+const percent = (
+  id: string,
+  seconds: number,
+  low: number,
+  high = low,
+  end?: number,
+): WorkoutStep => ({
   kind: 'interval',
   id,
   duration: { kind: 'time', seconds },
@@ -41,7 +47,9 @@ const sweetSpot: Workout = {
 };
 
 const html = (input: ChartInput, language: 'en' | 'de' = 'en') =>
-  renderToStaticMarkup(createElement(Chart, { input, text: messages[language], onStepFocused: () => {} }));
+  renderToStaticMarkup(
+    createElement(Chart, { input, text: messages[language], onStepFocused: () => {} }),
+  );
 
 describe('the micro chart', () => {
   const markup = html({ workout: sweetSpot, athlete: { ftp: 250 }, variant: 'micro' });
@@ -58,11 +66,23 @@ describe('the micro chart', () => {
   });
 
   it('leaves free riding and unresolved watts neutral even in a coloured preview', () => {
-    const workout: Workout = { ...sweetSpot, steps: [
-      { kind: 'interval', id: 'w', duration: { kind: 'time', seconds: 120 },
-        effort: { kind: 'target', primary: { unit: 'watts', start: { low: 230, high: 230 } } } },
-      { kind: 'interval', id: 'f', duration: { kind: 'time', seconds: 60 }, effort: { kind: 'free' } },
-    ] };
+    const workout: Workout = {
+      ...sweetSpot,
+      steps: [
+        {
+          kind: 'interval',
+          id: 'w',
+          duration: { kind: 'time', seconds: 120 },
+          effort: { kind: 'target', primary: { unit: 'watts', start: { low: 230, high: 230 } } },
+        },
+        {
+          kind: 'interval',
+          id: 'f',
+          duration: { kind: 'time', seconds: 60 },
+          effort: { kind: 'free' },
+        },
+      ],
+    };
     const input = { workout, variant: 'micro', intensityColours: true } as const;
     expect(html(input).match(/var\(--wc-neutral\)/g)).toHaveLength(2);
     const resolved = html({ ...input, athlete: { ftp: 200 } });
@@ -111,9 +131,18 @@ describe('the mini chart', () => {
   it('hatches a free ride', () => {
     const free: Workout = {
       ...sweetSpot,
-      steps: [{ kind: 'interval', id: 'f', duration: { kind: 'time', seconds: 600 }, effort: { kind: 'free' } }],
+      steps: [
+        {
+          kind: 'interval',
+          id: 'f',
+          duration: { kind: 'time', seconds: 600 },
+          effort: { kind: 'free' },
+        },
+      ],
     };
-    expect(html({ workout: free, athlete: { ftp: 250 }, variant: 'mini' })).toContain('data-marker="free"');
+    expect(html({ workout: free, athlete: { ftp: 250 }, variant: 'mini' })).toContain(
+      'data-marker="free"',
+    );
   });
 });
 

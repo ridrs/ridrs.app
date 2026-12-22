@@ -2,9 +2,7 @@
   "id": "ui-workout-chart",
   "name": "Workout Chart",
   "version": "0.1.0",
-  "types": [
-    "ui"
-  ],
+  "types": ["ui"],
   "provides": [],
   "requires": [],
   "entry": "index.ts",
@@ -20,8 +18,6 @@
       "subscribe": [],
       "publish": []
     },
-    "state": [
-      "app.language"
-    ]
+    "state": ["app.language"]
   }
 }

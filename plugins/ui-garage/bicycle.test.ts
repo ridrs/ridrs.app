@@ -17,7 +17,8 @@ import {
   withEditedDrivetrain,
 } from './bicycle.ts';
 
-const ascending = (teeth: readonly number[]) => teeth.every((t, i) => i === 0 || t > (teeth[i - 1] ?? 0));
+const ascending = (teeth: readonly number[]) =>
+  teeth.every((t, i) => i === 0 || t > (teeth[i - 1] ?? 0));
 
 describe('the specification files (brief 19)', () => {
   it('have unique ids', () => {
@@ -56,9 +57,9 @@ describe('the specification files (brief 19)', () => {
               });
               expect(bicycle.drivetrain.chainrings).toEqual(chainrings.teeth);
               expect(bicycle.drivetrain.sprockets).toEqual(cassette.teeth);
-              expect('mode' in bicycle.drivetrain.shifting ? bicycle.drivetrain.shifting.mode : 'manual').toBe(
-                shiftMode,
-              );
+              expect(
+                'mode' in bicycle.drivetrain.shifting ? bicycle.drivetrain.shifting.mode : 'manual',
+              ).toBe(shiftMode);
             }
           }
         }
@@ -71,20 +72,24 @@ describe('a single-speed', () => {
   const single = { ...DEFAULT_BICYCLE, groupset: 'single-speed' };
 
   it('takes the teeth the rider sets within its range, else its default', () => {
-    expect(resolveBicycle({ ...single, chainrings: '44', cassette: '15' }).drivetrain).toMatchObject({
+    expect(
+      resolveBicycle({ ...single, chainrings: '44', cassette: '15' }).drivetrain,
+    ).toMatchObject({
       chainrings: [44],
       sprockets: [15],
       startGear: { front: 1, rear: 1 },
     });
-    expect(resolveBicycle({ ...single, chainrings: '70', cassette: 'x' }).drivetrain).toMatchObject({
-      chainrings: [48],
-      sprockets: [17],
-    });
+    expect(resolveBicycle({ ...single, chainrings: '70', cassette: 'x' }).drivetrain).toMatchObject(
+      {
+        chainrings: [48],
+        sprockets: [17],
+      },
+    );
   });
 });
 
 describe('SRAM AXS sequential', () => {
-  it('runs the small chainring below the large chainring\'s second cog, then the large one', () => {
+  it("runs the small chainring below the large chainring's second cog, then the large one", () => {
     const { shifting } = resolveBicycle({
       ...DEFAULT_BICYCLE,
       groupset: 'sram-axs-2x12',
@@ -102,18 +107,33 @@ describe('SRAM AXS sequential', () => {
 describe('choosing a drivetrain (brief 19, G8)', () => {
   it('offers the makes and their groupsets in the order of the files', () => {
     expect(MAKES).toEqual(['Shimano', 'SRAM', 'Campagnolo', 'Single-speed']);
-    expect(groupsetsOf('SRAM').map(groupsetName)).toEqual(['AXS 2 × 12', 'XPLR AXS 1 × 13', 'Eagle AXS 1 × 12']);
+    expect(groupsetsOf('SRAM').map(groupsetName)).toEqual([
+      'AXS 2 × 12',
+      'XPLR AXS 1 × 13',
+      'Eagle AXS 1 × 12',
+    ]);
   });
 
   it('moves the start gear to the gear of the nearest ratio, the first one on a tie', () => {
     // 34 × 17 is 2.00; SRAM 48-35 / 10-33 has 48 × 24, exactly 2.00.
     const sram = withDrivetrain(DEFAULT_BICYCLE, { groupset: 'sram-axs-2x12' });
-    expect(sram).toMatchObject({ chainrings: '48-35', cassette: '10-33', startGear: { front: 2, rear: 3 } });
+    expect(sram).toMatchObject({
+      chainrings: '48-35',
+      cassette: '10-33',
+      startGear: { front: 2, rear: 3 },
+    });
     // 48 × 24 = 2.00 on a single-speed of 28-60 × 11-24 stays the default 48 × 17 (one gear).
     const single = withDrivetrain(sram, { groupset: 'single-speed' });
-    expect(single).toMatchObject({ chainrings: '48', cassette: '17', startGear: { front: 1, rear: 1 } });
+    expect(single).toMatchObject({
+      chainrings: '48',
+      cassette: '17',
+      startGear: { front: 1, rear: 1 },
+    });
     // Back to the Di2: 48 × 17 = 2.82 is nearest to 50 × 17 (2.94) … or 34 × 12 (2.83).
-    expect(withDrivetrain(single, { groupset: 'shimano-di2-2x12' }).startGear).toEqual({ front: 1, rear: 11 });
+    expect(withDrivetrain(single, { groupset: 'shimano-di2-2x12' }).startGear).toEqual({
+      front: 1,
+      rear: 11,
+    });
   });
 
   it('keeps a shifting mode the new groupset has and makes another one manual', () => {
@@ -123,7 +143,14 @@ describe('choosing a drivetrain (brief 19, G8)', () => {
   });
 
   it('counts the distinct ratios and gives the easiest and the hardest', () => {
-    expect(gearRange({ ...DEFAULT_BICYCLE, groupset: 'sram-xplr-axs-1x13', chainrings: '38', cassette: '10-46' })).toEqual({
+    expect(
+      gearRange({
+        ...DEFAULT_BICYCLE,
+        groupset: 'sram-xplr-axs-1x13',
+        chainrings: '38',
+        cassette: '10-46',
+      }),
+    ).toEqual({
       count: 13,
       easiest: 38 / 46,
       hardest: 3.8,
@@ -159,12 +186,20 @@ describe('the drivetrain editor (ADR 0127)', () => {
     const modeOnly = withEditedDrivetrain(kept, { ...DEFAULT_BICYCLE, shiftMode: 'semi-synchro' });
     expect(modeOnly).toEqual({ ...kept, shiftMode: 'semi-synchro' });
     const other = withEditedDrivetrain(kept, { ...axs, mass: 5 });
-    expect(other).toEqual({ ...kept, groupset: 'sram-axs-2x12', chainrings: '48-35', cassette: '10-33', shiftMode: 'sequential', startGear: axs.startGear });
+    expect(other).toEqual({
+      ...kept,
+      groupset: 'sram-axs-2x12',
+      chainrings: '48-35',
+      cassette: '10-33',
+      shiftMode: 'sequential',
+      startGear: axs.startGear,
+    });
   });
 });
 
 describe('holding a shift button (stage 5)', () => {
-  const resolved = (groupset: string) => resolveBicycle({ ...DEFAULT_BICYCLE, groupset }).drivetrain;
+  const resolved = (groupset: string) =>
+    resolveBicycle({ ...DEFAULT_BICYCLE, groupset }).drivetrain;
 
   it('hands every shifting groupset its multi-shift, and a single-speed none', () => {
     for (const spec of SPECIFICATIONS) {
@@ -180,6 +215,9 @@ describe('holding a shift button (stage 5)', () => {
       maximum: { harder: null, easier: null },
     });
     expect(resolved('sram-axs-2x12').shifting).toMatchObject({ paddleWindow: 75 });
-    expect(resolved('shimano-di2-2x12').multiShift).toMatchObject({ startDelay: 500, interval: 300 });
+    expect(resolved('shimano-di2-2x12').multiShift).toMatchObject({
+      startDelay: 500,
+      interval: 300,
+    });
   });
 });
