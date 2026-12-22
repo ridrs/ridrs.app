@@ -13,6 +13,7 @@ Checks with real hardware that the automated tests cannot cover: a real trainer,
 - [Ride guidance](ride-guidance.md)
 - [Climbs and Descents](climbs-and-descents.md)
 - [Smooth Rendering](smooth-rendering.md)
+- [Package downloads after a reload on Mac](package-download-reload.md)
 - [Route Videos on the Native Layer](route-videos-on-the-native-layer.md)
 - [A Smooth Road Along a GPX Route](smooth-gpx-road.md)
 - [The Road Window Beside the Video](road-window.md)

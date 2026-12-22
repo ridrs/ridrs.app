@@ -124,6 +124,7 @@ class IpcBridgeSocket implements BridgeSocket {
 
   /** One event of the Rust socket: `tag | body`. */
   receive(message: ArrayBuffer | number[]): void {
+    if (this.closed) return;
     const bytes = message instanceof ArrayBuffer ? new Uint8Array(message) : Uint8Array.from(message);
     const body = bytes.subarray(1);
     if (bytes[0] === TAG_TEXT) {

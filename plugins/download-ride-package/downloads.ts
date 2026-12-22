@@ -79,7 +79,7 @@ export class VideoDownloads {
   async connect(services: DownloadServices): Promise<void> {
     this.services = services;
     this.connected = true;
-    for (const route of this.routes) await this.findOnDevice(route);
+    await this.discover(this.routes);
   }
 
   /**
@@ -90,8 +90,20 @@ export class VideoDownloads {
     const known = new Set(this.routes.map((route) => route.id));
     this.routes = routes;
     if (!this.connected) return;
+    await this.discover(routes.filter((route) => !known.has(route.id)));
+  }
+
+  private async discover(routes: readonly Downloadable[]): Promise<void> {
+    if (!routes.length) return;
+    const active = await this.services.fetch?.active?.().catch(() => undefined);
+    // Take over all live transfers before scanning the folders. A slow download must not
+    // hold up the catalog, and only its current page may import the finished package.
     for (const route of routes) {
-      if (!known.has(route.id)) await this.findOnDevice(route);
+      const attach = active?.get(`${folderOf(route.id)}.zip`);
+      if (attach) void this.fetch(route.id, attach);
+    }
+    for (const route of routes) {
+      if (!active?.has(`${folderOf(route.id)}.zip`)) await this.findOnDevice(route);
     }
   }
 
@@ -143,7 +155,7 @@ export class VideoDownloads {
   }
 
   /** Downloads a route that is not on the device and not on its way; resolves when done or failed. */
-  async fetch(id: string): Promise<void> {
+  async fetch(id: string, attach?: DataFetch['fetch']): Promise<void> {
     const route = this.routes.find((candidate) => candidate.id === id);
     const state = this.availability(id).state;
     if (!route || state === 'ready' || state === 'fetching' || state === 'importing') {
@@ -159,7 +171,8 @@ export class VideoDownloads {
       }
       const pack = `${folderOf(route.id)}.zip`;
       let percent = 0;
-      await fetch.fetch({ url: route.url, target: pack, expected: { size: route.size, etag: route.etag } }, (progress) => {
+      const transfer = attach ?? fetch.fetch.bind(fetch);
+      await transfer({ url: route.url, target: pack, expected: { size: route.size, etag: route.etag } }, (progress) => {
         const size = progress.size ?? route.size;
         const now = Math.floor((progress.received / size) * 100);
         if (now !== percent && !controller.signal.aborted) {

@@ -235,5 +235,8 @@ How the decisions fit together, phase by phase and workstream by workstream: [ho
 | 0257 | [Cancel pending requests and isolate native jobs across restarts](0257-cancellation-and-late-replies.md) | proposed |
 | 0258 | [Share contract registration and test each host profile](0258-host-contracts-and-plugin-profiles.md) | proposed |
 | 0259 | [Separate plugin identity from the rights of one start](0259-plugin-lifetime-and-restarts.md) | proposed |
+| 0260 | [Reattach to a native package download after a page reload](0260-native-downloads-after-reload.md) | proposed |
+| 0261 | [Own child processes and revoke stale stream writes](0261-native-workers-and-stream-ownership.md) | proposed |
+| 0262 | [Bind device inputs to one connection attempt](0262-connection-scoped-device-inputs.md) | proposed |
 
 ★ The number is used twice; see above.

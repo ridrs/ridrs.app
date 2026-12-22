@@ -45,3 +45,12 @@ Feature: The trainer choices are handed to every ride
     And the input "trainer.compensation-chosen" has been handed over 2 times
     And the input "trainer.freewheel-chosen" has been handed over 3 times
     And the input "trainer.shifting-chosen" has been handed over 2 times
+
+  @connections5
+  Scenario: Switching who shifts with the freewheel off leaves its effective input alone
+    When the UI bridge calls "trainer.set-shifting" with '{"mode":"trainer"}'
+    Then the input "trainer.shifting-chosen" has been handed over 2 times
+    And the input "trainer.freewheel-chosen" has been handed over 1 times
+    When the UI bridge calls "trainer.set-freewheel" with '{"enabled":true}'
+    And the UI bridge calls "trainer.set-shifting" with '{"mode":"app"}'
+    Then the input "trainer.freewheel-chosen" has been handed over 3 times

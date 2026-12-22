@@ -1329,7 +1329,6 @@ mod tests {
                 let y_base = CVPixelBufferGetBaseAddressOfPlane(buffer, 0);
                 let y_stride = CVPixelBufferGetBytesPerRowOfPlane(buffer, 0);
                 let uv_base = CVPixelBufferGetBaseAddressOfPlane(buffer, 1);
-                let uv_stride = CVPixelBufferGetBytesPerRowOfPlane(buffer, 1);
 
                 // Four 2x2 blocks across x = 0..8:
                 // 0..2: 10-nit dark grey, 2..4: 100-nit mid white, 4..6: 900-nit highlight, 6..8: 600-nit bright sky blue.
@@ -1355,7 +1354,7 @@ mod tests {
                         *y_row.add(block * 2) = y10 << 6;
                         *y_row.add(block * 2 + 1) = y10 << 6;
                     }
-                    let uv_row = uv_base.add(0 * uv_stride).cast::<u16>();
+                    let uv_row = uv_base.cast::<u16>();
                     *uv_row.add(block * 2) = cb10 << 6;
                     *uv_row.add(block * 2 + 1) = cr10 << 6;
                 }

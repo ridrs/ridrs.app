@@ -183,6 +183,23 @@ mod tests {
     use super::*;
     use tauri::Manager;
 
+    #[test]
+    fn connector_and_companion_share_the_native_frames() {
+        let cases: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/contracts/native-ipc.json"
+        )).unwrap();
+        let f = &cases["bridge"];
+        assert_eq!(f["open"], __tauri_command_name_bridge_open!());
+        assert_eq!(f["send"], __tauri_command_name_bridge_send_text!());
+        assert_eq!(f["close"], __tauri_command_name_bridge_close!());
+        let id = f["id"].as_u64().unwrap() as u32;
+        let body = [0, 255, 1];
+        assert_eq!(serde_json::json!(client_event(TAG_BINARY, &body)), f["binary"]);
+        assert_eq!(serde_json::json!(crate::server_event(TAG_BINARY, id, &body)), f["server"]);
+        let reason = f["reason"].as_str().unwrap().as_bytes();
+        assert_eq!(serde_json::json!(client_event(TAG_CLOSED, reason)), f["closed"]);
+    }
+
     #[tokio::test]
     async fn repeated_local_and_remote_closes_release_the_socket_before_notification() {
         let app = tauri::test::mock_app();

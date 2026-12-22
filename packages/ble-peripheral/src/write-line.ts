@@ -69,7 +69,7 @@ export class WriteLine {
     this.busy = true;
     let settled = false;
     const settle = (reason: string | undefined): boolean => {
-      if (settled) {
+      if (settled || this.closed) {
         return false;
       }
       settled = true;

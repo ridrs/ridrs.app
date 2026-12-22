@@ -50,7 +50,7 @@ impl Cancellation {
 }
 
 /// What a finished fetch got.
-#[derive(Debug, Serialize, PartialEq)]
+#[derive(Clone, Debug, Serialize, PartialEq)]
 pub struct Fetched {
     pub size: u64,
     pub etag: Option<String>,

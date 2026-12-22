@@ -18,6 +18,30 @@ Feature: Long work in the background is a job
     And the job "route-download-jobs:video-source-scenic/vg-col-de-pennes" is named after the route offer "video-source-scenic/vg-col-de-pennes"
     And the job "route-download-jobs:video-source-scenic/vg-col-de-pennes" has the progress of the download of "video-source-scenic/vg-col-de-pennes"
 
+  @package-reload
+  Scenario: Cancelling a download after reloading the page stops the original transfer
+    Given the simulated downloads stop halfway
+    And the host has started
+    When the UI bridge calls "route.fetch" with '{"key":"video-source-scenic/vg-col-de-pennes","option":"package"}'
+    And the job "route-download-jobs:video-source-scenic/vg-col-de-pennes" has the progress of the download of "video-source-scenic/vg-col-de-pennes"
+    When the host has started again
+    Then the job "route-download-jobs:video-source-scenic/vg-col-de-pennes" has the progress of the download of "video-source-scenic/vg-col-de-pennes"
+    When the UI bridge calls "job.cancel" with '{"key":"route-download-jobs:video-source-scenic/vg-col-de-pennes"}'
+    Then the job "route-download-jobs:video-source-scenic/vg-col-de-pennes" is '{"status":"cancelled","cancellable":false}'
+    And the only package request was cancelled
+
+  @package-reload
+  Scenario: A download that finishes after reload imports the package once
+    Given the simulated downloads stop halfway
+    And the host has started
+    When the UI bridge calls "route.fetch" with '{"key":"video-source-scenic/vg-col-de-pennes","option":"package"}'
+    And the job "route-download-jobs:video-source-scenic/vg-col-de-pennes" has the progress of the download of "video-source-scenic/vg-col-de-pennes"
+    When the host has started again
+    Then the job "route-download-jobs:video-source-scenic/vg-col-de-pennes" has the progress of the download of "video-source-scenic/vg-col-de-pennes"
+    When the simulated download goes on
+    Then the job "route-download-jobs:video-source-scenic/vg-col-de-pennes" is '{"status":"done","progress":1,"cancellable":false}'
+    And the package was requested only once
+
   Scenario: Cancelling the job cancels the download
     Given the simulated downloads stop halfway
     And the host has started

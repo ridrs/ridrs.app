@@ -123,11 +123,14 @@ export class SimulatedDownloads {
   /** Whether the packages' video is the 20 s test pattern in fragments without an index. */
   fragmented = false;
   readonly requested: string[] = [];
+  cancelled = false;
+  private readonly pending = new Map<string, DataFetch['fetch']>();
   private release: (() => void) | undefined;
 
   constructor(private readonly mediaRoot: string) {}
 
   readonly fetch: DataFetch = {
+    active: async () => new Map(this.pending),
     fetch: async (job: DataFetchJob, onProgress, signal) => {
       // A file of ridrs Scenic, such as a route's overlay picture: served as Scenic serves it.
       const fromScenic = scenicFile(job.url);
@@ -146,15 +149,31 @@ export class SimulatedDownloads {
       });
       const bytes = this.storedVideo ? await withStoredVideo(made) : made;
       if (this.stopHalfway) {
-        onProgress?.({ received: Math.round(bytes.length / 2), size: bytes.length });
-        await new Promise<void>((done, fail) => {
-          this.release = done;
-          // Cancelled: rejects like a provider does, keeping nothing of the download here.
-          if (signal?.aborted) {
-            fail(signal.reason);
-          }
-          signal?.addEventListener('abort', () => fail(signal.reason), { once: true });
-        });
+        let detach = () => {};
+        const attach: DataFetch['fetch'] = (_, progress, abort) =>
+          new Promise((done, fail) => {
+            detach();
+            const cancel = () => {
+              this.cancelled = true;
+              this.pending.delete(job.target);
+              this.release = undefined;
+              fail(abort?.reason);
+            };
+            detach = () => {
+              abort?.removeEventListener('abort', cancel);
+              fail(new Error('Page replaced'));
+            };
+            if (abort?.aborted) return cancel();
+            abort?.addEventListener('abort', cancel, { once: true });
+            this.release = () => {
+              abort?.removeEventListener('abort', cancel);
+              this.pending.delete(job.target);
+              done(this.write(job.target, bytes, progress));
+            };
+            progress?.({ received: Math.round(bytes.length / 2), size: bytes.length });
+          });
+        this.pending.set(job.target, attach);
+        return attach(job, onProgress, signal);
       }
       return this.write(job.target, bytes, onProgress);
     },

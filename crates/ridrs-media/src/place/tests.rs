@@ -373,3 +373,57 @@ fn a_link_is_not_moved_and_what_it_names_stays() {
     assert_eq!(text(f.dir.path(), "mine/video.mp4").as_deref(), Some("mine"));
     assert_eq!(text(&f.root(ROUTE), ROUTE).as_deref(), Some("video"));
 }
+
+#[tokio::test]
+async fn a_paused_move_survives_reload_and_app_exit_stops_both_waiters() {
+    use crate::relocation::Relocation;
+    let f = Fixture::new();
+    f.choose();
+    f.places.pause(true);
+    let moves = Relocation::default();
+    let first = moves.start_or_join(f.places.clone()).unwrap();
+    let reload = moves.start_or_join(f.places.clone()).unwrap();
+    moves.end(Some(&f.places));
+    assert!(!first.wait(|_| {}).await.unwrap());
+    assert!(!reload.wait(|_| {}).await.unwrap());
+    assert!(moves.start_or_join(f.places.clone()).is_err());
+    assert_eq!(text(&f.device(), ROUTE).as_deref(), Some("video"));
+
+    let next = Fixture::open(f.dir.path());
+    let moving = Relocation::default().start_or_join(next).unwrap();
+    assert!(moving.wait(|_| {}).await.unwrap());
+    assert_eq!(text(&f.folder(), ROUTE).as_deref(), Some("video"));
+}
+
+#[test]
+fn a_stream_save_moves_with_its_route_only_after_the_last_reader_releases_it() {
+    use crate::stream::tests::{data, serve, server, source, streams};
+    let mut f = Fixture::new();
+    let path = "videos/source/route/saved.mp4";
+    let streams = streams();
+    let cache = f.device().join("streams/cache");
+    streams.open(path, &cache, source(&serve(server()), "a"), |_| {}).unwrap();
+    f.choose();
+    let reader = f.places.hold(ROUTE).unwrap();
+    let writer = f.places.hold(path).unwrap();
+    let places = f.places.clone();
+    let moving = std::thread::spawn(move || places.move_rest(|_, _| {}));
+    let until = std::time::Instant::now() + Duration::from_secs(5);
+    while f.root("music/tabata/song.mp3") != f.folder() {
+        assert!(std::time::Instant::now() < until);
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    streams.save_stream(path, &writer.root().join(path), || false, |_, _| {}).unwrap();
+    drop(writer);
+    assert_eq!(f.root(path), f.device());
+    assert!(!moving.is_finished());
+    drop(reader);
+    assert_eq!(moving.join().unwrap(), Ok(true));
+    assert_eq!(streams.read(path, 10, 20, 0).unwrap(), data()[10..30]);
+    streams.close(path);
+    f.restart();
+    assert_eq!(f.root(path), f.folder());
+    assert_eq!(fs::read(f.folder().join(path)).unwrap(), data());
+    assert!(!f.device().join(path).exists());
+    assert!(cache.is_file());
+}

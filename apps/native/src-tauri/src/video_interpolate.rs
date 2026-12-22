@@ -5,11 +5,10 @@
 //! frame rate conversion. The media paths are resolved in the media root; the program runs
 //! without a shell, its progress goes to a channel and `video_interpolate_cancel` ends it.
 
-use std::collections::HashMap;
-use std::io::{BufRead, BufReader, Read};
+use crate::child_process::Programs;
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
-use std::sync::{Arc, Mutex};
+use std::process::Command;
+use std::sync::Arc;
 
 use ridrs_media::commands as media;
 use ridrs_media::paths::resolve;
@@ -20,69 +19,12 @@ use tauri::{AppHandle, State};
 /// The program, beside the app's executable (Tauri's external binary).
 const PROGRAM: &str = "ridrs-refine";
 
-/// Revision checks have no caller to cancel them, but must also end with the app.
-#[derive(Clone, Eq, PartialEq, Hash)]
-enum Job {
-    Stretch(String),
-    Revision(u32),
-}
-
 #[derive(Default)]
-struct Running {
-    exiting: bool,
-    children: HashMap<Job, Arc<Mutex<std::process::Child>>>,
-}
-
-#[derive(Default)]
-pub struct Interpolations(Mutex<Running>);
+pub struct Interpolations(Programs);
 
 impl Interpolations {
-    fn run(
-        &self,
-        id: Option<String>,
-        command: &mut Command,
-        mut report: impl FnMut(&str),
-    ) -> Result<(std::process::ExitStatus, String), String> {
-        let mut running = self.0.lock().map_err(|e| e.to_string())?;
-        if running.exiting {
-            return Err("app is exiting".into());
-        }
-        let mut child = command
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .map_err(|e| format!("ridrs-refine could not start: {e}"))?;
-        let key = id.map(Job::Stretch).unwrap_or_else(|| Job::Revision(child.id()));
-        let stdout = child.stdout.take().ok_or("No output of ridrs-refine")?;
-        let mut stderr = child.stderr.take().ok_or("No error output of ridrs-refine")?;
-        let child = Arc::new(Mutex::new(child));
-        running.children.insert(key.clone(), child.clone());
-        drop(running);
-
-        let errors = std::thread::spawn(move || {
-            let mut text = String::new();
-            let _ = stderr.read_to_string(&mut text);
-            text
-        });
-        for line in BufReader::new(stdout).lines().map_while(Result::ok) {
-            report(&line);
-        }
-        let status = crate::child_process::wait_for_exit(&child);
-        self.0.lock().map_err(|e| e.to_string())?.children.remove(&key);
-        let stderr = errors.join().unwrap_or_default();
-        Ok((status?, stderr))
-    }
-
     pub fn end_all(&self) {
-        let children: Vec<_> = {
-            let mut running = self.0.lock().unwrap_or_else(|e| e.into_inner());
-            running.exiting = true;
-            running.children.values().cloned().collect()
-        };
-        for child in children {
-            let _ = child.lock().unwrap_or_else(|e| e.into_inner()).kill();
-        }
+        self.0.end_all();
     }
 }
 
@@ -147,19 +89,19 @@ pub fn video_interpolate(
         .args(["--video".as_ref(), video.as_os_str()])
         .args(["--from", &from.to_string(), "--to", &to.to_string(), "--factor", &factor.to_string()])
         .args(["--out".as_ref(), target.as_os_str()]);
-    let mut done = None;
-    let (status, stderr) = state.run(Some(id), &mut command, |line| {
-        match serde_json::from_str::<Report>(line) {
-            Ok(Report::Progress { progress }) => {
+    // The stretch file names its source interval and factor. On a reload the page
+    // joins the writer of that file, including its final report.
+    let key = target.to_string_lossy().into_owned();
+    let output = state.0.run(Some(&id), Some(key), Arc::new(move |stream, line| {
+        if stream == "out" {
+            if let Ok(Report::Progress { progress }) = serde_json::from_str(line) {
                 let _ = on_progress.send(progress);
             }
-            Ok(Report::Done { from, to }) => done = Some(Interpolated { from, to }),
-            Err(_) => {}
         }
-    })?;
-    match (status, done) {
-        (status, Some(done)) if status.success() => Ok(done),
-        (status, _) => Err(reason(&stderr, status.code())),
+    }), || Ok(command))?;
+    match serde_json::from_str::<Report>(&output.out) {
+        Ok(Report::Done { from, to }) if output.status.success() => Ok(Interpolated { from, to }),
+        _ => Err(reason(&output.err, output.status.code())),
     }
 }
 
@@ -186,25 +128,17 @@ fn unchanged(
     command
         .args(["--video".as_ref(), video.as_os_str()])
         .args(["--unchanged-since", &revision.to_string()]);
-    let mut last = None;
-    let (status, stderr) = jobs.run(None, &mut command, |line| {
-        if let Ok(answer) = serde_json::from_str::<Answer>(line) {
-            last = Some(answer.unchanged);
-        }
-    })?;
-    match last {
-        Some(answer) if status.success() => Ok(answer),
-        _ => Err(reason(&stderr, status.code())),
+    let output = jobs.0.run(None, None, Arc::new(|_, _| {}), || Ok(command))?;
+    match serde_json::from_str::<Answer>(&output.out) {
+        Ok(answer) if output.status.success() => Ok(answer.unchanged),
+        _ => Err(reason(&output.err, output.status.code())),
     }
 }
 
 /// Ends the program of the caller's id, if it runs.
 #[tauri::command]
 pub fn video_interpolate_cancel(state: State<'_, Interpolations>, id: String) -> Result<(), String> {
-    let child = state.0.lock().map_err(|e| e.to_string())?.children.get(&Job::Stretch(id)).cloned();
-    if let Some(child) = child {
-        let _ = child.lock().map_err(|e| e.to_string())?.kill();
-    }
+    state.0.cancel(&id);
     Ok(())
 }
 
@@ -215,23 +149,27 @@ mod tests {
     #[test]
     fn app_exit_ends_stretches_and_revision_checks() {
         let jobs = Arc::new(Interpolations::default());
-        let workers = [Some("job".into()), None].map(|id| {
+        let workers = [Some("job"), None].map(|id| {
             let jobs = jobs.clone();
             std::thread::spawn(move || {
-                jobs.run(id, Command::new("sh").args(["-c", "exec 1>&- 2>&-; exec sleep 3"]), |_| {})
+                jobs.0.run(id, id.map(str::to_owned), Arc::new(|_, _| {}), || {
+                    let mut cmd = Command::new("sh");
+                    cmd.args(["-c", "exec 1>&- 2>&-; exec sleep 3"]);
+                    Ok(cmd)
+                })
             })
         });
         let until = std::time::Instant::now() + std::time::Duration::from_secs(2);
-        while jobs.0.lock().unwrap().children.len() < 2 {
+        while jobs.0.count() < 2 {
             assert!(std::time::Instant::now() < until);
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
         jobs.end_all();
         for worker in workers {
-            assert!(!worker.join().unwrap().unwrap().0.success());
+            assert!(!worker.join().unwrap().unwrap().status.success());
         }
-        assert!(jobs.0.lock().unwrap().children.is_empty());
-        assert!(jobs.run(None, &mut Command::new("true"), |_| {}).is_err());
+        assert!(jobs.0.count() == 0);
+        assert!(jobs.0.run(None, None, Arc::new(|_, _| {}), || Ok(Command::new("true"))).is_err());
     }
 
     #[test]

@@ -17,6 +17,23 @@
 - iOS: Xcode, `xcodegen` and CocoaPods.
 - `pnpm typecheck`, `pnpm lint` and `pnpm test` need none of these.
 
+### Checking a Mac release without starting it
+
+If `rust-objcopy` reports a missing `@rpath/libLLVM.dylib`, the build can finish with debug information still present. On an Apple Silicon Mac with the rustup toolchain above, pass the toolchain library directory to Node directly. Some launchers drop the environment variable. From the worktree root, use a fresh temporary target so Cargo actually reruns the affected steps.
+
+```sh
+(
+  cd apps/native || exit 1
+  export DYLD_FALLBACK_LIBRARY_PATH="$(rustc --print sysroot)/lib:/usr/local/lib:/usr/lib"
+  target=$(mktemp -d) || exit 1
+  export CARGO_TARGET_DIR="$target"
+  node node_modules/@tauri-apps/cli/tauri.js build --bundles app &&
+    codesign --verify --deep --strict --verbose=2 "$target/release/bundle/macos/ridrs.app"
+)
+```
+
+Check the output for stripping warnings and remove the temporary build directory after verification. This checks the local ad hoc signature. Hardware checks still need the maintainer's running development app.
+
 ## Android Phones and the Companion
 
 - Building, signing and installing the release companion over `adb`, step by step: [release-companion-android.md](../guide/release-companion-android.md).

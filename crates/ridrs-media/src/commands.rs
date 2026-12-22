@@ -7,53 +7,44 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Condvar, Mutex, OnceLock};
-use std::time::{Duration, Instant, UNIX_EPOCH};
+use std::sync::{Arc, OnceLock};
+use std::time::{Duration, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 use tauri::ipc::{Channel, Response};
 use tauri::{AppHandle, Manager, State};
 
 use crate::place::{Held, Place, Places};
+pub use crate::progress::Progress;
+use crate::relocation::Relocation;
 use crate::stream::{self, Streams};
 use crate::stream_cache;
-use crate::{archive, fetch, files, paths, ride};
+use crate::transfers::{Active, Source, Transfers};
+use crate::{archive, fetch, files, paths, progress, ride};
 
-/// The HTTP client of all downloads and the cancel flags of the running ones, by job id.
 #[derive(Default)]
 pub struct MediaState {
     client: reqwest::Client,
-    running: Mutex<HashMap<String, Arc<fetch::Cancellation>>>,
+    transfers: Transfers,
     places: OnceLock<Arc<Places>>,
-    moving: Mutex<Option<Arc<Moving>>>,
+    moving: Relocation,
 }
 
-/// The move of the media under way (ADR 0131). It outlives a reload of the page: the page's next
-/// `media_place_move` joins it (as ADR 0112 for programs).
-struct Moving {
-    listener: Mutex<Channel<Progress>>,
-    result: Mutex<Option<Result<bool, String>>>,
-    ended: Condvar,
-}
-
-/// How far a download, a copy or an unpacking is, at most four times a second.
-#[derive(Clone, Serialize)]
-pub struct Progress {
-    received: u64,
-    size: Option<u64>,
-}
-
-const PROGRESS_INTERVAL: Duration = Duration::from_millis(250);
-
-/// Sends progress over `channel` at most four times a second, and always once it is complete.
-pub fn throttled(channel: Channel<Progress>) -> impl FnMut(u64, Option<u64>) {
-    let mut last = Instant::now() - PROGRESS_INTERVAL;
-    move |received, size| {
-        if last.elapsed() >= PROGRESS_INTERVAL || size == Some(received) {
-            last = Instant::now();
-            let _ = channel.send(Progress { received, size });
-        }
+impl MediaState {
+    pub fn end_all(&self) {
+        self.transfers.end_all();
+        self.moving.end(self.places.get());
     }
+}
+
+fn forward(channel: Channel<Progress>) -> impl FnMut(Progress) {
+    move |progress| {
+        let _ = channel.send(progress);
+    }
+}
+
+pub fn throttled(channel: Channel<Progress>) -> impl FnMut(u64, Option<u64>) {
+    progress::throttled(forward(channel))
 }
 
 /// Where the media lies (place.rs): `media` in the app data directory, or where the rider chose.
@@ -96,56 +87,7 @@ pub async fn media_place_move(
     state: State<'_, MediaState>,
     on_progress: Channel<Progress>,
 ) -> Result<bool, String> {
-    let moving = {
-        let mut current = state.moving.lock().map_err(|e| e.to_string())?;
-        if let Some(moving) = current.as_ref() {
-            *moving.listener.lock().map_err(|e| e.to_string())? = on_progress;
-            moving.clone()
-        } else {
-            let places = places(&app)?;
-            places.prepare();
-            let moving = Arc::new(Moving {
-                listener: Mutex::new(on_progress),
-                result: Mutex::new(None),
-                ended: Condvar::new(),
-            });
-            *current = Some(moving.clone());
-            let run = moving.clone();
-            let app = app.clone();
-            std::thread::spawn(move || {
-                let mut last = Instant::now() - PROGRESS_INTERVAL;
-                // A panic, too, ends the move: no one waits for it forever.
-                let moved = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    places.move_rest(|received, size| {
-                        if last.elapsed() >= PROGRESS_INTERVAL || received == size {
-                            last = Instant::now();
-                            if let Ok(listener) = run.listener.lock() {
-                                let _ = listener.send(Progress { received, size: Some(size) });
-                            }
-                        }
-                    })
-                }));
-                // Over before its end is told: a move after it starts anew.
-                let state = app.state::<MediaState>();
-                *state.moving.lock().unwrap_or_else(|e| e.into_inner()) = None;
-                *run.result.lock().unwrap_or_else(|e| e.into_inner()) =
-                    Some(moved.unwrap_or_else(|_| Err("The move ended unexpectedly: restart ridrs".into())));
-                run.ended.notify_all();
-            });
-            moving
-        }
-    };
-    tauri::async_runtime::spawn_blocking(move || {
-        let mut result = moving.result.lock().map_err(|e| e.to_string())?;
-        loop {
-            match result.as_ref() {
-                Some(result) => return result.clone(),
-                None => result = moving.ended.wait(result).map_err(|e| e.to_string())?,
-            }
-        }
-    })
-    .await
-    .map_err(|e| e.to_string())?
+    state.moving.start_or_join(places(&app)?)?.wait(forward(on_progress)).await
 }
 
 /// Stops the move under way; everything can still be used.
@@ -271,29 +213,35 @@ pub async fn media_fetch(
     }
     // Held until the download ends: it writes where its route lies (ADR 0131).
     let held = hold(&app, &target)?;
-    let target = paths::resolve(held.root(), &target)?;
-    let cancel = Arc::new(fetch::Cancellation::default());
-    state.running.lock().map_err(|e| e.to_string())?.insert(job.clone(), cancel.clone());
-    let result = fetch::fetch(
-        &state.client,
-        &target,
-        &url,
-        expected_etag.as_deref(),
-        &cancel,
-        throttled(on_progress),
-    )
-    .await;
-    state.running.lock().map_err(|e| e.to_string())?.remove(&job);
-    result
+    let source = Source { url, expected_etag };
+    let subscription = state.transfers.download(&state.client, job, target, source, held)?;
+    subscription.wait(forward(on_progress)).await
+}
+
+/// Return only identities. The page supplies the source when it takes over a download.
+#[tauri::command]
+pub fn media_fetch_active(state: State<'_, MediaState>) -> Result<Vec<Active>, String> {
+    state.transfers.active()
+}
+
+#[tauri::command]
+pub async fn media_fetch_attach(
+    state: State<'_, MediaState>,
+    job: String,
+    listener: String,
+    url: String,
+    target: String,
+    expected_etag: Option<String>,
+    on_progress: Channel<Progress>,
+) -> Result<fetch::Fetched, String> {
+    let source = Source { url, expected_etag };
+    state.transfers.attach(&job, &target, &source, listener)?.wait(forward(on_progress)).await
 }
 
 /// Stops a running download; its part stays for the next fetch.
 #[tauri::command]
-pub fn media_fetch_cancel(state: State<'_, MediaState>, job: String) -> Result<(), String> {
-    if let Some(cancel) = state.running.lock().map_err(|e| e.to_string())?.get(&job) {
-        cancel.cancel();
-    }
-    Ok(())
+pub fn media_fetch_cancel(state: State<'_, MediaState>, job: String, listener: Option<String>) -> Result<(), String> {
+    state.transfers.cancel(&job, listener.as_deref())
 }
 
 /// Unpacks a ZIP of the media storage into a folder of it, off the async runtime, telling how
@@ -438,19 +386,14 @@ pub async fn media_stream_save(
     job: String,
     on_progress: Channel<Progress>,
 ) -> Result<(), String> {
-    let cancel = Arc::new(fetch::Cancellation::default());
-    let state = app.state::<MediaState>();
-    state.running.lock().map_err(|e| e.to_string())?.insert(job.clone(), cancel.clone());
-    let owner = app.clone();
-    let result = tauri::async_runtime::spawn_blocking(move || {
-        let held = hold(&owner, &path)?;
+    let attempt = app.state::<MediaState>().transfers.save(job, path.clone())?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let held = hold(&app, &path)?;
         let target = paths::resolve(held.root(), &path)?;
-        owner.state::<Streams>().save_stream(
-            &path, &target, || cancel.cancelled(), throttled(on_progress),
+        app.state::<Streams>().save_stream(
+            &path, &target, || attempt.cancellation().cancelled(), throttled(on_progress),
         )
-    }).await;
-    state.running.lock().map_err(|e| e.to_string())?.remove(&job);
-    result.map_err(|e| e.to_string())?
+    }).await.map_err(|e| e.to_string())?
 }
 
 /// Ends the stream at `path`; its cache stays, within the cache's limit.
@@ -494,6 +437,27 @@ pub fn media_stream_cache_clear(app: AppHandle, streams: State<'_, Streams>) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn download_ipc_matches_the_webview() {
+        let cases: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/contracts/native-ipc.json"
+        )).unwrap();
+        let f = &cases["download"];
+        assert_eq!(f["start"], __tauri_command_name_media_fetch!());
+        assert_eq!(f["active"], __tauri_command_name_media_fetch_active!());
+        assert_eq!(f["attach"], __tauri_command_name_media_fetch_attach!());
+        assert_eq!(f["cancel"], __tauri_command_name_media_fetch_cancel!());
+        let progress = Progress { received: 65_537, size: None };
+        let result = fetch::Fetched { size: 131_074, etag: None };
+        assert_eq!(serde_json::to_value(progress).unwrap(), f["progress"]);
+        assert_eq!(serde_json::to_value(result).unwrap(), f["done"]);
+        let source = Source { url: f["url"].as_str().unwrap().into(), expected_etag: None };
+        let transfers = Transfers::default();
+        let error = transfers.attach(f["job"].as_str().unwrap(), f["target"].as_str().unwrap(),
+            &source, "next".into()).err().unwrap();
+        assert_eq!(f["error"], error);
+    }
 
     fn source(json: &str) -> Result<stream::Source, String> {
         stream_source(serde_json::from_str(json).unwrap())

@@ -9,10 +9,10 @@
 //! the page: `process_attach` finds it again (ADR 0112).
 
 use std::collections::{HashMap, HashSet};
-use std::io::{BufRead, BufReader};
+use crate::child_process::{Listener, Output, Programs};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
-use std::sync::{Arc, Condvar, Mutex};
+use std::process::Command;
+use std::sync::Arc;
 
 use ridrs_media::commands as media;
 use serde::{Deserialize, Serialize};
@@ -64,148 +64,39 @@ fn search_folders() -> Vec<PathBuf> {
     folders
 }
 
-/// One running program: who hears its lines, and its exit code once it has ended.
-struct Run {
-    child: Mutex<Child>,
-    listeners: Mutex<Vec<Channel<Line>>>,
-    exit: Mutex<Option<i32>>,
-    ended: Condvar,
-}
-
-impl Run {
-    fn hear(&self, line: Line) {
-        if let Ok(listeners) = self.listeners.lock() {
-            for listener in listeners.iter() {
-                let _ = listener.send(line.clone());
-            }
-        }
-    }
-
-    fn wait_exit(&self) -> i32 {
-        let mut exit = self.exit.lock().unwrap_or_else(|e| e.into_inner());
-        while exit.is_none() {
-            exit = self.ended.wait(exit).unwrap_or_else(|e| e.into_inner());
-        }
-        exit.unwrap_or(-1)
-    }
-}
-
-/// The running programs (ADR 0112). A program outlives the page that started it: after a reload,
-/// a caller with the program's key attaches to it and hears its lines and exit code, instead of
-/// starting a second one that would race it over the same files (two yt-dlp on one video: one
-/// merged and deleted the fragments the other still wanted).
 #[derive(Default)]
-pub struct Processes {
-    /// The programs started under a key, by it.
-    runs: Mutex<HashMap<String, Arc<Run>>>,
-    /// Every program, by the id of each caller that waits for it, to end it.
-    ids: Mutex<HashMap<String, Arc<Run>>>,
+pub struct Processes(Programs);
+
+fn hear(channel: Channel<Line>) -> Listener {
+    Arc::new(move |stream, line| {
+        let _ = channel.send(Line { stream, line: line.to_string() });
+    })
+}
+
+fn code(output: Output) -> i32 {
+    output.status.code().unwrap_or(-1)
 }
 
 impl Processes {
-    /// Hears `run` until it ends; resolves with its exit code.
-    fn join(&self, id: &str, run: Arc<Run>, on_line: Channel<Line>) -> Result<i32, String> {
-        run.listeners.lock().map_err(|e| e.to_string())?.push(on_line);
-        self.ids.lock().map_err(|e| e.to_string())?.insert(id.to_string(), run.clone());
-        let code = run.wait_exit();
-        self.forget(id, &run);
-        Ok(code)
+    fn run(&self, id: &str, key: Option<String>, listener: Channel<Line>,
+        prepare: impl FnOnce() -> Result<Command, String>) -> Result<i32, String> {
+        self.0.run(Some(id), key, hear(listener), prepare).map(code)
     }
 
-    /// Joins the program under `key`, if one runs; resolves with its exit code.
-    fn attach(&self, id: &str, key: &str, on_line: Channel<Line>) -> Result<Option<i32>, String> {
-        let run = self.runs.lock().map_err(|e| e.to_string())?.get(key).cloned();
-        run.map(|run| self.join(id, run, on_line)).transpose()
+    fn attach(&self, id: &str, key: &str, listener: Channel<Line>) -> Result<Option<i32>, String> {
+        Ok(self.0.attach(id, key, hear(listener))?.map(code))
     }
 
-    /// Runs the program `start` starts to its end, or, under a `key` where one runs, attaches to
-    /// that one; resolves with its exit code (-1 when a signal ended it).
-    fn run(
-        &self,
-        id: &str,
-        key: Option<String>,
-        on_line: Channel<Line>,
-        start: impl FnOnce() -> Result<Child, String>,
-    ) -> Result<i32, String> {
-        let mut runs = self.runs.lock().map_err(|e| e.to_string())?;
-        if let Some(run) = key.as_ref().and_then(|key| runs.get(key).cloned()) {
-            drop(runs);
-            return self.join(id, run, on_line);
-        }
-        let mut child = start()?;
-        let readers = [
-            child.stdout.take().map(|out| ("out", Box::new(out) as Box<dyn std::io::Read + Send>)),
-            child.stderr.take().map(|err| ("err", Box::new(err) as Box<dyn std::io::Read + Send>)),
-        ];
-        let run = Arc::new(Run {
-            child: Mutex::new(child),
-            listeners: Mutex::new(vec![on_line]),
-            exit: Mutex::new(None),
-            ended: Condvar::new(),
-        });
-        if let Some(key) = &key {
-            runs.insert(key.clone(), run.clone());
-        }
-        drop(runs);
-        self.ids.lock().map_err(|e| e.to_string())?.insert(id.to_string(), run.clone());
-        let threads: Vec<_> = readers
-            .into_iter()
-            .flatten()
-            .map(|(stream, reader)| {
-                let run = run.clone();
-                std::thread::spawn(move || {
-                    for line in BufReader::new(reader).lines().map_while(Result::ok) {
-                        run.hear(Line { stream, line });
-                    }
-                })
-            })
-            .collect();
-        for thread in threads {
-            let _ = thread.join();
-        }
-        let status = crate::child_process::wait_for_exit(&run.child);
-        // Gone from the running ones before its end is told: a run after it starts anew.
-        if let (Some(key), Ok(mut runs)) = (&key, self.runs.lock()) {
-            if runs.get(key).is_some_and(|each| Arc::ptr_eq(each, &run)) {
-                runs.remove(key);
-            }
-        }
-        let code = status.as_ref().map(|status| status.code().unwrap_or(-1)).unwrap_or(-1);
-        *run.exit.lock().unwrap_or_else(|e| e.into_inner()) = Some(code);
-        run.ended.notify_all();
-        self.forget(id, &run);
-        status.map(|_| code)
-    }
-
-    fn forget(&self, id: &str, run: &Arc<Run>) {
-        if let Ok(mut ids) = self.ids.lock() {
-            if ids.get(id).is_some_and(|each| Arc::ptr_eq(each, run)) {
-                ids.remove(id);
-            }
-        }
-    }
-
-    /// Ends the program the caller of `id` started or attached to, if it runs.
     fn cancel(&self, id: &str) -> Result<(), String> {
-        let run = self.ids.lock().map_err(|e| e.to_string())?.get(id).cloned();
-        if let Some(run) = run {
-            let _ = run.child.lock().map_err(|e| e.to_string())?.kill();
-        }
+        self.0.cancel(id);
         Ok(())
     }
 
-    /// Ends every running program: programs do not outlive the app.
     pub fn end_all(&self) {
-        let runs: Vec<_> = self.ids.lock().map(|ids| ids.values().cloned().collect()).unwrap_or_default();
-        for run in runs {
-            if let Ok(mut child) = run.child.lock() {
-                let _ = child.kill();
-            }
-        }
+        self.0.end_all();
     }
 }
 
-/// A line a program wrote, on its standard output (`out`) or error (`err`).
 #[derive(Clone, Serialize)]
 pub struct Line {
     stream: &'static str,
@@ -241,13 +132,9 @@ pub fn process_run(
     let (args, _held) = media::places(&app)?.hold_arguments(args)?;
     state.run(&id, key, on_line, || {
         let path = find(&program, &search_folders()).ok_or_else(|| format!("The program \"{program}\" was not found"))?;
-        Command::new(path)
-            .args(&args)
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .map_err(|e| format!("The program \"{program}\" could not start: {e}"))
+        let mut cmd = Command::new(path);
+        cmd.args(&args);
+        Ok(cmd)
     })
 }
 
@@ -290,14 +177,10 @@ mod tests {
         Channel::new(|_| Ok(()))
     }
 
-    fn shell(script: &str) -> Result<Child, String> {
-        Command::new("sh")
-            .args(["-c", script])
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .map_err(|e| e.to_string())
+    fn shell(script: &str) -> Result<Command, String> {
+        let mut cmd = Command::new("sh");
+        cmd.args(["-c", script]);
+        Ok(cmd)
     }
 
     fn key() -> Option<String> {
@@ -351,7 +234,7 @@ mod tests {
             worker.run("quiet", None, quiet(), || shell("exec 1>&- 2>&-; exec sleep 2"))
         });
         let until = std::time::Instant::now() + std::time::Duration::from_secs(3);
-        while !processes.ids.lock().unwrap().contains_key("quiet") {
+        while processes.0.count() == 0 {
             assert!(std::time::Instant::now() < until);
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
@@ -359,7 +242,27 @@ mod tests {
         std::thread::sleep(std::time::Duration::from_millis(100));
         processes.cancel("quiet").unwrap();
         assert_eq!(run.join().unwrap(), Ok(-1));
-        assert!(processes.ids.lock().unwrap().is_empty());
+        assert_eq!(processes.0.count(), 0);
+    }
+
+    #[test]
+    fn duplicate_callers_cannot_displace_a_run_and_shutdown_closes_admission() {
+        let processes = Arc::new(Processes::default());
+        let worker = processes.clone();
+        let run = std::thread::spawn(move || {
+            worker.run("owner", key(), quiet(), || shell("sleep 2 & wait"))
+        });
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(2);
+        while processes.0.count() == 0 {
+            assert!(std::time::Instant::now() < until);
+            std::thread::yield_now();
+        }
+        let duplicate = processes.run("owner", None, quiet(), || shell("exit 0"));
+        processes.end_all();
+        assert!(duplicate.is_err());
+        assert_eq!(run.join().unwrap(), Ok(-1));
+        assert!(std::time::Instant::now() < until);
+        assert!(processes.run("late", key(), quiet(), || shell("exit 0")).is_err());
     }
 
     #[test]

@@ -99,3 +99,13 @@ The chosen profile enters a ride as an input, like the garage's bicycle: the own
 | App values by key | app state |
 | App requests | services |
 | Values both use (the garage's bicycle, the athlete profile) | settings or app state, handed to the ride as an input |
+
+## A package download across page lifetimes
+
+The native worker owns the transfer and its media path. On a reload the package downloader matches live transfers against the catalog and takes over progress and cancellation. The source publishes the route's availability again. `route-download-jobs` derives the same `job.entry` key from that offer. No background job is written into the simulation or replay. [ADR 0260](../decisions/0260-native-downloads-after-reload.md) describes the lifetime and the [Mac check](../testing/manual-checks/package-download-reload.md) covers the webview.
+
+## Settings at a ride boundary
+
+[Source selection](../../plugins/ui-settings/source-selection.ts) tracks the available providers. The [profile handover](../../plugins/ui-settings/ride-profile.ts) compares only provider, FTP and weight. Finishing a ride restores the current profile even after continuing a ride with recorded values.
+
+[Trainer settings](../../plugins/ui-settings/trainer-choices.ts) hand the choices to the host on startup and to the simulation whenever a ride enters the running state. When ridrs shifts, settings keep the saved freewheel choice and send an inactive value to the ride. Choosing trainer-side shifting restores that choice. The freewheel takes effect once the trainer actually shifts. Changing the shifting mode sends another freewheel input only if the effective choice changes. See [ADR 0262](../decisions/0262-connection-scoped-device-inputs.md).

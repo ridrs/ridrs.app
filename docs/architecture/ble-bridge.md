@@ -73,3 +73,5 @@ The [native socket task](../decisions/0257-cancellation-and-late-replies.md) rem
 ## Tests
 
 The scenarios in `tests/features/bridge/`, `tests/features/devices/trainer-connection-bridge.feature` and `tests/features/apps/ride-over-bridge.feature` run the real protocol and plugins on a simulated network (`SimulatedNetwork`, `SimulatedCompanion` in `@ridrs/testing`; ADR 0020). Vitest covers the IPC adapters and that release bundles leave the dummy devices out; `cargo test` covers address filtering and event framing.
+
+The [shared IPC examples](../../tests/fixtures/contracts/native-ipc.json) describe the Tauri channel around WebSocket traffic. The client receives a one-byte event tag and the body. The server inserts a little-endian 32-bit socket ID between the tag and the body. Binary data stays intact, including zero bytes. A close carries a UTF-8 reason and ends delivery. The [native tests](../../crates/ridrs-bridge/src/client.rs) and [connector tests](../../plugins/bridge-connector-tauri/tauri-bridge-connector.test.ts) exercise this boundary separately from the notification protocol above.

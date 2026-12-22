@@ -218,3 +218,12 @@ Then(
     );
   },
 );
+
+Then('the only package request was cancelled', function (this: RidrsWorld) {
+  assert.equal(downloads(this).requested.length, 1);
+  assert.equal(downloads(this).cancelled, true);
+});
+
+Then('the package was requested only once', function (this: RidrsWorld) {
+  assert.equal(downloads(this).requested.length, 1);
+});

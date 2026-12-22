@@ -10,26 +10,38 @@ import { Channel, invoke } from '@tauri-apps/api/core';
  */
 export function createTauriFetch(): DataFetch {
   return {
-    async fetch(job, onProgress, signal) {
-      signal?.throwIfAborted();
-      const id = `fetch-${crypto.randomUUID()}`;
-      const progress = new Channel<{ received: number; size: number | null }>();
-      progress.onmessage = ({ received, size }) =>
-        onProgress?.({ received, size: size ?? undefined } satisfies DataFetchProgress);
-      const cancel = () => void invoke('media_fetch_cancel', { job: id });
-      signal?.addEventListener('abort', cancel, { once: true });
-      try {
-        const result = await invoke<{ size: number; etag: string | null }>('media_fetch', {
-          job: id,
-          url: job.url,
-          target: assertAppFilePath(job.target),
-          expectedEtag: job.expected?.etag ?? null,
-          onProgress: progress,
-        });
-        return { size: result.size, etag: result.etag ?? undefined };
-      } finally {
-        signal?.removeEventListener('abort', cancel);
-      }
+    fetch: transfer(),
+    async active() {
+      const jobs = await invoke<{ job: string; target: string }[]>('media_fetch_active');
+      return new Map(jobs.map(({ target, job }) => [target, transfer(job)]));
     },
+  };
+}
+
+function transfer(existing?: string): DataFetch['fetch'] {
+  return async (job, onProgress, signal) => {
+    signal?.throwIfAborted();
+    const identity = existing === undefined
+      ? { job: `fetch-${crypto.randomUUID()}` }
+      : { job: existing, listener: crypto.randomUUID() };
+    const progress = new Channel<{ received: number; size: number | null }>();
+    progress.onmessage = ({ received, size }) =>
+      onProgress?.({ received, size: size ?? undefined } satisfies DataFetchProgress);
+    const cancel = () => void invoke('media_fetch_cancel', identity);
+    signal?.addEventListener('abort', cancel, { once: true });
+    try {
+      const command = existing === undefined ? 'media_fetch' : 'media_fetch_attach';
+      const result = await invoke<{ size: number; etag: string | null }>(command, {
+        ...identity,
+        url: job.url,
+        target: assertAppFilePath(job.target),
+        expectedEtag: job.expected?.etag ?? null,
+        onProgress: progress,
+      });
+      return { size: result.size, etag: result.etag ?? undefined };
+    } finally {
+      progress.onmessage = () => {};
+      signal?.removeEventListener('abort', cancel);
+    }
   };
 }

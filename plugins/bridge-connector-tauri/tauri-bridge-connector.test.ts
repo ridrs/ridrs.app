@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import fixture from '../../tests/fixtures/contracts/native-ipc.json' with { type: 'json' };
 import type { Secrets, StoredBridgePairing } from '@ridrs/contracts';
 import { describe, expect, it } from 'vitest';
 import { FakeIpc } from '../../packages/ble-tauri/src/testing/fake-ipc.ts';
@@ -29,6 +30,29 @@ function event(tag: number, body: string | number[]): ArrayBuffer {
 }
 
 describe('TauriBridgeConnector', () => {
+  it('uses the native bridge frames and ignores binary messages after closure', async () => {
+    const f = fixture.bridge;
+    const ipc = new FakeIpc();
+    ipc.on(f.open, () => f.id);
+    const socket = await new TauriBridgeConnector(ipc, memoryStore()).open(f.address);
+    const messages: unknown[] = [];
+    socket.onMessage((m) => messages.push(typeof m === 'string' ? m : [...m]));
+    socket.onClose((reason) => messages.push(reason));
+    socket.send('ping');
+    expect(ipc.callsOf(f.send)[0]?.args).toEqual({ socketId: f.id, text: 'ping' });
+    const channel = ipc.channel<number[]>(f.open, 'onMessage');
+    channel.onmessage(f.binary);
+    channel.onmessage(f.closed);
+    channel.onmessage(f.binary);
+    socket.close();
+    expect(ipc.callsOf(f.close)).toHaveLength(0);
+    expect(messages).toEqual([[0, 255, 1], f.reason]);
+    ipc.on(f.open, () => Promise.reject(f.error));
+    await expect(new TauriBridgeConnector(ipc, memoryStore()).open(f.address)).rejects.toThrow(
+      f.error,
+    );
+  });
+
   it('turns Rust socket events into text, binary and close callbacks', async () => {
     const ipc = new FakeIpc();
     ipc.on('bridge_open', () => 7);

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import fixture from '../../tests/fixtures/contracts/native-ipc.json' with { type: 'json' };
 import type { GodotView } from '@ridrs/contracts';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { type Every, GodotViewProvider, type Invoke } from './provider.ts';
@@ -40,22 +41,46 @@ describe('GodotViewProvider', () => {
     clock = handClock();
   });
 
+  it('passes epoch milliseconds, metres, m/s and CSS pixels to the native timetable', async () => {
+    const f = fixture.godot;
+    let answer: unknown = f.shown;
+    const native = app({
+      [f.start]: () => undefined,
+      [f.timetable]: () => undefined,
+      [f.status]: () => answer,
+      [f.stop]: () => undefined,
+    });
+    const view = new GodotViewProvider(native.invoke, (s) => states.push(s), clock.every);
+    await view.start('route', { route: 'a' });
+    await view.timetable(f.table);
+    expect(native.calls[1]).toEqual([f.timetable, f.table]);
+    await clock.tick();
+    expect(states.at(-1)).toEqual({ ...f.shown, scene: 'route' });
+    answer = f.failed;
+    await clock.tick();
+    expect(states.at(-1)).toEqual({ ...f.failed, scene: 'route' });
+    expect(clock.running()).toBe(0);
+    await view.stop();
+    expect(native.calls.at(-1)?.[0]).toBe(f.stop);
+  });
+
   it('ignores a late failure of another start of the same scene', async () => {
     let fail = () => {};
     const native = app({
       godot_view_start: () => undefined,
       godot_view_stop: () => undefined,
-      godot_view_status: () => new Promise(resolve => {
-        fail = () => resolve({ state: 'failed', reason: 'previous route' });
-      }),
+      godot_view_status: () =>
+        new Promise((resolve) => {
+          fail = () => resolve({ state: 'failed', reason: 'previous route' });
+        }),
     });
     const view = new GodotViewProvider(native.invoke, (s) => states.push(s), clock.every);
-    await view.start('route', {route: 'a'});
+    await view.start('route', { route: 'a' });
     await clock.tick();
     await view.stop();
-    await view.start('route', {route: 'b'});
+    await view.start('route', { route: 'b' });
     fail();
-    await new Promise(resolve => setImmediate(resolve));
+    await new Promise((resolve) => setImmediate(resolve));
     expect(states.at(-1)).toEqual({ state: 'starting', scene: 'route' });
     expect(clock.running()).toBe(1);
     view.dispose();
@@ -64,7 +89,10 @@ describe('GodotViewProvider', () => {
   it('does not resume polling when a start resolves after disposal', async () => {
     let finish = () => {};
     const native = app({
-      godot_view_start: () => new Promise<void>(resolve => { finish = resolve; }),
+      godot_view_start: () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
     });
     const view = new GodotViewProvider(native.invoke, (s) => states.push(s), clock.every);
     const start = view.start('route', {});
@@ -95,7 +123,10 @@ describe('GodotViewProvider', () => {
     const view = new GodotViewProvider(native.invoke, (s) => states.push(s), clock.every);
     await view.mount();
     await view.start('route', { route: 'media://route.gpx' });
-    expect(native.calls).toContainEqual(['godot_view_start', { scene: 'route', files: { route: 'media://route.gpx' } }]);
+    expect(native.calls).toContainEqual([
+      'godot_view_start',
+      { scene: 'route', files: { route: 'media://route.gpx' } },
+    ]);
     await clock.tick();
     status = 'shown';
     await clock.tick();
@@ -115,7 +146,11 @@ describe('GodotViewProvider', () => {
     const view = new GodotViewProvider(native.invoke, (s) => states.push(s), clock.every);
     await view.start('route', { route: 'media://route.gpx' });
     await clock.tick(3);
-    expect(states.at(-1)).toEqual({ state: 'failed', scene: 'route', reason: 'Godot stopped (exit status: 1)' });
+    expect(states.at(-1)).toEqual({
+      state: 'failed',
+      scene: 'route',
+      reason: 'Godot stopped (exit status: 1)',
+    });
     expect(native.calls.filter(([command]) => command === 'godot_view_status')).toHaveLength(1);
     expect(clock.running()).toBe(0);
   });

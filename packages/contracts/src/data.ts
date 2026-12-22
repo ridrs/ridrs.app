@@ -24,6 +24,11 @@ export interface DataFetchProgress {
  * file goes on where it stopped while the source is unchanged.
  */
 export interface DataFetch {
+  /**
+   * Transfers still running after a page reload, by media path. Calling an entry takes over
+   * progress, cancellation and completion for that exact request. It never starts another one.
+   */
+  active?(): Promise<ReadonlyMap<string, DataFetch['fetch']>>;
   /** Resolves once `target` is complete; rejects on a failure or when `signal` aborts, keeping the part. */
   fetch(
     job: DataFetchJob,

@@ -33,10 +33,19 @@ use tauri::Manager;
 /// What runs, per window (its label): Godot's process, its connection and the layer that shows it.
 #[derive(Default)]
 pub struct GodotView {
+    exiting: std::sync::atomic::AtomicBool,
     views: Mutex<HashMap<String, Arc<Mutex<Inner>>>>,
 }
 
 impl GodotView {
+    pub fn end_all(&self) {
+        self.exiting.store(true, std::sync::atomic::Ordering::Release);
+        let views = std::mem::take(&mut *self.views.lock().unwrap_or_else(|e| e.into_inner()));
+        for shared in views.into_values() {
+            shared.lock().unwrap_or_else(|e| e.into_inner()).shutdown();
+        }
+    }
+
     fn of(&self, window: &tauri::WebviewWindow) -> Arc<Mutex<Inner>> {
         self.views.lock().unwrap().entry(window.label().to_string()).or_default().clone()
     }
@@ -85,13 +94,24 @@ impl Inner {
         self.generation
     }
 
+    fn reap(&mut self) {
+        if let Some(mut child) = self.child.take() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+        self.held.clear();
+    }
+
+    fn shutdown(&mut self) {
+        self.invalidate();
+        self.reap();
+    }
+
     fn fail(&mut self, generation: u64, reason: String) {
         if self.active(generation) {
             self.failure = Some(reason);
             self.disconnect();
-            if let Some(child) = &mut self.child {
-                let _ = child.kill();
-            }
+            self.reap();
         }
     }
 
@@ -143,20 +163,23 @@ fn paths(app: &tauri::AppHandle) -> Result<(PathBuf, PathBuf), String> {
         .app_data_dir()
         .map(|data| data.join("media").join(PACKAGE))
         .map_err(|e| e.to_string())?;
-    let mut candidates = vec![(packaged.join("Godot.app/Contents/MacOS/Godot"), packaged.join("route"))];
+    let candidates = std::iter::once((
+        packaged.join("Godot.app/Contents/MacOS/Godot"),
+        packaged.join("route"),
+    ));
     #[cfg(debug_assertions)]
-    {
+    let candidates = {
         let repository = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
         let project = repository.join("apps/godot-route");
         // Godot lies in tools/ beside the checkout, or beside the worktrees' folder.
-        for up in ["..", "../.."] {
-            candidates.push((repository.join(up).join("tools/godot/Godot.app/Contents/MacOS/Godot"), project.clone()));
-        }
-    }
+        candidates.chain(["..", "../.."].map(|up| {
+            let binary = repository.join(up).join("tools/godot/Godot.app/Contents/MacOS/Godot");
+            (binary, project.clone())
+        }))
+    };
     let binary = std::env::var_os("RIDRS_GODOT").map(PathBuf::from);
     let project = std::env::var_os("RIDRS_GODOT_PROJECT").map(PathBuf::from);
     candidates
-        .into_iter()
         .map(|(b, p)| (binary.clone().unwrap_or(b), project.clone().unwrap_or(p)))
         .find(usable)
         .ok_or_else(|| format!("Godot is not on this device ({})", packaged.display()))
@@ -209,25 +232,22 @@ pub async fn godot_view_start(
     listener.set_nonblocking(true).map_err(|e| e.to_string())?;
     let port = listener.local_addr().map_err(|e| e.to_string())?.port();
     let size = window.inner_size().map_err(|e| e.to_string())?;
-    let mut child = Command::new(&binary)
-        .arg("--path")
-        .arg(&project)
-        .args(["--embedded", "--display-driver", "embedded", "--remote-debug"])
-        .arg(format!("tcp://127.0.0.1:{port}"))
-        .arg("--resolution")
-        .arg(format!("{}x{}", size.width, size.height))
-        .arg("--")
-        .args(&args)
-        .spawn()
-        .map_err(|e| format!("Godot could not start: {e}"))?;
     {
         let mut inner = shared.lock().unwrap();
-        if !inner.active(generation) {
-            drop(inner);
-            let _ = child.kill();
-            let _ = child.wait();
+        if !inner.active(generation) || state.exiting.load(std::sync::atomic::Ordering::Acquire) {
             return Err("Godot start cancelled".into());
         }
+        let child = Command::new(&binary)
+            .arg("--path")
+            .arg(&project)
+            .args(["--embedded", "--display-driver", "embedded", "--remote-debug"])
+            .arg(format!("tcp://127.0.0.1:{port}"))
+            .arg("--resolution")
+            .arg(format!("{}x{}", size.width, size.height))
+            .arg("--")
+            .args(&args)
+            .spawn()
+            .map_err(|e| format!("Godot could not start: {e}"))?;
         inner.child = Some(child);
         inner.size = (size.width, size.height);
         inner.held = held;
@@ -360,18 +380,14 @@ pub async fn godot_view_stop(window: tauri::WebviewWindow, state: tauri::State<'
 }
 
 fn stop(window: &tauri::WebviewWindow, shared: &Arc<Mutex<Inner>>) -> u64 {
-    let (child, host, generation) = {
+    let (host, generation) = {
         let mut inner = shared.lock().unwrap();
         let generation = inner.invalidate();
-        inner.held.clear();
+        inner.reap();
         inner.frame = Frame::default();
         inner.started = None;
-        (inner.child.take(), inner.host.take(), generation)
+        (inner.host.take(), generation)
     };
-    if let Some(mut child) = child {
-        let _ = child.kill();
-        let _ = child.wait();
-    }
     if let Some(host) = host {
         let _ = window.run_on_main_thread(move || {
             let host = host;
@@ -686,35 +702,39 @@ pub fn window_destroyed(app: &tauri::AppHandle, label: &str) {
     let Some(state) = app.try_state::<GodotView>() else { return };
     let removed = state.views.lock().unwrap().remove(label);
     if let Some(shared) = removed {
-        let mut inner = shared.lock().unwrap();
-        inner.invalidate();
-        inner.held.clear();
-        if let Some(mut child) = inner.child.take() {
-            let _ = child.kill();
-            let _ = child.wait();
-        }
+        shared.lock().unwrap().shutdown();
     }
 }
 
-/// Godot ends with the app.
 impl Drop for GodotView {
     fn drop(&mut self) {
-        if let Ok(views) = self.views.lock() {
-            for shared in views.values() {
-                if let Ok(mut inner) = shared.lock() {
-                    inner.invalidate();
-                    if let Some(mut child) = inner.child.take() {
-                        let _ = child.kill();
-                    }
-                }
-            }
-        }
+        self.end_all();
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn exit_closes_all_views_even_without_window_destroyed() {
+        let views = GodotView::default();
+        let children = ["main", "road"].map(|label| {
+            let child = Command::new("sleep").arg("3").spawn().unwrap();
+            let id = rustix::process::Pid::from_child(&child);
+            let shared = Arc::new(Mutex::new(Inner { child: Some(child), ..Inner::default() }));
+            views.views.lock().unwrap().insert(label.into(), shared.clone());
+            (id, shared)
+        });
+        views.end_all();
+        views.end_all();
+        for (id, shared) in children {
+            assert!(rustix::process::test_kill_process(id).is_err());
+            let inner = shared.lock().unwrap();
+            assert!(inner.child.is_none());
+            assert!(!inner.active(0));
+        }
+    }
 
     #[test]
     fn stop_interrupts_accept_and_old_messages_cannot_change_the_new_scene() {
@@ -751,6 +771,34 @@ mod tests {
         assert!(inner.failure.as_ref().unwrap().contains("write failed"));
         assert!(!inner.receive(0, 1, "ridrs:ready"));
         assert_eq!(peer.read(&mut [0]).unwrap(), 0);
+    }
+
+    #[test]
+    fn webview_timetable_and_status_match_the_native_protocol() {
+        let cases: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/contracts/native-ipc.json"
+        )).unwrap();
+        let f = &cases["godot"];
+        assert_eq!(f["start"], __tauri_command_name_godot_view_start!());
+        assert_eq!(f["status"], __tauri_command_name_godot_view_status!());
+        assert_eq!(f["timetable"], __tauri_command_name_godot_view_timetable!());
+        assert_eq!(f["stop"], __tauri_command_name_godot_view_stop!());
+        let table = &f["table"];
+        let segments: Vec<Segment> = serde_json::from_value(table["segments"].clone()).unwrap();
+        let frame: Frame = serde_json::from_value(table["frame"].clone()).unwrap();
+        assert_eq!((frame.x, frame.y, frame.width, frame.height), (8., 12., 800., 600.));
+        let to = table["to"].as_f64().unwrap();
+        assert_eq!(to - segments[0].from, 150.);
+        let floats = timetable_floats(&segments);
+        assert_eq!(floats, [1_700_000_000_000., 450.5, 8., 1_700_000_000_050., 450.9, 8.2]);
+        let wire = packet("ridrs:timetable", 42, &[Value::Float(to), Value::Floats(floats.clone())]);
+        let end = wire.len();
+        assert_eq!(&wire[end-64..end-56], &to.to_le_bytes());
+        assert_eq!(&wire[end-48..], floats.iter().flat_map(|x| x.to_le_bytes()).collect::<Vec<_>>());
+        let shown = Status { state: "shown", reason: None };
+        let failed = Status { state: "failed", reason: Some("Godot disconnected".into()) };
+        assert_eq!(serde_json::to_value(shown).unwrap(), f["shown"]);
+        assert_eq!(serde_json::to_value(failed).unwrap(), f["failed"]);
     }
 
     #[test]

@@ -14,3 +14,10 @@ Decision D7 of Phase 8. A KICKR CORE with the Zwift Ride, on the Mac and on Andr
 6. With the trainer shifting over the Zwift protocol, shift through ten gears as fast as possible on a climb, several times. The resistance follows the last gear within a second. If the log says `trainer write stalled: connecting again`, the trainer shows `reconnecting` and is back within about 6 s, with the gear and the road of the ride ([ADR 0184](../../decisions/0184-newest-trainer-command-wins-and-reconnect-on-a-stalled-write.md)).
 
 Record the power per gear, the ERG settle times, every stall and reconnect, and anything the KICKR CORE refused (the device details and the `trainer-command-failed` diagnostics).
+
+## Switch routes while riding
+
+1. Pair the phone on the same network. Use a single trainer for power and cadence. Start a ride on the direct connection and change gear. Note the selected source and both readings.
+2. Interrupt the direct connection while keeping the phone available. Select the trainer through the companion. Change gear and vary cadence. Check that the trainer responds and each metric has one source.
+3. Restore the direct connection and explicitly select it again. Disconnect the phone. Check that new readings continue and an old control reply cannot reset the current gear or drop control.
+4. Save and replay the ride. Record the app revision, phone and trainer versions, timestamps of the switches, selected sources, power, cadence, gear, control failures and replay result. Compare with the [simulator scenarios](../../../tests/features/devices/device-links.feature).

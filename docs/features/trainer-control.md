@@ -20,6 +20,8 @@ Open Settings → General → Trainer to choose who shifts. The explanation next
   - When the trainer drops out, control comes back on its own.
   - A trainer that cannot be controlled stays a power and cadence sensor.
 
+You can switch from a direct trainer connection to the paired phone and back during a ride. Select the other connection in Devices. Late readings and write failures from the earlier connection are ignored. The virtual freewheel preference stays saved when ridrs shifts and takes effect again with trainer-side shifting.
+
 ## Why It Is Hard
 
 - **The physics and the trainer must agree.** The rider feels the trainer's brake, but the speed on the screen comes from ridrs' physics. When the two disagree, a climb feels wrong or the video runs away.

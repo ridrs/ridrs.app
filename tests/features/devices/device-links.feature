@@ -97,3 +97,36 @@ Feature: Devices over this device's Bluetooth or the companion
       | KICKR CORE 1234 | this device |
       | KICKR CORE 1234 | companion   |
     And the "trainer" is connected through "this device"
+
+  @connections5
+  Scenario: A rider switches to the phone after a direct loss and back while riding
+    Given a simulated BLE environment with an FTMS trainer "KICKR CORE 1234"
+    And the ridrs plugins "activity-session, transport-ble-bridge, device-ftms-trainer" run with the simulated BLE central and over the simulated network
+    And the device setup looks for devices
+    And the host clock shows "10:00:00.000"
+    And "test-bridge-ui" published "activity.start-requested"
+    When the trainer sends the Indoor Bike Data packet "45 00 B4 00 C8 00"
+    Then the published power measurement is "200 W"
+    When the trainer "KICKR CORE 1234" drops the connection and refuses new connections
+    And the rider connects the "trainer" through the "companion"
+    And the trainer "KICKR CORE 1234" accepts connections again
+    And 5 seconds pass
+    Then the "trainer" is connected through the "companion"
+    And the trainer "KICKR CORE 1234" is not connected
+    When the companion's trainer sends the Indoor Bike Data packet "45 00 B8 00 DC 00"
+    Then the published power measurement is "220 W"
+    When the rider connects the "trainer" through "this device"
+    Then the "trainer" is connected through "this device"
+    And the companion's trainer "KICKR CORE 1234" is not connected
+    When the trainer sends the Indoor Bike Data packet "45 00 B4 00 D2 00"
+    Then the published power measurement is "210 W"
+    And the power measurements were:
+      | value | receivedAt   |
+      | 200   | 10:00:00.000 |
+      | 220   | 10:00:05.000 |
+      | 210   | 10:00:05.000 |
+    And the cadence measurements were:
+      | value | receivedAt   |
+      | 90    | 10:00:00.000 |
+      | 92    | 10:00:05.000 |
+      | 90    | 10:00:05.000 |

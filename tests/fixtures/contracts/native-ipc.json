@@ -1,0 +1,42 @@
+{
+  "download": {
+    "start": "media_fetch",
+    "active": "media_fetch_active",
+    "attach": "media_fetch_attach",
+    "cancel": "media_fetch_cancel",
+    "job": "fetch-1",
+    "target": "videos/source/a.zip",
+    "url": "https://example.org/a.zip",
+    "progress": { "received": 65537, "size": null },
+    "done": { "size": 131074, "etag": null },
+    "error": "Download no longer active for this source"
+  },
+  "bridge": {
+    "open": "bridge_open",
+    "send": "bridge_send_text",
+    "close": "bridge_close",
+    "address": "10.0.2.2:5000",
+    "id": 258,
+    "binary": [2, 0, 255, 1],
+    "server": [2, 2, 1, 0, 0, 0, 255, 1],
+    "closed": [3, 98, 121, 101],
+    "reason": "bye",
+    "error": "connect timed out"
+  },
+  "godot": {
+    "start": "godot_view_start",
+    "timetable": "godot_view_timetable",
+    "status": "godot_view_status",
+    "stop": "godot_view_stop",
+    "table": {
+      "segments": [
+        { "from": 1700000000000, "distance": 450.5, "rate": 8 },
+        { "from": 1700000000050, "distance": 450.9, "rate": 8.2 }
+      ],
+      "to": 1700000000150,
+      "frame": { "x": 8, "y": 12, "width": 800, "height": 600 }
+    },
+    "shown": { "state": "shown" },
+    "failed": { "state": "failed", "reason": "Godot disconnected" }
+  }
+}

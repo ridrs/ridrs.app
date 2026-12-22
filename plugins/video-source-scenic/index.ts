@@ -62,6 +62,7 @@ export default definePlugin({
       routes.get(id)?.streams?.(id) === true ||
       (videosOf.get(id) ?? []).some((video) => routes.get(video)?.streams?.(video) === true);
     const show = (id: string, initial?: RouteOffer['availability']) => {
+      if (ctx.signal.aborted) return;
       const offer = offers.get(id);
       const downloads = routes.get(id);
       if (offer && downloads) {

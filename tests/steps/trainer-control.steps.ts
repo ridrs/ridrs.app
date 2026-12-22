@@ -1542,3 +1542,10 @@ Then('a {string} event was published once', function (this: RidrsWorld, type: st
     JSON.stringify(this.tapped.filter((e) => e.type === type).map((e) => e.payload)),
   );
 });
+
+Then('no write failure from the closed trainer link reached the ride', function (this: RidrsWorld) {
+  assert.deepEqual(
+    this.tapped.filter((e) => e.type === 'device.raw-write-failed').map((e) => e.payload),
+    [],
+  );
+});

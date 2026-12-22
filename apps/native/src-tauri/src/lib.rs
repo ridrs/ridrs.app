@@ -158,6 +158,8 @@ pub fn run() {
             media::media_remove,
             media::media_entries,
             media::media_fetch,
+            media::media_fetch_active,
+            media::media_fetch_attach,
             media::media_fetch_cancel,
             media::media_extract,
             media::media_stream_open,
@@ -208,8 +210,12 @@ pub fn run() {
         // Programs do not outlive the app.
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
+                app.state::<media::MediaState>().end_all();
+                app.state::<Streams>().end_all();
                 app.state::<process_run::Processes>().end_all();
                 app.state::<video_interpolate::Interpolations>().end_all();
+                #[cfg(target_os = "macos")]
+                app.state::<godot_view::GodotView>().end_all();
             }
         });
 }

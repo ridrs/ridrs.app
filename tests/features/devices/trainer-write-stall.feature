@@ -64,3 +64,14 @@ Feature: A trainer that stops taking writes
     Then the trainer received no write "05 a0 00" since it held them
     And the trainer received the write "05 aa 00" with response on "2ad9" since it held them
     And a "device.raw-write-failed" event was published once
+
+  @connections5
+  Scenario: A late rejection from the lost link cannot report a failure on the next link
+    Given the trainer "SIM KICKR" holds every write from now on
+    When "test-ui" sets the target power to 200 W
+    And 1 s passes
+    And the trainer "SIM KICKR" drops the connection and refuses new connections
+    And the trainer "SIM KICKR" accepts connections again
+    And 3 s pass
+    Then the connection state of "SIM KICKR" is "connected"
+    And no write failure from the closed trainer link reached the ride
