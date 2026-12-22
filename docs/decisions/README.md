@@ -239,5 +239,6 @@ How the decisions fit together, phase by phase and workstream by workstream: [ho
 | 0261 | [Own child processes and revoke stale stream writes](0261-native-workers-and-stream-ownership.md) | proposed |
 | 0262 | [Bind device inputs to one connection attempt](0262-connection-scoped-device-inputs.md) | proposed |
 | 0263 | [Put areas below the mobile page and global actions in a menu](0263-mobile-main-menu.md) | accepted |
+| 0264 | [Avoid curved left accents on rounded boxes](0264-no-side-accents.md) | proposed |
 
 ★ The number is used twice; see above.

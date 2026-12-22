@@ -4,7 +4,7 @@
  * The look of the details: the design tokens of the main screen (ADR 0058, 0074), so light and
  * dark follow the app; class names carry the plugin's prefix and the Kinetic endings (`-title`,
  * `-label`, `-eyebrow`). The focused step has the focus ring; the selected one, the step the
- * chart highlights, a cyan edge: no element looks focused unless it is (AGENTS.md rule 12).
+ * chart highlights, a lime tint: no element looks focused unless it is (AGENTS.md rule 12).
  */
 const CSS = `
 .wd-page { box-sizing: border-box; display: flex; flex-direction: column; gap: 18px; width: 100%;
@@ -31,10 +31,11 @@ const CSS = `
 .wd-repeat { display: flex; padding: 6px 12px; color: var(--ridrs-text-muted); }
 .wd-repeat [data-field]:empty { display: none; }
 .wd-step { display: grid; grid-template-columns: 10em 9em 1fr auto; gap: 12px; width: 100%; padding: 8px 12px;
-  border: 0; border-left: 3px solid transparent; border-radius: var(--ridrs-radius-sm); background: var(--ridrs-surface);
+  border: 0; border-radius: var(--ridrs-radius-sm); background: var(--ridrs-surface);
   color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.wd-step[aria-current="step"] { border-left-color: var(--ridrs-accent);
-  background: var(--ridrs-surface-raised); }
+.wd-step[aria-current="step"] {
+  background: color-mix(in srgb, var(--ridrs-accent) 11%, var(--ridrs-surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ridrs-accent) 48%, transparent); }
 .wd-step [data-field="target"] { color: var(--ridrs-accent); }
 .wd-mark { padding: 2px 8px; border: 1px solid var(--ridrs-warn); border-radius: var(--ridrs-radius-pill);
   color: var(--ridrs-warn); font-size: 12px; }

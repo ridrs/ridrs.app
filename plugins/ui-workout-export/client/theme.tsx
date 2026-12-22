@@ -23,10 +23,10 @@ const CSS = `
   outline: var(--ridrs-highlight-ring, var(--ridrs-focus-ring));
   outline-offset: var(--ridrs-highlight-offset, 2px); }
 .wx-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.wx-warning { padding: 8px 12px; border-left: 3px solid var(--ridrs-warn); border-radius: var(--ridrs-radius-sm);
-  background: var(--ridrs-surface); }
-.wx-refusal { padding: 12px 16px; border-left: 3px solid var(--ridrs-danger); border-radius: var(--ridrs-radius-sm);
-  background: var(--ridrs-surface); }
+.wx-warning { padding: 8px 12px; border-radius: var(--ridrs-radius-sm);
+  background: color-mix(in srgb, var(--ridrs-warn) 10%, var(--ridrs-surface)); }
+.wx-refusal { padding: 12px 16px; border-radius: var(--ridrs-radius-sm);
+  background: color-mix(in srgb, var(--ridrs-danger) 10%, var(--ridrs-surface)); }
 .wx-refusal p { margin: 4px 0 0; }
 .wx-place { color: var(--ridrs-text-muted); font-size: 13px; }
 `;

@@ -332,11 +332,11 @@ const WORKOUT_CSS = `
 .wk-cue { position: absolute; top: 40%; left: 50%; transform: translateX(-50%); box-sizing: border-box;
   width: max-content; max-width: min(70%, 760px); pointer-events: none; text-align: center; }
 .wk-cue:empty { display: none; }
-.wk-cue-card { display: block; padding: 13px 26px 13px 30px; border-radius: var(--ridrs-radius, 12px);
+.wk-cue-card { display: block; padding: 13px 26px; border-radius: var(--ridrs-radius, 12px);
   background-color: rgb(8 13 22 / .78);
   backdrop-filter: blur(16px) saturate(140%); -webkit-backdrop-filter: blur(16px) saturate(140%);
   color: #ffffff;
-  box-shadow: inset 3px 0 0 var(--lit), inset 0 0 0 1px rgb(255 255 255 / .1), 0 16px 36px -10px rgb(0 0 0 / .55);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lit) 55%, transparent), 0 16px 36px -10px rgb(0 0 0 / .55);
   font-family: var(--ridrs-font-display, var(--ridrs-font-text)); font-style: italic; font-weight: 600;
   font-size: clamp(22px, 2.4vw, 34px); line-height: 1.2; text-wrap: balance;
   animation: wk-cue-in .28s ease-out; }

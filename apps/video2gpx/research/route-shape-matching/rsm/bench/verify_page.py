@@ -87,7 +87,7 @@ h1 {{ font-size:17px; margin:0; }}
 button {{ font:inherit; border:1px solid var(--line); background:var(--card); color:var(--fg); border-radius:6px; padding:4px 10px; cursor:pointer; }}
 main {{ padding:12px 16px 60px; max-width:1500px; margin:0 auto; }}
 .row {{ background:var(--card); border:1px solid var(--line); border-radius:10px; margin:0 0 14px; padding:10px; }}
-.row.ok {{ border-left:6px solid var(--ok); }} .row.bad {{ border-left:6px solid var(--bad); }} .row.unk {{ border-left:6px solid var(--unk); }}
+.row.ok {{ border-color: var(--ok); }} .row.bad {{ border-color: var(--bad); }} .row.unk {{ border-color: var(--unk); }}
 .meta {{ display:flex; gap:14px; flex-wrap:wrap; align-items:center; font-size:13px; color:var(--muted); margin-bottom:8px; }}
 .meta b {{ color:var(--fg); }}
 .pair {{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }}

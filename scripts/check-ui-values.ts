@@ -13,8 +13,9 @@
 // size (`min(…px, 100%)`) is its own and is not counted.
 //
 //   pnpm check:ui-values [--update]
-import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { globSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
+import { sideAccents } from './lib/ui-side-accents.ts';
 
 const root = resolve(import.meta.dirname, '..');
 const baselinePath = join(root, 'scripts/ui-values-baseline.json');
@@ -71,6 +72,25 @@ function count(plugin: string): Counts {
     counts.role += roleRules(text);
   }
   return counts;
+}
+
+// The ban also covers shared controls, host styles and the web catalogues. Never
+// accept a curved left accent through --update, including in a newly added plugin.
+const violations: string[] = [];
+for (const file of globSync('{apps,packages,plugins,web}/**/*.{css,scss,html,js,mjs,jsx,ts,tsx,py}', {
+  cwd: root,
+  exclude: ['**/{node_modules,dist,target,.venv,venv,build,gen}/**', '**/*.test.*'],
+})) {
+  const source = readFileSync(join(root, file), 'utf8');
+  // Python templates escape the braces of embedded CSS rules.
+  const text = file.endsWith('.py') ? source.replaceAll('{{', '{').replaceAll('}}', '}') : source;
+  for (const line of sideAccents(text)) {
+    violations.push(`${file}:${line}`);
+  }
+}
+if (violations.length) {
+  console.error(`Curved left accents are forbidden. Use a tinted surface, a status icon or a full ring (ADR 0264).\n  ${violations.join('\n  ')}`);
+  process.exit(1);
 }
 
 const plugins = readdirSync(join(root, 'plugins'))

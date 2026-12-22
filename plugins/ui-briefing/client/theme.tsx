@@ -78,8 +78,8 @@ const CSS = `${SELECTION_CSS}
 .br-empty i { width: 42px; height: 4px; border-radius: 2px; background: rgb(148 170 205 / .28); }
 .br-empty i:nth-child(2) { width: 70px; }
 .br-empty i:nth-child(3) { width: 28px; }
-.br-problem { margin: 0; padding: 10px 14px; border-left: 3px solid var(--ridrs-danger);
-  background: var(--ridrs-surface-raised); border-radius: var(--ridrs-radius-sm); color: var(--ridrs-danger); font-size: 14px; }
+.br-problem { margin: 0; padding: 10px 14px;
+  background: color-mix(in srgb, var(--ridrs-danger) 9%, var(--ridrs-surface)); border-radius: var(--ridrs-radius-sm); color: var(--ridrs-danger); font-size: 14px; }
 
 .br-dialog .pv-button { white-space: nowrap; }
 /* A quiet label and a chevron: the row itself is what is pressed, through the button's ::after. */

@@ -47,6 +47,8 @@ Measured on the audit page (`apps/native/ui-audit.html`, `ridrsAudit.measure()`)
 
 The workout editor (ADR 0151) takes its buttons from `buttonClass` and its radii from the tokens; its role rules are 0. Not yet: the workout details, which wait for their reading view. The ride menu, the debriefing and the ride recovery were checked by the scenarios, not seen: a ride does not start on the audit page.
 
+**No curved left accents.** Avoid a coloured strip that wraps around the left corners of a rounded box. Use a tint or a uniform contour. Straight lines such as the bars beside workout steps are fine. The [UI check](../../../scripts/check-ui-values.ts) scans CSS and inline styles across apps, packages, plugins and web pages before processing `--update`. The [rule](../../decisions/0264-no-side-accents.md) has no baseline allowance.
+
 **Guardrail:** `pnpm check:ui-values` (part of `pnpm lint`) counts, besides the literal colours, font sizes and radii, the **role rules**: a plugin rule whose selector ends in its own button, close, dialog frame or dialog footer class and sets a height, padding, radius or font in px. The baseline is 0 for every plugin but the two that wait; any new one fails lint.
 
 ## 2. Proposed canonical values

@@ -448,6 +448,14 @@ Then(
   },
 );
 
+Then('the workout note has an even frame in the zone colour', async function (this: RidrsWorld) {
+  const card = note(this)?.querySelector('.wk-cue-card');
+  assert.ok(card);
+  const css = [...ui(this).querySelectorAll('style')].map((style) => style.textContent).join('\n');
+  const shadow = /\.wk-cue-card\s*\{[^}]*box-shadow:\s*([^;}]*)/.exec(css)?.[1];
+  assert.match(shadow ?? '', /^inset 0 0 0 1px .*var\(--lit\)/);
+});
+
 Then('the workout HUD counts nothing down', async function (this: RidrsWorld) {
   await shown(this);
   await waitFor(() => assert.equal(part(this, 'workout-countdown'), ''));

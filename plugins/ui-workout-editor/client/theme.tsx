@@ -57,10 +57,10 @@ const CSS = `
 .we-numbers dd { margin: 0; font-size: 22px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 .we-messages { display: flex; flex-direction: column; gap: 6px; }
-.we-notice { margin: 0; padding: 8px 12px; border-radius: var(--ridrs-radius-sm); background: var(--ridrs-surface);
-  box-shadow: inset 3px 0 0 var(--ridrs-info); color: var(--ridrs-text-muted); font-size: var(--ridrs-size-small, 13px); }
+.we-notice { margin: 0; padding: 8px 12px; border-radius: var(--ridrs-radius-sm);
+  background: color-mix(in srgb, var(--ridrs-info) 9%, var(--ridrs-surface)); color: var(--ridrs-text); font-size: var(--ridrs-size-small, 13px); }
 .we-messages ul.we-error { margin: 0; padding: 8px 12px 8px 30px; border-radius: var(--ridrs-radius-sm);
-  background: var(--ridrs-surface); box-shadow: inset 3px 0 0 var(--ridrs-danger); }
+  background: color-mix(in srgb, var(--ridrs-danger) 9%, var(--ridrs-surface)); }
 
 /* Cards. */
 .we-card { position: relative; padding: 16px; border-radius: var(--ridrs-radius); background: var(--ridrs-card-quiet);
@@ -107,8 +107,9 @@ const CSS = `
 .we-row:not([data-block]) { grid-template-columns: 22px 36px minmax(0, 1fr) auto 28px; }
 .we-row:hover { background: var(--ridrs-surface-raised); }
 .we-row[data-block] { background: linear-gradient(90deg, rgb(255 255 255 / .06), transparent 60%), var(--ridrs-surface); }
-.we-row[aria-selected="true"] { background: var(--ridrs-surface-raised); box-shadow: inset 3px 0 0 var(--ridrs-accent), inset 0 0 0 1px rgb(204 255 0 / .35); }
-.we-row[data-invalid] { box-shadow: inset 3px 0 0 var(--ridrs-danger); }
+.we-row[aria-selected="true"] { background: color-mix(in srgb, var(--ridrs-accent) 11%, var(--ridrs-surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ridrs-accent) 48%, transparent); }
+.we-row[data-invalid] { box-shadow: inset 0 0 0 1px var(--ridrs-danger); }
 .we-row[data-dragged] { opacity: .45; }
 /* Inset: WebKit cuts an outside ring off at the edge of a composited card. */
 .we-row:focus-visible { outline: var(--ridrs-focus-ring); outline-offset: -3px; }

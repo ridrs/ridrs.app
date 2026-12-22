@@ -91,7 +91,7 @@ export const RIDE_CSS = `
 .rh-row:not(.rh-label) { font:var(--ridrs-size-small) var(--ridrs-font-mono); color:inherit; }
 .rh button.rh-row { background:transparent; cursor:pointer; padding-inline:8px 4px; }
 .rh button.rh-row:hover, .rh button.rh-row[aria-pressed=true] { background:var(--ridrs-card-glow); color:var(--ridrs-info); }
-.rh button.rh-row[aria-pressed=true] { border-radius:var(--ridrs-radius-sm); background:color-mix(in srgb,var(--ridrs-accent) 11%,transparent); box-shadow:inset 3px 0 var(--ridrs-accent); color:var(--ridrs-text); }
+.rh button.rh-row[aria-pressed=true] { border-radius:var(--ridrs-radius-sm); background:color-mix(in srgb,var(--ridrs-accent) 11%,transparent); box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ridrs-accent) 48%,transparent); color:var(--ridrs-text); }
 .rh button.rh-row:focus-visible { outline-offset:-3px; }
 .rh-scroll { max-height:248px; overflow:auto; }
 .rh-steps { flex:1; }

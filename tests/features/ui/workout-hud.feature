@@ -181,6 +181,7 @@ Feature: The workout in the HUD
     When 15 seconds go by
     Then the workout HUD shows the note "Stay seated, spin it out"
     And the note shows in the middle of the screen, outside the workout HUD
+    And the workout note has an even frame in the zone colour
     When 15 seconds go by
     Then the workout HUD shows no note
 
@@ -283,10 +284,12 @@ Feature: The workout in the HUD
     And 20 seconds go by
     Then the workout HUD shows the time left "3:30"
     And the workout HUD shows the note "Workout halted · pedal to go on"
+    And the workout note has an even frame in the zone colour
     When the workout player reports the workout "countdown 5 waiting"
     Then the workout HUD shows the note "Pedal faster · from 55 rpm"
     When the workout player reports the workout "countdown 3"
     Then the workout HUD shows the note "Going on in 3"
+    And the workout note has an even frame in the zone colour
     When the workout player reports the workout "running"
     And 10 seconds go by
     Then the workout HUD shows the time left "3:20"
