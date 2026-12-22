@@ -15,3 +15,5 @@ Check on the Mac (run the app with `tauri dev`, see [getting started](../../guid
 - ⌘G and G typed into a text field do nothing to it.
 
 Record the route, the distance and anything that lags, jerks or does not match. Without a display, the calls run in `tests/features/ui/road-window.feature`.
+
+Hold G long enough for keyboard repeat. Exactly one window should open. Close it while Godot starts and reopen it on a different route. Close the road window first and check the main picture, then repeat with the main ride ending first. Record the order, any stale picture, and the number of Godot processes after each close.

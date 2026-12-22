@@ -482,12 +482,16 @@ function Loaded({
       }
       ride = resolved.ride;
     }
+    // A saved choice may name the original video landscape. Start on the current
+    // offer and keep only the fields supported by the briefing document.
+    const world = offer?.world ?? answers.world;
+    const choice = world && { landscape: world.landscape, route: world.route };
     ctx
-      .call(rideBriefingSetService, { key: 'last', briefing: rememberedChoice(answers.world, found, bicycle?.name) })
+      .call(rideBriefingSetService, { key: 'last', briefing: rememberedChoice(choice, found, bicycle?.name) })
       .catch((error: unknown) => ctx.logger.warn('The briefing could not remember the choice', error));
     clearFixed();
     ctx.events.publish(activityStartRequestedEvent, {
-      ...(answers.world ? { world: answers.world } : {}),
+      ...(world ? { world } : {}),
       ...(ride ? { workout: ride } : {}),
     });
   };

@@ -8,7 +8,11 @@ The route world centres the remaining whole metres (rounded up) over the road. T
 
 The world pins the road revision at the start. Road distance is the entry plus odometer change since joining the world. An accepted skip establishes a new entry at the unchanged odometer. The driver accepts the landing terrain immediately, then accepts observations tagged with the current jump number. The movie decoder never advances the odometer.
 
-The junction index reads the selected untimed road for continuous videos. A revision change invalidates its input signature. Both video worlds use the junction choice, turn buttons and readiness checks in `@ridrs/ui-selection/turns`. A landing resets the choice so that crossing a junction by skipping footage cannot take a previously selected turn.
+The [junction index](../../plugins/route-junctions/junction-index.ts) selects listed video offers in the ready state. Each run uses a sorted snapshot of their IDs and road revisions. For continuous videos it reads the selected untimed road. Otherwise it reads the timed GPX named in the control file. A revision change invalidates the input signature. A renderer change alone leaves the index intact.
+
+[World lookup](../../packages/contracts/src/route-world.ts) matches the saved landscape and route first. For the original video landscape it can also resolve the current video by offer ID or a unique route name. A new ride can use the current offer while an existing recording retains its inputs. See [ADR 0265](../decisions/0265-route-identity-and-renderers.md).
+
+Both video worlds use the junction choice, turn buttons and readiness checks in `@ridrs/ui-selection/turns`. A landing resets the choice so that crossing a junction by skipping footage cannot take a previously selected turn.
 
 What it gives riders: [physics at 100 Hz](../features/physics.md); the reference world: [the video routes](../features/video-routes.md).
 
@@ -119,6 +123,10 @@ The accepted windows are inputs: a recording keeps them and a replay injects the
 ## Cancellation across route changes
 
 The route card, details and briefing use [one quality selection flow](../decisions/0257-cancellation-and-late-replies.md). The card can transfer a pending lookup to the details dialog. Back invalidates the lookup before it can call `route.fetch`. After a start, only explicit cancellation stops the job. A cancelled offline copy releases its wait on the cache while playback keeps its stream.
+
+[ADR 0267](../decisions/0267-route-sessions-and-native-layers.md) gives each mounted route a [session](../../plugins/ui-world-route/client/route-session.ts). It derives a [frame](../../plugins/ui-world-route/client/route-frame.ts) from presented distance and speed. [Video output](../../plugins/ui-world-route/client/route-video-output.ts) manages readers, decoders and the native feed. The [overlay](../../plugins/ui-world-route/client/route-overlay.ts) updates the HUD. [Rider inputs](../../plugins/ui-world-route/client/route-inputs.ts) recheck the active ride before a skip. The GPX remains the source of terrain and position through every transition.
+
+Both windows use independent instances of the [Godot client](../../packages/godot-view/src/index.ts). The [native registry](../../apps/native/src-tauri/src/window_layers.rs) holds each window's layers in display order on the main thread. Closing the upper layer reveals the lower one. Only the last removal restores an opaque background. The [snapshot worker](../../apps/native/src-tauri/src/web_snapshot.rs) composites the visible road, video and WebKit image in the same order. Godot supplies the road from its own viewport when its project supports the [snapshot protocol](../../apps/native/src-tauri/src/godot_view/snapshot.rs).
 
 The Godot provider and the separate road window ignore replies from earlier starts. Native listeners, readers and queued layer attachments check the generation of their window. A write failure shuts down the connection so a partial message cannot corrupt the next timetable.
 

@@ -474,3 +474,14 @@ Then(
     );
   },
 );
+
+Then(
+  'the recorded ride starts on {string} along {string}',
+  async function (this: RidrsWorld, landscape: string, route: string) {
+    const start = (await lastRecording(this)).events.find(
+      ({ envelope }) => envelope.type === 'activity.start-requested',
+    );
+    assert.equal(start?.envelope.input, true);
+    assert.deepEqual(start?.envelope.payload, { world: { landscape, route } });
+  },
+);

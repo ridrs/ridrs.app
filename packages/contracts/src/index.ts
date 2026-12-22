@@ -628,6 +628,7 @@ export {
   streamStart,
   streamStartState,
 } from './route.ts';
+export { routeOfferForWorld, videoWorld } from './route-world.ts';
 export {
   defineService,
   type PluginServicesContext,

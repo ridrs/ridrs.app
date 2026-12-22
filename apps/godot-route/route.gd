@@ -454,11 +454,36 @@ func _tell_when_ready(delta: float) -> void:
 		_ready_sent = true
 		print("ridrs route: ready after %.1f s" % _since)
 		if EngineDebugger.is_active():
-			EngineDebugger.send_message("ridrs:ready", [])
+			EngineDebugger.send_message("ridrs:ready", [1])  # Snapshot protocol version.
+
+
+## Read the viewport on the render boundary. The worker only owns this copy.
+func _snapshot(token: int) -> void:
+	await RenderingServer.frame_post_draw
+	var image := get_viewport().get_texture().get_image()
+	var task := WorkerThreadPool.add_task(_encode_snapshot.bind(token, image))
+	while not WorkerThreadPool.is_task_completed(task):
+		await get_tree().process_frame
+	WorkerThreadPool.wait_for_task_completion(task)
+
+
+func _encode_snapshot(token: int, image: Image) -> void:
+	image.convert(Image.FORMAT_RGB8)
+	_return_snapshot.call_deferred(token, image.save_png_to_buffer())
+
+
+## Each debugger packet stays small, even for a Retina window.
+func _return_snapshot(token: int, png: PackedByteArray) -> void:
+	const CHUNK := 128 * 1024
+	for offset in range(0, png.size(), CHUNK):
+		EngineDebugger.send_message("ridrs:snapshot", [token, offset, png.size(), png.slice(offset, offset + CHUNK)])
 
 
 ## The app's messages: `ridrs:timetable` [to, PackedFloat64Array of from, distance, rate].
 func _on_ridrs(message: String, data: Array) -> bool:
+	if message == "snapshot" and data.size() == 1:
+		_snapshot(int(data[0]))
+		return true
 	if message == "timetable" and data.size() >= 2:
 		var segments := PackedFloat64Array(data[1])
 		if segments.size() >= 3:

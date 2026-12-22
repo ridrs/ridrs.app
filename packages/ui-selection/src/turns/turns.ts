@@ -5,6 +5,7 @@ import {
   type RouteOffer,
   type RouteReversal,
   routeJunctionsState,
+  routeOfferForWorld,
   routeOfferState,
 } from '@ridrs/contracts';
 import type { UiContext } from '@ridrs/ui-sdk';
@@ -53,9 +54,7 @@ export function useTurns(
     () =>
       route === undefined
         ? undefined
-        : [...offers.values()].find(
-            (offer) => offer.world.landscape === landscape && offer.world.route === route,
-          )?.id,
+        : routeOfferForWorld({ landscape, route }, offers.values())?.id,
     [offers, landscape, route],
   );
   const junctions = useMemo(

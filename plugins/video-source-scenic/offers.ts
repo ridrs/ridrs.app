@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { RouteDownload, RouteOffer, RoutePictures } from '@ridrs/contracts';
+import { type RouteDownload, type RouteOffer, type RoutePictures, videoWorld } from '@ridrs/contracts';
 import type { CatalogRoute, CatalogTrack, RideCatalog } from './catalog.ts';
 
 type Availability = RouteOffer['availability'];
@@ -150,7 +150,7 @@ export function catalogOffers(
         ? { credits: { author, source: source.name, url: route.page, license: source.license.name } }
         : {}),
       availability: availability(id) ?? { state: 'fetchable', size: route.download.size },
-      world: { landscape: 'ui-world-video/landscape', route: id },
+      world: videoWorld(id),
       ...(route.onlyInRoutes ? { onlyInRoutes: true as const } : {}),
     };
   });

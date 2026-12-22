@@ -27,6 +27,7 @@ interface ProbeRoutes {
   readonly offers: Map<string, RouteOffer>;
   /** The stored index's time of change after the first start. */
   indexChanged?: number;
+  before?: { junctions: RouteJunction[]; reversals: RouteReversal[] };
 }
 
 const probes = new WeakMap<RidrsWorld, ProbeRoutes>();
@@ -306,5 +307,30 @@ Then(
   'staying on {string} at the junction points {word}',
   function (this: RidrsWorld, key: string, side: string) {
     assert.equal(junctionsOf(this, key)?.junctions[0]?.staySide, side);
+  },
+);
+
+When(
+  'the probe source uses {string} for {string} on the next start',
+  function (this: RidrsWorld, landscape: string, id: string) {
+    const probe = probeOf(this);
+    const key = `${probe.probe}/${id}`;
+    const offer = probe.offers.get(key);
+    assert.ok(offer);
+    assert.notEqual(landscape, offer.world.landscape);
+    const original = junctionsOf(this, key);
+    assert.ok(original);
+    probe.before = structuredClone(original);
+    probe.offers.set(key, { ...offer, world: { ...offer.world, landscape } });
+  },
+);
+
+Then(
+  'the route {string} has the same junctions and reversals as before',
+  async function (this: RidrsWorld, key: string) {
+    const before = probeOf(this).before;
+    assert.ok(before);
+    await this.waitForIo(() => junctionsOf(this, key) !== undefined, `junctions for "${key}"`);
+    assert.deepEqual(junctionsOf(this, key), before);
   },
 );

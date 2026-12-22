@@ -9,9 +9,9 @@ import {
   godotViewTimetableService,
 } from '@ridrs/contracts';
 import { invoke } from '@tauri-apps/api/core';
-import { GodotViewProvider } from './provider.ts';
+import { GodotViewProvider } from '@ridrs/godot-view';
 
-let provider: GodotViewProvider | undefined;
+const providers = new WeakMap<object, GodotViewProvider>();
 
 /**
  * `world.godot-view` in the native app (ADR 0166, after ADR 0100): a scene drawn by Godot under the
@@ -21,13 +21,15 @@ export default definePlugin({
   async start(ctx) {
     const view = new GodotViewProvider(
       invoke,
-      (state) => ctx.state.set(godotViewState, GODOT_VIEW_KEY, state),
+      (state) => {
+        if (!ctx.signal.aborted) ctx.state.set(godotViewState, GODOT_VIEW_KEY, state);
+      },
       (interval, callback) => {
         const task = ctx.clock.scheduleEvery(interval, callback);
         return () => ctx.clock.cancel(task);
       },
     );
-    provider = view;
+    providers.set(ctx, view);
     ctx.services.provide(godotViewStartService, async ({ scene, files }) => {
       await view.start(scene, files);
       return {};
@@ -42,9 +44,10 @@ export default definePlugin({
     });
     await view.mount();
   },
-  async stop() {
+  async stop(ctx) {
+    const provider = providers.get(ctx);
     await provider?.stop().catch(() => undefined);
     provider?.dispose();
-    provider = undefined;
+    providers.delete(ctx);
   },
 });

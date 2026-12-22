@@ -515,3 +515,20 @@ Feature: The briefing before every ride
     When I press "Clear search"
     Then the selection marks "Short loop"
     And the focus is on "Search routes"
+
+  @route-renderer
+  Scenario: A video route changes its renderer while the briefing is open
+    Given the host has started
+    And the briefing source offers "Short loop" as a video with "ui-world-video/landscape"
+    And the main screen is 1400 px wide
+    And the ridrs UI is shown
+    When I press "Ride"
+    And I press "Short loop"
+    And I press "Go"
+    And I press "No workout"
+    And I press "Confirm"
+    Then the briefing shows the route "Short loop"
+    When the briefing source offers "Short loop" as a video with "other-renderer/landscape"
+    Then the briefing shows the route "Short loop"
+    When I press "Start Ride"
+    Then eventually the ride was requested in the world "other-renderer/landscape" on the route "fixture-briefing/short-loop"

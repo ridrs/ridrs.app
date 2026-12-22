@@ -28,3 +28,15 @@ Feature: The terrain is recorded and replayed as an input
     When the recording is replayed
     Then the replay is identical
     And every recorded "physics.state" of the ride is on "asphalt"
+
+  @route-renderer
+  Scenario: A recording with the original video landscape replays without that renderer
+    Given a mock world "test-world" feeds the demo landscape
+    And the host has started
+    When "test-ui" asks to start a ride on the landscape "ui-world-video/landscape" along the route "probe-routes/east"
+    And 30 s pass
+    And "test-ui" published "activity.finish-requested" through the UI bridge
+    Then the recorded ride starts on "ui-world-video/landscape" along "probe-routes/east"
+    When the recording is replayed
+    Then the replay is identical
+    And the replay injected every recorded "world.terrain-preview" as an input, and there was more than one

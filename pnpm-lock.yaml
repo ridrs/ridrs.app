@@ -196,6 +196,9 @@ importers:
       '@ridrs/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@ridrs/godot-view':
+        specifier: workspace:*
+        version: link:../../packages/godot-view
       '@ridrs/host-profiles':
         specifier: workspace:*
         version: link:../../packages/host-profiles
@@ -337,6 +340,12 @@ importers:
         version: 7.8.0
 
   packages/fit:
+    dependencies:
+      '@ridrs/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+
+  packages/godot-view:
     dependencies:
       '@ridrs/contracts':
         specifier: workspace:*
@@ -2147,6 +2156,9 @@ importers:
       '@ridrs/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@ridrs/godot-view':
+        specifier: workspace:*
+        version: link:../../packages/godot-view
       '@tauri-apps/api':
         specifier: 2.12.4
         version: 2.12.4

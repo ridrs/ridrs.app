@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { ROAD_WINDOW_EVENTS, type RoadWindowTimetable as RoadTimetable } from '@ridrs/contracts';
+import { GodotViewProvider } from '@ridrs/godot-view';
 import { invoke } from '@tauri-apps/api/core';
 import { emit, listen } from '@tauri-apps/api/event';
 
@@ -14,77 +15,67 @@ import { emit, listen } from '@tauri-apps/api/event';
 
 const said = document.getElementById('said') as HTMLParagraphElement;
 
-/** What the app says about this window's Godot (apps/native/src-tauri/src/godot_view.rs). */
-interface Status {
-  readonly state: 'idle' | 'starting' | 'shown' | 'failed';
-  readonly reason?: string;
-}
-
-/** ms between the questions to the app while Godot starts or shows the road. */
-const STATUS_MS = 500;
-
-let generation = 0;
-let started = false;
-
-/** Says what Godot does until its picture is in; then the page is clear. */
-async function watch(run: number): Promise<void> {
-  if (run !== generation) return;
-  const status = await invoke<Status>('godot_view_status').catch(() => undefined);
-  if (run !== generation) return;
-  if (status?.state === 'shown') {
-    said.textContent = '';
-    document.body.style.background = 'transparent';
-  } else if (status?.state === 'failed') {
-    said.textContent = `The road cannot be drawn: ${status.reason ?? 'Godot stopped'}`;
-    document.body.style.background = '';
-  } else if (status?.state === 'starting') {
-    said.textContent = 'Loading the 3D road…';
-  }
-  if (started) setTimeout(() => watch(run), STATUS_MS);
-}
-
-await listen<{ title: string; route: string; terrain?: string }>(
-  ROAD_WINDOW_EVENTS.route,
-  async ({ payload }) => {
-    const run = ++generation;
-    started = false;
-    document.title = `ridrs – ${payload.title}`;
-    try {
-      await invoke('godot_view_available');
-      if (run !== generation) return;
-    } catch (error) {
-      if (run !== generation) return;
-      said.textContent = `The 3D road needs Godot: ${String(error)}`;
-      return;
-    }
-    try {
-      const files = {
-        route: payload.route,
-        ...(payload.terrain ? { terrain: payload.terrain } : {}),
-      };
-      await invoke('godot_view_start', { scene: 'route', files });
-      if (run !== generation) return;
-      said.textContent = 'Loading the 3D road…';
-      started = true;
-      void watch(run);
-    } catch (error) {
-      if (run !== generation) return;
-      said.textContent = `The road cannot be drawn: ${String(error)}`;
+const view = new GodotViewProvider(
+  invoke,
+  (status) => {
+    document.body.style.background = status.state === 'shown' ? 'transparent' : '';
+    switch (status.state) {
+      case 'shown':
+        said.textContent = '';
+        break;
+      case 'unavailable':
+        said.textContent = `The 3D road needs Godot: ${status.reason}`;
+        break;
+      case 'failed':
+        said.textContent = `The road cannot be drawn: ${status.reason}`;
+        break;
+      default:
+        said.textContent = 'Loading the 3D road…';
     }
   },
+  (interval, tick) => {
+    const timer = window.setInterval(tick, interval);
+    return () => window.clearInterval(timer);
+  },
 );
-await listen<RoadTimetable>(ROAD_WINDOW_EVENTS.timetable, ({ payload }) => {
-  if (!started) return;
+const stopRoute = await listen<{ title: string; route: string; terrain?: string }>(
+  ROAD_WINDOW_EVENTS.route,
+  ({ payload }) => {
+    document.title = `ridrs – ${payload.title}`;
+    void view.start(
+      'route',
+      { route: payload.route, ...(payload.terrain ? { terrain: payload.terrain } : {}) },
+      true,
+    );
+  },
+);
+const stopTable = await listen<RoadTimetable>(ROAD_WINDOW_EVENTS.timetable, ({ payload }) => {
   const frame = { x: 0, y: 0, width: window.innerWidth, height: window.innerHeight };
-  void invoke('godot_view_timetable', { segments: payload.segments, to: payload.to, frame }).catch(
-    () => undefined,
-  );
+  void view
+    .timetable({ ...payload, segments: [...payload.segments], frame })
+    .catch(() => undefined);
 });
-// G here closes the window, as G in the main window does.
-document.addEventListener('keydown', (event) => {
-  if (event.key.toLowerCase() === 'g' && !event.altKey && !event.ctrlKey && !event.metaKey) {
+function keyDown(event: KeyboardEvent) {
+  if (
+    event.key.toLowerCase() === 'g' &&
+    !event.repeat &&
+    !event.altKey &&
+    !event.ctrlKey &&
+    !event.metaKey
+  ) {
     event.preventDefault();
     void emit(ROAD_WINDOW_EVENTS.close);
   }
-});
+}
+document.addEventListener('keydown', keyDown);
+window.addEventListener(
+  'pagehide',
+  () => {
+    document.removeEventListener('keydown', keyDown);
+    stopRoute();
+    stopTable();
+    view.dispose();
+  },
+  { once: true },
+);
 await emit(ROAD_WINDOW_EVENTS.ready);

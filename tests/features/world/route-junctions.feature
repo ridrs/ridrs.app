@@ -107,3 +107,17 @@ Feature: Every video route on the device knows where others can be turned onto
     Then the route "probe-routes/bend" has a junction at 2000 m onto "probe-routes/east" leaving straight, joined at 2000 m
     And staying on "probe-routes/bend" at the junction points left
     And staying on "probe-routes/east" at the junction points straight
+
+  @route-renderer
+  Scenario: Changing the renderer preserves a route's junctions, reversals and cached track
+    Given the probe source has the video route "east" from 0 m east 0 m north to 4000 m east 0 m north
+    And the probe source has the video route "north" from 2000 m east -2000 m north to 2000 m east 2000 m north
+    And the probe source has the video route "west" from 4000 m east 0 m north to 0 m east 0 m north
+    And the host has started
+    And the route "probe-routes/east" has a junction at 2000 m onto "probe-routes/north" leaving to the left, joined at 2000 m
+    And at 2500 m the route "probe-routes/east" can be turned round onto "probe-routes/west", joined at 1500 m
+    When the probe source uses "other-renderer/landscape" for "east" on the next start
+    And the host has started again
+    Then the route "probe-routes/east" has the same junctions and reversals as before
+    And the route "probe-routes/north" has a junction at 2000 m onto "probe-routes/east" leaving to the right, joined at 2000 m
+    And the stored junction index was not written again

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { type DataTable, Given, Then, When } from '@cucumber/cucumber';
-import { activityStartRequestedEvent } from '@ridrs/contracts';
+import { activityStartRequestedEvent, routeOfferState } from '@ridrs/contracts';
 import { fireEvent, waitFor, within } from '@testing-library/dom';
 import type { RidrsWorld } from '../support/world.ts';
 
@@ -382,5 +382,21 @@ Then(
       assert.ok(item.querySelector('[data-icon="route"]'));
       assert.ok(!item.querySelector('img'));
     });
+  },
+);
+
+Given(
+  'the briefing source offers {string} as a video with {string}',
+  async function (this: RidrsWorld, title: string, landscape: string) {
+    const ctx = this.ensureHost().getPluginContext('fixture-briefing-routes');
+    assert.ok(ctx);
+    const offer = [...ctx.state.entries(routeOfferState).values()].find((o) => o.title === title);
+    assert.ok(offer);
+    ctx.state.set(routeOfferState, offer.id, {
+      ...offer,
+      kind: 'video',
+      world: { landscape, route: offer.id },
+    });
+    await this.flushState();
   },
 );

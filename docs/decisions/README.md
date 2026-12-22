@@ -240,5 +240,7 @@ How the decisions fit together, phase by phase and workstream by workstream: [ho
 | 0262 | [Bind device inputs to one connection attempt](0262-connection-scoped-device-inputs.md) | proposed |
 | 0263 | [Put areas below the mobile page and global actions in a menu](0263-mobile-main-menu.md) | accepted |
 | 0264 | [Avoid curved left accents on rounded boxes](0264-no-side-accents.md) | proposed |
+| 0265 | [Keep video junctions independent of the renderer](0265-route-identity-and-renderers.md) | proposed |
+| 0267 | [Own route rendering by session and native layers by window](0267-route-sessions-and-native-layers.md) | proposed |
 
 ★ The number is used twice; see above.

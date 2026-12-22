@@ -488,3 +488,56 @@ Then(
     assert.deepEqual(scenario(this).failures, [reason]);
   },
 );
+
+When(
+  'the rider changes route during the native open of {string}',
+  async function (this: RidrsWorld, name: string) {
+    const s = scenario(this);
+    const placed = windows(s);
+    const sourceOf = (window: VideoWindow) => readerOf(s, window);
+    let finish = () => {};
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const old = new RouteVideoLayer(
+      {
+        open: async () => {
+          s.sent.push({ kind: 'open', video: name, at: s.time });
+          await pending;
+        },
+        samples: async () => {},
+        flush: async () => {},
+        timetable: async () => {},
+        close: async () => {
+          s.sent.push({ kind: 'close', at: s.time });
+        },
+      },
+      (reason) => s.failures.push(reason),
+    );
+    old.view(s.view);
+    old.frame(placed, 1300, 10, s.time, sourceOf);
+    await Promise.resolve();
+    old.dispose();
+    const next = layer(s);
+    next.frame(placed, 1300, 10, s.time, sourceOf);
+    await next.settled();
+    finish();
+    await old.settled();
+  },
+);
+
+Then('the old route releases the window before the next video opens', function (this: RidrsWorld) {
+  const calls = scenario(this).sent.filter(({ kind }) => kind === 'open' || kind === 'close');
+  assert.deepEqual(
+    calls.map(({ kind }) => kind),
+    ['open', 'close', 'open'],
+  );
+});
+
+Then("the old open cannot close the next route's video", function (this: RidrsWorld) {
+  const s = scenario(this);
+  assert.ok(layer(s).open);
+  assert.equal(closes(s).length, 1);
+  assert.deepEqual(s.failures, []);
+  layer(s).dispose();
+});

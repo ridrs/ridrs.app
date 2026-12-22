@@ -59,13 +59,7 @@ export function startingAnswers(
   };
 }
 
-/** The offer that stands for a world: the same landscape and course. */
-export function offerOf(world: World | null | undefined, offers: Iterable<RouteOffer>): RouteOffer | undefined {
-  if (!world) return undefined;
-  return [...offers].find(
-    (offer) => offer.world.landscape === world.landscape && offer.world.route === world.route,
-  );
-}
+export { routeOfferForWorld as offerOf } from '@ridrs/contracts';
 
 /** A provider's library as the app state holds it (ADR 0075). */
 export type Library = DataSource<{ readonly workouts: readonly LibraryWorkout[] }>;

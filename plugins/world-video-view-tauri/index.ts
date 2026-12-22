@@ -19,7 +19,12 @@ const KEY = 'view';
  * Samples as the raw body of `video_view_samples`, without JSON: the count (u32) and 4 bytes of
  * padding, then the times (f64), the sizes (u32), the key flags (u8) and the data, little-endian.
  */
-export function packSamples(times: Float64Array, keys: Uint8Array, sizes: Uint32Array, data: Uint8Array): Uint8Array {
+export function packSamples(
+  times: Float64Array,
+  keys: Uint8Array,
+  sizes: Uint32Array,
+  data: Uint8Array,
+): Uint8Array {
   const count = times.length;
   const body = new Uint8Array(8 + count * 13 + data.byteLength);
   const view = new DataView(body.buffer);
@@ -45,16 +50,37 @@ export function packSamples(times: Float64Array, keys: Uint8Array, sizes: Uint32
  */
 export default definePlugin({
   async start(ctx) {
+    let generation = 0;
+    let pending = Promise.resolve();
+    // Open and close have to reach AppKit in order even across route sessions.
+    const change = (command: () => Promise<void>) => {
+      const next = pending.then(command);
+      pending = next.catch(() => undefined);
+      return next;
+    };
+    ctx.signal.addEventListener(
+      'abort',
+      () => {
+        generation++;
+      },
+      { once: true },
+    );
     const report = (view: VideoView) => {
       if (!ctx.signal.aborted) ctx.state.set(videoViewState, KEY, view);
     };
     ctx.services.provide(videoViewOpenService, async (request) => {
       // While it is open, the layer reports its status: idle, shown with its frames, or failed.
       const status = new Channel<VideoView>();
-      status.onmessage = report;
-      await invoke('video_view_open', {
-        video: { ...request, description: request.description ? [...request.description] : null },
-        onStatus: status,
+      const run = ++generation;
+      status.onmessage = (state) => {
+        if (run === generation) report(state);
+      };
+      await change(async () => {
+        if (ctx.signal.aborted || run !== generation) return;
+        await invoke('video_view_open', {
+          video: { ...request, description: request.description ? [...request.description] : null },
+          onStatus: status,
+        });
       });
       return {};
     });
@@ -71,8 +97,9 @@ export default definePlugin({
       return {};
     });
     ctx.services.provide(videoViewCloseService, async () => {
-      await invoke('video_view_close');
-      report({ status: 'idle' });
+      const run = ++generation;
+      await change(() => invoke<void>('video_view_close'));
+      if (run === generation) report({ status: 'idle' });
       return {};
     });
     try {

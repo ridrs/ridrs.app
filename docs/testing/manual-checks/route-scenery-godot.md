@@ -21,3 +21,5 @@ Then check on the Mac (run the app with `tauri dev`, see [getting started](../..
 - With `RIDRS_GODOT` pointing nowhere, the route world says the road needs Godot and rides the videos and the profile.
 
 `RIDRS_PROFILE=1` makes Godot print its own time per frame to the app's log (`godot: ridrs route: … ms a frame`). Record the route, the frame time, Godot's memory in Activity Monitor and anything that lags, jerks or looks wrong. Without a display, the calls run in `tests/features/ui/route-scenery-godot.feature`.
+
+Compare the road and controls in a saved picture with the window using the [native screenshot check](route-videos-on-the-native-layer.md#compare-the-saved-picture-with-the-display). Also run the [two closure orders](road-window.md) while Godot loads.

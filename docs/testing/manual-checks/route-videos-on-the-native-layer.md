@@ -19,3 +19,9 @@ Record the route, the stretches ridden, `data-output` at each, and any black fra
 ## Availability and fallback
 
 Record macOS version, display, reported video availability and the route world's output. On 11–13 the layer lacks the renderer and on 14.0–14.3 the renderer lacks frame access. Check that a supported video plays on the canvas in both cases. On 14.4 or newer with both methods, verify the layer displays advancing frames and a screenshot includes the video. Lack of the optional extended dynamic range setter must still allow SDR playback.
+
+## Compare the saved picture with the display
+
+Use the [current route project](../../../apps/godot-route/route.gd) for Godot and note the project path, screen scale, macOS version and route. Take a ride JPEG and a debug PNG before a video begins, during playback and after the road returns. Compare the road markings, video crop and HUD positions with the window. Repeat after resizing and during a quick change of route. Check that the first and last pictures show the correct road and that a video being prepared never covers it.
+
+Record the output dimensions and the logged durations for WebKit, total capture, compositing, encoding and writing. WebKit time is included in total capture. When the road is missing, record whether the scene announced snapshot support. An older installed project can take precedence over the checkout.

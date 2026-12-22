@@ -10,6 +10,7 @@ import {
   type RouteImport,
   type RouteImportPreview,
   type RouteOffer,
+  videoWorld,
 } from '@ridrs/contracts';
 import {
   besideControl,
@@ -376,7 +377,7 @@ export class LocalVideos {
       ...(facts?.thumbnail ? { thumbnail: facts.thumbnail } : {}),
       tags: {},
       availability: { state: 'importing' },
-      world: { landscape: 'ui-world-video/landscape', route: offerId },
+      world: videoWorld(offerId),
     };
   }
 
@@ -410,7 +411,7 @@ export class LocalVideos {
         files: entryUrls(media, folder, entries),
         removable: true,
       },
-      world: { landscape: 'ui-world-video/landscape', route: id },
+      world: videoWorld(id),
     };
   }
 

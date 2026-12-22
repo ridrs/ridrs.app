@@ -15,9 +15,12 @@ mod child_process;
 mod process_run;
 mod video_interpolate;
 mod video_view;
+mod window_frame;
 mod ride_screenshot;
 #[cfg(target_os = "macos")]
 mod web_snapshot;
+#[cfg(target_os = "macos")]
+mod window_layers;
 
 use ridrs_ble::commands as ble;
 use ridrs_bridge::client as bridge;
@@ -112,6 +115,9 @@ pub fn run() {
         .setup_godot_view()
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::Destroyed = event {
+                #[cfg(target_os = "macos")]
+                window_layers::destroyed(window);
+                window.state::<video_view::VideoView>().close(window.label());
                 #[cfg(target_os = "macos")]
                 godot_view::window_destroyed(window.app_handle(), window.label());
                 #[cfg(not(target_os = "macos"))]

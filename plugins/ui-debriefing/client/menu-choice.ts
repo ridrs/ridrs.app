@@ -9,7 +9,6 @@ import {
   type PlannedWorkout,
   type RideWorkout,
   type RideWorld,
-  type RouteOffer,
   type TrainingCalendar,
   WORKOUT_FORMAT,
   WORKOUT_FORMAT_VERSION,
@@ -61,16 +60,7 @@ function fromEntry(entry: LibraryWorkout | PlannedWorkout): Workout {
   };
 }
 
-/** The route offer matching `world`, if one is registered. */
-export function offerOf(
-  world: RideWorld | undefined,
-  offers: Iterable<RouteOffer>,
-): RouteOffer | undefined {
-  if (!world) return undefined;
-  return [...offers].find(
-    (offer) => offer.world.landscape === world.landscape && offer.world.route === world.route,
-  );
-}
+export { routeOfferForWorld as offerOf } from '@ridrs/contracts';
 
 export const sameWorld = (a: RideWorld | undefined, b: RideWorld | undefined): boolean =>
   (a ?? undefined) === (b ?? undefined) ||

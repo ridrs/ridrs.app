@@ -89,3 +89,9 @@ Feature: On the Mac the videos along a route are shown by the native layer
     And at 2550 m the canvas draws the video "pass"
     And the layer was opened once, with "col"
     And the route world told that the native layer failed with "decoder error"
+
+  Scenario: Changing routes while the first video is still opening
+    Given the app offers the native video layer
+    When the rider changes route during the native open of "col"
+    Then the old route releases the window before the next video opens
+    And the old open cannot close the next route's video

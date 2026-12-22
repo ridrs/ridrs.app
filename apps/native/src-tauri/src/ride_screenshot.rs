@@ -21,9 +21,6 @@ pub async fn ride_screenshot(window: tauri::WebviewWindow, path: String) -> Resu
         return Err(format!("invalid screenshot path \"{path}\""));
     }
     let file = app_files::resolve(window.app_handle(), &path, &["recordings"])?;
-    if let Some(directory) = file.parent() {
-        std::fs::create_dir_all(directory).map_err(|e| format!("{path}: {e}"))?;
-    }
     take(&window, &file).await
 }
 

@@ -6,6 +6,7 @@ import {
   activityWorldRequestedEvent,
   physicsStateBatchEvent,
   type RouteOffer,
+  routeOfferForWorld,
   routeOfferState,
   uiPositionObservedEvent,
   uiTerrainObservedEvent,
@@ -142,12 +143,12 @@ function useRouteFiles(ctx: UiContext, id: string | undefined): RouteFiles | und
     let first = true;
     let key: string | undefined;
     return ctx.state.watch(routeOfferState, ({ entries, changed }) => {
-      key = [...entries].find(([, offer]) => offer.world.route === id)?.[0] ?? key;
-      if (!first && (key === undefined || !changed.includes(key))) {
-        return;
-      }
+      const world = { landscape: `${ctx.pluginId}/${LANDSCAPE}`, route: id };
+      const offer = routeOfferForWorld(world, entries.values());
+      if (!first && key === offer?.id && (key === undefined || !changed.includes(key))) return;
       first = false;
-      const availability = key === undefined ? undefined : entries.get(key)?.availability;
+      key = offer?.id;
+      const availability = offer?.availability;
       // A stream health update must not tear down the decoder.
       setFiles((before) => {
         if (before?.route === id && before.availability?.state === 'ready' && availability?.state === 'ready'

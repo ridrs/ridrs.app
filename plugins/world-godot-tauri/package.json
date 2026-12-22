@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@ridrs/contracts": "workspace:*",
+    "@ridrs/godot-view": "workspace:*",
     "@tauri-apps/api": "2.12.4"
   }
 }

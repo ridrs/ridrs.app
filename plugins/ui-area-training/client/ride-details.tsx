@@ -8,6 +8,7 @@ import {
   type RideAnalysis,
   rideBriefingSetService,
   type RideSummary,
+  routeOfferForWorld,
   routeOfferState,
   trainingHistoryDetailService,
   trainingHistoryFitService,
@@ -569,11 +570,7 @@ export function RideDetails({
   ];
   const both = data?.workout && data.world;
   const world = data?.world;
-  const route =
-    world &&
-    [...routes.values()].find(
-      (offer) => offer.world.landscape === world.landscape && offer.world.route === world.route,
-    );
+  const route = routeOfferForWorld(world, routes.values());
   const info = stats.some((stat) => stat.value !== undefined) && (
     <div className="rh-stats">
       {stats.map(({ label, value, unit }, i) =>

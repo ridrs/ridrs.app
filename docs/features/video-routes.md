@@ -14,6 +14,8 @@ Keep riding to cover the full distance. For a gap of at least 300 m, **Skip gap*
 - **The video follows the rider exactly.** It moves as far as the rider moved, not at the camera's speed. Fast or slow, the picture never runs away and never lags behind.
 - **The trainer follows the road:** the video's track sets gradient and surface ([trainer control](trainer-control.md)).
 - **Smooth where riders are slow.** Where a rider would see few different frames (a steep climb filmed from a car), ridrs computes the frames in between after the download.
+- **Save the road with the ride.** On the Mac, screenshots include the visible video or 3D road beneath the ride controls. The 3D picture needs the [updated Godot project](../decisions/0267-route-sessions-and-native-layers.md). With an older project, the screenshot can still include the video and controls.
+- **Open the road beside the video.** Press G once to open the road window and again to close it. Holding G keeps the window in its new state.
 - **HDR as mastered,** on displays that can show it.
 - **Turn onto another video at a junction.** Where another video on the device crosses or forks off, round buttons at the lower left show the directions. Use the arrow keys to select a video. At the junction the ride continues in that video.
 - **Cancel a quality request.** Press Back while Ridrs checks the available qualities or asks you to choose one. A late reply cannot start a download. Once a download starts, you can leave the page and it will continue. Use Cancel on the download to stop it.
@@ -78,6 +80,7 @@ A video player plays at a rate. A rider does not ride at a rate: they speed up, 
 - Refined stretches of an HDR video keep the PQ signal.
 
 **8. Turning onto another video at a junction** ([ADR 0169](../decisions/0169-turning-onto-another-video-at-a-junction.md)):
+- Switching the renderer for a video route leaves its junctions and U-turns available. If the route is selected in the briefing, ridrs uses the updated offer when the ride starts. [How saved routes are matched](../decisions/0265-route-identity-and-renderers.md).
 - `route-junctions` finds where the downloaded video routes meet, from their tracks alone: a crossing, the fork of a shared road, a video that starts on another. The same road ridden the other way, hairpins included, is no junction; nor is one with less than 1 km left. The junctions are kept beside the routes, with each track's hash, so a start with the same routes finds nothing again.
 - From 300 m ahead (or 30 s, whichever comes first), the buttons show the available ways. The current video starts selected, even when it turns. Only the arrows show initially. Move focus or click an arrow to see that route’s name and, for another video, its remaining distance. From 50 m ahead the choice holds. Back keeps the current route. Jump back at least 5 m to approach a junction again ([ADR 0205](../decisions/0205-video-junction-directions.md)). A turn is a change of the route with the metre where the rider joins it: recorded, replayed and continued like any route change.
 - A way is offered only once its video can be opened in the middle at once (its fragment index read); the briefing readies them, and the way chosen is opened ahead.

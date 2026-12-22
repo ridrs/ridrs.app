@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@ridrs/contracts": "workspace:*",
+    "@ridrs/godot-view": "workspace:*",
     "@ridrs/core": "workspace:*",
     "@ridrs/host-profiles": "workspace:*",
     "@ridrs/presentation": "workspace:*",

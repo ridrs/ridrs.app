@@ -109,3 +109,27 @@ Feature: G opens the road in 3D in a window of its own
     And eventually the route world shows the road of "Testpass", 3000 m long, at 0 m
     When I press the key "g" with Command
     Then the road window was never opened
+
+  Scenario: Holding G opens just one window and closing it leaves the main road running
+    Given a stand-in opens the road window
+    And a stand-in draws with Godot
+    And the host has started
+    And the main screen is 1400 px wide
+    And the ridrs UI is shown
+    And I press "Ride"
+    And I press "Testpass"
+    And I press "Download"
+    And the route details offer a "Go" button
+    And I press "Go"
+    And eventually the route world shows the road of "Testpass", 3000 m long, at 0 m
+    And Godot shows its picture
+    When I press the key "g"
+    And the keyboard repeats the held G
+    Then the road window is open
+    When I press the key "g"
+    Then the road window was closed once
+    When "test-physics" reports the odometer at 1000 m in a "physics.state-batch"
+    Then eventually Godot's latest timetable ends at 1000 m of the route
+    When the rider finishes the ride
+    Then Godot was stopped once
+    And the road window was closed once

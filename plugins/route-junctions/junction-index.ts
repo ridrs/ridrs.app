@@ -19,9 +19,6 @@ import {
 } from '@ridrs/ride';
 import { z } from 'zod';
 
-/** The landscape whose routes take part (ADR 0169, T1): the video world's. */
-export const VIDEO_LANDSCAPE = 'ui-world-video/landscape';
-
 /** The stored index, beside the routes in the media place. */
 export const INDEX_FILE = 'videos/route-junctions.json';
 
@@ -58,20 +55,18 @@ type Stored = Omit<z.infer<typeof storedSchema>, 'junctions' | 'reversals'> & {
   readonly reversals: Readonly<Record<string, readonly Reversal[]>>;
 };
 
-/**
- * A video route on the device that takes part: its offer's key and its media folder. A video
- * offered only for routes (ADR 0176) is no route to turn onto.
- */
-export function routesTakingPart(offers: Iterable<RouteOffer>): string[] {
+interface TrackSource {
+  readonly id: string;
+  readonly revision: string | undefined;
+}
+
+/** A listed video uses its pinned road if present, otherwise the timed GPX in its
+ * control file. Neither track selection nor cache identity depends on a renderer. */
+export function routesTakingPart(offers: Iterable<RouteOffer>): TrackSource[] {
   return listedOffers(offers)
-    .filter(
-      (offer) =>
-        offer.kind === 'video' &&
-        (offer.world.landscape === VIDEO_LANDSCAPE || !!offer.world.road) &&
-        offer.availability.state === 'ready',
-    )
-    .map((offer) => offer.id)
-    .sort();
+    .filter((offer) => offer.kind === 'video' && offer.availability.state === 'ready')
+    .map(({ id, world }) => ({ id, revision: world.road?.revision }))
+    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
 /** Every route lies in `videos/<plugin>/<route>/`, as a downloaded one of a source does. */
@@ -108,14 +103,13 @@ export interface JunctionIndexPorts {
  */
 export class JunctionIndex {
   private media: MediaFiles | undefined;
-  private routes: readonly string[] | undefined;
+  private routes: readonly TrackSource[] | undefined;
   private signature = '';
   private running: Promise<void> | undefined;
   private again = false;
   private stored: Stored | undefined;
   private published = new Set<string>();
   private readonly tracks = new Map<string, { hash: string; track: Track }>();
-  private editions = new Map<string,string>();
   /** How many routes the last run looked for junctions of, for the scenarios. */
   searched: readonly string[] = [];
 
@@ -128,10 +122,8 @@ export class JunctionIndex {
 
   /** The offers changed: a run when the routes taking part did. */
   offers(offers: Iterable<RouteOffer>): Promise<void> {
-    const list = [...offers];
-    const routes = routesTakingPart(list);
-    this.editions = new Map(list.flatMap(o=>o.world.road ? [[o.id,o.world.road.revision] as const] : []));
-    const signature = JSON.stringify(routes.map(id=>[id,this.editions.get(id)]));
+    const routes = routesTakingPart(offers);
+    const signature = JSON.stringify(routes);
     if (signature === this.signature) return this.running ?? Promise.resolve();
     this.signature = signature;
     this.routes = routes;
@@ -172,9 +164,8 @@ export class JunctionIndex {
     }
   }
 
-  private async loadTrack(media: MediaFiles, offer: string): Promise<{ hash: string; track: Track } | undefined> {
+  private async loadTrack(media: MediaFiles, { id: offer, revision }: TrackSource): Promise<{ hash: string; track: Track } | undefined> {
     const folder = folderOf(offer);
-    const revision = this.editions.get(offer);
     const read = (path: string) => media.read(`${folder}/${path}`);
     let gpx: string | undefined;
     if (revision) {
@@ -203,12 +194,12 @@ export class JunctionIndex {
     this.stored ??= await this.readStored(media);
     const before = this.stored;
     const loaded = new Map<string, { hash: string; track: Track }>();
-    for (const offer of routes) {
+    for (const route of routes) {
       try {
-        const track = await this.loadTrack(media, offer);
-        if (track) loaded.set(offer, track);
+        const track = await this.loadTrack(media, route);
+        if (track) loaded.set(route.id, track);
       } catch (error) {
-        this.ports.log(`route-junctions: the track of "${offer}" could not be read`, error);
+        this.ports.log(`route-junctions: the track of "${route.id}" could not be read`, error);
       }
     }
     for (const offer of this.tracks.keys()) {

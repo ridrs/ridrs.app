@@ -39,6 +39,7 @@ export function isRoadWindowKey(event: {
   readonly altKey: boolean;
   readonly ctrlKey: boolean;
   readonly metaKey: boolean;
+  readonly repeat?: boolean;
   readonly defaultPrevented: boolean;
   readonly target: EventTarget | null;
 }): boolean {
@@ -47,6 +48,7 @@ export function isRoadWindowKey(event: {
     !event.altKey &&
     !event.ctrlKey &&
     !event.metaKey &&
+    !event.repeat &&
     !event.defaultPrevented &&
     !isTextEntry(event.target)
   );

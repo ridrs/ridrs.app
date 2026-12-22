@@ -79,6 +79,8 @@ export class RouteVideoLayer {
   private feed: NativeVideoFeed | undefined;
   /** Whether the statuses are of the video opened: from its open on, not before. */
   private armed = false;
+  /** Includes an open still awaiting a reply. Only its owner may issue a close. */
+  private attached = false;
   private shown = false;
   /** Since when (ms) the road is shown at the rider's distance. */
   private roadSince: number | undefined;
@@ -157,7 +159,20 @@ export class RouteVideoLayer {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
-    this.closeLayer();
+    this.dropFeed();
+    this.video = undefined;
+    this.target = undefined;
+    this.source = undefined;
+    // Submit the release before the next route can submit its open. The provider
+    // serialises native window changes across different instances of this class.
+    const closing = this.release().catch(() => undefined);
+    this.chain = Promise.all([this.chain, closing]).then(() => undefined);
+  }
+
+  private async release(): Promise<void> {
+    if (!this.attached) return;
+    this.attached = false;
+    await this.port.close();
   }
 
   private follow(target: VideoWindow | undefined, sourceOf: (window: VideoWindow) => VideoSource | undefined): void {
@@ -208,8 +223,9 @@ export class RouteVideoLayer {
     this.source = source;
     this.chain = this.chain
       .then(async () => {
-        if (replaced) await this.port.close();
+        if (replaced) await this.release();
         if (this.video !== video) return;
+        this.attached = true;
         await this.port.open(source);
         if (this.video !== video || !this.source) return;
         this.armed = true;
@@ -224,7 +240,7 @@ export class RouteVideoLayer {
     this.video = undefined;
     this.target = undefined;
     this.source = undefined;
-    this.chain = this.chain.then(() => this.port.close()).then(
+    this.chain = this.chain.then(() => this.release()).then(
       () => undefined,
       () => undefined,
     );

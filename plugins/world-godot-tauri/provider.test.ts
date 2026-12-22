@@ -3,7 +3,7 @@
 import fixture from '../../tests/fixtures/contracts/native-ipc.json' with { type: 'json' };
 import type { GodotView } from '@ridrs/contracts';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { type Every, GodotViewProvider, type Invoke } from './provider.ts';
+import { type Every, GodotViewProvider, type Invoke } from '@ridrs/godot-view';
 
 /** A clock the test turns by hand: `tick` runs every scheduled callback once, then lets them settle. */
 function handClock() {
@@ -178,4 +178,56 @@ describe('GodotViewProvider', () => {
     ]);
     expect(states.at(-1)).toEqual({ state: 'idle' });
   });
+});
+
+it.each([0, 1])('keeps the other window live after closing window %i', async (first) => {
+  const clock = handClock();
+  const states: GodotView[][] = [[], []];
+  const views = states.map(
+    (log) =>
+      new GodotViewProvider(
+        app({
+          godot_view_available: () => undefined,
+          godot_view_start: () => undefined,
+          godot_view_stop: () => undefined,
+          godot_view_status: () => ({ state: 'shown' }),
+        }).invoke,
+        (s) => log.push(s),
+        clock.every,
+      ),
+  );
+  await Promise.all(views.map((view) => view.start('route', { route: 'a' }, true)));
+  await views[first]?.stop();
+  await clock.tick();
+  expect(states[first]?.at(-1)?.state).toBe('idle');
+  expect(states[1 - first]?.at(-1)?.state).toBe('shown');
+  expect(clock.running()).toBe(1);
+  await views[1 - first]?.stop();
+  expect(clock.running()).toBe(0);
+});
+
+it('ignores a previous route still checking Godot when the next one starts', async () => {
+  const clock = handClock();
+  let release = () => {};
+  let first = true;
+  const native = app({
+    godot_view_available: () => {
+      if (first) {
+        first = false;
+        return new Promise<void>((resolve) => {
+          release = resolve;
+        });
+      }
+    },
+    godot_view_start: () => undefined,
+  });
+  const client = new GodotViewProvider(native.invoke, () => {}, clock.every);
+  const old = client.start('route', { route: 'old' }, true);
+  await client.start('route', { route: 'new' }, true);
+  release();
+  await old;
+  expect(native.calls.filter(([cmd]) => cmd === 'godot_view_start')).toEqual([
+    ['godot_view_start', { scene: 'route', files: { route: 'new' } }],
+  ]);
+  client.dispose();
 });

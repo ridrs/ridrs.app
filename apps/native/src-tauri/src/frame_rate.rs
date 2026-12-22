@@ -25,14 +25,15 @@ pub fn render_at_display_rate(window: &tauri::WebviewWindow) -> tauri::Result<()
         let view: &AnyObject = unsafe { &*(webview.inner() as *const AnyObject) };
         let found = (|| {
             let class = AnyClass::get(c"WKPreferences")?;
-            if class.class_method(objc2::sel!(_features)).is_none() {
-                return None;
-            }
+            class.class_method(objc2::sel!(_features))?;
+            class.instance_method(objc2::sel!(_setEnabled:forFeature:))?;
             // SAFETY: `+[WKPreferences _features]` returns the `_WKFeature`s of this WebKit.
             let features: Retained<NSArray<AnyObject>> = unsafe { msg_send![class, _features] };
             let wanted = NSString::from_str(NEAR_60_FPS);
             let feature = features.iter().find(|feature| {
-                // SAFETY: every `_WKFeature` has a `key`.
+                let keyed: Bool = unsafe { msg_send![&**feature, respondsToSelector: objc2::sel!(key)] };
+                if !keyed.as_bool() { return false; }
+                // SAFETY: this feature exposes its key.
                 let key: Retained<NSString> = unsafe { msg_send![&**feature, key] };
                 key.isEqualToString(&wanted)
             })?;

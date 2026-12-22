@@ -111,3 +111,9 @@ Then(
     assert.ok(Math.abs(Number(view.getAttribute('data-distance')) - distance) < 0.5);
   },
 );
+
+When('the keyboard repeats the held G', async function (this: RidrsWorld) {
+  await untilQuiet(ui(this));
+  fireEvent.keyDown(document.activeElement ?? document.body, { key: 'g', repeat: true });
+  await this.settle();
+});

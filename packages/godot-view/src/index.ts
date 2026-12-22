@@ -46,8 +46,23 @@ export class GodotViewProvider {
   }
 
   /** Starts `scene` with the files it reads, by their media URLs (the app gives Godot their paths). */
-  async start(scene: string, files: Readonly<Record<string, string>>): Promise<void> {
+  async start(
+    scene: string,
+    files: Readonly<Record<string, string>>,
+    checkAvailability = false,
+  ): Promise<void> {
     const generation = this.reset();
+    if (checkAvailability) {
+      this.publish({ state: 'starting', scene });
+      try {
+        await this.invoke('godot_view_available');
+      } catch (error) {
+        if (generation === this.generation)
+          this.publish({ state: 'unavailable', reason: String(error) });
+        return;
+      }
+      if (generation !== this.generation) return;
+    }
     try {
       await this.invoke('godot_view_start', { scene, files });
     } catch (error) {
@@ -57,13 +72,17 @@ export class GodotViewProvider {
     }
     if (generation !== this.generation) return;
     this.watch(scene, generation);
-    this.publish({ state: 'starting', scene });
+    if (!checkAvailability) this.publish({ state: 'starting', scene });
   }
 
   /** The rider's distance over the display's time, and where Godot's picture lies in the window. */
   async timetable(table: GodotViewTimetable): Promise<void> {
     if (this.scene !== undefined) {
-      await this.invoke('godot_view_timetable', { segments: table.segments, to: table.to, frame: table.frame });
+      await this.invoke('godot_view_timetable', {
+        segments: table.segments,
+        to: table.to,
+        frame: table.frame,
+      });
     }
   }
 
@@ -94,19 +113,23 @@ export class GodotViewProvider {
     this.cancel = this.every(STATUS_INTERVAL_MS, () => {
       if (pending || generation !== this.generation) return;
       pending = true;
-      this.invoke<Status>('godot_view_status').then(
-        (status) => {
-          if (generation !== this.generation || status.state === last) return;
-          last = status.state;
-          if (status.state === 'shown') {
-            this.publish({ state: 'shown', scene });
-          } else if (status.state === 'failed' || status.state === 'idle') {
-            this.reset();
-            this.publish({ state: 'failed', scene, reason: status.reason ?? 'Godot stopped' });
-          }
-        },
-        () => undefined,
-      ).finally(() => { pending = false; });
+      this.invoke<Status>('godot_view_status')
+        .then(
+          (status) => {
+            if (generation !== this.generation || status.state === last) return;
+            last = status.state;
+            if (status.state === 'shown') {
+              this.publish({ state: 'shown', scene });
+            } else if (status.state === 'failed' || status.state === 'idle') {
+              this.reset();
+              this.publish({ state: 'failed', scene, reason: status.reason ?? 'Godot stopped' });
+            }
+          },
+          () => undefined,
+        )
+        .finally(() => {
+          pending = false;
+        });
     });
   }
 }
