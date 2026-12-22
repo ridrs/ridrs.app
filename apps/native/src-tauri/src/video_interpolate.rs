@@ -20,9 +20,71 @@ use tauri::{AppHandle, State};
 /// The program, beside the app's executable (Tauri's external binary).
 const PROGRAM: &str = "ridrs-refine";
 
-/// The running programs, by the caller's id, to end them.
+/// Revision checks have no caller to cancel them, but must also end with the app.
+#[derive(Clone, Eq, PartialEq, Hash)]
+enum Job {
+    Stretch(String),
+    Revision(u32),
+}
+
 #[derive(Default)]
-pub struct Interpolations(Mutex<HashMap<String, Arc<Mutex<std::process::Child>>>>);
+struct Running {
+    exiting: bool,
+    children: HashMap<Job, Arc<Mutex<std::process::Child>>>,
+}
+
+#[derive(Default)]
+pub struct Interpolations(Mutex<Running>);
+
+impl Interpolations {
+    fn run(
+        &self,
+        id: Option<String>,
+        command: &mut Command,
+        mut report: impl FnMut(&str),
+    ) -> Result<(std::process::ExitStatus, String), String> {
+        let mut running = self.0.lock().map_err(|e| e.to_string())?;
+        if running.exiting {
+            return Err("app is exiting".into());
+        }
+        let mut child = command
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .map_err(|e| format!("ridrs-refine could not start: {e}"))?;
+        let key = id.map(Job::Stretch).unwrap_or_else(|| Job::Revision(child.id()));
+        let stdout = child.stdout.take().ok_or("No output of ridrs-refine")?;
+        let mut stderr = child.stderr.take().ok_or("No error output of ridrs-refine")?;
+        let child = Arc::new(Mutex::new(child));
+        running.children.insert(key.clone(), child.clone());
+        drop(running);
+
+        let errors = std::thread::spawn(move || {
+            let mut text = String::new();
+            let _ = stderr.read_to_string(&mut text);
+            text
+        });
+        for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+            report(&line);
+        }
+        let status = crate::child_process::wait_for_exit(&child);
+        self.0.lock().map_err(|e| e.to_string())?.children.remove(&key);
+        let stderr = errors.join().unwrap_or_default();
+        Ok((status?, stderr))
+    }
+
+    pub fn end_all(&self) {
+        let children: Vec<_> = {
+            let mut running = self.0.lock().unwrap_or_else(|e| e.into_inner());
+            running.exiting = true;
+            running.children.values().cloned().collect()
+        };
+        for child in children {
+            let _ = child.lock().unwrap_or_else(|e| e.into_inner()).kill();
+        }
+    }
+}
 
 /// The stretch as computed: the time of its first frame and of the frame after its last.
 #[derive(Clone, Serialize, Deserialize, Debug, PartialEq)]
@@ -80,38 +142,22 @@ pub fn video_interpolate(
     if let Some(folder) = target.parent() {
         std::fs::create_dir_all(folder).map_err(|e| e.to_string())?;
     }
-    let mut child = Command::new(program()?)
+    let mut command = Command::new(program()?);
+    command
         .args(["--video".as_ref(), video.as_os_str()])
         .args(["--from", &from.to_string(), "--to", &to.to_string(), "--factor", &factor.to_string()])
-        .args(["--out".as_ref(), target.as_os_str()])
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|e| format!("ridrs-refine could not start: {e}"))?;
-    let stdout = child.stdout.take().ok_or("No output of ridrs-refine")?;
-    let mut stderr = child.stderr.take().ok_or("No error output of ridrs-refine")?;
-    let errors = std::thread::spawn(move || {
-        let mut text = String::new();
-        let _ = stderr.read_to_string(&mut text);
-        text
-    });
-    let child = Arc::new(Mutex::new(child));
-    state.0.lock().map_err(|e| e.to_string())?.insert(id.clone(), child.clone());
+        .args(["--out".as_ref(), target.as_os_str()]);
     let mut done = None;
-    for line in BufReader::new(stdout).lines().map_while(Result::ok) {
-        match serde_json::from_str::<Report>(&line) {
+    let (status, stderr) = state.run(Some(id), &mut command, |line| {
+        match serde_json::from_str::<Report>(line) {
             Ok(Report::Progress { progress }) => {
                 let _ = on_progress.send(progress);
             }
             Ok(Report::Done { from, to }) => done = Some(Interpolated { from, to }),
             Err(_) => {}
         }
-    }
-    let status = child.lock().map_err(|e| e.to_string())?.wait().map_err(|e| e.to_string());
-    state.0.lock().map_err(|e| e.to_string())?.remove(&id);
-    let stderr = errors.join().unwrap_or_default();
-    match (status?, done) {
+    })?;
+    match (status, done) {
         (status, Some(done)) if status.success() => Ok(done),
         (status, _) => Err(reason(&stderr, status.code())),
     }
@@ -120,35 +166,43 @@ pub fn video_interpolate(
 /// Whether the program now computes the stretches of `video` that its revision `revision`
 /// computed the same (`ridrs-refine --unchanged-since`).
 #[tauri::command(async)]
-pub fn video_interpolate_unchanged(app: AppHandle, video: String, revision: u32) -> Result<bool, String> {
+pub fn video_interpolate_unchanged(
+    app: AppHandle, state: State<'_, Interpolations>, video: String, revision: u32,
+) -> Result<bool, String> {
     let held = media::hold(&app, &video)?;
     let video = resolve(held.root(), &video)?;
-    unchanged(&program()?, &video, revision)
+    unchanged(&state, &program()?, &video, revision)
 }
 
 /// Asks the program whether the stretches of `video` of `revision` would come out the same.
-fn unchanged(program: &std::path::Path, video: &std::path::Path, revision: u32) -> Result<bool, String> {
-    let run = Command::new(program)
-        .args(["--video".as_ref(), video.as_os_str()])
-        .args(["--unchanged-since", &revision.to_string()])
-        .stdin(Stdio::null())
-        .output()
-        .map_err(|e| format!("ridrs-refine could not start: {e}"))?;
+fn unchanged(
+    jobs: &Interpolations, program: &std::path::Path, video: &std::path::Path, revision: u32,
+) -> Result<bool, String> {
     #[derive(Deserialize)]
     struct Answer {
         unchanged: bool,
     }
-    let stdout = String::from_utf8_lossy(&run.stdout);
-    match stdout.lines().rev().find_map(|line| serde_json::from_str::<Answer>(line).ok()) {
-        Some(answer) if run.status.success() => Ok(answer.unchanged),
-        _ => Err(reason(&String::from_utf8_lossy(&run.stderr), run.status.code())),
+    let mut command = Command::new(program);
+    command
+        .args(["--video".as_ref(), video.as_os_str()])
+        .args(["--unchanged-since", &revision.to_string()]);
+    let mut last = None;
+    let (status, stderr) = jobs.run(None, &mut command, |line| {
+        if let Ok(answer) = serde_json::from_str::<Answer>(line) {
+            last = Some(answer.unchanged);
+        }
+    })?;
+    match last {
+        Some(answer) if status.success() => Ok(answer),
+        _ => Err(reason(&stderr, status.code())),
     }
 }
 
 /// Ends the program of the caller's id, if it runs.
 #[tauri::command]
 pub fn video_interpolate_cancel(state: State<'_, Interpolations>, id: String) -> Result<(), String> {
-    if let Some(child) = state.0.lock().map_err(|e| e.to_string())?.get(&id) {
+    let child = state.0.lock().map_err(|e| e.to_string())?.children.get(&Job::Stretch(id)).cloned();
+    if let Some(child) = child {
         let _ = child.lock().map_err(|e| e.to_string())?.kill();
     }
     Ok(())
@@ -157,6 +211,28 @@ pub fn video_interpolate_cancel(state: State<'_, Interpolations>, id: String) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn app_exit_ends_stretches_and_revision_checks() {
+        let jobs = Arc::new(Interpolations::default());
+        let workers = [Some("job".into()), None].map(|id| {
+            let jobs = jobs.clone();
+            std::thread::spawn(move || {
+                jobs.run(id, Command::new("sh").args(["-c", "exec 1>&- 2>&-; exec sleep 3"]), |_| {})
+            })
+        });
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(2);
+        while jobs.0.lock().unwrap().children.len() < 2 {
+            assert!(std::time::Instant::now() < until);
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        jobs.end_all();
+        for worker in workers {
+            assert!(!worker.join().unwrap().unwrap().0.success());
+        }
+        assert!(jobs.0.lock().unwrap().children.is_empty());
+        assert!(jobs.run(None, &mut Command::new("true"), |_| {}).is_err());
+    }
 
     #[test]
     fn reads_the_progress_and_the_stretch_from_the_program_lines() {
@@ -246,14 +322,14 @@ mod tests {
                 continue;
             }
             // As made, its fragments follow each other: AVFoundation's times are the container's.
-            assert_eq!(unchanged(program.as_ref(), &video, 1), Ok(true), "{name}");
+            assert_eq!(unchanged(&Interpolations::default(), program.as_ref(), &video, 1), Ok(true), "{name}");
             // Fragments of 1 s at 0, 1.5, 3, 4.5 and 6 s: 1 to 1.5 s, 2.5 to 3 s, … have no frames.
             let mut bytes = std::fs::read(&video).unwrap();
             spread_fragments(&mut bytes, 0.5);
             std::fs::write(&video, bytes).unwrap();
             // Stretches of revision 1 had AVFoundation's times; those of revision 2 have these.
-            assert_eq!(unchanged(program.as_ref(), &video, 1), Ok(false), "{name}");
-            assert_eq!(unchanged(program.as_ref(), &video, 2), Ok(true), "{name}");
+            assert_eq!(unchanged(&Interpolations::default(), program.as_ref(), &video, 1), Ok(false), "{name}");
+            assert_eq!(unchanged(&Interpolations::default(), program.as_ref(), &video, 2), Ok(true), "{name}");
             let out = folder.join(format!("{name}-refined.mp4"));
             let run = Command::new(program)
                 .args(["--video".as_ref(), video.as_os_str()])

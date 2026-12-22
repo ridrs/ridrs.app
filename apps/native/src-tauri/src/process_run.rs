@@ -163,7 +163,7 @@ impl Processes {
         for thread in threads {
             let _ = thread.join();
         }
-        let status = run.child.lock().map_err(|e| e.to_string())?.wait().map_err(|e| e.to_string());
+        let status = crate::child_process::wait_for_exit(&run.child);
         // Gone from the running ones before its end is told: a run after it starts anew.
         if let (Some(key), Ok(mut runs)) = (&key, self.runs.lock()) {
             if runs.get(key).is_some_and(|each| Arc::ptr_eq(each, &run)) {
@@ -341,6 +341,25 @@ mod tests {
         processes.cancel("after-reload").unwrap();
         assert_eq!(second.join().unwrap(), Ok(Some(-1)));
         assert_eq!(first.join().unwrap(), Ok(-1));
+    }
+
+    #[test]
+    fn cancellation_after_both_output_pipes_close() {
+        let processes = Arc::new(Processes::default());
+        let worker = processes.clone();
+        let run = std::thread::spawn(move || {
+            worker.run("quiet", None, quiet(), || shell("exec 1>&- 2>&-; exec sleep 2"))
+        });
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(3);
+        while !processes.ids.lock().unwrap().contains_key("quiet") {
+            assert!(std::time::Instant::now() < until);
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        // Give the readers time to see EOF and the worker time to start waiting.
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        processes.cancel("quiet").unwrap();
+        assert_eq!(run.join().unwrap(), Ok(-1));
+        assert!(processes.ids.lock().unwrap().is_empty());
     }
 
     #[test]

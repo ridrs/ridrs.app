@@ -264,7 +264,7 @@ impl Streams {
         while received < limit {
             // A small first range lets a slow connection finish its sample early.
             let chunk: u64 = (if received == 0 { 2 } else { 8 }) * 1024 * 1024;
-            received = stream.ensure_cached(received, chunk.min(limit - received), 0)?;
+            received = stream.ensure_cached(received, chunk.min(limit - received), 0, None)?;
             if began.elapsed() >= Duration::from_secs(4) {
                 break;
             }
@@ -311,7 +311,7 @@ impl Streams {
                     return Err("cancelled".into());
                 }
                 let length = (size - at).min(4 * 1024 * 1024);
-                let bytes = stream.read(at, length, 0).map_err(|e| format!("stream read: {e:?}"))?;
+                let bytes = stream.read_cancellable(at, length, 0, Some(&cancelled)).map_err(|e| format!("stream read: {e:?}"))?;
                 out.write_all(&bytes).map_err(|e| e.to_string())?;
                 at += length;
                 progress(at, Some(size));
@@ -499,13 +499,18 @@ impl Stream {
     }
 
     /// Wait for the requested range and return its exclusive end, clipped to the file.
-    fn ensure_cached(self: &Arc<Self>, start: u64, length: u64, read_ahead: u64) -> Result<u64, ReadError> {
+    fn ensure_cached(
+        self: &Arc<Self>, start: u64, length: u64, read_ahead: u64, cancelled: Option<&dyn Fn() -> bool>,
+    ) -> Result<u64, ReadError> {
         let deadline = Instant::now() + self.settings.read_timeout;
         let mut inner = self.inner.lock().unwrap();
         let size = inner.source.size;
         let end = start.saturating_add(length).min(size);
         let mut mine = Vec::new();
         loop {
+            if cancelled.is_some_and(|stop| stop()) {
+                return Err(ReadError::Failed("cancelled".into()));
+            }
             if inner.closed {
                 return Err(ReadError::Closed);
             }
@@ -530,7 +535,9 @@ impl Stream {
             if now >= deadline {
                 return Err(ReadError::TimedOut);
             }
-            inner = self.changed.wait_timeout(inner, deadline - now).unwrap().0;
+            // Saving can stop independently of the player sharing this cache and its requests.
+            let wait = if cancelled.is_some() { (deadline - now).min(Duration::from_millis(50)) } else { deadline - now };
+            inner = self.changed.wait_timeout(inner, wait).unwrap().0;
         }
         if read_ahead > 0 && end < size {
             self.set_window(&mut inner, end..end.saturating_add(read_ahead).min(size));
@@ -539,7 +546,13 @@ impl Stream {
     }
 
     fn read(self: &Arc<Self>, start: u64, length: u64, read_ahead: u64) -> Result<Vec<u8>, ReadError> {
-        let end = self.ensure_cached(start, length, read_ahead)?;
+        self.read_cancellable(start, length, read_ahead, None)
+    }
+
+    fn read_cancellable(
+        self: &Arc<Self>, start: u64, length: u64, read_ahead: u64, cancelled: Option<&dyn Fn() -> bool>,
+    ) -> Result<Vec<u8>, ReadError> {
+        let end = self.ensure_cached(start, length, read_ahead, cancelled)?;
         let mut body = vec![0; end.saturating_sub(start) as usize];
         let mut file = self.file.lock().unwrap();
         file.seek(SeekFrom::Start(start))
@@ -1062,6 +1075,26 @@ pub(crate) mod tests {
         streams.save_stream(PATH, &target, || false, |_, _| {}).unwrap();
         assert_eq!(std::fs::read(target).unwrap(), data());
         assert_eq!(requests(&server).len(), before);
+    }
+
+    #[test]
+    fn cancelling_a_save_does_not_wait_for_a_stalled_source_or_close_playback() {
+        let dir = tempfile::tempdir().unwrap();
+        let server = server();
+        let url = serve(server.clone());
+        let target = dir.path().join("offline.mp4");
+        let mut settings = SETTINGS;
+        settings.stall = Duration::from_secs(5);
+        let streams = Streams::new(reqwest::Client::new(), runtime(), settings);
+        server.lock().unwrap().hang_once_after = Some(0);
+        streams.open(PATH, &dir.path().join("cache"), source(&url, "a"), |_| {}).unwrap();
+        let started = Instant::now();
+        let result = streams.save_stream(PATH, &target, || !requests(&server).is_empty(), |_, _| {});
+        assert!(result.unwrap_err().contains("cancelled"));
+        assert!(started.elapsed() < Duration::from_secs(2));
+        assert!(!target.exists());
+        assert!(streams.state(PATH).is_some());
+        streams.close(PATH);
     }
 
     #[test]

@@ -8,7 +8,7 @@
 //! Run it again after an interruption: it goes on where it stopped.
 
 use std::path::PathBuf;
-use std::sync::atomic::AtomicBool;
+use ridrs_media::fetch::Cancellation;
 use std::time::Instant;
 
 #[tokio::main]
@@ -25,7 +25,7 @@ async fn main() -> Result<(), String> {
         &ridrs_media::paths::resolve(&root, target)?,
         url,
         None,
-        &AtomicBool::new(false),
+        &Cancellation::default(),
         |received, size| {
             let percent = size.map_or(0, |s| received * 100 / s.max(1));
             if percent >= shown + 10 {

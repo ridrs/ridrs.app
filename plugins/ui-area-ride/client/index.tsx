@@ -12,7 +12,6 @@ import {
   type RouteOffer,
   cardPicture,
   routeCancelService,
-  routeDownloadOptionsService,
   routeFetchService,
   type StreamStart,
   streamStart,
@@ -43,7 +42,7 @@ import {
   userDocument,
 } from '@ridrs/ui-preview';
 import type { UiCapabilityHandle, UiContext } from '@ridrs/ui-sdk';
-import { AreaSearch, areaMessages, courses, findTraining, useAreaSearch, type AreaFilters, type Course } from '@ridrs/ui-selection';
+import { type DownloadChoice as Choice, type RouteDownload, routeDownload, AreaSearch, areaMessages, courses, findTraining, useAreaSearch, type AreaFilters, type Course } from '@ridrs/ui-selection';
 import { routeEstimator } from '@ridrs/ride';
 import { useAthleteProfile, useLanguage, useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
 import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -330,12 +329,6 @@ function DownloadBadge({ offer, text }: { readonly offer: RouteOffer; readonly t
 
 /** Downloads a route, asking for the quality where its source offers several (ADR 0105). */
 type Download = (offer: RouteOffer) => Promise<void>;
-
-/** The quality dialog of a route's download: reading the qualities, failed to, or asking which. */
-type Choice =
-  | { readonly id: string; readonly phase: 'reading' }
-  | { readonly id: string; readonly phase: 'failed'; readonly reason: string }
-  | { readonly id: string; readonly phase: 'choosing'; readonly options: readonly RouteDownloadOption[] };
 
 /** How long Download waits for the qualities before its dialog says it is reading them, in ms. */
 const READING_SHOWN_AFTER = 150;
@@ -859,78 +852,9 @@ const DETAILS = 'ride';
 /** The main screen, where the Ride entry leads: the tiles, then the routes (ADR 0120). */
 const MAIN = 'main';
 
-/**
- * The route whose details are open and the quality dialog over them: shared by the routes on the
- * main screen, which open a route, and the details screen, which shows it. Rendering state of this
- * client only, nothing of a ride.
- */
-interface Opened {
-  readonly id?: string;
-  readonly choice?: Choice;
-}
-
-let opened: Opened = {};
-const openedListeners = new Set<() => void>();
-
-function setOpened(next: Opened): void {
-  opened = next;
-  for (const listener of openedListeners) listener();
-}
-
-function useOpened(): Opened {
-  return useSyncExternalStore(
-    (listener) => {
-      openedListeners.add(listener);
-      return () => openedListeners.delete(listener);
-    },
-    () => opened,
-  );
-}
-
-/**
- * The download of a route, with the choice of its quality in the dialog over its details. From the
- * routes on the main screen (`toDetails`), the dialog opens the route's details first.
- */
-function useDownload(ctx: UiContext, toDetails: boolean) {
-  /** The download whose qualities are read now: an older one's answer comes too late. */
-  const reading = useRef(0);
-  /**
-   * Downloads a route: in its one quality at once, or, where its source offers several, in the one
-   * the rider chooses in the dialog over its details. While the qualities take their time, the
-   * dialog says it reads them; when they cannot be read, it says why and offers Try again.
-   */
-  const download: Download = async (offer) => {
-    reading.current += 1;
-    const mine = reading.current;
-    const show = (choice: Choice) => {
-      setOpened({ id: offer.id, choice });
-      if (toDetails) ctx.navigate(DETAILS);
-    };
-    const timer = setTimeout(() => show({ id: offer.id, phase: 'reading' }), READING_SHOWN_AFTER);
-    let options: readonly RouteDownloadOption[];
-    try {
-      ({ options } = await ctx.call(routeDownloadOptionsService, { key: offer.id }));
-    } catch (error) {
-      clearTimeout(timer);
-      if (mine === reading.current) show({ id: offer.id, phase: 'failed', reason: reasonOf(error) });
-      return;
-    }
-    clearTimeout(timer);
-    if (mine !== reading.current) return;
-    if (options.length > 1) {
-      show({ id: offer.id, phase: 'choosing', options });
-      return;
-    }
-    if (opened.choice) setOpened({ ...opened, choice: undefined });
-    const [only] = options;
-    await ctx.call(routeFetchService, { key: offer.id, ...(only ? { option: only.id } : {}) });
-  };
-  const cancelChoice = () => {
-    reading.current += 1;
-    setOpened({ ...opened, choice: undefined });
-  };
-  return { download, cancelChoice };
-}
+// Only the card-to-details transition shares an unfinished lookup. The plugin's settings
+// access identifies its host across component mounts (as in the profile editor).
+const handoffs = new WeakMap<object, RouteDownload>();
 
 /** The filters and the routes of the worlds and of the video sources, in their sections. */
 function RouteSections({
@@ -1031,20 +955,45 @@ function RouteSections({
   );
 }
 
-/** Opens a route's details on their own screen; Back there leads back to the routes. */
-const openRoute = (ctx: UiContext) => (offer: RouteOffer) => {
-  setOpened({ id: offer.id });
-  ctx.navigate(DETAILS);
-};
-
 /** The routes on the main screen, after the tiles (ADR 0120): Ride is one page. */
 function RoutesTileView({ ctx }: { readonly ctx: UiContext }) {
-  const { download } = useDownload(ctx, true);
+  const [flow] = useState(() => routeDownload(ctx));
+  const handedOff = useRef(false);
+  const releaseBack = useRef<() => void>(() => {});
+  const cancel = useMemo(() => () => {
+    releaseBack.current();
+    if (!handedOff.current) flow.cancel();
+  }, [flow]);
+  useEffect(() => {
+    const stop = ctx.onNavigated((screen) => {
+      if (screen !== MAIN) cancel();
+    });
+    return () => {
+      stop();
+      cancel();
+    };
+  }, [ctx, cancel]);
+  const openRoute = (offer: RouteOffer) => {
+    cancel();
+    ctx.navigate(DETAILS, { route: offer.id });
+  };
+  const download: Download = (offer) => {
+    // Back also applies in the short interval before the dialog has a handler of its own.
+    releaseBack.current();
+    const release = ctx.onBack(cancel);
+    releaseBack.current = release;
+    return flow.start(offer.id, READING_SHOWN_AFTER, () => {
+      release();
+      handedOff.current = true;
+      handoffs.set(ctx.settings, flow);
+      ctx.navigate(DETAILS, { route: offer.id });
+    }).finally(release);
+  };
   return (
     <div className="pv-page pv-routes" data-routes>
       <style>{PREVIEW_CSS}</style>
       <style>{ROUTES_TILE_CSS}</style>
-      <RouteSections ctx={ctx} onOpen={openRoute(ctx)} onDownload={download} />
+      <RouteSections ctx={ctx} onOpen={openRoute} onDownload={download} />
     </div>
   );
 }
@@ -1101,51 +1050,52 @@ const ROUTES_TILE_CSS = `
 function RideAreaView({ ctx }: { readonly ctx: UiContext }) {
   const text = useMessages(ctx, messages);
   const offers = useOffers(ctx);
-  const { id, choice } = useOpened();
-  useEffect(() => ctx.onNavigated((screen, _, params) => {
-    if (screen === DETAILS && params?.route) setOpened({ id: params.route });
-  }), [ctx]);
-  const { download, cancelChoice } = useDownload(ctx, false);
+  const [id, setId] = useState<string>();
+  const [flow] = useState(() => handoffs.get(ctx.settings) ?? routeDownload(ctx));
+  const choice = useSyncExternalStore(flow.subscribe, flow.snapshot);
+  useEffect(() => {
+    handoffs.delete(ctx.settings);
+    const stop = ctx.onNavigated((screen, _, params) => {
+      if (screen !== DETAILS || flow.snapshot()?.key !== params?.route) flow.cancel();
+      if (screen === DETAILS && params?.route) setId(params.route);
+    });
+    return () => {
+      stop();
+      flow.cancel();
+    };
+  }, [ctx, flow]);
+  const openRoute = (offer: RouteOffer) => {
+    flow.cancel();
+    setId(offer.id);
+  };
+  const download: Download = (offer) => flow.start(offer.id, READING_SHOWN_AFTER);
   const open = offers.find((offer) => offer.id === id);
   const close = () => {
-    setOpened({});
+    flow.cancel();
     ctx.navigate(MAIN);
   };
   useBack(ctx, () => {
-    if (choice) {
-      cancelChoice();
-      return true;
-    }
-    if (id !== undefined) setOpened({});
-    return false;
+    flow.cancel();
+    return !!choice;
   });
-  const choose = async (option: string) => {
-    if (!choice) return;
-    await ctx.call(routeFetchService, { key: choice.id, option });
-    setOpened({ ...opened, choice: undefined });
-  };
 
   if (open) {
     return (
       <RouteDetails
         ctx={ctx}
         offer={open}
-        onClose={() => (choice ? cancelChoice() : close())}
+        onClose={() => (choice ? flow.cancel() : close())}
         onDownload={download}
         videos={routeVideos(open, offers)}
         offers={offers}
         choosing={
-          choice?.id === open.id ? (
+          choice?.key === open.id ? (
             <QualityDialog
               ctx={ctx}
               choice={choice}
-              onChoose={choose}
-              onRetry={() => {
-                download(open).catch((error: unknown) =>
-                  setOpened({ id: open.id, choice: { id: open.id, phase: 'failed', reason: reasonOf(error) } }),
-                );
-              }}
-              onCancel={cancelChoice}
+              onChoose={(option) => flow.choose(choice, option)}
+              onRetry={() => flow.start(open.id).catch((error: unknown) => ctx.logger.warn('Download failed', error))}
+              onCancel={flow.cancel}
             />
           ) : undefined
         }
@@ -1154,7 +1104,7 @@ function RideAreaView({ ctx }: { readonly ctx: UiContext }) {
   }
   return (
     <AreaPage title={text.title} intro={text.intro}>
-      <RouteSections ctx={ctx} onOpen={openRoute(ctx)} onDownload={download} />
+      <RouteSections ctx={ctx} onOpen={openRoute} onDownload={download} />
     </AreaPage>
   );
 }

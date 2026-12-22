@@ -32,6 +32,7 @@ const sizeOf = (file: string) => stat(file).then(
 export function createNodeFetch(media: MediaFiles): DataFetch {
   return {
     async fetch(job, onProgress, signal) {
+      signal?.throwIfAborted();
       const target = media.location(job.target);
       const part = `${target}.part`;
       const info = `${target}.part.json`;
@@ -110,6 +111,7 @@ export function createNodeFetch(media: MediaFiles): DataFetch {
       if (Number.isFinite(size) && received !== size) {
         throw new Error(`${job.url}: ${received} of ${size} bytes`);
       }
+      signal?.throwIfAborted();
       await rename(part, target);
       await rm(info, { force: true });
       return { size: received, etag };

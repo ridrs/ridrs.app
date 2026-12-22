@@ -8,6 +8,7 @@ Godot's editor build (4.7) lies in `tools/godot/Godot.app` beside the checkout, 
 
 Then check on the Mac (run the app with `tauri dev`, see [getting started](../../guide/getting-started.md#the-native-app)), on mains power (WebKit runs at 30 Hz in Low Power Mode, see [debugging](../../agents/debugging.md)), on the built-in 120 Hz display. Ride a GPX route with videos and terrain, such as the Ötztaler Radmarathon, with a real smart trainer or the developer companion's simulated trainer:
 
+- Leave while the road is loading, start another route and return to the first. Repeat with the separate road window. Record the route order, macOS version and whether the correct road appears each time. Check for a stale layer, an old failure message or a Godot process left after closing the window.
 - At the start the route world says the road is loading, then shows Godot's road under the page: the HUD, the route box and the buttons stay above it.
 - Where a video covers the route it plays above the road; between the videos the road runs on, at the place the video left (compare a bend before and after a video).
 - The road, the terrain, the tunnels and the bridges look as in [the terrain's check](route-terrain.md): no gaps between terrain pieces, no flicker of the road on the terrain, the km posts on the right.

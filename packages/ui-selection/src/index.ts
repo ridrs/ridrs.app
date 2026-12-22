@@ -22,6 +22,7 @@ export {
  */
 export { SelectionIcon } from './icons.tsx';
 export { TrainingPreview } from './preview.tsx';
+export { type DownloadChoice, RouteDownload, routeDownload } from './route-download.ts';
 export { SearchField } from './search.tsx';
 export {
   type ItemContent,

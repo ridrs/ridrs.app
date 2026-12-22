@@ -23,11 +23,14 @@ interface Status {
 /** ms between the questions to the app while Godot starts or shows the road. */
 const STATUS_MS = 500;
 
+let generation = 0;
 let started = false;
 
 /** Says what Godot does until its picture is in; then the page is clear. */
-async function watch(): Promise<void> {
+async function watch(run: number): Promise<void> {
+  if (run !== generation) return;
   const status = await invoke<Status>('godot_view_status').catch(() => undefined);
+  if (run !== generation) return;
   if (status?.state === 'shown') {
     said.textContent = '';
     document.body.style.background = 'transparent';
@@ -37,16 +40,20 @@ async function watch(): Promise<void> {
   } else if (status?.state === 'starting') {
     said.textContent = 'Loading the 3D road…';
   }
-  if (started) setTimeout(watch, STATUS_MS);
+  if (started) setTimeout(() => watch(run), STATUS_MS);
 }
 
 await listen<{ title: string; route: string; terrain?: string }>(
   ROAD_WINDOW_EVENTS.route,
   async ({ payload }) => {
+    const run = ++generation;
+    started = false;
     document.title = `ridrs – ${payload.title}`;
     try {
       await invoke('godot_view_available');
+      if (run !== generation) return;
     } catch (error) {
+      if (run !== generation) return;
       said.textContent = `The 3D road needs Godot: ${String(error)}`;
       return;
     }
@@ -56,12 +63,12 @@ await listen<{ title: string; route: string; terrain?: string }>(
         ...(payload.terrain ? { terrain: payload.terrain } : {}),
       };
       await invoke('godot_view_start', { scene: 'route', files });
+      if (run !== generation) return;
       said.textContent = 'Loading the 3D road…';
-      if (!started) {
-        started = true;
-        void watch();
-      }
+      started = true;
+      void watch(run);
     } catch (error) {
+      if (run !== generation) return;
       said.textContent = `The road cannot be drawn: ${String(error)}`;
     }
   },

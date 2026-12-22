@@ -5,7 +5,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::net::IpAddr;
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
@@ -31,7 +31,7 @@ pub struct CompanionAdvert {
 #[derive(Default)]
 pub struct ClientState {
     browser: Mutex<Option<ServiceDaemon>>,
-    sockets: Mutex<HashMap<u32, mpsc::UnboundedSender<String>>>,
+    sockets: Arc<Mutex<HashMap<u32, mpsc::UnboundedSender<String>>>>,
     next_id: AtomicU32,
 }
 
@@ -126,7 +126,8 @@ pub async fn bridge_open(
     let (mut sink, mut source) = ws.split();
     let (tx, mut rx) = mpsc::unbounded_channel::<String>();
     let id = state.next_id.fetch_add(1, Ordering::Relaxed) + 1;
-    state.sockets.lock().unwrap().insert(id, tx);
+    let sockets = state.sockets.clone();
+    sockets.lock().unwrap().insert(id, tx);
     let emit = move |tag: u8, body: &[u8]| {
         let _ = on_message.send(InvokeResponseBody::Raw(client_event(tag, body)));
     };
@@ -153,6 +154,8 @@ pub async fn bridge_open(
                 },
             }
         };
+        // Local close may already have removed it. A remote close or an I/O error must too.
+        sockets.lock().unwrap().remove(&id);
         emit(TAG_CLOSED, reason.as_bytes());
     });
     Ok(id)
@@ -173,4 +176,51 @@ pub fn bridge_send_text(
 pub fn bridge_close(state: State<'_, ClientState>, socket_id: u32) {
     // Dropping the sender ends the write loop, which closes the connection.
     state.sockets.lock().unwrap().remove(&socket_id);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tauri::Manager;
+
+    #[tokio::test]
+    async fn repeated_local_and_remote_closes_release_the_socket_before_notification() {
+        let app = tauri::test::mock_app();
+        app.manage(ClientState::default());
+        let state = app.state::<ClientState>();
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap().to_string();
+        for n in 0..100 {
+            let local = n % 2 == 0;
+            let (tx, mut rx) = mpsc::unbounded_channel();
+            let channel = Channel::new(move |message| {
+                if let InvokeResponseBody::Raw(data) = message {
+                    tx.send(data[0]).unwrap();
+                }
+                Ok(())
+            });
+            let peer = async {
+                let (stream, _) = listener.accept().await.unwrap();
+                let mut ws = tokio_tungstenite::accept_async(stream).await.unwrap();
+                if local {
+                    assert!(matches!(ws.next().await, Some(Ok(Message::Close(_)))));
+                } else {
+                    ws.close(None).await.unwrap();
+                }
+            };
+            let client = async {
+                let id = bridge_open(state.clone(), address.clone(), channel).await.unwrap();
+                if local {
+                    bridge_close(state.clone(), id);
+                }
+                assert_eq!(rx.recv().await, Some(TAG_CLOSED));
+                assert!(state.sockets.lock().unwrap().is_empty(), "cycle {n}");
+                bridge_close(state.clone(), id);
+                bridge_close(state.clone(), id);
+            };
+            tokio::time::timeout(std::time::Duration::from_secs(3), async {
+                tokio::join!(peer, client);
+            }).await.unwrap();
+        }
+    }
 }

@@ -22,7 +22,6 @@ const SCHEME = 'ridrs-media';
  * `process_run` turns such an argument into where that media lies as the program starts (ADR 0131).
  */
 export function createTauriMediaFiles(root: string): MediaFiles {
-  let saves = 0;
   const location = (path: string) => `${root}/${assertAppFilePath(path)}`;
   return {
     exists: (path) => invoke<boolean>('media_exists', { path: assertAppFilePath(path) }),
@@ -48,7 +47,7 @@ export function createTauriMediaFiles(root: string): MediaFiles {
     },
     async saveStream(path, progress, signal) {
       signal.throwIfAborted();
-      const job = 'stream-save-' + ++saves;
+      const job = 'stream-save-' + crypto.randomUUID();
       const onProgress = new Channel<{ received: number }>();
       onProgress.onmessage = ({ received }) => progress(received);
       const cancel = () => void invoke('media_fetch_cancel', { job });

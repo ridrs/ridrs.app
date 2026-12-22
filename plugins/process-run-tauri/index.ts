@@ -17,6 +17,7 @@ let next = 0;
  * program through `process_cancel`.
  */
 async function call<T>(command: string, args: Record<string, unknown>, onLine?: OnLine, signal?: AbortSignal): Promise<T> {
+  signal?.throwIfAborted();
   next += 1;
   const id = `process-${page}-${next}`;
   const lines = new Channel<{ stream: 'out' | 'err'; line: string }>();

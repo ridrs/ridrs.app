@@ -55,6 +55,16 @@ beforeEach(() => {
 });
 
 describe('createNodeFetch', () => {
+  it('does not publish a download cancelled at the last progress report', async () => {
+    const controller = new AbortController();
+    const target = 'a/cancelled.zip';
+    await expect(fetcher.fetch({ url, target }, ({ received, size }) => {
+      if (received === size) controller.abort();
+    }, controller.signal)).rejects.toMatchObject({ name: 'AbortError' });
+    expect(existsSync(media.location(target))).toBe(false);
+    expect(existsSync(media.location(target + '.part'))).toBe(true);
+  });
+
   it('fetches a file and reports its progress', async () => {
     const progress: number[] = [];
     const result = await fetcher.fetch({ url, target: 'a/whole.zip' }, (p) => progress.push(p.received));

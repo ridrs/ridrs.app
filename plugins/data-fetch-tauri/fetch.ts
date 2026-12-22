@@ -9,10 +9,10 @@ import { Channel, invoke } from '@tauri-apps/api/core';
  * aborting the signal cancels the download and keeps its part.
  */
 export function createTauriFetch(): DataFetch {
-  let jobs = 0;
   return {
     async fetch(job, onProgress, signal) {
-      const id = `fetch-${++jobs}`;
+      signal?.throwIfAborted();
+      const id = `fetch-${crypto.randomUUID()}`;
       const progress = new Channel<{ received: number; size: number | null }>();
       progress.onmessage = ({ received, size }) =>
         onProgress?.({ received, size: size ?? undefined } satisfies DataFetchProgress);

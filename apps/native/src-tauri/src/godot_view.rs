@@ -44,6 +44,8 @@ impl GodotView {
 
 #[derive(Default)]
 struct Inner {
+    generation: u64,
+    failure: Option<String>,
     child: Option<Child>,
     stream: Option<TcpStream>,
     /// Godot drops messages for a thread it does not know: its main thread's id, from its messages.
@@ -60,6 +62,51 @@ struct Inner {
     held: Vec<ridrs_media::place::Held>,
     /// When Godot was started: a picture not shown by `SHOWN_WITHIN` after it counts as failed.
     started: Option<std::time::Instant>,
+}
+
+impl Inner {
+    fn active(&self, generation: u64) -> bool {
+        self.generation == generation && self.failure.is_none()
+    }
+
+    fn disconnect(&mut self) {
+        if let Some(stream) = self.stream.take() {
+            // The reader owns a clone. Dropping just this handle leaves it blocked.
+            let _ = stream.shutdown(std::net::Shutdown::Both);
+        }
+    }
+
+    fn invalidate(&mut self) -> u64 {
+        self.generation += 1;
+        self.failure = None;
+        self.disconnect();
+        self.thread = 0;
+        self.ready = false;
+        self.generation
+    }
+
+    fn fail(&mut self, generation: u64, reason: String) {
+        if self.active(generation) {
+            self.failure = Some(reason);
+            self.disconnect();
+            if let Some(child) = &mut self.child {
+                let _ = child.kill();
+            }
+        }
+    }
+
+    fn receive(&mut self, generation: u64, thread: i64, name: &str) -> bool {
+        if !self.active(generation) {
+            return false;
+        }
+        if self.thread == 0 {
+            self.thread = thread;
+        }
+        if name == "ridrs:ready" {
+            self.ready = true;
+        }
+        true
+    }
 }
 
 /// How long Godot may take to show a stable picture. Its scripts that fail to compile leave it
@@ -147,7 +194,7 @@ pub async fn godot_view_start(
     files: HashMap<String, String>,
 ) -> Result<(), String> {
     let shared = state.of(&window);
-    stop(&window, &shared);
+    let generation = stop(&window, &shared);
     let (binary, project) = paths(window.app_handle())?;
     let mut args = vec![format!("--scene={scene}")];
     let mut held = Vec::new();
@@ -159,9 +206,10 @@ pub async fn godot_view_start(
         held.push(place);
     }
     let listener = TcpListener::bind("127.0.0.1:0").map_err(|e| e.to_string())?;
+    listener.set_nonblocking(true).map_err(|e| e.to_string())?;
     let port = listener.local_addr().map_err(|e| e.to_string())?.port();
     let size = window.inner_size().map_err(|e| e.to_string())?;
-    let child = Command::new(&binary)
+    let mut child = Command::new(&binary)
         .arg("--path")
         .arg(&project)
         .args(["--embedded", "--display-driver", "embedded", "--remote-debug"])
@@ -174,20 +222,63 @@ pub async fn godot_view_start(
         .map_err(|e| format!("Godot could not start: {e}"))?;
     {
         let mut inner = shared.lock().unwrap();
+        if !inner.active(generation) {
+            drop(inner);
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err("Godot start cancelled".into());
+        }
         inner.child = Some(child);
         inner.size = (size.width, size.height);
         inner.held = held;
         inner.started = Some(std::time::Instant::now());
     }
     std::thread::spawn(move || {
-        let Ok((stream, _)) = listener.accept() else { return };
-        let _ = stream.set_nodelay(true);
-        // A timetable that cannot go out at once is dropped: the next one follows 50 ms later.
-        let _ = stream.set_write_timeout(Some(std::time::Duration::from_millis(20)));
-        shared.lock().unwrap().stream = stream.try_clone().ok();
-        read_messages(stream, shared, window);
+        match accept(&listener, &shared, generation) {
+            Ok(Some(stream)) => {
+                drop(listener);
+                read_messages(stream, shared.clone(), window, generation);
+                shared.lock().unwrap().fail(generation, "Godot disconnected".into());
+            }
+            Ok(None) => {}
+            Err(error) => shared.lock().unwrap().fail(generation, error.to_string()),
+        }
     });
     Ok(())
+}
+
+/// Stop and replacement must release the listener even if Godot never connects.
+fn accept(listener: &TcpListener, shared: &Mutex<Inner>, generation: u64) -> std::io::Result<Option<TcpStream>> {
+    loop {
+        {
+            let mut inner = shared.lock().unwrap();
+            if !inner.active(generation) || inner.started.is_some_and(|at| at.elapsed() >= SHOWN_WITHIN) {
+                return Ok(None);
+            }
+            if let Some(child) = inner.child.as_mut() {
+                if child.try_wait()?.is_some() {
+                    return Ok(None);
+                }
+            }
+        }
+        match listener.accept() {
+            Ok((stream, _)) => {
+                stream.set_nonblocking(false)?;
+                stream.set_nodelay(true)?;
+                stream.set_write_timeout(Some(std::time::Duration::from_millis(20)))?;
+                let mut inner = shared.lock().unwrap();
+                if !inner.active(generation) {
+                    return Ok(None);
+                }
+                inner.stream = Some(stream.try_clone()?);
+                return Ok(Some(stream));
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            Err(error) => return Err(error),
+        }
+    }
 }
 
 /// What the view is doing, for the state `world.godot-view`.
@@ -204,6 +295,9 @@ pub struct Status {
 pub fn godot_view_status(window: tauri::WebviewWindow, state: tauri::State<'_, GodotView>) -> Status {
     let shared = state.of(&window);
     let mut inner = shared.lock().unwrap();
+    if let Some(reason) = &inner.failure {
+        return Status { state: "failed", reason: Some(reason.clone()) };
+    }
     let shown = inner.host.is_some() && inner.ready;
     let late = inner.started.is_some_and(|at| at.elapsed() > SHOWN_WITHIN);
     let Some(child) = inner.child.as_mut() else {
@@ -265,16 +359,14 @@ pub async fn godot_view_stop(window: tauri::WebviewWindow, state: tauri::State<'
     Ok(())
 }
 
-fn stop(window: &tauri::WebviewWindow, shared: &Arc<Mutex<Inner>>) {
-    let (child, host) = {
+fn stop(window: &tauri::WebviewWindow, shared: &Arc<Mutex<Inner>>) -> u64 {
+    let (child, host, generation) = {
         let mut inner = shared.lock().unwrap();
-        inner.stream = None;
-        inner.thread = 0;
-        inner.ready = false;
+        let generation = inner.invalidate();
         inner.held.clear();
         inner.frame = Frame::default();
         inner.started = None;
-        (inner.child.take(), inner.host.take())
+        (inner.child.take(), inner.host.take(), generation)
     };
     if let Some(mut child) = child {
         let _ = child.kill();
@@ -285,11 +377,17 @@ fn stop(window: &tauri::WebviewWindow, shared: &Arc<Mutex<Inner>>) {
             let host = host;
             let _: () = unsafe { msg_send![&*host.0, removeFromSuperlayer] };
         });
-        let _ = window.with_webview(|webview| set_draws_background(webview.inner() as *mut AnyObject, true));
+        let shared = shared.clone();
+        let _ = window.with_webview(move |webview| {
+            if shared.lock().unwrap().host.is_none() {
+                set_draws_background(webview.inner() as *mut AnyObject, true);
+            }
+        });
     }
+    generation
 }
 
-fn read_messages(mut stream: TcpStream, shared: Arc<Mutex<Inner>>, window: tauri::WebviewWindow) {
+fn read_messages(mut stream: TcpStream, shared: Arc<Mutex<Inner>>, window: tauri::WebviewWindow, generation: u64) {
     let mut buffer = Vec::new();
     let mut chunk = [0u8; 65536];
     loop {
@@ -307,11 +405,8 @@ fn read_messages(mut stream: TcpStream, shared: Arc<Mutex<Inner>>, window: tauri
             let mut at = 0;
             let Some(Value::Array(message)) = decode(&body, &mut at) else { continue };
             let (Some(Value::String(name)), Some(Value::Int(thread))) = (message.first(), message.get(1)) else { continue };
-            {
-                let mut inner = shared.lock().unwrap();
-                if inner.thread == 0 {
-                    inner.thread = *thread;
-                }
+            if !shared.lock().unwrap().receive(generation, *thread, name) {
+                return;
             }
             match (name.as_str(), message.get(2)) {
                 ("game_view:set_context_id", Some(Value::Array(data))) => {
@@ -319,10 +414,9 @@ fn read_messages(mut stream: TcpStream, shared: Arc<Mutex<Inner>>, window: tauri
                         let context = *context as u32;
                         let target = window.clone();
                         let shared = shared.clone();
-                        let _ = window.run_on_main_thread(move || attach(&target, &shared, context));
+                        let _ = window.run_on_main_thread(move || attach(&target, &shared, context, generation));
                     }
                 }
-                ("ridrs:ready", _) => shared.lock().unwrap().ready = true,
                 ("output", Some(Value::Array(data))) => {
                     for part in data {
                         if let Value::Array(lines) = part {
@@ -341,7 +435,10 @@ fn read_messages(mut stream: TcpStream, shared: Arc<Mutex<Inner>>, window: tauri
 }
 
 /// Shows Godot's context below the web view and below the native video layer (main thread).
-fn attach(window: &tauri::WebviewWindow, shared: &Arc<Mutex<Inner>>, context: u32) {
+fn attach(window: &tauri::WebviewWindow, shared: &Arc<Mutex<Inner>>, context: u32, generation: u64) {
+    if !shared.lock().unwrap().active(generation) {
+        return;
+    }
     let Some(class) = AnyClass::get(c"CALayerHost") else {
         eprintln!("godot view: this macOS has no CALayerHost");
         return;
@@ -356,6 +453,9 @@ fn attach(window: &tauri::WebviewWindow, shared: &Arc<Mutex<Inner>>, context: u3
     let host_for_view = SendLayer(host);
     let _ = window.with_webview(move |webview| {
         let host_for_view = host_for_view;
+        if !shared_for_view.lock().unwrap().active(generation) {
+            return;
+        }
         let view = webview.inner() as *mut AnyObject;
         let Some(view) = (unsafe { view.as_ref() }) else { return };
         let superview: Option<Retained<AnyObject>> = unsafe { msg_send![view, superview] };
@@ -367,11 +467,26 @@ fn attach(window: &tauri::WebviewWindow, shared: &Arc<Mutex<Inner>>, context: u3
             let _: () = msg_send![&*layer, insertSublayer: &*host_for_view.0, atIndex: 0u32];
         }
         set_draws_background(view as *const AnyObject as *mut AnyObject, false);
-        shared_for_view.lock().unwrap().host = Some(host_for_view);
+        // The window may have stopped while Core Animation was installing the host.
+        let mut inner = shared_for_view.lock().unwrap();
+        if !inner.active(generation) {
+            drop(inner);
+            let _: () = unsafe { msg_send![&*host_for_view.0, removeFromSuperlayer] };
+            set_draws_background(view as *const AnyObject as *mut AnyObject, true);
+            return;
+        }
+        let previous = inner.host.replace(host_for_view);
+        drop(inner);
+        if let Some(previous) = previous {
+            let _: () = unsafe { msg_send![&*previous.0, removeFromSuperlayer] };
+        }
     });
     // Godot renders at the area's size once it is known.
     {
         let mut inner = shared.lock().unwrap();
+        if !inner.active(generation) {
+            return;
+        }
         let frame = inner.frame;
         if frame.width > 0.0 && frame.height > 0.0 {
             let scale = window.scale_factor().unwrap_or(2.0);
@@ -439,7 +554,11 @@ fn send(inner: &mut Inner, name: &str, data: &[Value]) {
     if thread == 0 {
         return;
     }
-    let _ = stream.write_all(&packet(name, thread, data));
+    // A timeout may already have written the length or a prefix of the body.
+    // Sending another packet would corrupt the framing of every later message.
+    if let Err(error) = stream.write_all(&packet(name, thread, data)) {
+        inner.fail(inner.generation, format!("Godot write failed: {error}"));
+    }
 }
 
 /// A message to Godot: its length, then the Variant array `[name, thread id, data]`.
@@ -568,7 +687,7 @@ pub fn window_destroyed(app: &tauri::AppHandle, label: &str) {
     let removed = state.views.lock().unwrap().remove(label);
     if let Some(shared) = removed {
         let mut inner = shared.lock().unwrap();
-        inner.stream = None;
+        inner.invalidate();
         inner.held.clear();
         if let Some(mut child) = inner.child.take() {
             let _ = child.kill();
@@ -583,6 +702,7 @@ impl Drop for GodotView {
         if let Ok(views) = self.views.lock() {
             for shared in views.values() {
                 if let Ok(mut inner) = shared.lock() {
+                    inner.invalidate();
                     if let Some(mut child) = inner.child.take() {
                         let _ = child.kill();
                     }
@@ -595,6 +715,43 @@ impl Drop for GodotView {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn stop_interrupts_accept_and_old_messages_cannot_change_the_new_scene() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let shared = Arc::new(Mutex::new(Inner::default()));
+        let worker = shared.clone();
+        let (done, ended) = std::sync::mpsc::channel();
+        let join = std::thread::spawn(move || {
+            assert!(accept(&listener, &worker, 0).unwrap().is_none());
+            done.send(()).unwrap();
+        });
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        let next = shared.lock().unwrap().invalidate();
+        ended.recv_timeout(std::time::Duration::from_secs(2)).unwrap();
+        join.join().unwrap();
+        let mut inner = shared.lock().unwrap();
+        assert!(!inner.receive(0, 7, "ridrs:ready"));
+        inner.fail(0, "old reader".into());
+        assert!(!inner.ready && inner.thread == 0 && inner.active(next));
+        assert!(inner.receive(next, 8, "ridrs:ready"));
+        assert!(inner.ready && inner.thread == 8);
+    }
+
+    #[test]
+    fn a_failed_write_closes_both_halves_and_rejects_later_messages() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let mut peer = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        let (stream, _) = listener.accept().unwrap();
+        stream.shutdown(std::net::Shutdown::Write).unwrap();
+        let mut inner = Inner { stream: Some(stream), thread: 1, ..Inner::default() };
+        send(&mut inner, "ridrs:timetable", &[]);
+        assert!(inner.stream.is_none());
+        assert!(inner.failure.as_ref().unwrap().contains("write failed"));
+        assert!(!inner.receive(0, 1, "ridrs:ready"));
+        assert_eq!(peer.read(&mut [0]).unwrap(), 0);
+    }
 
     #[test]
     fn a_timetable_decodes_as_godot_reads_it() {

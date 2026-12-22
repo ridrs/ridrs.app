@@ -16,6 +16,39 @@ use tokio::io::{AsyncSeekExt, AsyncWriteExt};
 use crate::flush::flush;
 use crate::partial::{checked_size, Request};
 
+/// One job and one network waiter. notify_one retains a wakeup between the
+/// synchronous cancellation check and the first poll of the request.
+#[derive(Default)]
+pub struct Cancellation {
+    stopped: AtomicBool,
+    wake: tokio::sync::Notify,
+}
+
+impl Cancellation {
+    pub fn cancel(&self) {
+        self.stopped.store(true, Ordering::Release);
+        self.wake.notify_one();
+    }
+
+    pub fn cancelled(&self) -> bool {
+        self.stopped.load(Ordering::Acquire)
+    }
+
+    async fn wait(&self) {
+        if !self.cancelled() {
+            self.wake.notified().await;
+        }
+    }
+
+    async fn send(&self, request: reqwest::RequestBuilder, url: &str) -> Result<reqwest::Response, String> {
+        tokio::select! {
+            biased;
+            _ = self.wait() => Err(format!("{url}: cancelled")),
+            response = request.send() => response.map_err(|e| format!("{url}: {e}")),
+        }
+    }
+}
+
 /// What a finished fetch got.
 #[derive(Debug, Serialize, PartialEq)]
 pub struct Fetched {
@@ -45,9 +78,12 @@ pub async fn fetch(
     target: &Path,
     url: &str,
     expected_etag: Option<&str>,
-    cancel: &AtomicBool,
+    cancel: &Cancellation,
     mut progress: impl FnMut(u64, Option<u64>),
 ) -> Result<Fetched, String> {
+    if cancel.cancelled() {
+        return Err(format!("{url}: cancelled"));
+    }
     let part = with_suffix(target, ".part");
     let info = with_suffix(target, ".part.json");
     if let Some(directory) = target.parent() {
@@ -73,11 +109,11 @@ pub async fn fetch(
             .header(reqwest::header::RANGE, format!("bytes={offset}-"))
             .header(reqwest::header::IF_RANGE, etag);
     }
-    let mut response = request.send().await.map_err(|e| format!("{url}: {e}"))?;
+    let mut response = cancel.send(request, url).await?;
     if response.status() == 416 && offset > 0 {
         // Even a part of exactly the remote length may belong to another version. Retry once.
         drop(response);
-        response = client.get(url).send().await.map_err(|e| format!("{url}: {e}"))?;
+        response = cancel.send(client.get(url), url).await?;
         offset = 0;
     }
     let mut etag = response.headers().get(reqwest::header::ETAG)
@@ -112,11 +148,18 @@ pub async fn fetch(
     tokio::fs::write(&info, noted).await.map_err(|e| e.to_string())?;
     let mut received = offset;
     let mut body = response.bytes_stream();
-    while let Some(chunk) = body.next().await {
-        if cancel.load(Ordering::Relaxed) {
-            file.flush().await.map_err(|e| e.to_string())?;
-            return Err(format!("{url}: cancelled"));
-        }
+    loop {
+        let chunk = tokio::select! {
+            biased;
+            _ = cancel.wait() => {
+                file.flush().await.map_err(|e| e.to_string())?;
+                return Err(format!("{url}: cancelled"));
+            }
+            next = body.next() => match next {
+                Some(chunk) => chunk,
+                None => break,
+            }
+        };
         let chunk = chunk.map_err(|e| format!("{url}: {e}"))?;
         if size.is_some_and(|total| chunk.len() as u64 > total - received) {
             return Err(format!("{url}: body exceeds the declared size"));
@@ -135,6 +178,9 @@ pub async fn fetch(
         if received != size {
             return Err(format!("{url}: {received} of {size} bytes"));
         }
+    }
+    if cancel.cancelled() {
+        return Err(format!("{url}: cancelled"));
     }
     tokio::fs::rename(&part, target).await.map_err(|e| e.to_string())?;
     let _ = tokio::fs::remove_file(&info).await;
@@ -230,7 +276,7 @@ mod tests {
         std::fs::write(&part, b"ABCD").unwrap();
         src.lock().unwrap().wrong_interval = true;
         let client = reqwest::Client::new();
-        let cancel = AtomicBool::new(false);
+        let cancel = Cancellation::default();
         let run = || fetch(&client, &target, &url, None, &cancel, |_, _| {});
         assert!(run().await.unwrap_err().contains("Content-Range"));
         assert_eq!(std::fs::read(&target).unwrap(), b"previous");
@@ -252,7 +298,7 @@ mod tests {
         let url = serve(src.clone());
         let target = dir.path().join("a/whole.zip");
         let mut last = 0;
-        let got = fetch(&reqwest::Client::new(), &target, &url, None, &AtomicBool::new(false), |r, _| last = r)
+        let got = fetch(&reqwest::Client::new(), &target, &url, None, &Cancellation::default(), |r, _| last = r)
             .await
             .unwrap();
         assert_eq!(got, Fetched { size: 200_000, etag: Some("\"v1\"".into()) });
@@ -269,9 +315,9 @@ mod tests {
         let target = dir.path().join("resumed.zip");
         src.lock().unwrap().cut_after = 60_000;
         let client = reqwest::Client::new();
-        assert!(fetch(&client, &target, &url, None, &AtomicBool::new(false), |_, _| {}).await.is_err());
+        assert!(fetch(&client, &target, &url, None, &Cancellation::default(), |_, _| {}).await.is_err());
         src.lock().unwrap().cut_after = usize::MAX;
-        fetch(&client, &target, &url, None, &AtomicBool::new(false), |_, _| {}).await.unwrap();
+        fetch(&client, &target, &url, None, &Cancellation::default(), |_, _| {}).await.unwrap();
         let (range, if_range) = src.lock().unwrap().requests.last().cloned().unwrap();
         assert!(range.unwrap().starts_with("bytes="));
         assert_eq!(if_range.as_deref(), Some("\"v1\""));
@@ -286,15 +332,48 @@ mod tests {
         let target = dir.path().join("changed.zip");
         src.lock().unwrap().cut_after = 60_000;
         let client = reqwest::Client::new();
-        assert!(fetch(&client, &target, &url, None, &AtomicBool::new(false), |_, _| {}).await.is_err());
+        assert!(fetch(&client, &target, &url, None, &Cancellation::default(), |_, _| {}).await.is_err());
         {
             let mut s = src.lock().unwrap();
             s.cut_after = usize::MAX;
             s.etag = "\"v2\"".into();
             s.bytes = bytes(7);
         }
-        fetch(&client, &target, &url, None, &AtomicBool::new(false), |_, _| {}).await.unwrap();
+        fetch(&client, &target, &url, None, &Cancellation::default(), |_, _| {}).await.unwrap();
         assert_eq!(std::fs::read(&target).unwrap(), bytes(7));
+    }
+
+    #[tokio::test]
+    async fn cancellation_wakes_pending_headers_and_body_and_preserves_the_target() {
+        use std::time::Duration;
+        for headers in [false, true] {
+            let dir = tempfile::tempdir().unwrap();
+            let target = dir.path().join("old.mp4");
+            std::fs::write(&target, b"old").unwrap();
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            let url = format!("http://{}/file", listener.local_addr().unwrap());
+            let (release, stalled) = std::sync::mpsc::channel::<()>();
+            let cancel = Arc::new(Cancellation::default());
+            let stop = cancel.clone();
+            let peer = std::thread::spawn(move || {
+                let (mut socket, _) = listener.accept().unwrap();
+                socket.read_exact(&mut [0; 4]).unwrap();
+                if headers {
+                    socket.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\nx").unwrap();
+                } else {
+                    stop.cancel();
+                }
+                let _ = stalled.recv_timeout(Duration::from_secs(5));
+            });
+            let result = tokio::time::timeout(Duration::from_secs(2),
+                fetch(&reqwest::Client::new(), &target, &url, None, &cancel, |_, _| {
+                    cancel.cancel();
+                })).await;
+            drop(release);
+            peer.join().unwrap();
+            assert!(result.expect("still waiting on HTTP").unwrap_err().ends_with("cancelled"));
+            assert_eq!(std::fs::read(&target).unwrap(), b"old");
+        }
     }
 
     #[tokio::test]
@@ -302,10 +381,27 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let url = serve(source(bytes(0)));
         let target = dir.path().join("cancelled.zip");
-        let error = fetch(&reqwest::Client::new(), &target, &url, None, &AtomicBool::new(true), |_, _| {})
+        let cancel = Cancellation::default();
+        let error = fetch(&reqwest::Client::new(), &target, &url, None, &cancel, |received, size| {
+            if Some(received) == size {
+                cancel.cancel();
+            }
+        })
             .await
             .unwrap_err();
         assert!(error.ends_with("cancelled"), "{error}");
         assert!(with_suffix(&target, ".part.json").exists());
+        assert!(!target.exists());
+    }
+
+    #[tokio::test]
+    async fn already_cancelled_makes_no_request_or_new_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let target = dir.path().join("cancelled.zip");
+        let cancel = Cancellation::default();
+        cancel.cancel();
+        let error = fetch(&reqwest::Client::new(), &target, "invalid", None, &cancel, |_, _| {}).await.unwrap_err();
+        assert!(error.ends_with("cancelled"));
+        assert_eq!(dir.path().read_dir().unwrap().count(), 0);
     }
 }

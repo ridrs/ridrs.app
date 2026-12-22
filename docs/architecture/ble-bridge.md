@@ -57,6 +57,8 @@ WebSocket. Text messages are JSON (validated with zod); binary messages are noti
 
 ## ridrs side
 
+The [native socket task](../decisions/0257-cancellation-and-late-replies.md) removes its sender before notifying the page of a disconnect. Local close may already have removed it. A remote close and a transport error release the same entry even when the page never calls close.
+
 - `transport-ble-bridge` provides a `ble.central` with `route: 'companion'` and requires `ble-bridge.connector`. Its `BridgeLink` keeps one session to the paired companion: scans wait for a session, connects wait for the attempt in flight. A lost session ends every open BLE connection, so the device plugin reconnects by id as usual; the bridge reconnects with backoff (1 s, doubling, max 30 s) and reports `bridge-unreachable` once per outage. A refused token clears the pairing.
 - App state and services ([ADR 0069](../decisions/0069-recording-devices-and-bridge-beside-the-bus.md); none of it is on the bus or in a journal): the topics `bridge.state` (`unpaired`, `connecting`, `connected`, `reconnecting`, `unreachable`, `disconnected`, `rejected`, with the companion's name and a reason), `bridge.companions` (the listed companions with their paired flag, one value) and `bridge.pairing` (the QR code URI while nothing is paired, no key otherwise: it holds the pairing secret), each under the plugin's id; the services `bridge.pair` (address of a listed companion + code, from the UI), `bridge.connect`, `bridge.disconnect` and `bridge.forget`.
 - Discovery is mDNS only: there is no field for typing an address.

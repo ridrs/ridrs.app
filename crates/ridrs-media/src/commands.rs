@@ -7,7 +7,6 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant, UNIX_EPOCH};
 
@@ -24,7 +23,7 @@ use crate::{archive, fetch, files, paths, ride};
 #[derive(Default)]
 pub struct MediaState {
     client: reqwest::Client,
-    running: Mutex<HashMap<String, Arc<AtomicBool>>>,
+    running: Mutex<HashMap<String, Arc<fetch::Cancellation>>>,
     places: OnceLock<Arc<Places>>,
     moving: Mutex<Option<Arc<Moving>>>,
 }
@@ -273,7 +272,7 @@ pub async fn media_fetch(
     // Held until the download ends: it writes where its route lies (ADR 0131).
     let held = hold(&app, &target)?;
     let target = paths::resolve(held.root(), &target)?;
-    let cancel = Arc::new(AtomicBool::new(false));
+    let cancel = Arc::new(fetch::Cancellation::default());
     state.running.lock().map_err(|e| e.to_string())?.insert(job.clone(), cancel.clone());
     let result = fetch::fetch(
         &state.client,
@@ -292,7 +291,7 @@ pub async fn media_fetch(
 #[tauri::command]
 pub fn media_fetch_cancel(state: State<'_, MediaState>, job: String) -> Result<(), String> {
     if let Some(cancel) = state.running.lock().map_err(|e| e.to_string())?.get(&job) {
-        cancel.store(true, Ordering::Relaxed);
+        cancel.cancel();
     }
     Ok(())
 }
@@ -439,7 +438,7 @@ pub async fn media_stream_save(
     job: String,
     on_progress: Channel<Progress>,
 ) -> Result<(), String> {
-    let cancel = Arc::new(AtomicBool::new(false));
+    let cancel = Arc::new(fetch::Cancellation::default());
     let state = app.state::<MediaState>();
     state.running.lock().map_err(|e| e.to_string())?.insert(job.clone(), cancel.clone());
     let owner = app.clone();
@@ -447,7 +446,7 @@ pub async fn media_stream_save(
         let held = hold(&owner, &path)?;
         let target = paths::resolve(held.root(), &path)?;
         owner.state::<Streams>().save_stream(
-            &path, &target, || cancel.load(Ordering::Relaxed), throttled(on_progress),
+            &path, &target, || cancel.cancelled(), throttled(on_progress),
         )
     }).await;
     state.running.lock().map_err(|e| e.to_string())?.remove(&job);

@@ -22,6 +22,7 @@ export const STATUS_INTERVAL_MS = 500;
  * commands, and the state follows what the app says about its Godot process while one runs.
  */
 export class GodotViewProvider {
+  private generation = 0;
   private scene: string | undefined;
   private cancel: (() => void) | undefined;
 
@@ -33,25 +34,30 @@ export class GodotViewProvider {
 
   /** `idle`, or `unavailable` with the reason: the app has no Godot here, or no project. */
   async mount(): Promise<void> {
+    const generation = this.generation;
     try {
       await this.invoke('godot_view_available');
+      if (generation !== this.generation) return;
       this.publish({ state: 'idle' });
     } catch (error) {
+      if (generation !== this.generation) return;
       this.publish({ state: 'unavailable', reason: String(error) });
     }
   }
 
   /** Starts `scene` with the files it reads, by their media URLs (the app gives Godot their paths). */
   async start(scene: string, files: Readonly<Record<string, string>>): Promise<void> {
-    this.watch(undefined);
+    const generation = this.reset();
     try {
       await this.invoke('godot_view_start', { scene, files });
     } catch (error) {
+      if (generation !== this.generation) return;
       this.publish({ state: 'failed', scene, reason: String(error) });
       return;
     }
+    if (generation !== this.generation) return;
+    this.watch(scene, generation);
     this.publish({ state: 'starting', scene });
-    this.watch(scene);
   }
 
   /** The rider's distance over the display's time, and where Godot's picture lies in the window. */
@@ -62,36 +68,45 @@ export class GodotViewProvider {
   }
 
   async stop(): Promise<void> {
-    this.watch(undefined);
+    const generation = this.reset();
     await this.invoke('godot_view_stop');
+    if (generation !== this.generation) return;
     this.publish({ state: 'idle' });
   }
 
   dispose(): void {
-    this.watch(undefined);
+    this.reset();
+  }
+
+  private reset(): number {
+    this.generation += 1;
+    this.cancel?.();
+    this.cancel = undefined;
+    this.scene = undefined;
+    return this.generation;
   }
 
   /** Asks the app every `STATUS_INTERVAL_MS` while `scene` runs; nothing without one. */
-  private watch(scene: string | undefined): void {
-    this.cancel?.();
-    this.cancel = undefined;
+  private watch(scene: string, generation: number): void {
     this.scene = scene;
-    if (scene === undefined) return;
+    let pending = false;
     let last: Status['state'] = 'starting';
     this.cancel = this.every(STATUS_INTERVAL_MS, () => {
+      if (pending || generation !== this.generation) return;
+      pending = true;
       this.invoke<Status>('godot_view_status').then(
         (status) => {
-          if (this.scene !== scene || status.state === last) return;
+          if (generation !== this.generation || status.state === last) return;
           last = status.state;
           if (status.state === 'shown') {
             this.publish({ state: 'shown', scene });
           } else if (status.state === 'failed' || status.state === 'idle') {
+            this.reset();
             this.publish({ state: 'failed', scene, reason: status.reason ?? 'Godot stopped' });
-            this.watch(undefined);
           }
         },
         () => undefined,
-      );
+      ).finally(() => { pending = false; });
     });
   }
 }

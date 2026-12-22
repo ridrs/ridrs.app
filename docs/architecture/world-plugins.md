@@ -116,6 +116,12 @@ The accepted windows are inputs: a recording keeps them and a replay injects the
 - [ ] Gradients along the path, smoothed, within ±30 %; surfaces `asphalt` or `gravel`.
 - [ ] Unit tests for the model and the publishing rules; a scenario that rides it without `terrain-preview-rejected`.
 
+## Cancellation across route changes
+
+The route card, details and briefing use [one quality selection flow](../decisions/0257-cancellation-and-late-replies.md). The card can transfer a pending lookup to the details dialog. Back invalidates the lookup before it can call `route.fetch`. After a start, only explicit cancellation stops the job. A cancelled offline copy releases its wait on the cache while playback keeps its stream.
+
+The Godot provider and the separate road window ignore replies from earlier starts. Native listeners, readers and queued layer attachments check the generation of their window. A write failure shuts down the connection so a partial message cannot corrupt the next timetable.
+
 ## Streamed video and offline copies
 
 [Go opens the briefing immediately](../decisions/0201-background-stream-preparation.md). The route source publishes pending streams while the downloader looks up their formats. A GPX can start with videos still loading. The native stream counts newly fetched bytes during the opening probe. For a fully local sample the WebView supplies a non-finite value to let numeric playback checks proceed. Only finite samples measure network throughput. The video worker prepares the first playable seconds without sending samples to the UI.

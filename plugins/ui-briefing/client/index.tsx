@@ -22,7 +22,6 @@ import {
   type RouteOffer,
   rideBriefingSetService,
   rideBriefingState,
-  routeDownloadOptionsService,
   routeFetchService,
   type StreamStart,
   streamStart,
@@ -42,7 +41,7 @@ import { Button, buttonClass, DialogHeader, DurationStepper } from '@ridrs/ui-pr
 import { localizeNumber, type UiComponent, type UiContext } from '@ridrs/ui-sdk';
 import { streamNotice, useLanguage, useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
 import { templateLengths, type WorkoutAthlete, type WorkoutMetrics, workoutMetrics } from '@ridrs/workout';
-import { type MouseEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { type MouseEvent, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   type Answers,
@@ -66,7 +65,7 @@ import {
 import { type Messages, messages } from './i18n/index.ts';
 import { Icon } from './icons.tsx';
 import {
-  durationText, TrainingPreview, usefulFilters, workoutDetails, workoutFilters, type SelectionItem, SelectionView,
+  routeDownload, durationText, TrainingPreview, usefulFilters, workoutDetails, workoutFilters, type SelectionItem, SelectionView,
 } from '@ridrs/ui-selection';
 import { useReadiedVideos } from './ready-videos.ts';
 import { BriefingStyles } from './theme.tsx';
@@ -116,13 +115,6 @@ function pickKey(pick: WorkoutPick | undefined): string | undefined {
 
 /** The key of riding without a route; every other route's key is its offer id, which has a slash. */
 const FREE_RIDE = 'free-ride';
-
-/** What the download of the route `key` asks for, where its source offers several qualities (ADR 0105). */
-type Quality = { readonly key: string } & (
-  | { readonly phase: 'reading' }
-  | { readonly phase: 'failed'; readonly reason: string }
-  | { readonly phase: 'choosing'; readonly options: readonly RouteDownloadOption[] }
-);
 
 type ChartInput = UiCapabilityInput<typeof workoutChartCapability>;
 
@@ -297,7 +289,8 @@ function Loaded({
   const [fixed, setFixed] = useState<Fixed>(fixedFirst);
   const [editing, setEditing] = useState<'route' | 'workout'>();
   const [problem, setProblem] = useState<'no-ftp' | 'no-power-zones'>();
-  const [quality, setQuality] = useState<Quality>();
+  const [flow] = useState(() => routeDownload(ctx));
+  const quality = useSyncExternalStore(flow.subscribe, flow.snapshot);
   const recommendedQuality = useRef<HTMLButtonElement>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new choice moves the focus to its recommended quality.
   useEffect(() => recommendedQuality.current?.focus(), [quality]);
@@ -306,6 +299,8 @@ function Loaded({
 
   const offer = offerOf(answers.world, offers);
   useReadiedVideos(ctx, offer, offers);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a route change or closing ends the lookup.
+  useEffect(() => flow.cancel, [flow, offer?.id]);
   // Only what was asked for this route: another one has qualities of its own.
   const asked = quality && quality.key === offer?.id ? quality : undefined;
   const qualities = asked?.phase === 'choosing' ? asked.options : undefined;
@@ -368,6 +363,7 @@ function Loaded({
       .catch((error: unknown) => ctx.logger.warn('The briefing could not forget what was fixed', error));
   };
   const leave = () => {
+    flow.cancel();
     clearFixed();
     ctx.leave();
   };
@@ -379,7 +375,7 @@ function Loaded({
       return;
     }
     if (asked && !selecting) {
-      setQuality(undefined);
+      flow.cancel();
       return;
     }
     leave();
@@ -387,6 +383,7 @@ function Loaded({
   useEffect(() => ctx.onBack(() => back.current()), [ctx]);
 
   const pickWorld = (world: World | null) => {
+    flow.cancel();
     setAnswers((a) => ({ ...a, world }));
     setFixed((f) => ({ ...f, world: false }));
     setEditing(undefined);
@@ -498,33 +495,8 @@ function Loaded({
   const trainer = devices.find((device) => device.kind === 'trainer');
   const downloadable = offer && (offer.availability.state === 'fetchable' || offer.availability.state === 'failed');
   const recommended = qualities?.find((option) => option.recommended) ?? qualities?.[0];
-  const fetchRoute = (key: string, option?: string) =>
-    ctx
-      .call(routeFetchService, { key, ...(option ? { option } : {}) })
-      .catch((error: unknown) => ctx.logger.warn('The route could not be downloaded', error));
-  /**
-   * Downloads the route: in its one quality at once, or asks which where its source offers several;
-   * while the qualities are read it says so, and why when they could not be, with Try again.
-   */
-  const download = (key: string) => {
-    setQuality({ key, phase: 'reading' });
-    // An answer that comes after Back, or after another route was asked for, changes nothing.
-    const answer = (next?: Quality) =>
-      setQuality((now) => (now?.key === key && now.phase === 'reading' ? next : now));
-    ctx
-      .call(routeDownloadOptionsService, { key })
-      .then(({ options }) => {
-        if (options.length > 1) {
-          answer({ key, phase: 'choosing', options });
-          return undefined;
-        }
-        answer();
-        return fetchRoute(key, options[0]?.id);
-      })
-      .catch((error: unknown) =>
-        answer({ key, phase: 'failed', reason: error instanceof Error ? error.message : String(error) }),
-      );
-  };
+  const failed = (error: unknown) => ctx.logger.warn('The route could not be downloaded', error);
+  const download = (key: string) => flow.start(key).catch(failed);
   const routeReady = !offer || offer.availability.state === 'ready';
   // A route ridden by its GPX: how many of its videos are on the device (ADR 0155). A stretch
   // whose video is missing is ridden on the road in 3D.
@@ -574,6 +546,7 @@ function Loaded({
   // biome-ignore lint/correctness/useExhaustiveDependencies: the chosen route decides.
   useEffect(() => setStreaming(undefined), [offer?.id]);
   const startOrStream = () => {
+    flow.cancel();
     if (streaming) return;
     if (!offer || (!streams && !opening)) {
       start();
@@ -665,6 +638,7 @@ function Loaded({
               title={routeName}
               onClick={() => {
                 setStreaming(undefined);
+                flow.cancel();
                 setEditing('route');
                 focusNext.current = 'pick-route';
               }}
@@ -707,8 +681,7 @@ function Loaded({
                     className={buttonClass('secondary', 'sm')}
                     title={option.label}
                     onClick={() => {
-                      setQuality(undefined);
-                      fetchRoute(offer.id, option.id);
+                      if (asked) flow.choose(asked, option.id).catch(failed);
                     }}
                   >
                     {qualityName(option)}

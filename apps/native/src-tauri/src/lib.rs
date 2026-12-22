@@ -11,6 +11,7 @@ mod keep_awake;
 mod media_drop;
 mod media_pick;
 mod media_place;
+mod child_process;
 mod process_run;
 mod video_interpolate;
 mod video_view;
@@ -208,6 +209,7 @@ pub fn run() {
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
                 app.state::<process_run::Processes>().end_all();
+                app.state::<video_interpolate::Interpolations>().end_all();
             }
         });
 }

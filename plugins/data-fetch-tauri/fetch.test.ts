@@ -13,6 +13,20 @@ beforeAll(() => {
 afterEach(() => clearMocks());
 
 describe('createTauriFetch', () => {
+  it('rejects before IPC and gives each download its own native id across provider restarts', async () => {
+    const ids: unknown[] = [];
+    mockIPC((_, args) => {
+      ids.push((args as Args).job);
+      return { size: 8, etag: null };
+    });
+    const job = { url: 'https://example.invalid/a', target: 'videos/a.mp4' };
+    await expect(createTauriFetch().fetch(job, undefined, AbortSignal.abort())).rejects.toMatchObject({ name: 'AbortError' });
+    expect(ids).toEqual([]);
+    await createTauriFetch().fetch(job);
+    await createTauriFetch().fetch(job);
+    expect(new Set(ids).size).toBe(2);
+  });
+
   it('downloads through media_fetch and reports its progress', async () => {
     const calls: [string, Args][] = [];
     mockIPC((command, args) => {
@@ -31,7 +45,7 @@ describe('createTauriFetch', () => {
     expect(progress).toEqual([{ received: 5, size: 10 }, { received: 10, size: undefined }]);
     expect(calls[0]?.[0]).toBe('media_fetch');
     expect(calls[0]?.[1]).toMatchObject({
-      job: 'fetch-1',
+      job: expect.stringMatching(/^fetch-[0-9a-f-]{36}$/),
       url: 'https://example.org/a.zip',
       target: 'videos/s/a.zip',
       expectedEtag: '"v1"',

@@ -40,6 +40,41 @@ describe('GodotViewProvider', () => {
     clock = handClock();
   });
 
+  it('ignores a late failure of another start of the same scene', async () => {
+    let fail = () => {};
+    const native = app({
+      godot_view_start: () => undefined,
+      godot_view_stop: () => undefined,
+      godot_view_status: () => new Promise(resolve => {
+        fail = () => resolve({ state: 'failed', reason: 'previous route' });
+      }),
+    });
+    const view = new GodotViewProvider(native.invoke, (s) => states.push(s), clock.every);
+    await view.start('route', {route: 'a'});
+    await clock.tick();
+    await view.stop();
+    await view.start('route', {route: 'b'});
+    fail();
+    await new Promise(resolve => setImmediate(resolve));
+    expect(states.at(-1)).toEqual({ state: 'starting', scene: 'route' });
+    expect(clock.running()).toBe(1);
+    view.dispose();
+  });
+
+  it('does not resume polling when a start resolves after disposal', async () => {
+    let finish = () => {};
+    const native = app({
+      godot_view_start: () => new Promise<void>(resolve => { finish = resolve; }),
+    });
+    const view = new GodotViewProvider(native.invoke, (s) => states.push(s), clock.every);
+    const start = view.start('route', {});
+    view.dispose();
+    finish();
+    await start;
+    expect(states).toEqual([]);
+    expect(clock.running()).toBe(0);
+  });
+
   it('is unavailable, with the reason, where the app has no Godot', async () => {
     const native = app({
       godot_view_available: () => {
