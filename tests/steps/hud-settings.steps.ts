@@ -2,6 +2,7 @@
 
 import assert from 'node:assert/strict';
 import { Then, When } from '@cucumber/cucumber';
+import type { HudSettings } from '@ridrs/contracts';
 import { fireEvent, waitFor, within } from '@testing-library/dom';
 import type { RidrsWorld } from '../support/world.ts';
 
@@ -16,6 +17,36 @@ When(
   async function (this: RidrsWorld, metric: string, name: string) {
     fireEvent.change(ui(this).getByRole('combobox', { name }), { target: { value: metric } });
     await this.settle();
+  },
+);
+
+// React hands its transitions priorities from a ring of ten, so one quick pair of edits can pass by
+// luck, depending on what ran before. Three edits a round shift the ring's end to every position.
+Then(
+  'choosing {string}, {string} and {string} in quick succession for the HUD field {string} settles on the last one, {int} times over',
+  async function (
+    this: RidrsWorld,
+    first: string,
+    second: string,
+    last: string,
+    name: string,
+    rounds: number,
+  ) {
+    const field = () => ui(this).getByRole('combobox', { name }) as HTMLSelectElement;
+    for (let round = 1; round <= rounds; round++) {
+      for (const metric of [first, second, last]) {
+        fireEvent.change(field(), { target: { value: metric } });
+        // Every pending promise runs, so the choice is saved, but React has not caught up yet.
+        await new Promise<void>((resolve) => process.nextTick(resolve));
+        const saved = this.stateValues<HudSettings>('hud.settings').at(-1);
+        assert.equal(saved?.fields[0], metric);
+        assert.equal(field().value, metric);
+      }
+      for (let turn = 0; turn < 20; turn++) {
+        await new Promise((resolve) => setImmediate(resolve));
+        assert.equal(field().value, last, `Round ${round} brought an older choice back`);
+      }
+    }
   },
 );
 

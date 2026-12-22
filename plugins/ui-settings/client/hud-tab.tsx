@@ -8,7 +8,7 @@ import {
 import { Button, HUD_INSETS, Toggle } from '@ridrs/ui-preview';
 import type { UiContext } from '@ridrs/ui-sdk';
 import { useMessages, useStateEntries } from '@ridrs/ui-sdk/react';
-import { type CSSProperties, startTransition, useId, useLayoutEffect, useOptimistic, useRef, useState } from 'react';
+import { type CSSProperties, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Messages } from './i18n/en.ts';
 import { messages } from './i18n/index.ts';
@@ -164,11 +164,14 @@ export function HudTab({ ctx }: { readonly ctx: UiContext }) {
   const labels = useMessages(ctx, messages);
   const text = labels.hud;
   const stored = useStateEntries(ctx, hudSettingsState).get(HUD_KEY) ?? DEFAULT_HUD;
-  // Reapply outstanding edits over the latest snapshot. An older acknowledgement must
-  // never undo a second add, remove or swap while the settings store is still writing.
-  const [hud, applyPatch] = useOptimistic(stored, (current, patch: Partial<HudSettings>) => ({
-    ...current, ...patch,
-  }));
+  // Outstanding edits cover the latest snapshot until the last of them is saved. They are merged,
+  // so the newest value of a setting wins whatever order they finish in. `useOptimistic` drops
+  // them one by one in no fixed order: an older edit could cover a newer snapshot for a moment,
+  // and the next choice was then built on it.
+  const [edits, setEdits] = useState<{ readonly open: number; readonly patch: Partial<HudSettings> }>(
+    { open: 0, patch: {} },
+  );
+  const hud: HudSettings = { ...stored, ...edits.patch };
   const [reset, setReset] = useState(0);
   const [active, setActive] = useState<ElementKey>();
   const editor = useRef<HTMLElement>(null);
@@ -190,11 +193,11 @@ export function HudTab({ ctx }: { readonly ctx: UiContext }) {
     editor.current?.closest('.st-settings')?.querySelector<HTMLButtonElement>('#settings-tab-hud')?.focus();
   };
   const change = (patch: Partial<HudSettings>) => {
-    startTransition(async () => {
-      applyPatch(patch);
-      await ctx.call(hudSettingsSetService, patch)
-        .catch((error: unknown) => ctx.logger.warn(`Could not change the HUD: ${String(error)}`));
-    });
+    setEdits((now) => ({ open: now.open + 1, patch: { ...now.patch, ...patch } }));
+    void ctx.call(hudSettingsSetService, patch)
+      .catch((error: unknown) => ctx.logger.warn(`Could not change the HUD: ${String(error)}`))
+      .finally(() => setEdits((now) =>
+        now.open > 1 ? { ...now, open: now.open - 1 } : { open: 0, patch: {} }));
   };
 
   const choose = (index: number, metric: HudMetric | null) => {

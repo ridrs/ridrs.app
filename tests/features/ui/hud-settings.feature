@@ -311,6 +311,10 @@ Feature: Set up the ride HUD
     And I start a free ride
     Then the top HUD positions are "time, speed, power"
 
+  Scenario: Quick successive choices never bring an older choice back
+    When I press "Edit Top centre"
+    Then choosing "power", "cadence" and "elevation" in quick succession for the HUD field "Left" settles on the last one, 10 times over
+
   Scenario: Route distance can stand alone or be hidden without losing the map
     When I press "Edit Route"
     And I select the HUD route distance "ridden"
