@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { createBundledPluginSource, createConsoleLogger } from '@ridrs/core';
+import { nativeProfile } from '@ridrs/host-profiles';
 import { getVersion } from '@tauri-apps/api/app';
 import { suppressBrowserChrome } from './browser-chrome.ts';
 import { bundledPlugins } from './bundled-plugins.ts';
 import { startRidrsApp } from './compose.ts';
-import { DISABLED_IN_APP } from './disabled-plugins.ts';
 import { createInstalledPluginSource, readPluginChoices } from './installed-plugins.ts';
 import {
   androidBackButton,
@@ -48,7 +48,9 @@ async function main(): Promise<void> {
     root,
     logger,
     disabledPlugins: [
-      ...(hasOverlayTitleBar() ? DISABLED_IN_APP : [...DISABLED_IN_APP, ...SCREENSHOTS]),
+      ...(hasOverlayTitleBar()
+        ? nativeProfile.disabledPlugins
+        : [...nativeProfile.disabledPlugins, ...SCREENSHOTS]),
       ...choices.disabled,
     ],
     platform: {

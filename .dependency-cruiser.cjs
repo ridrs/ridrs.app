@@ -32,13 +32,20 @@ module.exports = {
         'packages/core and packages/contracts run in Node and in a WebView: no node:* builtins and no Node-only libraries. Only packages/core/src/node/ (the Node-only entry) may use them.',
       severity: 'error',
       from: {
-        path: '^packages/(core|contracts|ble-bridge|ble-simulator|temporal|spatial|metric-source|ble-peripheral|remote-provider|recording|fit|workout)/',
+        path: '^packages/(core|contracts|host-profiles|ble-bridge|ble-simulator|temporal|spatial|metric-source|ble-peripheral|remote-provider|recording|fit|workout)/',
         pathNot: '(^packages/core/src/node/|\\.test\\.ts$)',
       },
       to: {
         dependencyTypesNot: ['type-only'],
         path: '^(node:|fs$|path$|url$|crypto$|os$)|tinyglobby|pino',
       },
+    },
+    {
+      name: 'host-profiles-only-import-contracts',
+      comment: 'Host profiles select contracts and plugin IDs. They never load implementations.',
+      severity: 'error',
+      from: { path: '^packages/host-profiles/' },
+      to: { path: '^(packages/(?!contracts/|host-profiles/)|apps/|plugins/|tests/)' },
     },
     {
       name: 'ble-bridge-only-imports-contracts',
@@ -390,13 +397,13 @@ module.exports = {
     {
       name: 'plugins-no-core-or-apps',
       comment:
-        'A plugin may import packages/contracts (and shared fixture contracts), never packages/core or apps.',
+        'A plugin may import packages/contracts (and shared fixture contracts), never the core, host profiles or apps.',
       severity: 'error',
       from: {
         path: '^(plugins/|tests/fixtures/plugins/)',
       },
       to: {
-        path: '^(packages/core/|apps/)',
+        path: '^(packages/(core|host-profiles)/|apps/)',
       },
     },
     {

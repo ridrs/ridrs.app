@@ -13,6 +13,7 @@ export default defineConfig({
       '@ridrs/contracts': resolve(import.meta.dirname, 'packages/contracts/src/index.ts'),
       '@ridrs/core/node': resolve(import.meta.dirname, 'packages/core/src/node/index.ts'),
       '@ridrs/core': resolve(import.meta.dirname, 'packages/core/src/index.ts'),
+      '@ridrs/host-profiles': resolve(import.meta.dirname, 'packages/host-profiles/src/index.ts'),
       '@ridrs/fit': resolve(import.meta.dirname, 'packages/fit/src/index.ts'),
       '@ridrs/workout': resolve(import.meta.dirname, 'packages/workout/src/index.ts'),
       '@ridrs/metric-source': resolve(import.meta.dirname, 'packages/metric-source/src/index.ts'),

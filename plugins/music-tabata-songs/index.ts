@@ -107,6 +107,7 @@ export default definePlugin({
         show(song.videoId);
       }
     };
-    load().catch(failed);
+    // Without HTTP there is no catalog to load and no reason to probe yt-dlp.
+    if (http) load().catch(failed);
   },
 });

@@ -23,6 +23,7 @@ export default defineConfig({
       '@ridrs/ble-tauri': workspace('packages/ble-tauri/src/index.ts'),
       '@ridrs/contracts': workspace('packages/contracts/src/index.ts'),
       '@ridrs/core': workspace('packages/core/src/index.ts'),
+      '@ridrs/host-profiles': workspace('packages/host-profiles/src/index.ts'),
       '@ridrs/fit': workspace('packages/fit/src/index.ts'),
       '@ridrs/workout': workspace('packages/workout/src/index.ts'),
       '@ridrs/ride': workspace('packages/ride/src/index.ts'),

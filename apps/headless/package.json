@@ -10,6 +10,7 @@
   "dependencies": {
     "@ridrs/contracts": "workspace:*",
     "@ridrs/core": "workspace:*",
+    "@ridrs/host-profiles": "workspace:*",
     "@ridrs/fit": "workspace:*",
     "@ridrs/recording": "workspace:*",
     "@ridrs/replay": "workspace:*",

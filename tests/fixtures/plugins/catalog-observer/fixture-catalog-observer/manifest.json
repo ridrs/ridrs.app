@@ -1,0 +1,11 @@
+{
+  "id": "fixture-catalog-observer",
+  "name": "Offline catalog observer",
+  "version": "0.1.0",
+  "types": ["transport"],
+  "provides": [],
+  "requires": [],
+  "optionalRequires": ["net.http"],
+  "state": { "watches": ["route.offer"] },
+  "entry": "index.ts"
+}

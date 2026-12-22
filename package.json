@@ -25,7 +25,8 @@
   },
   "dependencies": {
     "@ridrs/contracts": "workspace:*",
-    "@ridrs/core": "workspace:*"
+    "@ridrs/core": "workspace:*",
+    "@ridrs/host-profiles": "workspace:*"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.4",

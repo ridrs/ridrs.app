@@ -28,6 +28,8 @@
 - `initialize`, `start`, `stop` and `dispose` run in dependency order. A plugin that throws becomes `failed`, its dependents `blocked`, and the rest runs. A stopped plugin loses its subscriptions, tasks and series automatically.
 - An **optional** capability starts a plugin after its provider when there is one, without blocking it when there is none ([ADR 0053](../decisions/0053-optional-capabilities.md)).
 
+The [headless profile](../decisions/0258-host-contracts-and-plugin-profiles.md) can read a saved Scenic catalogue without an HTTP provider. Tabata Songs starts with an empty list in this case. Device setup, companion pairing and the native WebSocket provider stay in the native app.
+
 **The bus:** every event is validated against its schema when it is published and wrapped in an immutable envelope. Delivery is synchronous, run-to-completion and FIFO: an event reaches every subscriber before any event published during a handler. A throwing subscriber is reported and isolated.
 
 **Simulation on the bus, app state beside it** ([ADR 0068](../decisions/0068-app-state-and-services-beside-the-bus.md), [app state and services](../architecture/app-state-and-services.md)):

@@ -10,6 +10,7 @@ The headless foundation of **ridrs**: a contract-driven plugin host and a typed 
 
 - **`@ridrs/contracts` (`packages/contracts`)**: Public developer contracts licensed under `Apache-2.0`. Defines `manifestSchema`, `definePlugin`, `defineEvent`, `defineCapability`, `Clock`, `PluginContext`, `Diagnostic`, and `RidrsError`. Imports no internal packages.
 - **`@ridrs/core` (`packages/core`)**: Platform runtime licensed under `AGPL-3.0-or-later`, runtime-neutral (Node and WebView). Implements `discoverPlugins`, `resolveCapabilities`, `CapabilityRegistry`, `EventBus`, `DiagnosticCollector`, and `PluginHost`. Imports only `@ridrs/contracts`.
+- **`@ridrs/host-profiles`** supplies [one typed catalogue](../../packages/host-profiles/src/contracts.ts) and the [native and headless exclusions](../../packages/host-profiles/src/index.ts). It imports only contracts. The CLI, native app, replay and Cucumber share registrations. Each scenario adds its own definitions. [ADR 0258](../decisions/0258-host-contracts-and-plugin-profiles.md) explains how the profile tests distinguish resolution from startup.
 - **`@ridrs/headless` (`apps/headless`)**: Headless CLI composition root licensed under `AGPL-3.0-or-later`. Discovers plugins from a target directory, starts the `PluginHost`, and handles graceful shutdown on `SIGINT`/`SIGTERM`.
 
 Architectural boundaries are enforced in CI via `dependency-cruiser` (`.dependency-cruiser.cjs`). Plugins may only import `@ridrs/contracts` (and shared contract definitions) and never import `@ridrs/core`, `apps/*`, or another plugin's folder.

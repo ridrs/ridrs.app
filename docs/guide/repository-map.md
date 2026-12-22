@@ -20,6 +20,7 @@ ridrs is a pnpm monorepo. The core knows no concrete plugin; plugins talk only t
 | Folder | Package | What it is |
 |---|---|---|
 | `packages/contracts/` | `@ridrs/contracts` (`Apache-2.0`) | The public plugin, manifest, event and capability contracts. Imports no internal package. |
+| `packages/host-profiles/` | `@ridrs/host-profiles` | Shared host contracts and default plugin exclusions for the native app and CLI ([ADR 0258](../decisions/0258-host-contracts-and-plugin-profiles.md)). |
 | `packages/core/` | `@ridrs/core` | Runtime-neutral core: plugin discovery, capability resolution, lifecycle, diagnostics, the typed event bus, the UI registry, app state and services, and the temporal data layer service `ctx.temporal`. Node-only adapters in `@ridrs/core/node` ([core.md](../architecture/core.md)). |
 | `packages/temporal/` | `@ridrs/temporal` | Pure, deterministic math of the temporal data layer: sampling intervals, freshness, values at a time, damped trend, time-weighted averages ([temporal-data-layer.md](../architecture/temporal-data-layer.md)). |
 | `packages/spatial/` | `@ridrs/spatial` | Pure, deterministic sampling by distance: windows of samples, interpolation, values ahead of the rider (`ctx.spatial`, [spatial.md](../architecture/spatial.md)). |

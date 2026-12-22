@@ -9,22 +9,14 @@ Steps that are easy to get half right. Each recipe assumes the rules of [`AGENTS
 1. Create `plugins/<id>/` with `manifest.json`, `package.json` and the entry module named in `manifest.entry` (usually `index.ts`). The manifest is validated against `manifestSchema` in `@ridrs/contracts`. It declares `id`, `name`, `version`, `types`, `provides`, `requires` and `entry`. The folder prefix (`metric-`, `ui-`, …) is a convention only ([plugins/README.md](../../plugins/README.md), [core.md](../architecture/core.md)).
 2. `package.json`: name `@ridrs/plugin-<id>`, `"private": true`, `"type": "module"`, the license from [LICENSING.md](../../LICENSING.md), and only `@ridrs/contracts` and shared `@ridrs/*` packages as dependencies. Never another plugin: `dependency-cruiser` rejects it (rule 5).
 3. Run `pnpm install` so that the workspace links the package.
-4. Hosts find the plugin by themselves. The native app bundles every `plugins/*/manifest.json` at build time (`apps/native/src/bundled-plugins.ts`). The headless app loads the plugin folders it is given. A plugin that only works in the native app goes into `PLUGINS_FOR_OTHER_RUNTIMES` in `apps/headless/src/main.ts`, with a comment saying why.
+4. Decide which hosts should start the plugin. Update the independent [expected plugin sets](../../tests/support/expected-profiles.ts) by manifest ID. Document deliberate exclusions in [the host profiles](../../packages/host-profiles/src/index.ts). A Node-only plugin must also be excluded from both literal globs in [the native bundle](../../apps/native/src/bundled-plugins.ts). Run `pnpm check:native-bundle` after changing those globs.
+5. Check both discovery and startup with `pnpm exec vitest run tests/unit/host-profiles.test.ts apps/native/src/host-start.test.ts` and the [CLI scenarios](../../tests/features/apps/host-profiles.feature). The expected sets express intent. Never regenerate them from the resolver.
 
 ## A New Capability, Event, State Topic or Service
 
-A contract defined in `@ridrs/contracts` (or a shared package) is only known to a host that lists it. Every host has its own lists, and a missing entry fails quietly: nothing resolves, nothing is published, and the scenarios fail without a clear message. Add it to:
-
-| Host | File | Lists |
-|---|---|---|
-| native app | `apps/native/src/compose.ts` | `CAPABILITIES`, `RIDRS_EVENTS`, `STATES`, `SERVICES` |
-| headless app | `apps/headless/src/main.ts` | `CAPABILITIES`, `EVENTS`, `STATES`, `SERVICES` |
-| Cucumber world | `tests/support/world.ts` | the capability list in the constructor, `PHASE_3_EVENTS`, `TEST_STATES`, `TEST_SERVICES` |
-| physics unit tests | `tests/unit/physics-plugins.test.ts` | only for physics capabilities |
-
-Search for an existing contract of the same kind (for example `metricCadenceCapability`) to find every place.
-
-The same holds for an existing contract that a plugin starts to use: a host that loads the plugin blocks it when the plugin's manifest names a state topic or service the host does not list, even one that has no provider there (`unknown-state`, `unknown-service`). A UI plugin is then simply not mounted.
+1. Define and export the contract in `@ridrs/contracts`. Register it once in the matching array of [hostContracts](../../packages/host-profiles/src/contracts.ts). The native app, CLI, recording commands and Cucumber world use that catalogue. Keep scenario-only contracts in [the test world](../../tests/support/world.ts).
+2. Declare the actual provider, consumer or UI permission in the corresponding manifest. An optional capability needs a known definition even when a host has no provider. Add scenarios for both cases and keep unknown names as errors. UI capabilities belong to the UI registry and use their manifest declarations.
+3. For physics changes, check the focused fixture in [physics plugin tests](../../tests/unit/physics-plugins.test.ts). For the host boundaries and rationale see [ADR 0258](../decisions/0258-host-contracts-and-plugin-profiles.md).
 
 ## A New Scenario
 

@@ -14,6 +14,9 @@ importers:
       '@ridrs/core':
         specifier: workspace:*
         version: link:packages/core
+      '@ridrs/host-profiles':
+        specifier: workspace:*
+        version: link:packages/host-profiles
     devDependencies:
       '@biomejs/biome':
         specifier: 2.6.4
@@ -169,6 +172,9 @@ importers:
       '@ridrs/fit':
         specifier: workspace:*
         version: link:../../packages/fit
+      '@ridrs/host-profiles':
+        specifier: workspace:*
+        version: link:../../packages/host-profiles
       '@ridrs/recording':
         specifier: workspace:*
         version: link:../../packages/recording
@@ -190,6 +196,9 @@ importers:
       '@ridrs/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@ridrs/host-profiles':
+        specifier: workspace:*
+        version: link:../../packages/host-profiles
       '@ridrs/presentation':
         specifier: workspace:*
         version: link:../../packages/presentation
@@ -328,6 +337,12 @@ importers:
         version: 7.8.0
 
   packages/fit:
+    dependencies:
+      '@ridrs/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+
+  packages/host-profiles:
     dependencies:
       '@ridrs/contracts':
         specifier: workspace:*

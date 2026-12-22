@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import assert from 'node:assert/strict';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { Given, Then, When } from '@cucumber/cucumber';
 import { execa } from 'execa';
+import { expectedHeadless } from '../support/expected-profiles.ts';
 import type { RidrsWorld } from '../support/world.ts';
 
 type LogLine = Record<string, unknown>;
@@ -168,6 +170,33 @@ Then(
     assert.ok(
       logLines(this).some((l) => l.pluginId === pluginId && l.state === state),
       `Expected plugin "${pluginId}" to be ${state}. Output:\n${this.headlessOutput}`,
+    );
+  },
+);
+
+Given('the headless data directory has a saved Scenic catalog', async function (this: RidrsWorld) {
+  const data = resolve(this.tempPluginDir, 'data');
+  this.headlessEnv.RIDRS_DATA_DIR = data;
+  this.headlessEnv.RIDRS_MEDIA_DIR = resolve(data, 'media');
+  await mkdir(resolve(data, 'training'), { recursive: true });
+  const catalog = JSON.parse(await readFile('tests/fixtures/scenic/ride-catalog.json', 'utf8'));
+  await writeFile(resolve(data, 'training/scenic-ride-catalog.json'), JSON.stringify({ catalog }));
+});
+
+Then(
+  'the CLI started exactly the expected headless plugins and the two fixtures',
+  function (this: RidrsWorld) {
+    const lines = logLines(this);
+    const started = lines.find((line) => Array.isArray(line.startedPlugins))?.startedPlugins;
+    assert.ok(Array.isArray(started), 'No startup report');
+    const expected = expectedHeadless.filter((id) => id !== 'transport-ble-noble');
+    assert.deepEqual(
+      lines.filter((line) => line.state === 'blocked').map((line) => line.pluginId),
+      [],
+    );
+    assert.deepEqual(
+      [...started].sort(),
+      [...expected, 'fixture-ble-simulator', 'fixture-catalog-observer'].sort(),
     );
   },
 );

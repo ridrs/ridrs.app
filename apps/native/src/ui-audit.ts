@@ -11,9 +11,9 @@
  * after a change with the table in docs/design/unification/README.md.
  */
 import { createBundledPluginSource, createConsoleLogger } from '@ridrs/core';
+import { nativeProfile } from '@ridrs/host-profiles';
 import { bundledPlugins } from './bundled-plugins.ts';
 import { startRidrsApp } from './compose.ts';
-import { DISABLED_IN_APP } from './disabled-plugins.ts';
 
 const NEEDS_TAURI = Object.keys(bundledPlugins.manifests)
   .map((path) => path.split('/').at(-2) ?? '')
@@ -83,7 +83,7 @@ if (root) {
     sources: [createBundledPluginSource(bundledPlugins)],
     root,
     logger: createConsoleLogger({ app: 'ridrs-ui-audit' }),
-    disabledPlugins: [...DISABLED_IN_APP, 'ui-ride-screenshot', ...NEEDS_TAURI],
+    disabledPlugins: [...nativeProfile.disabledPlugins, 'ui-ride-screenshot', ...NEEDS_TAURI],
     platform: {
       ridrsVersion: __RIDRS_VERSION__,
       runtime: 'tauri',
