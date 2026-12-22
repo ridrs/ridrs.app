@@ -23,10 +23,11 @@ const quietLogger = { debug: () => {}, info: () => {}, warn: () => {}, error: ()
 
 export function showUi(
   world: RidrsWorld,
-  options: { readonly titleBar?: number } = {},
+  options: { readonly titleBar?: number; readonly mobile?: boolean } = {},
 ): HTMLElement {
   assert.ok(world.uiBridge, 'The UI bridge exists only in @ui scenarios');
   const root = document.createElement('div');
+  if (options.mobile) root.dataset.mobile = 'true';
   root.style.position = 'relative';
   document.body.appendChild(root);
   const dispose = mountShell(root, world.uiBridge, { logger: quietLogger, ...options });
@@ -442,4 +443,8 @@ When('the heart-rate band {string} stops sending', function (this: RidrsWorld, _
     | undefined;
   assert.ok(control, 'Expected the simulated-ride fixture to be running');
   control.stopHeartRate();
+});
+
+Given('the mobile ridrs UI is shown', function (this: RidrsWorld) {
+  showUi(this, { mobile: true });
 });

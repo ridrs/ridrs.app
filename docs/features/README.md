@@ -6,6 +6,7 @@ What ridrs does, why it is hard and how it is solved, one feature per page. Each
 
 | Feature | In one sentence |
 |---|---|
+| [Mobile main menu](mobile-main-menu.md) | Switch areas at the bottom and open global actions from the top right. |
 | [Every ride replays identically](deterministic-replay.md) | Logical time and one input queue make every ride reproducible, continuable after a crash and comparable with today's code. |
 | [Reviewing a completed ride](ride-history.md) | Open a calendar ride, compare intervals and records, repeat it or export FIT. |
 | [Find training by available time](training-search.md) | Search courses by personal ride time, profile and local history or workouts by goal, load and zone. |

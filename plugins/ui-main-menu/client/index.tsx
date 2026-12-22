@@ -67,9 +67,28 @@ ${topBarActionCss('.mm-footer [data-menu-item]')}
   [data-breakpoint="compact"] .mm-brand-mark { display: none; }
   [data-breakpoint="compact"] .mm-list [data-menu-item] { padding-inline: var(--ridrs-space-1); }
 }
+/* The mobile frame gives the brand and navigation their own grid rows. */
+[data-mobile] .mm-nav { display: contents; container-type: normal; }
+[data-mobile] .mm-brand { display: none; }
+[data-mobile] .mm-nav .mm-brand-mark { display: block; grid-area: header; align-self: center;
+  width: 28px; margin-left: var(--ridrs-space-4); }
+[data-mobile] .mm-list { grid-area: tabs; gap: 0; border-top: 1px solid var(--ridrs-line);
+  background: var(--ridrs-surface); }
+[data-mobile] .mm-nav .mm-list [data-menu-item] { flex: 1; flex-direction: column; justify-content: center;
+  gap: var(--ridrs-space-1); min-height: 64px; padding: 6px; font-size: var(--ridrs-size-small);
+  background: transparent; box-shadow: none; }
+[data-mobile] .mm-list [data-menu-item][aria-current="page"]::after { display: none; }
+[data-mobile] .mm-list [data-menu-icon] { display: block; width: 22px; height: 22px; position: relative; }
+[data-mobile] .mm-list [data-menu-item][aria-current="page"]::before { content: ""; position: absolute;
+  top: 5px; width: 52px; height: 30px; border-radius: var(--ridrs-radius-pill);
+  background: var(--ridrs-surface-raised); }
+@media (max-height: 500px) {
+  [data-mobile] .mm-nav .mm-list [data-menu-item] { flex-direction: row; gap: 8px; min-height: 48px; }
+  [data-mobile] .mm-list [data-menu-item][aria-current="page"]::before { display: none; }
+}
 `;
 
-function MainMenuView({ ctx }: { readonly ctx: UiContext }) {
+function MainMenuView({ ctx, mobile }: { readonly ctx: UiContext; readonly mobile: boolean }) {
   const text = useMessages(ctx, messages);
   const items = useRef<HTMLDivElement>(null);
   // The areas' entries; the menu does not know them.
@@ -83,16 +102,16 @@ function MainMenuView({ ctx }: { readonly ctx: UiContext }) {
       <style>{CSS}</style>
       <img className="mm-brand" src={LOGO} alt="" aria-hidden="true" />
       <img className="mm-brand-mark" src={LOGO_MARK} alt="" aria-hidden="true" />
-      <div ref={items} className="mm-list" data-testid="slot-menu-item" />
-      <div className="mm-end">
+      <div ref={items} className="mm-list" data-testid={mobile ? "mobile-tabs" : "slot-menu-item"} />
+      {!mobile && <div className="mm-end">
         <div ref={footer} className="mm-footer" data-testid="slot-menu-footer" />
-      </div>
+      </div>}
     </nav>
   );
 }
 
 export const MainMenu: UiComponent = (container, ctx) => {
   const root = createRoot(container);
-  root.render(<MainMenuView ctx={ctx} />);
+  root.render(<MainMenuView ctx={ctx} mobile={!!container.closest('[data-mobile]')} />);
   return () => root.unmount();
 };

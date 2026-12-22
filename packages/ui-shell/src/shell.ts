@@ -186,8 +186,14 @@ export function mountShell(
   const slots = new Set<Slot>();
   const renderings = new Set<Rendering>();
   // Back goes to the component that asked for it last: the innermost one still mounted.
-  const backHandlers: (() => void)[] = [];
-  const back = () => backHandlers.at(-1)?.();
+  const backHandlers: { container: HTMLElement; handler: () => void }[] = [];
+  // A page may finish mounting after the mobile menu opened over it. Its Back handler
+  // must wait until the page becomes interactive again.
+  const back = () =>
+    (root.hasAttribute('data-mobile')
+      ? backHandlers.findLast((entry) => !entry.container.closest('[inert]'))
+      : backHandlers.at(-1)
+    )?.handler();
   let registry = bridge.registry();
   /** The screen in `root`: the shown screen, or the screen around the shown one. */
   let active: { readonly screen: UiRegistryScreen; readonly handle: Mounted } | undefined;
@@ -342,7 +348,7 @@ export function mountShell(
         onFrame: (handler) => own(frames.onFrame(handler, entry.pluginId)),
       },
       onBack: (handler) => {
-        const entryHandler = () => handler();
+        const entryHandler = { container, handler };
         backHandlers.push(entryHandler);
         return own(() => backHandlers.splice(backHandlers.lastIndexOf(entryHandler), 1));
       },

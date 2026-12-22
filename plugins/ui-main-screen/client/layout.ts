@@ -23,6 +23,7 @@ export const layoutSchema = z
     /** A picture behind the top bar and the first row of tiles, on the tiles' page and behind a modal screen. */
     backdrop: contributionKey.optional(),
     actions: z.array(contributionKey).default([]),
+    mobileActions: z.array(contributionKey).optional(),
     tiles: z.array(
       z.strictObject({
         contribution: contributionKey,
@@ -36,9 +37,10 @@ export const layoutSchema = z
     /** Layers over everything the main screen shows, such as the one of dragged files (ADR 0093). */
     overlays: z.array(contributionKey).default([]),
   })
-  .superRefine(({ tiles, actions, screens, modals, dialogs, overlays }, issues) => {
+  .superRefine(({ tiles, actions, mobileActions, screens, modals, dialogs, overlays }, issues) => {
     for (const [field, keys] of [
       ['actions', actions],
+      ['mobileActions', mobileActions ?? []],
       ['overlays', overlays],
     ] as const) {
       keys.forEach((key, index) => {

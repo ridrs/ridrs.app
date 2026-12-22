@@ -28,6 +28,13 @@ async function main(): Promise<void> {
   if (!root) {
     throw new Error('Missing #ridrs root element');
   }
+  // The WebView identifies the device independently of window width. iPadOS can report MacIntel.
+  if (
+    /Android|iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  ) {
+    root.dataset.mobile = 'true';
+  }
   suppressBrowserChrome(document.documentElement, { allowInspect: import.meta.env.DEV });
   enableOverlayTitleBar(document.documentElement);
 

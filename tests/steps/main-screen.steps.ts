@@ -237,3 +237,27 @@ Then(
     assert.ok(!ids.includes(contribution), `"${id}" still contributes "${contribution}"`);
   },
 );
+
+Then('the bottom navigation offers {string}', async function (this: RidrsWorld, names: string) {
+  const bar = await within(ui(this)).findByTestId('mobile-tabs');
+  await waitFor(() =>
+    assert.deepEqual(within(bar).getAllByRole('button').map(entryName), splitCsv(names)),
+  );
+});
+
+Then('the mobile actions are closed', async function (this: RidrsWorld) {
+  const toggle = await within(ui(this)).findByRole('button', { name: 'Menu' });
+  await waitFor(() => assert.equal(toggle.getAttribute('aria-expanded'), 'false'));
+});
+
+Then('the mobile actions offer {string}', async function (this: RidrsWorld, names: string) {
+  const panel = await within(ui(this)).findByRole('group', { name: 'Menu' });
+  await waitFor(() =>
+    assert.deepEqual(
+      within(panel)
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label') ?? entryName(button)),
+      splitCsv(names),
+    ),
+  );
+});

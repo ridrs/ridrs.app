@@ -6,6 +6,7 @@ import type { UiComponent, UiContext } from '@ridrs/ui-sdk';
 import { useMessages } from '@ridrs/ui-sdk/react';
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { MobileActions, MOBILE_CSS } from './mobile.tsx';
 import configured from '../layout.json' with { type: 'json' };
 import { messages } from './i18n/index.ts';
 import { KineticStyle, TOKENS } from './kinetic.tsx';
@@ -317,8 +318,9 @@ function Dialog({
   );
 }
 
-function MainScreenView({ ctx, layout, view }: { readonly ctx: UiContext; readonly layout: Layout; readonly view: Window }) {
+function MainScreenView({ ctx, layout, view, mobile }: { readonly mobile: boolean; readonly ctx: UiContext; readonly layout: Layout; readonly view: Window }) {
   const breakpoint = useBreakpoint(view);
+  const [expanded, setExpanded] = useState(false);
   const menu = useSlot(ctx, 'main/menu', layout.menu);
   // The screens the layout names take the place of the top bar and the tiles; the menu stays.
   // Its dialog screens open over the page, which stays as it is (ADR 0071).
@@ -358,6 +360,10 @@ function MainScreenView({ ctx, layout, view }: { readonly ctx: UiContext; readon
   const modal = framing && layout.modals.includes(shown.page);
   const open = shown !== undefined && shown.screen !== shown.page && layout.dialogs.includes(shown.screen);
 
+  useEffect(() => {
+    if (open || modal) setExpanded(false);
+  }, [open, modal]);
+
   // Navigation follows the activity state, not the click: a replayed "running" state after a
   // reload leads back into the ride as well.
   useEffect(
@@ -379,10 +385,17 @@ function MainScreenView({ ctx, layout, view }: { readonly ctx: UiContext; readon
   return (
     <div className="ms-root" data-testid="main-layout" data-breakpoint={breakpoint}>
       <style>{CSS}</style>
+      {mobile && <style>{MOBILE_CSS}</style>}
       <KineticStyle doc={view.document} />
       <div className="ms-header" data-testid="main-header" inert={open || modal} aria-hidden={open || modal || undefined}>
-        {layout.menu ? <div className="ms-menu" data-testid="slot-main-menu" ref={menu} /> : null}
-        {layout.actions.length > 0 ? (
+        {layout.menu ? <div className="ms-menu" data-testid="slot-main-menu" ref={menu} inert={expanded} /> : null}
+        {mobile ? (
+          <MobileActions ctx={ctx} expanded={expanded} setExpanded={setExpanded}>
+            {(layout.mobileActions ?? layout.actions).map((action) => (
+              <Action key={action} ctx={ctx} contribution={action} />
+            ))}
+          </MobileActions>
+        ) : layout.actions.length > 0 ? (
           <div className="ms-actions" data-testid="slot-main-action">
             {layout.actions.map((action) => (
               <Action key={action} ctx={ctx} contribution={action} />
@@ -390,7 +403,7 @@ function MainScreenView({ ctx, layout, view }: { readonly ctx: UiContext; readon
           </div>
         ) : null}
       </div>
-      <div className="ms-column" inert={open} aria-hidden={open || undefined}>
+      <div className="ms-column" inert={open || expanded} aria-hidden={open || undefined}>
         {layout.backdrop && (!framing || modal) ? <Backdrop ctx={ctx} contribution={layout.backdrop} /> : null}
         {layout.topBar && !framing ? (
           <div className="ms-head">
@@ -416,6 +429,6 @@ export const MainScreen: UiComponent = (container, ctx) => {
     throw new Error('The main screen needs a window');
   }
   const root = createRoot(container);
-  root.render(<MainScreenView ctx={ctx} layout={layout} view={view} />);
+  root.render(<MainScreenView ctx={ctx} layout={layout} view={view} mobile={!!container.closest('[data-mobile]')} />);
   return () => root.unmount();
 };

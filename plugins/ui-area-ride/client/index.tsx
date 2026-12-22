@@ -1006,6 +1006,19 @@ function RoutesTileView({ ctx }: { readonly ctx: UiContext }) {
  */
 const ROUTES_TILE_CSS = `
 .pv-page.pv-routes { gap: 24px; padding: 8px 0 0; }
+/* The mobile page already has its gutter. Only the import rows give up the picture ratio. */
+[data-mobile] [data-breakpoint="compact"] .pv-page.pv-routes { padding: 0; gap: var(--ridrs-gap); }
+[data-mobile] [data-breakpoint="compact"] .pv-routes .pv-cards[data-wide] { grid-auto-rows: auto; }
+[data-mobile] [data-breakpoint="compact"] .pv-routes .pv-cards[data-wide] > .pv-teaser[data-media] {
+  aspect-ratio: 16 / 10; width: 100%; }
+[data-mobile] .pv-routes .pv-cards[data-wide] > .pv-teaser:not([data-media]) {
+  padding: 12px 25% 12px 16px; gap: 6px; justify-content: center; }
+[data-mobile] .pv-routes .pv-teaser:not([data-media])::before {
+  width: 18%; right: 4%; translate: 0 -50%; opacity: .46; }
+[data-mobile] .pv-routes .pv-teaser:not([data-media]) .pv-teaser-classifier { padding-right: 0; }
+[data-mobile] .pv-routes .pv-teaser:not([data-media]) .pv-teaser-details {
+  white-space: normal; font-size: var(--ridrs-size-small); overflow-wrap: anywhere; }
+[data-mobile] .pv-routes .pv-teaser:not([data-media]) .pv-teaser-text { margin-top: 0; }
 .pv-routes .pv-teaser-details { flex-wrap: wrap; row-gap: var(--ridrs-space-1); }
 .pv-routes .pv-teaser-details > .pv-teaser-fact:nth-child(n+3):last-child {
   flex-basis: 100%; margin-left: 0; white-space: normal; }
