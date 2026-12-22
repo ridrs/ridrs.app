@@ -2,7 +2,7 @@
 
 # ADR 0244: Preview a continuous road and terrain fusion in Video2GPX
 
-Status: superseded by [ADR 0256](0256-video2gpx-camera-step.md).
+Status: superseded by [ADR 0278](0278-video2gpx-camera-step.md).
 
 ## Context
 

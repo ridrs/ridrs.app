@@ -249,7 +249,6 @@ How the decisions fit together, phase by phase and workstream by workstream: [ho
 | 0249 | [Split roof planes and test height references separately](0249-video2gpx-roof-facets.md) | proposed |
 | 0255 | [Make catalogue filters visible and reversible](0255-visible-catalogue-filters.md) | proposed |
 | 0256 | [Check video ranges before reuse and select the Mac renderer by capability](0256-verified-video-ranges-and-native-playback.md) | proposed |
-| 0256 | [Fit the optional camera path before writing the result](0256-video2gpx-camera-step.md) | proposed |
 | 0257 | [Cancel pending requests and isolate native jobs across restarts](0257-cancellation-and-late-replies.md) | proposed |
 | 0258 | [Share contract registration and test each host profile](0258-host-contracts-and-plugin-profiles.md) | proposed |
 | 0259 | [Separate plugin identity from the rights of one start](0259-plugin-lifetime-and-restarts.md) | proposed |
@@ -270,5 +269,6 @@ How the decisions fit together, phase by phase and workstream by workstream: [ho
 | 0275 | [Check plugin code with the workspace rules](0275-plugin-quality-checks.md) | proposed |
 | 0276 | [Verify a common Rust minimum for both shells and the shared crates](0276-shared-rust-minimum.md) | proposed |
 | 0277 | [Keep the Video2GPX sample rate in Scenic](0277-video2gpx-scenic-sampling.md) | proposed |
+| 0278 | [Fit the optional camera path before writing the result](0278-video2gpx-camera-step.md) | proposed |
 
 ★ The number is used twice; see above.

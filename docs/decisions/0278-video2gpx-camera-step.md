@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
 
-# ADR 0256: Fit the optional camera path before writing the result
+# ADR 0278: Fit the optional camera path before writing the result
 
 Status: proposed on the maintainer's request. Supersedes [ADR 0237](0237-video2gpx-hybrid.md) and [ADR 0244](0244-video2gpx-fusion.md). Updates [ADR 0236](0236-video2gpx-visual-odometry.md).
 

@@ -2,7 +2,7 @@
 
 # ADR 0237: Inspect time-indexed reconstruction meshes in Video2GPX
 
-Status: superseded by [ADR 0256](0256-video2gpx-camera-step.md).
+Status: superseded by [ADR 0278](0278-video2gpx-camera-step.md).
 
 ## Context
 

@@ -64,7 +64,7 @@ Build the landscape in **3D Welt**. Nearby OSM roads appear automatically wherev
 
 ## Checking the camera against the video
 
-In **Einrichten**, enable **Genaue Kamerabahn berechnen** before starting. This optional [seventh step](../decisions/0256-video2gpx-camera-step.md) analyses the full recording. It uses local elevation data when available. It can take much longer than matching the road. The default is off.
+In **Einrichten**, enable **Genaue Kamerabahn berechnen** before starting. This optional [seventh step](../decisions/0278-video2gpx-camera-step.md) analyses the full recording. It uses local elevation data when available. It can take much longer than matching the road. The default is off.
 
 Open **Werkzeuge → Genaue Kamerabahn** to check the pipeline startup and local elevation tiles. The camera step uses FFmpeg, ffprobe and the pipeline’s own OpenCV, NumPy and SciPy libraries. It needs no trained weights or extra program. Tile counts describe local storage. If coverage is incomplete, the solver uses relative heights.
 
