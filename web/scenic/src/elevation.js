@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The heights of a video, by one rule for every consumer (ride catalog, detail API /api/videos/<id>, Incyclist package and its
-// LIESMICH): the synced track's own heights `e` (video2gpx, one per video second, the finer profile) when it has them, else the
+// LIESMICH): the synced track's own heights `e` (video2gpx, one per sample, the finer profile) when it has them, else the
 // route's profile (row `route`: Copernicus DEM, at most 200 points, or the creator's GPX). The source goes with the heights.
 import { eleAt, kmAlong } from '../site/lib/route-sync.js';
 
@@ -19,7 +19,7 @@ function haversine([lon1, lat1], [lon2, lat2]) {
 }
 
 /**
- * What a synced track (`{t, c, e}`, one point per video second) says of a ride: its distance in m,
+ * What a synced track (`{t, c, e}`, up to ten samples per video second) says of a ride: its distance in m,
  * the m climbed (ups of at least 3 m), its profile [[km, ele], …] and the s it runs; none without
  * elevations.
  */
@@ -114,7 +114,7 @@ const parseJson = (s) => { if (typeof s !== 'string') return s ?? null; try { re
  * `ascent_m`, `descent_m`, `min_ele_m`, `max_ele_m`, `max_gradient`, `ele_source`, `distance_km`). Null when neither has any.
  * @returns {{from: 'track'|'route', source: string, credit: string, distance_m: number, duration_s: number|null, ascent_m: number,
  *   descent_m: number|null, min_ele_m: number|null, max_ele_m: number|null, max_gradient: number|null, profile: number[][]}|null}
- *   `profile` [[km, ele], …] in full (the track's: one point per video second); `duration_s` only from a track.
+ *   `profile` [[km, ele], …] in full (the track's: up to ten samples per video second); `duration_s` only from a track.
  */
 export function elevationOf({ track = null, route = null } = {}) {
   const facts = trackFacts(track);

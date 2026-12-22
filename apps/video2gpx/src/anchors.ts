@@ -6,7 +6,7 @@ import type { Bbox, StepId } from "./types";
 export interface Anchor { t: number; bbox: Bbox }
 
 /** pipeline steps in order (the same as state.STEPS / rsm.pipeline.config.STEPS) */
-export const STEP_IDS: StepId[] = ["motion", "rotation", "map", "route_search", "plausibility", "refine", "gpx"];
+export const STEP_IDS: StepId[] = ["motion", "rotation", "map", "route_search", "plausibility", "refine", "camera", "gpx"];
 
 /** m:ss of a video time */
 export const fmtT = (t: number): string => { const s = Math.max(0, Math.floor(t)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };

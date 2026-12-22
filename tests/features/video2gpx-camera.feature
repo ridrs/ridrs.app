@@ -24,3 +24,7 @@ Feature: Use the reconstructed driving line in a Video2GPX landscape
   Scenario: Identify a camera reconstructed from optical flow alone
     Given a reconstructed camera beside a Video2GPX route
     Then the camera label distinguishes visual odometry from legacy fits
+
+  Scenario: Recompute the precise camera path before writing the final GPX
+    Given a reconstructed camera beside a Video2GPX route
+    Then after route refinement the camera can be rerun before the GPX is written

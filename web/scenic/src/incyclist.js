@@ -93,11 +93,13 @@ export function perSecond(track) {
   const { t } = track;
   if (t.every((s, i) => Number.isInteger(s) && (i === 0 || s - t[i - 1] === 1))) return track;
   const e = ownEle(track);
+  // Construct once. A four-hour 10 Hz input has 144001 heights.
+  const heights = e && { t, c: e.map((z) => [z, 0]) };
   const out = { v: 1, t: [], c: [], ...(e ? { e: [] } : {}) };
   for (let s = Math.ceil(t[0]); s <= Math.floor(t.at(-1)); s++) {
     const p = trackAt(track, s);
     out.t.push(s); out.c.push([Math.round(p[0] * 1e6) / 1e6, Math.round(p[1] * 1e6) / 1e6]);
-    if (e) out.e.push(Math.round(trackAt({ t, c: e.map((z) => [z, 0]) }, s)[0] * 10) / 10);
+    if (heights) out.e.push(Math.round(trackAt(heights, s)[0] * 10) / 10);
   }
   return out;
 }

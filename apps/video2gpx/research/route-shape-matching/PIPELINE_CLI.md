@@ -2,13 +2,13 @@
 
 # rsm.pipeline: video + area → GPX (frozen command for the app)
 
-One command packages the research chain (FINDINGS.md): vms motion → far-feature rotation → local OSM graph → dense HMM with a wide f_eff × kappa scan → 19 decoys → anchors and RTS fusion (variant (d)) → driving line → GPX. No hand-set value per video. Provisional thresholds are marked and come from the four development videos only. Frozen configuration and code hash: `rsm/pipeline/frozen.json`.
+One command packages the research chain (FINDINGS.md): vms motion → far-feature rotation → local OSM graph → dense HMM with a wide f_eff × kappa scan → 19 decoys → anchors and RTS fusion (variant (d)) → driving line → optional camera fit → GPX. No hand-set value per video. Provisional thresholds are marked and come from the four development videos only. Frozen configuration and code hash: `rsm/pipeline/frozen.json`.
 
 ```
 python -m rsm.pipeline run --video V --bbox S,W,N,E --pbf <local .osm.pbf> --out DIR
         [--vehicle auto|bike|motorcycle|car] [--bike-paths off|on|fallback] [--offset-m 1.5] [--start-time ISO8601] [--traffic-side auto|left|right] [--decoys 0|N|19] [--resume]
         [--start-bbox S,W,N,E] [--end-bbox S,W,N,E] [--start-tol-m 150] [--hint FILE.gpx|kml] [--hint-buffer-m 300] [--hint-fallback auto|off]   # area hints, see below
-        [--anchors FILE.json] [--from-step STEP]   # user anchors and rerun from a step, see docs/USER_ANCHORS.md
+        [--precise-camera] [--anchors FILE.json] [--from-step STEP]   # user anchors and rerun from a step, see docs/USER_ANCHORS.md
 python -m rsm.pipeline version                                                   # {"type":"version","version","code_hash"} of the frozen pipeline (frozen.json)
 python -m rsm.pipeline retime DIR --start-time 2026-05-01T08:30:00+02:00        # rewrites <time> in route.gpx only, no recompute
 python -m rsm.pipeline.freeze                                                    # regenerates frozen.json (config + code hash)
@@ -59,7 +59,8 @@ The scan grid is f_eff 250-600 x kappa 0.8-3.5. If the best cell lies on an edge
 | 4 | `route_search` | wide scan f_eff 250–600 × kappa 0.8–3.5, local refinement, Viterbi decode, posterior | HMM runs done / total (88 coarse + 15 refinement), then decode and posterior phases |
 | 5 | `plausibility` | OPTIONAL (`--decoys N`, default off = `skipped`): N decoys on the same scan, rank, margin, verdict | decoys done / 19, with the runs inside the current decoy |
 | 6 | `refine` | posterior mean and spread, curve anchors, quality gate, robust RTS fusion, one position per second | forward / backward passes of the path posterior, then phases |
-| 7 | `gpx` | driving line, GPX, route points, project file | phases |
+| 7 | `camera` | optional camera path and frame poses for the whole video | image tracking, pose fit, frame refinement |
+| 8 | `gpx` | driving line, GPX, route points, project file | phases |
 
 Each step runs as a subprocess `python -m rsm.pipeline _memguard --max-gb 12 --min-free 25 -- python -m rsm.pipeline _step <id> --dir DIR` (a frozen copy of `tools/memguard.py`: the group is killed above 12 GB resident or below 25 % system-free memory; also when the sidecar dies). **The limits hold on the maintainer's machine only** (maintainer decision 2026-11-20; `config.MEMGUARD_MACHINES`, sha256 of the IOPlatformUUID or `/etc/machine-id`, `resources.guard_limits()`): everywhere else the guard runs with `--max-gb inf --min-free 0` and only forwards cancel and stops orphans, so the pipeline uses memory like any other program. Heavy pools use at most 4 workers. One step at a time.
 
@@ -118,7 +119,7 @@ Each step runs as a subprocess `python -m rsm.pipeline _memguard --max-gb 12 --m
 ## Files written (only under `--out` and `RSM_DATA_DIR`)
 
 ```
-DIR/route.gpx                one point per video second, <time> = start + t, lat/lon on the driving line, no <ele>
+DIR/route.gpx                ten points per video second plus any off-grid stop edges, <time> = start + t, lat/lon on the driving line, no <ele>
 DIR/route_points.json        {"meta","verdict","driving_line","points":[{t,lat,lon,heading,confidence,in_gap,extrapolated,sd_m,arc_m,offset_m,line_source,[offset_sd_m]}]}  (rsm.bench.verify_map input)
 DIR/project.json             all parameters, effective vehicle / side / offset, code hash, per-step summaries, plausibility result
 DIR/project.params.json      the arguments of the run
@@ -325,6 +326,10 @@ An edited video (cuts into other places, inserted title shots or close-ups) is n
 
 ### Automatic visual odometry
 
+Pass `--precise-camera` to `run` to enable step 7 before GPX. To recompute it on an existing matched run, include `--resume --from-step camera`. Set `RSM_DEM_DIR` to use local elevation. The pipeline can use relative heights when the DEM is missing. It writes the fitted anchors to `out/camera/trajectory.json` and the per-frame archive to `out/camera/frames`. The landscape preview can read a five-minute subset. A new run without the option uses the road model even if earlier archives exist.
+
+### Standalone research commands for legacy projects
+
 The [camera solver](../../../../docs/decisions/0236-video2gpx-visual-odometry.md) uses the regular pipeline environment and FFmpeg. It needs a forward-facing video with stable optics and a matched route. No additional image worker or model download is needed.
 
 Use a finished project and the original video. Set `RUN` to its `out` folder. If the matching landscape already exists, skip the first command.
@@ -334,15 +339,15 @@ python -m rsm.pipeline world-landscape --out "$RUN" --dest "$RUN/world/landscape
 python -m rsm.pipeline camera-path --out "$RUN" --auto --first-five
 ```
 
-For the complete video omit both `--first-five` flags and use `landscape.json`. The landscape command needs the project's terrain cache via `RSM_DEM_DIR` or `--dem-dir`. The app uses the same commands in **3D Welt**. Select **Kamerabahn berechnen** to estimate motion and individual frame poses in one pass. The result gives the local trajectory path and the frame archive. The solver decodes the video once and stores short tracks in temporary files. Allocate space proportional to video duration. Cancellation and failures leave the previous result available.
+For the complete video omit both `--first-five` flags and use `landscape.json`. The landscape command needs the project's terrain cache via `RSM_DEM_DIR` or `--dem-dir`. In the desktop app select **Genaue Kamerabahn berechnen** in **Einrichten** before running the pipeline. The result gives the local trajectory path and the frame archive. The solver decodes the video once and stores short tracks in temporary files. Allocate space proportional to video duration. Cancellation and failures leave the previous result available.
 
 The road match supplies scale and world position. Moving objects are rejected by geometric consistency checks. Dominant traffic, large camera rotations, little parallax and inaccurate route matching can bias the fit. Check the number of frames without support separately from local reprojection errors.
 
-The development cache lives in `work/camera-path`. The packaged sidecar uses `RSM_DATA_DIR/camera-path`. A full automatic fit takes precedence for export. Otherwise the most recent matching fit applies. The app calls `camera-gpx --out RUN` for standard GPX plus station samples for elevation, returning JSON null when there is no binding. Stored project files remain unchanged.
+The standalone development cache lives in `work/camera-path`. The packaged sidecar uses `RSM_DATA_DIR/camera-path`. Runs with an explicit camera setting use their project archive. The desktop GPX export reads the saved result and can add elevation.
 
 ### Individual source frames
 
-The automatic fit already includes this step. For an import or legacy fit, select **Einzelbilder präzisieren** in **3D Welt**. The equivalent CLI command is
+The automatic fit already includes this step. For an imported or legacy fit, use the standalone command below.
 
 ```sh
 python -m rsm.pipeline camera-path --out "$RUN" --frames --first-five

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Worker of step 7 and the retime command: driving line, GPX (C.GPX_HZ points per second), route_points.json (rsm.bench.verify_map; points per second,
+"""Worker of steps 7 and 8 and the retime command: driving line, GPX (C.GPX_HZ points per second), route_points.json (rsm.bench.verify_map; points per second,
 gpx_points on the GPX raster), project.json."""
 from __future__ import annotations
 
@@ -165,8 +165,7 @@ def write_gpx(path: Path, pts: list[dict], start: datetime, meta: dict) -> None:
     Path(path).write_text(h + body + "\n</trkseg></trk></gpx>\n")
 
 
-def gpx_step(d: Path, P: dict, W: Worker):
-    from pyproj import Transformer
+def driving_line(d, P, W):
     R = np.load(d / "refine" / "result.npz")
     fin = jload(d / "route_search" / "vehicle_final.json")
     veh = fin["vehicle"]
@@ -198,19 +197,98 @@ def gpx_step(d: Path, P: dict, W: Worker):
         PL, dl, g = O.driving_line(xy, off, side, R["oneway"])
         loops = O.has_loops(PL, xy)
         sd_m, tagged, rule = np.full(len(xy), np.nan), None, RULE.format(off=off, side=side)
+    effective = dict(vehicle=veh, vehicle_from_kappa=fin["from_kappa"], traffic_side=side, traffic_region=region, offset_m=off)
+    return effective, PL, dl, g, sd_m, tagged, rule, loops, l2
+
+
+def camera_current(d, P):
+    from . import camera_path
+    try:
+        index = jload(d/"camera/frames/index.json")
+        project = dict(params=P, effective=jload(d/"steps/camera.done.json")["summary"]["effective"])
+        return (camera_path.selected(d, project) is not None
+                and all((d/"camera/frames"/name).is_file() for name in index["summary"]["chunks"]))
+    except (OSError, ValueError, TypeError, KeyError):
+        return False
+
+
+def camera_step(d, P, W):
+    """Fit the entire video before either result raster is sampled. No landscape build required."""
+    import os
+    from . import camera_auto, dem, export
+    from .routeterrain import haversine_arc, to_metres
+
+    eff, *_ = driving_line(d, P, W)
+    project = dict(params=P, effective=eff, steps={"route_search": jload(d/"steps/route_search.done.json")})
+    lat, lon = export.path_lonlat(d, effective=eff)
+    x, north = to_metres(lat, lon, lat[0], lon[0])
+    distance = haversine_arc(lat, lon)
+    keep = np.r_[True, np.diff(distance) > .01]
+    route = np.column_stack((distance, x, -north))[keep]
+    heights = np.zeros(len(route))
+    directory = os.getenv("RSM_DEM_DIR")
+    profile = None
+    if directory:
+        try:
+            profile = export.elevation_profile(d, None, Path(directory), effective=eff)
+        except (FileNotFoundError, ValueError) as error:
+            W.log("warn", str(error))
+    if profile:
+        heights = np.interp(np.flatnonzero(keep)*dem.SAMPLE_M,
+                            profile["s0"]+np.arange(len(profile["z"]))*profile["ds"], profile["z"])
+    else:
+        W.log("warn", "Kein vollständiges Höhenprofil. Kamerabahn mit relativer Höhe berechnet.")
+
+    def progress(phase, current, total):
+        start, span = {"Bildspuren": (16, 49), "Kamerabewegung": (65, 10),
+                       "Weltbezug": (75, 10), "Einzelbilder": (85, 14)}[phase.split(" · ")[0]]
+        W.progress(start + span * current/max(1, total), phase)
+
+    data = dict(route=route, road=heights[:, None])
+    result = camera_auto.compute(d, data, False, progress, project=project)
+    return dict(effective=eff, poses=result["poses"], elevation=bool(profile),
+                **{k: result["archive"][k] for k in ("frames", "tracked", "local", "interpolated", "unmatched")})
+
+
+def gpx_step(d: Path, P: dict, W: Worker):
+    from pyproj import Transformer
+    from . import camera_path
+    R = np.load(d / "refine" / "result.npz")
+    sg = R["sg"]
+    layer = line_layer(P)
+    effective, PL, dl, g, sd_m, tagged, rule, loops, l2 = driving_line(d, P, W)
+    veh, side, off = effective["vehicle"], effective["traffic_side"], effective["offset_m"]
+    camera = camera_path.selected(d, dict(params=P, effective=effective))
+    centres = camera_path.frame_centres(d, camera)
+    if P.get("precise_camera") and not camera:
+        raise ValueError("Keine aktuelle Kamerabahn. Bitte ab Schritt 7 neu berechnen.")
     line_txt = "model" if layer == "model" else "approximation"
+    if camera:
+        line_txt = "camera"
+        rule = "Driving line fitted to video where supported, road model elsewhere."
+        effective["lateral_source"] = "video"
     W.progress(30.0, "offset", force=True)
     comp = O.compass(PL)
     tr = Transformer.from_crs(str(R["crs"]), 4326, always_xy=True)
 
     def points_of(t_, s, conf, in_gap, extrap, s_sd, in_still_):
+        s = s.copy()
+        camera_path.interpolate(camera, t_, s)
         px = np.interp(s, sg, PL[:, 0]); py = np.interp(s, sg, PL[:, 1])
         lon, lat = tr.transform(px, py)
         hd, dd, osd = np.interp(s, sg, comp), np.interp(s, sg, dl), np.interp(s, sg, sd_m)
+        used = camera_path.interpolate(camera, t_, s, lat, lon, return_mask=True, centres=centres)
+        if used.any():
+            east, north = tr.transform(lon[used], lat[used], direction="INVERSE")
+            dx = east - np.interp(s[used], sg, R["xy"][:, 0])
+            dy = north - np.interp(s[used], sg, R["xy"][:, 1])
+            heading = np.radians(hd[used])
+            dd[used] = dx*np.cos(heading) - dy*np.sin(heading)
+            osd[used] = np.nan
         return [dict(t=float(t), lat=round(float(a), 7), lon=round(float(b), 7), heading=round(float(h), 1), confidence=round(float(c), 4), in_gap=bool(ig), extrapolated=bool(ex),
-                     sd_m=round(float(sd), 1), arc_m=round(float(ss), 1), offset_m=round(float(o), 2), line_source=layer, motion_state=motion_state(bool(si), bool(ig)),
+                     sd_m=round(float(sd), 1), arc_m=round(float(ss), 1), offset_m=round(float(o), 2), line_source="camera" if fitted else layer, motion_state=motion_state(bool(si), bool(ig)),
                      **({} if not np.isfinite(q) else dict(offset_sd_m=round(float(q), 1))))
-                for t, a, b, h, c, ig, ex, sd, ss, o, q, si in zip(t_, lat, lon, hd, conf, in_gap, extrap, s_sd, s, dd, osd, in_still_)]
+                for t, a, b, h, c, ig, ex, sd, ss, o, q, si, fitted in zip(t_, lat, lon, hd, conf, in_gap, extrap, s_sd, s, dd, osd, in_still_, used)]
 
     if P.get("decoys", 0) > 0 and (d / "plausibility" / "summary.json").exists():
         summ = jload(d / "plausibility" / "summary.json")
@@ -245,7 +323,7 @@ def gpx_step(d: Path, P: dict, W: Worker):
     jdump(d / "route_points.json", dict(meta=f"{meta['name']}: rsm.pipeline {VERSION}; verdict {verdict}; t = video seconds, one point per second for the whole video; lat/lon on the driving line "
                                           f"({meta['rule']}); heading = compass degrees clockwise from north; confidence = forward-backward posterior of the decoded edge (0 and extrapolated=true outside "
                                           f"the decoded span, where the position is clamped to the route end); in_gap = inside a vms gap (distance estimated); sd_m = along-track sd of the smoother; "
-                                          f"arc_m = distance along the centre line; offset_m = lateral offset applied (+ = right of travel); line_source = fixed (constant offset) or model (lane model, "
+                                          f"arc_m = distance along the centre line; offset_m = lateral offset applied (+ = right of travel); line_source = camera, fixed (constant offset) or model (lane model, "
                                           f"not measured); offset_sd_m = its typical uncertainty; motion_state = driving, standstill (a SURE standstill: the camera stands, the "
                                           f"position is held) or gap (the distance is estimated, not measured). standstills = the sure standstills with their exact start and "
                                           f"end (t0, t1, video seconds); route.gpx carries an extra point at each (rsm:edge). kind = insert (a shot cut into the drive) or detour (out and back to the same junction): not part of the route, held at 0 km/h so that playback passes over it (rsm:skip); no kind = the camera stands. gpx_points = the same fields on the fixed GPX raster "
@@ -266,14 +344,14 @@ def gpx_step(d: Path, P: dict, W: Worker):
             steps[sid] = jload(f)
     rr_f = d / "refine" / "reroute.json"
     reroute_info = jload(rr_f) if rr_f.exists() else None
-    proj = dict(version=VERSION, params=P, effective=dict(vehicle=veh, vehicle_from_kappa=fin["from_kappa"], traffic_side=side, traffic_region=region, offset_m=off, start_time=fmt(start)),
+    proj = dict(version=VERSION, params=P, effective=dict(effective, start_time=fmt(start)),
                 verdict=verdict, verdict_basis=basis, verdict_detail=summ, code_hash=ch, pipeline_hash=pipe, hints_used=hu, steps=steps, outputs=dict(gpx="route.gpx", route_points="route_points.json"),
                 driving_line=dict(rule=meta["rule"], layer=layer, l2=l2, source=line_txt, tagged_share=tagged, min_length_element=float(g.min()), max_abs_delta_m=float(np.abs(dl).max()),
-                                  has_loops=bool(loops), video_measured_share=0.0),
+                                  has_loops=bool(loops), video_measured_share=sum(pt["line_source"] == "camera" for pt in gpts)/max(1, len(gpts))),
                 **({} if reroute_info is None else dict(reroute=reroute_info)))
     jdump(d / "project.json", proj)
     W.progress(100.0, "done", force=True)
-    return dict(points=len(pts), gpx_points=len(gpx_pts), gpx_hz=gx["hz"], standstills=len(stills), offset_m=off, side=side, verdict=verdict, min_g=float(g.min()), loops=bool(loops), line=layer, l2=l2)
+    return dict(points=len(pts), gpx_points=len(gpx_pts), gpx_hz=gx["hz"], standstills=len(stills), offset_m=off, side=side, verdict=verdict, min_g=float(g.min()), loops=bool(loops), line="camera" if camera else layer, l2=l2)
 
 
 def retime(d: Path, start_time: str) -> dict:

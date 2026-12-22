@@ -223,6 +223,8 @@ pub struct RunParams {
     pub bike_paths: Option<String>,
     /// dense heading alignment in refine: "posterior" (wherever it is sure, weighted) | "turns" (only strong turns) (`--align-mode`); missing = pipeline default
     pub align_mode: Option<String>,
+    #[serde(default)]
+    pub precise_camera: bool,
     /// user anchors [{t, bbox: [S,W,N,E]}] ("Ortsangaben"): written to `<project>/anchors.json` and passed as `--anchors` (docs/USER_ANCHORS.md)
     pub anchors: Option<Vec<Value>>,
     /// video second at which the intro ends, set by hand ("Intro-Ende hier setzen"): replaces the intro found from the scene cuts (`--intro-end`)
@@ -272,6 +274,7 @@ pub fn build_args(p: &RunParams, out: &Path) -> Vec<String> {
     if let Some(b) = p.bike_paths.as_ref().filter(|b| *b == "on" || *b == "fallback") {
         a.extend(["--bike-paths".into(), b.clone()]);
     }
+    if p.precise_camera { a.push("--precise-camera".into()); }
     if let Some(m) = p.align_mode.as_ref().filter(|m| *m == "posterior" || *m == "turns") {
         a.extend(["--align-mode".into(), m.clone()]);
     }
@@ -296,7 +299,7 @@ pub fn build_args(p: &RunParams, out: &Path) -> Vec<String> {
 }
 
 /// the pipeline steps in order (rsm.pipeline.config.STEPS)
-const STEPS: [&str; 7] = ["motion", "rotation", "map", "route_search", "plausibility", "refine", "gpx"];
+const STEPS: [&str; 8] = ["motion", "rotation", "map", "route_search", "plausibility", "refine", "camera", "gpx"];
 
 /// the anchors file of a run: next to the out dir, in the project folder
 fn anchors_path(out: &Path) -> PathBuf {
@@ -387,6 +390,14 @@ mod tests {
         }
         let p: RunParams = serde_json::from_str(r#"{"project":"p","video":"v.mp4","bbox":[1,2,3,4],"pbf":"x.pbf","bike_paths":"fallback"}"#).unwrap();
         assert_eq!(p.bike_paths.as_deref(), Some("fallback"));
+    }
+
+    #[test]
+    fn optional_camera_is_forwarded_to_the_pipeline() {
+        for enabled in [false, true] {
+            let p = RunParams { precise_camera: enabled, ..Default::default() };
+            assert_eq!(build_args(&p, Path::new("/o")).iter().any(|a| a == "--precise-camera"), enabled);
+        }
     }
 
     #[test]
@@ -560,7 +571,7 @@ pub fn start(ctx: &Ctx, mut p: RunParams) -> Result<(), String> {
         let events_path = pdir.join("events.jsonl");
         let log = std::sync::Arc::new(std::sync::Mutex::new(std::fs::File::create(&events_path).map_err(|e| e.to_string())?));
         let mut cmd = pipeline_cmd(ctx, &s);
-        cmd.args(build_args(&p, &out));
+        cmd.args(build_args(&p, &out)).env("RSM_DEM_DIR", ctx.dem_dir());
         let mut child = proc::spawn_group(&mut cmd).map_err(|e| format!("Python konnte nicht gestartet werden: {e}"))?;
         let pgid = child.id() as i32;
         *g = Some((pgid, p.project.clone()));

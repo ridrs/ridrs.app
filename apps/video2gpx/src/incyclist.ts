@@ -193,7 +193,7 @@ export function incyclistCard(): { el: HTMLElement; build(): void; update(): voi
       detailsDisc,
       estLine);
     root.append(
-      el("p", { class: "small muted" }, "Video, GPX (5 Punkte/s mit Höhen) und Steuerdatei für Incyclist („Eigenes Video“)."),
+      el("p", { class: "small muted" }, `Video, GPX (${S.result?.gpxHz ?? 1} Punkte/s mit Höhen) und Steuerdatei für Incyclist („Eigenes Video“).`),
       formBox, el("div", { class: "row wrap" }, startBtn, cancelBtn), startWhy, progBox, resultBox);
     renderDem(); renderPreview();
     void refresh(true).then(async () => {

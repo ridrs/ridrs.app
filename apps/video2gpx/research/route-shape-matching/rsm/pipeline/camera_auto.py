@@ -9,7 +9,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 from . import camera_flow as flow, camera_frames as frames, camera_path, config, dem, export
-from .common import jload
+from .common import jdump, jload
 from .vmsx.decode import probe
 
 
@@ -158,11 +158,12 @@ def solve(recording, K, t, base, shot, arc, xyz, h, progress):
                or row["x"][0] > ordered[i-1]["x"][0]], spans
 
 
-def compute(out, data, first_five, progress=lambda *_: None):
+def compute(out, data, first_five, progress=lambda *_: None, *, project=None):
     from . import world_landscape as world
     from .routeterrain import haversine_arc
-    signature = camera_path.signature(out)
-    project = jload(out/"project.json")
+    pipeline = project is not None
+    project = project or jload(out/"project.json")
+    signature = camera_path.signature(out, project)
     video = project["params"]["video"]
     info = probe(video)
     end = min(info.duration, world.PREVIEW_SECONDS) if first_five else info.duration
@@ -177,13 +178,13 @@ def compute(out, data, first_five, progress=lambda *_: None):
         raise ValueError("Ungültige Kamerahöhe.")
     f = focal*height/360
     K = np.array([[f, 0., width/2], [0., f, height/2], [0., 0., 1.]])
-    lat, lon = world.route_inputs(out, first_five)
+    lat, lon = export.path_lonlat(out, effective=project["effective"]) if pipeline else world.route_inputs(out, first_five)
     arc = np.flatnonzero(np.r_[True, np.diff(haversine_arc(lat, lon)) > .01])*dem.SAMPLE_M
     xyz = np.asarray(data["route"], float)[:, [1, 0, 2]]
     xyz[:, 1] = np.asarray(data["road"])[:, 0]
     with np.load(out/"refine/result.npz") as result:
         grid = export.out_grid(result)
-    dest = camera_path.cache_file(out, "-flow-preview" if first_five else "-flow-full")
+    dest = out/config.CAMERA_STAGE/"trajectory.json" if pipeline else camera_path.cache_file(out, "-flow-preview" if first_five else "-flow-full")
     dest.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
         recording = Recording(Path(tmp))
@@ -206,9 +207,14 @@ def compute(out, data, first_five, progress=lambda *_: None):
             j = np.searchsorted(grid["t"], row["t"])
             if grid["t"][j]-row["t"] <= .006 and (not j or grid["extrap"][j-1] or grid["in_still"][j-1]):
                 row["t"] = grid["t"][j]
-        result = camera_path.bind(out, data["route"], rows, h, K, [width, height], spans, summary, stage=stage)
-        dense = frames.compute(out, data, first_five, progress, path=jload(stage), recorded=recording)
-        if signature != camera_path.signature(out):
+        result = camera_path.bind(out, data["route"], rows, h, K, [width, height], spans, summary, stage=stage, project=project)
+        trajectory = jload(stage)
+        dense = frames.compute(out, data, first_five, progress, path=trajectory, recorded=recording,
+                               project=project if pipeline else None)
+        if pipeline:
+            trajectory["frameArchive"] = True
+            jdump(stage, trajectory)
+        if signature != camera_path.signature(out, project if pipeline else None):
             raise ValueError("Das Projekt wurde während der Berechnung geändert.")
         stage.replace(dest)
         return dict(result, path=str(dest), archive=dense)

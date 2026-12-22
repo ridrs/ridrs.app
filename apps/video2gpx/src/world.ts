@@ -73,7 +73,7 @@ export class Terrain {
   private tiles = new Map<string, WorldData["tiles"][number]>();
   private track: number[] = [];
 
-  constructor(readonly data: WorldData, readonly showStreets = true) {
+  constructor(readonly data: WorldData) {
     const { tiles, step, cells, route } = data;
     const stride = cells + 1, size = stride ** 2;
 
@@ -92,7 +92,7 @@ export class Terrain {
     const water = this.waterMesh = new WaterMesh(data, offshoreDistance);
     shapeCoast(data, water, coast, this.rendered, (x, z) => this.lidar(x, z));
     const surface = (x: number, z: number) => this.ground(x, z, false, true);
-    const road = this.road = new RoadMesh(showStreets ? data : { ...data, streets: undefined }, water, surface);
+    const road = this.road = new RoadMesh(data, water, surface);
     const base = tiles.length * size;
     const waterBase = base + road.positions.length/3;
     this.vertices = new Float32Array(3 * (waterBase + water.vertexCount));

@@ -123,3 +123,17 @@ def test_review_and_export_use_the_same_geometry_and_reject_stale_approval(tmp_p
     with pytest.raises(ValueError, match="erneut bestätigen"):
         c.run(tmp_path, tmp_path, q, dest)
     assert dest.read_bytes() == saved
+
+
+def test_package_checks_dense_scenic_samples_against_gpx_grid():
+    points = [dict(t=i/10, extrapolated=False, lon=15+i/1000000, lat=40.65, arc_m=i) for i in range(14401)]
+    rp = dict(points=points[::10], gpx_points=points)
+    payload = dict(video_id="ABCDEFGHIJK", pipeline_hash="test", t_start=0, t_end=1440,
+                   t=[p["t"] for p in points], c=[[p["lon"], p["lat"]] for p in points],
+                   e=[10]*len(points), qc=dict(checks=[dict(ok=True)]))
+    args = (dict(video_id=payload["video_id"], start=0, end=1440), dict(pipeline_hash="test"), rp,
+            dict(s0=0, ds=1, z=[10, 10]))
+    c._check_sync(payload, *args)
+    payload["c"][1][0] += .001
+    with pytest.raises(ValueError, match="Koordinaten"):
+        c._check_sync(payload, *args)

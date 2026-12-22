@@ -10,6 +10,7 @@ export const STEPS: { id: StepId; label: string; short: string }[] = [
   { id: "route_search", label: "Routensuche", short: "Routensuche" },
   { id: "plausibility", label: "Plausibilitätsprüfung", short: "Prüfung" },
   { id: "refine", label: "Verfeinerung", short: "Verfeinerung" },
+  { id: "camera", label: "Genaue Kamerabahn", short: "Kamerabahn" },
   { id: "gpx", label: "GPX", short: "GPX" },
 ];
 
@@ -75,7 +76,7 @@ export function reduce(r: RunState, ev: PipelineEvent): void {
 }
 
 /** rough share of the whole run per step, for the overall bar when the pipeline sends no "progress" event */
-const WEIGHT: Record<StepId, number> = { motion: 30, rotation: 8, map: 8, route_search: 34, plausibility: 30, refine: 14, gpx: 6 };
+const WEIGHT: Record<StepId, number> = { motion: 30, rotation: 8, map: 8, route_search: 34, plausibility: 30, refine: 14, camera: 60, gpx: 6 };
 export function overallPct(r: RunState): number {
   if (r.progress) return r.progress.pct;
   let sum = 0, all = 0;

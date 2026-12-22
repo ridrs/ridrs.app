@@ -1,4 +1,4 @@
-# Feature: POV Drive Atlas round trip (job file in, `<id>.atlas.json` out)
+# Feature: POV Drive Atlas round trip (job file in, `<id>.scenic.json` out)
 
 Status: implemented (steps A and B of the plan), 2026-11-18. Plan and contract: `pov-atlas/VIDEO2GPX-INTEGRATION.md` (sections 1-6; the
 formats in section 8). Decision P21.
@@ -7,8 +7,8 @@ formats in section 8). Decision P21.
 
 ```
 Atlas admin "Job-Datei laden" -> <id>.v2g.json -> video2gpx: drop or "Atlas-Job öffnen …" -> project with URL and hints
-  -> import with the user's own template (P2) -> run -> Export stage, card "Atlas": checklist -> "Für den Atlas speichern …"
-  -> <id>.atlas.json -> Atlas admin "video2gpx-Ergebnis hochladen" -> sync track, Lokalisierungsstufe 2 -> Prüfmodus -> 1
+  -> import with the user's own template (P2) -> run -> Export stage, card "Atlas": checklist -> "Für ridrs Scenic speichern …"
+  -> <id>.scenic.json -> Atlas admin "video2gpx-Ergebnis hochladen" -> sync track, Lokalisierungsstufe 2 -> Prüfmodus -> 1
 ```
 
 Not built (open maintainer decisions of the plan): the `video2gpx://` deep link (step C), sending directly with a service token (step D),
@@ -83,12 +83,13 @@ result never pass a new one; only the free note for the atlas is kept.
 
 ## The payload (`src/atlas.ts` `buildPayload`, Rust `atlas_result_write`)
 
-"Für den Atlas speichern …" writes `<id>.atlas.json` (save dialog; Rust accepts only `*.atlas.json`, a JSON object, at most 2 MB) with exactly
+"Für ridrs Scenic speichern …" writes `<id>.scenic.json` (save dialog; Rust accepts only `*.scenic.json`, a JSON object, at most 8 MB) with exactly
 the fields of the contract: `video_id, pipeline_hash, app_version, vehicle, offset_m, t, c, e?, t_start, t_end, cuts, standstills, verdict,
 verdict_basis, confidence_mean, coverage, route_km, qc`.
 
-- `t`: video seconds, one per second (the `points` of `route_points.json`, not the 5 Hz GPX raster) from `t_start` to `t_end`, extrapolated
-  points left out; `c`: `[[lon, lat]]` on the driving line, 6 decimals; `e`: heights from the current elevation profile (P13/P17) by arc
+- `t`: video seconds on the 10 Hz GPX grid (`gpx_points` of `route_points.json`) from `t_start` to `t_end`, extrapolated
+  points left out. A four-hour ride includes up to 144,001 samples. Old results keep their stored rate until refinement runs again.
+  Analysis and coverage still use the one-second `points` grid. `c` contains `[[lon, lat]]` on the driving line with up to 7 decimals. `e`: heights from the current elevation profile (P13/P17) by arc
   length, only when the profile is current and covers every point.
 - `cuts`: the scene-cut times inside the span (the atlas allows a position jump only there); `standstills`: `[[t0, t1]]` of the sure standstills.
   A step faster than 252 km/h (`MAX_SPEED_MS`, the atlas's limit, measured on the rounded payload points) with no detected cut within 1 s

@@ -2,14 +2,15 @@
 """The frozen configuration. Nothing here is tuned per video. Provisional thresholds are marked PROVISIONAL (dev evidence only)."""
 import numpy as np
 
-STEPS = ["motion", "rotation", "map", "route_search", "plausibility", "refine", "gpx"]
+CAMERA_STAGE = "camera.pending"  # keep the last full fit readable while its replacement is running
+STEPS = ["motion", "rotation", "map", "route_search", "plausibility", "refine", "camera", "gpx"]
 MAX_WORKERS = 4
 MEMGUARD = dict(max_gb=12.0, min_free=25.0)
 # The limits of MEMGUARD hold only on these machines (sha256 of the hardware id, resources.machine_id): the maintainer's Mac (maintainer decision 2026-11-20).
 # Everywhere else the guard runs without limits (cancel and orphan handling only): the pipeline uses memory like any other program.
 MEMGUARD_MACHINES = ("f06ee9795300025a52bc2f797fab0c129bffa6cb72708929706eaf0273e39a0b",)
 HMM_CAP_GB = 4.0
-GPX_HZ = 5              # fixed output raster of route.gpx and the Incyclist export: points per video second (the 1 s grid of the result stays for validation)
+GPX_HZ = 10             # fixed output raster of route.gpx and the Incyclist export: points per video second (the 1 s grid of the result stays for validation)
 
 # --- vms (default flags, as the Amalfi far-yaw chain; the bikes' "refined" flags lost coverage on other horizons, FINDINGS "vms turn detection calibrated")
 VMS = dict(height=360, step=1)

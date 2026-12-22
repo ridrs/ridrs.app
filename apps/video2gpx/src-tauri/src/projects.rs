@@ -109,33 +109,19 @@ pub fn result_load(ctx: &Ctx, id: &str) -> Result<Value, String> {
     Ok(json!({"route_points": rp, "project": pj, "gpx": gpx, "gpx_bytes": gpx_size}))
 }
 
-/// Saves the camera-corrected GPX if available, otherwise `out/route.gpx`. With `ele` every track point gets an `<ele>` from the elevation profile
+/// Saves the final result from `out/route.gpx`. With `ele` every track point gets an `<ele>` from the elevation profile
 /// (`out/elevation_profile.json`, refreshed when missing or stale and the DEM tiles are there, see `incyclist::profile_load`), looked up by the point's
 /// arc length in `route_points.json`; the profile's attribution goes into the metadata `<desc>`. Without a profile the file is saved
 /// without heights and `note` says why. Returns `{bytes, ele, note}`.
 pub fn gpx_export(ctx: &Ctx, id: &str, dest: &str, ele: bool) -> Result<Value, String> {
     let out = ctx.project_dir(id)?.join("out");
-    let settings = crate::settings::load(ctx);
-    let camera = if crate::inspect::camera_cache(ctx, &settings) {
-        let output = crate::pipeline::pipeline_cmd(ctx, &settings).args(["camera-gpx", "--out"]).arg(&out)
-            .output().map_err(|e| format!("Kameraexport nicht startbar: {e}"))?;
-        if !output.status.success() {
-            return Err(format!("Kameraexport fehlgeschlagen: {}", String::from_utf8_lossy(&output.stderr)));
-        }
-        serde_json::from_slice::<Value>(&output.stdout).map_err(|e| e.to_string())?
-    } else { Value::Null };
-    let gpx = match camera["gpx"].as_str() {
-        Some(text) => text.to_string(),
-        None => std::fs::read_to_string(out.join("route.gpx")).map_err(|e| format!("route.gpx fehlt: {e}"))?,
-    };
+    let gpx = std::fs::read_to_string(out.join("route.gpx")).map_err(|e| format!("route.gpx fehlt: {e}"))?;
     let mut note: Option<String> = None;
     if ele {
         let p = crate::incyclist::profile_load(ctx, id, true)?;
         if p["ready"] == true {
-            let rp = if camera.is_null() {
-                serde_json::from_str(&std::fs::read_to_string(out.join("route_points.json")).map_err(|e| format!("route_points.json fehlt: {e}"))?)
-                    .map_err(|e| e.to_string())?
-            } else { camera };
+            let rp: Value = serde_json::from_str(&std::fs::read_to_string(out.join("route_points.json")).map_err(|e| format!("route_points.json fehlt: {e}"))?)
+                .map_err(|e| e.to_string())?;
             match add_elevation(&gpx, &rp, &p["profile"]) {
                 Some(g) => {
                     std::fs::write(dest, &g).map_err(|e| format!("GPX konnte nicht gespeichert werden: {e}"))?;

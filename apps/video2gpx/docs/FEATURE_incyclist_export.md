@@ -14,7 +14,7 @@ Status: planned, 2026-11-11. Builds on APP_SPEC.md and PIPELINE_CLI.md (rsm.pipe
 At the end of a run the user clicks **"Für Incyclist speichern …"** and gets one `.zip` that Incyclist imports as a video route:
 
 - the video, as an MP4 Incyclist can play;
-- a GPX with one point per video second, timestamps tied to the video, the camera position on the driving line, and **elevation**;
+- a GPX sampled at 10 Hz for new results, thinned during stops, timestamps tied to the video, the camera position on the driving line, and **elevation**;
 - the Incyclist control file (XML), plus metadata and attribution.
 
 The same ZIP must also import cleanly into the Ridrs app (plugin `video-import-incyclist`), which reads exactly this format.

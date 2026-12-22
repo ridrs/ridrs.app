@@ -219,3 +219,17 @@ test("the checklist belongs to one result: a new result starts it fresh (span, o
   assert.equal(qcFor(legacy, sig, examplePoints, null).viewed.start, false, "a state without a result is stale");
   assert.equal(qcFor(null, sig, examplePoints, null).result, sig);
 });
+
+test("Scenic keeps a jump inside a single second, decimal coordinates and the matching elevations", () => {
+  const state = { ...exampleState(), t_start: 5, t_end: 6 };
+  const gpxPoints = Array.from({ length: 13 }, (_, k) => ({
+    ...examplePoints[5], t: 4.9 + (k / 10), lat: 45.0000001, lon: 7 + (k >= 6 ? 0.00015 : 0), arc_m: k,
+  }));
+  const items = checks(state, { gpxPoints });
+  const p = buildPayload({ job, ...exampleRun, points: examplePoints, gpxPoints, standstills: [], cutTimes: [], state, items, eleAt: s => s });
+  assert.equal(p.t.length, 11);
+  assert.deepEqual(p.c[5], [7.00015, 45.0000001]);
+  assert.deepEqual(p.e, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+  assert.deepEqual(p.cuts, [5.45]);
+  assert.deepEqual((byId(items, "cuts").value as { jumps: { t: number }[] }).jumps.map(j => j.t), p.cuts);
+});

@@ -46,6 +46,10 @@ The **Analyse** stage shows why a weak stretch is weak:
 - the video's curvature against the map's;
 - rotation, speed, quality.
 
+## Exporting to ridrs Scenic
+
+For new runs the GPX and **Für ridrs Scenic speichern** use ten positions per second. The card displays the saved rate. Older runs retain their original samples until you rerun refinement and the following steps. Scenic accepts up to 144,001 points and 8 MB. The optional height profile supplies one height per position. The coverage check measures gaps in seconds.
+
 ## Checking the coast
 
 Open an existing landscape in **3D Welt** and fly along the shore in **Freiflug**. The [coastal preview](../decisions/0245-video2gpx-coast.md) reduces height jumps where laser coverage ends. Flat low ground fades into wet gravel, steep banks show rock and shallow water lightens near shore. Beach width and water colour are visual estimates. The saved elevations and GPX are unchanged.
@@ -56,15 +60,19 @@ For the [prepared five-minute preview](../testing/manual-checks/video2gpx-camera
 
 ## Checking nearby streets
 
-In **3D Welt**, build the landscape or choose **Neu aufbauen** for an older preview. In **Route** or **Freiflug**, toggle **Weitere OSM-Straßen** to compare the same view. The extra roads follow [local LiDAR terraces](../decisions/0243-video2gpx-streets.md). The light centre line marks the ride. Junctions are approximate and the extra roads omit bridges, tunnels and gaps in coverage.
+Build the landscape in **3D Welt**. Nearby OSM roads appear automatically wherever the LiDAR profiles support them. Rebuild an older landscape once to include side roads. Bridges, tunnels and unsupported sections can be absent.
 
 ## Checking the camera against the video
 
-After building the landscape in **3D Welt**, select **Kamerabahn berechnen**. The app tracks details across frames and fits the camera to the route. It can follow a different line through a bend from the mapped road. **Mit Video** uses the individual frame poses and indicates local estimates and transitions. The distance slider and GPX use the registered path at four samples per second. Old recordings and imported fits can still use **Einzelbilder präzisieren**.
+In **Einrichten**, enable **Genaue Kamerabahn berechnen** before starting. This optional [seventh step](../decisions/0256-video2gpx-camera-step.md) analyses the full recording. It uses local elevation data when available. It can take much longer than matching the road. The default is off.
 
-Choose **Route**, **Freiflug** or **Mit Video** under **Ansicht**. Projects with an installed [reconstruction](../decisions/0237-video2gpx-hybrid.md) have a separate **Bearbeitungsstand** control. Switch between **LiDAR mit Straße**, **Variante A** and the installed [Fusion and Fusion 2 previews](../decisions/0244-video2gpx-fusion.md) without moving the camera or resetting playback. Changing the view keeps the selected processing stage.
+Open **Werkzeuge → Genaue Kamerabahn** to check the pipeline startup and local elevation tiles. The camera step uses FFmpeg, ffprobe and the pipeline’s own OpenCV, NumPy and SciPy libraries. It needs no trained weights or extra program. Tile counts describe local storage. If coverage is incomplete, the solver uses relative heights.
 
-**Variante A** follows the current interval along the route or in the video. Free flight holds that interval for inspection. Each fusion covers the full reconstructed corridor. Outside the recorded range the viewer shows the saved terrain. The GPX stays unchanged.
+Expand **Speicherorte anzeigen** to copy the bundled executable or external Python and pipeline paths. The view also shows the running project or the last one opened. Keep its original video, road map, project directory and runtime in place throughout a run. Long videos can use several GB for temporary tracks in `out/camera.pending`. After a disk space error, free space and resume from step 7. The camera step rebuilds those tracks from the beginning. In developer mode the virtual environment may depend on a Python installation outside the project.
+
+In **Berechnung**, check **Genaue Kamerabahn** after **Verfeinerung**. Step 8 writes the result and GPX from the same fitted line. The modelled road supplies positions outside the matched camera intervals. After a manual route change, rerun from step 7 to fit the new route.
+
+In **3D Welt**, choose **Route**, **Freiflug** or **Mit Video**. The first-five-minutes option controls the extent of the landscape. It leaves the calculation and GPX unchanged. Use **Fahrlinie aus Video** in free flight to inspect the fitted path against the mapped road.
 
 See the [camera setup](../../apps/video2gpx/research/route-shape-matching/PIPELINE_CLI.md#refined-camera-path) and the [projection checks](../testing/manual-checks/video2gpx-camera.md).
 

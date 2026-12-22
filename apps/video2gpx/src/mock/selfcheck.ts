@@ -23,9 +23,9 @@ const CASES: Case[] = [
   ["Text", () => { const s = classifySource("Rousset Pontaix"); return s.kind === "unknown" && s.reason === "unknown"; }],
   ["Schritte laufen parallel", () => {
     const r = freshRun();
-    reduce(r, { type: "step", id: "motion", index: 1, of: 7, state: "running", pct: 40 });
-    reduce(r, { type: "step", id: "rotation", index: 2, of: 7, state: "running", pct: 30 });
-    reduce(r, { type: "step", id: "map", index: 3, of: 7, state: "done", seconds: 48 });
+    reduce(r, { type: "step", id: "motion", index: 1, of: 8, state: "running", pct: 40 });
+    reduce(r, { type: "step", id: "rotation", index: 2, of: 8, state: "running", pct: 30 });
+    reduce(r, { type: "step", id: "map", index: 3, of: 8, state: "done", seconds: 48 });
     return runningSteps(r).join(",") === "motion,rotation" && r.steps.map.state === "done" && r.steps.map.pct === 100 && r.steps.map.seconds === 48;
   }],
   ["Eingabe-Ereignis", () => {
@@ -35,13 +35,13 @@ const CASES: Case[] = [
   }],
   ["wartet auf das Video", () => {
     const r = freshRun();
-    reduce(r, { type: "step", id: "motion", index: 1, of: 7, state: "running", pct: 50, waiting_for_input: true });
+    reduce(r, { type: "step", id: "motion", index: 1, of: 8, state: "running", pct: 50, waiting_for_input: true });
     return !!r.steps.motion.waiting;
   }],
   ["Gesamtfortschritt aus den Schritten", () => {
     const r = freshRun();
     const p0 = overallPct(r);
-    reduce(r, { type: "step", id: "motion", index: 1, of: 7, state: "done" });
+    reduce(r, { type: "step", id: "motion", index: 1, of: 8, state: "done" });
     const p1 = overallPct(r);
     reduce(r, { type: "progress", pct: 77 });
     return p0 === 0 && p1 > 0 && p1 < 100 && overallPct(r) === 77;

@@ -165,3 +165,53 @@ def test_saved_gpx_keeps_project_clock_and_does_not_change_raw_route(run):
     assert float(pt.get("lat")) == pytest.approx(result["points"][0]["lat"])
     assert pt.find("{*}time").text.endswith("00:00:06Z")
     assert not (out/"route.gpx").exists()
+
+
+def test_opt_in_changes_both_rasters_and_saved_gpx_and_opt_out_ignores_all_caches(run, monkeypatch):
+    from rsm.pipeline import steps_d as sd
+    from rsm.pipeline.common import Worker
+
+    d, ref, rows, lat, lon = run
+    cam.install(d, ref, rows, 1.4)
+    path = cam.load(d)
+    folder = d/"camera/frames"
+    folder.mkdir(parents=True)
+    (d/"route_search").mkdir()
+    (d/"route_search/vehicle_final.json").write_text(json.dumps(dict(vehicle="bike", from_kappa=False)))
+    monkeypatch.setattr(sd.V, "verdict_nodecoy", lambda _: dict(verdict="confident", basis="test"))
+    params = dict(video="/x/Test Ride.mp4", bbox={}, traffic_side="right", offset_m=1.5, precise_camera=True)
+    # A dense observation at t=6 differs from the quarter-second anchor.
+    np.savez(folder/"part.npz", t=[5.99, 6.01], C=[[49.2, 110., 1.35], [49.4, 110., 1.35]],
+             block=[0, 0], status=[3, 3])
+    (folder/"index.json").write_text(json.dumps(dict(summary=dict(chunks=["part.npz"]))))
+    (d/"camera/trajectory.json").write_text(json.dumps(dict(path, frameArchive=True)))
+    sd.gpx_step(d, params, Worker())
+    rp = json.loads((d/"route_points.json").read_text())
+    assert rp["driving_line"] == "camera"
+    for key in ["points", "gpx_points"]:
+        pts = rp[key]
+        assert pts[0]["line_source"] == pts[40]["line_source"] == "fixed"
+        assert pts[6]["line_source"] == "camera"
+        x, n = world.to_metres(pts[6]["lat"], pts[6]["lon"], lat[0], lon[0])
+        assert (x, n) == pytest.approx((49.3, -1.35), abs=.02)
+        assert pts[6]["arc_m"] == 49
+    sd.retime(d, "2026-01-02T00:00:00Z")
+    point = ET.parse(d/"route.gpx").findall(".//{*}trkpt")[6]
+    assert float(point.get("lat")) == pts[6]["lat"] and float(point.get("lon")) == pts[6]["lon"]
+    sd.gpx_step(d, dict(params, precise_camera=False), Worker())
+    assert cam.load(d) is None
+    ordinary = json.loads((d/"route_points.json").read_text())
+    assert ordinary["points"][6]["arc_m"] == 48
+    assert ordinary["gpx_points"][6]["line_source"] == "fixed"
+    assert ordinary["points"][6]["lon"] != pts[6]["lon"]
+    assert "camera_points" not in export.export(d, d/"ride.gpx", d/"ride.json", None)
+
+
+def test_pipeline_trajectory_cannot_be_substituted_by_an_older_preview(run):
+    d, ref, rows, *_ = run
+    cam.install(d, ref, rows, 1.4)
+    project = json.loads((d/"project.json").read_text())
+    assert cam.load(d)
+    project["params"]["precise_camera"] = True
+    (d/"project.json").write_text(json.dumps(project))
+    assert cam.load(d, True) is None and cam.load(d, False) is None

@@ -115,6 +115,7 @@ export interface RunParamsSaved {
   start_bbox?: Bbox | null; end_bbox?: Bbox | null;
   hint?: string | null; hint_buffer_m?: number | null; hint_fallback?: "auto" | "off";
   bike_paths?: "on" | "fallback" | null;
+  precise_camera?: boolean;
   align_mode?: AlignMode | null;
   /** user anchors ("Ortsangaben", src/anchors.ts): at video time t the camera is inside bbox */
   anchors?: { t: number; bbox: Bbox }[] | null;
@@ -148,6 +149,7 @@ export interface ProjectApp {
   pbf?: string | null;
   vehicle?: Vehicle;
   bike_paths?: BikePaths;
+  precise_camera?: boolean;
   align_mode?: AlignMode;
   offset_m?: number | null;
   start_time?: string | null;
@@ -176,7 +178,7 @@ export interface Suggestion {
   found: boolean; query?: string; hit?: GeoHit; local_pbf?: string | null; tried: { query: string; hits: number }[];
 }
 
-export type StepId = "motion" | "rotation" | "map" | "route_search" | "plausibility" | "refine" | "gpx";
+export type StepId = "motion" | "rotation" | "map" | "route_search" | "plausibility" | "refine" | "camera" | "gpx";
 export type StepState = "pending" | "running" | "done" | "failed" | "skipped";
 export type Level = "good" | "difficult" | "problem";
 export type Verdict = "confident" | "uncertain" | "no_route";
@@ -212,6 +214,9 @@ export interface RerouteResult { gpx: string; route_points: string; project: str
 
 export interface ResultData {
   points: RoutePoint[];
+  /** Native GPX samples, separate from the per-second analysis and coverage grid. */
+  gpxPoints?: RoutePoint[];
+  gpxHz?: number;
   verdict: Verdict;
   verdict_basis: string;
   reasons: string[];

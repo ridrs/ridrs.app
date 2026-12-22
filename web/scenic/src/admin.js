@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { storeTrack, trackJson } from './sync-storage.js';
 // Admin API (CLOUDFLARE-KONZEPT.md 3.5, phase 4 "Redaktion"). Every route needs an admin identity
 // (src/auth.js); without one the answer is 403. Every write goes through change(): it reads the current
 // state, writes the new one and records both in edit_log in the same D1 batch (= one transaction), so any
@@ -274,7 +275,7 @@ export async function loadTrack(env, id, sync, origin) {
   if (!sync) return null;
   if (sync.method === 'anchors' || sync.path?.startsWith('api/sync/')) {
     const r = await env.DB.prepare('SELECT json FROM sync_track WHERE video_id = ?1').bind(id).first();
-    return r ? JSON.parse(r.json) : null;
+    return r ? JSON.parse(await trackJson(env, r.json)) : null;
   }
   if (!env.ASSETS || !origin || !sync.path) return null;
   const res = await env.ASSETS.fetch(new Request(`${origin}/${sync.path}`));
@@ -365,15 +366,19 @@ export async function loadJob(env, id, origin, { where = '' } = {}) {
 export async function uploadResult(env, who, id, request, origin) {
   const len = +request.headers.get('content-length') || 0;
   const zip = request.headers.get('content-type')?.startsWith('application/zip');
-  const limit = zip ? 8000000 : MAX_RESULT_BYTES;
-  if (len > limit) throw new HttpError(413, 'Ergebnis zu groß');
+  if (len > MAX_RESULT_BYTES) throw new HttpError(413, 'Ergebnis zu groß');
   const bytes = new Uint8Array(await request.arrayBuffer());
-  if (bytes.length > limit) throw new HttpError(413, 'Ergebnis zu groß');
+  if (bytes.length > MAX_RESULT_BYTES) throw new HttpError(413, 'Ergebnis zu groß');
   let p, ride;
   try {
     if (zip) ride = await inspectRide(bytes,id);
     p = ride ? ride.sync : JSON.parse(new TextDecoder().decode(bytes));
   } catch { bad(zip ? 'Fahrpaket, Straßenverlauf oder Prüfsummen ungültig' : 'Die Datei ist kein JSON'); }
+  // Only numeric sample arrays need the large upload allowance. Keep metadata and the undo row bounded.
+  if (p && typeof p === 'object') {
+    const { t, c, e, ...metadata } = p;
+    if (new TextEncoder().encode(JSON.stringify(metadata)).length > 150_000) throw new HttpError(413, 'Metadaten zu groß');
+  }
   const j = await loadJob(env, id, origin);
   if (!j) throw new HttpError(404, 'Video nicht gefunden');
   if (ride && j.video.duration_s && Math.abs(j.video.duration_s-ride.duration)>2) bad('Andere Videofassung');
@@ -383,6 +388,7 @@ export async function uploadResult(env, who, id, request, origin) {
   try { res = validateResult(p, j.job, { durationS: j.video.duration_s, allowOutsideBbox }); } catch (e) { if (e.status) throw new HttpError(e.status, e.message, e.extra); throw e; }
   const cur = await H.sync.get(env, id), loc0 = cur.localization;
   const json = JSON.stringify(res.track), hash = await hashText(json), at = now();
+  const stored = storeTrack(env, hash, json);
   const agree = routeAgreement(j.line, res.track.c);
   const level = uploadLevel(loc0, hash), routeLevel = j.job.route_level;
   const meta = resultMeta(p, who);
@@ -391,7 +397,7 @@ export async function uploadResult(env, who, id, request, origin) {
   const next = {
     manual: true, manual_localization: true,
     sync: { video_id: id, method: 'video2gpx', t_start_s: Math.round(res.t_start), t_end_s: Math.round(res.t_end), path: `api/sync/${id}.json`, hash, built_at: at },
-    track: { video_id: id, json, hash, built_at: at },
+    track: { video_id: id, json: stored.json, hash, built_at: at },
     localization: { video_id: id, loc_level: level, loc_key: KEYS[level], method: 'video2gpx',
       err_along_med_m: level === 1 ? loc0.err_along_med_m : null, err_along_max_m: level === 1 ? loc0.err_along_max_m : null, err_cross_med_m: agree?.median_m ?? null,
       anchor_count: null, anchors_manual: null,
@@ -405,7 +411,7 @@ export async function uploadResult(env, who, id, request, origin) {
   const from = loc0?.loc_level ?? null;
   const extra = from !== level ? [locLog(env, id, from, level, from === 1 ? 'track_changed' : 'video2gpx_uploaded')] : [];
   if (ride) await ride.store(env.IMAGES);
-  const r = await change(env, who, 'sync', id, 'video2gpx', next, { old: cur, extra });
+  const r = await change(env, who, 'sync', id, 'video2gpx', next, { old: cur, extra: [...extra, ...stored.writes] });
   return { ...r, ...result };
 }
 
@@ -958,7 +964,7 @@ async function exportManual(env) {
     via: parse(r.manual_via), line: parse(r.polyline)?.map(([la, lo]) => [lo, la]) ?? null, profile: parse(r.profile) });
   for (const l of locs) lines.push({ type: 'localization', ...l, gates: parse(l.gates), check_points: parse(l.check_points) });
   for (const a of anchors) lines.push({ type: 'anchor', ...a });
-  for (const s of syncs) { const { json, ...rest } = s; lines.push({ type: 'sync', ...rest, track: parse(json) }); }
+  for (const s of syncs) { const { json, ...rest } = s; lines.push({ type: 'sync', ...rest, track: json }); }
   for (const c of cols) lines.push({ type: 'collection', ...c, items: items.filter((i) => i.collection_id === c.collection_id) });
   for (const o of opt) lines.push({ type: 'optout', ...o });
   for (const i of imgs) lines.push({ type: 'image', ...i });
@@ -967,7 +973,17 @@ async function exportManual(env) {
   for (const w of wishes) lines.push({ type: 'wish', ...w });
   for (const s of climbSets) lines.push({ type: 'climbs', ...s });
   for (const t of tracks) lines.push({ type: 'track', ...t, published: !!t.published, line: parse(t.line) });
-  return new Response(lines.map((x) => JSON.stringify(x)).join('\n') + '\n', { headers: { 'content-type': 'application/x-ndjson; charset=utf-8',
+  // Read parts on demand so the export does not keep every 10 Hz ride in memory.
+  const rows = lines.values(), encoder = new TextEncoder();
+  const stream = new ReadableStream({
+    async pull(controller) {
+      const { value: row, done } = rows.next();
+      if (done) return controller.close();
+      const entry = row.type === 'sync' ? { ...row, track: parse(await trackJson(env, row.track)) } : row;
+      controller.enqueue(encoder.encode(JSON.stringify(entry) + '\n'));
+    },
+  });
+  return new Response(stream, { headers: { 'content-type': 'application/x-ndjson; charset=utf-8',
     'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow', 'content-disposition': 'attachment; filename="manual.ndjson"' } });
 }
 

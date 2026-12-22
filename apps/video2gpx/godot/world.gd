@@ -14,11 +14,6 @@ var last_size := Vector2i.ZERO
 var last_pose := -1
 var path_revision := 0
 var flight_path := MeshInstance3D.new()
-# MapAnything points (ADR 0229), optionally without the landscape.
-var points := MeshInstance3D.new()
-var point_material := ShaderMaterial.new()
-var points_revision := 0
-var show_terrain := true
 @onready var camera: Camera3D = $Camera
 
 func _ready() -> void:
@@ -27,9 +22,6 @@ func _ready() -> void:
 	ink.shader = preload("res://flight_path.gdshader")
 	flight_path.material_override = ink
 	add_child(flight_path)
-	point_material.shader = preload("res://points.gdshader")
-	points.material_override = point_material
-	add_child(points)
 	source = JavaScriptBridge.get_interface("videoWorld")
 
 func _process(_delta: float) -> void:
@@ -53,14 +45,6 @@ func _process(_delta: float) -> void:
 			add_path(mesh, source.connections, Color.BLACK)
 			mesh.surface_end()
 			flight_path.mesh = mesh
-		if source.showTerrain != show_terrain:
-			show_terrain = source.showTerrain
-			for tile in loaded.values():
-				tile.visible = show_terrain
-		point_material.set_shader_parameter("size", float(source.pointSize))
-		if points_revision != source.pointsRevision:
-			points_revision = source.pointsRevision
-			points.mesh = point_mesh()
 		var pose: JavaScriptObject = source.pose
 		camera.position = Vector3(pose.x, pose.y, pose.z)
 		camera.fov = source.fov
@@ -142,22 +126,8 @@ func add_tile(id: int) -> void:
 	var instance := MeshInstance3D.new()
 	instance.mesh = mesh
 	instance.material_override = material
-	instance.visible = show_terrain
 	add_child(instance)
 	loaded[id] = instance
-
-
-func point_mesh() -> ArrayMesh:
-	var positions := JavaScriptBridge.js_buffer_to_packed_byte_array(source.points).to_vector3_array()
-	if positions.is_empty():
-		return null
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = positions
-	arrays[Mesh.ARRAY_TEX_UV] = JavaScriptBridge.js_buffer_to_packed_byte_array(source.pointColors).to_vector2_array()
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_POINTS, arrays)
-	return mesh
 
 
 func axis(row: JavaScriptObject) -> Vector3:

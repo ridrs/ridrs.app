@@ -430,7 +430,7 @@ def export(out: Path, dest: Path, summary_path: Path, dem_dir: Path | None, fps:
     px, py = np.interp(s_k, sg, PL[:, 0]), np.interp(s_k, sg, PL[:, 1])
     lon, lat = tr.transform(px, py)
     lon, lat = np.asarray(lon, float), np.asarray(lat, float)
-    camera_points = camera_path.interpolate(camera, t_k, s_k, lat, lon)
+    camera_points = camera_path.interpolate(camera, t_k, s_k, lat, lon, centres=camera_path.frame_centres(out, camera))
     spd = np.where(still_k, 0.0, speeds)
 
     # --- elevation
@@ -539,12 +539,12 @@ def export(out: Path, dest: Path, summary_path: Path, dem_dir: Path | None, fps:
     return summ
 
 
-def path_lonlat(out: Path) -> tuple[np.ndarray, np.ndarray]:
+def path_lonlat(out: Path, *, effective=None) -> tuple[np.ndarray, np.ndarray]:
     """positions every SAMPLE_M along the whole decoded path, on the driving line (what the profile samples) -> (lat, lon)"""
     from pyproj import Transformer
     out = Path(out)
     R = np.load(out / "refine" / "result.npz")
-    eff = jload(out / "project.json")["effective"]
+    eff = effective or jload(out / "project.json")["effective"]
     sg = R["sg"]
     PL, _dl, _g = O.driving_line(R["xy"], float(eff["offset_m"]), eff["traffic_side"], R["oneway"])
     grid = np.arange(0.0, float(sg[-1]) + D.SAMPLE_M, D.SAMPLE_M)
@@ -577,7 +577,7 @@ def _save_decision(out, dest, dem_dir, edit):
                 sources_used=p["corrections"]["sources_used"])
 
 
-def elevation_profile(out: Path, dest: Path | None, dem_dir: Path | None, edit=None, *, preview_samples: int | None = None) -> dict:
+def elevation_profile(out: Path, dest: Path | None, dem_dir: Path | None, edit=None, *, preview_samples: int | None = None, effective=None) -> dict:
     """Elevation along the WHOLE decoded path for the app's playback profile: corrected DEM elevation every SAMPLE_M metres of centre-line arc
     (the arc of route_points.json `arc_m`), sampled on the driving line, same corrections as the export. Returns the profile in memory if dest is None, otherwise writes dest (JSON). Raises ValueError if tiles are missing."""
     if preview_samples is not None and (dest is not None or edit is not None):
@@ -588,8 +588,7 @@ def elevation_profile(out: Path, dest: Path | None, dem_dir: Path | None, edit=N
     from pyproj import Transformer
     out = Path(out)
     R = np.load(out / "refine" / "result.npz")
-    proj = jload(out / "project.json")
-    eff = proj["effective"]
+    eff = effective or jload(out / "project.json")["effective"]
     sg, xy = R["sg"], R["xy"]
     PL, _dl, _g = O.driving_line(xy, float(eff["offset_m"]), eff["traffic_side"], R["oneway"])
     tr = Transformer.from_crs(str(R["crs"]), 4326, always_xy=True)

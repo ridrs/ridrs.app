@@ -101,7 +101,7 @@ const runLog: Record<string, PipelineEvent[]> = {};
 let runProject: string | null = null, cancelReq = false;
 const send = (project: string, e: PipelineEvent) => { (runLog[project] ??= []).push(e); fire("pipeline", project, e); };
 const step = (id: (typeof STEP_IDS)[number], state: "running" | "done" | "skipped" | "failed", pct?: number, extra: object = {}): PipelineEvent =>
-  ({ type: "step", id, index: STEP_IDS.indexOf(id) + 1, of: 7, state, pct, ...extra }) as PipelineEvent;
+  ({ type: "step", id, index: STEP_IDS.indexOf(id) + 1, of: STEP_IDS.length, state, pct, ...extra }) as PipelineEvent;
 
 function exit(project: string, code: number | null, cancelled: boolean) {
   runProject = null;
@@ -110,14 +110,18 @@ function exit(project: string, code: number | null, cancelled: boolean) {
 }
 
 /** a whole run, as after a click on "Abgleich starten" (frozen: done at once) */
-async function simulate(project: string, resume: boolean) {
+async function simulate(project: string, resume: boolean, preciseCamera = false) {
   runProject = project; cancelReq = false;
-  if (!resume) runLog[project] = [];
+  const previous = resume ? runLog[project] ?? [] : [];
+  runLog[project] = [];
   const tick = frozen ? 0 : 180;
   for (const id of STEP_IDS) {
     if (cancelReq) break;
-    if (resume && runLog[project].some((e) => e.type === "step" && e.id === id && e.state === "done")) continue;
-    if (id === "plausibility") { send(project, step(id, "skipped", 100)); continue; }
+    if (id !== "camera" && id !== "gpx" && previous.some(e => e.type === "step" && e.id === id && (e.state === "done" || e.reused))) {
+      send(project, step(id, "skipped", 100, { reused: true }));
+      continue;
+    }
+    if (id === "plausibility" || (id === "camera" && !preciseCamera)) { send(project, step(id, "skipped", 100)); continue; }
     for (let p = 0; p <= 100 && !cancelReq; p += id === "motion" ? 8 : 20) {
       send(project, step(id, "running", p, { eta_s: p >= 8 ? Math.round((150 * (100 - p)) / p) : undefined }));
       if (tick) await wait(tick);
@@ -227,11 +231,11 @@ async function runImport(project: string, input: string) {
   impProgress = null;
   if (impCancel) { fire("id", { project, ok: false, cancelled: true, error: "Abgebrochen", code: null, tail: [] }); queuedFail(project, true); return; }
   fire("id", { project, ok: true, file: "/mock/test.mp4", code: 0, tail: [] });
-  if (queued?.project === project) { const q = queued; queued = null; send(project, { type: "input", state: "complete", pct: 100, bytes: total, total }); void simulate(q.project, false); }
+  if (queued?.project === project) { const q = queued; queued = null; send(project, { type: "input", state: "complete", pct: 100, bytes: total, total }); void simulate(q.project, false, q.precise_camera); }
 }
 
 /** a run started during the import (follow_import): it waits here until the import ends, as the backend does */
-let queued: { project: string } | null = SC.run === "stream" ? { project: "demo-1" } : null;
+let queued: { project: string; precise_camera?: boolean } | null = SC.run === "stream" ? { project: "demo-1" } : null;
 function queuedFail(project: string, cancelled: boolean) {
   if (queued?.project !== project) return;
   queued = null; exit(project, null, cancelled);
@@ -363,9 +367,9 @@ export function createMockApi(): Api {
     },
     pipelineStart: async (p: RunParams) => {
       if (runProject || queued) throw new Error("Es läuft bereits eine Berechnung");
-      if (p.follow_import && impProgress?.project === p.project) { queued = { project: p.project }; runLog[p.project] = []; send(p.project, { type: "input", state: "growing", pct: impProgress.pct ?? null, bytes: impProgress.bytes ?? 0, total: impProgress.total }); return; }
+      if (p.follow_import && impProgress?.project === p.project) { queued = { project: p.project, precise_camera: p.precise_camera }; runLog[p.project] = []; send(p.project, { type: "input", state: "growing", pct: impProgress.pct ?? null, bytes: impProgress.bytes ?? 0, total: impProgress.total }); return; }
       if (!p.video) throw new Error("Video nicht gefunden: ");
-      void simulate(p.project, p.resume);
+      void simulate(p.project, p.resume, p.precise_camera);
     },
     pipelineStatus: async () => runProject ?? queued?.project ?? null,
     pipelineCancel: async () => {
@@ -434,10 +438,7 @@ export function createMockApi(): Api {
     profileLoad: async (_p, recompute) => { await wait(frozen ? 0 : recompute ? 700 : 300); const r = EL.load(!!recompute); if (r.ready && demFiles.length === 0) demFiles.push({ name: DEM_TILE, sea: false, bytes: 43_277_344, path: "/app/dem/x.tif" }); return r; },
     profileDecide: async () => ({ready:false, reason:"error", error:"Speichern erfordert die Desktop-App."}),
     profileDiag: async () => { await wait(frozen ? 0 : 200); return EL.diag(); },
-    worldHybrid: async () => new ArrayBuffer(0),
     worldVideo: async () => null,
-    worldCamera: async () => { throw new Error("Die Kamerabahn kann nur in der Desktop-App berechnet werden."); },
-    worldCameraCancel: async () => {},
     worldLandscape: async (_project, _firstFive, build) => {
       await wait(frozen ? 0 : build ? 900 : 150);
       if (!build && !worldBuilt) return null;

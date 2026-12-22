@@ -23,6 +23,7 @@ let frameSize: HTMLElement, drawBtn: HTMLButtonElement, viewBtn: HTMLButtonEleme
 let hintsDisc: HTMLDetailsElement, hintsSummary: HTMLElement;
 const hintRows = {} as Record<"start" | "end", { draw: HTMLButtonElement; del: HTMLButtonElement; val: HTMLElement }>;
 let hintLoad: HTMLButtonElement, hintDel: HTMLButtonElement, hintName: HTMLElement, buf: HTMLInputElement, bufVal: HTMLElement, bufRow: HTMLElement;
+let preciseCamera: HTMLInputElement;
 let vehicle: ReturnType<typeof segmented<Vehicle>>, bikePaths: ReturnType<typeof segmented<BikePaths>>, bikePathsField: HTMLElement, alignMode: ReturnType<typeof segmented<AlignMode>>, offset: HTMLInputElement, startTime: HTMLInputElement, fromFile: HTMLButtonElement, decoys: HTMLSelectElement;
 let checks: HTMLUListElement, readyRow: HTMLElement, startBtn: HTMLButtonElement, resumeBtn: HTMLButtonElement, runLink: HTMLAnchorElement, footNote: HTMLElement;
 
@@ -100,6 +101,10 @@ export function mountSetup(sideEl: HTMLElement, wsEl: HTMLElement) {
       bufRow,
       el("p", { class: "help" }, "Start- und Endrahmen liegen im Suchrahmen. Eine GPX/KML-Datei grenzt die Suche auf einen Korridor ein.")));
 
+  preciseCamera = el("input", { type: "checkbox", onchange: () => void saveCur({ precise_camera: preciseCamera.checked }) });
+  const cameraHelp = uid("camera-help");
+  preciseCamera.setAttribute("aria-describedby", cameraHelp);
+
   // ---- Advanced options (collapsed by default)
   alignMode = segmented<AlignMode>("Kurvenabgleich", [["posterior", "Fein"], ["turns", "Nur starke Kurven"]], "posterior", (v) => void saveCur({ align_mode: v }));
   alignMode.el.classList.add("fill");
@@ -140,6 +145,9 @@ export function mountSetup(sideEl: HTMLElement, wsEl: HTMLElement) {
         el("div", { class: "row setup-frame-bar" }, drawBtn, viewBtn, delBtn),
         coverage, sizeWarn),
       sec("2", "Fahrzeug", null, vehicle.el, bikePathsField),
+      sec("3", "Fahrlinie", null,
+        el("label", { class: "row" }, preciseCamera, "Genaue Kamerabahn berechnen"),
+        el("p", { class: "help", id: cameraHelp }, "Analysiert das gesamte Video Bild für Bild. Ergebnis und GPX folgen der Kamera, bei fehlenden Bildspuren dem Straßenmodell. Dauert länger.")),
       el("section", { class: "side-sec" }, hintsDisc, opts)),
     el("div", { class: "side-foot" }, checks, readyRow, el("div", { class: "row wrap" }, startBtn, resumeBtn, runLink), footNote));
 
@@ -156,6 +164,7 @@ function syncInputs() {
   if (!app) return;
   vehicle.set(app.vehicle ?? "auto");
   bikePaths.set(app.bike_paths ?? "off");
+  preciseCamera.checked = app.precise_camera ?? false;
   alignMode.set(app.align_mode ?? "posterior");
   offset.value = app.offset_m == null ? "" : String(app.offset_m);
   startTime.value = toLocalInput(app.start_time);
@@ -235,6 +244,7 @@ function update() {
   // vehicle, options
   vehicle.setDisabled(running);
   bikePaths.setDisabled(running);
+  preciseCamera.disabled = running;
   alignMode.setDisabled(running);
   bikePathsField.hidden = app.vehicle === "motorcycle" || app.vehicle === "car";
   for (const x of [offset, startTime, decoys]) x.disabled = running;

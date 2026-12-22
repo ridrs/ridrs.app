@@ -219,7 +219,11 @@ function renderHead() {
   vTitle.textContent = v.title;
   const eff = r.project.effective ?? {};
   const km = (r.project.steps?.refine?.summary?.path_km as number | undefined) ?? (r.points.at(-1)?.arc_m ?? 0) / 1000;
-  const lateral = eff.lateral_source === "video" ? "Fahrlinie aus dem Video gemessen" : eff.offset_m !== undefined ? `Fahrlinie ${String(eff.offset_m).replace(".", ",")} m ${eff.traffic_side === "left" ? "links" : "rechts"} (Näherung)` : null;
+  const share = r.project.driving_line?.video_measured_share;
+  const camera = typeof share === "number"
+    ? `Kamerabahn für ${share.toLocaleString("de-DE", { style: "percent", maximumFractionDigits: 1 })} der GPX-Punkte`
+    : "Fahrlinie aus Kamerabahn und Straßenmodell";
+  const lateral = eff.lateral_source === "video" ? camera : eff.offset_m !== undefined ? `Fahrlinie ${String(eff.offset_m).replace(".", ",")} m ${eff.traffic_side === "left" ? "links" : "rechts"} (Näherung)` : null;
   vFacts.textContent = [km ? fmtKm(km) : null, eff.vehicle ? VEHICLE_DE[eff.vehicle] ?? eff.vehicle : null, lateral, `${r.points.length} Punkte`].filter(Boolean).join(" · ");
   vChips.replaceChildren(...chipsOf(r));
   vReasons.replaceChildren();

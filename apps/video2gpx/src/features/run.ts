@@ -83,6 +83,8 @@ export async function afterOpen() {
     if (S.cur !== cur) return;
     if (active.project === id) { st.running = true; st.exit = null; st.error = null; active.state = st; }
     else if (st.exit && st.exit.code !== 0) st.error = exitMessage(st.exit.code, st.exit.cancelled, st.error);
+    // Saved runs predating the optional camera step have seven events.
+    if (st.steps.gpx.state !== "pending" && st.steps.camera.state === "pending") st.steps.camera = { state: "skipped", pct: 100 };
     S.run = st;
   }
   if (cur.has_result && !S.run.running) await loadResult();
@@ -101,6 +103,8 @@ export async function loadResult(preserveView = false) {
     const sig = await resultSig(r.route_points);
     if (S.cur !== cur) return;
     const res: ResultData = {
+      gpxPoints: rp.gpx_points?.length ? rp.gpx_points : undefined,
+      gpxHz: rp.gpx_points?.length ? rp.gpx_hz : 1,
       points: pts, verdict: (rp.verdict ?? pj.verdict) as Verdict, verdict_basis: rp.verdict_basis ?? pj.verdict_basis ?? "",
       reasons: pj.verdict_detail?.reasons ?? [], project: pj, gpx: r.gpx, gpx_bytes: r.gpx_bytes,
       intro_end: typeof rp.cuts?.intro_end === "number" ? rp.cuts.intro_end : null,
@@ -186,6 +190,7 @@ export async function start(resume: boolean, fromStep: StepId | null = null): Pr
       offset_m: app.offset_m ?? null, start_time: app.start_time ?? null, decoys: app.decoys ?? 0,
       start_bbox: S.startFrame, end_bbox: S.endFrame, hint: h?.path ?? null, hint_buffer_m: h ? h.buffer_m : null, hint_fallback: "auto",
       bike_paths: bikePathsArg((app.vehicle ?? "auto") as Vehicle, app.bike_paths ?? "off"),
+      precise_camera: app.precise_camera ?? false,
       align_mode: app.align_mode ?? "posterior",
       anchors: anchorsParam(app.anchors),
       intro_end: introParam(app.intro_end),

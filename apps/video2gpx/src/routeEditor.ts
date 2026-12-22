@@ -312,6 +312,7 @@ async function applyEdit(next: RouteEditState) {
     const res = await api.pipelineReroute(id, next, false);
     if (S.cur?.app.id !== id) return;
     await loadResult(true);
+    if (S.cur?.app.precise_camera) toast("Die Route hat sich geändert. Für die genaue Kamerabahn ab Schritt 7 neu berechnen.");
     toast(`Route angepasst (${res.path_km.toFixed(2).replace(".", ",")} km, ${res.seconds.toFixed(1).replace(".", ",")} s).`);
   } catch (e) {
     toast(`Route konnte nicht angepasst werden: ${e instanceof Error ? e.message : e}`, "error");
@@ -331,6 +332,7 @@ async function resetEdit() {
     await api.pipelineReroute(id, emptyEdit(), true);
     if (S.cur?.app.id !== id) return;
     await loadResult(true);
+    if (S.cur?.app.precise_camera) toast("Die Route hat sich geändert. Für die genaue Kamerabahn ab Schritt 7 neu berechnen.");
     toast("Ursprüngliche Route wiederhergestellt.");
   } catch (e) {
     toast(`Zurücksetzen fehlgeschlagen: ${e instanceof Error ? e.message : e}`, "error");

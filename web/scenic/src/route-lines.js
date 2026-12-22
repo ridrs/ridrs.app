@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { trackJson } from './sync-storage.js';
 // The route lines of the overview maps ({id: delta line}, site/lib/lines.js): the build's lines (scripts/build.mjs, from the export)
 // with the lines set in the admin laid over them. Shared by the public lines.json (visible videos, src/worker.js) and the admin's
 // map (every video, src/admin.js).
@@ -20,11 +21,14 @@ export async function routeLines(env, built, where = '1') {
     const line = encodeLine(JSON.parse(polyline).map(([la, lo]) => [lo, la]));
     if (line) out[id] = line;
   }
-  // uploaded tracks are up to 1.5 MB each: only the ones of videos still without a line are read
+  // Decode one track at a time so long rides do not coexist in memory.
   const { results: uploaded } = await env.DB.prepare(`SELECT t.video_id FROM sync_track t JOIN route_sync s ON s.video_id = t.video_id AND s.method = 'video2gpx'
     JOIN video v ON v.video_id = t.video_id WHERE ${where}`).all();
   const missing = uploaded.map((r) => r.video_id).filter((id) => !out[id]);
-  const tracks = await Promise.all(missing.map((id) => env.DB.prepare('SELECT json FROM sync_track WHERE video_id = ?1').bind(id).first('json')));
-  missing.forEach((id, i) => { const line = tracks[i] && encodeLine(JSON.parse(tracks[i]).c); if (line) out[id] = line; });
+  for (const id of missing) {
+    const json = await env.DB.prepare('SELECT json FROM sync_track WHERE video_id = ?1').bind(id).first('json');
+    const line = json && encodeLine(JSON.parse(await trackJson(env, json)).c);
+    if (line) out[id] = line;
+  }
   return out;
 }

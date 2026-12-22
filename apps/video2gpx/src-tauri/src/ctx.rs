@@ -10,7 +10,6 @@ pub type Emit = Arc<dyn Fn(&str, serde_json::Value) + Send + Sync>;
 #[derive(Default)]
 pub struct Running {
     /// process group id of the running pipeline (leader pid), with the project id
-    pub camera: Mutex<Option<(i32, String)>>,
     pub pipeline: Mutex<Option<(i32, String)>>,
     pub import: Mutex<Option<(i32, String)>>,
     /// last progress of the running import (`ImportProgress`), for a web view that was reloaded

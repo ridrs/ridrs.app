@@ -100,7 +100,7 @@ export function atlasCard(): { el: HTMLElement; build(): void } {
   };
   const items = (): QcItem[] => {
     const r = S.result!, st = state()!, a = S.cur!.app.atlas!;
-    return qcChecks({ verdict: r.verdict, points: r.points, standstills: r.standstills, cutTimes: r.cut_times, hintLines: S.hint?.lines ?? null, hasRoute: !!a.job.route_gpx, state: st,
+    return qcChecks({ verdict: r.verdict, points: r.points, gpxPoints: r.gpxPoints, standstills: r.standstills, cutTimes: r.cut_times, hintLines: S.hint?.lines ?? null, hasRoute: !!a.job.route_gpx, state: st,
       elevation: eleState() });
   };
   /** the profile for `e`, in the terms of the checklist */
@@ -170,7 +170,7 @@ export function atlasCard(): { el: HTMLElement; build(): void } {
   /** the hint of jumpCuts: steps too fast for a drive where no cut was detected go into the file as cuts; the user checks them in the video */
   function renderJumps(st: AtlasQcState) {
     const r = S.result!, t0 = st.t_start, t1 = st.t_end;
-    const jumps = t0 != null && t1 != null && t0 < t1 ? jumpCuts(r.points, r.cut_times, t0, t1) : [];
+    const jumps = t0 != null && t1 != null && t0 < t1 ? jumpCuts(r.gpxPoints ?? r.points, r.cut_times, t0, t1, r.gpxPoints ? 7 : 6) : [];
     jumpHint.hidden = !jumps.length;
     if (!jumps.length) { jumpHint.replaceChildren(); return; }
     const one = jumps.length === 1;
@@ -188,7 +188,7 @@ export function atlasCard(): { el: HTMLElement; build(): void } {
     try {
       const pj = r.project ?? {}, token = generation, version = await api.appVersion().catch(() => "unbekannt");
       if (token !== generation || cur !== S.cur) return;
-      const payload = buildPayload({ job, verdict: r.verdict, verdict_basis: r.verdict_basis, points: r.points, standstills: r.standstills, cutTimes: r.cut_times,
+      const payload = buildPayload({ job, verdict: r.verdict, verdict_basis: r.verdict_basis, points: r.points, gpxPoints: r.gpxPoints, standstills: r.standstills, cutTimes: r.cut_times,
         pipeline_hash: String(pj.pipeline_hash ?? pj.code_hash ?? ""), vehicle: String(pj.effective?.vehicle ?? cur.app.vehicle ?? "auto"),
         offset_m: typeof pj.effective?.offset_m === "number" ? pj.effective.offset_m : null, app_version: version,
         state: st, items: its, eleAt: profileCurrent() && E.profile ? (s: number) => zAt(E.profile!, s) : null });
@@ -238,7 +238,7 @@ export function atlasCard(): { el: HTMLElement; build(): void } {
     saveBtn = btn("Für ridrs Scenic speichern …", () => void write(), { kind: "primary", icon: "download" });
     res = el("div", { class: "small", "aria-live": "polite" });
     root.replaceChildren(el("h2", { id: "atlas-h" }, "ridrs Scenic"),
-      el("p", { class: "small muted" }, `Für ${job.title ?? job.video_id} (${job.video_id}) in ridrs Scenic. Jeder Punkt muss grün sein oder mit einer Notiz übergangen werden; die Übereinstimmung mit der Scenic-Route ist nur ein Hinweis.`),
+      el("p", { class: "small muted" }, `Für ${job.title ?? job.video_id} (${job.video_id}) in ridrs Scenic mit ${r.gpxHz ?? 1} Hz.${(r.gpxHz ?? 1) < 10 ? " Für 10 Hz ab der Verfeinerung neu berechnen." : ""} Jeder Punkt muss grün sein oder mit einer Notiz übergangen werden; die Übereinstimmung mit der Scenic-Route ist nur ein Hinweis.`),
       ...(job.route_gpx ? [] : [banner("info", "ridrs Scenic hat für dieses Video keine Route: die Linie von video2gpx kann dort die erste werden.")]),
       el("div", { class: "row wrap end-align" }, field("Erste Fahrsekunde", t0In).el, field("Letzte Fahrsekunde", t1In).el, reset),
       jumpHint, list, field("Notiz für ridrs Scenic (optional)", note).el,

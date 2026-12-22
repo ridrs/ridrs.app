@@ -55,6 +55,7 @@ def parse_args(argv):
     r.add_argument("--cuts", default=None, help="scene cuts set by hand, comma-separated video seconds: a cut the detector misses (a dissolve while driving) "
                                                 "becomes a jump there (app: \"Schnitt hier\"; cuts.with_user_cuts)")
     r.add_argument("--resume", action="store_true")
+    r.add_argument("--precise-camera", action="store_true", help="fit the camera to all video frames before writing the result and GPX")
     r.add_argument("--from-step", default=None, choices=C.STEPS, help="with --resume: reuse the results of the steps before this one as they are and rerun it and all later steps")
     sub.add_parser("version")
     ride = sub.add_parser("continuous", help="Review road and video pieces, or write a reviewed Scenic ZIP. JSON request on stdin.")
@@ -146,7 +147,7 @@ def parse_args(argv):
 def worker_main(step: str, d: Path) -> int:
     from . import steps_a, steps_b, steps_c, steps_d
     fn = dict(motion=steps_a.motion, rotation=steps_a.rotation, map=steps_b.map_step, route_search=steps_b.route_search, plausibility=steps_b.plausibility,
-              refine=steps_c.refine, gpx=steps_d.gpx_step)[step]
+              refine=steps_c.refine, camera=steps_d.camera_step, gpx=steps_d.gpx_step)[step]
     W = Worker()
     P = jload(d / "project.params.json")
     try:
@@ -176,6 +177,24 @@ def horizon_first(a, d: Path) -> str:
     if a.resume and prev.exists():
         return jload(prev).get("horizon", "running")
     return "running"
+
+
+def publish_camera(d):
+    """Move the track and its frame archive together, only after the worker succeeded."""
+    import tempfile
+    current = d/"camera"
+    candidate = d/C.CAMERA_STAGE
+    if not current.exists():
+        candidate.rename(current)
+        return
+    with tempfile.TemporaryDirectory(dir=d) as tmp:
+        previous = Path(tmp)/"previous"
+        current.rename(previous)
+        try:
+            candidate.rename(current)
+        except OSError:
+            previous.rename(current)
+            raise
 
 
 class Run:
@@ -244,6 +263,7 @@ class Run:
                      refine=["refine4", ["road4", C.ROAD_CONF_M, C.ROAD_CONF_CELLS, C.ROAD_CONF_DEG], "bridge1", "bikepath_free1", *HI_COST(P), *(["hold1"] if C.STILL_ON else []), *(["shape1"] if C.FUSE_SHAPE_STEPS else []), *([["align_post1", C.ALIGN_POST_BAND_M, C.ALIGN_POST_FLOOR_M, C.ALIGN_POST_INFL, C.ALIGN_POST_MAX_SD_M, C.ALIGN_POST_GATE_M]] if AL.meas_mode(P) == "posterior" else []), "raster1", C.GPX_HZ, C.LOCAL_MINOR_NATS_PER_KM, C.LOCAL_ON, C.LOCAL_BUF_M, C.LOCAL_D0, C.LOCAL_EXTRA, C.LOCAL_SAME_M, C.LOCAL_REL_PER_M, file_sig(P["pbf"]), C.GAP_MEASURED_SHARE, C.ALIGN_ON, C.ALIGN_DS,
                              C.ALIGN_SMOOTH_M, C.ALIGN_REL, C.ALIGN_SIG0_DEG, C.ALIGN_BETA, C.ALIGN_NU, C.ALIGN_VMAX, C.ALIGN_MEAS_SD_M, C.ALIGN_MEAS_EVERY_M, C.ALIGN_MAX_DEV_M, ["align_check1", C.ALIGN_REJECT_FAR_SHARE], ["user_anchor_fuse2-vit-pass", C.USER_ANCHOR_HARD_SD_M, C.USER_ANCHOR_INSET_M, C.USER_ANCHOR_PASSES], ["post_split1", C.POST_SPLIT_SD_M], C.ALIGN_TURN_DEG, C.ALIGN_TURN_HALF_M, C.POST_STRAIGHT_EVERY_M, C.POST_STRAIGHT_INFL,
                              ["turn-marks2", TM.SHAPE_HALF_M, TM.SHAPE_MAX_M, TM.SHAPE_TOL_M, TM.SHAPE_RATIO], "corridor-cell-ends1", "accept2", C.LOCAL_ACCEPT_ON, C.LOCAL_ACCEPT_MIN_S, C.LOCAL_ACCEPT_SPLIT_M, C.LOCAL_ACCEPT_LINE_M, C.LOCAL_ACCEPT_NATS, C.LOCAL_ACCEPT_R_M, C.LOCAL_KEPT_CONF, C.LM_MIN_DEG, C.LM_WIN_M, C.LM_TOL_DEG, C.LM_TOL_REL, C.LM_EXT_M, *ext],
+                     camera=["flow1", P.get("precise_camera", False), P["offset_m"], P["traffic_side"], P.get("line"), C.LINE_DEFAULT, C.OFFSET_M, C.OFFSET_SMOOTH_M],
                      gpx=[P["decoys"], C.NODECOY, C.PEAK_FLAT, C.COVERAGE, C.YAW_RATIO, P["offset_m"], P["traffic_side"], P["vehicle"], C.OFFSET_M, C.OFFSET_SMOOTH_M, "gpx1", *(["still_pts1"] if C.STILL_ON else []), "raster1", C.GPX_HZ])
         for sid in C.STEPS:
             prev = sha(parts[sid], prev)
@@ -379,6 +399,7 @@ class Run:
             P["bike_paths"] = a.bike_paths
         if a.align_mode is not None:
             P["align_mode"] = a.align_mode
+        P["precise_camera"] = a.precise_camera
         P["horizon"] = horizon_first(a, d)
         jdump(d / "project.params.json", P)
         signal.signal(signal.SIGTERM, self.cancel)
@@ -407,14 +428,18 @@ class Run:
                     results, statuses_all = {}, []
                     continue
             done_f = d / "steps" / f"{sid}.done.json"
-            dd = d / sid
-            if sid == "plausibility" and P["decoys"] == 0:
+            dd = d / (C.CAMERA_STAGE if sid == "camera" else sid)
+            if (sid == "plausibility" and P["decoys"] == 0) or (sid == "camera" and not P["precise_camera"]):
                 done_f.unlink(missing_ok=True)
                 jdump(done_f, dict(id=sid, in_hash=H[sid], skipped=True, seconds=0, peak_gb=None, summary=None, statuses=[]))
                 self.step_event(sid, i, "skipped", 100.0)
                 results[sid] = jload(done_f)
                 continue
             forced = bool(from_step) and i >= C.STEPS.index(from_step) + 1
+            if sid == "camera" and not forced:
+                # A changed camera option, missing archive or edited route invalidates both final steps.
+                from .steps_d import camera_current
+                forced = not (done_f.exists() and jload(done_f).get("in_hash") == H[sid] and camera_current(d, P))
             if from_step and not forced:       # before --from-step: reuse as it is, never recompute
                 if not done_f.exists():
                     self.step_event(sid, i, "failed")
@@ -430,6 +455,8 @@ class Run:
                 statuses_all += rec.get("statuses", [])
                 results[sid] = rec
                 continue
+            if sid in ("refine", "camera"):
+                (d / "steps/gpx.done.json").unlink(missing_ok=True)
             if done_f.exists():
                 done_f.unlink()
             # keep the partial output of an interrupted step only if it was made from the same inputs (decoys are resumed one by one)
@@ -448,6 +475,8 @@ class Run:
                 self.step_event(sid, i, "failed")
                 emit({"type": "log", "level": "error", "message": f"step {sid} failed (exit {rc}); see {d / 'logs' / (sid + '.err.log')}"})
                 return rc
+            if sid == "camera":
+                publish_camera(d)
             rec = dict(id=sid, in_hash=H[sid], seconds=round(info["seconds"], 1), peak_gb=info["peak_gb"], summary=info["summary"], statuses=sts, finished=time.strftime("%Y-%m-%dT%H:%M:%S"))
             jdump(done_f, rec)
             results[sid] = rec

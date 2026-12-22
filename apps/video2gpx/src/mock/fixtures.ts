@@ -1,10 +1,11 @@
 // Fixed data of the browser mock: one route, the video probe, local maps, status signals and the events of a finished run.
 import { SC } from "./scenarios";
-import type { PbfInfo, PipelineEvent, RoutePoint, StepId, Verdict, VideoProbe } from "../types";
+import { STEP_IDS } from "../anchors";
+export { STEP_IDS };
+import type { PbfInfo, PipelineEvent, RoutePoint, Verdict, VideoProbe } from "../types";
 
 export const CENTER: [number, number] = [44.7506, 5.264];
 export const VIDEO_S = 180;
-export const STEP_IDS: StepId[] = ["motion", "rotation", "map", "route_search", "plausibility", "refine", "gpx"];
 
 /** the Analyse scenario "analyse-bad": five weak stretches (15-30, 52-60, 100-115, 128-142, 160-171 s) */
 export const BAD_RUNS: [number, number][] = [[15, 30], [52, 60], [100, 115], [128, 142], [160, 171]];
@@ -54,7 +55,7 @@ export const HINT_STATUSES: PipelineEvent[] = [
 export function stepsDone(n: number, st: Record<string, PipelineEvent>, hints: boolean): PipelineEvent[] {
   const ev: PipelineEvent[] = [];
   STEP_IDS.slice(0, n).forEach((id, i) => {
-    ev.push({ type: "step", id, index: i + 1, of: 7, state: id === "plausibility" ? "skipped" : "done", pct: 100, seconds: [52, 14, 48, 96, 0, 31, 2][i] });
+    ev.push({ type: "step", id, index: i + 1, of: STEP_IDS.length, state: id === "plausibility" || id === "camera" ? "skipped" : "done", pct: 100, seconds: [52, 14, 48, 96, 0, 31, 0, 2][i] });
     if (id === "motion") ev.push(st.motion, st.area1);
     if (id === "rotation") ev.push(st.rotation);
     if (id === "route_search") { if (hints) ev.push(...HINT_STATUSES); ev.push(st.peak, st.area2); }
@@ -64,7 +65,7 @@ export function stepsDone(n: number, st: Record<string, PipelineEvent>, hints: b
 
 export function resultEvents(verdict: Verdict, difficult: boolean, hints: boolean): PipelineEvent[] {
   return [
-    ...stepsDone(7, statuses(verdict, difficult), hints),
+    ...stepsDone(STEP_IDS.length, statuses(verdict, difficult), hints),
     { type: "result", verdict, verdict_basis: "without decoy check", gpx: "/mock/out/route.gpx", project: "/mock/out/project.json", route_points: "/mock/out/route_points.json", summary: { vehicle: "bike", route_km: 1.4 } },
     { type: "exit", code: 0, cancelled: false },
   ];

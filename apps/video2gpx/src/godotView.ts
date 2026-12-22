@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { cameraPath, type Comparison } from "./worldComparison";
-import type { HybridMesh } from "./worldHybrid";
 import { coverColors } from "./worldScenery";
 import { godotMesh } from "./godotMesh";
 import { el } from "./util";
@@ -15,7 +14,6 @@ export function godotView(terrain: Terrain, camera: WorldCamera, onReady: () => 
   });
   let active = true;
   const timeout = window.setTimeout(() => bridge.fail("Zeitüberschreitung beim Laden der 3D-Welt."), 45000);
-  let hybrid: HybridMesh | HybridMesh[] | undefined;
   const bridge = {
     pose: camera.pose,
     view: 0,
@@ -28,14 +26,7 @@ export function godotView(terrain: Terrain, camera: WorldCamera, onReady: () => 
     pathRevision: 0,
     showPath: false,
     visible: new Uint32Array(),
-    // MapAnything points (ADR 0229): positions, colours packed as red + 256 × green and blue.
-    showTerrain: true,
-    points: new Float32Array(),
-    pointColors: new Float32Array(),
-    pointsRevision: 0,
-    pointSize: 3,
     mesh(id: number) {
-      if (hybrid) return Array.isArray(hybrid) ? hybrid[id] : hybrid;
       const range = terrain.ranges[id];
       const mesh = godotMesh(terrain, range);
       const grid = terrain.data.scenery?.cover;
@@ -91,32 +82,11 @@ export function godotView(terrain: Terrain, camera: WorldCamera, onReady: () => 
     frame.style.top = (cy / h - height / 2) * 100 + "%";
   }
 
-  // Points near the camera, selected again after 32 m.
-  let points: PointSource | undefined, pointX = Infinity, pointZ = Infinity;
-  function refreshPoints() {
-    const { x, z } = camera.pose;
-    pointX = x;
-    pointZ = z;
-    const picked = points?.(x, z);
-    bridge.points = picked?.positions ?? new Float32Array();
-    bridge.pointColors = picked?.colors ?? new Float32Array();
-    bridge.pointsRevision++;
-    bridge.view++;
-  }
-  function setPoints(source: PointSource | undefined, showTerrain: boolean, size = 3) {
-    points = source;
-    bridge.showTerrain = showTerrain;
-    bridge.pointSize = size;
-    refreshPoints();
-  }
-
   function draw(axes?: number[][]) {
     bridge.axes = axes ?? null;
     bridge.view++;
     bridge.pose = camera.pose;
     const { x, z } = camera.pose;
-    if (hybrid) return;
-    if (points && Math.hypot(x - pointX, z - pointZ) >= 32) refreshPoints();
     if (Math.hypot(x - lastX, z - lastZ) < 128) return;
     lastX = x;
     lastZ = z;
@@ -135,22 +105,6 @@ export function godotView(terrain: Terrain, camera: WorldCamera, onReady: () => 
     bridge.revision++;
   }
 
-  function setHybrid(mesh?: HybridMesh | HybridMesh[]) {
-    if (hybrid === mesh) return;
-    hybrid = mesh;
-    delete frame.dataset.ready;
-    bridge.scene++;
-    if (mesh) {
-      // Paused cameras keep Godot asleep until the view revision changes.
-      bridge.view++;
-      bridge.visible = Uint32Array.from({ length: Array.isArray(mesh) ? mesh.length : 1 }, (_, i) => i);
-      bridge.revision++;
-    } else {
-      lastX = lastZ = Infinity;
-      draw(bridge.axes ?? undefined);
-    }
-  }
-
   function dispose() {
     active = false;
     clearTimeout(timeout);
@@ -163,7 +117,5 @@ export function godotView(terrain: Terrain, camera: WorldCamera, onReady: () => 
     delete frame.dataset.ready;
     draw();
   }
-  return { frame, draw, lens, flightPath, setTerrain, setPoints, setHybrid, dispose };
+  return { frame, draw, lens, flightPath, setTerrain, dispose };
 }
-
-export type PointSource = (x: number, z: number) => { positions: Float32Array<ArrayBuffer>; colors: Float32Array<ArrayBuffer> };

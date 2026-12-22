@@ -10,6 +10,8 @@ export interface RunParams {
   hint?: string | null; hint_buffer_m?: number | null; hint_fallback?: string | null;
   /** "on" | "fallback" (pipeline `--bike-paths`); null or missing = roads only */
   bike_paths?: string | null;
+  /** Fit the camera before creating the result and GPX (`--precise-camera`). */
+  precise_camera?: boolean;
   /** "posterior" | "turns" (pipeline `--align-mode`) */
   align_mode?: string | null;
   /** user anchors (pipeline `--anchors`, written to the project as anchors.json by the backend); null or missing = none */
@@ -104,10 +106,7 @@ export interface Api {
   inspectSeries(project: string): Promise<InspectSeriesLoad>;
   /** the 3D landscape (terrain lifted onto the road, road, water) as `world-landscape` wrote it; `build` runs the step first;
    *  null when it was never built (ADR 0231, ADR 0232) */
-  worldCamera(project: string, firstFive: boolean, frames: boolean, progress: (phase: string, current: number, total: number) => void): Promise<void>;
-  worldCameraCancel(project: string): Promise<void>;
   worldLandscape(project: string, firstFive: boolean, build: boolean): Promise<import("./world").WorldData | null>;
-  worldHybrid(project: string, part: number | null, revision?: import("./worldHybrid").FusionKey): Promise<ArrayBuffer>;
   /** the analysis preview (H.264, same clock as the source) for the video beside the 3D view; null without one */
   worldVideo(project: string): Promise<string | null>;
   /** the points tracked at video time t (what: "motion", "rotation" or both); a newer call ends an older one, which then answers `superseded` */

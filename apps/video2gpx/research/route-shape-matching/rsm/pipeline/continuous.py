@@ -229,8 +229,8 @@ def _check_sync(sync, request, project, rp, profile):
                          not (c.get("overridden") and (c.get("note") or "").strip()) for c in checks):
         raise ValueError("Scenic-Prüfliste unvollständig.")
     a, b = request["start"], request["end"]
-    points = [p for p in rp["points"] if a <= p["t"] <= b and not p["extrapolated"]]
-    if (sync["t_start"], sync["t_end"]) != (a, b) or len(points) < 2 or len(points) > 14400:
+    points = [p for p in (rp.get("gpx_points") or rp["points"]) if a <= p["t"] <= b and not p["extrapolated"]]
+    if (sync["t_start"], sync["t_end"]) != (a, b) or len(points) < 2 or len(points) > 144_001:
         raise ValueError("Zuschnitt für Scenic prüfen.")
     coords = [[p["lon"], p["lat"]] for p in points]
     z = np.interp([p["arc_m"] for p in points], profile["s0"] + profile["ds"]*np.arange(len(profile["z"])), profile["z"])
@@ -297,7 +297,7 @@ def run(out: Path, dem: Path, request: dict, dest: Path | None = None):
     sync = request["payload"]
     _check_sync(sync, request, project, rp, profile)
     data = _json(sync)
-    if len(data) > 1_500_000:
+    if len(data) > 8_000_000:
         raise ValueError("Scenic-Datei zu groß. Fahrt teilen.")
     files[f"{vid}.scenic.json"] = data
     archive(dest, files, dict(video_id=vid, revision=revision, result_sha256=request["result"],

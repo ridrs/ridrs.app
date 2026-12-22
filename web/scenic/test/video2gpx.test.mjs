@@ -12,7 +12,7 @@ import { handleAdmin, HttpError } from '../src/admin.js';
 import worker from '../src/worker.js';
 import { buildImportSql } from '../scripts/lib/import-sql.mjs';
 import { checkPoints } from '../site/lib/route-sync.js';
-import { validateResult, buildJob, growBbox, MAX_POINTS } from '../src/video2gpx.js';
+import { validateResult, buildJob, growBbox, MAX_POINTS, MAX_RESULT_BYTES } from '../src/video2gpx.js';
 import { makeD1 } from './d1-shim.mjs';
 import { trackElevation } from '../src/elevation.js';
 
@@ -227,6 +227,7 @@ test('result: rejected cases (id, order, speed, bbox, size, checklist, verdict, 
   assert.throws(() => validateResult({ ...RESULT, t: many, c: many.map(() => RESULT.c[0]) }, JOB), (e) => e.status === 413);
   const big = await upload(call, JSON.stringify({ ...RESULT, pad: 'x'.repeat(1_600_000) }));
   assert.equal(big.status, 413);
+  assert.equal((await upload(call, 'ü'.repeat(MAX_RESULT_BYTES / 2 + 1))).status, 413);
   assert.match((await upload(call, '{nope')).error, /kein JSON/);
   assert.equal(q('SELECT count(*) n FROM route_sync WHERE video_id = ?', ID).n, 0, 'nothing stored');
 });
@@ -303,4 +304,30 @@ test('a full D1 day (free plan row limit) answers 503 with a readable message, n
     method: 'POST', headers: { origin: 'http://localhost:8787', 'content-type': 'application/json' }, body: '{}' }), env, null);
   assert.equal(res.status, 503);
   assert.match((await res.json()).error, /Tageslimit.*Mitternacht UTC/);
+});
+
+test('10 Hz for four hours survives D1 storage, public sync, export, replacement and undo', async () => {
+  const { call, env, q, DB } = setup();
+  DB.raw.exec('UPDATE video SET duration_s=14400');
+  const t = Array.from({ length: 144001 }, (_, i) => i / 10);
+  const c = t.map((_, i) => [7 + Math.abs(i % 40000 - 20000) / 1e7, 45.0000001]);
+  const p = { ...RESULT, t, c, e: t.map(() => 123.4), t_start: 0, t_end: 14400, cuts: [] };
+  const r = await upload(call, p);
+  assert.equal(r.points, t.length, JSON.stringify(r));
+  const read = async () => (await worker.fetch(new Request(`${BASE}/api/sync/${ID}.json`), env, null)).json();
+  const track = await read();
+  assert.deepEqual(track.t, t);
+  assert.deepEqual(track.e, p.e);
+  assert.deepEqual(track.c[1], [7.0019999, 45.0000001]);
+  assert.ok(q('SELECT length(json) n FROM sync_track').n < 2_000_000);
+  assert.ok(q('SELECT max(length(json)) n FROM sync_track_part').n < 2_000_000);
+  const res = await handleAdmin(new Request(`${BASE}/api/admin/export`), env, WHO, null);
+  const exported = (await res.text()).trim().split('\n').map(l => JSON.parse(l)).find(l => l.type === 'sync');
+  assert.deepEqual(exported.track, track);
+  assert.equal((await upload(call, p)).changed, false);
+  const replacement = await upload(call, { ...p, e: t.map(() => 124.3) });
+  assert.equal((await read()).e[1], 124.3);
+  assert.ok(q('SELECT max(length(old)+length(new)) n FROM edit_log').n < 2_000_000);
+  assert.equal((await call('POST', `log/${replacement.log_id}/undo`)).changed, true);
+  assert.deepEqual(await read(), track);
 });

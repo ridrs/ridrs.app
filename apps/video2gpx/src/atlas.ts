@@ -134,7 +134,7 @@ export function qcFor(prev: AtlasQcState | null | undefined, result: string, poi
   return { ...freshQc(points, introEnd, result), note: prev?.note ?? "" };
 }
 
-/** the points that go to the atlas: one per video second between t_start and t_end, without extrapolated ones */
+/** Keep the selected interval of either the native GPX grid or the analysis grid. */
 export const payloadPoints = (points: AtlasPoint[], t0: number, t1: number) => points.filter((p) => p.t >= t0 && p.t <= t1 && !p.extrapolated);
 
 const inStill = (t: number, st: [number, number][]) => st.some(([a, b]) => t >= a && t <= b);
@@ -182,8 +182,8 @@ export function cutPieces(cutTimes: number[], t0: number, t1: number): [number, 
 export interface JumpCut { t: number; from: number; to: number; m: number }
 const nearCut = (cuts: number[], a: number, b: number) => cuts.some((x) => x >= a - 1 && x <= b + 1);
 /** the jumps of the payload track between t0 and t1 (the points rounded as the payload writes them, measured as ridrs Scenic measures) */
-export function jumpCuts(points: AtlasPoint[], cutTimes: number[], t0: number, t1: number): JumpCut[] {
-  const pts = payloadPoints(points, t0, t1).map((p) => ({ t: r(p.t, 3), c: [r(p.lon, 6), r(p.lat, 6)] as [number, number] }));
+export function jumpCuts(points: AtlasPoint[], cutTimes: number[], t0: number, t1: number, precision = 6): JumpCut[] {
+  const pts = payloadPoints(points, t0, t1).map((p) => ({ t: r(p.t, 3), c: [r(p.lon, precision), r(p.lat, precision)] as [number, number] }));
   const out: JumpCut[] = [];
   for (let k = 1; k < pts.length; k++) {
     const a = pts[k - 1], b = pts[k], m = distM(a.c, b.c);
@@ -193,7 +193,7 @@ export function jumpCuts(points: AtlasPoint[], cutTimes: number[], t0: number, t
 }
 
 export interface QcInput {
-  verdict: Verdict; points: AtlasPoint[]; standstills: [number, number][]; cutTimes: number[]; hintLines: [number, number][][] | null;
+  verdict: Verdict; points: AtlasPoint[]; gpxPoints?: AtlasPoint[]; standstills: [number, number][]; cutTimes: number[]; hintLines: [number, number][][] | null;
   /** with an atlas route (job.route_gpx) */
   hasRoute: boolean; state: AtlasQcState;
   /** the elevation profile of the run: current (its heights go into `e`), stale, missing or still being computed. Without `e` ridrs Scenic falls
@@ -221,11 +221,11 @@ export function qcChecks(q: QcInput): QcItem[] {
   const span = t0 != null && t1 != null && t0 < t1;
   const first = q.points.find((p) => !p.extrapolated)?.t, last = [...q.points].reverse().find((p) => !p.extrapolated)?.t;
   const spanOk = span && first != null && last != null && t0! >= first && t1! <= last;
-  const pts = spanOk ? payloadPoints(q.points, t0!, t1!) : [];
-  const cov = coverageOf(pts, q.standstills);
+  const pts = spanOk ? payloadPoints(q.gpxPoints ?? q.points, t0!, t1!) : [];
+  const cov = coverageOf(spanOk ? payloadPoints(q.points, t0!, t1!) : [], q.standstills);
   const agree = routeAgreement(pts.map((p) => [p.lon, p.lat]), q.hasRoute ? q.hintLines : null);
   const pieces = spanOk ? cutPieces(q.cutTimes, t0!, t1!) : [];
-  const jumps = spanOk ? jumpCuts(q.points, q.cutTimes, t0!, t1!) : [];
+  const jumps = spanOk ? jumpCuts(q.gpxPoints ?? q.points, q.cutTimes, t0!, t1!, q.gpxPoints ? 7 : 6) : [];
   const jumpText = jumps.length ? `; ${jumps.length === 1 ? "1 Sprung" : `${jumps.length} Sprünge`} ohne erkannten Schnitt als Schnitt eingetragen` : "";
   const v = st.viewed;
   const item = (id: AtlasCheckId, label: string, ok: boolean, value: unknown, detail: string, o: { blocking?: boolean; overridable?: boolean } = {}): QcItem => {
@@ -269,7 +269,7 @@ export interface AtlasPayload {
   qc: { checks: { id: AtlasCheckId; ok: boolean; blocking: boolean; overridden: boolean; note: string | null; value: unknown }[]; note: string | null; checked_by: null };
 }
 export interface PayloadInput {
-  job: AtlasJob; verdict: Verdict; verdict_basis: string; points: AtlasPoint[]; standstills: [number, number][]; cutTimes: number[];
+  job: AtlasJob; verdict: Verdict; verdict_basis: string; points: AtlasPoint[]; gpxPoints?: AtlasPoint[]; standstills: [number, number][]; cutTimes: number[];
   pipeline_hash: string; vehicle: string; offset_m: number | null; app_version: string; state: AtlasQcState; items: QcItem[];
   /** height at an arc length of the route (the elevation profile, P13/P17), or null without a profile */
   eleAt?: ((arc_m: number) => number) | null;
@@ -280,9 +280,12 @@ export function buildPayload(i: PayloadInput): AtlasPayload {
   const t0 = i.state.t_start, t1 = i.state.t_end;
   if (t0 == null || t1 == null || !(t0 < t1)) throw new Error("Anfang und Ende der Fahrt fehlen.");
   if (!qcReady(i.items)) throw new Error("Die Prüfliste ist noch nicht vollständig.");
-  const pts = payloadPoints(i.points, t0, t1);
+  const grid = i.gpxPoints ?? i.points;
+  const precision = i.gpxPoints ? 7 : 6;
+  const pts = payloadPoints(grid, t0, t1);
+  if (pts.length > 144_001) throw new Error("Höchstens 144.001 Punkte für ridrs Scenic. Bitte den Zeitraum kürzen.");
   if (pts.length < 2) throw new Error("Zu wenige Punkte zwischen Anfang und Ende.");
-  const c = pts.map((p) => [r(p.lon, 6), r(p.lat, 6)] as [number, number]);
+  const c = pts.map((p) => [r(p.lon, precision), r(p.lat, precision)] as [number, number]);
   let e: number[] | undefined;
   if (i.eleAt) {
     const z = pts.map((p) => (p.arc_m === undefined ? NaN : i.eleAt!(p.arc_m)));
@@ -293,13 +296,13 @@ export function buildPayload(i: PayloadInput): AtlasPayload {
   }
   let km = 0;
   for (let k = 1; k < c.length; k++) km += distM(c[k - 1], c[k]);
-  const cov = coverageOf(pts, i.standstills);
+  const cov = coverageOf(payloadPoints(i.points, t0, t1), i.standstills);
   return {
     video_id: i.job.video_id, pipeline_hash: i.pipeline_hash, app_version: i.app_version, vehicle: i.vehicle, offset_m: i.offset_m,
     t: pts.map((p) => r(p.t, 3)), c, ...(e ? { e } : {}),
     t_start: t0, t_end: t1,
     // the detected cuts and the jumps marked as cuts (jumpCuts), in time order
-    cuts: [...i.cutTimes.filter((x) => x > t0 && x < t1).map((x) => r(x, 3)), ...jumpCuts(i.points, i.cutTimes, t0, t1).map((j) => j.t)].sort((a, b) => a - b),
+    cuts: [...i.cutTimes.filter((x) => x > t0 && x < t1).map((x) => r(x, 3)), ...jumpCuts(grid, i.cutTimes, t0, t1, precision).map((j) => j.t)].sort((a, b) => a - b),
     standstills: i.standstills.filter(([a, b]) => b >= t0 && a <= t1).map(([a, b]) => [r(a, 3), r(b, 3)] as [number, number]),
     verdict: i.verdict, verdict_basis: i.verdict_basis,
     confidence_mean: r(pts.reduce((s, p) => s + p.confidence, 0) / pts.length, 3), coverage: cov.share, route_km: r(km / 1000, 2),

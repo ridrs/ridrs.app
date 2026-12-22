@@ -52,9 +52,9 @@ def variants(out):
     return [cache_file(out, name) for name in ("", "-preview", "-full", "-flow-preview", "-flow-full")]
 
 
-def signature(out):
+def signature(out, project=None):
     from .export import cut_plan
-    project = jload(out/"project.json")
+    project = project or jload(out/"project.json")
     video = Path(project["params"]["video"])
     line = {k: project["effective"][k] for k in ("vehicle", "offset_m", "traffic_side")}
     return sha(file_sig(video) if video.is_file() else str(video), line,
@@ -71,9 +71,9 @@ def install(out, reference, rows, height):
     return bind(out, reference["snapshot"]["data"]["route"], rows, height, K, reg["size"], spans)
 
 
-def bind(out, route, rows, height, K, size, spans, automatic=None, *, stage=None):
+def bind(out, route, rows, height, K, size, spans, automatic=None, *, stage=None, project=None):
     from .export import cut_plan, out_grid, path_lonlat
-    lat, lon = path_lonlat(out)
+    lat, lon = path_lonlat(out, effective=project["effective"]) if project else path_lonlat(out)
     x, north = to_metres(lat, lon, lat[0], lon[0])
     d = haversine_arc(lat, lon)
     keep = np.r_[True, np.diff(d) > .01]
@@ -178,11 +178,27 @@ def bind(out, route, rows, height, K, size, spans, automatic=None, *, stage=None
     if stage is not None:
         dest = stage
     dest.parent.mkdir(parents=True, exist_ok=True)
-    jdump(dest, dict(signature=signature(out), origin=[lat[0], lon[0]], size=size.tolist(), lens=lens, poses=poses, automatic=automatic))
+    jdump(dest, dict(signature=signature(out, project), origin=[lat[0], lon[0]], size=size.tolist(), lens=lens, poses=poses, automatic=automatic))
     return dict(path=str(dest), poses=len(poses), start=poses[0]["t"], end=poses[-1]["t"])
 
 
+def selected(out, project):
+    """Only the current run's full trajectory may drive pipeline results."""
+    if not project["params"].get("precise_camera"):
+        return None
+    path = out/"camera/trajectory.json"
+    if path.is_file():
+        data = jload(path)
+        if data["signature"] == signature(out, project):
+            return data
+    return None
+
+
 def load(out, first_five=False):
+    if (out/"project.json").is_file():
+        project = jload(out/"project.json")
+        if "precise_camera" in project.get("params", {}):
+            return selected(out, project)
     candidates = [p for p in variants(out) if p.is_file()]
     if not candidates:
         return None
@@ -199,13 +215,30 @@ def load(out, first_five=False):
     return None
 
 
-def interpolate(path, t, s, lat=None, lon=None):
+def frame_centres(out, path):
+    """Keep only time and horizontal centre, grouped by shot. Never join separate blocks."""
+    if not path or not path.get("frameArchive"):
+        return {}
+    folder = out/"camera/frames"
+    groups = {}
+    for chunk in jload(folder/"index.json")["summary"]["chunks"]:
+        with np.load(folder/chunk) as data:
+            use = data["status"] != 0
+            blocks = data["block"][use]
+            rows = np.column_stack((data["t"][use], data["C"][use][:, [0, 2]]))
+            for part in np.split(np.arange(len(rows)), np.flatnonzero(np.diff(blocks))+1):
+                if len(part):
+                    groups.setdefault(int(blocks[part[0]]), []).append(rows[part])
+    return {key: np.concatenate(parts) for key, parts in groups.items()}
+
+
+def interpolate(path, t, s, lat=None, lon=None, *, return_mask=False, centres=None):
     """Correct the station before speed guarding, or sample the plan at the guarded stations afterwards."""
     from itertools import groupby
+    used = np.zeros(len(t), dtype=bool)
     if not path:
-        return 0
-    count = 0
-    for _, group in groupby(path["poses"], key=lambda p: p["block"]):
+        return used if return_mask else 0
+    for block, group in groupby(path["poses"], key=lambda p: p["block"]):
         poses = list(group)
         times = [p["t"] for p in poses]
         stations = [p["s"] for p in poses]
@@ -214,10 +247,21 @@ def interpolate(path, t, s, lat=None, lon=None):
             s[idx] = np.interp(t[idx], times, stations)
         else:
             lat0, lon0 = path["origin"]
-            lat[idx] = lat0 - np.interp(s[idx], stations, [p["z"] for p in poses])/M_PER_DEG
-            lon[idx] = lon0 + np.interp(s[idx], stations, [p["x"] for p in poses])/(M_PER_DEG*np.cos(np.radians(lat0)))
-        count += idx.stop-idx.start
-    return count
+            z = np.interp(s[idx], stations, [p["z"] for p in poses])
+            x = np.interp(s[idx], stations, [p["x"] for p in poses])
+            frames = (centres or {}).get(block)
+            if frames is not None and len(frames) >= 2:
+                # The speed guard can shift the station in the trainer export.
+                clock = np.interp(s[idx], stations, times)
+                pts = frames[:, 0]
+                right = np.searchsorted(pts, clock).clip(1, len(pts)-1)
+                ok = (pts[right]-pts[right-1] <= .125) & (clock >= pts[0]) & (clock <= pts[-1])
+                x[ok] = np.interp(clock[ok], pts, frames[:, 1])
+                z[ok] = np.interp(clock[ok], pts, frames[:, 2])
+            lat[idx] = lat0 - z/M_PER_DEG
+            lon[idx] = lon0 + x/(M_PER_DEG*np.cos(np.radians(lat0)))
+        used[idx] = True
+    return used if return_mask else int(used.sum())
 
 
 def project_gpx(out):
@@ -229,6 +273,8 @@ def project_gpx(out):
         return None
     project, rp = jload(out/"project.json"), jload(out/"route_points.json")
     points = with_edges(rp.get("gpx_points") or rp["points"], rp.get("standstills") or [])
+    if "precise_camera" in project["params"]:
+        return dict(gpx=(out/"route.gpx").read_text(), points=points)
     t, s, lat, lon = np.array([[p["t"], p["arc_m"], p["lat"], p["lon"]] for p in points], float).T
     if not interpolate(path, t, s):
         return None

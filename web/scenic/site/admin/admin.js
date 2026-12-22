@@ -739,7 +739,7 @@ function bindSections() {
     const file = e.target.files?.[0]; e.target.value = '';
     if (!file) return;
     const zip = /\.zip$/i.test(file.name);
-    if (file.size > (zip ? 8000000 : 1500000)) throw new Error('Höchstens 8 MB als ZIP oder 1,5 MB als JSON');
+    if (file.size > 8_000_000) throw new Error('Höchstens 8 MB');
     let body;
     try { body = zip ? file.slice(0,file.size,'application/zip') : JSON.parse(await file.text()); } catch { throw new Error('Die Datei ist kein JSON'); }
     let r;

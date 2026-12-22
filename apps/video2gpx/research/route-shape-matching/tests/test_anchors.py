@@ -159,7 +159,7 @@ def test_anchors_change_only_the_route_side_hashes():
     h2 = Run.hashes(None, dict(P, anchors=AN.parse([{"t": 69, "bbox": [46.63, 8.59, 46.64, 8.60]}])))
     for s in ("motion", "rotation", "map"):
         assert h0[s] == h1[s] == h2[s]
-    for s in ("route_search", "plausibility", "refine", "gpx"):
+    for s in ("route_search", "plausibility", "refine", "camera", "gpx"):
         assert len({h0[s], h1[s], h2[s]}) == 3
 
 
@@ -255,3 +255,35 @@ def test_tight_anchor_separates_close_parallel_streets_even_with_large_cell_spac
     G = grid.build(g, None, h=48.0, sm=10.0)
     m_off = AN.cell_mask(G, (float(off_pt[0] - 2.0), float(off_pt[1] - 2.0), float(off_pt[0] + 2.0), float(off_pt[1] + 2.0)))
     assert m_off.any()
+
+
+def test_camera_selection_invalidates_only_camera_and_outputs(tmp_path, monkeypatch):
+    from rsm.pipeline import steps_d
+    rc, _, events = _fake_pipeline(tmp_path, monkeypatch, ["--resume"])
+    assert rc == 0
+    assert [(e["index"], e["of"], e["state"]) for e in events if e["id"] == "camera"] == [(7, 8, "skipped")]
+    enabled = ["--resume", "--precise-camera"]
+    rc, ran, events = _fake_pipeline(tmp_path, monkeypatch, enabled)
+    assert rc == 0 and ran == ["camera", "gpx"]
+    assert events[-1]["index"] == 8 and events[-1]["id"] == "gpx"
+    monkeypatch.setattr(steps_d, "camera_current", lambda *_: True)
+    assert _fake_pipeline(tmp_path, monkeypatch, enabled)[1] == []
+    assert _fake_pipeline(tmp_path, monkeypatch, enabled + ["--from-step", "camera"])[1] == ["camera", "gpx"]
+    monkeypatch.setattr(steps_d, "camera_current", lambda *_: False)
+    assert _fake_pipeline(tmp_path, monkeypatch, enabled)[1] == ["camera", "gpx"]
+    assert _fake_pipeline(tmp_path, monkeypatch, ["--resume"])[1] == ["gpx"]
+
+
+def test_camera_publish_keeps_previous_archive_if_replacement_fails(tmp_path):
+    from rsm.pipeline import cli, config
+    track = tmp_path/"camera/trajectory.json"
+    track.parent.mkdir()
+    track.write_text("first")
+    with pytest.raises(OSError):
+        cli.publish_camera(tmp_path)
+    assert track.read_text() == "first"
+    pending = tmp_path/config.CAMERA_STAGE
+    (pending/"frames").mkdir(parents=True)
+    (pending/"trajectory.json").write_text("second")
+    cli.publish_camera(tmp_path)
+    assert track.read_text() == "second" and (track.parent/"frames").is_dir()

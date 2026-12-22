@@ -1,15 +1,18 @@
 // Werkzeuge: clean status overview of required & optional tools, concise copyable install command, own paths.
 import { api } from "../api";
 import { go, routePath } from "../app/router";
-import { pipelineReady, toolsReady } from "../features/run";
+import { cameraTools } from "./cameraTools";
+import { active, pipelineReady, toolsReady } from "../features/run";
 import { settingsOf } from "../features/import";
 import { S, bus } from "../state";
-import type { EnvCheck, Settings, ToolCheck } from "../types";
+import type { DemFile, EnvCheck, Settings, ToolCheck } from "../types";
 import { banner, btn, setBtnLabel, codeWell, disclosure, field, statusRow, type Tone } from "../ui/components";
 import { el } from "../util";
 import { isMac, thisComputer } from "../app/platform";
 
 let summaryEl: HTMLElement, rowsEl: HTMLElement, installEl: HTMLElement, actionsEl: HTMLElement, root: HTMLElement;
+let cameraEl: HTMLElement;
+let demFiles: DemFile[] | null | undefined;
 let checking = false;
 let againBtn: HTMLButtonElement;
 
@@ -17,12 +20,15 @@ export async function recheck() {
   if (checking) return;
   checking = true; render();
   try { S.env = await api.envCheck(); } catch { /* keep the old state */ }
+  // Listing regional data can touch thousands of files. Only do it on the tools page.
+  if (!root.hidden) demFiles = await api.demList().catch(() => null);
   checking = false;
   bus.emit("env");
 }
 
 export function mountTools(r: HTMLElement) {
   root = r;
+  cameraEl = el("div", {});
   summaryEl = el("div", {});
   rowsEl = el("div", { class: "tool-rows" });
   installEl = el("div", { class: "stack" });
@@ -32,8 +38,9 @@ export function mountTools(r: HTMLElement) {
       el("h1", {}, "Werkzeuge"),
       el("p", { class: "lead" }, `Zum Lesen von Videos braucht video2gpx ffmpeg und ffprobe auf ${thisComputer}. yt-dlp ist optional für eigene Import-Vorlagen.`)),
     summaryEl,
-    el("div", { class: "panel stack" }, rowsEl, installEl, actionsEl)));
+    el("div", { class: "panel stack" }, rowsEl, installEl, actionsEl), cameraEl));
   bus.on("env", render);
+  bus.on("projects", renderCamera);
   let last = 0;
   const onFocus = () => { if (document.visibilityState === "visible" && Date.now() - last > 3000) { last = Date.now(); void recheck(); } };
   window.addEventListener("focus", onFocus);
@@ -60,20 +67,30 @@ function pathFields(): HTMLElement {
 }
 
 let pathsDisc: HTMLDetailsElement | null = null, brewDisc: HTMLDetailsElement | null = null;
+function renderCamera() {
+  if (root.hidden || !S.env) return;
+  const projectId = active.project ?? S.settings?.last_project;
+  const panel = cameraTools(S.env, demFiles, S.projects.find(p => p.id === projectId), !!active.project);
+  if (cameraEl.querySelector("details[open]")) panel.querySelector("details")!.open = true;
+  cameraEl.replaceChildren(panel);
+}
+
 function render() {
   if (!root) return;
+  if (!checking) renderCamera();
   const e: EnvCheck | null = S.env;
   const pipeOk = pipelineReady(e);
   const ready = toolsReady(e);
   const p = e?.pipeline;
 
   summaryEl.replaceChildren();
-  if (e && ready) summaryEl.append(banner("info", "Alle erforderlichen Werkzeuge sind bereit."));
+  if (e && ready && !p?.version) summaryEl.append(banner("warn", "Die Programme wurden gefunden. Die Pipeline hat keine Version gemeldet."));
+  else if (e && ready) summaryEl.append(banner("info", "Alle erforderlichen Werkzeuge sind bereit."));
   else if (e && !ready && pipeOk) summaryEl.append(banner("warn", "Ohne ffmpeg und ffprobe kann nichts berechnet werden. Vorhandene Projekte lassen sich weiterhin öffnen und als GPX exportieren."));
 
   rowsEl.replaceChildren(
     !e ? statusRow("run", "Berechnung (eingebaut)", "wird geprüft …") : pipeOk
-      ? statusRow("ok", el("b", {}, e.dev_mode ? "Berechnung (externes Python)" : "Berechnung (eingebaut)"), `Version ${p?.version ?? "unbekannt"}`, p?.code_hash ? `Code-Hash: ${p.code_hash}` : undefined)
+      ? statusRow("ok", el("b", {}, (p ? p.mode === "python" : e.dev_mode) ? "Berechnung (externes Python)" : "Berechnung (eingebaut)"), `Version ${p?.version ?? "unbekannt"}`, p?.code_hash ? `Code-Hash: ${p.code_hash}` : undefined)
       : statusRow("bad", el("b", {}, "Berechnung"), e.dev_mode ? (e.python.message ?? e.rsm.message ?? "Python oder Pipeline-Ordner nicht gefunden (Einstellungen › Entwickler).") : "In dieser App fehlt die eingebaute Berechnung. Bitte aus dem Release-Paket neu installieren."),
     toolRow("ffmpeg", "erforderlich", e?.ffmpeg, false),
     toolRow("ffprobe", "erforderlich", e?.ffprobe, false, "kommt mit ffmpeg"),

@@ -894,6 +894,16 @@ def parse_spec(raw: str | dict) -> dict:
     return dict(start=_dot(obj.get("start")), end=_dot(obj.get("end")), vias=vias)
 
 
+def _publish_edit(d, P):
+    # A hand-edited route invalidates the video fit. Publish the edit immediately
+    # and require a fresh camera step on the next opted-in run.
+    if P.get("precise_camera"):
+        (d/"steps/camera.done.json").unlink(missing_ok=True)
+        (d/"steps/gpx.done.json").unlink(missing_ok=True)
+        P = dict(P, precise_camera=False)
+    SD.gpx_step(d, P, Worker())
+
+
 def reroute(d: Path, spec_raw: str | dict) -> dict:
     """Reroute a finished run through the user's waypoints, fit the timeline, and regenerate GPX / route_points / project.json."""
     t0 = time.time()
@@ -945,7 +955,7 @@ def reroute(d: Path, spec_raw: str | dict) -> dict:
     _update_path_km(d, path_km)
     jdump(d / "refine" / "reroute.json", spec)
 
-    SD.gpx_step(d, P, Worker())
+    _publish_edit(d, P)
     return dict(
         gpx=str(d / "route.gpx"),
         route_points=str(d / "route_points.json"),
@@ -971,7 +981,7 @@ def reset_reroute(d: Path) -> dict:
             shutil.copy2(orig, dst)
     (d / "refine" / "reroute.json").unlink(missing_ok=True)
     P = jload(d / "project.params.json")
-    SD.gpx_step(d, P, Worker())
+    _publish_edit(d, P)
     R = np.load(d / "refine" / "result.npz")
     return dict(
         gpx=str(d / "route.gpx"),

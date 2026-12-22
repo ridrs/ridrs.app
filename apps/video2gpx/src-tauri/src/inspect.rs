@@ -139,40 +139,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn camera_emits_progress_and_only_the_owning_project_can_cancel() {
-        use std::os::unix::fs::PermissionsExt;
-        let d = std::env::temp_dir().join(format!("v2g-camera-{}", std::process::id()));
-        let (tx, rx) = std::sync::mpsc::channel();
-        let ctx = Ctx::new(d.clone(), std::sync::Arc::new(move |name, event| {
-            if name == "camera-progress" { tx.send(event).unwrap(); }
-        }));
-        let sc = d.join("camera-sidecar");
-        std::fs::write(&sc, r#"#!/bin/sh
-if test "$1" = camera-path && test "$4" = --frames && test "$5" = --first-five; then exit 0; fi
-test "$1" = camera-path && test "$4" = --auto && test "$5" = --first-five || exit 1
-echo '{"type":"progress","current":1,"total":3,"phase":"Bildanalyse"}'
-sleep 5
-"#).unwrap();
-        std::fs::set_permissions(&sc, std::fs::Permissions::from_mode(0o755)).unwrap();
-        let mut st = settings::load(&ctx);
-        st.dev_mode = true;
-        st.sidecar = sc.to_string_lossy().to_string();
-        settings::save(&ctx, &st).unwrap();
-        let c = ctx.clone();
-        let job = std::thread::spawn(move || world_camera(&c, "a", true, false));
-        let event = rx.recv_timeout(Duration::from_secs(3)).unwrap();
-        assert_eq!(event["project"], "a");
-        assert_eq!(event["total"], 3);
-        world_camera_cancel(&ctx, "b");
-        assert!(world_camera(&ctx, "b", true, false).unwrap_err().contains("bereits"));
-        world_camera_cancel(&ctx, "a");
-        assert!(job.join().unwrap().unwrap_err().contains("abgebrochen"));
-        assert!(ctx.running.camera.lock().unwrap().is_none());
-        world_camera(&ctx, "a", true, true).unwrap();
-        let _ = std::fs::remove_dir_all(d);
-    }
-
-    #[test]
     fn series_cache_is_current_only_for_the_same_result_and_code() {
         let c = json!({"version": SERIES_VERSION, "result_mtime": 1000, "pipeline_hash": "abc"});
         assert!(series_current(&c, Some(1000), Some("abc")));
@@ -237,53 +203,6 @@ pub fn camera_cache(ctx: &Ctx, settings: &settings::Settings) -> bool {
     }
 }
 
-/// Keep the entire tree (solver and ffmpeg) in one cancellable group.
-pub fn world_camera(ctx: &Ctx, project: &str, first_five: bool, frames: bool) -> Result<(), String> {
-    let out = ctx.project_dir(project)?.join("out");
-    let mut cmd = pipeline::pipeline_cmd(ctx, &settings::load(ctx));
-    cmd.arg("camera-path").arg("--out").arg(out).arg(if frames { "--frames" } else { "--auto" });
-    if first_five { cmd.arg("--first-five"); }
-    let mut child = {
-        let mut running = ctx.running.camera.lock().unwrap();
-        if running.is_some() {
-            return Err("Es läuft bereits eine Kameraberechnung.".into());
-        }
-        let child = proc::spawn_group(&mut cmd).map_err(|e| format!("Pipeline nicht startbar: {e}"))?;
-        *running = Some((child.id() as i32, project.into()));
-        child
-    };
-    let stdout = child.stdout.take().unwrap();
-    let emit = ctx.emit.clone();
-    let id = project.to_string();
-    let reader = std::thread::spawn(move || {
-        let mut log = String::new();
-        proc::read_lines(stdout, |line| {
-            if let Ok(mut event) = serde_json::from_str::<Value>(&line) {
-                if event["type"] == "progress" {
-                    event["project"] = json!(id);
-                    emit("camera-progress", event);
-                } else if event["level"] == "error" {
-                    log = line;
-                }
-            }
-        });
-        log
-    });
-    let result = child.wait_with_output();
-    ctx.running.camera.lock().unwrap().take();
-    let log = reader.join().map_err(|_| "Fortschritt konnte nicht gelesen werden.")?;
-    let output = result.map_err(|e| e.to_string())?;
-    if output.status.success() { return Ok(()); }
-    if matches!(output.status.code(), None | Some(130)) { return Err("Kameraberechnung abgebrochen.".into()); }
-    Err(error_of(log.as_bytes(), &output.stderr))
-}
-
-pub fn world_camera_cancel(ctx: &Ctx, project: &str) {
-    if let Some((pid, id)) = ctx.running.camera.lock().unwrap().as_ref() {
-        if id == project { proc::kill_group(*pid, libc::SIGTERM); }
-    }
-}
-
 /// The 3D landscape of the route (ADR 0231, ADR 0232) as `world-landscape` wrote it. Reads the saved file
 /// unless `build` asks for a new one; None when nothing was built yet.
 pub fn world_landscape(ctx: &Ctx, project: &str, first_five: bool, build: bool) -> Result<Option<String>, String> {
@@ -291,7 +210,7 @@ pub fn world_landscape(ctx: &Ctx, project: &str, first_five: bool, build: bool) 
     let dest = out.join("world").join(if first_five { "landscape-first-five.json" } else { "landscape.json" });
     let settings = settings::load(ctx);
     // A trajectory can be installed after the terrain was built. Keep the shared snapshot intact.
-    let refresh = !build && dest.is_file() && camera_cache(ctx, &settings);
+    let refresh = !build && dest.is_file() && (out.join("camera/trajectory.json").is_file() || camera_cache(ctx, &settings));
     if build || refresh {
         let mut cmd = pipeline::pipeline_cmd(ctx, &settings);
         cmd.arg("world-landscape").arg("--out").arg(&out).arg("--dest").arg(&dest).arg("--dem-dir").arg(ctx.dem_dir());
@@ -317,63 +236,4 @@ pub fn world_landscape(ctx: &Ctx, project: &str, first_five: bool, build: bool) 
 pub fn world_video(ctx: &Ctx, project: &str) -> Result<Option<String>, String> {
     let p = ctx.project_dir(project)?.join("preview.mp4");
     Ok(p.is_file().then(|| p.to_string_lossy().into_owned()))
-}
-
-/// Read the optional preview indices and numbered meshes from known project folders.
-/// Return raw bytes so that a mesh never expands into millions of JSON numbers.
-pub fn world_hybrid(ctx: &Ctx, project: &str, part: Option<u8>, revision: Option<&str>) -> Result<Vec<u8>, String> {
-    use std::io::Read;
-    let base = ctx.project_dir(project)?;
-    let (folder, count) = match revision {
-        None => ("out/world/hybrid-a", 20),
-        Some("fusion") => ("out/world/fusion", 64),
-        Some("fusion-2") => ("out/world/fusion-2", 64),
-        _ => return Err("Unbekannte Vorschau".into()),
-    };
-    let dir = base.join(folder);
-    let (name, limit) = match part {
-        None => ("manifest.json".to_string(), 8 << 20),
-        Some(i) if i < count => (format!("part{i}.bin"), 24 << 20),
-        _ => return Err("Ungültiger Abschnitt".into()),
-    };
-    let path = dir.join(name);
-    if part.is_none() && !path.exists() { return Ok(Vec::new()); }
-    let root = base.canonicalize().map_err(|e| e.to_string())?;
-    let file = path.canonicalize().map_err(|e| e.to_string())?;
-    if !file.starts_with(root.join(folder)) || !file.is_file() {
-        return Err("Ungültige Projektdatei".into());
-    }
-    let mut bytes = Vec::new();
-    std::fs::File::open(file).and_then(|f| f.take(limit + 1).read_to_end(&mut bytes)).map_err(|e| e.to_string())?;
-    if bytes.is_empty() || bytes.len() as u64 > limit { return Err("Ungültige Dateigröße".into()); }
-    Ok(bytes)
-}
-
-#[cfg(test)]
-mod hybrid_tests {
-    use super::*;
-    #[test]
-    fn only_reads_published_parts_inside_project() {
-        let path = std::env::temp_dir().join(format!("v2g-mesh-test-{}", std::process::id()));
-        std::fs::create_dir(&path).unwrap();
-        let ctx = Ctx::new(path.clone(), std::sync::Arc::new(|_, _| {}));
-        let dir = ctx.project_dir("ride").unwrap().join("out/world/hybrid-a");
-        assert!(world_hybrid(&ctx, "ride", None, None).unwrap().is_empty());
-        std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("part0.bin"), [1, 2, 3]).unwrap();
-        assert_eq!(world_hybrid(&ctx, "ride", Some(0), None).unwrap(), vec![1, 2, 3]);
-        assert!(world_hybrid(&ctx, "ride", Some(20), None).is_err());
-        let fusion = ctx.project_dir("ride").unwrap().join("out/world/fusion");
-        std::fs::create_dir_all(&fusion).unwrap();
-        std::fs::write(fusion.join("part0.bin"), [4, 5, 6]).unwrap();
-        assert_eq!(world_hybrid(&ctx, "ride", Some(0), Some("fusion")).unwrap(), vec![4, 5, 6]);
-        assert!(world_hybrid(&ctx, "ride", Some(64), Some("fusion")).is_err());
-        assert!(world_hybrid(&ctx, "../ride", Some(0), None).is_err());
-        let second = ctx.project_dir("ride").unwrap().join("out/world/fusion-2");
-        std::fs::create_dir_all(&second).unwrap();
-        std::fs::write(second.join("part0.bin"), [7, 8, 9]).unwrap();
-        assert_eq!(world_hybrid(&ctx, "ride", Some(0), Some("fusion-2")).unwrap(), vec![7, 8, 9]);
-        assert!(world_hybrid(&ctx, "ride", Some(0), Some("../fusion")).is_err());
-        std::fs::remove_dir_all(path).unwrap();
-    }
 }

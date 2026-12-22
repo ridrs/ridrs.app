@@ -684,7 +684,7 @@ def blend_axes(route, heights, d, axes, weight):
     return Slerp([0., 1.], Rotation.from_matrix([base, axes]))(weight).as_matrix().tolist()
 
 
-def video_track(out, data, lat, lon, first_five, *, path=None):
+def video_track(out, data, lat, lon, first_five, *, path=None, project=None):
     """The video clock on the landscape: per matched video time the route distance, road height and grade.
 
     `shot` changes at every cut, break and unmatched stretch, so the viewer never bridges them.
@@ -718,7 +718,7 @@ def video_track(out, data, lat, lon, first_five, *, path=None):
     run = np.minimum(route[-1, 0], distance+4)-np.maximum(0., distance-2)
     grade = np.arctan2(b-a, np.maximum(run, 1e-6))
     samples = np.column_stack((t.round(3), distance.round(3), shot, y.round(3), grade.round(6)))[usable]
-    focal = float(jload(out / "project.json").get("steps", {}).get("route_search", {}).get("summary", {}).get("f_eff") or 360)
+    focal = float((project or jload(out / "project.json")).get("steps", {}).get("route_search", {}).get("summary", {}).get("f_eff") or 360)
     track = dict(samples=[[float(v[0]), float(v[1]), int(v[2]), float(v[3]), float(v[4])] for v in samples],
                 poses=[], size=[640, 360], height=1.6, lens=[focal, focal, 320., 180.])
     if path:
@@ -733,6 +733,8 @@ def video_track(out, data, lat, lon, first_five, *, path=None):
                                        C=[p["x"], eye, p["z"]], R=blend_axes(route, heights, d, p["R"], w)))
         if track["poses"]:
             track.update(size=path["size"], lens=path["lens"])
+            if path.get("frameArchive"):
+                track["frameArchive"] = path["frameArchive"]
             if path.get("automatic"):
                 track["automatic"] = path["automatic"]
             if np.any(np.diff([p["distance"] for p in track["poses"]]) <= 0):
@@ -744,7 +746,7 @@ def video_track(out, data, lat, lon, first_five, *, path=None):
 
 def refresh_video(out, saved, first_five):
     """Overlay local camera and scenery caches without rewriting the shared landscape."""
-    camera = any(path.is_file() for path in camera_path.variants(out))
+    camera = (out/"camera/trajectory.json").is_file() or any(path.is_file() for path in camera_path.variants(out))
     cache = camera_path.cache_file(out, '-scenery')
     scenery = first_five and cache.is_file()
     if not camera and not scenery:

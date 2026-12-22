@@ -6,3 +6,5 @@
 **/.pytest_cache/
 **/gen/
 crates/vendor/
+# Local research outputs and third-party environments outside the source tree.
+apps/video2gpx/research/route-shape-matching/work/

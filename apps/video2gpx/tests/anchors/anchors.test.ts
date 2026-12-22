@@ -30,7 +30,7 @@ test("step choice of a rerun maps to the CLI options", () => {
   assert.throws(() => rerunArgs("nope" as any));
   assert.deepEqual(rerunChoices({}), ["motion"]);
   assert.deepEqual(rerunChoices({ motion: true, rotation: true, map: true }), ["motion", "rotation", "map", "route_search"]);
-  assert.deepEqual(rerunChoices({ motion: true, rotation: true, map: true, route_search: true, plausibility: true, refine: true, gpx: true }).at(-1), "gpx");
+  assert.deepEqual(rerunChoices({ motion: true, rotation: true, map: true, route_search: true, plausibility: true, refine: true, camera: true, gpx: true }).at(-1), "gpx");
 });
 
 test("report of the pipeline in German", () => {

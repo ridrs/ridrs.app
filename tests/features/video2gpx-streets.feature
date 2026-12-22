@@ -2,7 +2,7 @@ Feature: Show nearby OpenStreetMap roads in the Video2GPX landscape
   Scenario: Compare two laser terraces without changing the ride
     Given a Video2GPX route and two separate side roads with LiDAR heights
     Then the preview paves each side road at its own height and leaves the gap open
-    And hiding the side roads preserves the route profile
+    And the route profile matches the same input without side roads
     And only the side roads use the landscape pavement material
 
   Scenario: Keep terrain between two nearby roads at different heights

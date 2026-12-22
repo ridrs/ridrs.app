@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { trackJson } from './sync-storage.js';
 // ridrs Scenic worker (CLOUDFLARE-KONZEPT.md 4.2 and 4.4).
 //   GET /api/points         compact list of all visible videos for map, list and client-side filters
 //   GET /api/videos/:id     full record of one video
@@ -257,7 +258,7 @@ async function syncJson(env, id) {
   if (!ID.test(id)) return json({ error: 'bad id' }, { status: 400 });
   const r = await env.DB.prepare(`SELECT t.json, t.hash FROM sync_track t JOIN video v ON v.video_id = t.video_id WHERE t.video_id = ?1 AND ${IN_ROUTE}`).bind(id).first();
   if (!r) return json({ error: 'not found' }, { status: 404 });
-  return new Response(r.json, { headers: { ...JSON_HEADERS, 'cache-control': 'public, max-age=300', etag: `"${r.hash}"` } });
+  return new Response(await trackJson(env, r.json), { headers: { ...JSON_HEADERS, 'cache-control': 'public, max-age=300', etag: `"${r.hash}"` } });
 }
 
 const xmlEsc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]);

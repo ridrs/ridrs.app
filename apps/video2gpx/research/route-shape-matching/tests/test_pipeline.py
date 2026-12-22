@@ -267,7 +267,7 @@ def test_events_are_json_lines(capsys):
     from rsm.pipeline.common import Worker
     Worker().status("decoy_margin", "good", np.float64(12.2), "m")
     out = [json.loads(l) for l in capsys.readouterr().out.splitlines()]
-    assert out[0] == {"type": "step", "id": "route_search", "index": 4, "of": 7, "state": "running", "pct": 63.2, "eta_s": 240}
+    assert out[0] == {"type": "step", "id": "route_search", "index": 4, "of": 8, "state": "running", "pct": 63.2, "eta_s": 240}
     assert out[1] == {"type": "status", "signal": "decoy_margin", "level": "good", "value": 12.2, "message": "m"}
 
 
@@ -615,6 +615,9 @@ def test_checkpoint_hashes_react_to_hints_but_not_without(tmp_path):
     base = dict(video=str(vid), bbox=dict(south=1, west=2, north=3, east=4), pbf=str(pbf), vehicle="auto", offset_m=None, start_time=None, traffic_side="auto", decoys=0, start_tol_m=150.0, hint_buffer_m=300.0, hint_fallback="auto")
     h0 = run.hashes(base)
     assert h0 == run.hashes(dict(base))
+    precise = run.hashes(dict(base, precise_camera=True))
+    assert precise["refine"] == h0["refine"]
+    assert precise["camera"] != h0["camera"] and precise["gpx"] != h0["gpx"]
     hs = run.hashes(dict(base, start_bbox=dict(south=1, west=2, north=1.1, east=2.1)))
     assert hs["map"] == h0["map"] and hs["route_search"] != h0["route_search"] and hs["motion"] == h0["motion"]       # a frame reruns route_search, not map
     hh = run.hashes(dict(base, hint="h.gpx", hint_hash="aa"))
@@ -1643,6 +1646,8 @@ def test_alignment_posterior_is_narrow_in_the_turn_and_wide_on_the_straight():
 # ------------------------------------------------------------------ GPX raster (C.GPX_HZ points per video second)
 def test_gpx_grid_includes_samples_in_the_final_partial_second():
     from rsm.pipeline.steps_c import video_grid
+    assert C.GPX_HZ == 10
+    assert np.array_equal(video_grid(1.81, C.GPX_HZ), np.arange(19) / 10)
     assert np.array_equal(video_grid(1.81, 5), np.arange(10) / 5)
     assert np.array_equal(video_grid(1.81, 1), [0, 1])
 
@@ -1663,13 +1668,13 @@ def test_grid_flags_same_rules_on_both_grids():
     assert (conf[in_prior] <= C.PRIOR_DECIDED_CONF).all() and extrap[t5 < 2].all() and (conf[extrap] == 0).all()
 
 
-def test_export_uses_the_gpx_raster(tmp_path):
+@pytest.mark.parametrize("hz", [5, 10])
+def test_export_uses_the_gpx_raster(tmp_path, hz):
     from rsm.pipeline import export as X
     d = tmp_path / "run"
     _fake_export_run(d)
     f = d / "refine" / "result.npz"
     R = dict(np.load(f))
-    hz = 5
     tg = np.arange(int(R["t"][-1]) * hz + 1) / hz
     R.update(gx_hz=np.array(hz), gx_t=tg, gx_s=np.interp(tg, R["t"], R["s"]), gx_s_sd=np.ones(len(tg)), gx_conf=np.interp(tg, R["t"], R["conf"]),
              gx_extrap=(tg < 3) | (tg > R["t"][-1] - 2), gx_in_gap=np.zeros(len(tg), bool), gx_in_still=np.zeros(len(tg), bool))
@@ -1678,8 +1683,8 @@ def test_export_uses_the_gpx_raster(tmp_path):
     ns = {"g": "http://www.topografix.com/GPX/1/1"}
     times = [np.datetime64(p.find("g:time", ns).text.rstrip("Z")) for p in ET.parse(tmp_path / "r.gpx").getroot().findall(".//g:trkpt", ns)]
     ms = np.diff(times).astype("timedelta64[ms]").astype(int)
-    assert (ms == 200).mean() > 0.9 and np.all(ms > 0)                         # five points per second, strictly increasing
-    assert summ["points_per_second"] == 5 and summ["seconds_exported"] == 115 and summ["trimmed_head_s"] == 3 and summ["trimmed_tail_s"] == 2
+    assert (ms == 1000 // hz).mean() > 0.9 and np.all(ms > 0)
+    assert summ["points_per_second"] == hz and summ["seconds_exported"] == 115 and summ["trimmed_head_s"] == 3 and summ["trimmed_tail_s"] == 2
 
 
 def test_out_grid_falls_back_to_seconds(tmp_path):

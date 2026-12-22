@@ -14,7 +14,7 @@ function overlaps(terrain: Terrain) {
       strips.push({ id, cut: footprint(p[0], p[5], q[0], q[5]), p, q });
     }
   }
-  const streets = terrain.showStreets ? terrain.data.streets ?? [] : [];
+  const streets = terrain.data.streets ?? [];
   if (streets.length) collect(-1, roadSections(terrain.data));
   streets.forEach((s, i) => collect(i, streetSections(s)));
   strips.sort((a, b) => a.cut.minX - b.cut.minX);
@@ -59,8 +59,8 @@ function area(points: GroundPoint[]) {
 // Compare nominal shoulders with the lifted laser grid before cutting the mesh.
 // Keep missing laser coverage separate and inspect the actual packed pavement too.
 function measure(terrain: Terrain) {
-  const streets = terrain.showStreets ? terrain.data.streets ?? [] : [];
-  const metrics = { visible: terrain.showStreets, runs: streets.length, metres: 0, maxGrade: 0, missingPavement: 0,
+  const streets = terrain.data.streets ?? [];
+  const metrics = { visible: location.search !== "?hide", runs: streets.length, metres: 0, maxGrade: 0, missingPavement: 0,
     strips: 0, folded: 0, samples: 0, missingLaserEdges: 0, edgesOverOneMetre: 0, measuredEdges: 0,
     maxStripGrade: 0, maxStripGradeChange: 0 };
   const errors: number[] = [];
@@ -116,7 +116,8 @@ function measure(terrain: Terrain) {
 }
 
 async function start() {
-  const terrain = new Terrain(await (await fetch("/data")).json(), location.search !== "?hide");
+  const data = await (await fetch("/data")).json();
+  const terrain = new Terrain(location.search === "?hide" ? { ...data, streets: [] } : data);
   const camera = new WorldCamera(terrain);
   const view = godotView(terrain, camera, () => {}, console.error);
   Object.assign(window, {

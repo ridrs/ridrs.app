@@ -2,7 +2,7 @@
 
 # Video2GPX camera path
 
-Use a development checkout with an [imported trajectory](../../../apps/video2gpx/research/route-shape-matching/PIPELINE_CLI.md#refined-camera-path) and the project video. The [headless scenario](../../../tests/features/video2gpx-camera.feature) checks position and cuts.
+Use a development checkout with a matched route and the original video.
 
 1. Open **3D Welt** on a saved landscape. Record the pose count and the time range. In **Freiflug**, toggle **Fahrlinie aus Video** and check the line against the road through a bend. The road and the light centre line must stay in place.
 2. In **Mit Video**, compare the outline of the road and skyline with the film. On the Amalfi f5 segment, scrub across 192–196 s and 208–221 s. Record the transition labels, lateral jumps and any frames below the road.
@@ -11,10 +11,20 @@ Use a development checkout with an [imported trajectory](../../../apps/video2gpx
 
 ## Automatic fit
 
-1. Choose a matched video with a saved five-minute landscape and no previous fit. Use the standard pipeline environment with FFmpeg. Select **Kamerabahn berechnen**. Check progress for tracking, world registration and individual frames. Confirm the label shows **Bildspuren**. No second step is needed.
-2. Run again, cancel during image analysis and reopen the project. Verify that the previous trajectory and frame archive still load. Compare a bend with oncoming traffic, a stop and an edit.
-3. Clear the five-minute checkbox. Build the full landscape and fit again. Compare both exports at the same video times, including after the first five minutes. Confirm that the original project GPX remains unchanged.
+1. Enable **Genaue Kamerabahn berechnen** in **Einrichten**. Start a calculation without a landscape. Check step 7 after **Verfeinerung** and step 8 for GPX. Record the matched and interpolated frames in the camera summary.
+2. Cancel during image analysis. Resume and verify that the camera completes before GPX. Check a bend with oncoming traffic and both sides of a cut.
+3. Compare the result points to GPX at common timestamps and the stored frame centres inside a tracked interval. Change the start time and verify that coordinates stay fixed. Disable the option and run again. Check that step 7 is skipped and the prior archive leaves the modelled result and export unchanged.
 4. To compare with the manual Amalfi reference, inspect the station at 208 s and the position and orientation between 180 and 220 s. Record the video, coverage, lens and terrain sources. A reference pose is an estimate.
+
+### Pipeline integration check on 2026-12-22
+
+Use a temporary copy of the Amalfi route through step 6. Copy the first 55 seconds of the original video with FFmpeg using stream copy and keep its time origin. Run from step 7 with the camera option. This isolates the final two steps. The existing route covers more video than this clip, so compare only the shared interval.
+
+Read the frame times and horizontal centres directly from the archive chunks. At each fitted output time interpolate neighbouring centres within the same shot. Convert stored GPX longitude and latitude to metres relative to the trajectory origin. Separately compare the XML with the GPX raster in the result and the playback lookup at these timestamps.
+
+The clip contained 3,297 frames. The first matched frame was at 28.996 s. With the local elevation profile, playback returned 1,559 frame poses. All 26 fitted one-second points and 129 fitted GPX points agreed with the archive within 0.007 m after rounding. Reusing the camera produced the same GPX file. Turning the option off produced only modelled points with the camera archive still present. A full rerun from step 7 reproduced the fitted raster.
+
+With no elevation directory, the relative-height run also agreed with its own archived centres within 0.007 m. Compared with the run using local elevation, the median horizontal difference was 0.061 m and the 90th percentile was 0.298 m. This checks output consistency and sensitivity to elevation on one short section. Geographic accuracy needs an external reference.
 
 ## Earlier F5 comparison on 2026-12-20
 
@@ -32,8 +42,8 @@ A separate 36 s clip of the reverse drive ran through the CLI from video to save
 
 ## Individual source frames
 
-1. For imported or older fits, select **Einzelbilder präzisieren**. An automatic run includes this check. Check the original frame count, the separate count with local support only, and the control point comparison at the displayed tracking resolution. Stop once and ensure the previous result is still available.
-2. Scrub through a bend in **Mit Video**. Check a moving vehicle, a transition, the last frame and both sides of a cut. Confirm that the distance slider and GPX continue to use the registered path. Reopen the project and check that the refined playback returns.
+1. Inspect the automatic run. Compare the original frame count, unmatched frames and locally estimated frames with the frame archive.
+2. Scrub through a bend in **Mit Video**. Inspect a moving vehicle, a transition, the last frame and both sides of a cut. Verify that switching between the preview and the full landscape leaves the saved GPX unchanged.
 3. Inspect the [frame archive](../../../apps/video2gpx/research/route-shape-matching/PIPELINE_CLI.md#individual-source-frames). Check increasing presentation timestamps, proper rotations, NaNs for missing matches and the pinhole matrix at source resolution. End-of-clip poses beyond the last anchor need the local status.
 4. Compare the same control observations before and after the frame pass. Count observations within one tracking pixel on intervals with valid triangulation, including fallback poses there. Report how many source frames lacked support separately. Check a distant feature and a nearby surface against independently measured geometry before using the output for texturing.
 
@@ -105,17 +115,9 @@ At 208 s, the station was 1,502.99 m against 1,503.72 m in the manual reference 
 
 On the reverse clip the camera stage including frame localisation took about 160 s for a fresh F5 run and 9.9 s with visual odometry. The respective user plus system CPU times were 288 s and 22 s. No precomputed path or segmentation was used to initialise either run. These are individual local runs with different background load. The 300 s Amalfi pass took 155 s with other tests running. No complete cold F5 time was measured for this longer example.
 
-## Variant A in the 3D world
-
-Use a project with an installed [reconstruction](../../decisions/0237-video2gpx-hybrid.md). The [headless scenarios](../../../tests/features/video2gpx-hybrid.feature) check the index, decoding and out-of-order transfers.
-
-1. Select **Mit Video** and **Variante A** on the Amalfi project. Check 00:29 and 05:29, and play across 00:44 and 04:59. Record missing surfaces, jumps or late transfers.
-2. Seek rapidly between 00:50, 00:54.75, 00:57.25 and 04:05. Alternate between **LiDAR mit Straße** and **Variante A**. Record the displayed interval, time and camera alignment for each view.
-3. Switch to **Freiflug** and move sideways through a few metres. Look for an extra wall in front of the facade. Verify **Route** keeps **Variante A** and that a project without a reconstruction keeps its original controls.
-
 ## Nearby streets
 
-Build the first five minutes of Amalfi. In **Freiflug**, look down at the terraces near the start. Toggle **Weitere OSM-Straßen** in both windowed and full-screen views. Record the same view twice and check that the camera and the light route axis stay put. Check for floating pavement or terrain covering the extra streets. Repeat with a landscape without laser coverage and confirm that the toggle is absent.
+Build the first five minutes of Amalfi. Inspect the terraces in **Freiflug** and along the route in full screen. Check for floating pavement or terrain covering the extra streets. Confirm that there is no processing stage or side-road selector. Repeat on a route with no LiDAR coverage.
 
 ### Repeatable comparisons
 
@@ -146,15 +148,6 @@ From `apps/video2gpx/research/route-shape-matching`, point `DEM` to the same loc
 Compare the number of samples and missing measurements alongside the absolute height errors in metres. The largest error includes its local east/south position for inspection. These samples share the source raster with the profile fit. They cannot validate absolute elevation or prove which road a terrace belongs to.
 
 Run the [profile tests](../../../apps/video2gpx/research/route-shape-matching/tests/test_world_streets.py) in the route matching environment and the [mesh scenarios](../../../tests/features/video2gpx-streets.feature) in the root suite. Keep any external reference photos separate from project data, camera presets and test fixtures.
-
-## Continuous fusion
-
-1. Choose **Mit Video** and **Fusion** in **3D Welt** on the prepared Amalfi project. At 00:54.75 switch between **Variante A**, **Fusion** and **LiDAR mit Straße**. Record any jump in camera or time.
-2. Follow the deck and both parapets around 01:14 and inspect the road at 05:00.10. Check the right wall at 04:30.25 in **Freiflug**. Look for an extra pavement, clipping, detached bases and missing road edges.
-3. Scrub across the entire 00:29–05:29 range. Play across 00:44 and check that the fusion keeps the same scene. A project with only Variant A must keep the original controls.
-4. With both revisions present, alternate between **Fusion** and **Fusion 2** at 02:45 and 03:41. Inspect the low wall on the outside of the bend. Switch to **Freiflug**, move sideways and compare again. The camera must remain still.
-5. Check that removing the second preview from a test fixture leaves **Fusion** and **Variante A** usable. A mismatched second manifest must leave the first one readable.
-6. In each of **Route**, **Freiflug** and **Mit Video**, cycle through all four choices under **Bearbeitungsstand**. Check the same pose, the same video time when paused and the selected stage after switching views. Repeat in full screen. Move the route slider to the end and check the last interval of **Variante A**.
 
 ## Coastline
 

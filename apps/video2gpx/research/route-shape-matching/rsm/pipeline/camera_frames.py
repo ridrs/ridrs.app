@@ -12,7 +12,7 @@ import cv2 as cv
 import numpy as np
 from scipy.spatial.transform import Rotation, Slerp
 
-from . import camera_path
+from . import camera_path, config
 from .common import ffmpeg_bin, jdump, jload, sha
 from .vmsx.decode import probe
 
@@ -384,17 +384,22 @@ def write_chunks(folder, stream, end, progress):
                 anchors=int(counts[ANCHOR]), interpolated=int(counts[INTERPOLATED]), unmatched=int(counts[UNKNOWN]))
 
 
-def compute(out, data, first_five, progress=lambda *_: None, *, path=None, recorded=None):
+def compute(out, data, first_five, progress=lambda *_: None, *, path=None, recorded=None, project=None):
     from . import world_landscape as world
     if path is None:
         path = camera_path.load(out, first_five)
-    track = world.video_track(out, data, *world.route_inputs(out, first_five), first_five, path=path)
+    if project:
+        from .export import path_lonlat
+        lat, lon = path_lonlat(out, effective=project["effective"])
+        track = world.video_track(out, data, lat, lon, False, path=path, project=project)
+    else:
+        track = world.video_track(out, data, *world.route_inputs(out, first_five), first_five, path=path)
     if not track or not track["poses"]:
         raise ValueError("Bitte zuerst eine Kamerabahn berechnen oder importieren.")
-    dest = destination(out, track, first_five)
+    dest = out/config.CAMERA_STAGE/"frames" if project else destination(out, track, first_five)
     if (dest/"index.json").is_file():
         return dict(path=str(dest), **jload(dest/"index.json")["summary"])
-    video = jload(out/"project.json")["params"]["video"]
+    video = (project or jload(out/"project.json"))["params"]["video"]
     info = probe(video)
     end = min(world.PREVIEW_SECONDS, info.duration) if first_five else info.duration
     fx, fy, cx, cy = track["lens"]
@@ -423,11 +428,12 @@ def compute(out, data, first_five, progress=lambda *_: None, *, path=None, recor
             cv.setNumThreads(threads)
         if not (report["tracked"] or report["local"]):
             raise ValueError("Keine stabilen Einzelbildposen. Die bisherige Kamerabahn bleibt erhalten.")
-        if dest != destination(out, track, first_five):
+        if not project and dest != destination(out, track, first_five):
             raise ValueError("Projekt während der Berechnung geändert.")
         jdump(folder/"index.json", dict(summary=report, K=K.tolist(), size=size, model="PINHOLE",
                                         sourceK=native.tolist(), sourceSize=[info.width, info.height],
                                         origin=path["origin"],
+                                        **(dict(heights=[[p["t"], p["C"][1]] for p in track["poses"]]) if project else {}),
                                         status=["unmatched", "interpolated", "anchor", "tracked", "local"]))
         folder.rename(dest)
     return dict(path=str(dest), **report)
@@ -437,20 +443,38 @@ def attach(out, track, first_five):
     """Only playback needs dense poses. Leave the persisted landscape and GPX grid small."""
     if not track or not track["poses"]:
         return
-    folder = destination(out, track, first_five)
+    from .world_landscape import PREVIEW_SECONDS
+    integrated = track.pop("frameArchive", False)
+    folder = out/"camera/frames" if integrated else destination(out, track, first_five)
     if not (folder/"index.json").is_file():
         return
     rows = []
-    summary = jload(folder/"index.json")["summary"]
+    index = jload(folder/"index.json")
+    summary = index["summary"]
+    if integrated:
+        # Keep frame-to-anchor residuals when a later landscape brings a more accurate road profile.
+        previous = dict(index["heights"])
+        times = [p["t"] for p in track["poses"]]
+        delta = [p["C"][1]-previous[p["t"]] for p in track["poses"]]
+        counts = np.zeros(5, dtype=int)
     for name in summary["chunks"]:
         with np.load(folder/name) as chunk:
             kind = chunk["status"]
             use = kind != UNKNOWN
+            if integrated:
+                if first_five and chunk["t"][0] >= PREVIEW_SECONDS:
+                    break
+                inside = chunk["t"] < PREVIEW_SECONDS if first_five else np.ones(len(kind), bool)
+                counts += np.bincount(kind[inside].astype(int), minlength=5)
+                use &= inside
             if not np.any(use):
                 continue
             q = Rotation.from_matrix(chunk["R"][use]).as_quat()
             error = np.where(kind >= TRACKED, chunk["p90"], np.where(kind == ANCHOR, -1, -2))
-            rows.extend(np.column_stack((chunk["t"][use], chunk["block"][use], chunk["C"][use].round(5),
+            centers = chunk["C"][use].copy()
+            if integrated:
+                centers[:, 1] += np.interp(chunk["t"][use], times, delta)
+            rows.extend(np.column_stack((chunk["t"][use], chunk["block"][use], centers.round(5),
                                          q.round(8), error[use].round(3), kind[use] == LOCAL)).tolist())
     # Anchor times may be rounded by up to 6 ms relative to source PTS (see segments).
     # Extend playback only, holding the first/last known station at the edges.
@@ -461,5 +485,8 @@ def attach(out, track, first_five):
         limit = .51 if rows[-1][-1] else .006
         if 0 < rows[-1][0]-last[0] <= limit and track["poses"][-1]["t"] <= last[0]:
             track["samples"].append([rows[-1][0], *last[1:]])
+    if integrated and first_five and counts.sum() < summary["frames"]:
+        summary = dict(zip(("unmatched", "interpolated", "anchors", "tracked", "local"), counts.tolist()),
+                       frames=int(counts.sum()), controlPoints=0, baselineWithinPixel=0, withinPixel=0)
     track["frames"] = rows
     track["frameSummary"] = {k: v for k, v in summary.items() if k != "chunks"}

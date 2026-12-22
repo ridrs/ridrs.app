@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { MAX_RESULT_BYTES } from './video2gpx.js';
 import { strFromU8, unzipSync } from 'fflate';
 
 const check = (v) => { if (!v) throw new Error('Ungültiges Fahrpaket oder unpassende Bildzuordnung'); };
@@ -39,7 +40,7 @@ export async function inspectRide(bytes,id) {
     seen.add(entry.name);
     return true;
   }});
-  check(seen.size===4 && files[names[3]].length<=1500000);
+  check(seen.size===4 && files[names[3]].length<=MAX_RESULT_BYTES);
   const read=name=>JSON.parse(strFromU8(files[name]));
   const m=read(names[0]), p=read(names[2]), sync=read(names[3]);
   check(m.format==='ridrs-scenic-export' && m.version===1 && m.video_id===id && m.time_base==='original_seconds'

@@ -49,7 +49,7 @@ Given(
       ],
     };
     this.shown = new Terrain(data);
-    this.hidden = new Terrain(data, false);
+    this.hidden = new Terrain({ ...data, streets: [] });
   },
 );
 Then(
@@ -60,7 +60,7 @@ Then(
     assert.equal(this.shown.pavementHeight(30, 32), null);
   },
 );
-Then('hiding the side roads preserves the route profile', function (this: Comparison) {
+Then('the route profile matches the same input without side roads', function (this: Comparison) {
   assert.equal(this.hidden.pavementHeight(16, 32), null);
   assert.equal(this.hidden.point(20).y, 18);
   assert.deepEqual(this.shown.point(20), this.hidden.point(20));

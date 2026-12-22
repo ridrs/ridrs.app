@@ -10,7 +10,7 @@ import { icon } from "../ui/icons";
 import { el, fmtBytes, fmtDur, fmtEta, fmtSize } from "../util";
 import { openMapData } from "./maps";
 
-const DEPS: Partial<Record<StepId, number[]>> = { route_search: [1, 2, 3], plausibility: [4], refine: [4], gpx: [6] };
+const DEPS: Partial<Record<StepId, number[]>> = { route_search: [1, 2, 3], plausibility: [4], refine: [4], camera: [6], gpx: [7] };
 
 let root: HTMLElement, info: HTMLElement;
 let head: HTMLElement, pctPill: HTMLElement, eta: HTMLElement, overall: ReturnType<typeof progressBar>, cancelBtn: HTMLButtonElement;
@@ -78,7 +78,7 @@ function update() {
   const failed = !!r.exit && r.exit.code !== 0 && !r.exit.cancelled && r.exit.code !== 130;
   const cancelled = !!r.exit && (r.exit.cancelled || r.exit.code === 130);
   const title = runningHere ? (waitingForVideo ? "Wartet auf das Video" : runningSteps(r).length || done ? "Berechnung läuft" : "Berechnung startet …")
-    : r.exit?.code === 0 || S.result ? "Berechnung fertig" : cancelled ? `Abgebrochen nach ${done} von 7 Schritten` : failed ? "Berechnung fehlgeschlagen" : r.started ? "Berechnung" : "Noch keine Berechnung";
+    : r.exit?.code === 0 || S.result ? "Berechnung fertig" : cancelled ? `Abgebrochen nach ${done} von ${STEPS.length} Schritten` : failed ? "Berechnung fehlgeschlagen" : r.started ? "Berechnung" : "Noch keine Berechnung";
   if (head.textContent !== title) head.textContent = title;
   const pct = r.exit?.code === 0 ? 100 : overallPct(r);
   pctPill.hidden = waitingForVideo || !r.started;
@@ -135,7 +135,7 @@ function update() {
   if (logPre.textContent !== t) { const end = logPre.scrollTop + logPre.clientHeight >= logPre.scrollHeight - 4; logPre.textContent = t; if (end) logPre.scrollTop = logPre.scrollHeight; }
 
   const runIds = runningSteps(r);
-  const msg = runningHere ? (runIds.length ? `Schritt ${STEPS.findIndex((s) => s.id === runIds[runIds.length - 1]) + 1} von 7: ${runIds.map((id) => STEPS.find((s) => s.id === id)!.label).join(", ")}` : waitingForVideo ? "Wartet auf das Video" : "") : title;
+  const msg = runningHere ? (runIds.length ? `Schritt ${STEPS.findIndex((s) => s.id === runIds[runIds.length - 1]) + 1} von ${STEPS.length}: ${runIds.map((id) => STEPS.find((s) => s.id === id)!.label).join(", ")}` : waitingForVideo ? "Wartet auf das Video" : "") : title;
   if (msg && msg !== lastAnnounce) { lastAnnounce = msg; announce(msg); }
   renderInfo();
 }
@@ -145,6 +145,8 @@ function renderInfo() {
   const bbox = lr?.bbox ?? S.bbox, pbf = lr ? lr.pbf.split("/").pop() : effectivePbf(S.bbox)?.name;
   const hints = [(lr ? lr.start_bbox : S.startFrame) ? "Startrahmen" : null, (lr ? lr.end_bbox : S.endFrame) ? "Endrahmen" : null, (lr ? lr.hint : app.hint) ? "Streckenhinweis" : null, (lr ? lr.anchors : app.anchors)?.length ? `${(lr ? lr.anchors : app.anchors)!.length} Ortsangaben` : null].filter(Boolean);
   const pairs: [string, string][] = [["Suchrahmen", bbox ? fmtSize(bbox) : "–"], ["Karte", pbf ?? "–"], ["Fahrzeug", VEHICLE_DE[lr?.vehicle ?? app.vehicle ?? "auto"]], ["Hinweise", hints.length ? hints.join(", ") : "keine"]];
+  const precise = lr ? lr.precise_camera : S.result?.project.params?.precise_camera ?? app.precise_camera;
+  pairs.push(["Genaue Kamerabahn", precise ? "ein" : "aus"]);
   const sig = JSON.stringify(pairs);
   if (params.dataset.sig !== sig) { params.dataset.sig = sig; params.replaceChildren(...pairs.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)])); }
   const st = S.run.statuses;

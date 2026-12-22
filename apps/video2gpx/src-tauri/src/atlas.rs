@@ -10,7 +10,7 @@ use std::time::Duration;
 const UA: &str = "video2gpx/0.1 (desktop beta; open-source tool)";
 const MAX_JOB: u64 = 1_000_000;
 const MAX_HINT: u64 = 30_000_000;
-const MAX_RESULT: usize = 2_000_000;
+const MAX_RESULT: usize = 8_000_000;
 
 /// Both passes use the same sidecar. The archive is produced only for the reviewed revision.
 pub fn continuous(ctx: &Ctx, project: &str, request: Value, dest: Option<String>) -> Result<Value, String> {
@@ -131,13 +131,13 @@ pub fn hint_download(ctx: &Ctx, project: &str, url: &str, name: &str) -> Result<
     Ok(json!({"name": name, "path": dst, "text": text}))
 }
 
-/// Writes the result file chosen in the save dialog: `*.scenic.json`, a JSON object, at most 2 MB.
+/// Writes the result file chosen in the save dialog: `*.scenic.json`, a JSON object, at most 8 MB.
 pub fn result_write(dest: &str, text: &str) -> Result<Value, String> {
     if !dest.to_lowercase().ends_with(".scenic.json") {
         return Err("Die Datei für ridrs Scenic muss auf .scenic.json enden.".into());
     }
     if text.len() > MAX_RESULT {
-        return Err("Das Ergebnis ist zu groß für ridrs Scenic (über 2 MB).".into());
+        return Err("Das Ergebnis ist zu groß für ridrs Scenic (über 8 MB).".into());
     }
     match serde_json::from_str::<Value>(text) {
         Ok(Value::Object(_)) => {}
@@ -183,6 +183,9 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let ok = dir.join("V2Gexample1.scenic.json");
         assert_eq!(result_write(ok.to_str().unwrap(), "{\"video_id\":\"x\"}").unwrap()["bytes"], 16);
+        let dense = format!("{{\"data\":\"{}\"}}", "x".repeat(3_000_000));
+        assert_eq!(result_write(ok.to_str().unwrap(), &dense).unwrap()["bytes"], dense.len());
+        assert!(result_write(ok.to_str().unwrap(), &" ".repeat(MAX_RESULT + 1)).unwrap_err().contains("8 MB"));
         assert!(result_write(dir.join("x.json").to_str().unwrap(), "{}").is_err());
         assert!(result_write(ok.to_str().unwrap(), "[1]").is_err());
         assert!(result_write(dir.join("missing/x.scenic.json").to_str().unwrap(), "{}").is_err());

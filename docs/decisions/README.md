@@ -234,6 +234,7 @@ How the decisions fit together, phase by phase and workstream by workstream: [ho
 | 0235 | [Localise individual source frames between F5 anchors](0235-video2gpx-frame-poses.md) | proposed |
 | 0236 | [Reconstruct the camera from image tracks and the matched road](0236-video2gpx-visual-odometry.md) | proposed |
 | 0237 | [Inspect time-indexed reconstruction meshes in Video2GPX](0237-video2gpx-hybrid.md) | proposed |
+| 0237 | [Inspect time-indexed reconstruction meshes in Video2GPX](0237-video2gpx-hybrid.md) | superseded |
 | 0238 | [Share training search across the three entry points](0238-shared-training-search.md) | proposed |
 | 0239 | [Choose inclusive ranges in the global training search](0239-training-search-ranges.md) | proposed |
 | 0240 | [Identify the search catalogue and compare workout intensity](0240-search-preview-intensity.md) | proposed |
@@ -241,12 +242,14 @@ How the decisions fit together, phase by phase and workstream by workstream: [ho
 | 0242 | [Read past rides from the calendar on demand](0242-calendar-ride-analysis.md) | proposed |
 | 0243 | [Preview nearby OSM roads on LiDAR terraces](0243-video2gpx-streets.md) | proposed |
 | 0244 | [Preview a continuous road and terrain fusion in Video2GPX](0244-video2gpx-fusion.md) | proposed |
+| 0244 | [Preview a continuous road and terrain fusion in Video2GPX](0244-video2gpx-fusion.md) | superseded |
 | 0245 | [Join the Video2GPX coastline to the terrain in the preview](0245-video2gpx-coast.md) | proposed |
 | 0247 | [Inspect distant terrain, vegetation and buildings in Video2GPX](0247-video2gpx-distant-landscape.md) | proposed |
 | 0248 | [Estimate roof levels in absolute coordinates](0248-video2gpx-roof-survey.md) | proposed |
 | 0249 | [Split roof planes and test height references separately](0249-video2gpx-roof-facets.md) | proposed |
 | 0255 | [Make catalogue filters visible and reversible](0255-visible-catalogue-filters.md) | proposed |
 | 0256 | [Check video ranges before reuse and select the Mac renderer by capability](0256-verified-video-ranges-and-native-playback.md) | proposed |
+| 0256 | [Fit the optional camera path before writing the result](0256-video2gpx-camera-step.md) | proposed |
 | 0257 | [Cancel pending requests and isolate native jobs across restarts](0257-cancellation-and-late-replies.md) | proposed |
 | 0258 | [Share contract registration and test each host profile](0258-host-contracts-and-plugin-profiles.md) | proposed |
 | 0259 | [Separate plugin identity from the rights of one start](0259-plugin-lifetime-and-restarts.md) | proposed |
@@ -266,5 +269,6 @@ How the decisions fit together, phase by phase and workstream by workstream: [ho
 | 0274 | [Select each built-in plugin once](0274-built-in-plugin-selection.md) | proposed |
 | 0275 | [Check plugin code with the workspace rules](0275-plugin-quality-checks.md) | proposed |
 | 0276 | [Verify a common Rust minimum for both shells and the shared crates](0276-shared-rust-minimum.md) | proposed |
+| 0277 | [Keep the Video2GPX sample rate in Scenic](0277-video2gpx-scenic-sampling.md) | proposed |
 
 ★ The number is used twice; see above.

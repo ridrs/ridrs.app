@@ -139,3 +139,13 @@ Then(
     assert.doesNotMatch(label, /F5/);
   },
 );
+
+Then('after route refinement the camera can be rerun before the GPX is written', async () => {
+  const anchors = new URL('../../apps/video2gpx/src/anchors.ts', import.meta.url);
+  const { STEP_IDS, rerunChoices, rerunArgs } = await import(anchors.href);
+  assert.deepEqual(STEP_IDS.slice(5), ['refine', 'camera', 'gpx']);
+  const done = Object.fromEntries(STEP_IDS.slice(0, 6).map((id: string) => [id, true]));
+  assert.equal(rerunChoices(done).at(-1), 'camera');
+  assert.equal(rerunChoices({ ...done, camera: true }).at(-1), 'gpx');
+  assert.deepEqual(rerunArgs('camera'), { resume: true, from_step: 'camera' });
+});

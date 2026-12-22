@@ -13,9 +13,9 @@ export const ROUTE_MARGIN_KM = 3;
 export const PIN_HALF_KM = 30;
 /** Start and end frames: the route ends ± this many metres (only for a confirmed route, level 4 or better). */
 export const END_HALF_M = 300;
-/** Upload limits: request body and points (4 h at one point per second). */
-export const MAX_RESULT_BYTES = 1_500_000;
-export const MAX_POINTS = 14_400;
+/** Upload limits: request body and points (4 h at 10 Hz including both endpoints). */
+export const MAX_RESULT_BYTES = 8_000_000;
+export const MAX_POINTS = 144_001;
 /** Fastest plausible speed between two points (m/s, 252 km/h); a jump is allowed only at a scene cut. */
 export const MAX_SPEED_MS = 70;
 /** Above this median distance to the Scenic route the admin offers "Route aus video2gpx übernehmen" (plan section 5). */
@@ -23,7 +23,7 @@ export const ROUTE_OFFER_M = 50;
 const AGREEMENT_SAMPLES = 600;
 
 const KM_PER_DEG_LAT = 111.32;
-const r6 = (x) => Math.round(x * 1e6) / 1e6;
+const r7 = (x) => Math.round(x * 1e7) / 1e7;
 const r1 = (x) => Math.round(x * 10) / 10;
 const fail = (status, message, extra) => { const e = new Error(message); e.status = status; if (extra) e.extra = extra; throw e; };
 const bad = (message, extra) => fail(400, message, extra);
@@ -144,7 +144,7 @@ export function validateResult(p, job, { durationS = null, allowOutsideBbox = fa
   // every blocking check green, or overridden with a note (route agreement is shown, not blocking: blocking false)
   const open = qc.checks.filter((x) => !x || (x.blocking !== false && !x.ok && !(x.overridden && typeof x.note === 'string' && x.note.trim())));
   if (open.length) bad(`Prüfliste nicht vollständig: ${open.map((x) => x?.id ?? '?').join(', ')}`);
-  const track = { v: 1, t: t.map((x) => Math.round(x * 1000) / 1000), c: c.map(([lo, la]) => [r6(lo), r6(la)]) };
+  const track = { v: 1, t: t.map((x) => Math.round(x * 1000) / 1000), c: c.map(([lo, la]) => [r7(lo), r7(la)]) };
   if (e) track.e = e.map(r1);
   return { track, t_start: p.t_start, t_end: p.t_end, outside };
 }
